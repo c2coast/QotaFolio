@@ -64,6 +64,12 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
         home.appending(path: supportFolderPath + "/single-instance.lock", directoryHint: .notDirectory)
     }
 
+    /// The Recorder's store, `history.sqlite`, in the support folder: the accounts, the readings, the
+    /// askings and the watch spans. Remove My Data takes it with the folder, once the store is closed.
+    public func historyStore(home: URL) -> URL {
+        home.appending(path: supportFolderPath + "/history.sqlite", directoryHint: .notDirectory)
+    }
+
     /// The preferences file of version 1.0.0, which macOS kept inside its sandbox container.
     public func legacyPreferencesFile(home: URL) -> URL {
         home.appending(path: legacyDataPath + "/" + preferencesPath, directoryHint: .notDirectory)

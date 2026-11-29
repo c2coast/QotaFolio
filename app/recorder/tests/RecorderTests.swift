@@ -1,0 +1,103 @@
+import Foundation
+import Kit
+import Testing
+
+/// The Recorder on its own: what an asking leaves, what the store says of its accounts, the watch
+/// spans, and a reading given twice. Each expected value is worked by hand.
+@Suite("The Recorder")
+struct RecorderTests {
+    let account = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
+    let t = Date(timeIntervalSince1970: 1_764_000_000)
+
+    func reading(at: Date, week: Double) -> SentReading {
+        SentReading(account: account, at: at, limits: [
+            SentReading.Limit(kind: .week, used: week, resets: t + 3 * 86400 + 1, severity: .normal),
+            SentReading.Limit(kind: .modelWeek("Fable"), used: 63, resets: nil),
+        ], plan: nil, extraUsage: nil, credits: .init(count: 0, dollars: nil))
+    }
+
+    @Test("An asking that failed is kept as no reading, with its reason and the answer, and adds no reading")
+    func aFailedAsking() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let refused = Asking(account: account, at: t, trigger: .manual, took: .milliseconds(850), outcome: .noReading(.rateLimited))
+        try await recorder.record(refused, answer: Data(#"{"error":"rate_limited"}"#.utf8))
+
+        #expect(try await recorder.askings(of: account) == [refused])
+        #expect(try await recorder.readings().isEmpty)
+        let census = try await recorder.census()
+        #expect(census.readings.isEmpty)
+        #expect((census.askings, census.answers) == (1, 1))
+    }
+
+    @Test("Askings that read keep each reading whole, each answer once, and say whether a limit moved")
+    func askingsThatRead() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let answer = Data(#"{"seven_day":{"utilization":41}}"#.utf8)
+        let polls = [(0.0, 41.0), (180, 41), (360, 42)].map { seconds, week in
+            Asking(account: account, at: t + seconds, trigger: .scheduled, took: .milliseconds(300), outcome: .reading(reading(at: t + seconds, week: week)))
+        }
+        for poll in polls { try await recorder.record(poll, answer: answer) }
+
+        let askings = try await recorder.askings(of: account)
+        #expect(askings == polls)
+        #expect(try await recorder.readings() == [polls.map { poll in
+            guard case .reading(let sent) = poll.outcome else { fatalError() }
+            return sent
+        }])
+        #expect(try await recorder.census().answers == 1)
+        let moved = zip(askings.dropFirst(), askings).map { now, before -> Bool in
+            guard case .reading(let a) = now.outcome, case .reading(let b) = before.outcome else { return false }
+            return a.movesALimit(from: b)
+        }
+        #expect(moved == [false, true])
+    }
+
+    @Test("A reading given twice is kept once")
+    func aReadingGivenTwice() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let sent = reading(at: t, week: 41)
+        let first = try await recorder.db.write { try Recorder.ingest(sent, from: .poll, recordedAt: self.t, $0) }
+        let census = try await recorder.census()
+        let second = try await recorder.db.write { try Recorder.ingest(sent, from: .poll, recordedAt: self.t + 60, $0) }
+        #expect(first.added && !second.added && first.id == second.id)
+        #expect(try await recorder.census() == census)
+        #expect(try await recorder.readings() == [[sent]])
+    }
+
+    @Test("A store that never held an account says so, and one whose accounts were all removed says that")
+    func neverHeldAndEmptied() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        #expect(try await recorder.accounts() == .neverHeld)
+        let home = Account(id: account, provider: .openai, name: "Home", order: 0, status: .needsSignIn(failedRevision: nil), identity: nil)
+        try await recorder.setAccounts([home])
+        #expect(try await recorder.accounts() == .held([home]))
+        try await recorder.setAccounts([])
+        #expect(try await recorder.accounts() == .held([]))
+    }
+
+    @Test("A list with one id twice is refused whole, and the accounts stay as they were")
+    func accountsWholeOrNotAtAll() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let work = Account(id: account, provider: .anthropic, name: "Work", order: 0, status: .connected, identity: nil)
+        try await recorder.setAccounts([work])
+        await #expect(throws: (any Error).self) { try await recorder.setAccounts([work, work]) }
+        #expect(try await recorder.accounts() == .held([work]))
+    }
+
+    @Test("A beat inside the gap extends the span, and one after it opens a new span")
+    func watchSpans() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        for seconds in [0.0, 60, 120, 100, 900, 960] { try await recorder.beat(at: t + seconds, gap: 180) }
+        #expect(try await recorder.watchSpans() == [WatchSpan(from: t, to: t + 120), WatchSpan(from: t + 900, to: t + 960)])
+    }
+
+    @Test("A store opened to read only reads what the writer wrote, and writes nothing")
+    func readingOnly() async throws {
+        let folder = try LegacyFolder()
+        let writer = try Recorder(file: folder.store)
+        try await writer.setAccounts([])
+        let reader = try Recorder(readingOnly: folder.store)
+        #expect(try await reader.accounts() == .held([]))
+        await #expect(throws: (any Error).self) { try await reader.setAccounts([]) }
+    }
+}

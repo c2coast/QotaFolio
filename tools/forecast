@@ -4,15 +4,16 @@
 # moment as a picture.
 #
 #   tools/forecast [--json] [--at <moment name | yyyy-MM-dd HH:mm | now>] [--since <moment name | yyyy-MM-dd HH:mm>]
-#                  [--account <id>] [usage-history.json | folder]
+#                  [--account <id>] [usage-history.json | folder | history.sqlite]
 #   tools/forecast --draw <moment name | yyyy-MM-dd HH:mm | now> [--dark] [--increased-contrast]
 #                  [--reduce-transparency] [--12-hour] [--width <points>] [--out <file.png>] [--account <id>]
-#                  [usage-history.json | folder]
+#                  [usage-history.json | folder | history.sqlite]
 #
 # With no path it reads the frozen record, kit/tests/fixtures/usage-history.json. Any history file
 # of version 1.0.0 works, such as a dated copy of the app's own, and so does a folder of its files:
 # there the snapshots in usage-snapshots.json give each account's newest poll, read as the app reads
-# them. --json prints one line for each poll and one for each score, with every number at full
+# them. A .sqlite file is the Recorder's store, read only. --json prints one line for each poll and
+# one for each score, with every number at full
 # precision. --at prints one moment as the app says it: each account's rows, its two sentences, its
 # menu bar and any spent limit that is back. The moment is a name from moments.json beside the
 # history file, such as after-banked-reset, a day and a time in the Mac's zone, or now. --since
@@ -31,8 +32,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tool="$root/.build/DerivedData/Build/Products/Debug/forecast"
 
 newer() {
-  find "$root/kit" "$root/app/recorder/legacy" "$root/app/views/panel/graph" "$root/tools" "$root/project.yml" \
-    \( -path "$root/kit/tests" -o -path "$root/app/views/panel/graph/tests" \) -prune -o \
+  find "$root/kit" "$root/app/recorder" "$root/app/views/panel/graph" "$root/tools" "$root/project.yml" \
+    \( -path "$root/kit/tests" -o -path "$root/app/recorder/tests" -o -path "$root/app/recorder/legacy/tests" \
+       -o -path "$root/app/views/panel/graph/tests" \) -prune -o \
     \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
 }
 

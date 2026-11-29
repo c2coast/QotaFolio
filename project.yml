@@ -13,6 +13,8 @@ configs:
 packages:
   QotaFolioCore: { path: . }
   Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: 2.9.4 }
+  # The Recorder's SQLite, pinned like Sparkle. Only app/recorder/ imports it.
+  GRDB: { url: https://github.com/groue/GRDB.swift, exactVersion: 7.12.0 }
 settings:
   base:
     DEVELOPMENT_TEAM: NCCKY76LD4
@@ -51,6 +53,8 @@ targets:
     platform: macOS
     sources:
       - Sources/QotaFolioKit
+      - path: app/recorder
+        excludes: ["legacy/**", "tests/**"]
       - path: app/recorder/legacy
         excludes: ["tests/**"]
       - path: app/views/panel
@@ -63,6 +67,7 @@ targets:
       - { target: Graph, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(QOTAFOLIO_BUNDLE_ID).Kit
@@ -94,6 +99,10 @@ targets:
     settings:
       base:
         SKIP_INSTALL: "YES"
+        # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads
+        # every module the framework imports, internal ones included. So a client is shown GRDB's C
+        # module, which a package's own clients are shown, and links GRDB no second time.
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -fmodule-map-file=$(BUILD_DIR)/../../SourcePackages/checkouts/GRDB.swift/Sources/GRDBSQLite/module.modulemap
 
   # `qota`: the terminal command. Reads the three group files by path and the hidden accounts
   # from the app's preferences domain, and says each account in Kit's words through the reader
@@ -146,6 +155,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(QOTAFOLIO_BUNDLE_ID)
         PRODUCT_NAME: QotaFolio
+        # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads
+        # every module the framework imports, internal ones included. So a client is shown GRDB's C
+        # module, which a package's own clients are shown, and links GRDB no second time.
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -fmodule-map-file=$(BUILD_DIR)/../../SourcePackages/checkouts/GRDB.swift/Sources/GRDBSQLite/module.modulemap
         INFOPLIST_FILE: Sources/Info.plist
         CODE_SIGN_ENTITLEMENTS: app/main/QotaFolio.entitlements
         ENABLE_HARDENED_RUNTIME: "YES"
@@ -548,11 +561,12 @@ targets:
       - app/settings/legacy
       - app/settings/hidden
       - app/main/tests
-      - app/recorder/legacy
+      - app/recorder
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioModel }
+      - { package: GRDB, product: GRDB }
       - { target: Kit }
     settings:
       base:
@@ -567,11 +581,30 @@ targets:
     sources:
       - tools/forecast.swift
       - tools/forecast-draw.swift
-      - path: app/recorder/legacy
-        excludes: ["tests/**"]
+      - path: app/recorder
+        excludes: ["tests/**", "legacy/tests/**"]
     dependencies:
       - { target: Kit }
       - { target: Graph }
+      - { package: GRDB, product: GRDB }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # tools/migrate: the migration from version 1.0.0, run on any list of folders into any store, and the
+  # counts of a store. The app scheme builds it, and the script tools/migrate builds it through the
+  # scheme of the same name.
+  migrate:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/migrate.swift
+      - path: app/recorder
+        excludes: ["tests/**", "legacy/tests/**"]
+    dependencies:
+      - { target: Kit }
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -579,7 +612,9 @@ targets:
 
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all } }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all } }
     test: { targets: [KitTests, GraphTests, AppTests] }
   forecast:
     build: { targets: { forecast: all } }
+  migrate:
+    build: { targets: { migrate: all } }

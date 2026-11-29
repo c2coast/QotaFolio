@@ -3,7 +3,8 @@ import Kit
 
 /// `tools/forecast`: what the forecast said at every recorded poll, in each limit's verdict and in
 /// the sentences a person reads, what then happened, and how often it was right. Reads a history
-/// file of version 1.0.0, or a folder of its files, where the snapshots give the newest poll. The
+/// file of version 1.0.0, a folder of its files, where the snapshots give the newest poll, or the
+/// Recorder's store, a `.sqlite` file, read only. The
 /// shell script `tools/forecast` builds this and passes the frozen record first; a path the person
 /// gives replaces it.
 ///
@@ -16,13 +17,13 @@ import Kit
 enum ForecastTool {
     static let usage = """
         usage: tools/forecast [--json] [--at <moment name | yyyy-MM-dd HH:mm | now>] [--since <moment name | yyyy-MM-dd HH:mm>]
-                              [--account <id>] [usage-history.json | folder]
+                              [--account <id>] [usage-history.json | folder | history.sqlite]
                tools/forecast --draw <moment name | yyyy-MM-dd HH:mm | now> [--dark] [--increased-contrast] [--reduce-transparency]
-                              [--12-hour] [--width <points>] [--out <file.png>] [--account <id>] [usage-history.json | folder]
+                              [--12-hour] [--width <points>] [--out <file.png>] [--account <id>] [usage-history.json | folder | history.sqlite]
 
         """
 
-    static func main() throws {
+    @MainActor static func main() async throws {
         var arguments = Array(CommandLine.arguments.dropFirst())
         var path = arguments.removeFirst()
         var json = false, at: String?, since: String?, only: String?, draw: String?, out: String?, look = Look()
@@ -46,7 +47,7 @@ enum ForecastTool {
             default: fail(usage)
             }
         }
-        let (history, readings) = try read(path)
+        let (history, readings) = try await read(path)
         func kept(_ account: String?) -> [[Reading]] { readings.filter { account == nil || $0[0].account.rawValue == account } }
 
         if let draw {
@@ -88,11 +89,14 @@ enum ForecastTool {
     static func label(_ kind: Limit.Kind) -> String { kind.model ?? "week" }
 
     /// Each account's readings, from a history file alone or from a folder of version 1.0.0's files,
-    /// whose snapshots give the newest poll, through the reader the app uses. And the history file,
-    /// beside which the moments are.
-    static func read(_ path: String) throws -> (URL, [[Reading]]) {
+    /// whose snapshots give the newest poll, through the reader the app uses, or from the Recorder's
+    /// store. And the file beside which the moments are.
+    static func read(_ path: String) async throws -> (URL, [[Reading]]) {
         var folder: ObjCBool = false
         let url = URL(fileURLWithPath: path)
+        if url.pathExtension == "sqlite" {
+            return (url, try await Recorder(readingOnly: url).readings().map { $0.map(\.reading) })
+        }
         guard FileManager.default.fileExists(atPath: path, isDirectory: &folder), folder.boolValue else {
             return (url, try LegacyHistory.readings(history: Data(contentsOf: url), snapshots: nil))
         }

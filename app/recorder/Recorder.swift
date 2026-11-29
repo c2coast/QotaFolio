@@ -1,0 +1,226 @@
+import Foundation
+internal import GRDB
+import Kit
+
+/// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole,
+/// every asking and how it ended, the spans the app watched, and each migration from version 1.0.0.
+///
+/// Every write runs on the store's own queue, GRDB's writer, and the calls are `async`, so a caller on
+/// the main actor waits without blocking it. A read-only store, as `qota` and the tools open it, reads
+/// beside the app's writer. Nothing derived is kept: a fall, a forecast or whether a limit moved is
+/// worked out from what is here each time.
+///
+/// The Recorder reads no clock. Each write takes its time from the caller.
+public nonisolated final class Recorder: Sendable {
+    let db: any DatabaseWriter
+
+    /// Opens the store at the file, creating it and its folder when they are absent, and brings its
+    /// tables up to this version.
+    public init(file: URL) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        db = try DatabasePool(path: file.path)
+        try Self.schema.migrate(db)
+    }
+
+    /// Opens a store this version wrote, to read only. It never creates a file and never changes one.
+    public init(readingOnly file: URL) throws {
+        var configuration = Configuration()
+        configuration.readonly = true
+        db = try DatabasePool(path: file.path, configuration: configuration)
+        guard try db.read({ try Self.schema.hasCompletedMigrations($0) }) else {
+            throw Refused(description: "\(file.path) is not a store of this version")
+        }
+    }
+
+    /// Closes the store, so its files can be removed.
+    public func close() throws {
+        try db.close()
+    }
+
+    public struct Refused: Error, CustomStringConvertible {
+        public let description: String
+    }
+
+    // MARK: - The accounts
+
+    /// What the store says of the accounts. It tells a store that never held an account from one
+    /// whose accounts were all removed, and a migration that failed or did not finish from both, so
+    /// the sweep of the Keychain never runs on a list that was never read.
+    public enum Accounts: Hashable, Sendable {
+        /// No account was ever written, and no migration is left failed or unfinished.
+        case neverHeld
+        /// An account was written once. The list may now be empty.
+        case held([Account])
+        /// No account was ever written, and the newest migration failed, for this reason, or did not finish.
+        case migrationUnsettled(String)
+    }
+
+    public func accounts() async throws -> Accounts {
+        try await db.read(Self.accounts)
+    }
+
+    /// Replaces the accounts with this list, whole or not at all, and marks the store as having held
+    /// accounts. Each is kept as given: its place, its name and its status.
+    public func setAccounts(_ accounts: [Account]) async throws {
+        try await db.write { db in try Self.setAccounts(accounts, db) }
+    }
+
+    static func accounts(_ db: Database) throws -> Accounts {
+        guard try Bool.fetchOne(db, sql: "SELECT heldAccounts FROM store") == true else {
+            let newest = try Row.fetchOne(db, sql: "SELECT outcome, failure FROM migration ORDER BY id DESC LIMIT 1")
+            guard let newest, newest["outcome"] as String? != "carried" else { return .neverHeld }
+            return .migrationUnsettled(newest["failure"] ?? "the migration from 1.0.0 did not finish")
+        }
+        return .held(try Row.fetchAll(db, sql: "SELECT * FROM account ORDER BY position, id").map { row in
+            let failed: String? = row["failedRevision"]
+            let key: String? = row["identityAccount"]
+            return Account(
+                id: AccountID(row["id"]), provider: try word(Account.Provider.self, row["provider"]), name: row["name"], order: row["position"],
+                status: row["status"] == "connected" ? .connected : .needsSignIn(failedRevision: failed),
+                identity: key.map { .init(accountKey: $0, organizationKey: row["identityOrganization"], emailAddress: row["identityEmail"]) })
+        })
+    }
+
+    static func setAccounts(_ accounts: [Account], _ db: Database) throws {
+        try db.execute(sql: "DELETE FROM account")
+        for account in accounts {
+            let failed: String? = if case .needsSignIn(let revision) = account.status { revision } else { nil }
+            let status = account.status == .connected ? "connected" : "needsSignIn"
+            try db.execute(sql: """
+                INSERT INTO account (id, provider, name, position, status, failedRevision, identityAccount, identityOrganization, identityEmail)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [account.id.rawValue, account.provider.rawValue, account.name, account.order, status, failed,
+                                 account.identity?.accountKey, account.identity?.organizationKey, account.identity?.emailAddress])
+        }
+        try db.execute(sql: "UPDATE store SET heldAccounts = 1")
+    }
+
+    // MARK: - Watch spans
+
+    /// The app is running and awake at this moment. A beat inside the newest span's reach extends it;
+    /// a beat more than `gap` after its end opens a new span, so a sleep, a crash and a quit each end
+    /// a span with no word of their own.
+    public func beat(at moment: Date, gap: TimeInterval) async throws {
+        let t = moment.timeIntervalSince1970
+        try await db.write { db in
+            if let last = try Row.fetchOne(db, sql: "SELECT id, \"end\" FROM watch ORDER BY \"end\" DESC LIMIT 1") {
+                let end: Double = last["end"]
+                if t <= end { return }
+                if t - end <= gap {
+                    try db.execute(sql: "UPDATE watch SET \"end\" = ? WHERE id = ?", arguments: [t, last["id"] as Int64])
+                    return
+                }
+            }
+            try db.execute(sql: "INSERT INTO watch (start, \"end\") VALUES (?, ?)", arguments: [t, t])
+        }
+    }
+
+    /// Every span the app watched, oldest first.
+    public func watchSpans() async throws -> [WatchSpan] {
+        try await db.read { db in
+            try Row.fetchAll(db, sql: "SELECT start, \"end\" FROM watch ORDER BY start").map {
+                WatchSpan(from: Date(timeIntervalSince1970: $0["start"]), to: Date(timeIntervalSince1970: $0["end"]))
+            }
+        }
+    }
+
+    // MARK: - The tables
+
+    /// A word the store keeps, read back into its closed set.
+    static func word<Word: RawRepresentable>(_ type: Word.Type, _ raw: String) throws -> Word where Word.RawValue == String {
+        guard let word = Word(rawValue: raw) else { throw Refused(description: "the store holds \(raw), which is not a \(Word.self)") }
+        return word
+    }
+
+    static let schema: DatabaseMigrator = {
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("1") { db in
+            try db.execute(sql: """
+                CREATE TABLE store (
+                  one INTEGER PRIMARY KEY CHECK (one = 1),
+                  heldAccounts INTEGER NOT NULL CHECK (heldAccounts IN (0, 1))
+                ) STRICT;
+                INSERT INTO store VALUES (1, 0);
+
+                CREATE TABLE account (
+                  id TEXT PRIMARY KEY NOT NULL,
+                  provider TEXT NOT NULL,
+                  name TEXT NOT NULL,
+                  position INTEGER NOT NULL,
+                  status TEXT NOT NULL CHECK (status IN ('connected', 'needsSignIn')),
+                  failedRevision TEXT CHECK (failedRevision IS NULL OR status = 'needsSignIn'),
+                  identityAccount TEXT,
+                  identityOrganization TEXT CHECK (identityOrganization IS NULL OR identityAccount IS NOT NULL),
+                  identityEmail TEXT CHECK (identityEmail IS NULL OR identityAccount IS NOT NULL)
+                ) STRICT;
+
+                CREATE TABLE reading (
+                  id INTEGER PRIMARY KEY,
+                  account TEXT NOT NULL,
+                  at REAL NOT NULL,
+                  recordedAt REAL NOT NULL,
+                  source TEXT NOT NULL CHECK (source IN ('poll', 'legacyHistory', 'legacySnapshot')),
+                  content TEXT NOT NULL,
+                  plan TEXT,
+                  extraEnabled INTEGER CHECK (extraEnabled IN (0, 1)),
+                  extraMonthlyLimit REAL,
+                  extraUsedCredits REAL CHECK ((extraUsedCredits IS NULL) = (extraEnabled IS NULL)),
+                  extraUtilization REAL,
+                  extraCurrency TEXT,
+                  credits INTEGER,
+                  creditsDollars REAL CHECK (creditsDollars IS NULL OR credits IS NOT NULL),
+                  UNIQUE (account, source, at, content)
+                ) STRICT;
+                CREATE INDEX readingByAccount ON reading (account, at);
+
+                CREATE TABLE readingLimit (
+                  reading INTEGER NOT NULL REFERENCES reading (id) ON DELETE CASCADE,
+                  position INTEGER NOT NULL,
+                  model TEXT,
+                  period TEXT NOT NULL CHECK (period IN ('week', 'session', 'other')),
+                  seconds REAL CHECK ((seconds IS NOT NULL) = (period = 'other')),
+                  used REAL NOT NULL,
+                  resets REAL,
+                  severity TEXT CHECK (severity IN ('normal', 'warning', 'critical')),
+                  PRIMARY KEY (reading, position)
+                ) STRICT;
+
+                CREATE TABLE answer (
+                  hash TEXT PRIMARY KEY NOT NULL,
+                  bytes BLOB NOT NULL
+                ) STRICT;
+
+                CREATE TABLE asking (
+                  id INTEGER PRIMARY KEY,
+                  account TEXT NOT NULL,
+                  at REAL NOT NULL,
+                  trigger TEXT NOT NULL,
+                  tookMilliseconds INTEGER NOT NULL CHECK (tookMilliseconds >= 0),
+                  reading INTEGER REFERENCES reading (id),
+                  reason TEXT,
+                  answer TEXT REFERENCES answer (hash),
+                  CHECK ((reading IS NULL) <> (reason IS NULL))
+                ) STRICT;
+                CREATE INDEX askingByAccount ON asking (account, at);
+
+                CREATE TABLE watch (
+                  id INTEGER PRIMARY KEY,
+                  start REAL NOT NULL,
+                  "end" REAL NOT NULL CHECK ("end" >= start)
+                ) STRICT;
+
+                CREATE TABLE migration (
+                  id INTEGER PRIMARY KEY,
+                  at REAL NOT NULL,
+                  folders TEXT NOT NULL,
+                  outcome TEXT CHECK (outcome IN ('carried', 'failed')),
+                  failure TEXT CHECK ((failure IS NOT NULL) = (outcome IS 'failed')),
+                  accounts INTEGER,
+                  readingsAdded INTEGER,
+                  readingsPresent INTEGER
+                ) STRICT;
+                """)
+        }
+        return migrator
+    }()
+}

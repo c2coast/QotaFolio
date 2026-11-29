@@ -114,6 +114,25 @@ export const walls = [
     ],
   },
   {
+    folder: "app/recorder/",
+    imports: ["CryptoKit", "Foundation", "GRDB", "Kit"],
+    importFix: "The Recorder keeps Kit's values in SQLite through GRDB, and nothing of the old tree. The old tree hands it Kit's values.",
+    calls: [
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Recorder reads no clock. Each write takes its time from the caller." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "The Recorder keeps what it is handed, and runs no program." },
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The Recorder keeps the answers the app was sent, and asks no server." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The Recorder takes its file and the folders it reads. The app derives them from its identity." },
+    ],
+  },
+  {
+    folder: "app/recorder/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
+    importFix: "The Recorder's tests write 1.0.0's files through QotaFolioModel, as 1.0.0 wrote them, and read the store through the Recorder.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
     folder: "app/recorder/legacy/",
     imports: ["Foundation", "Kit"],
     importFix: "The reader of 1.0.0's history turns the file's bytes into kit's values, and needs nothing else.",
