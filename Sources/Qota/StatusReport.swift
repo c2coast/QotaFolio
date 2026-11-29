@@ -2,10 +2,10 @@ import Foundation
 import Kit
 import QotaFolioModel
 
-/// What `qota status` prints, decided from the catalog and the store and nothing else.
+/// What `qota status` prints, decided from the store and nothing else.
 ///
-/// Who, in what order and under what name comes from the catalog, and the plan and the time of
-/// each account's newest poll from the store, as `SurfaceReading` reads them. What each account
+/// Who, in what order and under what name comes from the store's accounts, and the plan and the
+/// time of each account's newest poll from its readings, as `SurfaceReading` reads them. What each account
 /// says comes from Kit: its readings, read from the store as the app reads them, said at the moment
 /// the command runs as `AccountNow`. So each row is the card's row, word for word.
 nonisolated enum StatusReport {

@@ -4,11 +4,10 @@ import QotaFolioModel
 
 // `qota` — QotaFolio's terminal command.
 //
-// Reads the app's catalog in its App Group container and the app's store, `history.sqlite`, opened
-// to read only, and prints the current usage of every account the person has not hidden. No
-// daemon, no socket, no network, never a token. It ships inside the app at Contents/MacOS/qota and
-// takes its identity from that app, so a development build's `qota` reads the development build's
-// files and nobody else's.
+// Reads the app's store, `history.sqlite`, opened to read only: the accounts and their readings. It
+// prints the current usage of every account the person has not hidden. No daemon, no socket, no
+// network, never a token. It ships inside the app at Contents/MacOS/qota and takes its identity from
+// that app, so a development build's `qota` reads the development build's store and nobody else's.
 
 nonisolated enum QotaExit: Int32 {
     case ok = 0
@@ -79,42 +78,42 @@ nonisolated func run(arguments: [String]) async -> Never {
     }
 
     let now = Date()
-    guard let container = try? SharedContainer.resolve(identity: identity, create: false) else {
+    let store = identity.historyStore(home: .homeDirectory)
+    guard FileManager.default.fileExists(atPath: store.path) else {
         fail("qota: QotaFolio has not run yet, or has no accounts.", .noApp)
     }
 
-    // The store holds no history until the app has run once with it. Each account is then said as
-    // one waiting for its first reading.
-    let store = identity.historyStore(home: .homeDirectory)
+    // The accounts are read by the app's own rule: a store that never held one has none yet, and one
+    // whose migration from 1.0.0 failed or did not finish cannot say which there are.
+    let listed: [AccountConfig]
     var readings: [[Reading]] = [], newest: [SentReading] = []
-    if FileManager.default.fileExists(atPath: store.path) {
-        do {
-            let recorder = try Recorder(readingOnly: store)
-            readings = try await recorder.recentReadings().map { $0.map(\.reading) }
-            newest = try await recorder.newestReadings()
-            try recorder.close()
-        } catch {
-            fail("qota: QotaFolio's history at \(store.path) cannot be read by this build: \(error)", .unreadable)
+    do {
+        let recorder = try Recorder(readingOnly: store)
+        switch StoredAccounts(try await recorder.accounts()) {
+        case .missing:
+            fail("qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.", .noApp)
+        case .unreadable(let why):
+            fail("qota: QotaFolio's accounts at \(store.path) cannot be read: \(why)", .unreadable)
+        case .loaded(let kept):
+            listed = kept
         }
+        readings = try await recorder.recentReadings().map { $0.map(\.reading) }
+        newest = try await recorder.newestReadings()
+        try recorder.close()
+    } catch {
+        fail("qota: QotaFolio's store at \(store.path) cannot be read by this build: \(error)", .unreadable)
     }
 
-    let reading: SurfaceReading
     let snapshot = { (id: QotaFolioModel.AccountID, provider: AccountProvider) in
         newest.first { $0.account == Kit.AccountID(id) }.map { UsageSnapshot($0, provider: provider) }
     }
-    switch SurfaceReading.read(container: container, newest: snapshot, now: now) {
-    case .noApp:
-        fail("qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.", .noApp)
-    case .unreadable:
-        fail("qota: QotaFolio's files at \(container.directoryURL.path) cannot be read by this build.", .unreadable)
-    case .reading(let value):
-        // The panel leaves out the accounts the person hid in Settings, and so does this command. The app keeps
-        // the list in its preferences domain, which this process reads by the domain's name. This process's main
-        // bundle is the app, and Foundation ignores a suite named after the main bundle, so it reads the domain whole.
-        let domain = UserDefaults.standard.persistentDomain(forName: identity.preferencesDomain)
-        let hidden = HiddenAccounts.ids(stored: domain?[HiddenAccounts.key] as? [String])
-        reading = value.hiding(hidden)
-    }
+    // The panel leaves out the accounts the person hid in Settings, and so does this command. The app keeps
+    // the list in its preferences domain, which this process reads by the domain's name. This process's main
+    // bundle is the app, and Foundation ignores a suite named after the main bundle, so it reads the domain whole.
+    // The list keeps its ids in lower case and the store in upper case: they meet as UUIDs.
+    let domain = UserDefaults.standard.persistentDomain(forName: identity.preferencesDomain)
+    let hidden = HiddenAccounts.ids(stored: domain?[HiddenAccounts.key] as? [String])
+    let reading = SurfaceReading(accounts: listed, newest: snapshot, readAt: now).hiding(hidden)
 
     let words = TimeWords(timeZone: .current, twelveHour: Locale.current.clockIsTwelveHour, now: now)
     let accounts = StatusReport.said(reading, readings, words: words)

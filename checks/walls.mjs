@@ -139,6 +139,20 @@ export const walls = [
     calls: pure("The reader of 1.0.0's history"),
   },
   {
+    folder: "app/accounts/",
+    imports: ["Foundation", "Kit", "Observation", "QotaFolioCore", "QotaFolioModel"],
+    importFix: "The accounts keep the old tree's list in the Recorder's store, and read Kit's accounts back. They need nothing else.",
+    calls: pure("The accounts' code"),
+  },
+  {
+    folder: "app/accounts/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    importFix: "The accounts' tests run the catalog on a store in a temporary folder, and need nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the accounts works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
     importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",

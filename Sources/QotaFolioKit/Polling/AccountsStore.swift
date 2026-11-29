@@ -481,8 +481,9 @@ private nonisolated enum StoreEngineOperation: Sendable {
             // a trace across that would let two accounts' usage be spliced into one line, and
             // the Engine would read the join as a pace — wrong in a way nobody could see.
             //
-            // The cost is a day of samples after a reconnect. The alternative is a confident
-            // wrong forecast, which is the one thing this app must not produce.
+            // The cost is the account's whole history in the store after a reconnect: its readings,
+            // its askings and its answers. The alternative is a confident wrong forecast, which is
+            // the one thing this app must not produce.
             history?.forget(id)
         }
 

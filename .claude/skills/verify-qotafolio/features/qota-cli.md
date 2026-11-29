@@ -1,6 +1,6 @@
 # qota command
 
-`qota` is the terminal command inside the app bundle (`Contents/MacOS/qota`). It reads the files the app writes into its App Group and prints every account the person has not hidden in Settings in the words of its card: each limit, the percentage used, the reset with its day, and for the week and the model's week whether it lasts. `--json` prints the same as one document (schema 2). It only reads; it sends nothing over the network and never sees a token. Each build's `qota` reads only its own build's files.
+`qota` is the terminal command inside the app bundle (`Contents/MacOS/qota`). It reads the app's store, `history.sqlite` in the support folder, to read only, and prints every account the person has not hidden in Settings in the words of its card: each limit, the percentage used, the reset with its day, and for the week and the model's week whether it lasts. `--json` prints the same as one document (schema 2). It only reads; it sends nothing over the network and never sees a token. Each build's `qota` reads only its own build's store.
 
 ## Sub-features
 
@@ -20,7 +20,7 @@
 
 Preconditions:
 
-- `"$Q" launch face` prints `"published":true`, so the scenario's files are in the lane's App Group.
+- `"$Q" launch face` prints `"published":true`, so the scenario's accounts and polls are in the lane's store.
 
 - **Status.** Run `"$Q" qota status`. Exit 0. Four blocks: `Personal (Claude · Max 20x)`, `Attilus (Claude · Pro)`, `Work (ChatGPT · Plus)`, `Spare (ChatGPT · Pro 20x)`. `Attilus` has a week and no session, as an account with no five-hour window. Each row is one sentence, the week first: `Weekly, 47% used, resets Sat 21:10, lasts with about 37% left.`, then `Fable, 8% used, …` and `Session, 38% used, resets Fri 04:49.`. A session row has no verdict. The `Spare` rows are `Weekly, 88% used, resets <day> <time>, runs out around <day> <time>.` and `Session, 100% used, resets <day> <time>.`. Every time has its day. The last line is `Updated <day> <time> (<n> min ago)`.
 - **JSON.** Run `"$Q" qota status --json`. Exit 0. `schemaVersion` is 2; `accounts` has four entries with `id`, `name`, `plan`, `provider`, `needsSignIn`, `observedAt` and `rows[]` of `title`, `usedPercent`, `resetsAt`, `verdict` and `said`, the row's sentence.

@@ -79,26 +79,6 @@ public struct PanelContentView: View {
         }
     }
 
-    /// The advisory this panel presents, which is not always the one the composition root
-    /// published. See `presentedCatalogRecoveryAdvisory`.
-    private var presentedAdvisory: CatalogRecoveryAdvisory? {
-        presentedCatalogRecoveryAdvisory(
-            published: catalog.recoveryAdvisory,
-            loadState: catalog.loadState,
-            loadCanBeRetried: catalog.loadCanBeRetried
-        )
-    }
-
-    /// Reads the catalog again and answers whether it is readable now.
-    ///
-    /// `load()` is the retry. It re-reads exactly when the last read never happened and is a
-    /// no-op in every other state, so pressing Try Again after a durable verdict cannot destroy
-    /// the rows a failed commit left in memory.
-    private func retryCatalogLoad() -> Bool {
-        catalog.load()
-        return catalog.loadState != .unreadable
-    }
-
     @ViewBuilder private var content: some View {
         switch panelBody(
             loadState: catalog.loadState,
@@ -111,11 +91,7 @@ public struct PanelContentView: View {
             visibleAccountCount: presentedAccounts.count
         ) {
         case .catalogUnavailable:
-            CatalogUnreadableView(
-                advisory: presentedAdvisory,
-                canRetry: catalog.loadCanBeRetried,
-                retry: retryCatalogLoad
-            )
+            CatalogUnreadableView(advisory: catalog.recoveryAdvisory)
         case .addFlow:
             AddFlowView(addFlow: addFlow)
         case .loading:
@@ -140,7 +116,7 @@ public struct PanelContentView: View {
     private var accountListContent: some View {
         ScrollView(.vertical) {
             VStack(spacing: PanelMetrics.cardGap) {
-                if let advisory = presentedAdvisory {
+                if let advisory = catalog.recoveryAdvisory {
                     CatalogRecoveryAdvisoryRow(
                         advisory: advisory,
                         loadState: catalog.loadState

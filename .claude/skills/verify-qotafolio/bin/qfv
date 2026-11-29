@@ -20,8 +20,9 @@ RUN="$STATE/run"
 TOOLS="$ROOT/.build/verify/tools"
 AX="$TOOLS/qfv-ax"
 EVIDENCE_ROOT="$ROOT/.artifacts/verify"
-# What a run leaves on this Mac, all named by the lane's identity: the files it publishes for qota, the
-# support folder that holds its lease and its store, and the preferences the fixture empties when it starts and quits.
+# What a run leaves on this Mac, all named by the lane's identity: the support folder that holds its lease and
+# the store it publishes for qota, the preferences the fixture empties when it starts and quits, and the group
+# folder an older lab published its catalog into, which clean still removes.
 GROUP_FILES="$HOME/Library/Group Containers/NCCKY76LD4.group.$BUNDLE_ID/Library/Application Support/QotaFolio"
 SUPPORT="$HOME/Library/Application Support/$BUNDLE_ID"
 FIXTURE_DOMAIN="$BUNDLE_ID.fixture"

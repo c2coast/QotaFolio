@@ -43,9 +43,9 @@ The lab runs on the owner's own Mac, beside his work. Ask him before you run `qf
 
 - Scenarios: `face` (four accounts with a week of history, times anchored to now), `states` (stale, waiting, needs sign-in, setup issue), `new-account`, `mixed` (five accounts, fixed date), `device-code`, `recovery`, `empty`, `first-run`.
 - Extra `QOTAFOLIO_UI_*=value` arguments pass straight to the app, for example `"$Q" launch face QOTAFOLIO_UI_STRIP=week`. The header of `FixtureAppRuntime.swift` documents every one.
-- `qfv launch` always adds `QOTAFOLIO_UI_PUBLISH_FILES=1`, so the scenario's catalog is written into the lane's App Group through the app's own codec, and its polls into the lane's store, `~/Library/Application Support/net.c2coast.QotaFolio.dev.verify/history.sqlite`, through the Recorder. `qota` then has something to read.
+- `qfv launch` always adds `QOTAFOLIO_UI_PUBLISH_FILES=1`, so the scenario's accounts and its polls are written into the lane's store, `~/Library/Application Support/net.c2coast.QotaFolio.dev.verify/history.sqlite`, through the Recorder, as the app keeps them. `qota` then has something to read. The lab writes no `catalog.json`: nothing reads one but the migration from 1.0.0, which the lab never runs.
 - **Ready means usable.** `launch` waits until the status item exists in the accessibility tree with its spoken sentence. It fails with the log path if the app exits or the item does not appear within 20 s.
-- Then `launch` waits at most 4 s for the app to print `QF_PUBLISHED` or `QF_PUBLISH_FAILED`. Its JSON says `"published":true` when the scenario's catalog and its store are written. With `"published":false`, read `qfv log` before you run `qfv qota`.
+- Then `launch` waits at most 4 s for the app to print `QF_PUBLISHED` or `QF_PUBLISH_FAILED`. Its JSON says `"published":true` when the scenario's accounts and polls are in the store. With `"published":false`, read `qfv log` before you run `qfv qota`.
 - `build` prints `{"ok":…,"exit":…,"source":"<stamp>"}`. The stamp is a hash of every file the build reads, committed or not: each path that `.ci.toml` gives the `swift` stack. On failure, read the axbuild report it names, per the `axiom-build` skill.
 
 ## Doctor
@@ -114,7 +114,7 @@ Proof standards:
 "$Q" clean
 ```
 
-`clean` stops the lane's instance as `qfv stop` does: the user's Quit first, and a signal only when Quit cannot be reached. Then it removes what the run left on this Mac: the published files in the lane's App Group, the lane's support folder with its lease, and the fixture's settings domain. It unregisters the lane's build from LaunchServices and deletes the lane's run state. It prints `left`, the places that are still there, which is empty when `ok` is `true`. It also prints the evidence folder, which stays, and the installed app's pid, which is still running.
+`clean` stops the lane's instance as `qfv stop` does: the user's Quit first, and a signal only when Quit cannot be reached. Then it removes what the run left on this Mac: the lane's support folder with its lease and its store, any files an older lab left in the lane's App Group, and the fixture's settings domain. It unregisters the lane's build from LaunchServices and deletes the lane's run state. It prints `left`, the places that are still there, which is empty when `ok` is `true`. It also prints the evidence folder, which stays, and the installed app's pid, which is still running.
 
 - `qfv stop` only ends the instance. It tries the user's Quit first (cancelling an open add flow first). When Quit cannot be reached, it sends SIGTERM, then SIGKILL, to the recorded pid and to nothing else. `stoppedBy` says which.
 - A Quit runs the app's own termination, which empties the fixture's settings domain. A signal skips that, so the settings stay until the next launch empties them or `qfv clean` removes them.

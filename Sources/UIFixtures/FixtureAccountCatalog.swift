@@ -15,14 +15,13 @@ public nonisolated enum FixtureCatalogPersistOutcome: Sendable {
 ///
 /// Every validation rule here mirrors `QotaFolioKit.AccountCatalog`: names are trimmed,
 /// blank renames are rejected, no-op writes are skipped, reorders must be a permutation of
-/// the current rows, and a failed commit quarantines the catalog and throws. A divergence
+/// the current rows, and a failed write puts the rows back and makes the catalog unreadable. A divergence
 /// would teach the UI and scenario suites to accept behaviour the app does not have.
 @MainActor @Observable public final class FixtureAccountCatalog: AccountCataloging {
     /// The account cap. One declaration, read by both sites that enforce it.
     ///
-    /// Production still spells `5` in `QotaFolioKit/Storage/AccountCatalog.swift`; until that
-    /// literal reads a shared constant in `QotaFolioCore`, this is the fixture's single source.
-    public static let maximumAccounts = 5
+    /// Production reads `qotaFolioMaximumAccounts`, and so does this.
+    public static let maximumAccounts = qotaFolioMaximumAccounts
 
     public private(set) var accounts: [AccountConfig]
     public private(set) var pendingReservationCount: Int
@@ -32,12 +31,6 @@ public nonisolated enum FixtureCatalogPersistOutcome: Sendable {
     /// Whether the next durable commit succeeds. Scenarios flip this to reach the
     /// `.unreadable` quarantine the app enters when a catalog write fails.
     public var persistOutcome: FixtureCatalogPersistOutcome
-
-    /// Whether a further `load()` would read again — the fixture's stand-in for the production
-    /// catalog's read-obstruction quarantine. Scenarios set it to reach the panel's
-    /// temporarily-unreadable takeover, which is the one unreadable state that offers a retry.
-    /// False by default, because a fixture that never reads a device never fails to read one.
-    public var loadCanBeRetried = false
 
     @ObservationIgnored private var reservations: [AccountID: Reservation]
     @ObservationIgnored private var lineage: [AccountID: CredentialRevision]

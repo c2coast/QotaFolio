@@ -59,6 +59,8 @@ targets:
         excludes: ["tests/**"]
       - path: app/poll
         excludes: ["tests/**"]
+      - path: app/accounts
+        excludes: ["tests/**"]
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
@@ -121,6 +123,7 @@ targets:
       - path: app/recorder
         excludes: ["tests/**"]
       - app/poll/Sent.swift
+      - app/accounts/StoredAccounts.swift
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioModel }
       - { target: Kit }
@@ -566,6 +569,7 @@ targets:
       - app/main/tests
       - app/recorder
       - app/poll
+      - app/accounts
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:

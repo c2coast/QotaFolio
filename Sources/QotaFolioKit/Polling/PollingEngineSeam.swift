@@ -159,7 +159,7 @@ public final class ProductionUsagePollingSystem {
         vault: any TokenVault,
         providers: [AccountProvider: any ProductionUsageProvider],
         activityLease: any ProcessActivityLeasing,
-        history: UsageRecord
+        history: UsageRecord?
     ) {
         let engine = UsagePollingEngine(clock: clock, vault: vault, providers: providers)
         self.store = AccountsStore(
@@ -168,7 +168,8 @@ public final class ProductionUsagePollingSystem {
             activityLease: activityLease,
             lifecycle: nil,
             // This is the app's only production store, so this is the one line that decides
-            // whether QotaFolio remembers anything between launches.
+            // whether QotaFolio remembers anything between launches. Nil when the store did not
+            // open: the accounts are then unreadable, and nothing polls.
             history: history
         )
     }

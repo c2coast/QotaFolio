@@ -425,26 +425,20 @@ final class FixtureAppRuntime: AppRuntime {
         defaults.removePersistentDomain(forName: defaultsDomain)
     }
 
-    /// Writes the scenario's catalog into this build's group container, as the app writes it, and its
-    /// polls into this build's store, as the app records them. `QF_PUBLISHED` prints the catalog's
-    /// directory once both are written, so a script can hand them to `qota`.
+    /// Writes the scenario's accounts and its polls into this build's store, as the app keeps them, so
+    /// `qota` reads them as it reads the app's. `QF_PUBLISHED` prints the store's path once both are
+    /// written.
     private func publishScenarioFiles() {
         let scenario = scenario
         Task {
             do {
-                let container = try SharedContainer.resolve()
-                try FileManager.default.createDirectory(
-                    at: container.directoryURL,
-                    withIntermediateDirectories: true
-                )
-                let records = scenario.accounts.map(AccountRecord.init(config:))
-                try AccountCatalogCodec.encode(records)
-                    .write(to: container.url(for: .catalog), options: [.atomic])
+                let store = AppIdentity.current.historyStore(home: .homeDirectory)
                 try await FixtureHistoryStore.write(
-                    scenario.history?.polls ?? scenario.snapshots.mapValues { [$0] },
-                    to: AppIdentity.current.historyStore(home: .homeDirectory)
+                    accounts: scenario.accounts,
+                    polls: scenario.history?.polls ?? scenario.snapshots.mapValues { [$0] },
+                    to: store
                 )
-                print("QF_PUBLISHED \(container.directoryURL.path)")
+                print("QF_PUBLISHED \(store.path)")
             } catch {
                 print("QF_PUBLISH_FAILED \(error)")
             }
