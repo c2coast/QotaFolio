@@ -61,6 +61,9 @@ final class ProductionAppRuntime: AppRuntime {
                     let carried = try await recorder.migrate(from: [identity.legacyFilesFolder(home: .homeDirectory)], at: now())
                     let readings = carried.readings.map(\.added).reduce(0, +)
                     log.notice("The history of 1.0.0 is carried: \(carried.accounts.count, privacy: .public) accounts, \(readings, privacy: .public) readings.")
+                    if !carried.unread.isEmpty {
+                        log.error("Some of 1.0.0's history did not read and was left out: \(carried.unread.joined(separator: "; "), privacy: .private)")
+                    }
                 } catch {
                     log.error("The history of 1.0.0 was not carried, and the next launch tries again: \(String(describing: error), privacy: .private)")
                 }

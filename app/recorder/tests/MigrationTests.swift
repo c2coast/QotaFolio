@@ -52,11 +52,11 @@ struct MigrationTests {
         let folder = try LegacyFolder()
         let recorder = try Recorder(file: folder.store)
         let carried = try await recorder.migrate(from: [folder.folder], at: at)
-        #expect(carried == Recorder.Carried(accounts: [], readings: []))
+        #expect(carried == Recorder.Carried(accounts: [], readings: [], unread: []))
         #expect(try await recorder.accounts() == .neverHeld)
         #expect(try await recorder.readings().isEmpty)
         #expect(try await recorder.migrations() == [
-            .init(at: at, folders: [folder.folder.path], outcome: .carried, accounts: 0, readingsAdded: 0, readingsPresent: 0),
+            .init(at: at, folders: [folder.folder.path], outcome: .carried, accounts: 0, readingsAdded: 0, readingsPresent: 0, unread: []),
         ])
     }
 
@@ -69,11 +69,34 @@ struct MigrationTests {
         let (accounts, readings, census) = (try await recorder.accounts(), try await recorder.readings(), try await recorder.census())
 
         let again = try await recorder.migrate(from: [folder.folder, folder.folder], at: at + 60)
-        #expect(again == Recorder.Carried(accounts: [], readings: [.init(account: work, added: 0, present: 8)]))
+        #expect(again == Recorder.Carried(accounts: [], readings: [.init(account: work, added: 0, present: 8)], unread: []))
         #expect(try await recorder.accounts() == accounts)
         #expect(try await recorder.readings() == readings)
         #expect(try await recorder.census().readings == census.readings)
         #expect(try await recorder.migrations().map(\.readingsAdded) == [4, 0])
+    }
+
+    @Test("A book of history that does not read is left out and named, and the accounts are carried")
+    func aBrokenBook() async throws {
+        let folder = try LegacyFolder()
+        try Upgrade.write(into: folder)
+        try folder.write("usage-history.json", Data("not a book".utf8))
+        let recorder = try Recorder(file: folder.store)
+        let carried = try await recorder.migrate(from: [folder.folder], at: at)
+
+        #expect(carried.accounts.map(\.name) == ["Work", "Home"])
+        guard case .held(let held) = try await recorder.accounts() else {
+            Issue.record("a store whose history did not read holds no accounts: \(try await recorder.accounts())")
+            return
+        }
+        #expect(held == carried.accounts)
+        // The trace is gone. The snapshots' book still reads, and it holds the third poll alone.
+        #expect(carried.readings == [.init(account: work, added: 1, present: 0)])
+        #expect(carried.unread.count == 1)
+        #expect(carried.unread.first?.contains("usage-history.json") == true)
+        let runs = try await recorder.migrations()
+        #expect(runs.map(\.outcome) == [.carried])
+        #expect(runs.map(\.unread) == [carried.unread])
     }
 
     @Test("A catalog that breaks a rule of 1.0.0 fails the whole migration, and the store is as it was",

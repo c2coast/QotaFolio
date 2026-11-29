@@ -37,6 +37,7 @@ enum MigrateTool {
             for readings in carried.readings {
                 print("  \(readings.account.rawValue): \(readings.added) readings added, \(readings.present) held already")
             }
+            for book in carried.unread { print("  not read, and left out: \(book)") }
             print("")
             try await printCensus(of: recorder, at: into)
             try recorder.close()
@@ -83,6 +84,7 @@ enum MigrateTool {
         for run in census.migrations {
             let outcome = switch run.outcome {
             case .carried: "carried \(run.accounts ?? 0) accounts, added \(run.readingsAdded ?? 0) readings, held \(run.readingsPresent ?? 0) already"
+                + (run.unread.isEmpty ? "" : ", and left out \(run.unread.count) books that did not read")
             case .failed(let why): "failed: \(why)"
             case .unfinished: "did not finish"
             }

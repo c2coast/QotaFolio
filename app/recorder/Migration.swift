@@ -9,6 +9,8 @@ nonisolated extension Recorder {
         /// Empty when the store held accounts already, or when no folder holds a catalog.
         public let accounts: [Account]
         public let readings: [Readings]
+        /// Each book of history that was there and did not read, with why. It was left out.
+        public let unread: [String]
 
         public struct Readings: Hashable, Sendable {
             public let account: AccountID
@@ -26,6 +28,8 @@ nonisolated extension Recorder {
         public let accounts: Int?
         public let readingsAdded: Int?
         public let readingsPresent: Int?
+        /// Each book of history that was there and did not read, with why.
+        public let unread: [String]
 
         public enum Outcome: Hashable, Sendable {
             case carried
@@ -40,7 +44,8 @@ nonisolated extension Recorder {
     ///
     /// The accounts come from the catalog of the last folder that holds one, and only into a store that
     /// never held an account. Every catalog is read as strictly as 1.0.0 read it, and one that breaks a
-    /// rule fails the whole migration. The history goes in reading by reading, the trace's and the
+    /// rule fails the whole migration. A book of history that does not read is left out and named, so
+    /// a broken history never keeps the accounts from being carried. The history goes in reading by reading, the trace's and the
     /// snapshots', and a reading the store holds already is not added again, so folders that overlap
     /// merge and a second run adds nothing. What 1.0.0 derived, its forecast file and its ledger of
     /// completed weeks, is not carried.
@@ -72,10 +77,12 @@ nonisolated extension Recorder {
                     }
                 }
                 let readings = order.map { Carried.Readings(account: $0, added: counts[$0]!.added, present: counts[$0]!.present) }
+                let unread = files.flatMap(\.unread)
                 try db.execute(sql: """
-                    UPDATE migration SET outcome = 'carried', accounts = ?, readingsAdded = ?, readingsPresent = ? WHERE id = ?
-                    """, arguments: [accounts.count, readings.map(\.added).reduce(0, +), readings.map(\.present).reduce(0, +), run])
-                return Carried(accounts: accounts, readings: readings)
+                    UPDATE migration SET outcome = 'carried', accounts = ?, readingsAdded = ?, readingsPresent = ?, unread = ? WHERE id = ?
+                    """, arguments: [accounts.count, readings.map(\.added).reduce(0, +), readings.map(\.present).reduce(0, +),
+                                     String(decoding: try JSONEncoder().encode(unread), as: UTF8.self), run])
+                return Carried(accounts: accounts, readings: readings, unread: unread)
             }
         } catch {
             try? await db.write { db in
@@ -148,10 +155,12 @@ nonisolated extension Recorder {
         let catalog: [Account]?
         let trace: [[SentReading]]
         let snapshots: [SentReading]
+        let unread: [String]
     }
 
     /// One folder of version 1.0.0's files, each read in full and then decoded. A file that is not
-    /// there is no file; one that is there and does not read fails the migration.
+    /// there is no file. A catalog that is there and does not read fails the migration, because the
+    /// accounts cannot be guessed. A book of history that does not read is left out and named.
     static func legacyFiles(_ folder: URL) throws -> LegacyFiles {
         func read<T>(_ name: String, _ decode: (Data) throws -> T) throws -> T? {
             let file = folder.appending(path: name)
@@ -162,9 +171,19 @@ nonisolated extension Recorder {
                 throw Refused(description: "\(file.path): \(error)")
             }
         }
-        return LegacyFiles(catalog: try read("catalog.json", LegacyCatalog.accounts),
-                           trace: try read("usage-history.json", LegacyHistory.trace) ?? [],
-                           snapshots: try read("usage-snapshots.json", LegacyHistory.snapshots) ?? [])
+        var unread: [String] = []
+        func book<T>(_ name: String, _ decode: (Data) throws -> [T]) -> [T] {
+            do {
+                return try read(name, decode) ?? []
+            } catch {
+                unread.append(String(describing: error))
+                return []
+            }
+        }
+        let catalog = try read("catalog.json", LegacyCatalog.accounts)
+        let trace = book("usage-history.json", LegacyHistory.trace)
+        let snapshots = book("usage-snapshots.json", LegacyHistory.snapshots)
+        return LegacyFiles(catalog: catalog, trace: trace, snapshots: snapshots, unread: unread)
     }
 
     static func migrations(_ db: Database) throws -> [Migration] {
@@ -174,7 +193,8 @@ nonisolated extension Recorder {
                 at: Date(timeIntervalSince1970: row["at"]),
                 folders: try JSONDecoder().decode([String].self, from: Data((row["folders"] as String).utf8)),
                 outcome: outcome == "carried" ? .carried : outcome == "failed" ? .failed(row["failure"]) : .unfinished,
-                accounts: row["accounts"], readingsAdded: row["readingsAdded"], readingsPresent: row["readingsPresent"])
+                accounts: row["accounts"], readingsAdded: row["readingsAdded"], readingsPresent: row["readingsPresent"],
+                unread: try JSONDecoder().decode([String].self, from: Data((row["unread"] as String).utf8)))
         }
     }
 }

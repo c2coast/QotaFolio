@@ -19,10 +19,6 @@ public nonisolated final class Recorder: Sendable {
     public init(file: URL) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         db = try DatabasePool(path: file.path)
-        // A write returns once it is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
-        // the vault goes on only after the accounts it changed are kept. GRDB opens a pool with
-        // `synchronous = NORMAL`, which keeps a commit whole but may lose it to a power cut.
-        try db.writeWithoutTransaction { try $0.execute(sql: "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON") }
         try Self.schema.migrate(db)
     }
 
@@ -65,8 +61,20 @@ public nonisolated final class Recorder: Sendable {
 
     /// Replaces the accounts with this list, whole or not at all, and marks the store as having held
     /// accounts. Each is kept as given: its place, its name and its status.
+    ///
+    /// It returns once the list is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
+    /// the vault goes on only after the accounts it changed are kept. Every other write keeps GRDB's
+    /// `synchronous = NORMAL`, which keeps a commit whole and may lose the newest to a power cut. An
+    /// asking or a beat lost that way costs nothing, and a full sync for each would run all day.
     public func setAccounts(_ accounts: [Account]) async throws {
-        try await db.write { db in try Self.setAccounts(accounts, db) }
+        try await db.writeWithoutTransaction { db in
+            try db.execute(sql: "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON")
+            defer { try? db.execute(sql: "PRAGMA synchronous = NORMAL; PRAGMA fullfsync = OFF") }
+            try db.inTransaction {
+                try Self.setAccounts(accounts, db)
+                return .commit
+            }
+        }
     }
 
     static func accounts(_ db: Database) throws -> Accounts {
@@ -221,7 +229,8 @@ public nonisolated final class Recorder: Sendable {
                   failure TEXT CHECK ((failure IS NOT NULL) = (outcome IS 'failed')),
                   accounts INTEGER,
                   readingsAdded INTEGER,
-                  readingsPresent INTEGER
+                  readingsPresent INTEGER,
+                  unread TEXT NOT NULL DEFAULT '[]'
                 ) STRICT;
                 """)
         }
