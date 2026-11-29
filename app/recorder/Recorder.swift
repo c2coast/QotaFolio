@@ -220,6 +220,8 @@ public nonisolated final class Recorder: Sendable {
                   CHECK ((reading IS NULL) <> (reason IS NULL))
                 ) STRICT;
                 CREATE INDEX askingByAccount ON asking (account, at);
+                CREATE INDEX askingByReading ON asking (reading);
+                CREATE INDEX askingByAnswer ON asking (answer);
 
                 CREATE TABLE watch (
                   id INTEGER PRIMARY KEY,

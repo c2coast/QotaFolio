@@ -57,13 +57,15 @@ nonisolated extension Recorder {
 
     /// Each account's newest asking: the last recorded at its latest time. The app says from it
     /// whether the account's newest asking brought no reading, and why, after a relaunch as before.
+    /// Each is found through the index of an account's askings by time, so a year of askings costs
+    /// what a day costs.
     public func newestAskings() async throws -> [Asking] {
         try await db.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT * FROM asking WHERE NOT EXISTS (
-                    SELECT 1 FROM asking AS later WHERE later.account = asking.account
-                        AND (later.at > asking.at OR (later.at = asking.at AND later.id > asking.id)))
-                ORDER BY id
+                SELECT asking.* FROM (SELECT DISTINCT account FROM asking) AS each
+                JOIN asking ON asking.id = (
+                    SELECT id FROM asking AS newest WHERE newest.account = each.account ORDER BY newest.at DESC, newest.id DESC LIMIT 1)
+                ORDER BY asking.id
                 """).map { try Self.asking($0, db) }
         }
     }

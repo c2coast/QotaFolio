@@ -45,10 +45,11 @@ final class ProductionAppRuntime: AppRuntime {
 
     /// Opens the store in the identity's support folder and, until a migration from version 1.0.0
     /// has finished, carries 1.0.0's files into it from the App Group's folder, where they stay.
-    /// A migration that fails changes nothing, is kept as failed, and is tried again at the next
-    /// launch; until one finishes, the store's accounts are unreadable, so the sweep deletes nothing.
+    /// A migration that fails changes nothing and is tried again at the next launch. In the launch it
+    /// failed in, there is no store, whatever the store kept of the run: a run that could not even
+    /// write that it began would otherwise read as a store that never held an account.
     ///
-    /// A store that does not open, or whose readings do not read, is no store: the answer is nil, the
+    /// A store that does not open, or whose readings do not read, is no store either: the answer is nil, the
     /// accounts are unreadable and nothing polls, as for an unreadable list, and the app still starts,
     /// so Remove My Data is there to take the folder.
     private static func openStore(now: @escaping @Sendable () -> Date) async -> (recorder: Recorder, history: UsageRecord)? {
@@ -66,6 +67,7 @@ final class ProductionAppRuntime: AppRuntime {
                     }
                 } catch {
                     log.error("The history of 1.0.0 was not carried, and the next launch tries again: \(String(describing: error), privacy: .private)")
+                    return nil
                 }
             }
             return (recorder, try await UsageRecord.open(recorder, now: now, log: log))

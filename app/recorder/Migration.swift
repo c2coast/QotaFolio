@@ -159,14 +159,16 @@ nonisolated extension Recorder {
     }
 
     /// One folder of version 1.0.0's files, each read in full and then decoded. A file that is not
-    /// there is no file. A catalog that is there and does not read fails the migration, because the
+    /// there is no file, and only that: one the app may not read, or that the disk does not give,
+    /// is a file that did not read. A catalog that is there and does not read fails the migration, because the
     /// accounts cannot be guessed. A book of history that does not read is left out and named.
     static func legacyFiles(_ folder: URL) throws -> LegacyFiles {
         func read<T>(_ name: String, _ decode: (Data) throws -> T) throws -> T? {
             let file = folder.appending(path: name)
-            guard FileManager.default.fileExists(atPath: file.path) else { return nil }
             do {
                 return try decode(Data(contentsOf: file))
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                return nil
             } catch {
                 throw Refused(description: "\(file.path): \(error)")
             }

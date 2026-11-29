@@ -99,6 +99,22 @@ struct MigrationTests {
         #expect(runs.map(\.unread) == [carried.unread])
     }
 
+    @Test("A folder of 1.0.0's files that the app may not read fails the migration, and is never taken for no files")
+    func aFolderThatCannotBeRead() async throws {
+        let folder = try LegacyFolder()
+        try Upgrade.write(into: folder)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.folder.path) }
+        let recorder = try Recorder(file: folder.store)
+
+        await #expect(throws: (any Error).self) { try await recorder.migrate(from: [folder.folder], at: at) }
+        guard case .migrationUnsettled = try await recorder.accounts() else {
+            Issue.record("a store whose 1.0.0 folder could not be read says \(try await recorder.accounts())")
+            return
+        }
+        #expect(try await recorder.readings().isEmpty)
+    }
+
     @Test("A catalog that breaks a rule of 1.0.0 fails the whole migration, and the store is as it was",
           arguments: [Breach.sixAccounts, .signInOfAnotherAccount, .failedRevisionWhileConnected])
     func aBrokenCatalog(_ breach: Breach) async throws {

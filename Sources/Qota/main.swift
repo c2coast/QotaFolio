@@ -80,7 +80,7 @@ nonisolated func run(arguments: [String]) async -> Never {
     let now = Date()
     let store = identity.historyStore(home: .homeDirectory)
     guard FileManager.default.fileExists(atPath: store.path) else {
-        fail("qota: QotaFolio has not run yet, or has no accounts.", .noApp)
+        fail("qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.", .noApp)
     }
 
     // The accounts are read by the app's own rule: a store that never held one has none yet, and one

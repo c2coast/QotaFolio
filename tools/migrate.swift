@@ -31,7 +31,7 @@ enum MigrateTool {
             } catch {
                 fail("The migration failed, and the store is as it was: \(error)\n")
             }
-            print("Carried from \(from.map(\.path).joined(separator: ", ")) into \(into.path):")
+            print("Migrated from \(from.map(\.path).joined(separator: ", ")) into \(into.path):")
             if carried.accounts.isEmpty { print("  no accounts: the store held accounts already, or no folder holds a catalog") }
             for account in carried.accounts { print("  account " + describe(account)) }
             for readings in carried.readings {

@@ -98,6 +98,11 @@ public final class UsageRecord {
         } then: { record, recent in
             record.askings[id] = kept
             if let recent { record.readings[id] = recent.map(\.reading) }
+        } otherwise: { record in
+            // The store did not keep the asking, and the poll still came: the card says it, so its rows
+            // never stand as current on a reading older than the one in hand.
+            record.askings[id] = kept
+            if case .reading(let sent) = kept.outcome { record.readings[id, default: []].append(sent.reading) }
         }
     }
 
@@ -148,9 +153,10 @@ public final class UsageRecord {
     }
 
     /// Runs one write after every write before it, then hands what it read back over on the main
-    /// actor and publishes. A write that fails publishes nothing.
+    /// actor and publishes. A write that fails is logged, and publishes only what `otherwise` says.
     private func chain(_ write: @escaping @Sendable (Recorder) async throws -> [SentReading]?,
-                       then: @escaping @MainActor (UsageRecord, [SentReading]?) -> Void) {
+                       then: @escaping @MainActor (UsageRecord, [SentReading]?) -> Void,
+                       otherwise: (@MainActor (UsageRecord) -> Void)? = nil) {
         let (previous, recorder, log) = (chain, recorder, log)
         chain = Task { [weak self] in
             await previous.value
@@ -161,6 +167,9 @@ public final class UsageRecord {
                 self.onPublish?(self.readings, self.askings)
             } catch {
                 log.error("The store did not take a write: \(String(describing: error), privacy: .public)")
+                guard let self, let otherwise else { return }
+                otherwise(self)
+                self.onPublish?(self.readings, self.askings)
             }
         }
     }

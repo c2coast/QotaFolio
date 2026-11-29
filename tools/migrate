@@ -9,7 +9,7 @@
 # which may be absent. The files are only read. The accounts come from the last folder that holds a
 # catalog, and only into a store that never held an account; the readings of every folder go in,
 # and a reading the store holds already is not added again, so a second run adds nothing. It prints
-# what it carried for each account, then the store's counts: each account's readings by source and
+# what it migrated for each account, then the store's counts: each account's readings by source and
 # by limit, and every run of the migration.
 #
 # The tool is the project's target `migrate`, which the app scheme builds too. This script builds it
@@ -21,7 +21,7 @@ tool="$root/.build/DerivedData/Build/Products/Debug/migrate"
 
 newer() {
   find "$root/kit" "$root/app/recorder" "$root/tools/migrate.swift" "$root/project.yml" \
-    \( -path "$root/kit/tests" -o -path "$root/app/recorder/tests" -o -path "$root/app/recorder/legacy/tests" \) -prune -o \
+    \( -path "$root/kit/tests" -o -path "$root/app/recorder/tests" \) -prune -o \
     \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
 }
 
