@@ -5,7 +5,7 @@ import Kit
 /// `usage-history.json`, and the last poll of each account, `usage-snapshots.json`.
 ///
 /// A pure function of the books' bytes: the caller reads the files, or encodes the books it holds
-/// in memory as the files are, so the app, `qota` and `tools/forecast` read the same readings.
+/// in memory as the files are, so the migration and `tools/forecast` read the same readings.
 ///
 /// The trace keeps each limit's samples and the reset time of the occurrence now open, and not
 /// the reset in force at each sample. So that reset is rebuilt here, as the forecast's method
@@ -24,7 +24,7 @@ import Kit
 /// with each reset as the provider sent it. It is the last reading when it is newer than the trace,
 /// and it takes the place of the trace's last reading when the two are of the same second.
 ///
-/// Nonisolated, because the app's history writer reads its books through it off the main actor.
+/// Nonisolated, because the migration reads the books through it off the main actor.
 public nonisolated enum LegacyHistory {
     public struct Unreadable: Error, CustomStringConvertible {
         public let description: String

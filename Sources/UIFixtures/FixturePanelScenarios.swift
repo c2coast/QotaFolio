@@ -288,7 +288,7 @@ public nonisolated extension FixtureUIScenarios {
     }
 }
 
-/// Polls, generated the way a poller would have made them, and replayed into the app's books.
+/// Polls, generated the way a poller would have made them, and replayed into the app's store.
 nonisolated struct FixtureReplay {
     struct Weekly {
         let resetsAt: Date

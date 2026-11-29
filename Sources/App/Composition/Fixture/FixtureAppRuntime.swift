@@ -55,7 +55,7 @@ import UIFixtures
 /// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|accounts|alerts|privacy|updates|about>` — opens the
 ///   Settings window on that tab and prints `QF_SETTINGS_REGION`, with the window's number, for a
 ///   photograph.
-/// - `QOTAFOLIO_UI_PUBLISH_FILES=1` — the scenario's accounts and its polls are written into
+/// - `QOTAFOLIO_UI_PUBLISH_FILES=1` — the scenario's accounts and its askings are written into
 ///   this build's store through the Recorder, as the app keeps them, so `qota` has an app to
 ///   read. The process prints `QF_PUBLISHED` with the store's path, or `QF_PUBLISH_FAILED` with
 ///   the error.
@@ -315,9 +315,8 @@ final class FixtureAppRuntime: AppRuntime {
         panelShortcut.activate { [weak self] in
             self?.statusItem.togglePanel()
         }
-        // `qota` reads the catalog and the store, and a fixture build holds neither — this writes
-        // the scenario into both, as the app does, so `qota status` can be run against it on a
-        // Mac with no grant.
+        // `qota` reads the store, and a fixture build holds none — this writes the scenario into
+        // one, as the app does, so `qota status` can be run against it on a Mac with no grant.
         if ProcessInfo.processInfo.environment["QOTAFOLIO_UI_PUBLISH_FILES"] == "1" {
             publishScenarioFiles()
         }

@@ -4,9 +4,8 @@ import Kit
 /// `tools/forecast`: what the forecast said at every recorded poll, in each limit's verdict and in
 /// the sentences a person reads, what then happened, and how often it was right. Reads a history
 /// file of version 1.0.0, a folder of its files, where the snapshots give the newest poll, or the
-/// Recorder's store, a `.sqlite` file, read only. The
-/// shell script `tools/forecast` builds this and passes the frozen record first; a path the person
-/// gives replaces it.
+/// Recorder's store, a `.sqlite` file, read only. The shell script `tools/forecast` builds this and
+/// passes the frozen record first; a path the person gives replaces it.
 ///
 /// `--at` prints one moment as the app says it, each account's `AccountNow`: a name from
 /// `moments.json` beside the history, a day and a time, "2025-11-18 23:45", in the Mac's time zone,

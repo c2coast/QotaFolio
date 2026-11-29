@@ -68,9 +68,10 @@ public nonisolated final class Recorder: Sendable {
     /// accounts. Each is kept as given: its place, its name and its status.
     ///
     /// It returns once the list is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
-    /// the vault goes on only after the accounts it changed are kept. Every other write keeps GRDB's
-    /// `synchronous = NORMAL`, which keeps a commit whole and may lose the newest to a power cut. An
-    /// asking or a beat lost that way costs nothing, and a full sync for each would run all day.
+    /// the vault goes on only after the accounts it changed are kept. Every other write, the
+    /// migration's too, runs at `synchronous = NORMAL`, which keeps a commit whole and may lose the
+    /// newest to a power cut. An asking or a beat lost that way costs nothing, and a full sync for
+    /// each would run all day.
     public func setAccounts(_ accounts: [Account]) async throws {
         try await db.writeWithoutTransaction { db in
             try db.execute(sql: "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON")

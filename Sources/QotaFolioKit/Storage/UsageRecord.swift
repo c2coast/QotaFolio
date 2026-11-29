@@ -15,7 +15,7 @@ public typealias AccountAskings = [QotaFolioModel.AccountID: Asking]
 /// readings and its newest asking come back out of the store, and the store hears that the app is
 /// watching.
 ///
-/// Every call returns at once. The writes are chained in the order they were made, so an account's
+/// Every call but `close()` returns at once. The writes are chained in the order they were made, so an account's
 /// readings are read back after its own asking went in and after any earlier removal, and the
 /// Recorder runs each on its own queue. A write that fails is logged and costs that one asking: the
 /// card already shows the poll, and the next asking is recorded as if nothing happened.

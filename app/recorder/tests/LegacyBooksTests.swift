@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 /// The hand-written files of `LegacyBooks` against what version 1.0.0's own encoders wrote for the
-/// accounts and the polls of `Upgrade`, before they left the tree. The bytes below are their output, whole.
+/// accounts and the polls of `Upgrade`. The bytes below are their output, whole; the encoders are not in the tree.
 @Suite("1.0.0's files, written by hand")
 struct LegacyBooksTests {
     static let catalog = #"{"accounts":[{"credentialReference":"account\/00000000-0000-4000-8000-00000000000A","displayOrder":0,"id":{"rawValue":"00000000-0000-4000-8000-00000000000A"},"name":"Work","provider":"anthropic","providerIdentity":{"accountKey":"acct-1","emailAddress":"person@example.com","organizationKey":"org-1"},"status":"connected"},{"credentialReference":"account\/00000000-0000-4000-8000-00000000000B","displayOrder":1,"failedRevision":{"rawValue":"00000000-0000-4000-8000-0000000000C0"},"id":{"rawValue":"00000000-0000-4000-8000-00000000000B"},"name":"Home","provider":"openai","status":"needsReauthentication"}],"schemaVersion":1}"#

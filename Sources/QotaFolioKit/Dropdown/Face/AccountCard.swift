@@ -5,8 +5,9 @@ import SwiftUI
 
 /// One account, one card: the provider's mark, the person's name for the account, the plan, and
 /// a row for each limit as Kit says it at the panel's moment, with its verdict, and Kit's sentence
-/// when the newest asking brought no reading. Nothing on it directs. Behind a click the card grows in place to show the account's week as the Ceiling graph
-/// with its two sentences, then its plan and spend, with its chrome pinned.
+/// when the newest asking brought no reading. Nothing on it directs. Behind a click the card grows
+/// in place to show the account's week as the Ceiling graph with its two sentences, then its plan
+/// and spend, with its chrome pinned.
 ///
 /// The card speaks to VoiceOver as one informational sentence (`AccountAccessibilityPresentation`)
 /// and keeps its controls — the actions menu and the state's own affordance — as their own

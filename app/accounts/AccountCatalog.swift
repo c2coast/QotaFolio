@@ -7,8 +7,9 @@ import QotaFolioCore
 ///
 /// **The load state is the store's answer**, read once at launch, after the store opened and the
 /// migration from 1.0.0 ended and before the sweep of the Keychain: `StoredAccounts` says it. Only
-/// `.loaded` lets the sweep delete a sign-in. `.unreadable` holds no account and takes no change for
-/// the rest of the session: the panel says the list cannot be read, and the next launch reads again.
+/// `.loaded` lets the sweep delete a sign-in. `.unreadable` takes no change for the rest of the
+/// session, and holds no account when the store could not say which there are: the panel says the
+/// list cannot be read, and the next launch reads again.
 ///
 /// **A change applies to `accounts` at once**, so the panel never waits on the disk, and is then
 /// written whole to the store, on the store's own queue, in the order the changes were made. Changes

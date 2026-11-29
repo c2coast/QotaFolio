@@ -157,8 +157,8 @@ private nonisolated enum StoreEngineOperation: Sendable {
     /// What the app remembers between launches: the store, through the record. Absent in tests,
     /// which own their own state and should never touch a store.
     ///
-    /// Every call on it is synchronous and returns instantly — the store never waits on a write
-    /// and never learns whether one succeeded. That is the point: a number the user is looking at
+    /// Every call on it but `close()` is synchronous and returns instantly — the store never waits
+    /// on a write and never learns whether one succeeded. That is the point: a number the user is looking at
     /// must not be behind a disk.
     @ObservationIgnored let history: UsageRecord?
 

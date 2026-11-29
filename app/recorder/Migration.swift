@@ -45,8 +45,8 @@ nonisolated extension Recorder {
     /// The accounts come from the catalog of the last folder that holds one, and only into a store that
     /// never held an account. Every catalog is read as strictly as 1.0.0 read it, and one that breaks a
     /// rule fails the whole migration. A book of history that does not read is left out and named, so
-    /// a broken history never keeps the accounts from being carried. The history goes in reading by reading, the trace's and the
-    /// snapshots', and a reading the store holds already is not added again, so folders that overlap
+    /// a broken history never keeps the accounts from being carried. The history goes in reading by
+    /// reading, the trace's and the snapshots', and a reading the store holds already is not added again, so folders that overlap
     /// merge and a second run adds nothing. What 1.0.0 derived, its forecast file and its ledger of
     /// completed weeks, is not carried.
     ///

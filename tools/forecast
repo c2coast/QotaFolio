@@ -13,8 +13,7 @@
 # of version 1.0.0 works, such as a dated copy of the app's own, and so does a folder of its files:
 # there the snapshots in usage-snapshots.json give each account's newest poll, read as the app reads
 # them. A .sqlite file is the Recorder's store, read only. --json prints one line for each poll and
-# one for each score, with every number at full
-# precision. --at prints one moment as the app says it: each account's rows, its two sentences, its
+# one for each score, with every number at full precision. --at prints one moment as the app says it: each account's rows, its two sentences, its
 # menu bar and any spent limit that is back. The moment is a name from moments.json beside the
 # history file, such as after-banked-reset, a day and a time in the Mac's zone, or now. --since
 # prints and scores only the polls from a moment on, each still read on the whole history, so a

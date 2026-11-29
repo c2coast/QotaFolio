@@ -71,8 +71,8 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
     }
 
     /// The folder of version 1.0.0's files in the App Group's container: its catalog and its two books
-    /// of history, which the migration reads once into the store. Nothing writes them now, and the app
-    /// leaves them where they are, so 1.0.0 put back reads them as it left them.
+    /// of history, which the migration reads into the store. The app writes none of them and leaves
+    /// them where they are, so 1.0.0 put back reads them as it left them.
     public func legacyFilesFolder(home: URL) -> URL {
         home.appending(path: legacyFilesPath, directoryHint: .isDirectory)
     }

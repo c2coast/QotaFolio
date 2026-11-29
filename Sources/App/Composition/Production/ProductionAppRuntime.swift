@@ -94,8 +94,9 @@ final class ProductionAppRuntime: AppRuntime {
             browser: browser
         )
 
-        // The store opens, and 1.0.0's files are carried into it, before anything reads it. The
-        // accounts are read from it next, and only then does the sweep below look at the Keychain.
+        // The store opens, and the migration from 1.0.0 runs when none has finished, before anything
+        // reads it. The accounts are read from it next, and only then does the sweep below look at the
+        // Keychain.
         let record = await openStore(now: now)
         let catalog = AccountCatalog(recorder: record?.recorder, log: log)
         let keychainStore = KeychainTokenStore()
