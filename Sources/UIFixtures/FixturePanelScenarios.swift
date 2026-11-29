@@ -1,19 +1,17 @@
 import Foundation
 import QotaFolioCore
 
-/// A week of polls behind a fixture fleet, replayed through the app's own trace book.
+/// A week of polls behind a fixture fleet: every poll of each account, in time order.
 ///
 /// Nothing here is typed by hand into the panel: the staircases below are polls, and the
-/// books are what `UsageTraceBook` and `UsageSnapshotBook` keep of them. The fixture store reads
-/// the readings from these books as the app's history reads its own, and the Engine says them.
-/// A fixture panel therefore shows the real machinery on a synthetic week, not a picture of it.
+/// fixture store reads them into readings as the app reads its store, and the Engine says them.
+/// The lab writes the same polls into its own lane's store for `qota`. A fixture panel therefore
+/// shows the real machinery on a synthetic week, not a picture of it.
 public nonisolated struct FixtureFleetHistory: Sendable {
-    public let traces: UsageTraceBook
-    public let snapshots: UsageSnapshotBook
+    public let polls: [AccountID: [UsageSnapshot]]
 
-    public init(traces: UsageTraceBook, snapshots: UsageSnapshotBook) {
-        self.traces = traces
-        self.snapshots = snapshots
+    public init(polls: [AccountID: [UsageSnapshot]]) {
+        self.polls = polls
     }
 }
 
@@ -193,16 +191,72 @@ public nonisolated extension FixtureUIScenarios {
             snapshots: snapshots,
             pollStatus: [
                 personal.id: status(.current, now: now),
-                attilus.id: status(.stale(.temporarilyUnavailable), now: now, lastSuccessAt: now - 52 * 60),
+                attilus.id: status(.stale(.temporarilyUnavailable), now: now, attemptedAgo: 4 * 60, lastSuccessAt: now - 52 * 60),
                 work.id: status(.waitingForFirstSnapshot, now: now, lastSuccessAt: nil),
-                spare.id: status(.suspendedForReauthentication, now: now, lastSuccessAt: nil),
-                lab.id: status(.configurationFailure, now: now, lastSuccessAt: nil),
+                spare.id: status(.suspendedForReauthentication, now: now, attemptedAgo: 4 * 60, lastSuccessAt: nil),
+                lab.id: status(.configurationFailure, now: now, attemptedAgo: 4 * 60, lastSuccessAt: nil),
             ],
             loadState: .loaded,
             recoveryAdvisory: nil,
             activeFlow: nil,
             activeFlowProvider: nil,
             now: now
+        )
+    }
+
+    /// The newest asking of each account failed but one's. Attilus (Anthropic, Pro) read 38 minutes
+    /// ago and was refused for asking too often 3 minutes ago: its card keeps the last reading with
+    /// its time and says why. Work (ChatGPT, Plus) has never been read, and the provider could not be
+    /// reached a minute ago: its card has the sentence alone. Personal reads as ever beside them.
+    static func panelFailing(now: Date = .now) -> FixtureUIScenario {
+        let personal = account(index: 1, name: "Personal", provider: .anthropic)
+        let attilus = account(index: 2, name: "Attilus", provider: .anthropic)
+        let work = account(index: 3, name: "Work", provider: .openai)
+        let hour: TimeInterval = 3_600
+        let day: TimeInterval = 86_400
+
+        let snapshots: [AccountID: UsageSnapshot] = [
+            personal.id: UsageSnapshot(
+                provider: .anthropic,
+                readings: [
+                    UsageReading(scope: nil, period: .session, window: UsageWindow(usedPercent: 38, resetsAt: now + 2 * hour + 39 * 60, severity: nil)),
+                    UsageReading(scope: nil, period: .weekly, window: UsageWindow(usedPercent: 47, resetsAt: now + 1 * day + 19 * hour, severity: nil)),
+                ],
+                planName: "Max 20x",
+                fetchedAt: now - 120
+            ),
+            attilus.id: UsageSnapshot(
+                provider: .anthropic,
+                readings: [
+                    UsageReading(scope: nil, period: .session, window: UsageWindow(usedPercent: 71, resetsAt: now + 1 * hour + 38 * 60, severity: nil)),
+                    UsageReading(scope: nil, period: .weekly, window: UsageWindow(usedPercent: 62, resetsAt: now + 3 * day + 4 * hour, severity: nil)),
+                ],
+                planName: "Pro",
+                fetchedAt: now - 38 * 60
+            ),
+        ]
+        return FixtureUIScenario(
+            accounts: [personal, attilus, work],
+            snapshots: snapshots,
+            pollStatus: [
+                personal.id: status(.current, now: now),
+                attilus.id: status(.stale(.rateLimited(retryAt: now + 12 * 60)), now: now, attemptedAgo: 3 * 60, lastSuccessAt: now - 38 * 60),
+                work.id: status(.stale(.temporarilyUnavailable), now: now, attemptedAgo: 60, lastSuccessAt: nil),
+            ],
+            loadState: .loaded,
+            recoveryAdvisory: nil,
+            activeFlow: nil,
+            activeFlowProvider: nil,
+            now: now
+        )
+    }
+
+    /// The store holds accounts it cannot say: the migration from 1.0.0 failed or did not finish.
+    /// The panel is the takeover that says so, and no card is drawn.
+    static func panelUnreadable(now: Date = .now) -> FixtureUIScenario {
+        FixtureUIScenario(
+            accounts: [], snapshots: [:], pollStatus: [:], loadState: .unreadable,
+            recoveryAdvisory: nil, activeFlow: nil, activeFlowProvider: nil, now: now
         )
     }
 
@@ -223,18 +277,18 @@ public nonisolated extension FixtureUIScenarios {
         )
     }
 
-    private static func status(_ phase: AccountPollPhase, now: Date, lastSuccessAt: Date?? = nil) -> AccountPollStatus {
+    private static func status(_ phase: AccountPollPhase, now: Date, attemptedAgo: TimeInterval = 0, lastSuccessAt: Date?? = nil) -> AccountPollStatus {
         AccountPollStatus(
             phase: phase,
             isRefreshing: false,
-            lastAttemptAt: now,
+            lastAttemptAt: now - attemptedAgo,
             lastSuccessAt: lastSuccessAt ?? now.addingTimeInterval(-120),
             nextAttemptAt: now.addingTimeInterval(180)
         )
     }
 }
 
-/// Polls, generated the way a poller would have made them, and replayed into the app's books.
+/// Polls, generated the way a poller would have made them, and replayed into the app's store.
 nonisolated struct FixtureReplay {
     struct Weekly {
         let resetsAt: Date
@@ -288,7 +342,7 @@ nonisolated struct FixtureReplay {
     private static let pollSpacing: TimeInterval = 5 * 60
 
     func run() -> Result {
-        var traces = UsageTraceBook()
+        var kept: [AccountID: [UsageSnapshot]] = [:]
         var latest: [AccountID: UsageSnapshot] = [:]
 
         for account in accounts {
@@ -306,7 +360,7 @@ nonisolated struct FixtureReplay {
             polls.sort { $0.at < $1.at }
             var last: Date?
             for poll in polls where last.map({ poll.at > $0 }) ?? true {
-                traces.observe(poll.snapshot, for: account.config.id)
+                kept[account.config.id, default: []].append(poll.snapshot)
                 last = poll.at
             }
             if let final = polls.last?.snapshot {
@@ -314,12 +368,8 @@ nonisolated struct FixtureReplay {
             }
         }
 
-        let snapshots = UsageSnapshotBook(
-            accounts: latest.map { PersistedUsageSnapshot(account: $0.key, snapshot: $0.value) }
-                .sorted { $0.account.rawValue.uuidString < $1.account.rawValue.uuidString }
-        )
         return Result(
-            history: FixtureFleetHistory(traces: traces, snapshots: snapshots),
+            history: FixtureFleetHistory(polls: kept),
             latestSnapshots: latest
         )
     }

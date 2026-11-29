@@ -1058,25 +1058,25 @@
       }
     },
     "catalog.advisory.credentialsUnreadableCatalog.many": {
-      "comment": "Recovery advisory when multiple Keychain credentials survive a durably damaged account catalog.",
+      "comment": "Recovery advisory when multiple Keychain credentials survive an account list that cannot be read.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld saved sign-ins are still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable while the list is damaged."
+            "value": "%1$lld saved sign-ins are still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read."
           }
         }
       }
     },
     "catalog.advisory.credentialsUnreadableCatalog.one": {
-      "comment": "Recovery advisory when one Keychain credential survives a durably damaged account catalog.",
+      "comment": "Recovery advisory when one Keychain credential survives an account list that cannot be read.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 saved sign-in is still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable while the list is damaged."
+            "value": "1 saved sign-in is still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read."
           }
         }
       }
@@ -1118,25 +1118,13 @@
       }
     },
     "catalog.advisory.storeUnreachableUnreadableCatalog": {
-      "comment": "Recovery advisory when the account catalog is durably damaged and the credential store could not be checked.",
+      "comment": "Recovery advisory when the account list cannot be read and the credential store could not be checked.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "QotaFolio also couldn't check your saved sign-ins, so it doesn't know which of them remain. Nothing has been deleted or changed, so do not sign in again yet. Adding and changing accounts stays unavailable while the list is damaged."
-          }
-        }
-      }
-    },
-    "catalog.advisory.temporarilyUnreadable": {
-      "comment": "Recovery advisory when the account catalog read never happened and a retry is offered.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing about your saved sign-ins has changed. Adding and changing accounts stays unavailable until the list loads."
+            "value": "QotaFolio also couldn't check your saved sign-ins, so it doesn't know which of them remain. Nothing has been deleted or changed, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read."
           }
         }
       }
@@ -1153,50 +1141,14 @@
         }
       }
     },
-    "catalog.unreadable.body.damaged": {
-      "comment": "Unreadable-catalog guidance when the saved bytes are durably corrupt.",
+    "catalog.unreadable.body": {
+      "comment": "Guidance when the saved account list cannot be read. Reopening reads it again; removing QotaFolio deletes the saved sign-ins, so it comes last.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "QotaFolio's saved account list is damaged, so it can't be read. Nothing has been deleted. Reopening QotaFolio won't repair the list — Settings has the option to remove QotaFolio and start over."
-          }
-        }
-      }
-    },
-    "catalog.unreadable.body.temporary": {
-      "comment": "Unreadable-catalog guidance when the read never happened and an in-app retry is offered.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "QotaFolio couldn't read its saved accounts just now. Nothing has been deleted, and the list may load on the next attempt."
-          }
-        }
-      }
-    },
-    "catalog.unreadable.retryFailed": {
-      "comment": "VoiceOver announcement after an in-app catalog retry that did not recover.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "QotaFolio still couldn't read its saved accounts."
-          }
-        }
-      }
-    },
-    "catalog.unreadable.retrySucceeded": {
-      "comment": "VoiceOver announcement after an in-app catalog retry that recovered.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account list loaded."
+            "value": "QotaFolio couldn't read its saved accounts. Nothing has been deleted. Quit and reopen QotaFolio to try again. If the list still can't be read, Settings has the option to remove QotaFolio and start over."
           }
         }
       }
@@ -3110,7 +3062,7 @@
       }
     },
     "strip.catalogUnreadable": {
-      "comment": "Menu-bar strip words when the saved account list cannot be read. The retry lives in the panel, so this points there rather than offering one.",
+      "comment": "Menu-bar strip words when the saved account list cannot be read. The panel says what to do, so this points there.",
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -14,7 +14,7 @@ struct StripTests {
         if session { limits.append(Limit(kind: Limit.Kind(model: nil, period: .session), used: Percent(62)!, resets: ResetTime(noon + 7_200))) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
-        let now = try #require(AccountNow(readings: [Reading(account: AccountID(name), at: noon, limits: limits)],
+        let now = try #require(AccountNow(readings: [Reading(account: AccountID(name), at: noon, limits: limits)], asked: nil,
                                           words: TimeWords(timeZone: calendar.timeZone, now: noon + 60)))
         return .now(name: name, now)
     }
@@ -47,5 +47,27 @@ struct StripTests {
         #expect(strip.batteries.map(\.fill?.left) == [53, nil])
         #expect(strip.spoken == "QotaFolio. Personal: 53 percent left this week, 38 percent this session. Spare needs sign-in.")
         #expect(strip.tooltip == "Personal 53% left this week, 38% this session\nSpare — needs sign-in")
+    }
+
+    /// Spare was read at noon and asked again at 12:05 with no reading; Work was asked at 12:05 and
+    /// never read. Spare's battery keeps its last fill, and both say why in Kit's words.
+    @Test("An account whose newest asking failed says why, with its last fill or the outline")
+    func failed() throws {
+        let asked = { (name: String) in
+            Asking(account: AccountID(name), at: Self.noon + 300, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable))
+        }
+        let words = TimeWords(timeZone: TimeZone(identifier: "UTC")!, now: Self.noon + 600)
+        let spare = try #require(AccountNow(readings: [Reading(account: AccountID("Spare"), at: Self.noon, limits: [
+            Limit(kind: .week, used: Percent(47)!, resets: ResetTime(Self.noon + 3 * 86_400)),
+        ])], asked: asked("Spare"), words: words))
+        let work = try #require(AccountNow(readings: [], asked: asked("Work"), words: words))
+        let strip = Strip([.now(name: "Spare", spare), .now(name: "Work", work)], session: false)
+        #expect(strip.batteries.map(\.fill?.left) == [53, nil])
+        #expect(strip.tooltip == """
+            Spare 53% left this week, as of Mon 12:00. No reading at Mon 12:05. The provider could not be reached
+            Work — no reading at Mon 12:05. The provider could not be reached
+            """)
+        #expect(strip.spoken == "QotaFolio. Spare: 53 percent left this week, as of Mon 12:00. No reading at Mon 12:05. The provider could not be reached. "
+            + "Work: no reading at Mon 12:05. The provider could not be reached.")
     }
 }

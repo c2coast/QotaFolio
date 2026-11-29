@@ -117,6 +117,7 @@ import QotaFolioCore
             _ = store.snapshots
             _ = store.pollStatus
             _ = store.readings
+            _ = store.askings
             _ = privacy?.isBlanketed
             _ = stripShows?.shows
         } onChange: { [weak self] in
@@ -219,7 +220,7 @@ import QotaFolioCore
             return Strip(saying: qfLocalized(
                 "strip.catalogUnreadable",
                 defaultValue: "QotaFolio can't read its saved accounts. Open QotaFolio for details.",
-                comment: "Menu-bar strip words when the saved account list cannot be read. The retry lives in the panel, so this points there rather than offering one."
+                comment: "Menu-bar strip words when the saved account list cannot be read. The panel says what to do, so this points there."
             ))
         case .loading:
             return Strip(saying: qfLocalized("strip.loading", defaultValue: "Loading remaining quota.", comment: "Menu-bar strip words while the account list or the first reading is loading."))
@@ -233,7 +234,10 @@ import QotaFolioCore
         return Strip(accounts.map { account in
             let name = presentedAccountName(account, namesHidden: namesHidden)
             let level = AccountLevel.make(account: account, snapshot: store.snapshots[account.id], status: store.pollStatus[account.id])
-            if level.hasReading, let said = AccountNow(readings: store.readings[account.id] ?? [], words: words) {
+            // An account whose newest asking failed is said by Kit, with or without a reading, so the
+            // tooltip and the voice give its reason as the card does.
+            if let said = AccountNow(readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
+               level.hasReading || said.failed != nil {
                 return .now(name: name, said)
             }
             return quiet(name, level.state)

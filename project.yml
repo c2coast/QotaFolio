@@ -13,6 +13,8 @@ configs:
 packages:
   QotaFolioCore: { path: . }
   Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: 2.9.4 }
+  # The Recorder's SQLite, pinned like Sparkle. Only app/recorder/ imports it.
+  GRDB: { url: https://github.com/groue/GRDB.swift, exactVersion: 7.12.0 }
 settings:
   base:
     DEVELOPMENT_TEAM: NCCKY76LD4
@@ -27,8 +29,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.3.0"
-    CURRENT_PROJECT_VERSION: "130"
+    MARKETING_VERSION: "1.4.0"
+    CURRENT_PROJECT_VERSION: "140"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -51,7 +53,13 @@ targets:
     platform: macOS
     sources:
       - Sources/QotaFolioKit
+      - path: app/recorder
+        excludes: ["legacy/**", "tests/**"]
       - path: app/recorder/legacy
+        excludes: ["tests/**"]
+      - path: app/poll
+        excludes: ["tests/**"]
+      - path: app/accounts
         excludes: ["tests/**"]
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
@@ -63,6 +71,7 @@ targets:
       - { target: Graph, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(QOTAFOLIO_BUNDLE_ID).Kit
@@ -91,14 +100,19 @@ targets:
     dependencies:
       - { target: QotaFolioKit }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
+      # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
+      # module the framework imports. So each client names the package, and Xcode builds GRDB as one
+      # framework that the app embeds once.
+      - { package: GRDB, product: GRDB, link: true }
     settings:
       base:
         SKIP_INSTALL: "YES"
 
-  # `qota`: the terminal command. Reads the three group files by path and the hidden accounts
-  # from the app's preferences domain, and says each account in Kit's words through the reader
-  # the app uses. It links the Model target and Kit statically, into its own binary, and ships
-  # inside the app at Contents/MacOS/qota. No daemon, no socket, no network, never a token.
+  # `qota`: the terminal command. Reads the accounts and their readings from the store through the
+  # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
+  # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
+  # binary, and GRDB as the framework the app embeds, which it finds at @executable_path/../Frameworks.
+  # It ships inside the app at Contents/MacOS/qota. No daemon, no socket, no network, never a token.
   qota:
     type: tool
     platform: macOS
@@ -106,11 +120,14 @@ targets:
       - Sources/Qota
       - path: app/settings/hidden
         excludes: ["tests/**"]
-      - path: app/recorder/legacy
+      - path: app/recorder
         excludes: ["tests/**"]
+      - app/poll/Sent.swift
+      - app/accounts/StoredAccounts.swift
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioModel }
       - { target: Kit }
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(QOTAFOLIO_BUNDLE_ID).qota
@@ -142,6 +159,8 @@ targets:
       - { target: QotaFolioCoreFixtures, link: false }
       - { target: QotaFolioKitFixtures, link: false }
       - { package: Sparkle, product: Sparkle, link: false }
+      # As QotaFolioKitFixtures says: a client of QotaFolioKit names GRDB.
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(QOTAFOLIO_BUNDLE_ID)
@@ -548,11 +567,14 @@ targets:
       - app/settings/legacy
       - app/settings/hidden
       - app/main/tests
-      - app/recorder/legacy
+      - app/recorder
+      - app/poll
+      - app/accounts
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:
-      - { package: QotaFolioCore, product: QotaFolioModel }
+      - { package: QotaFolioCore, product: QotaFolioCore }
+      - { package: GRDB, product: GRDB }
       - { target: Kit }
     settings:
       base:
@@ -567,11 +589,30 @@ targets:
     sources:
       - tools/forecast.swift
       - tools/forecast-draw.swift
-      - path: app/recorder/legacy
+      - path: app/recorder
         excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
       - { target: Graph }
+      - { package: GRDB, product: GRDB }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # tools/migrate: the migration from version 1.0.0, run on any list of folders into any store, and the
+  # counts of a store. The app scheme builds it, and the script tools/migrate builds it through the
+  # scheme of the same name.
+  migrate:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/migrate.swift
+      - path: app/recorder
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: Kit }
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -579,7 +620,9 @@ targets:
 
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all } }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all } }
     test: { targets: [KitTests, GraphTests, AppTests] }
   forecast:
     build: { targets: { forecast: all } }
+  migrate:
+    build: { targets: { migrate: all } }

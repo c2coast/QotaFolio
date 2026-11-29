@@ -49,8 +49,8 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
     /// service whole.
     public var keychainService: String { "\(bundleID).oauth-token-set" }
 
-    /// The App Group whose container holds the history and the catalog of version 1.0.0, which the app
-    /// and the `qota` command read.
+    /// The App Group whose container holds the catalog and the history of version 1.0.0, which the
+    /// migration reads once into the store.
     public var appGroupIdentifier: String { "\(teamIdentifier).group.\(bundleID)" }
 
     /// The `UserDefaults` domain, which for an app is its bundle identifier.
@@ -62,6 +62,20 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
     /// The single-instance lease, in the support folder.
     public func leaseFile(home: URL) -> URL {
         home.appending(path: supportFolderPath + "/single-instance.lock", directoryHint: .notDirectory)
+    }
+
+    /// The Recorder's store, `history.sqlite`, in the support folder: the accounts, the readings, the
+    /// askings and the watch spans. Remove My Data takes it with the folder, once the store is closed.
+    public func historyStore(home: URL) -> URL {
+        home.appending(path: supportFolderPath + "/history.sqlite", directoryHint: .notDirectory)
+    }
+
+    /// The folder of version 1.0.0's files in the App Group's container: its catalog and its two books
+    /// of history, which the migration reads into the store. The app writes none of them and leaves
+    /// them where they are, so 1.0.0 put back reads them as it left them. Only Remove My Data deletes
+    /// them, with the rest of `ownedPlaces`.
+    public func legacyFilesFolder(home: URL) -> URL {
+        home.appending(path: legacyFilesPath, directoryHint: .isDirectory)
     }
 
     /// The preferences file of version 1.0.0, which macOS kept inside its sandbox container.
@@ -84,12 +98,13 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
         ]
         let group = "Library/Group Containers/\(appGroupIdentifier)/Library"
         let paths = outside + outside.map { legacyDataPath + "/" + $0 } + [
-            "\(group)/Application Support/\(SharedContainer.ownedDirectoryName)",
+            legacyFilesPath,
             "\(group)/Preferences/\(appGroupIdentifier).plist",
         ]
         return paths.map { home.appending(path: $0) }
     }
 
+    private var legacyFilesPath: String { "Library/Group Containers/\(appGroupIdentifier)/Library/Application Support/QotaFolio" }
     private var supportFolderPath: String { "Library/Application Support/\(bundleID)" }
     private var preferencesPath: String { "Library/Preferences/\(preferencesDomain).plist" }
     private var legacyDataPath: String { "Library/Containers/\(bundleID)/Data" }

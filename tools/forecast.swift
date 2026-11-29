@@ -3,9 +3,9 @@ import Kit
 
 /// `tools/forecast`: what the forecast said at every recorded poll, in each limit's verdict and in
 /// the sentences a person reads, what then happened, and how often it was right. Reads a history
-/// file of version 1.0.0, or a folder of its files, where the snapshots give the newest poll. The
-/// shell script `tools/forecast` builds this and passes the frozen record first; a path the person
-/// gives replaces it.
+/// file of version 1.0.0, a folder of its files, where the snapshots give the newest poll, or the
+/// Recorder's store, a `.sqlite` file, read only. The shell script `tools/forecast` builds this and
+/// passes the frozen record first; a path the person gives replaces it.
 ///
 /// `--at` prints one moment as the app says it, each account's `AccountNow`: a name from
 /// `moments.json` beside the history, a day and a time, "2025-11-18 23:45", in the Mac's time zone,
@@ -16,13 +16,13 @@ import Kit
 enum ForecastTool {
     static let usage = """
         usage: tools/forecast [--json] [--at <moment name | yyyy-MM-dd HH:mm | now>] [--since <moment name | yyyy-MM-dd HH:mm>]
-                              [--account <id>] [usage-history.json | folder]
+                              [--account <id>] [usage-history.json | folder | history.sqlite]
                tools/forecast --draw <moment name | yyyy-MM-dd HH:mm | now> [--dark] [--increased-contrast] [--reduce-transparency]
-                              [--12-hour] [--width <points>] [--out <file.png>] [--account <id>] [usage-history.json | folder]
+                              [--12-hour] [--width <points>] [--out <file.png>] [--account <id>] [usage-history.json | folder | history.sqlite]
 
         """
 
-    static func main() throws {
+    @MainActor static func main() async throws {
         var arguments = Array(CommandLine.arguments.dropFirst())
         var path = arguments.removeFirst()
         var json = false, at: String?, since: String?, only: String?, draw: String?, out: String?, look = Look()
@@ -46,7 +46,7 @@ enum ForecastTool {
             default: fail(usage)
             }
         }
-        let (history, readings) = try read(path)
+        let (history, readings, askings) = try await read(path)
         func kept(_ account: String?) -> [[Reading]] { readings.filter { account == nil || $0[0].account.rawValue == account } }
 
         if let draw {
@@ -56,7 +56,7 @@ enum ForecastTool {
         }
         if let at {
             guard let moment = moment(at, beside: history) else { fail("no moment \(at) beside \(path), and not a day and a time\n" + usage) }
-            printMoment(moment.at, moment.label, kept(only ?? moment.account))
+            printMoment(moment.at, moment.label, kept(only ?? moment.account), askings)
             return
         }
         let all = readings.map(Forecast.init(readings:))
@@ -88,17 +88,25 @@ enum ForecastTool {
     static func label(_ kind: Limit.Kind) -> String { kind.model ?? "week" }
 
     /// Each account's readings, from a history file alone or from a folder of version 1.0.0's files,
-    /// whose snapshots give the newest poll, through the reader the app uses. And the history file,
+    /// whose snapshots give the newest poll, through the reader the app uses, or from the Recorder's
+    /// store, with each account's askings, oldest first, which only a store keeps. And the file
     /// beside which the moments are.
-    static func read(_ path: String) throws -> (URL, [[Reading]]) {
+    static func read(_ path: String) async throws -> (URL, [[Reading]], [AccountID: [Asking]]) {
         var folder: ObjCBool = false
         let url = URL(fileURLWithPath: path)
+        if url.pathExtension == "sqlite" {
+            let recorder = try Recorder(readingOnly: url)
+            let readings = try await recorder.readings().map { $0.map(\.reading) }
+            var askings: [AccountID: [Asking]] = [:]
+            for account in readings.map({ $0[0].account }) { askings[account] = try await recorder.askings(of: account) }
+            return (url, readings, askings)
+        }
         guard FileManager.default.fileExists(atPath: path, isDirectory: &folder), folder.boolValue else {
-            return (url, try LegacyHistory.readings(history: Data(contentsOf: url), snapshots: nil))
+            return (url, try LegacyHistory.readings(history: Data(contentsOf: url), snapshots: nil), [:])
         }
         let history = url.appending(path: "usage-history.json"), snapshots = url.appending(path: "usage-snapshots.json")
         let book = FileManager.default.fileExists(atPath: snapshots.path) ? try Data(contentsOf: snapshots) : nil
-        return (history, try LegacyHistory.readings(history: Data(contentsOf: history), snapshots: book))
+        return (history, try LegacyHistory.readings(history: Data(contentsOf: history), snapshots: book), [:])
     }
 
     // MARK: - A moment
@@ -125,18 +133,21 @@ enum ForecastTool {
     }
 
     /// Each account as the app says it at the moment: the Engine's verdicts, then its rows, its two
-    /// sentences, its menu bar and any spent limit that is back, word for word.
-    static func printMoment(_ at: Date, _ name: String?, _ accounts: [[Reading]]) {
+    /// sentences, why its newest asking brought no reading, its menu bar and any spent limit that is
+    /// back, word for word.
+    static func printMoment(_ at: Date, _ name: String?, _ accounts: [[Reading]], _ askings: [AccountID: [Asking]]) {
         let zone = TimeZone.current
         let words = TimeWords(timeZone: zone, now: at)
         for readings in accounts {
-            guard let now = AccountNow(readings: readings, words: words) else {
+            let asked = askings[readings[0].account]?.last { $0.at <= at }
+            guard let now = AccountNow(readings: readings, asked: asked, words: words), let read = now.read, let week = now.week,
+                  let fill = now.menuBar.fill else {
                 print("\(readings[0].account.rawValue): no reading at or before \(day(at, zone))")
                 continue
             }
             print("\(name.map { "\($0). " } ?? "")Account \(now.account.rawValue) at \(day(at, zone)), "
-                + "the reading of \(day(now.read, zone)). Times are \(zone.identifier).")
-            if let picture = now.week.picture {
+                + "the reading of \(day(read, zone)). Times are \(zone.identifier).")
+            if let picture = week.picture {
                 for (kind, meter) in [(Limit.Kind.week, picture.now.week)] + (picture.model.flatMap { kind in picture.now.model.map { (kind, $0) } }.map { [$0] } ?? []) {
                     guard let verdict = picture.verdicts[kind] else { continue }
                     print("  \(pad(label(kind), 5))  \(pad(percent(meter.used), 6))  \(said(verdict, zone))")
@@ -151,9 +162,10 @@ enum ForecastTool {
                     print("  row    \(row.title) · \(words) · not read since")
                 }
             }
-            print("  says   \(now.week.sentences.forecast)")
-            if let record = now.week.sentences.record { print("  shows  \(record)") }
-            print("  menu   \(now.menuBar.text)  (\(level(now.menuBar.level)), fill \(now.menuBar.left)%)  aloud: \(now.menuBar.spoken)")
+            print("  says   \(week.sentences.forecast)")
+            if let record = week.sentences.record { print("  shows  \(record)") }
+            if let failed = now.failed { print("  failed \(failed.sentence)") }
+            print("  menu   \(now.menuBar.text)  (\(level(fill.level)), fill \(fill.left)%)  aloud: \(now.menuBar.spoken)")
             for back in SpentLimitBack.newest(in: readings.prefix { $0.at <= at }) {
                 print("  back   \(label(back.limit)), spent until \(day(back.spentUntil.instant, zone)), back by \(back.how == .reset ? "its reset" : "a banked reset")")
             }

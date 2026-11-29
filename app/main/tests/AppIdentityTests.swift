@@ -17,12 +17,16 @@ struct AppIdentityTests {
         #expect(release.statusItemAutosaveName == "net.c2coast.QotaFolio.status-item")
     }
 
-    @Test("The release's lease is in its support folder, and 1.0.0's settings are in its container")
+    @Test("The release's lease and store are in its support folder, 1.0.0's settings in its container, and its files in the group")
     func theReleaseFindsItsFilesUnderTheHomeFolder() {
         #expect(release.leaseFile(home: home).path
             == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio/single-instance.lock")
+        #expect(release.historyStore(home: home).path
+            == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio/history.sqlite")
         #expect(release.legacyPreferencesFile(home: home).path
             == "/home-of-a-test/Library/Containers/net.c2coast.QotaFolio/Data/Library/Preferences/net.c2coast.QotaFolio.plist")
+        #expect(release.legacyFilesFolder(home: home).path
+            == "/home-of-a-test/Library/Group Containers/NCCKY76LD4.group.net.c2coast.QotaFolio/Library/Application Support/QotaFolio")
     }
 
     @Test("Remove My Data takes these places of the release, and never 1.0.0's container itself")
@@ -53,7 +57,9 @@ struct AppIdentityTests {
         #expect(development.preferencesDomain != release.preferencesDomain)
         #expect(development.statusItemAutosaveName != release.statusItemAutosaveName)
         #expect(development.leaseFile(home: home) != release.leaseFile(home: home))
+        #expect(development.historyStore(home: home) != release.historyStore(home: home))
         #expect(development.legacyPreferencesFile(home: home) != release.legacyPreferencesFile(home: home))
+        #expect(development.legacyFilesFolder(home: home) != release.legacyFilesFolder(home: home))
     }
 
     @Test("Remove My Data in a development build reaches no place of the release")

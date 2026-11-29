@@ -1,0 +1,102 @@
+import Foundation
+import Kit
+import QotaFolioCore
+import QotaFolioModel
+import Testing
+
+/// The store's answer about the accounts, as the app's load state, on stores in a temporary folder.
+/// The expected states come from the rule the sweep of the Keychain rests on: it deletes only when
+/// the accounts are loaded, so a store that never held one is missing, and a store that cannot say
+/// which there are is unreadable, never loaded and never missing.
+@MainActor
+@Suite("The accounts on the store")
+struct StoredAccountsTests {
+    static let work = "00000000-0000-4000-8000-00000000000A"
+    static let home = "00000000-0000-4000-8000-00000000000B"
+    static let revision = "00000000-0000-4000-8000-0000000000C0"
+
+    static func kept(_ id: String, _ name: String, order: Int, status: Kit.Account.Status = .connected) -> Kit.Account {
+        Kit.Account(id: Kit.AccountID(id), provider: .anthropic, name: name, order: order, status: status, identity: nil)
+    }
+
+    /// The load state and the accounts of a catalog that read this store.
+    static func loaded(_ recorder: Recorder?) async -> (CatalogLoadState, [AccountConfig]) {
+        let catalog = AccountCatalog(recorder: recorder)
+        await catalog.load()
+        return (catalog.loadState, catalog.accounts)
+    }
+
+    @Test("A store that never held an account is missing, and one whose accounts were all removed is loaded and empty")
+    func missingAndEmptied() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        #expect(await Self.loaded(recorder) == (.missing, []))
+        try await recorder.setAccounts([])
+        #expect(await Self.loaded(recorder) == (.loaded, []))
+    }
+
+    @Test("A store's accounts load whole, each with its id, its sign-in named from the id, its place and its status")
+    func loadedWhole() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([
+            Self.kept(Self.home, "Home", order: 7, status: .needsSignIn(failedRevision: Self.revision)),
+            Self.kept(Self.work, "Work", order: 3),
+        ])
+        let (state, accounts) = await Self.loaded(recorder)
+        #expect(state == .loaded)
+        #expect(accounts.map(\.id.rawValue.uuidString) == [Self.work, Self.home])
+        #expect(accounts.map(\.credentialReference.rawValue) == ["account/" + Self.work, "account/" + Self.home])
+        #expect(accounts.map(\.name) == ["Work", "Home"])
+        #expect(accounts.map(\.displayOrder) == [0, 1])
+        #expect(accounts.map(\.authorizationState) == [
+            .connected, .needsReauthentication(failedRevision: CredentialRevision(rawValue: UUID(uuidString: Self.revision)!)),
+        ])
+    }
+
+    @Test("A migration from 1.0.0 that failed leaves the accounts unreadable, never loaded and never missing")
+    func failedMigration() async throws {
+        let folder = try LegacyFolder()
+        try folder.write("catalog.json", Data("not a catalog".utf8))
+        let recorder = try Recorder(file: folder.store)
+        await #expect(throws: (any Error).self) { try await recorder.migrate(from: [folder.folder], at: .distantPast) }
+        #expect(await Self.loaded(recorder) == (.unreadable, []))
+    }
+
+    @Test("A migration from 1.0.0 that began and never ended leaves the accounts unreadable, never loaded and never missing")
+    func unfinishedMigration() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        // What a run leaves when the app stops inside it: the row it wrote before it began, with no outcome.
+        try await recorder.db.write { try $0.execute(sql: "INSERT INTO migration (at, folders) VALUES (0, '[]')") }
+        #expect(try await recorder.migrations().map(\.outcome) == [.unfinished])
+        #expect(await Self.loaded(recorder) == (.unreadable, []))
+    }
+
+    @Test("A store that did not open, or that holds an id not written as the app writes one, is unreadable")
+    func noStoreAndAForeignID() async throws {
+        #expect(await Self.loaded(nil) == (.unreadable, []))
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home.lowercased(), "Home", order: 1)])
+        #expect(await Self.loaded(recorder) == (.unreadable, []))
+    }
+
+    @Test("An account read back and written again keeps its id and its refused revision, letter for letter")
+    func idsKeepTheirCase() throws {
+        let account = Self.kept(Self.home, "Home", order: 0, status: .needsSignIn(failedRevision: Self.revision))
+        let config = try AccountConfig(kept: account)
+        #expect(config.credentialReference == CredentialReference(accountID: config.id))
+        #expect(config.credentialReference.rawValue == "account/00000000-0000-4000-8000-00000000000B")
+        #expect(Kit.Account(config) == account)
+    }
+
+    @Test("A hidden id kept in lower case hides the store's account kept in upper case")
+    func hiddenMeetAsUUIDs() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1)])
+        guard case .loaded(let accounts) = StoredAccounts(try await recorder.accounts()) else {
+            Issue.record("the store's accounts did not load")
+            return
+        }
+        let hidden = HiddenAccounts.ids(stored: [Self.work.lowercased()])
+        let reading = SurfaceReading(accounts: accounts, newest: { _, _ in nil }, readAt: .distantPast).hiding(hidden)
+        #expect(reading.accounts.map(\.name) == ["Home"])
+    }
+}

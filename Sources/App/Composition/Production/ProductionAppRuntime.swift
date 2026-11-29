@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import OSLog
 import Sparkle
 import QotaFolioCore
 import QotaFolioKit
@@ -12,7 +13,6 @@ final class ProductionAppRuntime: AppRuntime {
     private let providerEnvironment: ProviderEnvironment
     private let providerSuites: [AccountProvider: ProviderSuite]
 
-    private let catalogStore: FileCatalogStore
     private let catalog: AccountCatalog
     private let keychainStore: KeychainTokenStore
     private let vault: QotaFolioTokenVault
@@ -43,6 +43,40 @@ final class ProductionAppRuntime: AppRuntime {
 
     private var started = false
 
+    /// Opens the store in the identity's support folder and, until a migration from version 1.0.0
+    /// has finished, carries 1.0.0's files into it from the App Group's folder, where they stay.
+    /// A migration that fails changes nothing and is tried again at the next launch. In the launch it
+    /// failed in, there is no store, whatever the store kept of the run: a run that could not even
+    /// write that it began would otherwise read as a store that never held an account.
+    ///
+    /// A store that does not open, or whose readings do not read, is no store either: the answer is nil, the
+    /// accounts are unreadable and nothing polls, as for an unreadable list, and the app still starts,
+    /// so Remove My Data is there to take the folder.
+    private static func openStore(now: @escaping @Sendable () -> Date) async -> (recorder: Recorder, history: UsageRecord)? {
+        let identity = AppIdentity.current
+        let log = Logger(subsystem: identity.bundleID, category: "history")
+        do {
+            let recorder = try Recorder(file: identity.historyStore(home: .homeDirectory))
+            if try await !recorder.migrations().contains(where: { $0.outcome == .carried }) {
+                do {
+                    let carried = try await recorder.migrate(from: [identity.legacyFilesFolder(home: .homeDirectory)], at: now())
+                    let readings = carried.readings.map(\.added).reduce(0, +)
+                    log.notice("The history of 1.0.0 is carried: \(carried.accounts.count, privacy: .public) accounts, \(readings, privacy: .public) readings.")
+                    if !carried.unread.isEmpty {
+                        log.error("Some of 1.0.0's history did not read and was left out: \(carried.unread.joined(separator: "; "), privacy: .private)")
+                    }
+                } catch {
+                    log.error("The history of 1.0.0 was not carried, and the next launch tries again: \(String(describing: error), privacy: .private)")
+                    return nil
+                }
+            }
+            return (recorder, try await UsageRecord.open(recorder, now: now, log: log))
+        } catch {
+            log.error("The store did not open, and the accounts are unreadable: \(String(describing: error), privacy: .private)")
+            return nil
+        }
+    }
+
     static func make() async throws -> ProductionAppRuntime {
         let log = ProductionRedactingLogger()
         let transport = CancellableURLSessionTransport()
@@ -62,8 +96,11 @@ final class ProductionAppRuntime: AppRuntime {
             browser: browser
         )
 
-        let catalogStore = FileCatalogStore(url: try FileCatalogStore.defaultURL())
-        let catalog = AccountCatalog(store: catalogStore, log: log)
+        // The store opens, and the migration from 1.0.0 runs when none has finished, before anything
+        // reads it. The accounts are read from it next, and only then does the sweep below look at the
+        // Keychain.
+        let record = await openStore(now: now)
+        let catalog = AccountCatalog(recorder: record?.recorder, log: log)
         let keychainStore = KeychainTokenStore()
         let vault = QotaFolioTokenVault(
             itemStore: keychainStore,
@@ -88,7 +125,7 @@ final class ProductionAppRuntime: AppRuntime {
             ]
         )
 
-        catalog.load()
+        await catalog.load()
         let records = reconcileRecords(from: catalog.accounts)
         let scan = await vault.scanStoredCredentials()
         let startupReauthenticated = await applyStartupReconciliation(
@@ -108,7 +145,8 @@ final class ProductionAppRuntime: AppRuntime {
             clock: ContinuousPollClock(),
             vault: vault,
             providers: usageProviders,
-            activityLease: AppNapLease()
+            activityLease: AppNapLease(),
+            history: record?.history
         )
         let store = pollingSystem.store
         store.reconcile(
@@ -232,7 +270,13 @@ final class ProductionAppRuntime: AppRuntime {
             // is what does it, with the same `revokers` dictionary Disconnect already uses.
             credentials: vault,
             surroundings: UninstallSurroundings(
-                stopPolling: { _ = await pollingSystem.stopAndDrain() },
+                // The store closes with the polling, after the accounts' last write, so its files can go
+                // with the support folder.
+                stopPolling: {
+                    _ = await pollingSystem.stopAndDrain()
+                    await catalog.drainPendingCommits()
+                    await pollingSystem.closeHistory()
+                },
                 removeStatusItem: { statusItem.clearSavedStateAndRemove() },
                 quit: { requestApplicationTermination() }
             )
@@ -264,7 +308,6 @@ final class ProductionAppRuntime: AppRuntime {
             endpointGuard: endpointGuard,
             providerEnvironment: providerEnvironment,
             providerSuites: providerSuites,
-            catalogStore: catalogStore,
             catalog: catalog,
             keychainStore: keychainStore,
             vault: vault,
@@ -297,7 +340,6 @@ final class ProductionAppRuntime: AppRuntime {
         endpointGuard: ProviderEndpointGuard,
         providerEnvironment: ProviderEnvironment,
         providerSuites: [AccountProvider: ProviderSuite],
-        catalogStore: FileCatalogStore,
         catalog: AccountCatalog,
         keychainStore: KeychainTokenStore,
         vault: QotaFolioTokenVault,
@@ -327,7 +369,6 @@ final class ProductionAppRuntime: AppRuntime {
         self.endpointGuard = endpointGuard
         self.providerEnvironment = providerEnvironment
         self.providerSuites = providerSuites
-        self.catalogStore = catalogStore
         self.catalog = catalog
         self.keychainStore = keychainStore
         self.vault = vault
@@ -399,8 +440,8 @@ final class ProductionAppRuntime: AppRuntime {
     ///
     /// Account changes close first and their writers get their wait, because a removal whose
     /// credential delete is still in flight is a credential still on the Mac after the user asked
-    /// for it to go. Polling stops next, then the catalog's commit chain is flushed, then the
-    /// surfaces come down.
+    /// for it to go. Polling stops next, then the accounts' writes are flushed and the store closes,
+    /// then the surfaces come down.
     ///
     /// **Nothing here can refuse the quit.** A drain that does not finish inside the budget costs
     /// at worst a rotated refresh token that reached the provider and not the Keychain, or an
@@ -416,10 +457,11 @@ final class ProductionAppRuntime: AppRuntime {
             await accountLifecycle.beginOrdinaryShutdown()
             panelController.hide(reason: .termination)
             _ = await pollingSystem.stopAndDrain()
-            // After the stop, so nothing is still arriving, and inside the same budget as every
-            // other drain: a quit that waits on a disk is still a quit that waits.
-            await pollingSystem.flushHistory()
+            // The accounts' last write, then the store closes: after the stop, so nothing is still
+            // arriving, and inside the same budget as every other drain. A quit that waits on a disk
+            // is still a quit that waits.
             await catalog.drainPendingCommits()
+            await pollingSystem.closeHistory()
         }
         if await awaitWithinTerminationDeadline(
             Self.terminationBudget,

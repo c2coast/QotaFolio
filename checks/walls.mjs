@@ -114,15 +114,56 @@ export const walls = [
     ],
   },
   {
+    folder: "app/recorder/",
+    imports: ["CryptoKit", "Foundation", "GRDB", "Kit"],
+    importFix: "The Recorder keeps Kit's values in SQLite through GRDB, and nothing of the old tree. The old tree hands it Kit's values.",
+    calls: [
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Recorder reads no clock. Each write takes its time from the caller." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "The Recorder keeps what it is handed, and runs no program." },
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The Recorder keeps the answers the app was sent, and asks no server." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The Recorder takes its file and the folders it reads. The app derives them from its identity." },
+    ],
+  },
+  {
+    folder: "app/recorder/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
+    importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog through QotaFolioModel, and read the store through the Recorder.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
     folder: "app/recorder/legacy/",
     imports: ["Foundation", "Kit"],
     importFix: "The reader of 1.0.0's history turns the file's bytes into kit's values, and needs nothing else.",
     calls: pure("The reader of 1.0.0's history"),
   },
   {
-    folder: "app/recorder/legacy/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
-    importFix: "The reader's tests fill version 1.0.0's books through QotaFolioModel, as the app does, and read them back.",
-    calls: [],
+    folder: "app/accounts/",
+    imports: ["Foundation", "Kit", "Observation", "QotaFolioCore", "QotaFolioModel"],
+    importFix: "The accounts keep the old tree's list in the Recorder's store, and read Kit's accounts back. They need nothing else.",
+    calls: pure("The accounts' code"),
+  },
+  {
+    folder: "app/accounts/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    importFix: "The accounts' tests run the catalog on a store in a temporary folder, and need nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the accounts works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
+    folder: "app/poll/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
+    importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",
+    calls: pure("The poll's mapping"),
+  },
+  {
+    folder: "app/poll/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    importFix: "The mapping's tests run it on values worked by hand and through a store in a temporary folder, and need nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the mapping works in a temporary folder, never in the home folder." },
+    ],
   },
 ];

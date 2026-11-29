@@ -10,7 +10,7 @@ public nonisolated struct FixtureUIScenario: Sendable {
     public let activeFlow: AccountFlowPhase?
     public let activeFlowProvider: AccountProvider?
     public let now: Date
-    /// A week of polls behind the accounts, when the scenario has one: the books the fixture
+    /// A week of polls behind the accounts, when the scenario has one: the polls the fixture
     /// store reads each account's readings from.
     public let history: FixtureFleetHistory?
 
@@ -45,6 +45,8 @@ public nonisolated enum FixtureUIScenarios {
         switch name {
         case "face": return panelFace(now: now)
         case "states": return panelStates(now: now)
+        case "failing": return panelFailing(now: now)
+        case "unreadable": return panelUnreadable(now: now)
         case "new-account": return panelNewAccount(now: now)
         case "mixed": return mixedFiveAccounts()
         case "device-code": return addFlowDeviceCode()

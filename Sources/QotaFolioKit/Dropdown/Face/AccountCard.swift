@@ -4,9 +4,10 @@ import QotaFolioCore
 import SwiftUI
 
 /// One account, one card: the provider's mark, the person's name for the account, the plan, and
-/// a row for each limit as Kit says it at the panel's moment, with its verdict. Nothing on it
-/// directs. Behind a click the card grows in place to show the account's week as the Ceiling graph
-/// with its two sentences, then its plan and spend, with its chrome pinned.
+/// a row for each limit as Kit says it at the panel's moment, with its verdict, and Kit's sentence
+/// when the newest asking brought no reading. Nothing on it directs. Behind a click the card grows
+/// in place to show the account's week as the Ceiling graph with its two sentences, then its plan
+/// and spend, with its chrome pinned.
 ///
 /// The card speaks to VoiceOver as one informational sentence (`AccountAccessibilityPresentation`)
 /// and keeps its controls — the actions menu and the state's own affordance — as their own
@@ -15,7 +16,7 @@ struct AccountCard: View {
     let account: AccountConfig
     let face: AccountFace
     /// What Kit says of the account at the panel's minute, built by the list. None before its first
-    /// reading.
+    /// reading, unless its newest asking failed.
     let now: AccountNow?
     /// The words at the panel's minute, on the person's clock.
     let words: TimeWords
@@ -45,7 +46,7 @@ struct AccountCard: View {
             stateLine
             if isExpanded {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let now { OpenedWeek(week: now.week, words: words) }
+                    if let week = now?.week { OpenedWeek(week: week, words: words) }
                     PlanLine(face: face, snapshot: store.snapshots[account.id])
                 }
                 .padding(.top, 4)
@@ -101,6 +102,12 @@ struct AccountCard: View {
         return VStack(alignment: .leading, spacing: 8) {
             header(note: note.shown)
             if case .windows = face.body, let now {
+                // Why nothing newer came stands with "As of", above the numbers it speaks of. Under
+                // the last row it would read as that one limit's verdict.
+                if let failed, !face.needsSignIn, !face.hasSetupIssue {
+                    stateText(failed)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 LimitRows(rows: now.rows)
             }
         }
@@ -165,7 +172,9 @@ struct AccountCard: View {
     }
 
     /// The one thing a resting card says of its state, shown and spoken: a spent account's return,
-    /// or the time its last-known numbers were read. Each carries its day, in Kit's words.
+    /// or the time its last-known numbers were read. Each carries its day, in Kit's words. The
+    /// numbers are last known when this run's poll did not land, or when the store's newest asking
+    /// of the account failed, as after a relaunch.
     private func headerNote(_ now: AccountNow?, _ words: TimeWords) -> (shown: String?, backAt: String?, asOf: String?) {
         if face.isSpent {
             guard let back = face.returnsAt else {
@@ -174,13 +183,18 @@ struct AccountCard: View {
             let day = words.day(ResetTime(back).instant)
             return (qfLocalized("face.backAt", defaultValue: "Back at \(day)", comment: "Header note on an account with nothing spendable now: the day and time it comes back."), day, nil)
         }
-        if face.isLastKnown, let read = now?.readWords ?? face.observedAt.map(words.day) {
+        if face.isLastKnown || now?.failed != nil, let read = now?.readWords ?? face.observedAt.map(words.day) {
             return (qfLocalized("face.asOf", defaultValue: "As of \(read)", comment: "Header note when the numbers on the card are the last known ones: the day and time they were read."), nil, read)
         }
         return (nil, nil, nil)
     }
 
     // MARK: The state's own line and affordance
+
+    /// Kit's sentence for the newest asking, when it brought no reading. It is the state line's words
+    /// wherever the card has one, and a line of its own between the header and the last reading
+    /// otherwise. The live poll's state decides the button beside it.
+    private var failed: String? { now?.failed?.sentence }
 
     @ViewBuilder private var stateLine: some View {
         switch face.body {
@@ -197,7 +211,7 @@ struct AccountCard: View {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityHidden(true)
-                stateText(qfLocalized("face.waiting", defaultValue: "Waiting for the first reading", comment: "State line on an account that is connected and has not answered yet."))
+                stateText(failed ?? qfLocalized("face.waiting", defaultValue: "Waiting for the first reading", comment: "State line on an account that is connected and has not answered yet."))
                 Spacer(minLength: 0)
             }
             .padding(.top, 1)
@@ -205,7 +219,7 @@ struct AccountCard: View {
             setupIssueLine
         case .noReading:
             HStack(spacing: 8) {
-                stateText(qfLocalized("face.noReading", defaultValue: "No reading", comment: "State line on an account the provider answered nothing usable for."))
+                stateText(failed ?? qfLocalized("face.noReading", defaultValue: "No reading", comment: "State line on an account the provider answered nothing usable for."))
                 Spacer(minLength: 8)
                 Button(qfLocalized("action.retry", defaultValue: "Retry", comment: "Retry refreshing one account.")) {
                     store.requestRefresh(account.id)
@@ -226,7 +240,7 @@ struct AccountCard: View {
     /// button is the state's own affordance, not advice.
     private var signInLine: some View {
         HStack(spacing: 8) {
-            stateText(qfLocalized("face.needsSignIn", defaultValue: "Needs sign-in", comment: "State line on an account whose grant has lapsed."))
+            stateText(failed ?? qfLocalized("face.needsSignIn", defaultValue: "Needs sign-in", comment: "State line on an account whose grant has lapsed."))
             Spacer(minLength: 8)
             Button(qfLocalized("face.signIn", defaultValue: "Sign In…", comment: "Button on an account whose grant has lapsed; starts the sign-in again.")) {
                 reconnect()
@@ -243,7 +257,7 @@ struct AccountCard: View {
 
     private var setupIssueLine: some View {
         HStack(spacing: 8) {
-            stateText(qfLocalized("face.setupIssue", defaultValue: "Setup issue", comment: "State line on an account that cannot be polled until it is repaired."))
+            stateText(failed ?? qfLocalized("face.setupIssue", defaultValue: "Setup issue", comment: "State line on an account that cannot be polled until it is repaired."))
             Spacer(minLength: 8)
             Button(qfLocalized("face.openSettings", defaultValue: "Open Settings…", comment: "Button on an account with a setup issue; opens QotaFolio Settings.")) {
                 openSettings()
@@ -255,11 +269,13 @@ struct AccountCard: View {
         }
     }
 
-    /// The state's words, hidden from VoiceOver because the card's sentence already says them.
+    /// The state's words, hidden from VoiceOver because the card's sentence already says them. A
+    /// sentence that needs two lines gets them, at any text size.
     private func stateText(_ text: String) -> some View {
         Text(text)
             .font(Tokens.Typography.body.font)
             .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityHidden(true)
     }
 
@@ -287,6 +303,7 @@ struct AccountCard: View {
             rows: now?.rows.map(\.spoken) ?? [],
             backAt: note.backAt,
             asOf: note.asOf,
+            noReading: failed,
             namesHidden: namesHidden
         )
     }

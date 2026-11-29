@@ -1,15 +1,19 @@
 import Foundation
 
 extension AccountNow {
-    /// The account at the moment the words are said, `words.now`, from its readings in time order.
-    /// None before its first reading of any limit.
+    /// The account at the moment the words are said, `words.now`, from its readings in time order
+    /// and its newest asking. None before its first reading of any limit, unless its newest asking
+    /// failed.
     ///
     /// The Engine reads the week of the poll in force and the poll before it, and nothing older,
     /// so the cost is one week's whatever the history holds. A forecast for a week whose reset has
     /// passed is not said: the rows say the reset, and the week has no picture. Nor is a run-out
     /// time that has passed with no newer reading: the polls have stopped, and the card's "As of"
     /// says how old the numbers are.
-    public init?(readings: [Reading], words: TimeWords) {
+    ///
+    /// The asking is said when it ended in no reading, at or before the moment and after the newest
+    /// reading. A reading that came after it, from any asking, clears it.
+    public init?(readings: [Reading], asked: Asking?, words: TimeWords) {
         let now = words.now
         var end = readings.startIndex, high = readings.endIndex
         while end < high {
@@ -17,7 +21,18 @@ extension AccountNow {
             if readings[mid].at <= now { end = mid + 1 } else { high = mid }
         }
         let known = readings[..<end]
-        guard let newest = known.last, !newest.limits.isEmpty else { return nil }
+        let newest = known.last.flatMap { $0.limits.isEmpty ? nil : $0 }
+        let failed: Failed? = asked.flatMap { asked in
+            guard case .noReading(let reason) = asked.outcome, asked.at <= now, asked.at > known.last?.at ?? .distantPast else { return nil }
+            return Failed(reason: reason, at: asked.at, sentence: "No reading at \(words.day(asked.at)). \(reason.why).")
+        }
+        guard let newest else {
+            guard let failed, let asked else { return nil }
+            let why = "no reading at \(words.day(failed.at)). \(failed.reason.why)"
+            self.init(account: asked.account, read: nil, readWords: nil, rows: [], week: nil, failed: failed,
+                      menuBar: MenuBar(fill: nil, text: why, spoken: why))
+            return
+        }
         let forecast = Forecast(readings: Array(Self.lastWeek(of: known)))
         let poll = forecast.poll(at: now)
         let reset = poll.map { now >= $0.resets.instant } ?? false
@@ -33,8 +48,13 @@ extension AccountNow {
             reset ? Week(picture: nil, sentences: Sentences(forecast: said.weekReset(picture.resets), record: nil))
                 : Week(picture: picture, sentences: picture.sentences(in: words))
         } ?? Week(picture: nil, sentences: Sentences(forecast: Said.noWeek(read: known.contains { $0.limit(.week) != nil }), record: nil))
-        self.init(account: newest.account, read: newest.at, readWords: words.day(newest.at), rows: rows, week: week,
-                  menuBar: said.menuBar(limits, now: now))
+        let readWords = words.day(newest.at)
+        var menuBar = said.menuBar(limits, now: now)
+        if let failed {
+            let since = ", as of \(readWords). \(failed.sentence.dropLast())"
+            menuBar = MenuBar(fill: menuBar.fill, text: menuBar.text + since, spoken: menuBar.spoken + since)
+        }
+        self.init(account: newest.account, read: newest.at, readWords: readWords, rows: rows, week: week, failed: failed, menuBar: menuBar)
     }
 
     /// The readings of the week in force at the last of them, with the reading of the week before
@@ -117,17 +137,17 @@ private struct Said {
         let limit = limits[0], what = subject(limit.kind), span = span(limit.kind.period)
         if let resets = limit.resets, now >= resets.instant {
             let reset = "\(what) reset \(words.day(resets.instant))"
-            return AccountNow.MenuBar(limit: limit.kind, left: 100, level: Level(used: 0), text: reset, spoken: "\(reset), not read since")
+            return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: 100, level: Level(used: 0)), text: reset, spoken: "\(reset), not read since")
         }
         if limit.used.value >= 100 {
             let spent = "\(what) spent" + (limit.resets.map { ", back \(words.day($0.instant))" } ?? "")
-            return AccountNow.MenuBar(limit: limit.kind, left: 0, level: Level(used: limit.used.value), text: spent, spoken: spent)
+            return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: 0, level: Level(used: limit.used.value)), text: spent, spoken: spent)
         }
         let left = Whole.left(limit.used.value)
         let session = limits.dropFirst().first { other in
             other.kind == Limit.Kind(model: nil, period: .session) && other.resets.map { now < $0.instant } ?? true
         }.map { Whole.left($0.used.value) }
-        return AccountNow.MenuBar(limit: limit.kind, left: left, level: Level(used: limit.used.value),
+        return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: left, level: Level(used: limit.used.value)),
                                   text: "\(left)% left \(span)" + (session.map { ", \($0)% this session" } ?? ""),
                                   spoken: "\(left) percent left \(span)" + (session.map { ", \($0) percent this session" } ?? ""))
     }
@@ -158,6 +178,23 @@ private struct Said {
         case .week: "this week"
         case .session: "this session"
         case .other: "until it resets"
+        }
+    }
+}
+
+extension NoReading {
+    /// Why an asking brought no reading, as the sentence says it after "No reading at Thu 14:05. ".
+    /// Each names who refused or what did not read, in words a person can act on.
+    var why: String {
+        switch self {
+        case .rateLimited: "The provider asked the app to slow down"
+        case .unavailable: "The provider could not be reached"
+        case .unreadableAnswer: "The provider’s answer could not be read"
+        case .signInRefused: "The provider refused the sign-in"
+        case .needsSignIn: "The account needs a new sign-in"
+        case .signInUnreadable: "The sign-in in the Keychain could not be read"
+        case .keychainUnavailable: "The Keychain could not be reached"
+        case .misconfigured: "The account’s setup needs a repair in Settings"
         }
     }
 }

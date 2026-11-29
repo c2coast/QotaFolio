@@ -71,15 +71,14 @@ public nonisolated struct SurfaceAccount: Hashable, Sendable, Identifiable {
     }
 }
 
-/// What the app has written, read whole by a process outside it.
+/// The app's accounts with their newest polls, read whole by a process outside it.
 ///
-/// The `qota` command is a separate process. It cannot see the store, so it sees the files: the
-/// catalog for who the accounts are and in what order, and the snapshot book for what each one
-/// holds. This is that read, once, into one value.
+/// The `qota` command is a separate process. It reads the accounts and each account's newest poll
+/// from the app's store, and this is that read, once, into one value.
 public nonisolated struct SurfaceReading: Hashable, Sendable {
     /// The accounts, in the person's order.
     public let accounts: [SurfaceAccount]
-    /// The instant the files were read.
+    /// The instant the store was read.
     public let readAt: Date
 
     public init(accounts: [SurfaceAccount], readAt: Date) {
@@ -90,45 +89,13 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
     /// The latest instant any account's numbers were true at.
     public var observedAt: Date? { accounts.compactMap(\.observedAt).max() }
 
-    /// What a read can come back with. Three answers, because a reader shows a different
-    /// sentence for each: numbers, "open QotaFolio to add an account", or "cannot read".
-    public enum Availability: Sendable {
-        case reading(SurfaceReading)
-        /// The app has never written a catalog here: it has not run, or it has no accounts yet.
-        case noApp
-        /// A file is there and this build cannot use it.
-        case unreadable
-    }
-
-    /// One read of the app's files in `container`.
-    public static func read(
-        container: SharedContainer,
-        fileManager: FileManager = .default,
-        now: Date = Date()
-    ) -> Availability {
-        let records: [AccountRecord]
-        switch container.readBytes(.catalog, fileManager: fileManager) {
-        case .absent:
-            return .noApp
-        case .unreadable:
-            return .unreadable
-        case .loaded(let data):
-            guard case .loaded(let loaded) = AccountCatalogCodec.decode(data) else { return .unreadable }
-            records = loaded
-        }
-
-        let snapshots: UsageSnapshotBook
-        switch container.readBytes(.snapshots, fileManager: fileManager) {
-        case .absent:
-            snapshots = UsageSnapshotBook()
-        case .unreadable:
-            return .unreadable
-        case .loaded(let data):
-            let read: UsageHistoryRead<UsageSnapshotBook> = UsageHistoryCodec.decode(data)
-            guard let book = read.book else { return .unreadable }
-            snapshots = book
-        }
-
+    /// The accounts in the person's order, each with its newest poll as `newest` gives it for the
+    /// account and its provider.
+    public init(
+        accounts records: [AccountConfig],
+        newest: (AccountID, AccountProvider) -> UsageSnapshot?,
+        readAt now: Date
+    ) {
         let accounts = records
             .sorted { lhs, rhs in
                 lhs.displayOrder == rhs.displayOrder
@@ -136,9 +103,8 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
                     : lhs.displayOrder < rhs.displayOrder
             }
             .map { record in
-                let snapshot = snapshots.snapshot(for: record.id)?.makeUsageSnapshot()
-                let needsSignIn = record.status == .needsReauthentication
-                let reading = snapshot.flatMap { $0.provider == record.provider ? $0 : nil }
+                let snapshot = newest(record.id, record.provider)
+                let needsSignIn = record.authorizationState != .connected
                 return SurfaceAccount(
                     id: record.id,
                     name: record.name,
@@ -152,13 +118,12 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
                         isWaitingForFirstReading: true,
                         snapshot: snapshot
                     ),
-                    windows: reading.map(windows(in:)) ?? [],
-                    observedAt: reading?.fetchedAt,
-                    planName: reading?.planName
+                    windows: snapshot.map(Self.windows(in:)) ?? [],
+                    observedAt: snapshot?.fetchedAt,
+                    planName: snapshot?.planName
                 )
             }
-
-        return .reading(SurfaceReading(accounts: accounts, readAt: now))
+        self.init(accounts: accounts, readAt: now)
     }
 
     /// Every window one snapshot reports whose number can be projected onto `0...100`, in the
@@ -168,30 +133,5 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
         snapshot.readings
             .filter { remainingPercent(fromUsedPercent: $0.window.usedPercent) != nil }
             .map(SurfaceWindow.init(reading:))
-    }
-}
-
-/// What one plain read of a shared file came back with.
-public nonisolated enum SharedFileRead: Sendable {
-    case absent
-    case loaded(Data)
-    /// Larger than this build will read, or not readable at all.
-    case unreadable
-}
-
-extension SharedContainer {
-    /// One file, read whole, from a process that only reads.
-    ///
-    /// The app's own writers walk descriptor-relative with `O_NOFOLLOW`; a reader of a file the
-    /// app wrote atomically into its own group container needs none of that. The size is checked
-    /// before the bytes are allocated, with the same bound the file's own reader applies.
-    public func readBytes(_ file: SharedFile, fileManager: FileManager = .default) -> SharedFileRead {
-        let url = self.url(for: file)
-        guard fileManager.fileExists(atPath: url.path) else { return .absent }
-        guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
-              size <= file.maximumBytes,
-              let data = try? Data(contentsOf: url, options: [.uncached])
-        else { return .unreadable }
-        return .loaded(data)
     }
 }
