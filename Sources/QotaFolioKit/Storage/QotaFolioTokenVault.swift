@@ -87,8 +87,8 @@ private nonisolated enum RefreshPreparedResult: Sendable {
 /// The credentials, and the one thread that is allowed to wait on `securityd`.
 ///
 /// This actor runs on its own `DispatchSerialQueue` rather than the default actor executor, for
-/// the same reason `CatalogCommitWriter` and `UsageHistoryWriter` do — and with more force than
-/// either. Every `CredentialItemStore` call below is a synchronous `SecItemCopyMatching`,
+/// the same reason `CatalogCommitWriter` does — and with more force than
+/// it. Every `CredentialItemStore` call below is a synchronous `SecItemCopyMatching`,
 /// `SecItemUpdate` or `SecItemDelete`: an XPC round trip to `securityd` that returns when
 /// `securityd` decides, and that can wait on a locked keychain, on a user unlocking one, or on a
 /// device that has not woken up. A file write blocks for milliseconds and has an upper bound you

@@ -9,12 +9,9 @@ import QotaFolioKit
     public private(set) var isPanelVisible: Bool
     public private(set) var manualRefresh: ManualRefreshActivity?
     public private(set) var usageUpdates: UsageUpdatesState
-    /// Each account's readings, read from the fixture's books by the reader the app's history
-    /// uses. Empty until `replay(_:)`.
+    /// Each account's readings: its polls as the store keeps them, read as the Engine reads them.
+    /// Empty until `replay(_:)`.
     public private(set) var readings: AccountReadings = [:]
-    /// The books the readings are read from: a scenario's replayed week, or its snapshots alone.
-    @ObservationIgnored private var traces = UsageTraceBook()
-    @ObservationIgnored private var books = UsageSnapshotBook()
 
     @ObservationIgnored public private(set) var isRunning = false
     @ObservationIgnored public private(set) var refreshAllCallCount = 0
@@ -71,24 +68,17 @@ import QotaFolioKit
         refreshRequests.append(id)
     }
 
-    /// Takes a scenario's books, or with none its snapshots alone, and publishes the readings the
-    /// app's history would read from them.
-    public func replay(traces: UsageTraceBook?, snapshots replayed: UsageSnapshotBook?) {
-        if let traces, let replayed {
-            (self.traces, books) = (traces, replayed)
-        } else {
-            books = UsageSnapshotBook()
-            for (id, snapshot) in snapshots { books.record(PersistedUsageSnapshot(account: id, snapshot: snapshot)) }
+    /// Takes a scenario's polls, or with none its snapshots alone, and publishes the readings the
+    /// app would read from its store.
+    public func replay(_ polls: [AccountID: [UsageSnapshot]]?) {
+        readings = (polls ?? snapshots.mapValues { [$0] }).reduce(into: [:]) { readings, account in
+            readings[account.key] = account.value.map { $0.reading(of: account.key) }
         }
-        readings = AccountReadings(traces: self.traces, snapshots: books)
     }
 
-    /// One poll arriving, as the app's history records it: into the books, then the readings and
-    /// the snapshot published.
+    /// One poll arriving, as the app records it: its reading and its snapshot published.
     public func record(_ snapshot: UsageSnapshot, for id: AccountID) {
-        books.record(PersistedUsageSnapshot(account: id, snapshot: snapshot))
-        traces.observe(snapshot, for: id)
         snapshots[id] = snapshot
-        readings = AccountReadings(traces: traces, snapshots: books)
+        readings[id, default: []].append(snapshot.reading(of: id))
     }
 }

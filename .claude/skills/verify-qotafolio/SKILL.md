@@ -43,9 +43,9 @@ The lab runs on the owner's own Mac, beside his work. Ask him before you run `qf
 
 - Scenarios: `face` (four accounts with a week of history, times anchored to now), `states` (stale, waiting, needs sign-in, setup issue), `new-account`, `mixed` (five accounts, fixed date), `device-code`, `recovery`, `empty`, `first-run`.
 - Extra `QOTAFOLIO_UI_*=value` arguments pass straight to the app, for example `"$Q" launch face QOTAFOLIO_UI_STRIP=week`. The header of `FixtureAppRuntime.swift` documents every one.
-- `qfv launch` always adds `QOTAFOLIO_UI_PUBLISH_FILES=1`, so the scenario is written into the lane's App Group through the app's own codecs and `qota` has something to read.
+- `qfv launch` always adds `QOTAFOLIO_UI_PUBLISH_FILES=1`, so the scenario's catalog is written into the lane's App Group through the app's own codec, and its polls into the lane's store, `~/Library/Application Support/net.c2coast.QotaFolio.dev.verify/history.sqlite`, through the Recorder. `qota` then has something to read.
 - **Ready means usable.** `launch` waits until the status item exists in the accessibility tree with its spoken sentence. It fails with the log path if the app exits or the item does not appear within 20 s.
-- Then `launch` waits at most 4 s for the app to print `QF_PUBLISHED` or `QF_PUBLISH_FAILED`. Its JSON says `"published":true` when the scenario's files are in the lane's App Group. With `"published":false`, read `qfv log` before you run `qfv qota`.
+- Then `launch` waits at most 4 s for the app to print `QF_PUBLISHED` or `QF_PUBLISH_FAILED`. Its JSON says `"published":true` when the scenario's catalog and its store are written. With `"published":false`, read `qfv log` before you run `qfv qota`.
 - `build` prints `{"ok":…,"exit":…,"source":"<stamp>"}`. The stamp is a hash of every file the build reads, committed or not: each path that `.ci.toml` gives the `swift` stack. On failure, read the axbuild report it names, per the `axiom-build` skill.
 
 ## Doctor

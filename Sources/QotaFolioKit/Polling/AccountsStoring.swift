@@ -13,8 +13,9 @@ import QotaFolioCore
   /// surface that offers a refresh — the footer button, the status menu's Refresh Now, the card —
   /// has to read that fact instead of calling into a store that returns without doing anything.
   var usageUpdates: UsageUpdatesState { get }
-  /// Each account's readings, the newest poll last, as the history reads them from its books
-  /// after every recorded poll. Empty until the books are first read.
+  /// Each account's readings, the newest poll last, as the record reads them from the store after
+  /// every recorded asking that added a reading, bounded to what the Engine reads of the week in
+  /// force. Empty until the store is first read.
   ///
   /// A view says an account at a moment by building `AccountNow(readings:words:)` from them
   /// with the panel's own time, because the words depend on the moment: "today", a reset that

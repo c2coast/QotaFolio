@@ -73,9 +73,9 @@ public nonisolated struct SurfaceAccount: Hashable, Sendable, Identifiable {
 
 /// What the app has written, read whole by a process outside it.
 ///
-/// The `qota` command is a separate process. It cannot see the store, so it sees the files: the
-/// catalog for who the accounts are and in what order, and the snapshot book for what each one
-/// holds. This is that read, once, into one value.
+/// The `qota` command is a separate process. It reads the catalog for who the accounts are and in
+/// what order, and the caller hands it each account's newest poll from the store. This is that
+/// read, once, into one value.
 public nonisolated struct SurfaceReading: Hashable, Sendable {
     /// The accounts, in the person's order.
     public let accounts: [SurfaceAccount]
@@ -100,9 +100,11 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
         case unreadable
     }
 
-    /// One read of the app's files in `container`.
+    /// One read of the app's catalog in `container`, with each account's newest poll as `newest`
+    /// gives it for the account and its provider.
     public static func read(
         container: SharedContainer,
+        newest: (AccountID, AccountProvider) -> UsageSnapshot?,
         fileManager: FileManager = .default,
         now: Date = Date()
     ) -> Availability {
@@ -117,18 +119,6 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
             records = loaded
         }
 
-        let snapshots: UsageSnapshotBook
-        switch container.readBytes(.snapshots, fileManager: fileManager) {
-        case .absent:
-            snapshots = UsageSnapshotBook()
-        case .unreadable:
-            return .unreadable
-        case .loaded(let data):
-            let read: UsageHistoryRead<UsageSnapshotBook> = UsageHistoryCodec.decode(data)
-            guard let book = read.book else { return .unreadable }
-            snapshots = book
-        }
-
         let accounts = records
             .sorted { lhs, rhs in
                 lhs.displayOrder == rhs.displayOrder
@@ -136,9 +126,9 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
                     : lhs.displayOrder < rhs.displayOrder
             }
             .map { record in
-                let snapshot = snapshots.snapshot(for: record.id)?.makeUsageSnapshot()
+                let snapshot = newest(record.id, record.provider)
                 let needsSignIn = record.status == .needsReauthentication
-                let reading = snapshot.flatMap { $0.provider == record.provider ? $0 : nil }
+                let reading = snapshot
                 return SurfaceAccount(
                     id: record.id,
                     name: record.name,

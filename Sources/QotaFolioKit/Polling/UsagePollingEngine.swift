@@ -12,7 +12,14 @@ nonisolated struct FlightHandle: Sendable {
     let id: UInt64
     let task: Task<Void, Never>
     let timeoutTask: Task<Void, Never>
+    /// What made the app ask, and when, by the wall and by the poll clock: the asking the Recorder
+    /// keeps begins here.
+    let trigger: PollTrigger
+    let askedAt: Date
+    let startedAt: PollInstant
     var latestGETStartedAt: Date?
+    /// The provider's newest answer in this flight, whole. A retry after a 401 replaces it.
+    var answer: Data?
     var isSettled: Bool
 }
 
@@ -276,7 +283,11 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
             id: flightID,
             task: requestTask,
             timeoutTask: timeoutTask,
+            trigger: trigger,
+            askedAt: clock.wallNow(),
+            startedAt: now,
             latestGETStartedAt: nil,
+            answer: nil,
             isSettled: false
         )
         states[id] = state
@@ -483,18 +494,19 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
             token: token,
             trigger: trigger
         )
-        let result = await withTaskCancellationHandler {
-            await handle.result()
+        let reply = await withTaskCancellationHandler {
+            await handle.reply()
         } onCancel: {
             handle.cancel()
         }
+        recordAnswer(key, reply.answer)
 
         guard let state = currentState(key) else {
             return nil
         }
         if Task.isCancelled { return .temporaryFailure(attemptedAt: attemptedAt) }
 
-        switch result {
+        switch reply.result {
         case .success(let snapshot):
             guard snapshot.provider == state.config.provider,
                   snapshot.provider == provider.provider
@@ -666,11 +678,19 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         states[key.account] = state
 
         if let snapshotDisposition {
+            // The settled flight is one asking: when it began, what made it, how long it took to
+            // settle, and the provider's last answer in it.
+            let asking = PollAsking(
+                at: flight.askedAt,
+                trigger: flight.trigger,
+                took: clock.duration(from: flight.startedAt, to: clock.now()),
+                answer: flight.answer
+            )
             // `inFlight` deliberately remains installed through this awaited report. A later
             // caller joins the settled flight instead of starting a successor that could overtake
             // this report or overlap the owned request.
             await reporter?.receive(
-                report(state, isRefreshing: false, snapshot: snapshotDisposition)
+                report(state, isRefreshing: false, snapshot: snapshotDisposition, asking: asking)
             )
         }
     }
@@ -784,6 +804,13 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
 
     // MARK: - State access
 
+    private func recordAnswer(_ key: FlightKey, _ answer: Data?) {
+        guard let answer, var state = currentState(key), var flight = state.inFlight else { return }
+        flight.answer = answer
+        state.inFlight = flight
+        states[key.account] = state
+    }
+
     private func recordGETStart(_ key: FlightKey, attemptedAt: Date) {
         guard var state = currentState(key),
               var flight = state.inFlight
@@ -847,7 +874,8 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
     private func report(
         _ state: AccountState,
         isRefreshing: Bool,
-        snapshot: SnapshotDisposition
+        snapshot: SnapshotDisposition,
+        asking: PollAsking? = nil
     ) -> PollReport {
         PollReport(
             accountID: state.config.id,
@@ -860,7 +888,8 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
             lastRequestStartedAt: state.lastRequestStartedAt,
             cachedAt: state.cache?.at,
             backoffUntil: state.backoffUntil,
-            consecutiveFailures: state.consecutiveFailures
+            consecutiveFailures: state.consecutiveFailures,
+            asking: asking
         )
     }
 }

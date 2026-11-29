@@ -2,12 +2,12 @@ import Foundation
 import Kit
 import QotaFolioModel
 
-/// What `qota status` prints, decided from the files and nothing else.
+/// What `qota status` prints, decided from the catalog and the store and nothing else.
 ///
-/// Who, in what order and under what name comes from the catalog and the snapshots, as
-/// `SurfaceReading` reads them. What each account says comes from Kit: its readings, read from the
-/// history and the snapshots by the reader the app uses, said at the moment the command runs as
-/// `AccountNow`. So each row is the card's row, word for word.
+/// Who, in what order and under what name comes from the catalog, and the plan and the time of
+/// each account's newest poll from the store, as `SurfaceReading` reads them. What each account
+/// says comes from Kit: its readings, read from the store as the app reads them, said at the moment
+/// the command runs as `AccountNow`. So each row is the card's row, word for word.
 nonisolated enum StatusReport {
     /// The document `--json` prints.
     struct Document: Codable, Equatable, Sendable {

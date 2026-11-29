@@ -86,8 +86,8 @@ private nonisolated enum StoreEngineOperation: Sendable {
     public private(set) var isPanelVisible = false
     public private(set) var manualRefresh: ManualRefreshActivity?
 
-    /// Each account's readings, as the history last read them from its books. Replaced whole
-    /// when they change, after each recorded poll and each account forgotten.
+    /// Each account's readings, as the record last read them from the store. Replaced whole when
+    /// they change, after each recorded asking that added a reading and each account forgotten.
     public private(set) var readings: AccountReadings = [:]
 
     /// Whether quota updates are still running for this run of the app.
@@ -151,30 +151,13 @@ private nonisolated enum StoreEngineOperation: Sendable {
     @ObservationIgnored let pathMonitorFactory: @MainActor () -> any NetworkPathMonitoring
     @ObservationIgnored let displayVisibilityProbe: @MainActor () -> DisplayVisibility
 
-    /// What the app remembers between launches. Absent in tests, which own their own state and
-    /// should never touch the container.
+    /// What the app remembers between launches: the store, through the record. Absent in tests,
+    /// which own their own state and should never touch a store.
     ///
-    /// Every call on it is synchronous, returns instantly, and cannot fail — the store never
-    /// waits on a history write and never learns whether one succeeded. That is the point: a
-    /// number the user is looking at must not be behind a disk.
-    @ObservationIgnored let history: UsageHistory?
-
-    public convenience init(
-        clock: any PollClock,
-        vault: any TokenVault,
-        providers: [AccountProvider: any ProductionUsageProvider],
-        activityLease: any ProcessActivityLeasing
-    ) {
-        self.init(
-            clock: clock,
-            engine: UsagePollingEngine(clock: clock, vault: vault, providers: providers),
-            activityLease: activityLease,
-            lifecycle: nil,
-            pathMonitorFactory: { SystemNetworkPathMonitor() },
-            systemConditions: { PollingSystemConditions.current() },
-            history: UsageHistory.live()
-        )
-    }
+    /// Every call on it is synchronous and returns instantly — the store never waits on a write
+    /// and never learns whether one succeeded. That is the point: a number the user is looking at
+    /// must not be behind a disk.
+    @ObservationIgnored let history: UsageRecord?
 
     internal init(
         clock: any PollClock,
@@ -193,7 +176,7 @@ private nonisolated enum StoreEngineOperation: Sendable {
         // No default, deliberately. An optional dependency with a quiet default is a feature
         // that can be absent and never announce it — `ProductionUsagePollingSystem` builds the
         // store through this initialiser. Every caller says which it wants.
-        history: UsageHistory?
+        history: UsageRecord?
     ) {
         self.clock = clock
         self.engine = engine
@@ -254,12 +237,13 @@ private nonisolated enum StoreEngineOperation: Sendable {
         //
         // Only on a cold start. A stop/start cycle already holds newer numbers in memory than
         // the file does, and re-reading would walk the display backwards.
-        if snapshots.isEmpty, let restored = history?.restoreSnapshots(), !restored.isEmpty {
+        if snapshots.isEmpty, let restored = history?.restoreSnapshots(providers: knownConfigs.mapValues(\.provider)), !restored.isEmpty {
             snapshots = restored
         }
         if readings.isEmpty {
             history?.restoreReadings()
         }
+        history?.startWatching()
 
         let configs = stableConfigs()
         ops.yield(
@@ -480,6 +464,11 @@ private nonisolated enum StoreEngineOperation: Sendable {
         let id = report.accountID
         lastReport[id] = report
 
+        if let asking = report.asking {
+            let adopted: UsageSnapshot? = if case .replaced(let snapshot) = report.snapshot { snapshot } else { nil }
+            history?.record(asking, of: id, snapshot: adopted, phase: report.phase)
+        }
+
         switch report.snapshot {
         case .unchanged:
             break
@@ -508,26 +497,19 @@ private nonisolated enum StoreEngineOperation: Sendable {
         }
     }
 
-    /// Writes the samples still buffered in memory, and returns when they are on disk.
-    ///
-    /// For a graceful quit only. History batches behind a five-minute deadline so that a poll
-    /// never waits on a disk; without this call every ordinary quit discards up to five minutes
-    /// of the samples the app spent the day collecting, which is not what
-    /// `UsageHistoryPolicy` promises. Never call it on a hot path.
-    public func flushHistory() async {
-        await history?.flush()
+    /// Waits for the askings still being written, stops the watch, and closes the store. For a
+    /// quit and for Remove My Data, after polling has stopped, so nothing is still arriving.
+    public func closeHistory() async {
+        await history?.close()
     }
 
     /// The one place a fresh usage reading enters the store.
     ///
-    /// Every successful poll arrives here, including one that repeats the last numbers exactly,
-    /// because an unchanged reading is still a measurement. Only the *published* value is
-    /// deduplicated, and only to spare the panel a redraw it does not need.
+    /// Every successful poll arrives here, including one that repeats the last numbers exactly;
+    /// its asking is already on its way to the store, because an unchanged reading is still a
+    /// measurement. Only the *published* value is deduplicated, and only to spare the panel a
+    /// redraw it does not need.
     private func adoptSnapshot(_ snapshot: UsageSnapshot, for id: AccountID) {
-        // Recorded above the guard on purpose: the sample ring wants every measurement, and a
-        // window that has not moved for an hour is a fact the Engine needs.
-        history?.record(snapshot, for: id)
-
         guard snapshots[id] != snapshot else { return }
         snapshots[id] = snapshot
     }

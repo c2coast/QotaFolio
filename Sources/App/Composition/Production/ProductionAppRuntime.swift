@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import OSLog
 import Sparkle
 import QotaFolioCore
 import QotaFolioKit
@@ -42,6 +43,28 @@ final class ProductionAppRuntime: AppRuntime {
     private let settingsPresenter: SettingsWindowPresenter
 
     private var started = false
+
+    /// Opens the store in the identity's support folder and, until a migration from version 1.0.0
+    /// has finished, carries 1.0.0's files into it from the App Group's folder, where they stay.
+    /// A migration that fails changes nothing, is kept as failed, and is tried again at the next
+    /// launch; the app runs on what the store holds. A store that does not open stops the launch:
+    /// the app's record is the store.
+    private static func openHistory(now: @escaping @Sendable () -> Date) async throws -> UsageRecord {
+        let identity = AppIdentity.current
+        let log = Logger(subsystem: identity.bundleID, category: "history")
+        let recorder = try Recorder(file: identity.historyStore(home: .homeDirectory))
+        if try await !recorder.migrations().contains(where: { $0.outcome == .carried }) {
+            do {
+                let folder = try SharedContainer.resolve(identity: identity, create: false).directoryURL
+                let carried = try await recorder.migrate(from: [folder], at: now())
+                let readings = carried.readings.map(\.added).reduce(0, +)
+                log.notice("The history of 1.0.0 is carried: \(carried.accounts.count, privacy: .public) accounts, \(readings, privacy: .public) readings.")
+            } catch {
+                log.error("The history of 1.0.0 was not carried, and the next launch tries again: \(String(describing: error), privacy: .private)")
+            }
+        }
+        return try await UsageRecord.open(recorder, now: now, log: log)
+    }
 
     static func make() async throws -> ProductionAppRuntime {
         let log = ProductionRedactingLogger()
@@ -88,6 +111,9 @@ final class ProductionAppRuntime: AppRuntime {
             ]
         )
 
+        // The store opens, and 1.0.0's history is carried into it, before anything reads either.
+        let history = try await openHistory(now: now)
+
         catalog.load()
         let records = reconcileRecords(from: catalog.accounts)
         let scan = await vault.scanStoredCredentials()
@@ -108,7 +134,8 @@ final class ProductionAppRuntime: AppRuntime {
             clock: ContinuousPollClock(),
             vault: vault,
             providers: usageProviders,
-            activityLease: AppNapLease()
+            activityLease: AppNapLease(),
+            history: history
         )
         let store = pollingSystem.store
         store.reconcile(
@@ -232,7 +259,11 @@ final class ProductionAppRuntime: AppRuntime {
             // is what does it, with the same `revokers` dictionary Disconnect already uses.
             credentials: vault,
             surroundings: UninstallSurroundings(
-                stopPolling: { _ = await pollingSystem.stopAndDrain() },
+                // The store closes with the polling, so its files can go with the support folder.
+                stopPolling: {
+                    _ = await pollingSystem.stopAndDrain()
+                    await pollingSystem.closeHistory()
+                },
                 removeStatusItem: { statusItem.clearSavedStateAndRemove() },
                 quit: { requestApplicationTermination() }
             )
@@ -418,7 +449,7 @@ final class ProductionAppRuntime: AppRuntime {
             _ = await pollingSystem.stopAndDrain()
             // After the stop, so nothing is still arriving, and inside the same budget as every
             // other drain: a quit that waits on a disk is still a quit that waits.
-            await pollingSystem.flushHistory()
+            await pollingSystem.closeHistory()
             await catalog.drainPendingCommits()
         }
         if await awaitWithinTerminationDeadline(

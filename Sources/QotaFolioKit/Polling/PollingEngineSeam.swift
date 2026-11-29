@@ -21,6 +21,20 @@ nonisolated struct PollReport: Equatable, Sendable {
     let cachedAt: PollInstant?
     let backoffUntil: PollInstant?
     let consecutiveFailures: Int
+    /// Present on the one report that settles a flight: the asking it was. The snapshot and the
+    /// phase above say how it ended.
+    let asking: PollAsking?
+}
+
+/// One settled flight, as the Recorder keeps it beside how it ended.
+nonisolated struct PollAsking: Equatable, Sendable {
+    /// When the flight began, by the wall.
+    let at: Date
+    let trigger: PollTrigger
+    /// From the flight's start to its settlement: the vault, the request, a retry after a 401.
+    let took: Duration
+    /// The provider's last answer in the flight, whole. Absent when none came.
+    let answer: Data?
 }
 
 nonisolated enum SnapshotDisposition: Equatable, Sendable {
@@ -144,7 +158,8 @@ public final class ProductionUsagePollingSystem {
         clock: any PollClock,
         vault: any TokenVault,
         providers: [AccountProvider: any ProductionUsageProvider],
-        activityLease: any ProcessActivityLeasing
+        activityLease: any ProcessActivityLeasing,
+        history: UsageRecord
     ) {
         let engine = UsagePollingEngine(clock: clock, vault: vault, providers: providers)
         self.store = AccountsStore(
@@ -154,7 +169,7 @@ public final class ProductionUsagePollingSystem {
             lifecycle: nil,
             // This is the app's only production store, so this is the one line that decides
             // whether QotaFolio remembers anything between launches.
-            history: UsageHistory.live()
+            history: history
         )
     }
 
@@ -168,10 +183,11 @@ public final class ProductionUsagePollingSystem {
         await store.beginStop().wait()
     }
 
-    /// Writes the buffered usage samples before the process leaves. Call after `stopAndDrain()`,
-    /// so nothing is still arriving, and inside the quit's own budget — a slow disk must delay
-    /// a quit no more than anything else does.
-    public func flushHistory() async {
-        await store.flushHistory()
+    /// Waits for the askings still being written and closes the store. Call after
+    /// `stopAndDrain()`, so nothing is still arriving, and inside the quit's own budget — a slow
+    /// disk must delay a quit no more than anything else does. Remove My Data calls it before it
+    /// removes the store's folder.
+    public func closeHistory() async {
+        await store.closeHistory()
     }
 }

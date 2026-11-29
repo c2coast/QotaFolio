@@ -1,19 +1,17 @@
 import Foundation
 import QotaFolioCore
 
-/// A week of polls behind a fixture fleet, replayed through the app's own trace book.
+/// A week of polls behind a fixture fleet: every poll of each account, in time order.
 ///
 /// Nothing here is typed by hand into the panel: the staircases below are polls, and the
-/// books are what `UsageTraceBook` and `UsageSnapshotBook` keep of them. The fixture store reads
-/// the readings from these books as the app's history reads its own, and the Engine says them.
-/// A fixture panel therefore shows the real machinery on a synthetic week, not a picture of it.
+/// fixture store reads them into readings as the app reads its store, and the Engine says them.
+/// The lab writes the same polls into its own lane's store for `qota`. A fixture panel therefore
+/// shows the real machinery on a synthetic week, not a picture of it.
 public nonisolated struct FixtureFleetHistory: Sendable {
-    public let traces: UsageTraceBook
-    public let snapshots: UsageSnapshotBook
+    public let polls: [AccountID: [UsageSnapshot]]
 
-    public init(traces: UsageTraceBook, snapshots: UsageSnapshotBook) {
-        self.traces = traces
-        self.snapshots = snapshots
+    public init(polls: [AccountID: [UsageSnapshot]]) {
+        self.polls = polls
     }
 }
 
@@ -288,7 +286,7 @@ nonisolated struct FixtureReplay {
     private static let pollSpacing: TimeInterval = 5 * 60
 
     func run() -> Result {
-        var traces = UsageTraceBook()
+        var kept: [AccountID: [UsageSnapshot]] = [:]
         var latest: [AccountID: UsageSnapshot] = [:]
 
         for account in accounts {
@@ -306,7 +304,7 @@ nonisolated struct FixtureReplay {
             polls.sort { $0.at < $1.at }
             var last: Date?
             for poll in polls where last.map({ poll.at > $0 }) ?? true {
-                traces.observe(poll.snapshot, for: account.config.id)
+                kept[account.config.id, default: []].append(poll.snapshot)
                 last = poll.at
             }
             if let final = polls.last?.snapshot {
@@ -314,12 +312,8 @@ nonisolated struct FixtureReplay {
             }
         }
 
-        let snapshots = UsageSnapshotBook(
-            accounts: latest.map { PersistedUsageSnapshot(account: $0.key, snapshot: $0.value) }
-                .sorted { $0.account.rawValue.uuidString < $1.account.rawValue.uuidString }
-        )
         return Result(
-            history: FixtureFleetHistory(traces: traces, snapshots: snapshots),
+            history: FixtureFleetHistory(polls: kept),
             latestSnapshots: latest
         )
     }

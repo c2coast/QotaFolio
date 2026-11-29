@@ -65,6 +65,18 @@ public nonisolated enum UsageRequestResult: Sendable {
   case cancelled
 }
 
+/// What one usage request came back with: its result, and the provider's answer whole, the body as it
+/// arrived, when one arrived. The Recorder keeps the answer beside the asking, whatever the result.
+public nonisolated struct UsageRequestReply: Sendable {
+  public let result: UsageRequestResult
+  public let answer: Data?
+
+  public init(result: UsageRequestResult, answer: Data?) {
+    self.result = result
+    self.answer = answer
+  }
+}
+
 public nonisolated enum UsageRequestDrainResult: Sendable {
   case drained(UsageRequestResult)
 }
@@ -90,13 +102,13 @@ private nonisolated final class RequestCancellationGate: Sendable {
 public nonisolated final class CancellableUsageRequest: Sendable {
   public let id: UsageRequestID
 
-  private let terminalTask: Task<UsageRequestResult, Never>
+  private let terminalTask: Task<UsageRequestReply, Never>
   private let cancellation: RequestCancellationGate
 
   init(
     id: UsageRequestID,
     onCancel: @escaping @Sendable () -> Void = {},
-    operation: @escaping @Sendable () async -> UsageRequestResult
+    operation: @escaping @Sendable () async -> UsageRequestReply
   ) {
     self.id = id
     self.cancellation = RequestCancellationGate(onCancel)
@@ -105,13 +117,14 @@ public nonisolated final class CancellableUsageRequest: Sendable {
     }
   }
 
+  /// A request that ended before it was sent, so no answer came.
   init(id: UsageRequestID, terminal: UsageRequestResult) {
     self.id = id
     self.cancellation = RequestCancellationGate({})
-    self.terminalTask = Task { @concurrent in terminal }
+    self.terminalTask = Task { @concurrent in UsageRequestReply(result: terminal, answer: nil) }
   }
 
-  public func result() async -> UsageRequestResult {
+  public func reply() async -> UsageRequestReply {
     await terminalTask.value
   }
 
@@ -122,7 +135,7 @@ public nonisolated final class CancellableUsageRequest: Sendable {
 
   public func cancelAndDrain() async -> UsageRequestDrainResult {
     cancel()
-    return .drained(await terminalTask.value)
+    return .drained(await terminalTask.value.result)
   }
 }
 
@@ -152,8 +165,8 @@ public nonisolated extension ProductionUsageProvider {
       token: token,
       trigger: .manual
     )
-    let result = await withTaskCancellationHandler {
-      await handle.result()
+    let reply = await withTaskCancellationHandler {
+      await handle.reply()
     } onCancel: {
       handle.cancel()
     }
@@ -163,7 +176,7 @@ public nonisolated extension ProductionUsageProvider {
       throw CancellationError()
     }
 
-    switch result {
+    switch reply.result {
     case .success(let snapshot):
       return snapshot
     case .failure(let error):
@@ -285,6 +298,8 @@ public nonisolated struct AnyCancellableHTTPTransport: CancellableHTTPTransport 
 }
 
 nonisolated extension CancellableUsageRequest {
+  /// A usage request over one HTTP request: the edge where both providers' answers arrive. The
+  /// provider reads the HTTP result into its own, and the body travels beside it whole.
   convenience init(
     id: UsageRequestID,
     underlying: CancellableHTTPRequest,
@@ -293,7 +308,11 @@ nonisolated extension CancellableUsageRequest {
     self.init(
       id: id,
       onCancel: { underlying.cancel() },
-      operation: { transform(await underlying.result()) }
+      operation: {
+        let http = await underlying.result()
+        let answer: Data? = if case .response(let body, _) = http { body } else { nil }
+        return UsageRequestReply(result: transform(http), answer: answer)
+      }
     )
   }
 }
@@ -318,15 +337,18 @@ nonisolated struct LegacyUsageProviderAdapter: ProductionUsageProvider {
     // constraints here.
     _ = trigger
     return CancellableUsageRequest(id: id) {
+      let result: UsageRequestResult
       do {
-        return .success(try await base.fetchUsage(token: token))
+        result = .success(try await base.fetchUsage(token: token))
       } catch is CancellationError {
-        return .cancelled
+        result = .cancelled
       } catch let error as UsageProviderError {
-        return .failure(error)
+        result = .failure(error)
       } catch {
-        return .failure(.temporarilyUnavailable)
+        result = .failure(.temporarilyUnavailable)
       }
+      // A plain `UsageProvider` hands over its snapshot and never its body.
+      return UsageRequestReply(result: result, answer: nil)
     }
   }
 }

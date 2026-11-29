@@ -55,10 +55,10 @@ import UIFixtures
 /// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|accounts|alerts|privacy|updates|about>` — opens the
 ///   Settings window on that tab and prints `QF_SETTINGS_REGION`, with the window's number, for a
 ///   photograph.
-/// - `QOTAFOLIO_UI_PUBLISH_FILES=1` — the scenario's catalog, snapshots and history are
-///   written into this build's group container through the real codecs, so `qota` has files to
-///   read. The process prints `QF_PUBLISHED` with the folder, or `QF_PUBLISH_FAILED` with the
-///   error.
+/// - `QOTAFOLIO_UI_PUBLISH_FILES=1` — the scenario's catalog is written into this build's group
+///   container through the real codec, and its polls into this build's store through the
+///   Recorder, so `qota` has an app to read. The process prints `QF_PUBLISHED` with the
+///   catalog's folder, or `QF_PUBLISH_FAILED` with the error.
 ///
 /// The system is never switched: no appearance change, no accessibility setting, no wallpaper.
 @MainActor
@@ -188,7 +188,7 @@ final class FixtureAppRuntime: AppRuntime {
             recoveryAdvisory: scenario.recoveryAdvisory
         )
         let store = FixtureAccountsStore(snapshots: scenario.snapshots, pollStatus: scenario.pollStatus)
-        store.replay(traces: scenario.history?.traces, snapshots: scenario.history?.snapshots)
+        store.replay(scenario.history?.polls)
         let addFlow = FixtureAddFlowPresenter(
             activeFlow: scenario.activeFlow,
             activeFlowProvider: scenario.activeFlowProvider,
@@ -315,9 +315,9 @@ final class FixtureAppRuntime: AppRuntime {
         panelShortcut.activate { [weak self] in
             self?.statusItem.togglePanel()
         }
-        // `qota` reads files, and a fixture build holds none — this writes the scenario into
-        // the group container through the real codecs, so `qota status` can be run against it on
-        // a Mac with no grant.
+        // `qota` reads the catalog and the store, and a fixture build holds neither — this writes
+        // the scenario into both, as the app does, so `qota status` can be run against it on a
+        // Mac with no grant.
         if ProcessInfo.processInfo.environment["QOTAFOLIO_UI_PUBLISH_FILES"] == "1" {
             publishScenarioFiles()
         }
@@ -425,37 +425,31 @@ final class FixtureAppRuntime: AppRuntime {
         defaults.removePersistentDomain(forName: defaultsDomain)
     }
 
-    /// Writes the scenario's catalog, snapshots and history into this build's group
-    /// container, exactly as the app writes them: the same codecs, atomic writes, the same
-    /// leaf names. `QF_PUBLISHED` prints the directory so a script can hand it to `qota`.
+    /// Writes the scenario's catalog into this build's group container, as the app writes it, and its
+    /// polls into this build's store, as the app records them. `QF_PUBLISHED` prints the catalog's
+    /// directory once both are written, so a script can hand them to `qota`.
     private func publishScenarioFiles() {
-        do {
-            let container = try SharedContainer.resolve()
-            try FileManager.default.createDirectory(
-                at: container.directoryURL,
-                withIntermediateDirectories: true
-            )
-            let records = scenario.accounts.map(AccountRecord.init(config:))
-            try AccountCatalogCodec.encode(records)
-                .write(to: container.url(for: .catalog), options: [.atomic])
-
-            var book = scenario.history?.snapshots ?? UsageSnapshotBook()
-            if scenario.history == nil {
-                for (id, snapshot) in scenario.snapshots {
-                    book.record(PersistedUsageSnapshot(account: id, snapshot: snapshot))
-                }
+        let scenario = scenario
+        Task {
+            do {
+                let container = try SharedContainer.resolve()
+                try FileManager.default.createDirectory(
+                    at: container.directoryURL,
+                    withIntermediateDirectories: true
+                )
+                let records = scenario.accounts.map(AccountRecord.init(config:))
+                try AccountCatalogCodec.encode(records)
+                    .write(to: container.url(for: .catalog), options: [.atomic])
+                try await FixtureHistoryStore.write(
+                    scenario.history?.polls ?? scenario.snapshots.mapValues { [$0] },
+                    to: AppIdentity.current.historyStore(home: .homeDirectory)
+                )
+                print("QF_PUBLISHED \(container.directoryURL.path)")
+            } catch {
+                print("QF_PUBLISH_FAILED \(error)")
             }
-            if let data = UsageHistoryCodec.encode(book, for: .snapshots) {
-                try data.write(to: container.url(for: .snapshots), options: [.atomic])
-            }
-            if let traces = scenario.history?.traces, let data = UsageHistoryCodec.encode(traces, for: .traces) {
-                try data.write(to: container.url(for: .traces), options: [.atomic])
-            }
-            print("QF_PUBLISHED \(container.directoryURL.path)")
-        } catch {
-            print("QF_PUBLISH_FAILED \(error)")
+            fflush(stdout)
         }
-        fflush(stdout)
     }
 
     /// A poll of the first account whose newest snapshot has a limit at 100 percent, read a moment

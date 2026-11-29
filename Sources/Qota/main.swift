@@ -4,10 +4,11 @@ import QotaFolioModel
 
 // `qota` — QotaFolio's terminal command.
 //
-// Reads the files the app writes into its App Group container, by path, and prints the current
-// usage of every account the person has not hidden. No daemon, no socket, no network, never a
-// token. It ships inside the app at Contents/MacOS/qota and takes its identity from that app,
-// so a development build's `qota` reads the development build's files and nobody else's.
+// Reads the app's catalog in its App Group container and the app's store, `history.sqlite`, opened
+// to read only, and prints the current usage of every account the person has not hidden. No
+// daemon, no socket, no network, never a token. It ships inside the app at Contents/MacOS/qota and
+// takes its identity from that app, so a development build's `qota` reads the development build's
+// files and nobody else's.
 
 nonisolated enum QotaExit: Int32 {
     case ok = 0
@@ -49,7 +50,7 @@ nonisolated func fail(_ message: String, _ code: QotaExit) -> Never {
     exit(code.rawValue)
 }
 
-nonisolated func run(arguments: [String]) -> Never {
+nonisolated func run(arguments: [String]) async -> Never {
     var wantsJSON = false
     var command = "status"
     for argument in arguments.dropFirst() {
@@ -82,8 +83,26 @@ nonisolated func run(arguments: [String]) -> Never {
         fail("qota: QotaFolio has not run yet, or has no accounts.", .noApp)
     }
 
+    // The store holds no history until the app has run once with it. Each account is then said as
+    // one waiting for its first reading.
+    let store = identity.historyStore(home: .homeDirectory)
+    var readings: [[Reading]] = [], newest: [SentReading] = []
+    if FileManager.default.fileExists(atPath: store.path) {
+        do {
+            let recorder = try Recorder(readingOnly: store)
+            readings = try await recorder.recentReadings().map { $0.map(\.reading) }
+            newest = try await recorder.newestReadings()
+            try recorder.close()
+        } catch {
+            fail("qota: QotaFolio's history at \(store.path) cannot be read by this build: \(error)", .unreadable)
+        }
+    }
+
     let reading: SurfaceReading
-    switch SurfaceReading.read(container: container, now: now) {
+    let snapshot = { (id: QotaFolioModel.AccountID, provider: AccountProvider) in
+        newest.first { $0.account == Kit.AccountID(id) }.map { UsageSnapshot($0, provider: provider) }
+    }
+    switch SurfaceReading.read(container: container, newest: snapshot, now: now) {
     case .noApp:
         fail("qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.", .noApp)
     case .unreadable:
@@ -95,21 +114,6 @@ nonisolated func run(arguments: [String]) -> Never {
         let domain = UserDefaults.standard.persistentDomain(forName: identity.preferencesDomain)
         let hidden = HiddenAccounts.ids(stored: domain?[HiddenAccounts.key] as? [String])
         reading = value.hiding(hidden)
-    }
-
-    let readings: [[Reading]]
-    switch (container.readBytes(.traces), container.readBytes(.snapshots)) {
-    case (.unreadable, _), (_, .unreadable):
-        fail("qota: QotaFolio's history at \(container.directoryURL.path) cannot be read by this build.", .unreadable)
-    case (let history, let snapshots):
-        do {
-            readings = try LegacyHistory.readings(
-                history: history.data,
-                snapshots: snapshots.data
-            )
-        } catch {
-            fail("qota: QotaFolio's history at \(container.directoryURL.path) cannot be read by this build: \(error)", .unreadable)
-        }
     }
 
     let words = TimeWords(timeZone: .current, twelveHour: Locale.current.clockIsTwelveHour, now: now)
@@ -125,8 +129,4 @@ nonisolated func run(arguments: [String]) -> Never {
     exit(QotaExit.ok.rawValue)
 }
 
-private extension SharedFileRead {
-    nonisolated var data: Data? { if case .loaded(let data) = self { data } else { nil } }
-}
-
-run(arguments: CommandLine.arguments)
+await run(arguments: CommandLine.arguments)

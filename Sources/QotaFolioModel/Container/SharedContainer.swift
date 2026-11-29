@@ -1,24 +1,18 @@
 import Foundation
 
-/// The three files this app writes, in the one place everything that reads them can reach.
+/// The file this app still writes in the one place everything that reads it can reach.
 ///
-/// The app and the `qota` command are separate processes. Version 1.0.0 put the files in the
-/// App Group container so that every one of its processes could reach them, and they are still
-/// there.
+/// The app and the `qota` command are separate processes. Version 1.0.0 put its files in the App
+/// Group container so that every one of its processes could reach them. Its two books of history,
+/// `usage-history.json` and `usage-snapshots.json`, are still there, and the migration reads them
+/// once into the store; nothing writes them now.
 public nonisolated enum SharedFile: String, CaseIterable, Sendable {
     /// The accounts: names, providers, order. No secrets — those are in the Keychain.
     case catalog
-    /// The last successful poll per account, so a relaunch opens full.
-    case snapshots
-    /// The sample rings and the completed-window ledger.
-    case traces
 
-    /// One spelling per file, and the two history books keep theirs.
     public var leafName: String {
         switch self {
         case .catalog: "catalog.json"
-        case .snapshots: UsageHistoryFile.snapshots.leafName
-        case .traces: UsageHistoryFile.traces.leafName
         }
     }
 
@@ -27,13 +21,11 @@ public nonisolated enum SharedFile: String, CaseIterable, Sendable {
     public var maximumBytes: Int {
         switch self {
         case .catalog: AccountCatalogCodec.maximumBytes
-        case .snapshots: UsageHistoryFile.snapshots.maximumBytes
-        case .traces: UsageHistoryFile.traces.maximumBytes
         }
     }
 }
 
-/// Where the three files are, resolved once for whoever is asking.
+/// Where the files of the App Group are, resolved once for whoever is asking.
 ///
 /// **Two ways to the same directory, and that is the point.** A sandboxed process asks
 /// `containerManagerd` through `containerURL(forSecurityApplicationGroupIdentifier:)`, which
@@ -48,7 +40,7 @@ public nonisolated enum SharedFile: String, CaseIterable, Sendable {
 /// platform, and the plain `group.…` form resolves to a container root the system treats as
 /// protected. `AppIdentity.appGroupIdentifier` spells it, once.
 public nonisolated struct SharedContainer: Equatable, Sendable {
-    /// The directory the three files sit in, under `Library/Application Support`. Not the
+    /// The directory the files sit in, under `Library/Application Support`. Not the
     /// bundle identifier: the group identifier already carries that, and this is a path a
     /// person types into Terminal.
     public static let ownedDirectoryName = "QotaFolio"
@@ -68,7 +60,7 @@ public nonisolated struct SharedContainer: Equatable, Sendable {
     /// everyone else.
     public let applicationSupportURL: URL
 
-    /// `<group>/Library/Application Support/QotaFolio` — where the three files live.
+    /// `<group>/Library/Application Support/QotaFolio` — where the files live.
     public let directoryURL: URL
 
     public init(rootURL: URL) {
@@ -142,31 +134,4 @@ public nonisolated struct SharedContainer: Equatable, Sendable {
                 directoryHint: .isDirectory
             )
     }
-}
-
-extension UsageHistoryFile {
-    /// Which of the three shared files this book is. One direction of a pair that has to
-    /// agree: `SharedFile.leafName` takes its two history spellings from here.
-    public var sharedFile: SharedFile {
-        switch self {
-        case .snapshots: .snapshots
-        case .traces: .traces
-        }
-    }
-}
-
-/// Where this app's files live and how they are read and written.
-///
-/// One protocol with two synchronous methods, because both are called from inside an actor
-/// with its own serial queue and a synchronous `nonisolated` call runs on its caller's
-/// executor. The production conformance is `UsageHistoryFileIO`; a test supplies its own and
-/// gets to be a filesystem that is absent, obstructed, truncated, or from the future.
-///
-public nonisolated protocol SharedFileAccess: Sendable {
-    func read(_ file: SharedFile) -> UsageHistoryBytes
-    /// `false` says the bytes did not land. Nothing in the app behaves differently for it —
-    /// a lost sample is a lost sample and the next flush writes the whole book again. It is
-    /// returned so a test can prove a write happened and a log line can say when one did not.
-    @discardableResult
-    func write(_ data: Data, to file: SharedFile) -> Bool
 }

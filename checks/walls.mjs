@@ -139,12 +139,6 @@ export const walls = [
     calls: pure("The reader of 1.0.0's history"),
   },
   {
-    folder: "app/recorder/legacy/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
-    importFix: "The reader's tests fill version 1.0.0's books through QotaFolioModel, as the app does, and read them back.",
-    calls: [],
-  },
-  {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
     importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",
