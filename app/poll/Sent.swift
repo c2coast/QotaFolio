@@ -39,11 +39,6 @@ nonisolated extension SentReading {
 }
 
 nonisolated extension UsageSnapshot {
-    /// The poll of an account as the Engine reads it.
-    public func reading(of account: QotaFolioModel.AccountID) -> Reading {
-        SentReading(self, of: account).reading
-    }
-
     /// The snapshot a reading of an account of this provider was sent as.
     public init(_ sent: SentReading, provider: AccountProvider) {
         self.init(

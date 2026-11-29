@@ -42,7 +42,7 @@ struct MappingTests {
             plan: "Max 20x", extraUsage: .init(isEnabled: true, monthlyLimit: 50, usedCredits: 12.5, utilization: 25, currency: "USD"),
             credits: .init(count: 7, dollars: 0.7)))
         // 1_764_000_000 is on a minute, so a reset 17 seconds past one, or one second past, is that minute.
-        let limits = poll.reading(of: id).limits
+        let limits = SentReading(poll, of: id).reading.limits
         let resets: [Date?] = [t + 4 * 3600, t + 3 * 86400, t + 2 * 86400, nil]
         #expect(limits.map(\.used.value) == [37.25, 81.5, 100, 4])
         #expect(limits.map { $0.resets?.instant } == resets)
