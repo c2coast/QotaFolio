@@ -102,6 +102,12 @@ struct AccountCard: View {
         return VStack(alignment: .leading, spacing: 8) {
             header(note: note.shown)
             if case .windows = face.body, let now {
+                // Why nothing newer came stands with "As of", above the numbers it speaks of. Under
+                // the last row it would read as that one limit's verdict.
+                if let failed, !face.needsSignIn, !face.hasSetupIssue {
+                    stateText(failed)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 LimitRows(rows: now.rows)
             }
         }
@@ -186,8 +192,8 @@ struct AccountCard: View {
     // MARK: The state's own line and affordance
 
     /// Kit's sentence for the newest asking, when it brought no reading. It is the state line's words
-    /// wherever the card has one, and the line itself under the last reading otherwise. The live
-    /// poll's state decides the button beside it.
+    /// wherever the card has one, and a line of its own between the header and the last reading
+    /// otherwise. The live poll's state decides the button beside it.
     private var failed: String? { now?.failed?.sentence }
 
     @ViewBuilder private var stateLine: some View {
@@ -197,9 +203,6 @@ struct AccountCard: View {
                 signInLine
             } else if face.hasSetupIssue {
                 setupIssueLine
-            } else if let failed {
-                stateText(failed)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .needsSignIn:
             signInLine

@@ -28,7 +28,7 @@ public struct CatalogUnreadableView: View {
                     Text(qfLocalized("catalog.unreadable.title", defaultValue: "Account list unavailable", comment: "Global error title when the saved account catalog is unreadable."))
                         .font(.title3.weight(.semibold))
                 } icon: {
-                    Image(systemName: "exclamationmark.diamond.fill")
+                    Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                 }
                 .accessibilityAddTraits(.isHeader)
@@ -69,7 +69,7 @@ public struct CatalogUnreadableView: View {
                 }
             }
             .padding(22)
-            .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 

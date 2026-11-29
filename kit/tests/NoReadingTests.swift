@@ -30,16 +30,16 @@ struct NoReadingTests {
         TimeWords(timeZone: TimeZone(identifier: "UTC")!, twelveHour: twelveHour, now: at)
     }
 
-    /// Each reason and what follows "No reading at Wed 12:05: ", written by hand.
+    /// Each reason and what follows "No reading at Wed 12:05. ", written by hand.
     static let reasons: [(NoReading, String)] = [
-        (.rateLimited, "the provider asked the app to slow down"),
-        (.unavailable, "the provider could not be reached"),
-        (.unreadableAnswer, "the provider’s answer could not be read"),
-        (.signInRefused, "the provider refused the sign-in"),
-        (.needsSignIn, "the account needs a new sign-in"),
-        (.signInUnreadable, "the sign-in in the Keychain could not be read"),
-        (.keychainUnavailable, "the Keychain could not be reached"),
-        (.misconfigured, "the account’s setup needs a repair in Settings"),
+        (.rateLimited, "The provider asked the app to slow down"),
+        (.unavailable, "The provider could not be reached"),
+        (.unreadableAnswer, "The provider’s answer could not be read"),
+        (.signInRefused, "The provider refused the sign-in"),
+        (.needsSignIn, "The account needs a new sign-in"),
+        (.signInUnreadable, "The sign-in in the Keychain could not be read"),
+        (.keychainUnavailable, "The Keychain could not be reached"),
+        (.misconfigured, "The account’s setup needs a repair in Settings"),
     ]
 
     @Test("Every reason has its sentence")
@@ -50,22 +50,22 @@ struct NoReadingTests {
     @Test("With a reading before it, the last reading stays with its time, and the sentence says why", arguments: reasons)
     func afterAReading(reason: NoReading, why: String) throws {
         let now = try #require(AccountNow(readings: [Self.reading(at: Self.read)], asked: Self.asking(reason), words: Self.words()))
-        #expect(now.failed == AccountNow.Failed(reason: reason, at: Self.failed, sentence: "No reading at Wed 12:05: \(why)."))
+        #expect(now.failed == AccountNow.Failed(reason: reason, at: Self.failed, sentence: "No reading at Wed 12:05. \(why)."))
         #expect(now.readWords == "Wed 12:00")
         #expect(now.rows.map(\.spoken) == ["Weekly, 47% used, resets Fri 13:00, lasts with about 34% left."])
         #expect(now.menuBar == AccountNow.MenuBar(
             fill: .init(limit: .week, left: 53, level: .plenty),
-            text: "53% left this week, as of Wed 12:00. No reading at Wed 12:05: \(why)",
-            spoken: "53 percent left this week, as of Wed 12:00. No reading at Wed 12:05: \(why)"))
+            text: "53% left this week, as of Wed 12:00. No reading at Wed 12:05. \(why)",
+            spoken: "53 percent left this week, as of Wed 12:00. No reading at Wed 12:05. \(why)"))
     }
 
     @Test("With no reading at all, the sentence is all there is", arguments: reasons)
     func withNoReading(reason: NoReading, why: String) throws {
         let now = try #require(AccountNow(readings: [], asked: Self.asking(reason), words: Self.words()))
         #expect(now.account == Self.account)
-        #expect(now.failed?.sentence == "No reading at Wed 12:05: \(why).")
+        #expect(now.failed?.sentence == "No reading at Wed 12:05. \(why).")
         #expect(now.read == nil && now.readWords == nil && now.rows.isEmpty && now.week == nil)
-        #expect(now.menuBar == AccountNow.MenuBar(fill: nil, text: "no reading at Wed 12:05: \(why)", spoken: "no reading at Wed 12:05: \(why)"))
+        #expect(now.menuBar == AccountNow.MenuBar(fill: nil, text: "no reading at Wed 12:05. \(why)", spoken: "no reading at Wed 12:05. \(why)"))
     }
 
     @Test("A reading after the failed asking clears it")
@@ -99,10 +99,10 @@ struct NoReadingTests {
     @Test("The time is said by the time words: on a 12-hour clock, and with its date a week on")
     func timeWords() throws {
         let twelve = try #require(AccountNow(readings: [], asked: Self.asking(.rateLimited), words: Self.words(twelveHour: true)))
-        #expect(twelve.failed?.sentence == "No reading at Wed 12:05 PM: the provider asked the app to slow down.")
+        #expect(twelve.failed?.sentence == "No reading at Wed 12:05 PM. The provider asked the app to slow down.")
         let later = try #require(AccountNow(readings: [Self.reading(at: Self.read)], asked: Self.asking(.signInRefused),
                                             words: Self.words(at: Self.date(10, 9, 0))))
-        #expect(later.failed?.sentence == "No reading at Wed 3 Dec 12:05: the provider refused the sign-in.")
+        #expect(later.failed?.sentence == "No reading at Wed 3 Dec 12:05. The provider refused the sign-in.")
         #expect(later.readWords == "Wed 3 Dec 12:00")
     }
 }

@@ -14,7 +14,7 @@ public nonisolated struct Strip: Hashable, Sendable {
     /// What the strip has to say of one account.
     public nonisolated enum Account: Sendable {
         /// The account as Kit says it now. One with no reading at all is the outline, and its words
-        /// say why: "Work — no reading at Thu 14:05: the provider could not be reached".
+        /// say why: "Work — no reading at Thu 14:05. The provider could not be reached".
         case now(name: String, AccountNow)
         /// An account with nothing to draw, and the line and sentence that say why, such as
         /// "Spare — needs sign-in" and "Spare needs sign-in.": the outline alone, at the quiet weight.

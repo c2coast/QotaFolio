@@ -64,10 +64,10 @@ struct StripTests {
         let strip = Strip([.now(name: "Spare", spare), .now(name: "Work", work)], session: false)
         #expect(strip.batteries.map(\.fill?.left) == [53, nil])
         #expect(strip.tooltip == """
-            Spare 53% left this week, as of Mon 12:00. No reading at Mon 12:05: the provider could not be reached
-            Work — no reading at Mon 12:05: the provider could not be reached
+            Spare 53% left this week, as of Mon 12:00. No reading at Mon 12:05. The provider could not be reached
+            Work — no reading at Mon 12:05. The provider could not be reached
             """)
-        #expect(strip.spoken == "QotaFolio. Spare: 53 percent left this week, as of Mon 12:00. No reading at Mon 12:05: the provider could not be reached. "
-            + "Work: no reading at Mon 12:05: the provider could not be reached.")
+        #expect(strip.spoken == "QotaFolio. Spare: 53 percent left this week, as of Mon 12:00. No reading at Mon 12:05. The provider could not be reached. "
+            + "Work: no reading at Mon 12:05. The provider could not be reached.")
     }
 }

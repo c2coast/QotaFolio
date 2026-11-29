@@ -24,11 +24,11 @@ extension AccountNow {
         let newest = known.last.flatMap { $0.limits.isEmpty ? nil : $0 }
         let failed: Failed? = asked.flatMap { asked in
             guard case .noReading(let reason) = asked.outcome, asked.at <= now, asked.at > known.last?.at ?? .distantPast else { return nil }
-            return Failed(reason: reason, at: asked.at, sentence: "No reading at \(words.day(asked.at)): \(reason.why).")
+            return Failed(reason: reason, at: asked.at, sentence: "No reading at \(words.day(asked.at)). \(reason.why).")
         }
         guard let newest else {
             guard let failed, let asked else { return nil }
-            let why = "no reading at \(words.day(failed.at)): \(failed.reason.why)"
+            let why = "no reading at \(words.day(failed.at)). \(failed.reason.why)"
             self.init(account: asked.account, read: nil, readWords: nil, rows: [], week: nil, failed: failed,
                       menuBar: MenuBar(fill: nil, text: why, spoken: why))
             return
@@ -183,18 +183,18 @@ private struct Said {
 }
 
 extension NoReading {
-    /// Why an asking brought no reading, as the sentence says it after "No reading at Thu 14:05: ".
+    /// Why an asking brought no reading, as the sentence says it after "No reading at Thu 14:05. ".
     /// Each names who refused or what did not read, in words a person can act on.
     var why: String {
         switch self {
-        case .rateLimited: "the provider asked the app to slow down"
-        case .unavailable: "the provider could not be reached"
-        case .unreadableAnswer: "the provider’s answer could not be read"
-        case .signInRefused: "the provider refused the sign-in"
-        case .needsSignIn: "the account needs a new sign-in"
-        case .signInUnreadable: "the sign-in in the Keychain could not be read"
-        case .keychainUnavailable: "the Keychain could not be reached"
-        case .misconfigured: "the account’s setup needs a repair in Settings"
+        case .rateLimited: "The provider asked the app to slow down"
+        case .unavailable: "The provider could not be reached"
+        case .unreadableAnswer: "The provider’s answer could not be read"
+        case .signInRefused: "The provider refused the sign-in"
+        case .needsSignIn: "The account needs a new sign-in"
+        case .signInUnreadable: "The sign-in in the Keychain could not be read"
+        case .keychainUnavailable: "The Keychain could not be reached"
+        case .misconfigured: "The account’s setup needs a repair in Settings"
         }
     }
 }

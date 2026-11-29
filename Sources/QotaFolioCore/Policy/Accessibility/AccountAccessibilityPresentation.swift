@@ -17,8 +17,8 @@ public nonisolated struct AccountAccessibilityPresentation: Equatable, Sendable 
 
     /// The sentence for one account, from the same face the card draws, with each limit's row, the
     /// header's times and why the newest asking brought no reading as Kit says them: "Weekly, 38%
-    /// used, resets Fri 13:00, runs out around Thu 19:15.", "Wed 21:00", "No reading at Thu 14:05:
-    /// the provider could not be reached." The reason takes the place of the state's own words.
+    /// used, resets Fri 13:00, runs out around Thu 19:15.", "Wed 21:00", "No reading at Thu 14:05.
+    /// The provider could not be reached." The reason takes the place of the state's own words.
     public static func make(
         account: AccountConfig,
         face: AccountFace,

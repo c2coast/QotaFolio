@@ -34,7 +34,7 @@ public struct AccountNow: Sendable {
     }
 
     /// The newest asking, which ended in no reading: why, when, and the sentence that says both,
-    /// "No reading at Thu 14:05: the provider could not be reached." The card shows it beside the
+    /// "No reading at Thu 14:05. The provider could not be reached." The card shows it beside the
     /// last reading, or alone, and `qota status` prints it.
     public struct Failed: Hashable, Sendable {
         public let reason: NoReading
