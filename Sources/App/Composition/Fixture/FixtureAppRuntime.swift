@@ -55,10 +55,10 @@ import UIFixtures
 /// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|accounts|alerts|privacy|updates|about>` — opens the
 ///   Settings window on that tab and prints `QF_SETTINGS_REGION`, with the window's number, for a
 ///   photograph.
-/// - `QOTAFOLIO_UI_PUBLISH_FILES=1` — the scenario's catalog is written into this build's group
-///   container through the real codec, and its polls into this build's store through the
-///   Recorder, so `qota` has an app to read. The process prints `QF_PUBLISHED` with the
-///   catalog's folder, or `QF_PUBLISH_FAILED` with the error.
+/// - `QOTAFOLIO_UI_PUBLISH_FILES=1` — the scenario's accounts and its polls are written into
+///   this build's store through the Recorder, as the app keeps them, so `qota` has an app to
+///   read. The process prints `QF_PUBLISHED` with the store's path, or `QF_PUBLISH_FAILED` with
+///   the error.
 ///
 /// The system is never switched: no appearance change, no accessibility setting, no wallpaper.
 @MainActor

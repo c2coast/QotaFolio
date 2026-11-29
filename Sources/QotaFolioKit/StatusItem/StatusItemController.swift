@@ -219,7 +219,7 @@ import QotaFolioCore
             return Strip(saying: qfLocalized(
                 "strip.catalogUnreadable",
                 defaultValue: "QotaFolio can't read its saved accounts. Open QotaFolio for details.",
-                comment: "Menu-bar strip words when the saved account list cannot be read. The retry lives in the panel, so this points there rather than offering one."
+                comment: "Menu-bar strip words when the saved account list cannot be read. The panel says what to do, so this points there."
             ))
         case .loading:
             return Strip(saying: qfLocalized("strip.loading", defaultValue: "Loading remaining quota.", comment: "Menu-bar strip words while the account list or the first reading is loading."))

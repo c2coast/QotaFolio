@@ -3062,7 +3062,7 @@
       }
     },
     "strip.catalogUnreadable": {
-      "comment": "Menu-bar strip words when the saved account list cannot be read. The retry lives in the panel, so this points there rather than offering one.",
+      "comment": "Menu-bar strip words when the saved account list cannot be read. The panel says what to do, so this points there.",
       "extractionState": "manual",
       "localizations": {
         "en": {
