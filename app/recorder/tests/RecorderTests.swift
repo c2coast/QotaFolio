@@ -152,3 +152,21 @@ struct RecorderTests {
         #expect(try await recorder.recentReadings(of: Kit.AccountID("00000000-0000-4000-8000-00000000000B")).isEmpty)
     }
 }
+
+@Suite("The store's files")
+struct StoreFileTests {
+    @Test("A new store and its side files are their owner's alone to read")
+    func ownerOnly() async throws {
+        let folder = try LegacyFolder()
+        let recorder = try Recorder(file: folder.store)
+        try await recorder.beat(at: Date(timeIntervalSince1970: 1_764_000_000), gap: 150)
+        var seen = 0
+        for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: folder.store.path + suffix) {
+            let mode = try #require(try FileManager.default.attributesOfItem(atPath: folder.store.path + suffix)[.posixPermissions] as? NSNumber)
+            #expect(mode.intValue & 0o777 == 0o600, "history.sqlite\(suffix)")
+            seen += 1
+        }
+        // The store itself and, after a write, its write-ahead log.
+        #expect(seen >= 2)
+    }
+}

@@ -15,9 +15,14 @@ public nonisolated final class Recorder: Sendable {
     let db: any DatabaseWriter
 
     /// Opens the store at the file, creating it and its folder when they are absent, and brings its
-    /// tables up to this version.
+    /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: an
+    /// account and a provider's answer can hold an email address. SQLite gives the store's side files
+    /// the store's own permissions.
     public init(file: URL) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: file.path) {
+            FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        }
         db = try DatabasePool(path: file.path)
         try Self.schema.migrate(db)
     }
