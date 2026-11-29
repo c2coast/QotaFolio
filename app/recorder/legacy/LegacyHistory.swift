@@ -34,10 +34,26 @@ public nonisolated enum LegacyHistory {
     /// account only the snapshots hold. With no snapshots, the trace alone, and with no trace, the
     /// snapshots alone.
     public static func readings(history: Data?, snapshots: Data?) throws -> [[Reading]] {
-        var accounts = try history.map { try decode(TraceBook.self, $0, "a usage history").accounts.map(trace).filter { !$0.isEmpty } } ?? []
-        guard let snapshots else { return accounts }
-        for snapshot in try decode(SnapshotBook.self, snapshots, "a snapshot book").accounts {
-            let newest = try snapshot.reading()
+        try joined(trace: history.map(trace) ?? [], snapshots: snapshots.map(self.snapshots) ?? []).map { $0.map(\.reading) }
+    }
+
+    /// The trace alone: one reading for each second the trace sampled, each with the limits sampled
+    /// then and the reset rebuilt. One array for each account, in the trace's order.
+    public static func trace(_ history: Data) throws -> [[SentReading]] {
+        try decode(TraceBook.self, history, "a usage history").accounts.map(trace).filter { !$0.isEmpty }
+    }
+
+    /// The snapshots alone: each account's last poll whole, with each limit's severity, the plan, the
+    /// extra usage and the credits.
+    public static func snapshots(_ snapshots: Data) throws -> [SentReading] {
+        try decode(SnapshotBook.self, snapshots, "a snapshot book").accounts.map { try $0.reading() }
+    }
+
+    /// Each snapshot joined to its account's trace: it is the last reading when it is newer, and it
+    /// takes the place of the trace's last reading when the two are of the same second.
+    public static func joined(trace: [[SentReading]], snapshots: [SentReading]) -> [[SentReading]] {
+        var accounts = trace
+        for newest in snapshots {
             if let k = accounts.firstIndex(where: { $0[0].account == newest.account }) {
                 let last = accounts[k].count - 1
                 if newest.at > accounts[k][last].at { accounts[k].append(newest) }
@@ -62,22 +78,23 @@ public nonisolated enum LegacyHistory {
         return book
     }
 
-    private static func trace(_ account: TraceBook.Account) throws -> [Reading] {
+    private static func trace(_ account: TraceBook.Account) throws -> [SentReading] {
         let id = AccountID(account.account.rawValue)
-        var limits: [Int: [Limit]] = [:]
+        var limits: [Int: [SentReading.Limit]] = [:]
         for window in account.windows {
             guard window.sampleTimes.count == window.sampleUsedBasisPoints.count else {
                 throw Unreadable(description: "\(id.rawValue) \(window.key): times and amounts differ in number")
             }
             for (t, basisPoints) in zip(window.sampleTimes, window.sampleUsedBasisPoints) {
-                guard let used = Percent(basisPoints: basisPoints) else {
+                guard (0...10_000).contains(basisPoints) else {
                     throw Unreadable(description: "\(id.rawValue) \(window.key) at \(t): \(basisPoints) is not 0 to 10000")
                 }
-                limits[t, default: []].append(Limit(kind: window.period.kind(window.scope), used: used, resets: window.reset(inForceAt: t)))
+                limits[t, default: []].append(SentReading.Limit(kind: window.period.kind(window.scope), used: Double(basisPoints) / 100,
+                                                                resets: window.reset(inForceAt: t)))
             }
         }
         return limits.keys.sorted().map { t in
-            Reading(account: id, at: Date(timeIntervalSince1970: TimeInterval(t)), limits: limits[t]!)
+            SentReading(account: id, at: Date(timeIntervalSince1970: TimeInterval(t)), limits: limits[t]!)
         }
     }
 }
@@ -132,16 +149,19 @@ private nonisolated struct TraceBook: Decodable, Versioned {
             let closedAt: Int
         }
 
-        func reset(inForceAt t: Int) -> ResetTime? {
-            func at(_ seconds: Int) -> ResetTime { ResetTime(Date(timeIntervalSince1970: TimeInterval(seconds))) }
+        /// The reset rebuilt, to the minute. The trace never kept the reset each sample was sent
+        /// with, and the provider moves the second of one reset from poll to poll, so the second of
+        /// a rebuilt reset says nothing, and two copies of the trace rebuild one sample alike.
+        func reset(inForceAt t: Int) -> Date? {
+            func at(_ seconds: Int) -> Date { ResetTime(Date(timeIntervalSince1970: TimeInterval(seconds))).instant }
             guard case .weekly = period else {
                 if let current = currentResetsAt, t >= currentOpenedAt { return at(current) }
                 return completed?.first { $0.openedAt <= t && t < $0.closedAt }.map { at($0.closedAt) }
             }
             guard let current = currentResetsAt else { return nil }
-            var r = at(current).instant
+            var r = at(current)
             while r.timeIntervalSince1970 - week > TimeInterval(t) { r -= week }
-            return ResetTime(r)
+            return r
         }
     }
 }
@@ -154,7 +174,10 @@ private nonisolated struct SnapshotBook: Decodable, Versioned {
     struct Snapshot: Decodable {
         let account: ID
         let fetchedAt: Int
+        let planName: String?
         let readings: [Entry]
+        let extraUsage: Extra?
+        let credits: Credits?
 
         /// One limit as the provider answered it.
         struct Entry: Decodable {
@@ -162,21 +185,40 @@ private nonisolated struct SnapshotBook: Decodable, Versioned {
             let period: Period
             let usedPercent: Double
             let resetsAt: Int?
+            let severity: String?
         }
 
-        /// The poll as a reading. Its percents are held in hundredths and clamped to 0 to 100, as
-        /// version 1.0.0 writes them into the trace, so the snapshot reads as the trace would.
-        func reading() throws -> Reading {
+        struct Extra: Decodable {
+            let isEnabled: Bool
+            let monthlyLimit: Double?
+            let usedCredits: Double
+            let utilization: Double?
+            let currency: String?
+        }
+
+        struct Credits: Decodable {
+            let count: Int
+            let dollars: Double?
+        }
+
+        /// The poll whole, each amount and reset as it was sent.
+        func reading() throws -> SentReading {
             let id = AccountID(account.rawValue)
             let limits = try readings.map { entry in
-                let basisPoints = Int(max(0, min(10_000, (entry.usedPercent * 100).rounded())))
-                guard let used = Percent(basisPoints: basisPoints) else {
-                    throw LegacyHistory.Unreadable(description: "\(id.rawValue) snapshot: \(entry.usedPercent) is not a percent")
+                let severity = try entry.severity.map { word in
+                    guard let severity = SentReading.Severity(rawValue: word) else {
+                        throw LegacyHistory.Unreadable(description: "\(id.rawValue) snapshot: \(word) is not a severity")
+                    }
+                    return severity
                 }
-                return Limit(kind: entry.period.kind(entry.scope), used: used,
-                             resets: entry.resetsAt.map { ResetTime(Date(timeIntervalSince1970: TimeInterval($0))) })
+                return SentReading.Limit(kind: entry.period.kind(entry.scope), used: entry.usedPercent,
+                                         resets: entry.resetsAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }, severity: severity)
             }
-            return Reading(account: id, at: Date(timeIntervalSince1970: TimeInterval(fetchedAt)), limits: limits)
+            return SentReading(
+                account: id, at: Date(timeIntervalSince1970: TimeInterval(fetchedAt)), limits: limits, plan: planName,
+                extraUsage: extraUsage.map { .init(isEnabled: $0.isEnabled, monthlyLimit: $0.monthlyLimit, usedCredits: $0.usedCredits,
+                                                   utilization: $0.utilization, currency: $0.currency) },
+                credits: credits.map { .init(count: $0.count, dollars: $0.dollars) })
         }
     }
 }
