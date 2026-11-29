@@ -127,7 +127,7 @@ export const walls = [
   {
     folder: "app/recorder/tests/",
     imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
-    importFix: "The Recorder's tests write 1.0.0's files through QotaFolioModel, as 1.0.0 wrote them, and read the store through the Recorder.",
+    importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog through QotaFolioModel, and read the store through the Recorder.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
     ],
@@ -143,5 +143,19 @@ export const walls = [
     imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
     importFix: "The reader's tests fill version 1.0.0's books through QotaFolioModel, as the app does, and read them back.",
     calls: [],
+  },
+  {
+    folder: "app/poll/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
+    importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",
+    calls: pure("The poll's mapping"),
+  },
+  {
+    folder: "app/poll/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    importFix: "The mapping's tests run it on values worked by hand and through a store in a temporary folder, and need nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the mapping works in a temporary folder, never in the home folder." },
+    ],
   },
 ];

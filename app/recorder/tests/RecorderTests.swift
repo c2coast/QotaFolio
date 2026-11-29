@@ -100,4 +100,39 @@ struct RecorderTests {
         #expect(try await reader.accounts() == .held([]))
         await #expect(throws: (any Error).self) { try await reader.setAccounts([]) }
     }
+
+    @Test("A removed account takes its readings, its askings and its answers, and leaves an answer another account was sent too")
+    func forgetAnAccount() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let other = Kit.AccountID("00000000-0000-4000-8000-00000000000B")
+        let (shared, own) = (Data(#"{"seven_day":{}}"#.utf8), Data(#"{"email":"person@example.com"}"#.utf8))
+        try await recorder.record(Asking(account: account, at: t, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t, week: 41))), answer: own)
+        try await recorder.record(Asking(account: account, at: t + 60, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable)), answer: shared)
+        let kept = Asking(account: other, at: t, trigger: .manual, took: .zero, outcome: .noReading(.rateLimited))
+        try await recorder.record(kept, answer: shared)
+
+        try await recorder.forget(account)
+        #expect(try await recorder.askings(of: account).isEmpty)
+        #expect(try await recorder.askings(of: other) == [kept])
+        #expect(try await recorder.readings().isEmpty)
+        let census = try await recorder.census()
+        #expect((census.askings, census.answers) == (1, 1))
+    }
+
+    @Test("The recent readings are the week before the newest, from the newest reading before it that carries the week")
+    func recentReadings() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let day: TimeInterval = 86400
+        let session = SentReading(account: account, at: t - 7.5 * day, limits: [.init(kind: Limit.Kind(model: nil, period: .session), used: 9, resets: t)])
+        let all = [reading(at: t - 9 * day, week: 10), reading(at: t - 8 * day, week: 20), session, reading(at: t - 3 * day, week: 30), reading(at: t, week: 40)]
+        for sent in all {
+            try await recorder.record(Asking(account: account, at: sent.at, trigger: .scheduled, took: .zero, outcome: .reading(sent)), answer: nil)
+        }
+        // The week before the newest starts seven days back; the newest reading before that carrying the
+        // week is eight days back, and the session alone half a day after it comes with it.
+        #expect(try await recorder.recentReadings(of: account) == Array(all.dropFirst()))
+        #expect(try await recorder.recentReadings() == [Array(all.dropFirst())])
+        #expect(try await recorder.newestReadings() == [all.last!])
+        #expect(try await recorder.recentReadings(of: Kit.AccountID("00000000-0000-4000-8000-00000000000B")).isEmpty)
+    }
 }

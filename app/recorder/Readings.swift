@@ -80,7 +80,54 @@ nonisolated extension Recorder {
 
     /// Each account's newest reading: what the card shows before the first asking.
     public func newestReadings() async throws -> [SentReading] {
-        try await readings().compactMap(\.last)
+        try await db.read { db in
+            try Row.fetchAll(db, sql: "SELECT account, MAX(at) AS at FROM reading GROUP BY account ORDER BY MIN(id)").map { row in
+                Self.folded(try Self.readings(db, where: "reading.account = ? AND reading.at = ?", [row["account"] as String, row["at"] as Double])).last!
+            }
+        }
+    }
+
+    /// Each account's readings of the week before its newest reading, with the newest reading
+    /// before that week which carries the week. That is all the Engine reads to say the week in
+    /// force and the poll before it, so the app says each account as it would on the whole history,
+    /// at the cost of one week. The accounts in the order the store first heard of them.
+    public func recentReadings() async throws -> [[SentReading]] {
+        try await db.read { db in
+            try Row.fetchAll(db, sql: "SELECT account FROM reading GROUP BY account ORDER BY MIN(id)").map {
+                try Self.recentReadings(of: Kit.AccountID($0["account"]), db)
+            }
+        }
+    }
+
+    /// One account's readings, bounded as `recentReadings()` bounds them. Empty for an account the
+    /// store holds no reading of.
+    public func recentReadings(of account: AccountID) async throws -> [SentReading] {
+        try await db.read { db in try Self.recentReadings(of: account, db) }
+    }
+
+    /// Removes an account's history: its readings, its askings, and every answer no other asking
+    /// points to. An answer can hold the account's email address, so it leaves with the account.
+    public func forget(_ account: AccountID) async throws {
+        try await db.write { db in
+            try db.execute(sql: "DELETE FROM asking WHERE account = ?", arguments: [account.rawValue])
+            try db.execute(sql: "DELETE FROM reading WHERE account = ?", arguments: [account.rawValue])
+            try db.execute(sql: "DELETE FROM answer WHERE hash NOT IN (SELECT answer FROM asking WHERE answer IS NOT NULL)")
+        }
+    }
+
+    static let week: TimeInterval = 7 * 86400
+
+    static func recentReadings(of account: AccountID, _ db: Database) throws -> [SentReading] {
+        guard let newest = try Double.fetchOne(db, sql: "SELECT MAX(at) FROM reading WHERE account = ?", arguments: [account.rawValue]) else {
+            return []
+        }
+        let weekStart = newest - week
+        let before = try Double.fetchOne(db, sql: """
+            SELECT MAX(reading.at) FROM reading JOIN readingLimit ON readingLimit.reading = reading.id
+            WHERE reading.account = ? AND reading.at < ? AND readingLimit.period = 'week' AND readingLimit.model IS NULL
+              AND readingLimit.resets IS NOT NULL
+            """, arguments: [account.rawValue, weekStart])
+        return folded(try readings(db, where: "reading.account = ? AND reading.at >= ?", [account.rawValue, before ?? weekStart]))
     }
 
     // MARK: - Ingest and fold

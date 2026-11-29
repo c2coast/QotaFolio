@@ -57,6 +57,8 @@ targets:
         excludes: ["legacy/**", "tests/**"]
       - path: app/recorder/legacy
         excludes: ["tests/**"]
+      - path: app/poll
+        excludes: ["tests/**"]
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
@@ -560,10 +562,11 @@ targets:
       - app/settings/hidden
       - app/main/tests
       - app/recorder
+      - app/poll
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:
-      - { package: QotaFolioCore, product: QotaFolioModel }
+      - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
     settings:
