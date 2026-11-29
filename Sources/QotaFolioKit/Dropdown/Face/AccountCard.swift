@@ -214,7 +214,7 @@ struct AccountCard: View {
         case .setupIssue:
             setupIssueLine
         case .noReading:
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(spacing: 8) {
                 stateText(failed ?? qfLocalized("face.noReading", defaultValue: "No reading", comment: "State line on an account the provider answered nothing usable for."))
                 Spacer(minLength: 8)
                 Button(qfLocalized("action.retry", defaultValue: "Retry", comment: "Retry refreshing one account.")) {
@@ -235,7 +235,7 @@ struct AccountCard: View {
     /// The grant has lapsed: the level cannot be read until the person signs in again. The
     /// button is the state's own affordance, not advice.
     private var signInLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(spacing: 8) {
             stateText(failed ?? qfLocalized("face.needsSignIn", defaultValue: "Needs sign-in", comment: "State line on an account whose grant has lapsed."))
             Spacer(minLength: 8)
             Button(qfLocalized("face.signIn", defaultValue: "Sign In…", comment: "Button on an account whose grant has lapsed; starts the sign-in again.")) {
@@ -252,7 +252,7 @@ struct AccountCard: View {
     }
 
     private var setupIssueLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(spacing: 8) {
             stateText(failed ?? qfLocalized("face.setupIssue", defaultValue: "Setup issue", comment: "State line on an account that cannot be polled until it is repaired."))
             Spacer(minLength: 8)
             Button(qfLocalized("face.openSettings", defaultValue: "Open Settings…", comment: "Button on an account with a setup issue; opens QotaFolio Settings.")) {
