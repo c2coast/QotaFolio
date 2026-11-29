@@ -96,13 +96,13 @@ targets:
     dependencies:
       - { target: QotaFolioKit }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
+      # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
+      # module the framework imports. So each client names the package, and Xcode builds GRDB as one
+      # framework that the app embeds once.
+      - { package: GRDB, product: GRDB, link: true }
     settings:
       base:
         SKIP_INSTALL: "YES"
-        # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads
-        # every module the framework imports, internal ones included. So a client is shown GRDB's C
-        # module, which a package's own clients are shown, and links GRDB no second time.
-        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -fmodule-map-file=$(BUILD_DIR)/../../SourcePackages/checkouts/GRDB.swift/Sources/GRDBSQLite/module.modulemap
 
   # `qota`: the terminal command. Reads the three group files by path and the hidden accounts
   # from the app's preferences domain, and says each account in Kit's words through the reader
@@ -151,14 +151,12 @@ targets:
       - { target: QotaFolioCoreFixtures, link: false }
       - { target: QotaFolioKitFixtures, link: false }
       - { package: Sparkle, product: Sparkle, link: false }
+      # As QotaFolioKitFixtures says: a client of QotaFolioKit names GRDB.
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(QOTAFOLIO_BUNDLE_ID)
         PRODUCT_NAME: QotaFolio
-        # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads
-        # every module the framework imports, internal ones included. So a client is shown GRDB's C
-        # module, which a package's own clients are shown, and links GRDB no second time.
-        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -fmodule-map-file=$(BUILD_DIR)/../../SourcePackages/checkouts/GRDB.swift/Sources/GRDBSQLite/module.modulemap
         INFOPLIST_FILE: Sources/Info.plist
         CODE_SIGN_ENTITLEMENTS: app/main/QotaFolio.entitlements
         ENABLE_HARDENED_RUNTIME: "YES"
