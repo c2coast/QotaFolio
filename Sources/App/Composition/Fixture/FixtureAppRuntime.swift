@@ -188,7 +188,7 @@ final class FixtureAppRuntime: AppRuntime {
             recoveryAdvisory: scenario.recoveryAdvisory
         )
         let store = FixtureAccountsStore(snapshots: scenario.snapshots, pollStatus: scenario.pollStatus)
-        store.replay(scenario.history?.polls)
+        store.replay(polls: scenario.history?.polls ?? scenario.snapshots.mapValues { [$0] }, statuses: scenario.pollStatus)
         let addFlow = FixtureAddFlowPresenter(
             activeFlow: scenario.activeFlow,
             activeFlowProvider: scenario.activeFlowProvider,
@@ -425,7 +425,7 @@ final class FixtureAppRuntime: AppRuntime {
         defaults.removePersistentDomain(forName: defaultsDomain)
     }
 
-    /// Writes the scenario's accounts and its polls into this build's store, as the app keeps them, so
+    /// Writes the scenario's accounts and its askings into this build's store, as the app keeps them, so
     /// `qota` reads them as it reads the app's. `QF_PUBLISHED` prints the store's path once both are
     /// written.
     private func publishScenarioFiles() {
@@ -436,6 +436,7 @@ final class FixtureAppRuntime: AppRuntime {
                 try await FixtureHistoryStore.write(
                     accounts: scenario.accounts,
                     polls: scenario.history?.polls ?? scenario.snapshots.mapValues { [$0] },
+                    statuses: scenario.pollStatus,
                     to: store
                 )
                 print("QF_PUBLISHED \(store.path)")

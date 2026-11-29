@@ -49,17 +49,34 @@ nonisolated extension Recorder {
     /// Whether an asking moved a limit is `SentReading.movesALimit(from:)` against the reading before it.
     public func askings(of account: AccountID) async throws -> [Asking] {
         try await db.read { db in
-            let rows = try Row.fetchAll(db, sql: "SELECT * FROM asking WHERE account = ? ORDER BY at, id", arguments: [account.rawValue])
-            return try rows.map { row in
-                let outcome: Asking.Outcome = if let id: Int64 = row["reading"] {
-                    .reading(try Self.readings(db, where: "reading.id = ?", [id])[0].sent)
-                } else {
-                    .noReading(try Self.word(NoReading.self, row["reason"]))
-                }
-                return Asking(account: account, at: Date(timeIntervalSince1970: row["at"]), trigger: try Self.word(Asking.Trigger.self, row["trigger"]),
-                              took: .milliseconds(row["tookMilliseconds"] as Int64), outcome: outcome)
+            try Row.fetchAll(db, sql: "SELECT * FROM asking WHERE account = ? ORDER BY at, id", arguments: [account.rawValue]).map {
+                try Self.asking($0, db)
             }
         }
+    }
+
+    /// Each account's newest asking: the last recorded at its latest time. The app says from it
+    /// whether the account's newest asking brought no reading, and why, after a relaunch as before.
+    public func newestAskings() async throws -> [Asking] {
+        try await db.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT * FROM asking WHERE NOT EXISTS (
+                    SELECT 1 FROM asking AS later WHERE later.account = asking.account
+                        AND (later.at > asking.at OR (later.at = asking.at AND later.id > asking.id)))
+                ORDER BY id
+                """).map { try Self.asking($0, db) }
+        }
+    }
+
+    static func asking(_ row: Row, _ db: Database) throws -> Asking {
+        let outcome: Asking.Outcome = if let id: Int64 = row["reading"] {
+            .reading(try Self.readings(db, where: "reading.id = ?", [id])[0].sent)
+        } else {
+            .noReading(try Self.word(NoReading.self, row["reason"]))
+        }
+        return Asking(account: AccountID(row["account"]), at: Date(timeIntervalSince1970: row["at"]),
+                      trigger: try Self.word(Asking.Trigger.self, row["trigger"]),
+                      took: .milliseconds(row["tookMilliseconds"] as Int64), outcome: outcome)
     }
 
     /// Each account's readings, one for each moment, oldest first; the accounts in the order the

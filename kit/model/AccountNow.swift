@@ -1,32 +1,49 @@
 import Foundation
 
 /// Everything the app says of one account at one moment: a row for each limit of the newest
-/// reading, the week as the graph draws it with its two sentences, and the menu bar's week. The card, the menu bar, VoiceOver and `qota status` lay it out, and
-/// none of them words a limit, a number or a time of its own.
+/// reading, the week as the graph draws it with its two sentences, the menu bar's part, and, when
+/// the newest asking brought no reading, why. The card, the menu bar, VoiceOver and `qota status`
+/// lay it out, and none of them words a limit, a number, a time or a reason of its own.
 ///
-/// Kit builds it from the account's readings and the time words, which carry the moment. The
-/// account's name is the app's; the words here follow it.
+/// Kit builds it from the account's readings, its newest asking and the time words, which carry
+/// the moment. The account's name is the app's; the words here follow it.
+///
+/// An account with no reading at all has no rows, no read time and no week, and is said only when
+/// its newest asking failed. Before both, there is no account now.
 public struct AccountNow: Sendable {
     public let account: AccountID
-    /// When the newest reading at or before the moment was read.
-    public let read: Date
+    /// When the newest reading at or before the moment was read. None before the first.
+    public let read: Date?
     /// That time in the time words, "Thu 23:45", as the card's "As of" says it.
-    public let readWords: String
+    public let readWords: String?
     /// One for each limit of the newest reading: the week first, then the model's week, then the
-    /// rest in the reading's order.
+    /// rest in the reading's order. Empty before the first reading.
     public let rows: [Row]
-    /// The week and its sentences, or why there is none.
-    public let week: Week
+    /// The week and its sentences, or why there is none. None before the first reading.
+    public let week: Week?
+    /// The newest asking, when it ended in no reading after the newest reading.
+    public let failed: Failed?
     public let menuBar: MenuBar
 
-    public init(account: AccountID, read: Date, readWords: String, rows: [Row], week: Week, menuBar: MenuBar) {
-        precondition(!rows.isEmpty, "an account now reads at least one limit")
-        self.account = account
-        self.read = read
-        self.readWords = readWords
-        self.rows = rows
-        self.week = week
-        self.menuBar = menuBar
+    public init(account: AccountID, read: Date?, readWords: String?, rows: [Row], week: Week?, failed: Failed?, menuBar: MenuBar) {
+        precondition(read != nil || failed != nil, "an account now has a reading or a failed asking to say")
+        precondition((read != nil) == !rows.isEmpty && (read != nil) == (week != nil) && (read != nil) == (readWords != nil),
+                     "a reading comes with its rows, its time and its week")
+        (self.account, self.read, self.readWords, self.rows, self.week, self.failed, self.menuBar) =
+            (account, read, readWords, rows, week, failed, menuBar)
+    }
+
+    /// The newest asking, which ended in no reading: why, when, and the sentence that says both,
+    /// "No reading at Thu 14:05: the provider could not be reached." The card shows it beside the
+    /// last reading, or alone, and `qota status` prints it.
+    public struct Failed: Hashable, Sendable {
+        public let reason: NoReading
+        public let at: Date
+        public let sentence: String
+
+        public init(reason: NoReading, at: Date, sentence: String) {
+            (self.reason, self.at, self.sentence) = (reason, at, sentence)
+        }
     }
 
     /// One limit of the newest reading.
@@ -83,20 +100,30 @@ public struct AccountNow: Sendable {
         }
     }
 
-    /// The menu bar's part for the account: the week, or the first limit of an account with none.
+    /// The menu bar's part for the account: the week, or the first limit of an account with none,
+    /// and why the newest asking brought no reading.
     public struct MenuBar: Hashable, Sendable {
-        public let limit: Limit.Kind
-        /// The whole percent left, 0 to 100, which the battery fills. All of it once the limit has
-        /// reset with nothing read since.
-        public let left: Int
-        public let level: Level
+        /// What the battery fills to. None for an account with no reading: the outline alone.
+        public let fill: Fill?
         /// What follows the account's name in the tooltip: "53% left this week".
         public let text: String
         /// What follows the account's name aloud: "53 percent left this week".
         public let spoken: String
 
-        public init(limit: Limit.Kind, left: Int, level: Level, text: String, spoken: String) {
-            (self.limit, self.left, self.level, self.text, self.spoken) = (limit, left, level, text, spoken)
+        public init(fill: Fill?, text: String, spoken: String) {
+            (self.fill, self.text, self.spoken) = (fill, text, spoken)
+        }
+
+        public struct Fill: Hashable, Sendable {
+            public let limit: Limit.Kind
+            /// The whole percent left, 0 to 100. All of it once the limit has reset with nothing
+            /// read since.
+            public let left: Int
+            public let level: Level
+
+            public init(limit: Limit.Kind, left: Int, level: Level) {
+                (self.limit, self.left, self.level) = (limit, left, level)
+            }
         }
     }
 }

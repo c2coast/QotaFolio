@@ -15,15 +15,17 @@ public nonisolated struct AccountAccessibilityPresentation: Equatable, Sendable 
         self.value = value
     }
 
-    /// The sentence for one account, from the same face the card draws, with each limit's row and
-    /// the header's times as Kit says them: "Weekly, 38% used, resets Fri 13:00, runs out around Thu
-    /// 19:15.", "Wed 21:00".
+    /// The sentence for one account, from the same face the card draws, with each limit's row, the
+    /// header's times and why the newest asking brought no reading as Kit says them: "Weekly, 38%
+    /// used, resets Fri 13:00, runs out around Thu 19:15.", "Wed 21:00", "No reading at Thu 14:05:
+    /// the provider could not be reached." The reason takes the place of the state's own words.
     public static func make(
         account: AccountConfig,
         face: AccountFace,
         rows: [String],
         backAt: String?,
         asOf: String?,
+        noReading: String?,
         namesHidden: Bool = false
     ) -> AccountAccessibilityPresentation {
         let provider = account.provider == .anthropic
@@ -46,13 +48,13 @@ public nonisolated struct AccountAccessibilityPresentation: Equatable, Sendable 
 
         switch face.body {
         case .needsSignIn:
-            clauses.append(qfLocalized("face.needsSignIn.sentence", defaultValue: "Needs sign-in.", comment: "Complete sentence stating that the account's grant has lapsed and the person signs in again."))
+            clauses.append(noReading ?? qfLocalized("face.needsSignIn.sentence", defaultValue: "Needs sign-in.", comment: "Complete sentence stating that the account's grant has lapsed and the person signs in again."))
         case .waitingForFirstReading:
-            clauses.append(qfLocalized("face.waiting.sentence", defaultValue: "Waiting for the first reading.", comment: "Complete sentence stating that the account is connected and its first reading has not arrived."))
+            clauses.append(noReading ?? qfLocalized("face.waiting.sentence", defaultValue: "Waiting for the first reading.", comment: "Complete sentence stating that the account is connected and its first reading has not arrived."))
         case .setupIssue:
-            clauses.append(qfLocalized("face.setupIssue.sentence", defaultValue: "Setup issue.", comment: "Complete sentence stating that the account cannot be polled until it is repaired."))
+            clauses.append(noReading ?? qfLocalized("face.setupIssue.sentence", defaultValue: "Setup issue.", comment: "Complete sentence stating that the account cannot be polled until it is repaired."))
         case .noReading:
-            clauses.append(qfLocalized("face.noReading.sentence", defaultValue: "No reading.", comment: "Complete sentence stating that the provider answered with nothing usable and no earlier number exists."))
+            clauses.append(noReading ?? qfLocalized("face.noReading.sentence", defaultValue: "No reading.", comment: "Complete sentence stating that the provider answered with nothing usable and no earlier number exists."))
         case .windows:
             if face.isSpent {
                 if let back = backAt {
@@ -67,9 +69,11 @@ public nonisolated struct AccountAccessibilityPresentation: Equatable, Sendable 
             }
             clauses += rows
             if face.needsSignIn {
-                clauses.append(qfLocalized("face.needsSignIn.sentence", defaultValue: "Needs sign-in.", comment: "Complete sentence stating that the account's grant has lapsed and the person signs in again."))
+                clauses.append(noReading ?? qfLocalized("face.needsSignIn.sentence", defaultValue: "Needs sign-in.", comment: "Complete sentence stating that the account's grant has lapsed and the person signs in again."))
             } else if face.hasSetupIssue {
-                clauses.append(qfLocalized("face.setupIssue.sentence", defaultValue: "Setup issue.", comment: "Complete sentence stating that the account cannot be polled until it is repaired."))
+                clauses.append(noReading ?? qfLocalized("face.setupIssue.sentence", defaultValue: "Setup issue.", comment: "Complete sentence stating that the account cannot be polled until it is repaired."))
+            } else if let noReading {
+                clauses.append(noReading)
             }
             if let asOf {
                 clauses.append(qfLocalized(

@@ -117,6 +117,7 @@ import QotaFolioCore
             _ = store.snapshots
             _ = store.pollStatus
             _ = store.readings
+            _ = store.askings
             _ = privacy?.isBlanketed
             _ = stripShows?.shows
         } onChange: { [weak self] in
@@ -233,7 +234,10 @@ import QotaFolioCore
         return Strip(accounts.map { account in
             let name = presentedAccountName(account, namesHidden: namesHidden)
             let level = AccountLevel.make(account: account, snapshot: store.snapshots[account.id], status: store.pollStatus[account.id])
-            if level.hasReading, let said = AccountNow(readings: store.readings[account.id] ?? [], words: words) {
+            // An account whose newest asking failed is said by Kit, with or without a reading, so the
+            // tooltip and the voice give its reason as the card does.
+            if let said = AccountNow(readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
+               level.hasReading || said.failed != nil {
                 return .now(name: name, said)
             }
             return quiet(name, level.state)

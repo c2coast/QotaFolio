@@ -86,7 +86,7 @@ nonisolated func run(arguments: [String]) async -> Never {
     // The accounts are read by the app's own rule: a store that never held one has none yet, and one
     // whose migration from 1.0.0 failed or did not finish cannot say which there are.
     let listed: [AccountConfig]
-    var readings: [[Reading]] = [], newest: [SentReading] = []
+    var readings: [[Reading]] = [], newest: [SentReading] = [], askings: [Asking] = []
     do {
         let recorder = try Recorder(readingOnly: store)
         switch StoredAccounts(try await recorder.accounts()) {
@@ -99,6 +99,7 @@ nonisolated func run(arguments: [String]) async -> Never {
         }
         readings = try await recorder.recentReadings().map { $0.map(\.reading) }
         newest = try await recorder.newestReadings()
+        askings = try await recorder.newestAskings()
         try recorder.close()
     } catch {
         fail("qota: QotaFolio's store at \(store.path) cannot be read by this build: \(error)", .unreadable)
@@ -116,7 +117,7 @@ nonisolated func run(arguments: [String]) async -> Never {
     let reading = SurfaceReading(accounts: listed, newest: snapshot, readAt: now).hiding(hidden)
 
     let words = TimeWords(timeZone: .current, twelveHour: Locale.current.clockIsTwelveHour, now: now)
-    let accounts = StatusReport.said(reading, readings, words: words)
+    let accounts = StatusReport.said(reading, readings, askings, words: words)
 
     if wantsJSON {
         print(StatusReport.json(StatusReport.document(accounts, newest: readings, observedAt: reading.observedAt)))

@@ -7,8 +7,13 @@ import QotaFolioCore
 /// app's account.
 public typealias AccountReadings = [QotaFolioModel.AccountID: [Reading]]
 
+/// Each account's newest asking, as the store holds it, keyed by the app's account. Kit says from it
+/// whether the account's newest asking brought no reading, and why.
+public typealias AccountAskings = [QotaFolioModel.AccountID: Asking]
+
 /// The polling store's side of the Recorder: every settled poll goes in as an asking, each account's
-/// readings come back out of the store, and the store hears that the app is watching.
+/// readings and its newest asking come back out of the store, and the store hears that the app is
+/// watching.
 ///
 /// Every call returns at once. The writes are chained in the order they were made, so an account's
 /// readings are read back after its own asking went in and after any earlier removal, and the
@@ -20,11 +25,15 @@ public final class UsageRecord {
     private let now: @Sendable () -> Date
     private let log: Logger
 
-    /// Where each account's readings go. `AccountsStore` sets this and publishes what arrives.
-    public var onReadings: (@MainActor (AccountReadings) -> Void)?
+    /// Where each account's readings and newest asking go. `AccountsStore` sets this and publishes
+    /// what arrives.
+    public var onPublish: (@MainActor (AccountReadings, AccountAskings) -> Void)?
 
     /// Each account's readings as last read from the store, bounded as `Recorder.recentReadings` bounds them.
     private var readings: AccountReadings
+    /// Each account's newest asking, as the store held it when it was opened and as each recorded
+    /// asking left it.
+    private var askings: AccountAskings
     /// Each account's newest reading when the store was opened: the card's face before the first poll.
     private let newest: [QotaFolioModel.AccountID: SentReading]
     private var chain: Task<Void, Never> = Task {}
@@ -38,20 +47,24 @@ public final class UsageRecord {
     static let beatGap: TimeInterval = 150
 
     /// Opens the record on a store, reading once what the app shows before its first poll: each
-    /// account's newest reading and its recent readings.
+    /// account's newest reading, its recent readings and its newest asking.
     public static func open(_ recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger) async throws -> UsageRecord {
         let newest = try await recorder.newestReadings()
         let recent = try await recorder.recentReadings()
-        return UsageRecord(recorder: recorder, now: now, log: log, newest: Self.keyed(newest.map { [$0] }), readings: Self.keyed(recent))
+        let askings = try await recorder.newestAskings()
+        return UsageRecord(recorder: recorder, now: now, log: log, newest: Self.keyed(newest.map { [$0] }), readings: Self.keyed(recent),
+                           askings: Self.keyed(askings))
     }
 
     private init(recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger,
-                 newest: [QotaFolioModel.AccountID: [SentReading]], readings: [QotaFolioModel.AccountID: [SentReading]]) {
+                 newest: [QotaFolioModel.AccountID: [SentReading]], readings: [QotaFolioModel.AccountID: [SentReading]],
+                 askings: AccountAskings) {
         self.recorder = recorder
         self.now = now
         self.log = log
         self.newest = newest.compactMapValues(\.last)
         self.readings = readings.mapValues { $0.map(\.reading) }
+        self.askings = askings
     }
 
     /// The newest reading of each account the store holds, as the snapshot it was sent as. Call once, at
@@ -63,14 +76,16 @@ public final class UsageRecord {
         }
     }
 
-    /// Publishes each account's readings as the store held them when it was opened. Call once, at
-    /// start, so the panel has the week before the first poll lands.
+    /// Publishes each account's readings and newest asking as the store held them when it was
+    /// opened. Call once, at start, so the panel has the week, and the reason of an asking that
+    /// failed, before the first poll lands.
     public func restoreReadings() {
-        onReadings?(readings)
+        onPublish?(readings, askings)
     }
 
-    /// Records one settled poll as an asking, with the provider's answer whole, and publishes the
-    /// account's readings read back from the store when the asking added one.
+    /// Records one settled poll as an asking, with the provider's answer whole, and publishes it as
+    /// the account's newest asking, with the account's readings read back from the store when the
+    /// asking added one.
     func record(_ asking: PollAsking, of id: QotaFolioModel.AccountID, snapshot: UsageSnapshot?, phase: AccountPollPhase) {
         guard let kept = Asking(account: id, at: asking.at, trigger: asking.trigger, took: asking.took, snapshot: snapshot, phase: phase) else {
             return
@@ -81,7 +96,8 @@ public final class UsageRecord {
             guard case .reading = kept.outcome else { return nil }
             return try await recorder.recentReadings(of: kept.account)
         } then: { record, recent in
-            record.readings[id] = recent.map(\.reading)
+            record.askings[id] = kept
+            if let recent { record.readings[id] = recent.map(\.reading) }
         }
     }
 
@@ -93,6 +109,7 @@ public final class UsageRecord {
             return []
         } then: { record, _ in
             record.readings[id] = nil
+            record.askings[id] = nil
         }
     }
 
@@ -130,17 +147,18 @@ public final class UsageRecord {
         }
     }
 
-    /// Runs one write after every write before it, then, when it read an account's readings back,
-    /// hands them over on the main actor and publishes.
+    /// Runs one write after every write before it, then hands what it read back over on the main
+    /// actor and publishes. A write that fails publishes nothing.
     private func chain(_ write: @escaping @Sendable (Recorder) async throws -> [SentReading]?,
-                       then: @escaping @MainActor (UsageRecord, [SentReading]) -> Void) {
+                       then: @escaping @MainActor (UsageRecord, [SentReading]?) -> Void) {
         let (previous, recorder, log) = (chain, recorder, log)
         chain = Task { [weak self] in
             await previous.value
             do {
-                guard let recent = try await write(recorder), let self else { return }
+                let recent = try await write(recorder)
+                guard let self else { return }
                 then(self, recent)
-                self.onReadings?(self.readings)
+                self.onPublish?(self.readings, self.askings)
             } catch {
                 log.error("The store did not take a write: \(String(describing: error), privacy: .public)")
             }
@@ -153,5 +171,10 @@ public final class UsageRecord {
         Dictionary(accounts.compactMap { readings in
             readings.first.flatMap { QotaFolioModel.AccountID($0.account) }.map { ($0, readings) }
         }, uniquingKeysWith: { _, later in later })
+    }
+
+    private static func keyed(_ askings: [Asking]) -> AccountAskings {
+        Dictionary(askings.compactMap { asking in QotaFolioModel.AccountID(asking.account).map { ($0, asking) } },
+                   uniquingKeysWith: { _, later in later })
     }
 }

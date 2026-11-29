@@ -90,6 +90,9 @@ private nonisolated enum StoreEngineOperation: Sendable {
     /// they change, after each recorded asking that added a reading and each account forgotten.
     public private(set) var readings: AccountReadings = [:]
 
+    /// Each account's newest asking, as the record last published it.
+    public private(set) var askings: AccountAskings = [:]
+
     /// Whether quota updates are still running for this run of the app.
     ///
     /// Nothing can stop them. The engine cancels, clears and carries on; there is no state in
@@ -195,9 +198,10 @@ private nonisolated enum StoreEngineOperation: Sendable {
         )
         self.ops = continuation
 
-        history?.onReadings = { [weak self] readings in
-            guard let self, self.readings != readings else { return }
-            self.readings = readings
+        history?.onPublish = { [weak self] readings, askings in
+            guard let self else { return }
+            if self.readings != readings { self.readings = readings }
+            if self.askings != askings { self.askings = askings }
         }
 
         let lifecycleSink = lifecycle

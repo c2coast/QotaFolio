@@ -6,8 +6,9 @@ import QotaFolioModel
 ///
 /// Who, in what order and under what name comes from the store's accounts, and the plan and the
 /// time of each account's newest poll from its readings, as `SurfaceReading` reads them. What each account
-/// says comes from Kit: its readings, read from the store as the app reads them, said at the moment
-/// the command runs as `AccountNow`. So each row is the card's row, word for word.
+/// says comes from Kit: its readings and its newest asking, read from the store as the app reads them,
+/// said at the moment the command runs as `AccountNow`. So each row is the card's row, and the reason an
+/// asking brought no reading the card's sentence, word for word.
 nonisolated enum StatusReport {
     /// The document `--json` prints.
     struct Document: Codable, Equatable, Sendable {
@@ -34,7 +35,20 @@ nonisolated enum StatusReport {
             let order: Int
             let needsSignIn: Bool
             let observedAt: Date?
+            /// Why the newest asking brought no reading. Absent while the newest asking read.
+            let noReading: Failed?
             let rows: [Row]
+        }
+
+        struct Failed: Codable, Equatable, Sendable {
+            /// The stable word of the reason, as the store keeps it: "rateLimited", "unavailable",
+            /// "unreadableAnswer", "signInRefused", "needsSignIn", "signInUnreadable",
+            /// "keychainUnavailable" or "misconfigured".
+            let reason: String
+            /// When the asking was made.
+            let at: Date
+            /// The sentence, as the text form prints it.
+            let said: String
         }
 
         let schemaVersion: Int
@@ -45,11 +59,12 @@ nonisolated enum StatusReport {
     static let schemaVersion = 2
 
     /// Each account the reading holds, with what Kit says of it now. None for an account with no
-    /// reading yet.
-    static func said(_ reading: SurfaceReading, _ readings: [[Reading]], words: TimeWords) -> [(SurfaceAccount, AccountNow?)] {
+    /// reading yet whose newest asking did not fail.
+    static func said(_ reading: SurfaceReading, _ readings: [[Reading]], _ askings: [Asking], words: TimeWords) -> [(SurfaceAccount, AccountNow?)] {
         reading.accounts.map { account in
-            let own = readings.first { $0.first?.account == Kit.AccountID(account.id.rawValue.uuidString) }
-            return (account, own.flatMap { AccountNow(readings: $0, words: words) })
+            let id = Kit.AccountID(account.id.rawValue.uuidString)
+            let own = readings.first { $0.first?.account == id } ?? []
+            return (account, AccountNow(readings: own, asked: askings.first { $0.account == id }, words: words))
         }
     }
 
@@ -67,6 +82,7 @@ nonisolated enum StatusReport {
                     order: account.order,
                     needsSignIn: account.needsSignIn,
                     observedAt: account.observedAt,
+                    noReading: now?.failed.map { Document.Failed(reason: $0.reason.rawValue, at: $0.at, said: $0.sentence) },
                     rows: (now?.rows ?? []).map { row in
                         let read: AccountNow.Row.Read? = if case .read(let read) = row.state { read } else { nil }
                         return Document.Row(
@@ -102,8 +118,10 @@ nonisolated enum StatusReport {
             lines.append(heading)
             if let now {
                 lines += now.rows.map { "  " + $0.spoken }
-                if account.needsSignIn {
-                    lines.append("  needs sign-in — the numbers above are the last known, of \(now.readWords)")
+                if let failed = now.failed {
+                    lines.append("  " + failed.sentence)
+                } else if account.needsSignIn, let read = now.readWords {
+                    lines.append("  needs sign-in — the numbers above are the last known, of \(read)")
                 }
             } else {
                 lines.append("  " + stateLine(account.level))

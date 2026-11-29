@@ -52,6 +52,22 @@ struct RecorderTests {
         #expect(moved == [false, true])
     }
 
+    @Test("Each account's newest asking is the last at its latest time, whether it read or not")
+    func newestAskings() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let other = Kit.AccountID("00000000-0000-4000-8000-00000000000B")
+        let read = Asking(account: account, at: t, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t, week: 41)))
+        let failed = Asking(account: account, at: t + 180, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable))
+        let refused = Asking(account: other, at: t + 60, trigger: .manual, took: .zero, outcome: .noReading(.signInRefused))
+        let again = Asking(account: other, at: t + 60, trigger: .manual, took: .zero, outcome: .noReading(.rateLimited))
+        for asking in [failed, read, refused, again] { try await recorder.record(asking, answer: nil) }
+        #expect(Set(try await recorder.newestAskings()) == [failed, again])
+
+        let back = Asking(account: account, at: t + 360, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t + 360, week: 42)))
+        try await recorder.record(back, answer: nil)
+        #expect(Set(try await recorder.newestAskings()) == [back, again])
+    }
+
     @Test("A reading given twice is kept once")
     func aReadingGivenTwice() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)

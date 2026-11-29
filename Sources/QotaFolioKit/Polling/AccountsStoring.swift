@@ -17,10 +17,13 @@ import QotaFolioCore
   /// every recorded asking that added a reading, bounded to what the Engine reads of the week in
   /// force. Empty until the store is first read.
   ///
-  /// A view says an account at a moment by building `AccountNow(readings:words:)` from them
-  /// with the panel's own time, because the words depend on the moment: "today", a reset that
-  /// has passed.
+  /// A view says an account at a moment by building `AccountNow(readings:asked:words:)` from them
+  /// and the account's newest asking, with the panel's own time, because the words depend on the
+  /// moment: "today", a reset that has passed.
   var readings: AccountReadings { get }
+  /// Each account's newest asking, as the store holds it: read when the store opens and replaced as
+  /// each asking is recorded. An account the app has not yet asked has none.
+  var askings: AccountAskings { get }
   func start()
   func stop()
   func reconcile(accounts: [AccountConfig], reauthenticated: [AccountID: CredentialRevision])

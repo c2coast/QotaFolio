@@ -153,7 +153,7 @@ public struct AccountListView: View {
         return AccountCard(
             account: account,
             face: face,
-            now: nows.now(for: account.id, readings: store.readings[account.id] ?? [], words: words),
+            now: nows.now(for: account.id, readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
             words: words,
             store: store,
             addFlow: addFlow,

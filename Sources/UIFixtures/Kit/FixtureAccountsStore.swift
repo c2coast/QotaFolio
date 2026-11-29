@@ -1,26 +1,29 @@
 import Foundation
+import Kit
 import Observation
 import QotaFolioCore
 import QotaFolioKit
 
 @MainActor @Observable public final class FixtureAccountsStore: AccountsStoring {
-    public private(set) var snapshots: [AccountID: UsageSnapshot]
-    public private(set) var pollStatus: [AccountID: AccountPollStatus]
+    public private(set) var snapshots: [QotaFolioModel.AccountID: UsageSnapshot]
+    public private(set) var pollStatus: [QotaFolioModel.AccountID: AccountPollStatus]
     public private(set) var isPanelVisible: Bool
     public private(set) var manualRefresh: ManualRefreshActivity?
     public private(set) var usageUpdates: UsageUpdatesState
     /// Each account's readings: its polls as the store keeps them, read as the Engine reads them.
     /// Empty until `replay(_:)`.
     public private(set) var readings: AccountReadings = [:]
+    /// Each account's newest asking. Empty until `replay(_:)`.
+    public private(set) var askings: AccountAskings = [:]
 
     @ObservationIgnored public private(set) var isRunning = false
     @ObservationIgnored public private(set) var refreshAllCallCount = 0
-    @ObservationIgnored public private(set) var refreshRequests: [AccountID] = []
+    @ObservationIgnored public private(set) var refreshRequests: [QotaFolioModel.AccountID] = []
     @ObservationIgnored private var refreshID: UInt64 = 0
 
     public init(
-        snapshots: [AccountID: UsageSnapshot] = [:],
-        pollStatus: [AccountID: AccountPollStatus] = [:],
+        snapshots: [QotaFolioModel.AccountID: UsageSnapshot] = [:],
+        pollStatus: [QotaFolioModel.AccountID: AccountPollStatus] = [:],
         isPanelVisible: Bool = false,
         manualRefresh: ManualRefreshActivity? = nil,
         usageUpdates: UsageUpdatesState = .running
@@ -43,7 +46,7 @@ import QotaFolioKit
 
     public func reconcile(
         accounts: [AccountConfig],
-        reauthenticated: [AccountID: CredentialRevision]
+        reauthenticated: [QotaFolioModel.AccountID: CredentialRevision]
     ) {
         let liveIDs = Set(accounts.map(\.id))
         snapshots = snapshots.filter { liveIDs.contains($0.key) }
@@ -64,21 +67,30 @@ import QotaFolioKit
         manualRefresh = .inProgress(id: refreshID, total: pollStatus.count)
     }
 
-    public func requestRefresh(_ id: AccountID) {
+    public func requestRefresh(_ id: QotaFolioModel.AccountID) {
         refreshRequests.append(id)
     }
 
-    /// Takes a scenario's polls, or with none its snapshots alone, and publishes the readings the
-    /// app would read from its store.
-    public func replay(_ polls: [AccountID: [UsageSnapshot]]?) {
-        readings = (polls ?? snapshots.mapValues { [$0] }).reduce(into: [:]) { readings, account in
-            readings[account.key] = account.value.map { $0.reading(of: account.key) }
+    /// Takes a scenario's polls and poll statuses as the askings the app would have recorded,
+    /// `FixtureHistoryStore.askings`, and publishes what the app would read from its store: each
+    /// account's readings and its newest asking.
+    public func replay(polls: [QotaFolioModel.AccountID: [UsageSnapshot]], statuses: [QotaFolioModel.AccountID: AccountPollStatus]) {
+        let askings = FixtureHistoryStore.askings(polls: polls, statuses: statuses)
+        readings = askings.mapValues { askings in
+            askings.compactMap { asking in
+                guard case .reading(let sent) = asking.outcome else { return nil }
+                return sent.reading
+            }
         }
+        self.askings = askings.compactMapValues(\.last)
     }
 
-    /// One poll arriving, as the app records it: its reading and its snapshot published.
-    public func record(_ snapshot: UsageSnapshot, for id: AccountID) {
+    /// One poll arriving, as the app records it: its reading, its asking and its snapshot published.
+    public func record(_ snapshot: UsageSnapshot, for id: QotaFolioModel.AccountID) {
         snapshots[id] = snapshot
-        readings[id, default: []].append(snapshot.reading(of: id))
+        guard let asking = Asking(account: id, at: snapshot.fetchedAt, trigger: .scheduled, took: .zero, snapshot: snapshot, phase: .current),
+              case .reading(let sent) = asking.outcome else { return }
+        readings[id, default: []].append(sent.reading)
+        askings[id] = asking
     }
 }

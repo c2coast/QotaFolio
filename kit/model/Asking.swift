@@ -44,6 +44,4 @@ public enum NoReading: String, Hashable, Sendable, CaseIterable {
     case keychainUnavailable
     /// The account is set up in a way the provider cannot be asked with.
     case misconfigured
-    /// The app stopped the asking before it ended.
-    case cancelled
 }
