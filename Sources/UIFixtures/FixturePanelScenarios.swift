@@ -191,16 +191,72 @@ public nonisolated extension FixtureUIScenarios {
             snapshots: snapshots,
             pollStatus: [
                 personal.id: status(.current, now: now),
-                attilus.id: status(.stale(.temporarilyUnavailable), now: now, lastSuccessAt: now - 52 * 60),
+                attilus.id: status(.stale(.temporarilyUnavailable), now: now, attemptedAgo: 4 * 60, lastSuccessAt: now - 52 * 60),
                 work.id: status(.waitingForFirstSnapshot, now: now, lastSuccessAt: nil),
-                spare.id: status(.suspendedForReauthentication, now: now, lastSuccessAt: nil),
-                lab.id: status(.configurationFailure, now: now, lastSuccessAt: nil),
+                spare.id: status(.suspendedForReauthentication, now: now, attemptedAgo: 4 * 60, lastSuccessAt: nil),
+                lab.id: status(.configurationFailure, now: now, attemptedAgo: 4 * 60, lastSuccessAt: nil),
             ],
             loadState: .loaded,
             recoveryAdvisory: nil,
             activeFlow: nil,
             activeFlowProvider: nil,
             now: now
+        )
+    }
+
+    /// The newest asking of each account failed but one's. Attilus (Anthropic, Pro) read 38 minutes
+    /// ago and was refused for asking too often 3 minutes ago: its card keeps the last reading with
+    /// its time and says why. Work (ChatGPT, Plus) has never been read, and the provider could not be
+    /// reached a minute ago: its card has the sentence alone. Personal reads as ever beside them.
+    static func panelFailing(now: Date = .now) -> FixtureUIScenario {
+        let personal = account(index: 1, name: "Personal", provider: .anthropic)
+        let attilus = account(index: 2, name: "Attilus", provider: .anthropic)
+        let work = account(index: 3, name: "Work", provider: .openai)
+        let hour: TimeInterval = 3_600
+        let day: TimeInterval = 86_400
+
+        let snapshots: [AccountID: UsageSnapshot] = [
+            personal.id: UsageSnapshot(
+                provider: .anthropic,
+                readings: [
+                    UsageReading(scope: nil, period: .session, window: UsageWindow(usedPercent: 38, resetsAt: now + 2 * hour + 39 * 60, severity: nil)),
+                    UsageReading(scope: nil, period: .weekly, window: UsageWindow(usedPercent: 47, resetsAt: now + 1 * day + 19 * hour, severity: nil)),
+                ],
+                planName: "Max 20x",
+                fetchedAt: now - 120
+            ),
+            attilus.id: UsageSnapshot(
+                provider: .anthropic,
+                readings: [
+                    UsageReading(scope: nil, period: .session, window: UsageWindow(usedPercent: 71, resetsAt: now + 1 * hour + 38 * 60, severity: nil)),
+                    UsageReading(scope: nil, period: .weekly, window: UsageWindow(usedPercent: 62, resetsAt: now + 3 * day + 4 * hour, severity: nil)),
+                ],
+                planName: "Pro",
+                fetchedAt: now - 38 * 60
+            ),
+        ]
+        return FixtureUIScenario(
+            accounts: [personal, attilus, work],
+            snapshots: snapshots,
+            pollStatus: [
+                personal.id: status(.current, now: now),
+                attilus.id: status(.stale(.rateLimited(retryAt: now + 12 * 60)), now: now, attemptedAgo: 3 * 60, lastSuccessAt: now - 38 * 60),
+                work.id: status(.stale(.temporarilyUnavailable), now: now, attemptedAgo: 60, lastSuccessAt: nil),
+            ],
+            loadState: .loaded,
+            recoveryAdvisory: nil,
+            activeFlow: nil,
+            activeFlowProvider: nil,
+            now: now
+        )
+    }
+
+    /// The store holds accounts it cannot say: the migration from 1.0.0 failed or did not finish.
+    /// The panel is the takeover that says so, and no card is drawn.
+    static func panelUnreadable(now: Date = .now) -> FixtureUIScenario {
+        FixtureUIScenario(
+            accounts: [], snapshots: [:], pollStatus: [:], loadState: .unreadable,
+            recoveryAdvisory: nil, activeFlow: nil, activeFlowProvider: nil, now: now
         )
     }
 
@@ -221,11 +277,11 @@ public nonisolated extension FixtureUIScenarios {
         )
     }
 
-    private static func status(_ phase: AccountPollPhase, now: Date, lastSuccessAt: Date?? = nil) -> AccountPollStatus {
+    private static func status(_ phase: AccountPollPhase, now: Date, attemptedAgo: TimeInterval = 0, lastSuccessAt: Date?? = nil) -> AccountPollStatus {
         AccountPollStatus(
             phase: phase,
             isRefreshing: false,
-            lastAttemptAt: now,
+            lastAttemptAt: now - attemptedAgo,
             lastSuccessAt: lastSuccessAt ?? now.addingTimeInterval(-120),
             nextAttemptAt: now.addingTimeInterval(180)
         )

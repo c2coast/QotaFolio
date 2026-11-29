@@ -45,6 +45,8 @@ public nonisolated enum FixtureUIScenarios {
         switch name {
         case "face": return panelFace(now: now)
         case "states": return panelStates(now: now)
+        case "failing": return panelFailing(now: now)
+        case "unreadable": return panelUnreadable(now: now)
         case "new-account": return panelNewAccount(now: now)
         case "mixed": return mixedFiveAccounts()
         case "device-code": return addFlowDeviceCode()
