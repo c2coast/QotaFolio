@@ -21,7 +21,7 @@ struct LegacyFolder {
     }
 
     func writeCatalog(_ accounts: [AccountConfig]) throws {
-        try write("catalog.json", AccountCatalogCodec.encode(accounts.map(AccountRecord.init(config:))))
+        try write("catalog.json", LegacyBooks.catalog(accounts))
     }
 
     func write(_ name: String, _ data: Data) throws {
@@ -30,11 +30,36 @@ struct LegacyFolder {
     }
 }
 
-/// Version 1.0.0's two books of history, written by hand as its encoders wrote them, for polls of the
-/// account's session and week that fall inside one occurrence of each. 1.0.0's encoders are gone from
-/// the tree. `LegacyBooksTests` holds what they wrote for `Upgrade`, byte for byte, and checks these
-/// books against it.
+/// Version 1.0.0's catalog and its two books of history, written by hand as its encoders wrote them, the
+/// books for polls of the account's session and week that fall inside one occurrence of each. 1.0.0's
+/// encoders are gone from the tree. `LegacyBooksTests` holds what they wrote for `Upgrade`, byte for
+/// byte, and checks these files against it.
 enum LegacyBooks {
+    /// The catalog as written, whether or not it keeps 1.0.0's rules, so a test can write one that breaks them.
+    static func catalog(_ accounts: [AccountConfig]) throws -> Data {
+        let rows: [[String: Any]] = accounts.map { account in
+            var row: [String: Any] = [
+                "credentialReference": account.credentialReference.rawValue, "displayOrder": account.displayOrder,
+                "id": ["rawValue": account.id.rawValue.uuidString], "name": account.name, "provider": account.provider.rawValue,
+            ]
+            switch account.authorizationState {
+            case .connected:
+                row["status"] = "connected"
+            case .needsReauthentication(let revision):
+                row["status"] = "needsReauthentication"
+                if let revision { row["failedRevision"] = ["rawValue": revision.rawValue.uuidString] }
+            }
+            if let identity = account.providerIdentity {
+                var value: [String: Any] = ["accountKey": identity.accountKey]
+                if let organization = identity.organizationKey { value["organizationKey"] = organization }
+                if let email = identity.emailAddress { value["emailAddress"] = email }
+                row["providerIdentity"] = value
+            }
+            return row
+        }
+        return try JSONSerialization.data(withJSONObject: ["schemaVersion": 1, "accounts": rows], options: [.sortedKeys])
+    }
+
     static func trace(_ polls: [(QotaFolioModel.AccountID, UsageSnapshot)]) throws -> Data {
         var order: [QotaFolioModel.AccountID] = [], by: [QotaFolioModel.AccountID: [UsageSnapshot]] = [:]
         for (account, snapshot) in polls {

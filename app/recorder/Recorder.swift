@@ -19,6 +19,10 @@ public nonisolated final class Recorder: Sendable {
     public init(file: URL) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         db = try DatabasePool(path: file.path)
+        // A write returns once it is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
+        // the vault goes on only after the accounts it changed are kept. GRDB opens a pool with
+        // `synchronous = NORMAL`, which keeps a commit whole but may lose it to a power cut.
+        try db.writeWithoutTransaction { try $0.execute(sql: "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON") }
         try Self.schema.migrate(db)
     }
 
