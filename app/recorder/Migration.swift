@@ -126,7 +126,7 @@ nonisolated extension Recorder {
                 ORDER BY (SELECT MIN(id) FROM reading WHERE account = r.account), MIN(id)
                 """)
             let limits = try Row.fetchAll(db, sql: """
-                SELECT account, source, model, label, period, seconds, COUNT(*) AS n FROM \(Self.everyLimit) AS l JOIN reading ON reading.id = l.reading
+                SELECT account, source, model, label, period, seconds, COUNT(*) AS n FROM \(try Self.everyLimit(db)) AS l JOIN reading ON reading.id = l.reading
                 GROUP BY account, source, model, label, period, seconds ORDER BY MIN(reading.id), model, label
                 """)
             var counts: [Census.Count] = []

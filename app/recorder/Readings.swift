@@ -231,11 +231,13 @@ nonisolated extension Recorder {
         }
     }
 
-    /// Every limit the store holds, of both tables, each row with its model or its label.
-    static let everyLimit = """
-        (SELECT reading, position, model, NULL AS label, period, seconds, used, resets, severity FROM readingLimit
-         UNION ALL SELECT reading, position, NULL, label, period, seconds, used, resets, severity FROM labelledLimit)
-        """
+    /// Every limit the store holds, of both tables, each row with its model or its label. A store of
+    /// 1.4.0, opened to read only, has no table of labelled limits, and so holds none.
+    static func everyLimit(_ db: Database) throws -> String {
+        let known = "SELECT reading, position, model, NULL AS label, period, seconds, used, resets, severity FROM readingLimit"
+        guard try db.tableExists("labelledLimit") else { return "(\(known))" }
+        return "(\(known) UNION ALL SELECT reading, position, NULL, label, period, seconds, used, resets, severity FROM labelledLimit)"
+    }
 
     /// The kind of a row of `everyLimit`.
     static func kind(_ row: Row) -> Limit.Kind {
@@ -253,7 +255,7 @@ nonisolated extension Recorder {
     static func readings(_ db: Database, where condition: String, _ arguments: StatementArguments) throws -> [Stored] {
         var limits: [Int64: [SentReading.Limit]] = [:]
         for row in try Row.fetchAll(db, sql: """
-            SELECT l.* FROM \(everyLimit) AS l JOIN reading ON reading.id = l.reading WHERE \(condition) ORDER BY l.reading, l.position
+            SELECT l.* FROM \(try everyLimit(db)) AS l JOIN reading ON reading.id = l.reading WHERE \(condition) ORDER BY l.reading, l.position
             """, arguments: arguments) {
             let resets: Double? = row["resets"], severity: String? = row["severity"]
             limits[row["reading"], default: []].append(SentReading.Limit(

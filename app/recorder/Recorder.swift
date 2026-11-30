@@ -27,13 +27,16 @@ public nonisolated final class Recorder: Sendable {
         try Self.schema.migrate(db)
     }
 
-    /// Opens a store this version wrote, to read only. It never creates a file and never changes one.
+    /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.
+    /// It never creates a file and never changes one. A table a later migration adds is empty in an
+    /// earlier version's store, so `qota` and the tools read the installed app's store before that app
+    /// has opened it once in this version.
     public init(readingOnly file: URL) throws {
         var configuration = Configuration()
         configuration.readonly = true
         db = try DatabasePool(path: file.path, configuration: configuration)
-        guard try db.read({ try Self.schema.hasCompletedMigrations($0) }) else {
-            throw Refused(description: "\(file.path) is not a store of this version")
+        guard try db.read({ try !Self.schema.completedMigrations($0).isEmpty }) else {
+            throw Refused(description: "\(file.path) is not a store of QotaFolio")
         }
     }
 

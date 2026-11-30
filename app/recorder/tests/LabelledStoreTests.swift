@@ -23,22 +23,38 @@ struct LabelledStoreTests {
     /// `7:Max 20x,_,4:week,1:-,16:4044800000000000,16:41da4a1d60400000,6:normal,5:Fable,4:week,1:-,16:404f800000000000,1:-,_`.
     static let knownHash = "5b600eb4272dddbe389fe2777dd86cfb4a8d2a2711018d4f784abee785c8e9e4"
 
+    /// A store as 1.4.0 left it: the first migration alone, holding `known`.
+    func storeOf140() async throws -> URL {
+        let file = try LegacyFolder().store
+        let pool = try DatabasePool(path: file.path)
+        try Recorder.schema.migrate(pool, upTo: "1")
+        try await pool.write { db in
+            try db.execute(sql: """
+                INSERT INTO reading (id, account, at, recordedAt, source, content, plan) VALUES (1, ?, ?, ?, 'poll', ?, 'Max 20x');
+                INSERT INTO readingLimit (reading, position, model, period, seconds, used, resets, severity)
+                  VALUES (1, 0, NULL, 'week', NULL, 41, ?, 'normal'), (1, 1, 'Fable', 'week', NULL, 63, NULL, NULL);
+                """, arguments: [account.rawValue, t.timeIntervalSince1970, t.timeIntervalSince1970, Self.knownHash,
+                                 (t + 3 * 86400 + 1).timeIntervalSince1970])
+        }
+        try pool.close()
+        return file
+    }
+
+    @Test("A store of 1.4.0 opened to read only reads as it stands, and is not migrated")
+    func readingAStoreOf140() async throws {
+        let file = try await storeOf140()
+        let reader = try Recorder(readingOnly: file)
+        #expect(try await reader.readings() == [[known]])
+        #expect(try await reader.census().readings.compactMap(\.limit) == [.week, .modelWeek("Fable")])
+        try reader.close()
+        let pool = try DatabasePool(path: file.path)
+        #expect(try await pool.read { try Recorder.schema.appliedMigrations($0) } == ["1"])
+        try pool.close()
+    }
+
     @Test("A store at the first migration, holding a reading, is migrated, and the same reading again adds nothing")
     func aStoreOf140() async throws {
-        let file = try LegacyFolder().store
-        do {
-            let pool = try DatabasePool(path: file.path)
-            try Recorder.schema.migrate(pool, upTo: "1")
-            try await pool.write { db in
-                try db.execute(sql: """
-                    INSERT INTO reading (id, account, at, recordedAt, source, content, plan) VALUES (1, ?, ?, ?, 'poll', ?, 'Max 20x');
-                    INSERT INTO readingLimit (reading, position, model, period, seconds, used, resets, severity)
-                      VALUES (1, 0, NULL, 'week', NULL, 41, ?, 'normal'), (1, 1, 'Fable', 'week', NULL, 63, NULL, NULL);
-                    """, arguments: [account.rawValue, t.timeIntervalSince1970, t.timeIntervalSince1970, Self.knownHash,
-                                     (t + 3 * 86400 + 1).timeIntervalSince1970])
-            }
-            try pool.close()
-        }
+        let file = try await storeOf140()
         let recorder = try Recorder(file: file)
         #expect(try await recorder.readings() == [[known]])
         let census = try await recorder.census()
