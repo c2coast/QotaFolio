@@ -56,13 +56,6 @@ public nonisolated struct KeychainTokenStore: CredentialItemStore {
         label = "QotaFolio OAuth credentials"
     }
 
-    init(syntheticTestNamespace identifier: UUID) {
-        service = "\(AppIdentity.current.bundleID).synthetic-test.\(identifier.uuidString).oauth-token-set"
-        label = "QotaFolio synthetic test credentials"
-    }
-
-    var serviceIdentifierForTesting: String { service }
-
     public func read(_ reference: CredentialReference) throws -> Data? {
         var query = exactQuery(reference)
         query[kSecReturnData as String] = kCFBooleanTrue
@@ -135,15 +128,13 @@ public nonisolated struct KeychainTokenStore: CredentialItemStore {
     /// produced -34018 — and there the default limit is ONE. Without this line the call
     /// returns `errSecSuccess` having deleted a single item, and a user with two accounts who
     /// pressed "Remove My Data" would be left with one credential still in their Keychain and
-    /// an app telling them everything was gone. `theCredentialsAreDeleted` writes two items
-    /// and is the test that catches it.
+    /// an app telling them everything was gone.
     ///
     /// MEASURED on this Mac, macOS 26, two generic passwords in one service: the query WITHOUT
     /// the match limit returns `errSecSuccess` and leaves ONE item behind; the same query WITH
-    /// it returns `errSecSuccess` and leaves NONE.
-    /// `aWholeServiceDeleteWithoutTheMatchLimitLeavesAnItemBehind` is that measurement, kept as
-    /// a test so the day the platform changes is the day someone reads this comment rather than
-    /// the day a user keeps a credential.
+    /// it returns `errSecSuccess` and leaves NONE. No test holds that measurement, because no
+    /// test may touch the login Keychain: a change to this call is proved by hand, on a real
+    /// Keychain with two items in it.
     ///
     /// The service is derived from this bundle's identifier, so a Debug build with its own
     /// identifier cannot reach the installed app's items — and neither can this delete.

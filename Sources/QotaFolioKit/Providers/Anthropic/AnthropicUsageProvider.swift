@@ -1,57 +1,6 @@
 import Foundation
 import QotaFolioCore
 
-public nonisolated struct AnthropicUsageProvider: UsageProvider {
-  public let provider: AccountProvider = .anthropic
-
-  private let transport: any HTTPTransport
-  private let core: AnthropicUsageRequestCore
-
-  public init(
-    transport: any HTTPTransport,
-    appVersion: String,
-    now: @escaping @Sendable () -> Date,
-    clock: any MonotonicClock,
-    log: any RedactingLog
-  ) {
-    self.transport = transport
-    self.core = AnthropicUsageRequestCore(
-      appVersion: appVersion,
-      now: now,
-      clock: clock,
-      log: log
-    )
-  }
-
-  public func fetchUsage(token: ValidAccessToken) async throws -> UsageSnapshot {
-    guard let request = core.makeRequest(token: token) else {
-      throw UsageProviderError.configuration
-    }
-
-    try Task.checkCancellation()
-    let started = core.clock.now
-
-    do {
-      let response = try await transport.send(
-        request,
-        maxResponseBytes: AnthropicWire.usageMaxResponseBytes
-      )
-      try Task.checkCancellation()
-      return try core.snapshot(from: core.map(response: response, started: started))
-    } catch is CancellationError {
-      throw CancellationError()
-    } catch let failure as UsageProviderError {
-      throw failure
-    } catch let error as HTTPTransportError {
-      try Task.checkCancellation()
-      return try core.snapshot(from: core.map(transportError: error, started: started))
-    } catch {
-      try Task.checkCancellation()
-      return try core.snapshot(from: core.mapUnknownFailure(started: started))
-    }
-  }
-}
-
 public nonisolated struct AnthropicProductionUsageProvider: ProductionUsageProvider {
   public let provider: AccountProvider = .anthropic
 
@@ -212,28 +161,6 @@ private nonisolated struct AnthropicUsageRequestCore: Sendable {
       schemaFamily: nil
     )
     return .failure(failure)
-  }
-
-  func mapUnknownFailure(started: ContinuousClock.Instant) -> UsageRequestResult {
-    emit(
-      outcome: .transient,
-      status: nil,
-      durationMS: clock.elapsedMS(since: started),
-      sizeBucket: nil,
-      schemaFamily: nil
-    )
-    return .failure(.temporarilyUnavailable)
-  }
-
-  func snapshot(from result: UsageRequestResult) throws -> UsageSnapshot {
-    switch result {
-    case .success(let snapshot):
-      return snapshot
-    case .failure(let error):
-      throw error
-    case .cancelled:
-      throw CancellationError()
-    }
   }
 
   private func emitRefused() {

@@ -102,7 +102,6 @@ private nonisolated enum StoreEngineOperation: Sendable {
 
     @ObservationIgnored private let engine: any UsagePollingEngineDriving
     @ObservationIgnored private let activityLease: any ProcessActivityLeasing
-    @ObservationIgnored private let lifecycle: (any PollingLifecycleReporting)?
     @ObservationIgnored private let systemConditions: @MainActor () -> PollingSystemConditions
 
     /// One monotonic sequence behind every "is this still the message I asked for?" stamp in the
@@ -166,7 +165,6 @@ private nonisolated enum StoreEngineOperation: Sendable {
         clock: any PollClock,
         engine: any UsagePollingEngineDriving,
         activityLease: any ProcessActivityLeasing,
-        lifecycle: (any PollingLifecycleReporting)?,
         pathMonitorFactory: @escaping @MainActor () -> any NetworkPathMonitoring = {
             SystemNetworkPathMonitor()
         },
@@ -184,7 +182,6 @@ private nonisolated enum StoreEngineOperation: Sendable {
         self.clock = clock
         self.engine = engine
         self.activityLease = activityLease
-        self.lifecycle = lifecycle
         self.history = history
         let initialConditions = systemConditions()
         self.isLowPowerModeEnabled = initialConditions.isLowPowerModeEnabled
@@ -204,15 +201,12 @@ private nonisolated enum StoreEngineOperation: Sendable {
             if self.askings != askings { self.askings = askings }
         }
 
-        let lifecycleSink = lifecycle
-        self.pump = Task { @MainActor [weak self, lifecycleSink] in
-            defer { lifecycleSink?.record(.pumpRetired) }
+        self.pump = Task { @MainActor [weak self] in
             for await operation in stream {
                 guard let self else { return }
                 await self.apply(operation)
             }
         }
-        lifecycleSink?.record(.pumpCreated)
         continuation.yield(.attach)
     }
 
@@ -279,7 +273,7 @@ private nonisolated enum StoreEngineOperation: Sendable {
         isRunning = false
         activeEpoch = nil
 
-        retireAllSupervisors(reason: .stopped)
+        retireAllSupervisors()
         pendingAttention.removeAll()
         pendingNextAttemptDeadline.removeAll()
         tearDownObservers()
@@ -304,7 +298,7 @@ private nonisolated enum StoreEngineOperation: Sendable {
         let removed = Set(knownConfigs.keys).subtracting(incoming.keys)
         for id in stableIDs(removed) {
             let operationEpoch = mintAccountEpoch(for: id)
-            retireSupervisor(id, reason: .removed)
+            retireSupervisor(id)
             pendingAttention[id] = nil
             pendingNextAttemptDeadline[id] = nil
             snapshots[id] = nil
@@ -347,7 +341,7 @@ private nonisolated enum StoreEngineOperation: Sendable {
                 // nobody could see was wrong.
                 snapshots[account.id] = nil
                 history?.forget(account.id)
-                retireSupervisor(account.id, reason: .lineageReset)
+                retireSupervisor(account.id)
                 pendingAttention[account.id] = nil
                 ops.yield(
                     .resetLineage(
@@ -365,7 +359,7 @@ private nonisolated enum StoreEngineOperation: Sendable {
             {
                 let operationEpoch = mintAccountEpoch(for: account.id)
                 deferredManualAccounts.remove(account.id)
-                retireSupervisor(account.id, reason: .suspended)
+                retireSupervisor(account.id)
                 pendingAttention[account.id] = nil
                 ops.yield(.suspend(account.id, accountEpoch: operationEpoch))
             }
@@ -604,9 +598,8 @@ private nonisolated enum StoreEngineOperation: Sendable {
             } else {
                 attention = pendingAttention[id]
             }
-            let effectiveTrigger = attention?.trigger ?? trigger
 
-            retireSupervisor(id, reason: .replaced)
+            retireSupervisor(id)
             let runID = mintEpoch()
             let task = supervisorTask(
                 id,
@@ -615,14 +608,6 @@ private nonisolated enum StoreEngineOperation: Sendable {
                 runEpoch: runEpoch
             )
             supervisors[id] = SupervisorHandle(runID: runID, task: task)
-            lifecycle?.record(
-                .supervisorCreated(
-                    accountID: id,
-                    runID: runID,
-                    trigger: effectiveTrigger,
-                    attentionEpoch: attention?.epoch
-                )
-            )
         }
     }
 
@@ -654,9 +639,9 @@ private nonisolated enum StoreEngineOperation: Sendable {
 
     /// Retires every live supervisor without ending the run. An in-flight request keeps its own
     /// cancellation path, and the App Nap lease keeps following that work, not this call.
-    func retireAllSupervisors(reason: SupervisorRetirementReason) {
+    func retireAllSupervisors() {
         for id in stableIDs(supervisors.keys) {
-            retireSupervisor(id, reason: reason)
+            retireSupervisor(id)
         }
     }
 
@@ -666,12 +651,8 @@ private nonisolated enum StoreEngineOperation: Sendable {
         runID: UInt64,
         runEpoch: UInt64
     ) -> Task<Void, Never> {
-        let lifecycleSink = lifecycle
-        return Task { @MainActor [weak self, lifecycleSink] in
-            defer {
-                self?.supervisorDidExit(id: id, runID: runID)
-                lifecycleSink?.record(.supervisorExited(accountID: id, runID: runID))
-            }
+        return Task { @MainActor [weak self] in
+            defer { self?.supervisorDidExit(id: id, runID: runID) }
             var attentionToConsume = attention
 
             while let self, !Task.isCancelled, self.isActiveRun(runEpoch) {
@@ -722,12 +703,9 @@ private nonisolated enum StoreEngineOperation: Sendable {
         }
     }
 
-    private func retireSupervisor(_ id: AccountID, reason: SupervisorRetirementReason) {
+    private func retireSupervisor(_ id: AccountID) {
         guard let handle = supervisors.removeValue(forKey: id) else { return }
         handle.task.cancel()
-        lifecycle?.record(
-            .supervisorRetired(accountID: id, runID: handle.runID, reason: reason)
-        )
     }
 
     private func supervisorDidExit(id: AccountID, runID: UInt64) {

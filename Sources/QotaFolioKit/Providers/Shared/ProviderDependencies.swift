@@ -77,10 +77,6 @@ public nonisolated struct UsageRequestReply: Sendable {
   }
 }
 
-public nonisolated enum UsageRequestDrainResult: Sendable {
-  case drained(UsageRequestResult)
-}
-
 private nonisolated final class RequestCancellationGate: Sendable {
   private let action: Mutex<(@Sendable () -> Void)?>
 
@@ -132,14 +128,11 @@ public nonisolated final class CancellableUsageRequest: Sendable {
     cancellation.cancel()
     terminalTask.cancel()
   }
-
-  public func cancelAndDrain() async -> UsageRequestDrainResult {
-    cancel()
-    return .drained(await terminalTask.value.result)
-  }
 }
 
-public nonisolated protocol ProductionUsageProvider: UsageProvider {
+public nonisolated protocol ProductionUsageProvider: Sendable {
+  var provider: AccountProvider { get }
+
   /// Starts one usage GET.
   ///
   /// The trigger travels with the request because the request has to decide something with it:
@@ -151,40 +144,6 @@ public nonisolated protocol ProductionUsageProvider: UsageProvider {
     token: ValidAccessToken,
     trigger: PollTrigger
   ) -> CancellableUsageRequest
-}
-
-public nonisolated extension ProductionUsageProvider {
-  /// The trigger-free entry point, for a caller that is a person waiting on an answer.
-  ///
-  /// `fetchUsage` is awaited by whoever called it, so `.manual` is the truth about it rather
-  /// than a convenient default: a request with a caller blocked on its result is a request
-  /// somebody is waiting for.
-  func fetchUsage(token: ValidAccessToken) async throws -> UsageSnapshot {
-    let handle = startUsageRequest(
-      id: UsageRequestID(rawValue: UUID()),
-      token: token,
-      trigger: .manual
-    )
-    let reply = await withTaskCancellationHandler {
-      await handle.reply()
-    } onCancel: {
-      handle.cancel()
-    }
-
-    if Task.isCancelled {
-      _ = await handle.cancelAndDrain()
-      throw CancellationError()
-    }
-
-    switch reply.result {
-    case .success(let snapshot):
-      return snapshot
-    case .failure(let error):
-      throw error
-    case .cancelled:
-      throw CancellationError()
-    }
-  }
 }
 
 public nonisolated enum CancellableHTTPResult: Sendable {
@@ -314,41 +273,5 @@ nonisolated extension CancellableUsageRequest {
         return UsageRequestReply(result: transform(http), answer: answer)
       }
     )
-  }
-}
-
-/// Test-only compatibility for existing UsageProvider doubles. Production construction never accepts this type.
-nonisolated struct LegacyUsageProviderAdapter: ProductionUsageProvider {
-  let provider: AccountProvider
-  private let base: any UsageProvider
-
-  init(_ base: any UsageProvider) {
-    self.base = base
-    self.provider = base.provider
-  }
-
-  func startUsageRequest(
-    id: UsageRequestID,
-    token: ValidAccessToken,
-    trigger: PollTrigger
-  ) -> CancellableUsageRequest {
-    // The adapter wraps a plain `UsageProvider`, which builds its own request and never sees
-    // this. Production composition cannot name this type, so no shipping request loses its
-    // constraints here.
-    _ = trigger
-    return CancellableUsageRequest(id: id) {
-      let result: UsageRequestResult
-      do {
-        result = .success(try await base.fetchUsage(token: token))
-      } catch is CancellationError {
-        result = .cancelled
-      } catch let error as UsageProviderError {
-        result = .failure(error)
-      } catch {
-        result = .failure(.temporarilyUnavailable)
-      }
-      // A plain `UsageProvider` hands over its snapshot and never its body.
-      return UsageRequestReply(result: result, answer: nil)
-    }
   }
 }

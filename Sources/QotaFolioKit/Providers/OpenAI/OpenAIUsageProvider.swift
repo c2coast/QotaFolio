@@ -1,51 +1,6 @@
 import Foundation
 import QotaFolioCore
 
-public nonisolated struct OpenAIUsageProvider: UsageProvider {
-    public let provider: AccountProvider = .openai
-
-    private let transport: any HTTPTransport
-    private let core: OpenAIUsageRequestCore
-
-    public init(
-        transport: any HTTPTransport,
-        now: @escaping @Sendable () -> Date,
-        clock: any MonotonicClock,
-        log: any RedactingLog
-    ) {
-        self.transport = transport
-        self.core = OpenAIUsageRequestCore(now: now, clock: clock, log: log)
-    }
-
-    public func fetchUsage(token: ValidAccessToken) async throws -> UsageSnapshot {
-        guard let request = core.makeRequest(token: token) else {
-            throw UsageProviderError.configuration
-        }
-
-        try Task.checkCancellation()
-        let started = core.clock.now
-
-        do {
-            let response = try await transport.send(
-                request,
-                maxResponseBytes: OpenAIWire.usageMaxResponseBytes
-            )
-            try Task.checkCancellation()
-            return try core.snapshot(from: core.map(response: response, started: started))
-        } catch let error as CancellationError {
-            throw error
-        } catch let error as UsageProviderError {
-            throw error
-        } catch let error as HTTPTransportError {
-            try Task.checkCancellation()
-            return try core.snapshot(from: core.map(transportError: error, started: started))
-        } catch {
-            try Task.checkCancellation()
-            return try core.snapshot(from: core.mapUnknownFailure(started: started))
-        }
-    }
-}
-
 public nonisolated struct OpenAIProductionUsageProvider: ProductionUsageProvider {
     public let provider: AccountProvider = .openai
 
@@ -184,22 +139,6 @@ private nonisolated struct OpenAIUsageRequestCore: Sendable {
         case .redirectNotFollowed, .transport, .invalidResponse:
             emit(outcome: .transient, started: started)
             return .failure(.temporarilyUnavailable)
-        }
-    }
-
-    func mapUnknownFailure(started: ContinuousClock.Instant) -> UsageRequestResult {
-        emit(outcome: .transient, started: started)
-        return .failure(.temporarilyUnavailable)
-    }
-
-    func snapshot(from result: UsageRequestResult) throws -> UsageSnapshot {
-        switch result {
-        case .success(let snapshot):
-            return snapshot
-        case .failure(let error):
-            throw error
-        case .cancelled:
-            throw CancellationError()
         }
     }
 

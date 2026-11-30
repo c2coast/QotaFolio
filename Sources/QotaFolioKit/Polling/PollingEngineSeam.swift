@@ -120,36 +120,6 @@ nonisolated extension UsagePollingEngineDriving {
     func cancel()
 }
 
-nonisolated enum SupervisorRetirementReason: Equatable, Sendable {
-    case replaced
-    case removed
-    case suspended
-    case lineageReset
-    case stopped
-    case displayDark
-}
-
-nonisolated enum PollingLifecycleEvent: Equatable, Sendable {
-    case pumpCreated
-    case pumpRetired
-    case supervisorCreated(
-        accountID: AccountID,
-        runID: UInt64,
-        trigger: PollTrigger,
-        attentionEpoch: UInt64?
-    )
-    case supervisorRetired(
-        accountID: AccountID,
-        runID: UInt64,
-        reason: SupervisorRetirementReason
-    )
-    case supervisorExited(accountID: AccountID, runID: UInt64)
-}
-
-@MainActor protocol PollingLifecycleReporting: AnyObject {
-    func record(_ event: PollingLifecycleEvent)
-}
-
 @MainActor
 public final class ProductionUsagePollingSystem {
     public let store: AccountsStore
@@ -166,16 +136,11 @@ public final class ProductionUsagePollingSystem {
             clock: clock,
             engine: engine,
             activityLease: activityLease,
-            lifecycle: nil,
             // This is the app's only production store, so this is the one line that decides
             // whether QotaFolio remembers anything between launches. Nil when the store did not
             // open: the accounts are then unreadable, and nothing polls.
             history: history
         )
-    }
-
-    init(store: AccountsStore) {
-        self.store = store
     }
 
     /// Stops polling and returns when the stop has been carried out. It always returns: the

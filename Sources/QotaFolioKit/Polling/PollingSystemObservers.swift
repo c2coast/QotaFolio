@@ -348,7 +348,7 @@ nonisolated extension DisplayVisibility {
         guard isVisible else {
             pendingWake?.cancel()
             pendingWake = nil
-            retireAllSupervisors(reason: .displayDark)
+            retireAllSupervisors()
             // The one retirement that starts no successor, so the one that has to end the manual
             // cycle itself. Every other reason is settled by whatever follows it: `.replaced` by
             // the successor, `.removed` and `.suspended` by the pump and the report, `.stopped` by

@@ -6,8 +6,7 @@ public nonisolated struct SecretString: Sendable, Codable, Equatable, CustomStri
   // ARE the carrier (CustomReflectable required: dump/Mirror bypass the other two).
   // SecretString is Codable through a SINGLE VALUE CONTAINER, so
   // it serialises as the bare string it wraps and is byte-identical to String on every encoder — the safe field type is
-  // also the cheapest one, so nothing pushes an author towards a raw String. The
-  // redaction suites prove the result by executing every rendering path against a populated value.
+  // also the cheapest one, so nothing pushes an author towards a raw String.
   public var description: String { "<redacted>" }
   public var debugDescription: String { "<redacted>" }
   public var customMirror: Mirror { Mirror(self, children: []) }

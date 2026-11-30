@@ -132,16 +132,6 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         self.providers = providers
     }
 
-    init(
-        clock: any PollClock,
-        vault: any TokenVault,
-        providers: [AccountProvider: any UsageProvider]
-    ) {
-        self.clock = clock
-        self.vault = vault
-        self.providers = providers.mapValues(LegacyUsageProviderAdapter.init)
-    }
-
     func attach(_ reporter: any PollReporting) async {
         self.reporter = reporter
     }
