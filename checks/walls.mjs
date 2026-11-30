@@ -204,6 +204,12 @@ export const walls = [
     ],
   },
   {
+    folder: "app/clock/",
+    imports: ["Foundation"],
+    importFix: "The app's clock is the Mac's clock and an offset, and needs Foundation alone.",
+    calls: pure("The app's clock").filter(({ call }) => call !== "Date()"),
+  },
+  {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
     importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",

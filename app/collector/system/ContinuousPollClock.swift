@@ -1,15 +1,17 @@
 import Foundation
 
 /// The app's one poll clock: the continuous clock, which keeps counting while the Mac sleeps, and the
-/// wall for the dates the panel shows.
+/// app's clock for the dates the panel shows.
 public nonisolated struct ContinuousPollClock: PollClock {
     private let clock: ContinuousClock
     private let epoch: ContinuousClock.Instant
+    private let wall: AppClock
 
-    public init() {
+    public init(wall: AppClock) {
         let clock = ContinuousClock()
         self.clock = clock
         self.epoch = clock.now
+        self.wall = wall
     }
 
     public func now() -> PollInstant {
@@ -17,7 +19,7 @@ public nonisolated struct ContinuousPollClock: PollClock {
     }
 
     public func wallNow() -> Date {
-        Date()
+        wall.now()
     }
 
     public func wallDate(for instant: PollInstant) -> Date {

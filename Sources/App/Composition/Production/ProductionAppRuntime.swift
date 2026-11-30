@@ -1,14 +1,14 @@
 import AppKit
 import Foundation
 import OSLog
-import Sparkle
+import SwiftUI
 import QotaFolioCore
 import QotaFolioKit
 
 @MainActor
 final class ProductionAppRuntime: AppRuntime {
     private let log: ProductionRedactingLogger
-    private let transport: CancellableURLSessionTransport
+    private let network: any CancellableHTTPTransport
     private let endpointGuard: ProviderEndpointGuard
     private let providerEnvironment: ProviderEnvironment
     private let providerSuites: [AccountProvider: ProviderSuite]
@@ -23,11 +23,8 @@ final class ProductionAppRuntime: AppRuntime {
     private let visibility: PersistedAccountVisibilityController
     private let scheduler: AppCandidacyScheduler
 
-    private let updaterDelegate: ProductionSparkleUpdateDelegate
-    private let updaterController: SPUStandardUpdaterController
-    private let updaterSource: ProductionSparkleControllerSource
-    private let updater: SparkleSettingsAdapter
-    private let launchAtLogin: SMAppServiceLoginAtStartupAdapter
+    private let updater: any AppUpdater
+    private let launchAtLogin: any LoginAtStartupControlling
 
     private let privacy: ScreenPrivacy
     private let alertPreferences: AlertPreferences
@@ -76,16 +73,23 @@ final class ProductionAppRuntime: AppRuntime {
         }
     }
 
+    /// The app on the Mac's own edges.
     static func make() async throws -> ProductionAppRuntime {
         let log = ProductionRedactingLogger()
-        let transport = CancellableURLSessionTransport()
+        return try await make(on: .mac(identity: .current, log: log), log: log)
+    }
+
+    /// The app on the edges it is handed. Everything above them is the same code, whichever they are.
+    static func make(on edges: AppEdges, log: ProductionRedactingLogger) async throws -> ProductionAppRuntime {
         // Every provider request goes through here. Nothing addressed anywhere but the endpoints
         // named in `ProviderTransportEndpoint` reaches the network, and the guard says so out
         // loud when it refuses one.
-        let endpointGuard = ProviderEndpointGuard(underlying: transport, log: log)
-        let now: @Sendable () -> Date = { Date() }
+        let endpointGuard = ProviderEndpointGuard(underlying: edges.network, log: log)
+        // The app's one clock: every time the app writes, says or decides by.
+        let clock = edges.clock
+        let now: @Sendable () -> Date = { clock.now() }
         let monotonic = SystemMonotonicClock()
-        let browser = WorkspaceBrowserOpener()
+        let browser = edges.browser
         let providerEnvironment = ProviderRegistry.productionEnvironment(
             transport: endpointGuard,
             appVersion: appVersion(),
@@ -101,9 +105,8 @@ final class ProductionAppRuntime: AppRuntime {
         let record = await openStore(now: now)
         let catalog = AccountCatalog(recorder: record?.recorder, log: log)
         let vault = QotaFolioTokenVault(
-            // The sign-ins' home. The service name is the identity's, so a build with an identity of
-            // its own cannot reach the installed app's items.
-            itemStore: KeychainTokenStore(service: AppIdentity.current.keychainService),
+            // The sign-ins' home.
+            itemStore: edges.itemStore,
             refreshDecoders: [
                 .anthropic: AnthropicRefreshResponseDecoder(),
                 .openai: OpenAIRefreshResponseDecoder(),
@@ -142,7 +145,7 @@ final class ProductionAppRuntime: AppRuntime {
         )
         let usageProviders = providerSuites.mapValues(\.usage)
         let pollingSystem = ProductionUsagePollingSystem(
-            clock: ContinuousPollClock(),
+            clock: ContinuousPollClock(wall: clock),
             vault: vault,
             providers: usageProviders,
             activityLease: AppNapLease(),
@@ -171,28 +174,18 @@ final class ProductionAppRuntime: AppRuntime {
         )
 
         let visibility = PersistedAccountVisibilityController(catalog: catalog)
-        let scheduler = AppCandidacyScheduler()
+        let scheduler = AppCandidacyScheduler(clock: clock)
 
         // The panel's global shortcut: ⌃⌥Q until the person records another. What it fires is
         // installed with the status item below.
         let panelShortcut = GlobalShortcutStore()
 
-        let updaterDelegate = ProductionSparkleUpdateDelegate()
-        let updaterController = SPUStandardUpdaterController(
-            startingUpdater: false,
-            updaterDelegate: updaterDelegate,
-            userDriverDelegate: nil
-        )
-        let updaterSource = ProductionSparkleControllerSource(
-            controller: updaterController,
-            log: log
-        )
-        let updater = SparkleSettingsAdapter(source: updaterSource)
-        let launchAtLogin = SMAppServiceLoginAtStartupAdapter()
+        let updater = edges.updater
+        let launchAtLogin = edges.launchAtLogin
 
         // The privacy blanket and the alerts. Both keep their preferences in the app's own
         // defaults domain, beside the account visibility.
-        let privacy = ScreenPrivacy()
+        let privacy = ScreenPrivacy(probe: edges.screenProbe)
         let alertPreferences = AlertPreferences()
         // Which appearance QotaFolio's own windows wear. Not the application's: the menu-bar
         // batteries follow the bar they sit in, and `AppearancePreferences` says why.
@@ -204,12 +197,13 @@ final class ProductionAppRuntime: AppRuntime {
             store: store,
             catalog: catalog,
             preferences: alertPreferences,
-            center: UserNotificationAlertCenter()
+            center: edges.alertCenter,
+            clock: clock
         )
 
         let settingsRoute = ProductionSettingsRoute()
         let statusMenu = ProductionStatusMenuController(
-            updater: updater,
+            updater: updater.settings,
             store: store,
             privacy: privacy,
             openSettings: settingsRoute.openSettings
@@ -241,6 +235,7 @@ final class ProductionAppRuntime: AppRuntime {
                     privacy: privacy,
                     menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
                 )
+                .environment(\.appClock, clock)
             }
         )
         statusItem.panel = panelController
@@ -283,7 +278,7 @@ final class ProductionAppRuntime: AppRuntime {
         )
 
         let settingsPresenter = SettingsWindowPresenter(
-            updater: updater,
+            updater: updater.settings,
             launchAtLogin: launchAtLogin,
             catalog: catalog,
             addFlow: accountLifecycle,
@@ -294,7 +289,8 @@ final class ProductionAppRuntime: AppRuntime {
             privacy: privacy,
             panelShortcut: panelShortcut,
             appearance: appearancePreferences,
-            stripShows: stripPreferences
+            stripShows: stripPreferences,
+            clock: clock
         )
         panelController.appearanceSource = { [weak appearancePreferences] in
             appearancePreferences?.nsAppearance
@@ -304,7 +300,7 @@ final class ProductionAppRuntime: AppRuntime {
 
         return ProductionAppRuntime(
             log: log,
-            transport: transport,
+            network: edges.network,
             endpointGuard: endpointGuard,
             providerEnvironment: providerEnvironment,
             providerSuites: providerSuites,
@@ -315,9 +311,6 @@ final class ProductionAppRuntime: AppRuntime {
             accountLifecycle: accountLifecycle,
             visibility: visibility,
             scheduler: scheduler,
-            updaterDelegate: updaterDelegate,
-            updaterController: updaterController,
-            updaterSource: updaterSource,
             updater: updater,
             launchAtLogin: launchAtLogin,
             privacy: privacy,
@@ -335,7 +328,7 @@ final class ProductionAppRuntime: AppRuntime {
 
     private init(
         log: ProductionRedactingLogger,
-        transport: CancellableURLSessionTransport,
+        network: any CancellableHTTPTransport,
         endpointGuard: ProviderEndpointGuard,
         providerEnvironment: ProviderEnvironment,
         providerSuites: [AccountProvider: ProviderSuite],
@@ -346,11 +339,8 @@ final class ProductionAppRuntime: AppRuntime {
         accountLifecycle: AccountLifecycleCoordinator,
         visibility: PersistedAccountVisibilityController,
         scheduler: AppCandidacyScheduler,
-        updaterDelegate: ProductionSparkleUpdateDelegate,
-        updaterController: SPUStandardUpdaterController,
-        updaterSource: ProductionSparkleControllerSource,
-        updater: SparkleSettingsAdapter,
-        launchAtLogin: SMAppServiceLoginAtStartupAdapter,
+        updater: any AppUpdater,
+        launchAtLogin: any LoginAtStartupControlling,
         privacy: ScreenPrivacy,
         alertPreferences: AlertPreferences,
         alerts: AlertDeliverer,
@@ -363,7 +353,7 @@ final class ProductionAppRuntime: AppRuntime {
         settingsPresenter: SettingsWindowPresenter
     ) {
         self.log = log
-        self.transport = transport
+        self.network = network
         self.endpointGuard = endpointGuard
         self.providerEnvironment = providerEnvironment
         self.providerSuites = providerSuites
@@ -374,9 +364,6 @@ final class ProductionAppRuntime: AppRuntime {
         self.accountLifecycle = accountLifecycle
         self.visibility = visibility
         self.scheduler = scheduler
-        self.updaterDelegate = updaterDelegate
-        self.updaterController = updaterController
-        self.updaterSource = updaterSource
         self.updater = updater
         self.launchAtLogin = launchAtLogin
         self.privacy = privacy
@@ -403,7 +390,7 @@ final class ProductionAppRuntime: AppRuntime {
     func start() {
         guard !started else { return }
         started = true
-        updaterSource.start()
+        updater.start()
         store.start()
         // The blanket watches for a shared screen from here on; the deliverer watches the
         // readings and asks the system for permission only when an alert is first due.
@@ -475,7 +462,7 @@ final class ProductionAppRuntime: AppRuntime {
         }
 
         visibility.cancelObservation()
-        updater.cancelObservation()
+        updater.stop()
         statusItem.remove()
     }
 

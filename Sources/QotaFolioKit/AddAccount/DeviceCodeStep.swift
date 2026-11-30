@@ -12,6 +12,8 @@ public struct DeviceCodeStep: View {
     /// Not "is the panel open". This step is rendered on two surfaces — the panel and the Settings
     /// sheet — and the panel's answer is wrong on the other one, where it freezes this countdown.
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen
+    /// The expiry is the app's time, and the countdown's ticks are the Mac's.
+    @Environment(\.appClock) private var clock
 
     public init(
         userCode: String,
@@ -31,10 +33,10 @@ public struct DeviceCodeStep: View {
         Group {
             if surfaceIsOnScreen {
                 TimelineView(.explicit(secondsUntilExpiry)) { context in
-                    content(now: context.date)
+                    content(now: clock.time(ofMac: context.date))
                 }
             } else {
-                content(now: .now)
+                content(now: clock.now())
             }
         }
     }
@@ -53,7 +55,7 @@ public struct DeviceCodeStep: View {
     /// expired state, and a user would read "Code expires in 0m 0s" until they gave up. The
     /// trailing entry is that terminator, and an already-expired code still gets its one render.
     private var secondsUntilExpiry: UnfoldFirstSequence<Date> {
-        let expiresAt = expiresAt
+        let expiresAt = clock.macTime(of: expiresAt)
         var drewExpiredState = false
         return sequence(first: Date.now) { previous in
             guard !drewExpiredState else { return nil }

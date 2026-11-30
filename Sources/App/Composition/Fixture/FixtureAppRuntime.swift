@@ -199,7 +199,7 @@ final class FixtureAppRuntime: AppRuntime {
         // shape most people have, and the shape in which the panel's own height is the motion.
         let hidden = options.visibleAccounts.map { Set(scenario.accounts.dropFirst(max(0, $0)).map(\.id)) } ?? []
         let visibility = FixtureAccountVisibilityController(hiddenAccountIDs: hidden)
-        let scheduler = AppCandidacyScheduler()
+        let scheduler = AppCandidacyScheduler(clock: .mac)
 
         // Preferences of the lab's own, emptied when it starts and when it quits: nothing a
         // photograph sets survives into the next one. One domain per identity is enough, because
@@ -221,7 +221,7 @@ final class FixtureAppRuntime: AppRuntime {
         let appearancePreferences = AppearancePreferences(defaults: defaults)
         let stripPreferences = StripPreferences(defaults: defaults)
         stripPreferences.shows = options.stripShows
-        let alerts = AlertDeliverer(store: store, catalog: catalog, preferences: alertPreferences, center: alertCenter, defaults: defaults)
+        let alerts = AlertDeliverer(store: store, catalog: catalog, preferences: alertPreferences, center: alertCenter, clock: .mac, defaults: defaults)
 
         let statusSurface = AppKitStatusItemSurface()
         let statusItem = StatusItemController(
@@ -269,7 +269,8 @@ final class FixtureAppRuntime: AppRuntime {
             privacy: privacy,
             panelShortcut: panelShortcut,
             appearance: appearancePreferences,
-            stripShows: stripPreferences
+            stripShows: stripPreferences,
+            clock: .mac
         )
         settingsPresenter.initialTab = options.settingsTab ?? .general
         settingsPresenter.panel = panelController

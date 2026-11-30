@@ -70,6 +70,8 @@ targets:
       # Only this framework and AppTests compile it.
       - path: app/collector
         excludes: ["tests/**"]
+      # The app's one clock, which qota and AppTests compile too.
+      - app/clock
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
@@ -581,6 +583,7 @@ targets:
       - app/accounts
       - app/vault
       - app/collector
+      - app/clock
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:

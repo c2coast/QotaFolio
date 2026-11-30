@@ -83,6 +83,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     @ObservationIgnored private let center: any AlertCenter
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let style: SentenceStyle
+    @ObservationIgnored private let clock: AppClock
     /// Keys already delivered or deliberately skipped, newest last, capped.
     @ObservationIgnored private var seenKeys: [String]
     @ObservationIgnored private var seen: Set<String>
@@ -98,6 +99,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         catalog: any AccountCataloging,
         preferences: AlertPreferences,
         center: any AlertCenter,
+        clock: AppClock,
         defaults: UserDefaults = .standard,
         style: SentenceStyle = SentenceStyle()
     ) {
@@ -107,6 +109,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         self.center = center
         self.defaults = defaults
         self.style = style
+        self.clock = clock
         seenKeys = defaults.stringArray(forKey: Self.seenKeysKey) ?? []
         seen = Set(seenKeys)
     }
@@ -182,7 +185,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         authorization = status
         guard status == .authorized else { return }
 
-        let words = TimeWords(timeZone: style.timeZone, twelveHour: style.locale.clockIsTwelveHour, now: Date())
+        let words = TimeWords(timeZone: style.timeZone, twelveHour: style.locale.clockIsTwelveHour, now: clock.now())
         for (id, back) in wanted {
             let key = Self.key(back)
             do {

@@ -21,6 +21,10 @@ extension EnvironmentValues {
     var sentenceStyle: SentenceStyle {
         SentenceStyle(locale: locale, calendar: calendar, timeZone: timeZone)
     }
+
+    /// The app's one clock, which every time a window of the app says is said by. The runtime sets
+    /// it on the panel and on the Settings window.
+    @Entry public var appClock: AppClock = .mac
 }
 
 /// The one clock the panel runs, gated on the surface being on screen: it hands its content the
@@ -32,13 +36,29 @@ extension EnvironmentValues {
 /// itself when the surface is off screen and the content reads one wall-clock instant instead.
 struct PanelClock<Content: View>: View {
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen
+    @Environment(\.appClock) private var clock
     @ViewBuilder let content: (Date) -> Content
 
     var body: some View {
         if surfaceIsOnScreen {
-            TimelineView(.everyMinute) { context in content(context.date) }
+            TimelineView(EveryMinute(of: clock)) { context in content(clock.time(ofMac: context.date)) }
         } else {
-            content(.now)
+            content(clock.now())
         }
+    }
+}
+
+/// The start of every minute of the app's clock, at the Mac's time that clock reaches it, from the
+/// minute that holds the start: on the Mac's own clock, the minutes `.everyMinute` gives.
+private struct EveryMinute: TimelineSchedule {
+    let clock: AppClock
+
+    init(of clock: AppClock) {
+        self.clock = clock
+    }
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> UnfoldFirstSequence<Date> {
+        let minute = (clock.time(ofMac: startDate).timeIntervalSince1970 / 60).rounded(.down) * 60
+        return sequence(first: clock.macTime(of: Date(timeIntervalSince1970: minute))) { $0.addingTimeInterval(60) }
     }
 }

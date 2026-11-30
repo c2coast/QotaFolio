@@ -32,6 +32,7 @@ public extension Notification.Name {
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
+    private let clock: AppClock
     /// The tab the window opens on the first time. The lab photographs one tab at a time.
     public var initialTab: SettingsTab = .general
     @ObservationIgnored private var controller: NSWindowController?
@@ -62,7 +63,8 @@ public extension Notification.Name {
         privacy: ScreenPrivacy,
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
-        stripShows: StripPreferences
+        stripShows: StripPreferences,
+        clock: AppClock
     ) {
         self.updater = updater
         self.launchAtLogin = launchAtLogin
@@ -76,6 +78,7 @@ public extension Notification.Name {
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
+        self.clock = clock
         super.init()
         watchAppearance()
 
@@ -171,6 +174,7 @@ public extension Notification.Name {
                 stripShows: stripShows,
                 initialTab: initialTab
             )
+            .environment(\.appClock, clock)
         )
         window.appearance = appearance.nsAppearance
         window.center()

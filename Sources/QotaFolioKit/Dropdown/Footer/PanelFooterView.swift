@@ -17,6 +17,7 @@ public struct PanelFooterView: View {
     @Environment(\.openQotaFolioSettings) private var openSettings
     @Environment(\.sentenceStyle) private var style
     @Environment(\.locale) private var locale
+    @Environment(\.appClock) private var appClock
 
     public init(
         catalog: any AccountCataloging,
@@ -43,7 +44,7 @@ public struct PanelFooterView: View {
     public var body: some View {
         HStack(alignment: .center, spacing: 8) {
             if let updated = lastUpdated {
-                let clock = TimeWords(locale: locale, timeZone: style.timeZone, now: .now).day(updated)
+                let clock = TimeWords(locale: locale, timeZone: style.timeZone, now: appClock.now()).day(updated)
                 Text(qfLocalized(
                     "footer.updated",
                     defaultValue: "Updated \(clock)",

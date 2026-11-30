@@ -1,0 +1,75 @@
+import AppKit
+import Sparkle
+import QotaFolioCore
+import QotaFolioKit
+
+/// What the app reaches of the Mac: the network, the Keychain, the browser, the notification centre,
+/// the screen probe, the login item, the updater and the clock. `ProductionAppRuntime` is built on
+/// them, and nothing above them knows which ones it was handed: the Mac's, or, in a Debug build
+/// under a lane, the stage's.
+@MainActor
+struct AppEdges {
+    let clock: AppClock
+    /// The one transport. Every provider request reaches it through the endpoint guard.
+    let network: any CancellableHTTPTransport
+    /// Where the vault keeps the sign-ins.
+    let itemStore: any CredentialItemStore
+    let browser: any BrowserOpening
+    let alertCenter: any AlertCenter
+    let screenProbe: any ScreenWatcherProbing
+    let launchAtLogin: any LoginAtStartupControlling
+    let updater: any AppUpdater
+
+    /// The Mac's own: URLSession, the login Keychain under the identity's service, the workspace,
+    /// the system's notifications, the window server, the login item, Sparkle and the Mac's clock.
+    static func mac(identity: AppIdentity, log: ProductionRedactingLogger) -> AppEdges {
+        AppEdges(
+            clock: .mac,
+            network: CancellableURLSessionTransport(),
+            // The service name is the identity's, so a build with an identity of its own cannot reach
+            // the installed app's items.
+            itemStore: KeychainTokenStore(service: identity.keychainService),
+            browser: WorkspaceBrowserOpener(),
+            alertCenter: UserNotificationAlertCenter(),
+            screenProbe: SkyLightScreenWatcherProbe(),
+            launchAtLogin: SMAppServiceLoginAtStartupAdapter(),
+            updater: SparkleUpdater(log: log)
+        )
+    }
+}
+
+/// The updater as the runtime runs it: what Settings and the menu show of it, and when it starts and
+/// stops watching.
+@MainActor
+protocol AppUpdater: AnyObject {
+    var settings: any SettingsUpdating { get }
+    func start()
+    func stop()
+}
+
+/// Sparkle: the controller, its delegate and the source Settings reads, kept together for as long as
+/// the app runs.
+@MainActor
+final class SparkleUpdater: AppUpdater {
+    private let delegate: ProductionSparkleUpdateDelegate
+    private let controller: SPUStandardUpdaterController
+    private let source: ProductionSparkleControllerSource
+    private let adapter: SparkleSettingsAdapter
+
+    init(log: ProductionRedactingLogger) {
+        delegate = ProductionSparkleUpdateDelegate()
+        controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: delegate, userDriverDelegate: nil)
+        source = ProductionSparkleControllerSource(controller: controller, log: log)
+        adapter = SparkleSettingsAdapter(source: source)
+    }
+
+    var settings: any SettingsUpdating { adapter }
+
+    func start() {
+        source.start()
+    }
+
+    func stop() {
+        adapter.cancelObservation()
+    }
+}
