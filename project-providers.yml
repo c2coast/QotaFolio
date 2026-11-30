@@ -18,6 +18,9 @@ targets:
       - { target: ClaudeProvider, link: true }
       - { target: CodexProvider, link: true }
   AppTests:
+    sources:
+      - providers/claude/signin
+      - providers/codex/signin
     dependencies:
       - { target: ClaudeProvider }
       - { target: CodexProvider }

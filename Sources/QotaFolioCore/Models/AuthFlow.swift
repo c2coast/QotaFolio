@@ -1,6 +1,14 @@
 import Foundation
 import Observation
 
+/// What a person does to sign in to a provider, as its folder's `provider.json` says: approve the grant on the
+/// provider's page in the browser, or type a code the app shows on the provider's page. The screens draw a step of
+/// this kind, never a provider.
+public nonisolated enum SignInSteps: Sendable, Equatable {
+  case browser
+  case deviceCode
+}
+
 public nonisolated enum AccountFlowFailure: Equatable, Sendable {   // Every OAuthLoginError case appears here, mapped one for one by the coordinator, plus the failures only the store and the flow itself can produce. `.cancelled` is one of the second group: it arrives from a `CancellationError` inside `performStore`, never from the login half.
   case browserOpenFailed          // Anthropic only. ChatGPT's device flow needs no local browser, so a failed open there leaves .openAIAwaitingDevice live and the user copies the URL instead. Here the listener is already stopped and the transaction is dead, so a fresh sign-in through retryActiveFlow() is the only affordance.
   case startFailed(DeviceCodeStartFailure)   // The payload is CARRIED across the mapping rather than dropped. A bare case leaves the panel

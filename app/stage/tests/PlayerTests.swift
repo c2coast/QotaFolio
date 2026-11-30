@@ -79,7 +79,7 @@ enum Script {
     static func account(_ name: String, _ usage: [Player.Answer]) -> Recording.Account {
         Recording.Account(
             name: name, provider: .anthropic, hidden: false,
-            signIn: Recording.SignIn(access: "\(name).access", refresh: "\(name).refresh", chatGPTAccount: nil, received: moment, expires: nil),
+            signIn: Recording.SignIn(access: "\(name).access", refresh: "\(name).refresh", account: nil, received: moment, expires: nil),
             history: [], answers: usage.isEmpty ? [:] : [.anthropicUsage: usage])
     }
 

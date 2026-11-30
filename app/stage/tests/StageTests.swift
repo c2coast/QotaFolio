@@ -57,9 +57,9 @@ struct StageTests {
         let item = try #require(try stage.itemStore.read(CredentialReference(accountID: work)))
         let envelope = try StoredTokenCoder.decode(item)
         #expect(envelope.revision == StageAccount.revision(recording: "two-accounts", account: "work"))
-        guard case .anthropic(let access, let refresh, let expires) = envelope.payload else { Issue.record("not an Anthropic sign-in"); return }
-        #expect([access, refresh].map(Self.text) == ["work.access", "work.refresh"])
-        #expect(expires == Script.moment.addingTimeInterval(28_500))
+        #expect(envelope.provider == .anthropic && envelope.account == nil)
+        #expect([envelope.accessToken, envelope.refreshToken].map(Self.text) == ["work.access", "work.refresh"])
+        #expect(envelope.expiresAt == Script.moment.addingTimeInterval(28_500))
         #expect(try stage.itemStore.enumerateReferences().count == 2)
     }
 

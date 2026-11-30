@@ -19,4 +19,8 @@ nonisolated enum CodexSignIn {
     static func identity(in environment: ProviderEnvironment) -> any ProviderIdentityFetching {
         OpenAITokenIdentity()
     }
+
+    /// How the vault refreshes a sign-in: a POST to the token address. ChatGPT names no revoke address, so a grant
+    /// ends when the vault deletes it.
+    static let refresh: any GrantRefreshing = OpenAIRefresh()
 }

@@ -8,5 +8,11 @@
     "deviceStart": "POST https://auth.openai.com/api/accounts/deviceauth/usercode",
     "devicePoll": "POST https://auth.openai.com/api/accounts/deviceauth/token",
     "token": "POST https://auth.openai.com/oauth/token"
+  },
+  "signIn": {
+    "steps": "deviceCode",
+    "expiry": "sometimes",
+    "refreshAfter": 691200,
+    "envelope": { "expiry": "accessExpiresAt", "account": "chatGPTAccountID" }
   }
 }

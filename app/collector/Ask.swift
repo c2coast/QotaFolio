@@ -69,11 +69,7 @@ nonisolated extension URLRequest {
     init?(usage: UsageRequest, of provider: AccountProvider, token: ValidAccessToken, appVersion: String, for trigger: PollTrigger) {
         var address = URLComponents()
         (address.scheme, address.host, address.path) = ("https", usage.host, usage.path)
-        let (access, signInAccount, signedInTo): (SecretString, SecretString?, AccountProvider) = switch token {
-        case .anthropic(let access, _): (access, nil, .anthropic)
-        case .openai(let access, let account, _): (access, account, .openai)
-        }
-        guard signedInTo == provider, let url = address.url else { return nil }
+        guard token.provider == provider, let url = address.url else { return nil }
 
         self.init(url: url)
         httpMethod = usage.method.rawValue
@@ -87,13 +83,13 @@ nonisolated extension URLRequest {
                     guard let app = ProductUserAgent.product(appVersion: appVersion) else { return nil }
                     value += app
                 case .signInAccount:
-                    guard let signInAccount else { return nil }
+                    guard let signInAccount = token.account else { return nil }
                     signInAccount.withUnsafeRawValue { value += $0 }
                 }
             }
             setValue(value, forHTTPHeaderField: header.name)
         }
-        access.withUnsafeRawValue { setValue("Bearer \($0)", forHTTPHeaderField: "Authorization") }
+        token.accessToken.withUnsafeRawValue { setValue("Bearer \($0)", forHTTPHeaderField: "Authorization") }
         // The cadence's poll is the only request in this app that recurs whether or not anyone is looking,
         // so it is the only one that asks what the network costs.
         ProviderNetworkConstraints.apply(to: &self, trigger: trigger)

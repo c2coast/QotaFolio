@@ -34,8 +34,8 @@ public nonisolated struct Recording: Sendable {
     public struct SignIn: Sendable {
         public let access: String
         public let refresh: String
-        /// The provider's own name for the ChatGPT account. None for Anthropic.
-        public let chatGPTAccount: String?
+        /// The provider's own id for the account, for a provider whose grant carries one.
+        public let account: String?
         public let received: Date
         public let expires: Date?
     }
@@ -74,7 +74,7 @@ public nonisolated struct Recording: Sendable {
                         throw Unreadable(description: "\(file.path): \(place).signIn: \(token) is no token of its own")
                     }
                 }
-                return SignIn(access: signIn.access, refresh: signIn.refresh, chatGPTAccount: signIn.chatGPTAccount,
+                return SignIn(access: signIn.access, refresh: signIn.refresh, account: signIn.account,
                               received: try times.date(signIn.received, at: "\(place).signIn.received"),
                               expires: try signIn.expires.map { try times.date($0, at: "\(place).signIn.expires") })
             }
@@ -154,7 +154,7 @@ nonisolated struct RecordingForm: Decodable {
     struct SignIn: Decodable {
         let access: String
         let refresh: String
-        let chatGPTAccount: String?
+        let account: String?
         let received: String
         let expires: String?
     }

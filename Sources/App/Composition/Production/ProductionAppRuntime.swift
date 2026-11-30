@@ -110,25 +110,15 @@ final class ProductionAppRuntime: AppRuntime {
         let vault = QotaFolioTokenVault(
             // The sign-ins' home.
             itemStore: edges.itemStore,
-            refreshDecoders: [
-                .anthropic: AnthropicRefreshResponseDecoder(),
-                .openai: OpenAIRefreshResponseDecoder(),
-            ],
             transport: endpointGuard,
             now: now,
             sink: catalog,
             log: log,
-            // Disconnect ends the grant at Anthropic as well as here. This is the whole of that
-            // wire: the vault holds the refresh token, so the vault is what revokes. ChatGPT has
-            // no public revocation endpoint, so it has no entry, and the dictionary says that
-            // without anyone writing a branch.
-            revokers: [
-                .anthropic: AnthropicRevokeClient(
-                    transport: endpointGuard,
-                    clock: monotonic,
-                    log: log
-                ),
-            ]
+            // Disconnect ends the grant at the provider as well as here, where the provider's folder names a
+            // revoke address. The vault holds the refresh token, so the vault is what revokes.
+            revokers: Dictionary(uniqueKeysWithValues: AccountProvider.allCases.compactMap { provider in
+                ProviderSignIns.revoke(for: provider, in: signIns).map { (provider, $0) }
+            })
         )
 
         await catalog.load()

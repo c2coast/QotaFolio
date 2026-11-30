@@ -62,9 +62,10 @@ struct ReconnectTests {
             let claude = Polls.signIns[0]
             vault = QotaFolioTokenVault(
                 itemStore: try InMemoryItemStore(seeding: [
-                    SeededSignIn(account: claude.account, revision: signIn, receivedAt: claude.receivedAt, tokens: claude.tokens),
+                    SeededSignIn(account: claude.account, revision: signIn, receivedAt: claude.receivedAt, provider: claude.provider,
+                                 access: claude.access, refresh: claude.refresh, expiresAt: claude.expiresAt,
+                                 providerAccount: claude.providerAccount),
                 ]),
-                refreshDecoders: [.anthropic: AnthropicRefreshResponseDecoder()],
                 transport: network, now: { Polls.moment }, sink: catalog, log: nil, revokers: [:])
             let record = try await UsageRecord.open(recorder, now: { Polls.moment },
                                                     log: Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "reconnect"))

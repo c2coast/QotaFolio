@@ -3,8 +3,35 @@ import QotaFolioCore
 
 /// What an envelope is made from, what it hands out, when it must be refreshed, and what a refresh
 /// makes of it. Pure: the clock and the provider's answer come in as values. The bytes the envelope
-/// is kept in are `StoredTokenEnvelope.swift`.
+/// is kept in are `StoredTokenEnvelope.swift`, and what a provider's sign-in always holds is its
+/// `TokenShape`.
 nonisolated extension StoredTokenEnvelope {
+    /// The envelope of these tokens, or none when they could never be used: a token that is empty, a
+    /// time that is not finite, no expiry where the provider's grant always says one, or no account,
+    /// or one where its grant carries none.
+    static func whole(
+        revision: CredentialRevision,
+        receivedAt: Date,
+        provider: AccountProvider,
+        accessToken: SecretString,
+        refreshToken: SecretString,
+        expiresAt: Date?,
+        account: SecretString?
+    ) -> StoredTokenEnvelope? {
+        let shape = ProviderSignIns.token(for: provider)
+        guard receivedAt.timeIntervalSinceReferenceDate.isFinite,
+              !accessToken.isEmpty, !refreshToken.isEmpty,
+              expiresAt?.timeIntervalSinceReferenceDate.isFinite != false,
+              expiresAt != nil || !shape.alwaysExpires,
+              (account != nil) == (shape.accountKey != nil), account?.isEmpty != true else {
+            return nil
+        }
+        return StoredTokenEnvelope(
+            revision: revision, receivedAt: receivedAt, provider: provider, accessToken: accessToken,
+            refreshToken: refreshToken, expiresAt: expiresAt, account: account
+        )
+    }
+
     /// The envelope a new sign-in is kept in, refused when its tokens could never be used.
     init(
         issued tokens: OAuthTokenSet,
@@ -12,177 +39,52 @@ nonisolated extension StoredTokenEnvelope {
         revision: CredentialRevision,
         receivedAt: Date
     ) throws {
-        guard receivedAt.timeIntervalSinceReferenceDate.isFinite else {
+        guard tokens.provider == provider else {
+            throw TokenVaultError.providerMismatch
+        }
+        guard let envelope = Self.whole(
+            revision: revision, receivedAt: receivedAt, provider: provider, accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt, account: tokens.account
+        ) else {
             throw VaultCommitError.invalidTokenSet
         }
-
-        switch tokens {
-        case .anthropic(let accessToken, let refreshToken, let expiresAt):
-            guard provider == .anthropic else {
-                throw TokenVaultError.providerMismatch
-            }
-            guard expiresAt.timeIntervalSinceReferenceDate.isFinite else {
-                throw VaultCommitError.invalidTokenSet
-            }
-            guard !accessToken.isEmpty, !refreshToken.isEmpty else {
-                throw VaultCommitError.invalidTokenSet
-            }
-            self.init(
-                revision: revision,
-                receivedAt: receivedAt,
-                provider: provider,
-                payload: .anthropic(
-                    accessToken: accessToken,
-                    refreshToken: refreshToken,
-                    expiresAt: expiresAt
-                )
-            )
-        case .openai(
-            let accessToken,
-            let refreshToken,
-            let chatGPTAccountID,
-            let accessExpiresAt
-        ):
-            guard provider == .openai else {
-                throw TokenVaultError.providerMismatch
-            }
-            guard accessExpiresAt?.timeIntervalSinceReferenceDate.isFinite != false else {
-                throw VaultCommitError.invalidTokenSet
-            }
-            guard !accessToken.isEmpty,
-                  !refreshToken.isEmpty,
-                  !chatGPTAccountID.isEmpty else {
-                throw VaultCommitError.invalidTokenSet
-            }
-            self.init(
-                revision: revision,
-                receivedAt: receivedAt,
-                provider: provider,
-                payload: .openai(
-                    accessToken: accessToken,
-                    refreshToken: refreshToken,
-                    chatGPTAccountID: chatGPTAccountID,
-                    accessExpiresAt: accessExpiresAt
-                )
-            )
-        }
+        self = envelope
     }
 
     /// The envelope a refresh answer makes of this one, under a new revision, keeping what the
     /// answer left out.
     ///
-    /// OpenAI's refresh answer may omit `refresh_token` or the account id, and both mean "keep
-    /// what you have" rather than "you no longer have one". Blanking either turns a routine
-    /// rotation into a sign-in the user has to redo.
-    func rotated(by delta: OAuthTokenRefreshDelta, receivedAt: Date) throws -> StoredTokenEnvelope {
-        let revision = CredentialRevision(rawValue: UUID())
-        guard receivedAt.timeIntervalSinceReferenceDate.isFinite else {
-            throw TokenRefreshError.transient
+    /// A refresh answer may omit the refresh token or the account, and both mean "keep what you
+    /// have" rather than "you no longer have one". Blanking either turns a routine rotation into a
+    /// sign-in the user has to redo. The expiry is the answer's own: one it did not say is unknown.
+    func rotated(by delta: OAuthTokenRefreshDelta, receivedAt: Date) throws(TokenRefreshError) -> StoredTokenEnvelope {
+        guard let rotated = Self.whole(
+            revision: CredentialRevision(rawValue: UUID()), receivedAt: receivedAt, provider: provider,
+            accessToken: delta.accessToken, refreshToken: delta.refreshToken ?? refreshToken,
+            expiresAt: delta.expiresAt, account: delta.account ?? account
+        ) else {
+            throw .transient
         }
-
-        switch (payload, delta) {
-        case (
-            .anthropic,
-            .anthropic(let accessToken, let refreshToken, let expiresIn)
-        ):
-            guard provider == .anthropic,
-                  expiresIn.isFinite,
-                  expiresIn > 0 else {
-                throw TokenRefreshError.transient
-            }
-            guard !accessToken.isEmpty, !refreshToken.isEmpty else {
-                throw TokenRefreshError.transient
-            }
-            return StoredTokenEnvelope(
-                revision: revision,
-                receivedAt: receivedAt,
-                provider: .anthropic,
-                payload: .anthropic(
-                    accessToken: accessToken,
-                    refreshToken: refreshToken,
-                    expiresAt: receivedAt.addingTimeInterval(expiresIn)
-                )
-            )
-        case (
-            .openai(
-                _,
-                let oldRefreshToken,
-                let oldAccountID,
-                _
-            ),
-            .openai(
-                let accessToken,
-                let refreshToken,
-                let accountID,
-                let accessExpiresAt
-            )
-        ):
-            guard provider == .openai,
-                  accessExpiresAt?.timeIntervalSinceReferenceDate.isFinite != false else {
-                throw TokenRefreshError.transient
-            }
-            guard !accessToken.isEmpty else {
-                throw TokenRefreshError.transient
-            }
-            let mergedRefresh = try refreshToken.map { secret -> SecretString in
-                guard !secret.isEmpty else { throw TokenRefreshError.transient }
-                return secret
-            } ?? oldRefreshToken
-            let mergedAccountID = try accountID.map { secret -> SecretString in
-                guard !secret.isEmpty else { throw TokenRefreshError.transient }
-                return secret
-            } ?? oldAccountID
-            return StoredTokenEnvelope(
-                revision: revision,
-                receivedAt: receivedAt,
-                provider: .openai,
-                payload: .openai(
-                    accessToken: accessToken,
-                    refreshToken: mergedRefresh,
-                    chatGPTAccountID: mergedAccountID,
-                    accessExpiresAt: accessExpiresAt
-                )
-            )
-        case (.anthropic, .openai), (.openai, .anthropic):
-            throw TokenVaultError.providerMismatch
-        }
+        return rotated
     }
 
-    /// The moment after which the vault refreshes before it hands the token out.
+    /// The moment after which the vault refreshes before it hands the token out: five minutes before
+    /// the access token runs out, or the provider's own longest wait after the sign-in was received,
+    /// whichever comes first.
     var refreshDeadline: Date {
-        // Five minutes, which is the slack the Codex CLI itself uses. Rotating on the same
-        // schedule as the provider's own client is what keeps two holders of one account
-        // from racing each other into `refresh_token_reused`.
+        // Five minutes, the slack a provider's own command-line client uses. Rotating on the same
+        // schedule as the provider's own client keeps two holders of one account from racing each
+        // other into a refused refresh token.
         let leeway: TimeInterval = 300
-        switch payload {
-        case .anthropic(_, _, let expiresAt):
-            return expiresAt.addingTimeInterval(-leeway)
-        case .openai(_, _, _, let accessExpiresAt):
-            // Eight days. An OpenAI refresh token ages out on its own, so a credential nobody
-            // has needed for a week still has to rotate before it expires — independently of
-            // when the access token happens to run out.
-            let rotationDeadline = receivedAt.addingTimeInterval(8 * 24 * 60 * 60)
-            guard let accessExpiresAt else { return rotationDeadline }
-            return min(accessExpiresAt.addingTimeInterval(-leeway), rotationDeadline)
-        }
+        let byExpiry = expiresAt.map { $0.addingTimeInterval(-leeway) }
+        let byAge = shape.refreshAfter.map { receivedAt.addingTimeInterval($0) }
+        // `tools/gen` refuses a provider whose grant may not expire and that names no longest wait, so one
+        // of the two is always here.
+        return [byExpiry, byAge].compactMap { $0 }.min() ?? .distantFuture
     }
 
     /// What the vault hands a caller: the access half, never the refresh token.
     var token: ValidAccessToken {
-        switch payload {
-        case .anthropic(let accessToken, _, _):
-            .anthropic(accessToken: accessToken, revision: revision)
-        case .openai(let accessToken, _, let accountID, _):
-            .openai(accessToken: accessToken, chatGPTAccountID: accountID, revision: revision)
-        }
-    }
-
-    /// The half that never leaves the vault, except in the request that refreshes or revokes it.
-    var refreshToken: SecretString {
-        switch payload {
-        case .anthropic(_, let refreshToken, _),
-             .openai(_, let refreshToken, _, _):
-            refreshToken
-        }
+        ValidAccessToken(provider: provider, accessToken: accessToken, account: account, revision: revision)
     }
 }

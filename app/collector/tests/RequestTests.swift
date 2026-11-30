@@ -68,9 +68,10 @@ struct RequestTests {
 
     @Test("A sign-in of the other provider sends nothing, so one provider's token never reaches the other's server")
     func anotherProvidersToken() {
-        let codexToken = ValidAccessToken.openai(accessToken: SecretString("codex-access-1"),
-                                                 chatGPTAccountID: SecretString("codex-workspace-1"), revision: Polls.revision)
-        let claudeToken = ValidAccessToken.anthropic(accessToken: SecretString("claude-access-1"), revision: Polls.revision)
+        let codexToken = ValidAccessToken(provider: .openai, accessToken: SecretString("codex-access-1"),
+                                          account: SecretString("codex-workspace-1"), revision: Polls.revision)
+        let claudeToken = ValidAccessToken(provider: .anthropic, accessToken: SecretString("claude-access-1"),
+                                           account: nil, revision: Polls.revision)
         let (claude, codex) = (ProviderParts.of(.anthropic).usage, ProviderParts.of(.openai).usage)
         #expect(URLRequest(usage: claude, of: .anthropic, token: codexToken, appVersion: "1.4.0", for: .manual) == nil)
         #expect(URLRequest(usage: codex, of: .openai, token: claudeToken, appVersion: "1.4.0", for: .manual) == nil)

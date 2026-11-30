@@ -32,10 +32,8 @@ struct RefreshTests {
         let kept = try StoredTokenCoder.decode(try #require(store.items[Bench.item(Bench.work)]))
         #expect(kept == StoredTokenEnvelope(
             revision: revision, receivedAt: Bench.now, provider: .anthropic,
-            payload: .anthropic(
-                accessToken: SecretString("access-2"), refreshToken: SecretString("refresh-2"),
-                expiresAt: Bench.now + 28_800
-            )
+            accessToken: SecretString("access-2"), refreshToken: SecretString("refresh-2"),
+            expiresAt: Bench.now + 28_800, account: nil
         ))
         #expect(catalog.heard == [.connected(Bench.work, revision)])
 

@@ -1,4 +1,5 @@
 import Foundation
+import QotaFolioCore
 
 private nonisolated struct OpenAIIDTokenClaimsDTO: Decodable, Sendable {
     let authorization: OpenAIIDTokenAuthorizationDTO?
@@ -39,10 +40,10 @@ private nonisolated struct OpenAIAccessTokenClaimsDTO: Decodable, Sendable {
     }
 }
 
-public nonisolated enum OpenAIIDTokenDecoder {
+nonisolated enum OpenAIIDTokenDecoder {
     // These take the credential itself, so they take the carrier. The raw JWT exists only inside
     // `payloadData`'s unwrap, never in a caller's local — which is where an interpolation would find it.
-    public static func accountID(_ jwt: SecretString) -> SecretString? {
+    static func accountID(_ jwt: SecretString) -> SecretString? {
         guard let payload = payloadData(jwt) else { return nil }
         guard let claims = try? JSONDecoder().decode(OpenAIIDTokenClaimsDTO.self, from: payload) else {
             return nil
@@ -53,7 +54,7 @@ public nonisolated enum OpenAIIDTokenDecoder {
         return accountID
     }
 
-    public static func accessExpiry(_ accessToken: SecretString) -> Date? {
+    static func accessExpiry(_ accessToken: SecretString) -> Date? {
         guard let payload = payloadData(accessToken) else { return nil }
         guard let claims = try? JSONDecoder().decode(OpenAIAccessTokenClaimsDTO.self, from: payload) else {
             return nil

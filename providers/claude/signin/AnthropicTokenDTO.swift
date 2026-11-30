@@ -1,4 +1,5 @@
 import Foundation
+import QotaFolioCore
 
 // The Anthropic token endpoint's response body. Synthesised
 // Decodable reads the two JSON strings directly — SecretString decodes through a single value container.
@@ -25,13 +26,13 @@ nonisolated struct AnthropicTokenResponseDTO: Decodable, Sendable {
 /// show a number. Discovering that at the next usage fetch means a new account that sits
 /// there empty and a user with no idea why; discovering it here means saying so while they
 /// are still standing at the sign-in.
-public nonisolated enum AnthropicGrantedScope {
+nonisolated enum AnthropicGrantedScope {
   /// The requested scopes the server did not grant.
   ///
   /// An empty result means the grant is sufficient. A response that names no scope at all is
   /// treated as sufficient: RFC 6749 makes `scope` optional exactly when the grant matches
   /// the request, and refusing a silent server would refuse every grant it ever issued.
-  public static func missing(fromTokenResponse body: Data, requested: String) -> [String] {
+  static func missing(fromTokenResponse body: Data, requested: String) -> [String] {
     let requestedScopes = scopes(in: requested)
     guard !requestedScopes.isEmpty else { return [] }
 
@@ -54,8 +55,8 @@ public nonisolated enum AnthropicGrantedScope {
   }
 }
 
-public nonisolated enum AnthropicLoginTokenDecoder {
-  public static func decodeLoginTokens(body: Data, receivedAt: Date) -> OAuthTokenSet? {
+nonisolated enum AnthropicLoginTokenDecoder {
+  static func decodeLoginTokens(body: Data, receivedAt: Date) -> OAuthTokenSet? {
     guard let response = try? JSONDecoder().decode(AnthropicTokenResponseDTO.self, from: body) else {
       return nil
     }
@@ -71,10 +72,12 @@ public nonisolated enum AnthropicLoginTokenDecoder {
 
     let expiresAt = receivedAt.addingTimeInterval(expiresIn)
     guard expiresAt.timeIntervalSince1970.isFinite else { return nil }
-    return .anthropic(
+    return OAuthTokenSet(
+      provider: AnthropicWire.provider.app,
       accessToken: accessToken,
       refreshToken: refreshToken,
-      expiresAt: expiresAt
+      expiresAt: expiresAt,
+      account: nil
     )
   }
 

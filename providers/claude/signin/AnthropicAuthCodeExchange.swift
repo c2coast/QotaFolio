@@ -33,11 +33,7 @@ nonisolated struct AnthropicAuthCodeExchange {
       redirectURI: redirectURI.absoluteString,
       codeVerifier: verifier
     )
-    guard let url = URL(string: AnthropicWire.tokenURL) else {
-      throw OAuthLoginError.exchangeFailed
-    }
-
-    var request = URLRequest(url: url)
+    var request = URLRequest(url: AnthropicWire.token.url)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -151,8 +147,8 @@ nonisolated struct AnthropicAuthCodeExchange {
       provider: .anthropic,
       operation: .exchange,
       outcome: outcome,
-      host: AnthropicWire.tokenHost,
-      path: AnthropicWire.tokenPath,
+      host: AnthropicWire.token.host,
+      path: AnthropicWire.token.path,
       httpStatus: status,
       durationMS: durationMS,
       sizeBucket: sizeBucket

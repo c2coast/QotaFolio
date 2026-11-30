@@ -86,16 +86,15 @@ public nonisolated struct AnthropicProfileClient: ProviderIdentityFetching {
   }
 
   private func makeRequest(token: ValidAccessToken) -> URLRequest? {
-    guard case .anthropic(let accessToken, _) = token else { return nil }
+    guard token.provider == provider else { return nil }
     guard let userAgent = ProductUserAgent.value(appVersion: appVersion) else { return nil }
-    guard let url = URL(string: AnthropicWire.profileURL) else { return nil }
 
-    var request = URLRequest(url: url)
+    var request = URLRequest(url: AnthropicWire.profile.url)
     request.httpMethod = "GET"
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     request.setValue(AnthropicWire.oauthBetaHeader, forHTTPHeaderField: "anthropic-beta")
     request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-    accessToken.withUnsafeRawValue {
+    token.accessToken.withUnsafeRawValue {
       request.setValue("Bearer \($0)", forHTTPHeaderField: "Authorization")
     }
     return request
@@ -107,8 +106,8 @@ public nonisolated struct AnthropicProfileClient: ProviderIdentityFetching {
         provider: .anthropic,
         operation: .profileGET,
         outcome: outcome,
-        host: AnthropicWire.profileHost,
-        path: AnthropicWire.profilePath,
+        host: AnthropicWire.profile.host,
+        path: AnthropicWire.profile.path,
         httpStatus: status,
         durationMS: durationMS
       )

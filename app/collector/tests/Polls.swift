@@ -20,10 +20,10 @@ enum Polls {
 
     /// Each account's sign-in, received an hour ago, its access token good for another seven hours.
     static let signIns = [
-        SeededSignIn(account: claude, revision: revision, receivedAt: moment - 3_600,
-                     tokens: .anthropic(access: "claude-access-1", refresh: "claude-refresh-1", expiresAt: moment + 25_200)),
-        SeededSignIn(account: codex, revision: revision, receivedAt: moment - 3_600,
-                     tokens: .openai(access: "codex-access-1", refresh: "codex-refresh-1", account: "codex-workspace-1", expiresAt: moment + 25_200)),
+        SeededSignIn(account: claude, revision: revision, receivedAt: moment - 3_600, provider: .anthropic,
+                     access: "claude-access-1", refresh: "claude-refresh-1", expiresAt: moment + 25_200, providerAccount: nil),
+        SeededSignIn(account: codex, revision: revision, receivedAt: moment - 3_600, provider: .openai,
+                     access: "codex-access-1", refresh: "codex-refresh-1", expiresAt: moment + 25_200, providerAccount: "codex-workspace-1"),
     ]
 
     static func config(_ id: QotaFolioModel.AccountID) -> AccountConfig {
@@ -52,7 +52,6 @@ enum Polls {
         let network = ProviderEndpointGuard(underlying: transport, log: Unheard())
         let vault = QotaFolioTokenVault(
             itemStore: itemStore,
-            refreshDecoders: [.anthropic: AnthropicRefreshResponseDecoder(), .openai: OpenAIRefreshResponseDecoder()],
             transport: network, now: { clock.wallNow() }, sink: desk, log: nil, revokers: [:])
         let engine = UsagePollingEngine(clock: clock, vault: vault, transport: network, appVersion: "1.4.0")
         await engine.attach(desk)

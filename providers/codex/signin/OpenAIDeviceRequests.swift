@@ -1,16 +1,12 @@
 import Foundation
 import QotaFolioCore
 
-private nonisolated enum OpenAIRequestConstructionError: Error, Sendable {
-    case invalidURL
-}
-
 nonisolated extension OpenAIDeviceCodeClient {
     func emit(
         operation: DiagOperation,
         outcome: DiagOutcome,
-        host: StaticString,
-        path: StaticString,
+        host: String,
+        path: String,
         started: ContinuousClock.Instant,
         response: (Data, HTTPURLResponse)? = nil
     ) {
@@ -29,12 +25,9 @@ nonisolated extension OpenAIDeviceCodeClient {
     }
 
     static func jsonRequest<Body: Encodable>(
-        urlString: String,
+        url: URL,
         body: Body
     ) throws -> URLRequest {
-        guard let url = URL(string: urlString) else {
-            throw OpenAIRequestConstructionError.invalidURL
-        }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -45,10 +38,7 @@ nonisolated extension OpenAIDeviceCodeClient {
 
     /// The secret-free half: URL, method and headers. The body is attached separately, so nothing that
     /// touches a raw credential has to be built through a returning closure.
-    static func formRequest(urlString: String) throws -> URLRequest {
-        guard let url = URL(string: urlString) else {
-            throw OpenAIRequestConstructionError.invalidURL
-        }
+    static func formRequest(url: URL) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Accept")

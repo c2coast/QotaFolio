@@ -162,11 +162,8 @@ extension QotaFolioTokenVault {
         }
 
         let sourceRevision = source.revision
-        let route: OAuthRefreshRoute = switch source.provider {
-        case .anthropic: .anthropic
-        case .openai: .openAI
-        }
-        let request = RefreshEgress.materialize(route, injecting: source.refreshToken)
+        let refresh = ProviderSignIns.refresh(for: source.provider)
+        let request = refresh.request(refreshing: source.refreshToken)
 
         let body: Data
         let response: HTTPURLResponse
@@ -213,19 +210,17 @@ extension QotaFolioTokenVault {
             throw TokenVaultError.providerMismatch
         }
 
-        guard let decoder = refreshDecoders[source.provider],
-              decoder.provider == source.provider else {
-            throw TokenVaultError.providerMismatch
-        }
-
         let delta: OAuthTokenRefreshDelta
-        do {
-            delta = try decoder.decodeRefreshResponse(
-                status: response.statusCode,
-                body: body
-            )
-        } catch let refreshError as TokenRefreshError {
-            switch refreshError {
+        do throws(TokenRefreshError) {
+            delta = try refresh.read(status: response.statusCode, body: body, receivedAt: responseReceivedAt)
+        } catch {
+            switch error {
+            case .permanent:
+                return .lineageRejected(
+                    revision: current.revision,
+                    provider: current.provider,
+                    response: responseSummary
+                )
             case .transient:
                 emit(
                     operation: .refresh,
@@ -238,35 +233,12 @@ extension QotaFolioTokenVault {
                     bodyByteCount: body.count
                 )
                 throw TokenVaultError.temporarilyUnavailable
-            case .permanent(let failure):
-                guard failure.provider == source.provider else {
-                    throw TokenVaultError.providerMismatch
-                }
-                return .lineageRejected(
-                    revision: current.revision,
-                    provider: current.provider,
-                    response: responseSummary
-                )
             }
-        } catch {
-            emit(
-                operation: .refresh,
-                outcome: .transient,
-                accountID: accountID,
-                provider: source.provider,
-                code: "refresh.decoder.invalid",
-                revision: sourceRevision,
-                httpStatus: response.statusCode,
-                bodyByteCount: body.count
-            )
-            throw TokenVaultError.temporarilyUnavailable
         }
 
         let rotated: StoredTokenEnvelope
         do {
             rotated = try current.rotated(by: delta, receivedAt: responseReceivedAt)
-        } catch TokenVaultError.providerMismatch {
-            throw TokenVaultError.providerMismatch
         } catch {
             throw TokenVaultError.temporarilyUnavailable
         }
@@ -293,19 +265,5 @@ extension QotaFolioTokenVault {
             return
         }
         inFlightRefresh.removeValue(forKey: accountID)
-    }
-}
-
-private nonisolated extension RefreshLineageFailure {
-    var provider: AccountProvider {
-        switch self {
-        case .anthropicInvalidGrant:
-            .anthropic
-        case .openAIInvalidGrant,
-             .openAIRefreshTokenExpired,
-             .openAIRefreshTokenInvalidated,
-             .openAIRefreshTokenReused:
-            .openai
-        }
     }
 }

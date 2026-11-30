@@ -1,3 +1,5 @@
+import Foundation
+
 /// A provider, as its folder's `provider.json` says it is: what the store calls it, the names a person reads,
 /// its mark, how often it is asked, and the addresses the app sends to for it.
 ///
@@ -31,6 +33,11 @@ public struct Provider: RawRepresentable, Hashable, Sendable {
         self = provider
     }
 
+    /// The address its folder names by this name, such as `token`, or none.
+    public func address(_ name: String) -> Address? {
+        addresses.first { $0.name == name }
+    }
+
     public static func == (a: Provider, b: Provider) -> Bool {
         a.rawValue == b.rawValue
     }
@@ -57,5 +64,10 @@ public struct Provider: RawRepresentable, Hashable, Sendable {
         public let method: String
         public let host: String
         public let path: String
+
+        /// The address over HTTPS. `tools/gen` admits only a host and a path that make one.
+        public var url: URL {
+            URL(string: "https://\(host)\(path)")!
+        }
     }
 }

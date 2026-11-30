@@ -1,4 +1,5 @@
 import Foundation
+import QotaFolioCore
 
 // This carries `id_token`, `access_token` and `refresh_token`
 // off the wire. The payload is the carrier type, so no raw String ever reaches the field.
@@ -50,8 +51,8 @@ nonisolated struct OpenAIOAuthErrorEnvelopeDTO: Decodable, Sendable {
     }
 }
 
-public nonisolated enum OpenAILoginTokenDecoder {
-    public static func decodeLoginTokens(body: Data) -> OAuthTokenSet? {
+nonisolated enum OpenAILoginTokenDecoder {
+    static func decodeLoginTokens(body: Data) -> OAuthTokenSet? {
         guard body.count <= CREDENTIAL_POST_MAX_BYTES else { return nil }
         guard let dto = try? JSONDecoder().decode(OpenAITokenResponseDTO.self, from: body) else {
             return nil
@@ -68,11 +69,12 @@ public nonisolated enum OpenAILoginTokenDecoder {
             return nil
         }
 
-        return .openai(
+        return OAuthTokenSet(
+            provider: OpenAIWire.provider.app,
             accessToken: accessToken,
             refreshToken: refreshToken,
-            chatGPTAccountID: accountID,
-            accessExpiresAt: OpenAIIDTokenDecoder.accessExpiry(accessToken)
+            expiresAt: OpenAIIDTokenDecoder.accessExpiry(accessToken),
+            account: accountID
         )
     }
 }

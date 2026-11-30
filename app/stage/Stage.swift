@@ -81,19 +81,19 @@ public nonisolated final class Stage: Sendable {
         }
     }
 
+    /// Each account's sign-in, in the shape its provider's grant has. A sign-in that names no expiry runs out
+    /// eight hours after the moment where its provider's grant always says one, and one that names no account
+    /// carries the account's name where its provider's grant carries one.
     static func signIns(of recording: Recording) -> [SeededSignIn] {
         recording.accounts.compactMap { account in
             account.signIn.map { signIn in
-                let tokens: SeededSignIn.Tokens = switch account.provider {
-                case .anthropic:
-                    .anthropic(access: signIn.access, refresh: signIn.refresh, expiresAt: signIn.expires ?? recording.moment.addingTimeInterval(8 * 3600))
-                case .openai:
-                    .openai(access: signIn.access, refresh: signIn.refresh, account: signIn.chatGPTAccount ?? account.name, expiresAt: signIn.expires)
-                }
+                let shape = ProviderSignIns.token(for: account.provider)
                 return SeededSignIn(
                     account: StageAccount.id(recording: recording.name, account: account.name),
                     revision: StageAccount.revision(recording: recording.name, account: account.name),
-                    receivedAt: signIn.received, tokens: tokens)
+                    receivedAt: signIn.received, provider: account.provider, access: signIn.access, refresh: signIn.refresh,
+                    expiresAt: signIn.expires ?? (shape.alwaysExpires ? recording.moment.addingTimeInterval(8 * 3600) : nil),
+                    providerAccount: shape.accountKey == nil ? nil : signIn.account ?? account.name)
             }
         }
     }

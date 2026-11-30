@@ -5,18 +5,25 @@ import QotaFolioCore
 /// A sign-in as it stands in the item store when the vault starts, for a Debug build that runs the
 /// real vault with no real sign-in.
 public nonisolated struct SeededSignIn: Sendable {
-    public enum Tokens: Sendable {
-        case anthropic(access: String, refresh: String, expiresAt: Date)
-        case openai(access: String, refresh: String, account: String, expiresAt: Date?)
-    }
-
     public let account: AccountID
     public let revision: CredentialRevision
     public let receivedAt: Date
-    public let tokens: Tokens
+    public let provider: AccountProvider
+    public let access: String
+    public let refresh: String
+    public let expiresAt: Date?
+    /// The provider's own id for the account, for a provider whose grant carries one.
+    public let providerAccount: String?
 
-    public init(account: AccountID, revision: CredentialRevision, receivedAt: Date, tokens: Tokens) {
-        (self.account, self.revision, self.receivedAt, self.tokens) = (account, revision, receivedAt, tokens)
+    public init(account: AccountID, revision: CredentialRevision, receivedAt: Date, provider: AccountProvider,
+                access: String, refresh: String, expiresAt: Date?, providerAccount: String?) {
+        (self.account, self.revision, self.receivedAt, self.provider) = (account, revision, receivedAt, provider)
+        (self.access, self.refresh, self.expiresAt, self.providerAccount) = (access, refresh, expiresAt, providerAccount)
+    }
+
+    /// Why a seeded sign-in is not kept: its provider's grant could not hold it.
+    public struct Unfit: Error, CustomStringConvertible {
+        public let description: String
     }
 }
 
@@ -25,18 +32,13 @@ public extension InMemoryItemStore {
     /// bytes the vault writes.
     convenience init(seeding signIns: [SeededSignIn]) throws {
         let items = try signIns.map { signIn in
-            let payload: StoredTokenEnvelope.Payload = switch signIn.tokens {
-            case .anthropic(let access, let refresh, let expiresAt):
-                .anthropic(accessToken: SecretString(access), refreshToken: SecretString(refresh), expiresAt: expiresAt)
-            case .openai(let access, let refresh, let account, let expiresAt):
-                .openai(accessToken: SecretString(access), refreshToken: SecretString(refresh),
-                        chatGPTAccountID: SecretString(account), accessExpiresAt: expiresAt)
+            guard let envelope = StoredTokenEnvelope.whole(
+                revision: signIn.revision, receivedAt: signIn.receivedAt, provider: signIn.provider,
+                accessToken: SecretString(signIn.access), refreshToken: SecretString(signIn.refresh),
+                expiresAt: signIn.expiresAt, account: signIn.providerAccount.map(SecretString.init)
+            ) else {
+                throw SeededSignIn.Unfit(description: "The sign-in of \(signIn.account.rawValue) is not one a \(signIn.provider.rawValue) grant holds.")
             }
-            let provider: AccountProvider = switch signIn.tokens {
-            case .anthropic: .anthropic
-            case .openai: .openai
-            }
-            let envelope = StoredTokenEnvelope(revision: signIn.revision, receivedAt: signIn.receivedAt, provider: provider, payload: payload)
             return (CredentialReference(accountID: signIn.account), try StoredTokenCoder.encode(envelope))
         }
         self.init(items: Dictionary(items, uniquingKeysWith: { _, last in last }))

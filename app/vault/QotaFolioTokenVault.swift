@@ -47,7 +47,6 @@ public actor QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantE
     }
 
     let itemStore: any CredentialItemStore
-    let refreshDecoders: [AccountProvider: any ProviderRefreshResponseDecoder]
     let revokers: [AccountProvider: any GrantRevoking]
     let transport: any HTTPTransport
     let now: @Sendable () -> Date
@@ -59,11 +58,12 @@ public actor QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantE
     var lifecycleGeneration: [AccountID: UInt64] = [:]
 
     /// Every edge is handed in, and none has a default: the item store the sign-ins live in, the
-    /// network a refresh and a revoke go out on, the clock, and the catalog that hears what became
-    /// of each account's authorization. A provider with no revocation endpoint has no revoker.
+    /// network a refresh and a revoke go out on, the clock, the catalog that hears what became of
+    /// each account's authorization, and each provider's way to end a grant. A provider whose folder
+    /// names no revoke address has no revoker. How each provider's sign-in is kept and refreshed is
+    /// what its folder gives, through `ProviderSignIns`.
     public init(
         itemStore: any CredentialItemStore,
-        refreshDecoders: [AccountProvider: any ProviderRefreshResponseDecoder],
         transport: any HTTPTransport,
         now: @Sendable @escaping () -> Date,
         sink: any AccountAuthorizationStateSink,
@@ -71,7 +71,6 @@ public actor QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantE
         revokers: [AccountProvider: any GrantRevoking]
     ) {
         self.itemStore = itemStore
-        self.refreshDecoders = refreshDecoders
         self.transport = transport
         self.now = now
         self.sink = sink

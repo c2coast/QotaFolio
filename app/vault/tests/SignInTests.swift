@@ -8,8 +8,9 @@ import Testing
 @MainActor
 @Suite("Storing a sign-in")
 struct SignInTests {
-    let tokens = OAuthTokenSet.anthropic(
-        accessToken: SecretString("access-1"), refreshToken: SecretString("refresh-1"), expiresAt: Bench.now + 28_800
+    let tokens = OAuthTokenSet(
+        provider: .anthropic, accessToken: SecretString("access-1"), refreshToken: SecretString("refresh-1"),
+        expiresAt: Bench.now + 28_800, account: nil
     )
 
     @Test("A new account's sign-in is kept under its own item, and handed out with no request")
@@ -31,10 +32,8 @@ struct SignInTests {
         let kept = try StoredTokenCoder.decode(try #require(store.items[Bench.item(Bench.work)]))
         #expect(kept == StoredTokenEnvelope(
             revision: receipt.revision, receivedAt: Bench.now, provider: .anthropic,
-            payload: .anthropic(
-                accessToken: SecretString("access-1"), refreshToken: SecretString("refresh-1"),
-                expiresAt: Bench.now + 28_800
-            )
+            accessToken: SecretString("access-1"), refreshToken: SecretString("refresh-1"),
+            expiresAt: Bench.now + 28_800, account: nil
         ))
 
         let token = try await vault.getValidToken(accountID: Bench.work)
@@ -56,8 +55,9 @@ struct SignInTests {
         #expect(receipt.revision != Bench.first)
         let kept = try StoredTokenCoder.decode(try #require(store.items[Bench.item(Bench.work)]))
         #expect(kept.revision == receipt.revision)
-        #expect(kept.payload == .anthropic(
-            accessToken: SecretString("access-1"), refreshToken: SecretString("refresh-1"), expiresAt: Bench.now + 28_800
+        #expect(kept == StoredTokenEnvelope(
+            revision: receipt.revision, receivedAt: Bench.now, provider: .anthropic, accessToken: SecretString("access-1"),
+            refreshToken: SecretString("refresh-1"), expiresAt: Bench.now + 28_800, account: nil
         ))
     }
 
@@ -65,8 +65,9 @@ struct SignInTests {
     func emptyToken() async throws {
         let store = InMemoryItemStore()
         let vault = Bench.vault(store, catalog: ListeningCatalog())
-        let empty = OAuthTokenSet.anthropic(
-            accessToken: SecretString(""), refreshToken: SecretString("refresh-1"), expiresAt: Bench.now + 28_800
+        let empty = OAuthTokenSet(
+            provider: .anthropic, accessToken: SecretString(""), refreshToken: SecretString("refresh-1"),
+            expiresAt: Bench.now + 28_800, account: nil
         )
 
         await #expect(throws: VaultCommitError.invalidTokenSet) {

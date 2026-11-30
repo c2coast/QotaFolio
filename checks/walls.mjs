@@ -23,8 +23,8 @@ const providers = folders.map((name) => `${name[0].toUpperCase()}${name.slice(1)
 const signins = folders.flatMap((name) => [
   {
     folder: `providers/${name}/signin/`,
-    imports: ["CryptoKit", "Foundation", "Network", "QotaFolioCore"],
-    importFix: "A sign-in flow opens the provider's page through the browser it is handed, hears the answer, and trades it for tokens over the transport it is handed. What reaches the Mac is in app/signin/system/.",
+    imports: ["CryptoKit", "Foundation", "Kit", "Network", "QotaFolioCore"],
+    importFix: "A sign-in flow opens the provider's page through the browser it is handed, hears the answer, and trades it for tokens over the transport it is handed, at the addresses its provider.json names in Kit's catalog. What reaches the Mac is in app/signin/system/.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A sign-in flow sends through the transport it is handed. app/collector/system/ holds the URLSession transport." },
       { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A sign-in flow takes now as it is handed, so the app has one clock." },

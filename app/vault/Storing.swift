@@ -45,7 +45,7 @@ extension QotaFolioTokenVault {
         guard generation(for: request.accountID) == attempt.generation else {
             throw TokenVaultError.accountRemoved
         }
-        guard tokenProvider(tokens) == request.provider else {
+        guard tokens.provider == request.provider else {
             throw TokenVaultError.providerMismatch
         }
 
@@ -93,13 +93,6 @@ extension QotaFolioTokenVault {
             provider: request.provider,
             revision: revision
         )
-    }
-
-    private func tokenProvider(_ tokens: OAuthTokenSet) -> AccountProvider {
-        switch tokens {
-        case .anthropic: .anthropic
-        case .openai: .openai
-        }
     }
 
     private func finishStoreAttempt(_ attempt: StoreAttempt, accountID: AccountID) {

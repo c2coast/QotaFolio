@@ -37,13 +37,50 @@ public nonisolated struct SecretString: Sendable, Codable, Equatable, CustomStri
     for index in left.indices { difference |= left[index] ^ right[index] }
     return difference == 0 } }
 
-public nonisolated enum OAuthTokenSet: Sendable, CustomStringConvertible {   // INITIAL OAuth issuance → vault input (produced ONCE at login; refresh instead yields OAuthTokenRefreshDelta, merged by the vault). Secret-carrying enums get their own redaction carrier — enum interpolation prints payloads otherwise.
-  case anthropic(accessToken: SecretString, refreshToken: SecretString, expiresAt: Date)
-  case openai(accessToken: SecretString, refreshToken: SecretString, chatGPTAccountID: SecretString, accessExpiresAt: Date?)
+/// A provider's sign-in as its flow returns it, once, to be kept by the vault: the two tokens, when the access token
+/// runs out where the provider says, and the provider's own id for the account where its grant carries one. A refresh
+/// gives an `OAuthTokenRefreshDelta` instead, which the vault merges. What a provider's grant always carries is its
+/// `TokenShape`, and the vault refuses a sign-in that falls short of it.
+public nonisolated struct OAuthTokenSet: Sendable, CustomStringConvertible {
+  public let provider: AccountProvider
+  public let accessToken: SecretString
+  public let refreshToken: SecretString
+  public let expiresAt: Date?
+  public let account: SecretString?
+
+  public init(provider: AccountProvider, accessToken: SecretString, refreshToken: SecretString, expiresAt: Date?, account: SecretString?) {
+    (self.provider, self.accessToken, self.refreshToken, self.expiresAt, self.account) = (provider, accessToken, refreshToken, expiresAt, account)
+  }
+
   public var description: String { "<redacted OAuthTokenSet>" } }
 
-public nonisolated enum ValidAccessToken: Sendable, CustomStringConvertible {   // vault → provider output (refresh tokens NEVER leave the vault)
-  case anthropic(accessToken: SecretString, revision: CredentialRevision)
-  case openai(accessToken: SecretString, chatGPTAccountID: SecretString, revision: CredentialRevision)
-  public var revision: CredentialRevision { switch self { case .anthropic(_, let r): r; case .openai(_, _, let r): r } }  // read as a property at the poller's 401-recovery gate
+/// What the vault hands a caller: the access half of one revision of a sign-in, and the provider's own id for the
+/// account where its grant carries one. The refresh token never leaves the vault.
+public nonisolated struct ValidAccessToken: Sendable, CustomStringConvertible {
+  public let provider: AccountProvider
+  public let accessToken: SecretString
+  public let account: SecretString?
+  /// Read at the poller's gate after a 401, to ask for a refresh of exactly this revision.
+  public let revision: CredentialRevision
+
+  public init(provider: AccountProvider, accessToken: SecretString, account: SecretString?, revision: CredentialRevision) {
+    (self.provider, self.accessToken, self.account, self.revision) = (provider, accessToken, account, revision)
+  }
+
   public var description: String { "<redacted ValidAccessToken>" } }
+
+/// The shape of a provider's sign-in in the vault, as its folder's `provider.json` says it: the key under which an
+/// envelope keeps when the access token runs out, whether every grant says so, the key under which it keeps the
+/// provider's own id for the account when the grant carries one, and how long a sign-in goes before the vault
+/// refreshes it whatever its access token says. An envelope's keys never change once one holds them, so that
+/// version 1.4.0 reads what a later build writes.
+public nonisolated struct TokenShape: Sendable, Equatable {
+  public let expiryKey: String
+  public let alwaysExpires: Bool
+  public let accountKey: String?
+  public let refreshAfter: TimeInterval?
+
+  public init(expiryKey: String, alwaysExpires: Bool, accountKey: String?, refreshAfter: TimeInterval?) {
+    (self.expiryKey, self.alwaysExpires, self.accountKey, self.refreshAfter) = (expiryKey, alwaysExpires, accountKey, refreshAfter)
+  }
+}

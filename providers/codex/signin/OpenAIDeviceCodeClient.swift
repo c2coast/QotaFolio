@@ -47,7 +47,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
         let request: URLRequest
         do {
             request = try Self.jsonRequest(
-                urlString: OpenAIWire.deviceUsercodeURL,
+                url: OpenAIWire.deviceStart.url,
                 body: OpenAIClientIDRequestDTO(client_id: OpenAIWire.clientID)
             )
         } catch {
@@ -82,8 +82,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                     emit(
                         operation: .deviceAuthStart,
                         outcome: .transient,
-                        host: OpenAIWire.authHost,
-                        path: OpenAIWire.deviceUsercodePath,
+                        host: OpenAIWire.deviceStart.host,
+                        path: OpenAIWire.deviceStart.path,
                         started: started,
                         response: response
                     )
@@ -93,8 +93,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthStart,
                     outcome: .ok,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.deviceUsercodePath,
+                    host: OpenAIWire.deviceStart.host,
+                    path: OpenAIWire.deviceStart.path,
                     started: started,
                     response: response
                 )
@@ -109,8 +109,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthStart,
                     outcome: .permanent,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.deviceUsercodePath,
+                    host: OpenAIWire.deviceStart.host,
+                    path: OpenAIWire.deviceStart.path,
                     started: started,
                     response: response
                 )
@@ -120,8 +120,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthStart,
                     outcome: .transient,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.deviceUsercodePath,
+                    host: OpenAIWire.deviceStart.host,
+                    path: OpenAIWire.deviceStart.path,
                     started: started,
                     response: response
                 )
@@ -137,8 +137,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthStart,
                     outcome: .transient,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.deviceUsercodePath,
+                    host: OpenAIWire.deviceStart.host,
+                    path: OpenAIWire.deviceStart.path,
                     started: started,
                     response: response
                 )
@@ -153,8 +153,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
             emit(
                 operation: .deviceAuthStart,
                 outcome: .transient,
-                host: OpenAIWire.authHost,
-                path: OpenAIWire.deviceUsercodePath,
+                host: OpenAIWire.deviceStart.host,
+                path: OpenAIWire.deviceStart.path,
                 started: started
             )
             throw OAuthLoginError.startFailed(.transport)
@@ -163,8 +163,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
             emit(
                 operation: .deviceAuthStart,
                 outcome: .transient,
-                host: OpenAIWire.authHost,
-                path: OpenAIWire.deviceUsercodePath,
+                host: OpenAIWire.deviceStart.host,
+                path: OpenAIWire.deviceStart.path,
                 started: started
             )
             throw OAuthLoginError.startFailed(.transport)
@@ -175,7 +175,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
         let request: URLRequest
         do {
             request = try Self.jsonRequest(
-                urlString: OpenAIWire.devicePollURL,
+                url: OpenAIWire.devicePoll.url,
                 body: OpenAIDevicePollRequestDTO(
                     device_auth_id: start.deviceAuthID,
                     user_code: start.userCode
@@ -211,8 +211,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                     emit(
                         operation: .deviceAuthPoll,
                         outcome: .permanent,
-                        host: OpenAIWire.authHost,
-                        path: OpenAIWire.devicePollPath,
+                        host: OpenAIWire.devicePoll.host,
+                        path: OpenAIWire.devicePoll.path,
                         started: started,
                         response: response
                     )
@@ -222,8 +222,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthPoll,
                     outcome: .ok,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.devicePollPath,
+                    host: OpenAIWire.devicePoll.host,
+                    path: OpenAIWire.devicePoll.path,
                     started: started,
                     response: response
                 )
@@ -233,8 +233,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthPoll,
                     outcome: .transient,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.devicePollPath,
+                    host: OpenAIWire.devicePoll.host,
+                    path: OpenAIWire.devicePoll.path,
                     started: started,
                     response: response
                 )
@@ -244,8 +244,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthPoll,
                     outcome: .transient,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.devicePollPath,
+                    host: OpenAIWire.devicePoll.host,
+                    path: OpenAIWire.devicePoll.path,
                     started: started,
                     response: response
                 )
@@ -255,8 +255,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 emit(
                     operation: .deviceAuthPoll,
                     outcome: .permanent,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.devicePollPath,
+                    host: OpenAIWire.devicePoll.host,
+                    path: OpenAIWire.devicePoll.path,
                     started: started,
                     response: response
                 )
@@ -271,8 +271,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
             emit(
                 operation: .deviceAuthPoll,
                 outcome: .transient,
-                host: OpenAIWire.authHost,
-                path: OpenAIWire.devicePollPath,
+                host: OpenAIWire.devicePoll.host,
+                path: OpenAIWire.devicePoll.path,
                 started: started
             )
             if case .responseTooLarge = error {
@@ -284,8 +284,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
             emit(
                 operation: .deviceAuthPoll,
                 outcome: .transient,
-                host: OpenAIWire.authHost,
-                path: OpenAIWire.devicePollPath,
+                host: OpenAIWire.devicePoll.host,
+                path: OpenAIWire.devicePoll.path,
                 started: started
             )
             throw OAuthLoginError.startFailed(.transport)

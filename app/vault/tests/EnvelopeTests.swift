@@ -10,23 +10,19 @@ import Testing
 struct EnvelopeTests {
     static let anthropic = StoredTokenEnvelope(
         revision: Bench.first, receivedAt: Bench.now - 28_800, provider: .anthropic,
-        payload: .anthropic(accessToken: SecretString("access-1"), refreshToken: SecretString("refresh-1"), expiresAt: Bench.now - 60)
+        accessToken: SecretString("access-1"), refreshToken: SecretString("refresh-1"), expiresAt: Bench.now - 60, account: nil
     )
 
     static let openai = StoredTokenEnvelope(
         revision: Bench.second, receivedAt: Bench.now - 600, provider: .openai,
-        payload: .openai(
-            accessToken: SecretString("access-home"), refreshToken: SecretString("refresh-home"),
-            chatGPTAccountID: SecretString("account-home"), accessExpiresAt: Bench.now + 3_000
-        )
+        accessToken: SecretString("access-home"), refreshToken: SecretString("refresh-home"),
+        expiresAt: Bench.now + 3_000, account: SecretString("account-home")
     )
 
     static let openaiWithNoExpiry = StoredTokenEnvelope(
         revision: Bench.second, receivedAt: Bench.now - 600, provider: .openai,
-        payload: .openai(
-            accessToken: SecretString("access-home"), refreshToken: SecretString("refresh-home"),
-            chatGPTAccountID: SecretString("account-home"), accessExpiresAt: nil
-        )
+        accessToken: SecretString("access-home"), refreshToken: SecretString("refresh-home"),
+        expiresAt: nil, account: SecretString("account-home")
     )
 
     static let openaiItem = Envelopes.openai(

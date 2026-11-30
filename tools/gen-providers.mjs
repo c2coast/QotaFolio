@@ -12,8 +12,12 @@ const RESERVED = new Set(["as", "case", "class", "default", "do", "else", "enum"
   "in", "init", "is", "let", "nil", "private", "protocol", "public", "repeat", "return", "self", "static", "struct", "super",
   "switch", "throw", "true", "false", "try", "var", "where", "while", "all"]);
 
-const FIELDS = ["id", "name", "product", "mark", "pace", "addresses"];
+const FIELDS = ["id", "name", "product", "mark", "pace", "addresses", "signIn"];
 const PACE = ["fresh", "openedThisQuarterHour", "openedThisHour"];
+const SIGN_IN = ["steps", "expiry", "refreshAfter", "envelope"];
+const STEPS = ["browser", "deviceCode"];
+// The keys every envelope holds, which a provider's own keys may not be.
+const ENVELOPE = ["schemaVersion", "revision", "receivedAt", "provider", "payloadType", "accessToken", "refreshToken"];
 
 function fail(file, message) {
   throw new Error(`${file}:1 ${message}`);
@@ -40,6 +44,47 @@ function address(file, name, value) {
     fail(file, `${at} is ${JSON.stringify(value)}. An address is GET or POST, a space, and https://host/path with no port, query or fragment.`);
   }
   return { name, method: parts[0], host: url.host, path: url.pathname };
+}
+
+// "signIn": what a person does to sign in, whether the grant always says when its access token runs out, how
+// long the vault waits before it refreshes a sign-in whatever its access token says, and the keys an envelope
+// keeps the expiry and the account under. The keys never change once a Keychain item holds them.
+function signIn(file, value) {
+  const at = (field) => `signIn.${field}`;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    fail(file, `signIn is not an object. It says ${SIGN_IN.join(", ")}.`);
+  }
+  const extra = Object.keys(value).filter((k) => !SIGN_IN.includes(k));
+  if (extra.length) fail(file, `signIn holds ${extra.join(", ")}. A sign-in says ${SIGN_IN.join(", ")}, and a field nothing reads does not belong.`);
+  if (!STEPS.includes(value.steps)) {
+    fail(file, `${at("steps")} is ${JSON.stringify(value.steps)}. It is browser, where a person approves the grant on the provider's page, or deviceCode, where a person types the code the app shows.`);
+  }
+  if (!["always", "sometimes"].includes(value.expiry)) {
+    fail(file, `${at("expiry")} is ${JSON.stringify(value.expiry)}. It is always, when every grant says when its access token runs out, or sometimes.`);
+  }
+  const refreshAfter = value.refreshAfter ?? null;
+  if (refreshAfter !== null && (!Number.isInteger(refreshAfter) || refreshAfter < 60)) {
+    fail(file, `${at("refreshAfter")} is ${JSON.stringify(refreshAfter)}. It is a whole number of seconds, a minute or more, after which a sign-in is refreshed.`);
+  }
+  if (value.expiry === "sometimes" && refreshAfter === null) {
+    fail(file, `${at("expiry")} is sometimes and signIn names no refreshAfter. A sign-in whose access token may not say when it runs out is refreshed after refreshAfter seconds.`);
+  }
+  const envelope = value.envelope ?? {};
+  const keys = Object.keys(envelope);
+  const key = (name) => {
+    const k = envelope[name];
+    if (typeof k !== "string" || !/^[a-z][A-Za-z]*$/.test(k) || ENVELOPE.includes(k)) {
+      fail(file, `${at(`envelope.${name}`)} is ${JSON.stringify(k)}. It is the key a Keychain item keeps the ${name} under, a word in camel case and none of ${ENVELOPE.join(", ")}.`);
+    }
+    return k;
+  };
+  if (keys.some((k) => !["expiry", "account"].includes(k)) || !keys.includes("expiry")) {
+    fail(file, `${at("envelope")} is ${JSON.stringify(value.envelope)}. It names the key of the expiry, and of the account when the grant carries the provider's own id for it.`);
+  }
+  const expiryKey = key("expiry");
+  const accountKey = keys.includes("account") ? key("account") : null;
+  if (expiryKey === accountKey) fail(file, `${at("envelope")} names ${expiryKey} twice. The expiry and the account each have a key of their own.`);
+  return { steps: value.steps, alwaysExpires: value.expiry === "always", refreshAfter, expiryKey, accountKey };
 }
 
 function provider(folder) {
@@ -75,7 +120,7 @@ function provider(folder) {
   }
   const addresses = Object.entries(json.addresses).map(([name, value]) => address(file, name, value));
   const type = folder[0].toUpperCase() + folder.slice(1);
-  return { folder, type, module: `${type}Provider`, signIn: `${type}SignIn`, ...json, pace, addresses };
+  return { folder, type, module: `${type}Provider`, signInType: `${type}SignIn`, ...json, pace, addresses, signIn: signIn(file, json.signIn) };
 }
 
 export function providers() {
@@ -135,29 +180,38 @@ function parts(all) {
 }
 
 function signIns(all) {
-  const each = (call) => all.map((p) => `        case .${p.id}: ${p.signIn}.${call}(in: environment)`);
+  const swiftOptional = (v, f) => (v === null ? "nil" : f(v));
+  const shape = ({ signIn: t }) =>
+    `TokenShape(expiryKey: ${swift(t.expiryKey)}, alwaysExpires: ${t.alwaysExpires}, accountKey: ${swiftOptional(t.accountKey, swift)}, refreshAfter: ${swiftOptional(t.refreshAfter, String)})`;
+  const revokes = (p) => p.addresses.some((a) => a.name === "revoke");
+  const each = (make) => all.map((p) => `        case .${p.id}: ${make(p)}`);
+  const switching = (signature, make) => [`    ${signature} {`, "        switch provider {", ...each(make), "        }", "    }"];
   return [
     `// ${HEADER}`,
     "",
     "import QotaFolioCore",
     "",
-    "/// Each provider's sign-in flow, and the answer to whose account a grant is, on the environment every sign-in",
-    "/// is handed: what each provider's `signin/` names `<Name>SignIn`. Only the app's framework compiles the",
-    "/// flows, so only it compiles this file.",
+    "/// Each provider's sign-in, as its folder gives it: how a person signs in, the flow, whose account a grant is,",
+    "/// how the vault keeps and refreshes the sign-in, and how a grant ends. What is data is its `provider.json`'s",
+    "/// `signIn`; what is code is its `signin/`'s `<Name>SignIn`, on the environment every sign-in is handed.",
     "public nonisolated enum ProviderSignIns {",
+    "    /// How a person signs in to the provider.",
+    ...switching("public static func steps(for provider: AccountProvider) -> SignInSteps", (p) => `.${p.signIn.steps}`),
+    "",
+    "    /// The shape of the provider's sign-in in the vault.",
+    ...switching("public static func token(for provider: AccountProvider) -> TokenShape", shape),
+    "",
     "    /// A new sign-in flow of the provider, for one attempt.",
-    "    public static func flow(for provider: AccountProvider, in environment: ProviderEnvironment) -> any OAuthTokenAcquirer {",
-    "        switch provider {",
-    ...each("flow"),
-    "        }",
-    "    }",
+    ...switching("public static func flow(for provider: AccountProvider, in environment: ProviderEnvironment) -> any OAuthTokenAcquirer", (p) => `${p.signInType}.flow(in: environment)`),
     "",
     "    /// Whose account a grant is.",
-    "    public static func identity(for provider: AccountProvider, in environment: ProviderEnvironment) -> any ProviderIdentityFetching {",
-    "        switch provider {",
-    ...each("identity"),
-    "        }",
-    "    }",
+    ...switching("public static func identity(for provider: AccountProvider, in environment: ProviderEnvironment) -> any ProviderIdentityFetching", (p) => `${p.signInType}.identity(in: environment)`),
+    "",
+    "    /// How the vault refreshes the provider's sign-in.",
+    ...switching("public static func refresh(for provider: AccountProvider) -> any GrantRefreshing", (p) => `${p.signInType}.refresh`),
+    "",
+    "    /// How a grant of the provider ends at the provider, for one whose folder names a `revoke` address.",
+    ...switching("public static func revoke(for provider: AccountProvider, in environment: ProviderEnvironment) -> (any GrantRevoking)?", (p) => (revokes(p) ? `${p.signInType}.revoke(in: environment)` : "nil")),
     "}",
     "",
   ].join("\n");
@@ -190,7 +244,11 @@ function project(all) {
     ...all.flatMap((p) => [`      - path: providers/${p.folder}/signin`, '        excludes: ["tests/**"]']),
     "    dependencies:",
     ...all.map((p) => `      - { target: ${p.module}, link: true }`),
-    ...list("AppTests", (p) => `      - { target: ${p.module} }`),
+    "  AppTests:",
+    "    sources:",
+    ...all.map((p) => `      - providers/${p.folder}/signin`),
+    "    dependencies:",
+    ...all.map((p) => `      - { target: ${p.module} }`),
     ...list("capture", (p) => `      - { target: ${p.module} }`),
     "",
   ].join("\n");

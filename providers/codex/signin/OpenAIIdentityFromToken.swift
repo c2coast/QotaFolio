@@ -14,7 +14,7 @@ public nonisolated struct OpenAITokenIdentity: ProviderIdentityFetching {
   public init() {}
 
   public func fetchIdentity(token: ValidAccessToken) async throws -> ProviderAccountIdentity {
-    guard case .openai(_, let accountID, _) = token else {
+    guard token.provider == provider, let accountID = token.account else {
       throw UsageProviderError.configuration
     }
     guard let identity = OpenAIAccountIdentity.make(chatGPTAccountID: accountID) else {

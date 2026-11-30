@@ -42,7 +42,6 @@ enum Bench {
     ) -> QotaFolioTokenVault {
         QotaFolioTokenVault(
             itemStore: store,
-            refreshDecoders: [.anthropic: AnthropicRefreshResponseDecoder(), .openai: OpenAIRefreshResponseDecoder()],
             transport: network,
             now: { now },
             sink: catalog,
@@ -53,9 +52,7 @@ enum Bench {
 
     /// The access token a caller was handed, as text.
     static func access(_ token: ValidAccessToken) -> String {
-        switch token {
-        case .anthropic(let access, _), .openai(let access, _, _): text(access)
-        }
+        text(token.accessToken)
     }
 
     /// A secret's text, for a test that has to say what was sent.

@@ -15,12 +15,7 @@ nonisolated extension OpenAIDeviceCodeClient {
         }
         _ = codeChallenge
 
-        var request: URLRequest
-        do {
-            request = try Self.formRequest(urlString: OpenAIWire.tokenURL)
-        } catch {
-            throw OAuthLoginError.exchangeFailed
-        }
+        var request = Self.formRequest(url: OpenAIWire.token.url)
         // Both halves of the grant are unwrapped only inside this nested scope, and only to be
         // encoded into the form body. Neither raw value outlives the assignment.
         authorizationCode.withUnsafeRawValue { rawCode in
@@ -49,8 +44,8 @@ nonisolated extension OpenAIDeviceCodeClient {
                 emit(
                     operation: .exchange,
                     outcome: .permanent,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.tokenPath,
+                    host: OpenAIWire.token.host,
+                    path: OpenAIWire.token.path,
                     started: started,
                     response: response
                 )
@@ -60,8 +55,8 @@ nonisolated extension OpenAIDeviceCodeClient {
                 emit(
                     operation: .exchange,
                     outcome: .permanent,
-                    host: OpenAIWire.authHost,
-                    path: OpenAIWire.tokenPath,
+                    host: OpenAIWire.token.host,
+                    path: OpenAIWire.token.path,
                     started: started,
                     response: response
                 )
@@ -71,8 +66,8 @@ nonisolated extension OpenAIDeviceCodeClient {
             emit(
                 operation: .exchange,
                 outcome: .ok,
-                host: OpenAIWire.authHost,
-                path: OpenAIWire.tokenPath,
+                host: OpenAIWire.token.host,
+                path: OpenAIWire.token.path,
                 started: started,
                 response: response
             )
@@ -86,8 +81,8 @@ nonisolated extension OpenAIDeviceCodeClient {
             emit(
                 operation: .exchange,
                 outcome: .transient,
-                host: OpenAIWire.authHost,
-                path: OpenAIWire.tokenPath,
+                host: OpenAIWire.token.host,
+                path: OpenAIWire.token.path,
                 started: started
             )
             throw OAuthLoginError.exchangeFailed
@@ -96,8 +91,8 @@ nonisolated extension OpenAIDeviceCodeClient {
             emit(
                 operation: .exchange,
                 outcome: .transient,
-                host: OpenAIWire.authHost,
-                path: OpenAIWire.tokenPath,
+                host: OpenAIWire.token.host,
+                path: OpenAIWire.token.path,
                 started: started
             )
             throw OAuthLoginError.exchangeFailed

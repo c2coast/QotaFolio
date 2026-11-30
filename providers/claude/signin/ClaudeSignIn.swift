@@ -27,4 +27,12 @@ nonisolated enum ClaudeSignIn {
             log: environment.log
         )
     }
+
+    /// How the vault refreshes a sign-in: a POST to the token address.
+    static let refresh: any GrantRefreshing = AnthropicRefresh()
+
+    /// How a grant ends at Anthropic: a POST of the refresh token to the revoke address.
+    static func revoke(in environment: ProviderEnvironment) -> any GrantRevoking {
+        AnthropicRevokeClient(transport: environment.transport, clock: environment.clock, log: environment.log)
+    }
 }

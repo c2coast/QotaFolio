@@ -76,9 +76,7 @@ public nonisolated struct AnthropicRevokeClient: GrantRevoking {
   }
 
   private func makeRequest(refreshToken: SecretString) -> URLRequest? {
-    guard let url = URL(string: AnthropicWire.revokeURL) else { return nil }
-
-    var request = URLRequest(url: url)
+    var request = URLRequest(url: AnthropicWire.revoke.url)
     request.httpMethod = "POST"
     request.timeoutInterval = AnthropicWire.revokeTimeout
     request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -106,8 +104,8 @@ public nonisolated struct AnthropicRevokeClient: GrantRevoking {
         provider: .anthropic,
         operation: .revoke,
         outcome: outcome,
-        host: AnthropicWire.revokeHost,
-        path: AnthropicWire.revokePath,
+        host: AnthropicWire.revoke.host,
+        path: AnthropicWire.revoke.path,
         httpStatus: status,
         durationMS: durationMS
       )
