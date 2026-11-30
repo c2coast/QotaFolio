@@ -48,14 +48,14 @@ settings:
     Release:
       LD_GENERATE_MAP_FILE: "YES"
 targetTemplates:
-  # A provider folder as a library: the folder's Swift, without its fixtures, on Kit. A library ships
-  # nonisolated API and lets its caller choose where it runs.
+  # A provider folder as a library: the folder's pure Swift, without its fixtures and its sign-in, on Kit.
+  # A library ships nonisolated API and lets its caller choose where it runs.
   Provider:
     type: library.static
     platform: macOS
     sources:
       - path: providers/${folder}
-        excludes: ["fixtures/**"]
+        excludes: ["fixtures/**", "signin/**"]
     dependencies:
       - { target: Kit }
     settings:
@@ -91,6 +91,14 @@ targets:
       # Mac, in mac/, conform to this framework's own protocols, so only this framework compiles them.
       - path: app/stage
         excludes: ["tests/**"]
+      # Each provider's sign-in, and what every sign-in is handed. A sign-in reads the old shared library and
+      # Network and holds tokens until it hands them to the vault, so it compiles here, never into the
+      # provider's pure target. app/signin/system is compiled by the app/signin entry.
+      - path: providers/claude/signin
+        excludes: ["tests/**"]
+      - path: providers/codex/signin
+        excludes: ["tests/**"]
+      - app/signin
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar

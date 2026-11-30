@@ -10,11 +10,6 @@ import QotaFolioCore
 /// This never reads another application's credentials. It presents the access token
 /// QotaFolio's own PKCE flow minted, from QotaFolio's own Keychain item, and it presents
 /// nothing else.
-public nonisolated protocol ProviderIdentityFetching: Sendable {
-  var provider: AccountProvider { get }
-  func fetchIdentity(token: ValidAccessToken) async throws -> ProviderAccountIdentity
-}
-
 public nonisolated struct AnthropicProfileClient: ProviderIdentityFetching {
   public let provider: AccountProvider = .anthropic
 
