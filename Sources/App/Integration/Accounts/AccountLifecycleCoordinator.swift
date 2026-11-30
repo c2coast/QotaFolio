@@ -121,13 +121,12 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private let catalog: any AccountCataloging
     @ObservationIgnored private let store: any AccountsStoring
     @ObservationIgnored private let vault: any TokenVault
-    @ObservationIgnored private let providerSuites: [AccountProvider: ProviderSuite]
+    /// A new sign-in flow of a provider, for one attempt.
+    @ObservationIgnored private let makeSignInFlow: @Sendable (AccountProvider) -> any OAuthTokenAcquirer
     @ObservationIgnored private let browser: any BrowserOpening
     @ObservationIgnored private let monotonic: any MonotonicClock
     @ObservationIgnored private let log: any RedactingLog
-    /// Where "whose account is this grant?" is answered, per provider. Deliberately a factory and
-    /// not part of `ProviderSuite`: the suite is built in four places across three targets, and an
-    /// identity fetcher is needed at exactly one moment in one flow.
+    /// Where "whose account is this grant?" is answered, per provider.
     @ObservationIgnored private let makeIdentitySource: @Sendable (AccountProvider) -> any ProviderIdentityFetching
     @ObservationIgnored private let phaseDidProject: @MainActor @Sendable (AccountFlowPhase) -> Void
 
@@ -156,7 +155,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         vault: any TokenVault,
-        providerSuites: [AccountProvider: ProviderSuite],
+        makeSignInFlow: @escaping @Sendable (AccountProvider) -> any OAuthTokenAcquirer,
         browser: any BrowserOpening,
         monotonic: any MonotonicClock,
         log: any RedactingLog,
@@ -166,7 +165,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         self.catalog = catalog
         self.store = store
         self.vault = vault
-        self.providerSuites = providerSuites
+        self.makeSignInFlow = makeSignInFlow
         self.browser = browser
         self.monotonic = monotonic
         self.log = log
@@ -434,14 +433,12 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     private func startAttempt() {
         guard let provider = context?.provider,
               let accountID = context?.accountID,
-              let purpose = context?.purpose,
-              let suite = providerSuites[provider],
-              suite.provider == provider else {
+              let purpose = context?.purpose else {
             failBeforeTask(.storeFailed)
             return
         }
 
-        let acquirer = suite.makeAcquirer()
+        let acquirer = makeSignInFlow(provider)
         guard acquirer.provider == provider else {
             failBeforeTask(.storeFailed)
             return
@@ -880,13 +877,11 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     private func replaceLiveDeviceCodeAttempt() {
         guard let flowContext = context,
               flowContext.provider == .openai,
-              let accountID = flowContext.accountID,
-              let suite = providerSuites[.openai],
-              suite.provider == .openai else {
+              let accountID = flowContext.accountID else {
             return
         }
 
-        let acquirer = suite.makeAcquirer()
+        let acquirer = makeSignInFlow(.openai)
         guard acquirer.provider == .openai else { return }
 
         let retiringTask = flowTask

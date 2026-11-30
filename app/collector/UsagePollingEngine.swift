@@ -4,7 +4,11 @@ import QotaFolioCore
 actor UsagePollingEngine: UsagePollingEngineDriving {
     let clock: any PollClock
     let vault: any TokenVault
-    private let providers: [AccountProvider: any ProductionUsageProvider]
+    /// The one transport every usage request leaves through. The app hands it the network under the
+    /// endpoint guard.
+    let transport: any CancellableHTTPTransport
+    /// The app's version, by which a provider's request may name the app.
+    let appVersion: String
     weak var reporter: (any PollReporting)?
     var states: [AccountID: AccountState] = [:]
     /// Shut for the duration of a stop, so a supervisor that was already suspended inside `poll`
@@ -16,11 +20,13 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
     init(
         clock: any PollClock,
         vault: any TokenVault,
-        providers: [AccountProvider: any ProductionUsageProvider]
+        transport: any CancellableHTTPTransport,
+        appVersion: String
     ) {
         self.clock = clock
         self.vault = vault
-        self.providers = providers
+        self.transport = transport
+        self.appVersion = appVersion
     }
 
     func attach(_ reporter: any PollReporting) async {
@@ -42,7 +48,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
             )
             states[id] = state
             await reporter?.receive(
-                report(state, isRefreshing: false, snapshot: .unchanged)
+                report(state, isRefreshing: false, reading: .unchanged)
             )
         }
     }
@@ -103,21 +109,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         }
 
         let now = clock.now()
-        let provider: any ProductionUsageProvider
-        let spendsNetworkRestore: Bool
-        switch admission(for: state, trigger: trigger, now: now) {
-        case .start(let admitted, let spends):
-            provider = admitted
-            spendsNetworkRestore = spends
-        case .refuse:
-            await acknowledgeManualIfCurrent(id, cycle: manualCycle)
-            return
-        case .misconfigured:
-            state.phase = .configurationFailure
-            states[id] = state
-            await reporter?.receive(
-                report(state, isRefreshing: false, snapshot: .unchanged)
-            )
+        guard let spendsNetworkRestore = admission(for: state, trigger: trigger, now: now) else {
             await acknowledgeManualIfCurrent(id, cycle: manualCycle)
             return
         }
@@ -144,7 +136,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
             if let activity {
                 await activityReporter?.pollingActivityDidBegin(activity)
             }
-            await self.runFlight(key, provider: provider, trigger: trigger)
+            await self.runFlight(key, trigger: trigger)
             if let activity {
                 await activityReporter?.pollingActivityDidEnd(activity)
             }
@@ -180,44 +172,33 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         await acknowledgeManualIfCurrent(id, cycle: manualCycle)
     }
 
-    private enum PollAdmission {
-        case start(provider: any ProductionUsageProvider, spendsNetworkRestore: Bool)
-        case refuse
-        case misconfigured
-    }
-
-    /// Whether this trigger, at this instant, becomes a request. Every refusal is silent and
-    /// costs the account nothing — in particular it never spends the network-restoration credit,
-    /// which belongs to a request that actually leaves.
+    /// Whether this trigger, at this instant, becomes a request: absent when it does not, and
+    /// otherwise whether the request spends the network-restoration credit. Every refusal is silent
+    /// and costs the account nothing — in particular it never spends that credit, which belongs to
+    /// a request that actually leaves.
     private func admission(
         for state: AccountState,
         trigger: PollTrigger,
         now: PollInstant
-    ) -> PollAdmission {
+    ) -> Bool? {
         let isBackedOff = state.backoffUntil.map { now < $0 } ?? false
         let spendsNetworkRestore = isBackedOff
             && canSpendNetworkRestore(trigger, state: state, now: now)
-        if isBackedOff, !spendsNetworkRestore { return .refuse }
+        if isBackedOff, !spendsNetworkRestore { return nil }
 
         if let lastStart = state.lastRequestStartedAt,
            clock.duration(from: lastStart, to: now) < PollingPolicy.hardFloor
         {
-            return .refuse
+            return nil
         }
 
         if !PollingPolicy.isAttention(trigger),
-           let cachedAt = state.cache?.at,
-           clock.duration(from: cachedAt, to: now) < PollingPolicy.softTTL(state.config.provider)
+           let readAt = state.readAt,
+           clock.duration(from: readAt, to: now) < PollingPolicy.softTTL(state.config.provider)
         {
-            return .refuse
+            return nil
         }
-
-        guard let provider = providers[state.config.provider],
-              provider.provider == state.config.provider
-        else {
-            return .misconfigured
-        }
-        return .start(provider: provider, spendsNetworkRestore: spendsNetworkRestore)
+        return spendsNetworkRestore
     }
 
     func upsert(_ accounts: [AccountConfig], epochs: [AccountID: UInt64]) async {
@@ -241,7 +222,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
             let state = AccountState(config: account, epoch: epoch, phase: phase)
             states[account.id] = state
             await reporter?.receive(
-                report(state, isRefreshing: false, snapshot: .unchanged)
+                report(state, isRefreshing: false, reading: .unchanged)
             )
         }
     }
@@ -254,7 +235,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         state.phase = .suspendedForReauthentication
         states[id] = state
         await reporter?.receive(
-            report(state, isRefreshing: false, snapshot: .unchanged)
+            report(state, isRefreshing: false, reading: .unchanged)
         )
     }
 
@@ -269,7 +250,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         )
         states[id] = reset
         await reporter?.receive(
-            report(reset, isRefreshing: false, snapshot: .cleared)
+            report(reset, isRefreshing: false, reading: .cleared)
         )
     }
 
@@ -291,7 +272,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         for id in stableIDs() {
             guard let state = states[id] else { continue }
             await reporter?.receive(
-                report(state, isRefreshing: false, snapshot: .unchanged)
+                report(state, isRefreshing: false, reading: .unchanged)
             )
         }
     }
@@ -368,7 +349,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
     func report(
         _ state: AccountState,
         isRefreshing: Bool,
-        snapshot: SnapshotDisposition,
+        reading: ReadingDisposition,
         asking: PollAsking? = nil
     ) -> PollReport {
         PollReport(
@@ -378,9 +359,9 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
             isRefreshing: isRefreshing,
             lastAttemptAt: state.lastAttemptAt,
             lastSuccessAt: state.lastSuccessAt,
-            snapshot: snapshot,
+            reading: reading,
             lastRequestStartedAt: state.lastRequestStartedAt,
-            cachedAt: state.cache?.at,
+            cachedAt: state.readAt,
             backoffUntil: state.backoffUntil,
             consecutiveFailures: state.consecutiveFailures,
             asking: asking

@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+import Synchronization
 
 public nonisolated enum CancellableHTTPResult: Sendable {
   case response(Data, HTTPURLResponse)
@@ -10,25 +11,20 @@ public nonisolated enum CancellableHTTPResult: Sendable {
 /// A repeatable, cancellation-aware observation of one HTTP operation.
 /// The operation closure is consumed once by a shared Task; all observers await that Task.
 public nonisolated final class CancellableHTTPRequest: Sendable {
-  public let id: UsageRequestID
-
   private let terminalTask: Task<CancellableHTTPResult, Never>
   private let cancellation: RequestCancellationGate
 
   init(
-    id: UsageRequestID,
     onCancel: @escaping @Sendable () -> Void = {},
     operation: @escaping @Sendable () async -> CancellableHTTPResult
   ) {
-    self.id = id
     self.cancellation = RequestCancellationGate(onCancel)
     self.terminalTask = Task { @concurrent in
       await operation()
     }
   }
 
-  init(id: UsageRequestID, terminal: CancellableHTTPResult) {
-    self.id = id
+  init(terminal: CancellableHTTPResult) {
     self.cancellation = RequestCancellationGate({})
     self.terminalTask = Task { @concurrent in terminal }
   }
@@ -49,11 +45,7 @@ public nonisolated final class CancellableHTTPRequest: Sendable {
 }
 
 public nonisolated protocol CancellableHTTPTransport: HTTPTransport {
-  func start(
-    _ request: URLRequest,
-    id: UsageRequestID,
-    maxResponseBytes: Int
-  ) -> CancellableHTTPRequest
+  func start(_ request: URLRequest, maxResponseBytes: Int) -> CancellableHTTPRequest
 }
 
 public nonisolated extension CancellableHTTPTransport {
@@ -61,11 +53,7 @@ public nonisolated extension CancellableHTTPTransport {
     _ request: URLRequest,
     maxResponseBytes: Int
   ) async throws -> (Data, HTTPURLResponse) {
-    let handle = start(
-      request,
-      id: UsageRequestID(rawValue: UUID()),
-      maxResponseBytes: maxResponseBytes
-    )
+    let handle = start(request, maxResponseBytes: maxResponseBytes)
     let result = await withTaskCancellationHandler {
       await handle.result()
     } onCancel: {
@@ -88,25 +76,19 @@ public nonisolated extension CancellableHTTPTransport {
   }
 }
 
-public nonisolated struct AnyCancellableHTTPTransport: CancellableHTTPTransport {
-  private let base: any CancellableHTTPTransport
+/// Runs a request's cancellation once, whoever asks first: the caller, or the task that is cancelled.
+nonisolated final class RequestCancellationGate: Sendable {
+  private let action: Mutex<(@Sendable () -> Void)?>
 
-  public init(_ base: any CancellableHTTPTransport) {
-    self.base = base
+  init(_ action: @escaping @Sendable () -> Void) {
+    self.action = Mutex(action)
   }
 
-  public func send(
-    _ request: URLRequest,
-    maxResponseBytes: Int
-  ) async throws -> (Data, HTTPURLResponse) {
-    try await base.send(request, maxResponseBytes: maxResponseBytes)
-  }
-
-  public func start(
-    _ request: URLRequest,
-    id: UsageRequestID,
-    maxResponseBytes: Int
-  ) -> CancellableHTTPRequest {
-    base.start(request, id: id, maxResponseBytes: maxResponseBytes)
+  func cancel() {
+    let action = action.withLock { action -> (@Sendable () -> Void)? in
+      defer { action = nil }
+      return action
+    }
+    action?()
   }
 }

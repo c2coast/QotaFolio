@@ -160,7 +160,7 @@ public nonisolated final class CancellableURLSessionTransport: CancellableHTTPTr
 
   /// Builds the transfer without the `CancellableHTTPRequest` wrapper.
   ///
-  /// `start(_:id:maxResponseBytes:)` is exactly this plus the wrapper, so the cancel-before-start
+  /// `start(_:maxResponseBytes:)` is exactly this plus the wrapper, so the cancel-before-start
   /// path is addressable without racing the wrapper's task.
   func makeTransfer(
     _ request: URLRequest,
@@ -175,14 +175,9 @@ public nonisolated final class CancellableURLSessionTransport: CancellableHTTPTr
     )
   }
 
-  public func start(
-    _ request: URLRequest,
-    id: UsageRequestID,
-    maxResponseBytes: Int
-  ) -> CancellableHTTPRequest {
+  public func start(_ request: URLRequest, maxResponseBytes: Int) -> CancellableHTTPRequest {
     let transfer = makeTransfer(request, maxResponseBytes: maxResponseBytes)
     return CancellableHTTPRequest(
-      id: id,
       onCancel: { transfer.cancel() },
       operation: { await transfer.result() }
     )

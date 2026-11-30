@@ -1,4 +1,5 @@
 import Foundation
+import struct Kit.SentReading
 import QotaFolioCore
 
 /// One attempt to read one account's usage.
@@ -35,8 +36,7 @@ nonisolated struct FlightKey: Sendable {
 }
 
 nonisolated enum FlightOutcome: Sendable {
-    case success(snapshot: UsageSnapshot, attemptedAt: Date)
-    case providerTagMismatch(attemptedAt: Date)
+    case success(reading: SentReading, attemptedAt: Date)
     case providerFailure(error: UsageProviderError, attemptedAt: Date)
     case vaultFailure(error: TokenVaultError, attemptedAt: Date?)
     case authorizationRejected(revision: CredentialRevision, attemptedAt: Date)
@@ -45,7 +45,8 @@ nonisolated enum FlightOutcome: Sendable {
 
 nonisolated struct AccountState {
     var config: AccountConfig
-    var cache: (snapshot: UsageSnapshot, at: PollInstant)? = nil
+    /// When the account's newest reading came, by the poll clock.
+    var readAt: PollInstant? = nil
     var lastRequestStartedAt: PollInstant? = nil
     var inFlight: FlightHandle? = nil
     /// Which version of this account the engine is holding, as the store last told it. The
@@ -94,7 +95,7 @@ nonisolated extension AccountState {
         lineageRevision: CredentialRevision
     ) -> AccountState {
         var reset = old
-        reset.cache = nil
+        reset.readAt = nil
         reset.inFlight = nil
         reset.epoch = epoch
         // The provider's rate limit outlives our credentials; the failure streak does not. The

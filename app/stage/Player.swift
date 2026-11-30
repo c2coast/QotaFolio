@@ -89,7 +89,7 @@ public nonisolated final class Player: CancellableHTTPTransport {
         state.withLock { $0.unanswered }
     }
 
-    public func start(_ request: URLRequest, id: UsageRequestID, maxResponseBytes: Int) -> CancellableHTTPRequest {
+    public func start(_ request: URLRequest, maxResponseBytes: Int) -> CancellableHTTPRequest {
         let endpoint = ProviderEndpointPolicy.permittedEndpoint(for: request)
         let (caller, answer, number) = state.withLock { state in
             let caller = Self.caller(of: request, tokens: state.tokens)
@@ -108,29 +108,29 @@ public nonisolated final class Player: CancellableHTTPTransport {
         let named = endpoint.map { "\($0)" } ?? "no endpoint"
         guard let answer else {
             say("QF_UNANSWERED \(caller) \(named): the recording has no answer for it")
-            return CancellableHTTPRequest(id: id, terminal: .failure(.transport(underlying: URLError(.resourceUnavailable))))
+            return CancellableHTTPRequest(terminal: .failure(.transport(underlying: URLError(.resourceUnavailable))))
         }
         switch answer {
         case .reply(let status, let headers, let body):
             say("QF_PLAYED \(caller) \(named) #\(number) \(status)")
             if (300..<400).contains(status) {
-                return CancellableHTTPRequest(id: id, terminal: .failure(.redirectNotFollowed(status: status)))
+                return CancellableHTTPRequest(terminal: .failure(.redirectNotFollowed(status: status)))
             }
             guard body.count <= maxResponseBytes else {
-                return CancellableHTTPRequest(id: id, terminal: .failure(.responseTooLarge(limit: maxResponseBytes)))
+                return CancellableHTTPRequest(terminal: .failure(.responseTooLarge(limit: maxResponseBytes)))
             }
             guard let url = request.url,
                   let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
             else {
-                return CancellableHTTPRequest(id: id, terminal: .failure(.invalidResponse))
+                return CancellableHTTPRequest(terminal: .failure(.invalidResponse))
             }
-            return CancellableHTTPRequest(id: id, terminal: .response(body, response))
+            return CancellableHTTPRequest(terminal: .response(body, response))
         case .failure(let failure):
             say("QF_PLAYED \(caller) \(named) #\(number) \(failure.rawValue)")
-            return CancellableHTTPRequest(id: id, terminal: .failure(failure.error))
+            return CancellableHTTPRequest(terminal: .failure(failure.error))
         case .hold:
             say("QF_PLAYED \(caller) \(named) #\(number) hold")
-            return CancellableHTTPRequest(id: id) {
+            return CancellableHTTPRequest {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(3600))
                 }

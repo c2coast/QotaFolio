@@ -52,17 +52,17 @@ nonisolated enum StoreEngineOperation: Sendable {
     private func applyAcceptedReport(_ report: PollReport) {
         let id = report.accountID
         lastReport[id] = report
+        history?.record(report)
 
-        if let asking = report.asking {
-            let adopted: UsageSnapshot? = if case .replaced(let snapshot) = report.snapshot { snapshot } else { nil }
-            history?.record(asking, of: id, snapshot: adopted, phase: report.phase)
-        }
-
-        switch report.snapshot {
+        switch report.reading {
         case .unchanged:
             break
-        case .replaced(let snapshot):
-            adoptSnapshot(snapshot, for: id)
+        case .replaced(let reading):
+            // The old tree's card reads the snapshot. `receive` admitted the report only for an
+            // account the store knows, so its provider is known.
+            if let provider = knownConfigs[id]?.provider {
+                adoptSnapshot(UsageSnapshot(reading, provider: provider), for: id)
+            }
         case .cleared:
             snapshots[id] = nil
             // History leaves with the lineage. A cleared snapshot means this row now points at a

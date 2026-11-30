@@ -18,14 +18,13 @@ nonisolated final class ProductionRedactingLogger: RedactingLog, Sendable {
         let status = event.httpStatus.map(String.init) ?? "none"
         let duration = event.durationMS.map(String.init) ?? "none"
         let size = event.sizeBucket.map(String.init) ?? "none"
-        let schema = event.schemaFamily?.description ?? "none"
         let machineCode = event.machineErrorCode?.description ?? "none"
         let revision = event.revision?.rawValue.uuidString ?? "none"
         let account = event.accountHash ?? "none"
 
         logger.log(
             level: Self.level(for: event),
-            "provider=\(provider, privacy: .public) operation=\(event.operation.rawValue, privacy: .public) outcome=\(event.outcome.rawValue, privacy: .public) host=\(host, privacy: .public) path=\(path, privacy: .public) status=\(status, privacy: .public) duration_ms=\(duration, privacy: .public) size_bucket=\(size, privacy: .public) schema=\(schema, privacy: .public) code=\(machineCode, privacy: .public) revision=\(revision, privacy: .public) account=\(account, privacy: .public)"
+            "provider=\(provider, privacy: .public) operation=\(event.operation.rawValue, privacy: .public) outcome=\(event.outcome.rawValue, privacy: .public) host=\(host, privacy: .public) path=\(path, privacy: .public) status=\(status, privacy: .public) duration_ms=\(duration, privacy: .public) size_bucket=\(size, privacy: .public) code=\(machineCode, privacy: .public) revision=\(revision, privacy: .public) account=\(account, privacy: .public)"
         )
     }
 

@@ -14,11 +14,11 @@ public enum FixtureHistoryStore {
                                statuses: [QotaFolioModel.AccountID: AccountPollStatus]) -> [QotaFolioModel.AccountID: [Asking]] {
         var askings: [QotaFolioModel.AccountID: [Asking]] = [:]
         for (id, polls) in polls {
-            askings[id] = polls.compactMap { Asking(account: id, at: $0.fetchedAt, trigger: .scheduled, took: .zero, snapshot: $0, phase: .current) }
+            askings[id] = polls.compactMap { Asking(account: id, at: $0.fetchedAt, trigger: .scheduled, took: .zero, reading: SentReading($0, of: id), phase: .current) }
         }
         for (id, status) in statuses {
             guard let at = status.lastAttemptAt,
-                  let failed = Asking(account: id, at: at, trigger: .scheduled, took: .zero, snapshot: nil, phase: status.phase)
+                  let failed = Asking(account: id, at: at, trigger: .scheduled, took: .zero, reading: nil, phase: status.phase)
             else { continue }
             askings[id, default: []].append(failed)
             askings[id]!.sort { $0.at < $1.at }
@@ -37,5 +37,35 @@ public enum FixtureHistoryStore {
             for asking in askings { try await recorder.record(asking, answer: nil) }
         }
         try recorder.close()
+    }
+}
+
+/// A scenario's poll as the sent reading the app records: every limit as the snapshot holds it. The lab
+/// writes its scenarios as the old tree's snapshots, and only it reads one into a sent reading.
+extension SentReading {
+    init(_ snapshot: UsageSnapshot, of account: QotaFolioModel.AccountID) {
+        self.init(
+            account: Kit.AccountID(account), at: snapshot.fetchedAt,
+            limits: snapshot.readings.map { reading in
+                let period: Kit.Limit.Period = switch reading.period {
+                case .session: .session
+                case .weekly: .week
+                case .other(let seconds): .other(seconds: seconds)
+                }
+                let severity: SentReading.Severity? = reading.window.severity.map {
+                    switch $0 {
+                    case .normal: .normal
+                    case .warning: .warning
+                    case .critical: .critical
+                    }
+                }
+                return SentReading.Limit(kind: Kit.Limit.Kind(model: reading.scope, period: period), used: reading.window.usedPercent,
+                                         resets: reading.window.resetsAt, severity: severity)
+            },
+            plan: snapshot.planName,
+            extraUsage: snapshot.extraUsage.map {
+                .init(isEnabled: $0.isEnabled, monthlyLimit: $0.monthlyLimit, usedCredits: $0.usedCredits, utilization: $0.utilization, currency: $0.currency)
+            },
+            credits: snapshot.credits.map { .init(count: $0.count, dollars: $0.dollars) })
     }
 }

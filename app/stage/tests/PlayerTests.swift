@@ -10,7 +10,7 @@ struct PlayerTests {
                                                   home: [Script.reply("home")]), say: { _ in })
         var said: [String] = []
         for token in ["work.access", "work.access", "home.access", "work.access", "work.access", "home.access"] {
-            said.append(await Script.outcome(player.start(Script.usage(token: token), id: Script.id(), maxResponseBytes: 1 << 20)))
+            said.append(await Script.outcome(player.start(Script.usage(token: token), maxResponseBytes: 1 << 20)))
         }
         #expect(said == ["200 a", "429", "200 home", "200 b", "200 b", "200 home"])
         #expect(player.unanswered.isEmpty)
@@ -19,14 +19,14 @@ struct PlayerTests {
     @Test func `a request that names no account takes the sign-in's answers`() async {
         let player = Player(recording: Script.two(work: [Script.reply("work")], home: [], signIn: [.anthropicUsage: [Script.reply("newcomer")]]),
                             say: { _ in })
-        let outcome = await Script.outcome(player.start(Script.usage(token: "someone.else"), id: Script.id(), maxResponseBytes: 1 << 20))
+        let outcome = await Script.outcome(player.start(Script.usage(token: "someone.else"), maxResponseBytes: 1 << 20))
         #expect(outcome == "200 newcomer")
     }
 
     @Test func `a request the recording has no answer for fails as an unreachable server, and is said by name`() async {
         let heard = Heard()
         let player = Player(recording: Script.two(work: [Script.reply("work")], home: []), say: heard.say)
-        let outcome = await Script.outcome(player.start(Script.usage(token: "home.access"), id: Script.id(), maxResponseBytes: 1 << 20))
+        let outcome = await Script.outcome(player.start(Script.usage(token: "home.access"), maxResponseBytes: 1 << 20))
         #expect(outcome == "failure resourceUnavailable")
         #expect(player.unanswered == [Player.Unanswered(caller: .account("home"), endpoint: .anthropicUsage)])
         #expect(heard.lines == ["QF_UNANSWERED home anthropicUsage: the recording has no answer for it"])
@@ -38,16 +38,16 @@ struct PlayerTests {
             home: [.failure(.invalidResponse)]), say: { _ in })
         var said: [String] = []
         for token in ["work.access", "work.access", "work.access", "home.access"] {
-            said.append(await Script.outcome(player.start(Script.usage(token: token), id: Script.id(), maxResponseBytes: 8)))
+            said.append(await Script.outcome(player.start(Script.usage(token: token), maxResponseBytes: 8)))
         }
         #expect(said == ["failure timedOut", "redirect 302", "too large 8", "failure invalid"])
     }
 
     @Test func `a hold never answers, and ends when it is cancelled`() async {
         let player = Player(recording: Script.two(work: [.hold], home: [Script.reply("home")]), say: { _ in })
-        let held = player.start(Script.usage(token: "work.access"), id: Script.id(), maxResponseBytes: 1 << 20)
+        let held = player.start(Script.usage(token: "work.access"), maxResponseBytes: 1 << 20)
         // Another account is answered while the hold waits.
-        #expect(await Script.outcome(player.start(Script.usage(token: "home.access"), id: Script.id(), maxResponseBytes: 1 << 20)) == "200 home")
+        #expect(await Script.outcome(player.start(Script.usage(token: "home.access"), maxResponseBytes: 1 << 20)) == "200 home")
         #expect(Script.describe(await held.cancelAndDrain()) == "cancelled")
     }
 
@@ -61,8 +61,8 @@ struct PlayerTests {
         var refresh = URLRequest(url: URL(string: "https://platform.claude.com/v1/oauth/token")!)
         refresh.httpMethod = "POST"
         refresh.httpBody = Data(#"{"grant_type":"refresh_token","refresh_token":"work.refresh"}"#.utf8)
-        #expect(await Script.outcome(player.start(refresh, id: Script.id(), maxResponseBytes: 1 << 20)).hasPrefix("200 "))
-        #expect(await Script.outcome(player.start(Script.usage(token: "work.access.2"), id: Script.id(), maxResponseBytes: 1 << 20)) == "200 first")
+        #expect(await Script.outcome(player.start(refresh, maxResponseBytes: 1 << 20)).hasPrefix("200 "))
+        #expect(await Script.outcome(player.start(Script.usage(token: "work.access.2"), maxResponseBytes: 1 << 20)) == "200 first")
     }
 }
 
@@ -92,10 +92,6 @@ enum Script {
         request.httpMethod = "GET"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return request
-    }
-
-    static func id() -> UsageRequestID {
-        UsageRequestID(rawValue: UUID())
     }
 
     static func outcome(_ request: CancellableHTTPRequest) async -> String {

@@ -93,7 +93,7 @@ public nonisolated struct AnthropicProfileClient: ProviderIdentityFetching {
     var request = URLRequest(url: url)
     request.httpMethod = "GET"
     request.setValue("application/json", forHTTPHeaderField: "Accept")
-    request.setValue(AnthropicWire.usageBetaHeader, forHTTPHeaderField: "anthropic-beta")
+    request.setValue(AnthropicWire.oauthBetaHeader, forHTTPHeaderField: "anthropic-beta")
     request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
     accessToken.withUnsafeRawValue {
       request.setValue("Bearer \($0)", forHTTPHeaderField: "Authorization")

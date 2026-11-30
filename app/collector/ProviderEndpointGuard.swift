@@ -25,11 +25,7 @@ public nonisolated final class ProviderEndpointGuard: CancellableHTTPTransport, 
     self.log = log
   }
 
-  public func start(
-    _ request: URLRequest,
-    id: UsageRequestID,
-    maxResponseBytes: Int
-  ) -> CancellableHTTPRequest {
+  public func start(_ request: URLRequest, maxResponseBytes: Int) -> CancellableHTTPRequest {
     // A refused request is reported as cancelled and never reaches the transport, so no network
     // object is created and no header of it is ever serialized. That terminal is deliberately
     // indistinguishable from a user cancellation to every caller — which is why the refusal is
@@ -38,9 +34,9 @@ public nonisolated final class ProviderEndpointGuard: CancellableHTTPTransport, 
     // Wi-Fi and retries for as long as the app runs.
     guard ProviderEndpointPolicy.permittedEndpoint(for: request) != nil else {
       emitRefusal(for: request)
-      return CancellableHTTPRequest(id: id, terminal: .cancelled)
+      return CancellableHTTPRequest(terminal: .cancelled)
     }
-    return underlying.start(request, id: id, maxResponseBytes: maxResponseBytes)
+    return underlying.start(request, maxResponseBytes: maxResponseBytes)
   }
 
   /// Says that the boundary refused, and whether a credential was on the request it refused.

@@ -1,4 +1,5 @@
 import Foundation
+import struct Kit.SentReading
 import QotaFolioCore
 
 nonisolated struct PollReport: Equatable, Sendable {
@@ -16,12 +17,12 @@ nonisolated struct PollReport: Equatable, Sendable {
     let isRefreshing: Bool
     let lastAttemptAt: Date?
     let lastSuccessAt: Date?
-    let snapshot: SnapshotDisposition
+    let reading: ReadingDisposition
     let lastRequestStartedAt: PollInstant?
     let cachedAt: PollInstant?
     let backoffUntil: PollInstant?
     let consecutiveFailures: Int
-    /// Present on the one report that settles a flight: the asking it was. The snapshot and the
+    /// Present on the one report that settles a flight: the asking it was. The reading and the
     /// phase above say how it ended.
     let asking: PollAsking?
 }
@@ -37,9 +38,11 @@ nonisolated struct PollAsking: Equatable, Sendable {
     let answer: Data?
 }
 
-nonisolated enum SnapshotDisposition: Equatable, Sendable {
+/// What a report does to the account's newest reading: leaves it, replaces it with the one a poll
+/// read, or clears it, when the account now points at another grant.
+nonisolated enum ReadingDisposition: Equatable, Sendable {
     case unchanged
-    case replaced(UsageSnapshot)
+    case replaced(SentReading)
     case cleared
 }
 

@@ -2,8 +2,8 @@ import Foundation
 import QotaFolioCore
 
 /// The Collector as the app runs it: the engine and the store, wired to the Mac's own network path,
-/// power and thermal conditions and screens. The clock, the vault, the providers' clients, the App Nap
-/// lease and the record come from the runtime.
+/// power and thermal conditions and screens. The clock, the vault, the transport, the app's version,
+/// the App Nap lease and the record come from the runtime.
 @MainActor
 public final class ProductionUsagePollingSystem {
     public let store: AccountsStore
@@ -11,11 +11,12 @@ public final class ProductionUsagePollingSystem {
     public init(
         clock: any PollClock,
         vault: any TokenVault,
-        providers: [AccountProvider: any ProductionUsageProvider],
+        transport: any CancellableHTTPTransport,
+        appVersion: String,
         activityLease: any ProcessActivityLeasing,
         history: UsageRecord?
     ) {
-        let engine = UsagePollingEngine(clock: clock, vault: vault, providers: providers)
+        let engine = UsagePollingEngine(clock: clock, vault: vault, transport: transport, appVersion: appVersion)
         self.store = AccountsStore(
             clock: clock,
             engine: engine,

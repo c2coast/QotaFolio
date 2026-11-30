@@ -63,29 +63,41 @@ struct StageTests {
         #expect(try stage.itemStore.enumerateReferences().count == 2)
     }
 
-    @Test func `each card of two-accounts says what says.txt says, once the first poll is answered at the moment`() async throws {
+    @Test @MainActor func `each card of two-accounts says what says.txt says, once the real asking is answered at the moment`() async throws {
         let folder = Recordings.folder("two-accounts")
-        let recording = try Recording.read(folder: folder)
         let store = try Stores.new()
         defer { Stores.remove(store) }
-        try await Stage.seed(recording, into: store)
-        let recorder = try Recorder(file: store)
-        defer { try? recorder.close() }
-        for account in recording.accounts {
-            let id = StageAccount.id(recording: recording.name, account: account.name)
-            guard case .reply(200, _, let body)? = account.answers[.anthropicUsage]?.first else { Issue.record("no first answer"); continue }
-            let sent = SentReading(try AnthropicUsageParser.parse(body, fetchedAt: recording.moment).snapshot, of: id)
-            try await recorder.record(Asking(account: Kit.AccountID(id), at: recording.moment, trigger: .accountAdded, took: .zero,
-                                             outcome: .reading(sent)), answer: body)
+        let stage = try await Stage.open(recording: folder, store: store, macNow: Self.macNow, say: { _ in })
+        let recording = stage.recording
+        let ids = recording.accounts.map { StageAccount.id(recording: recording.name, account: $0.name) }
+        let accounts = zip(ids, recording.accounts).enumerated().map { place, account in
+            AccountConfig(id: account.0, name: account.1.name, provider: account.1.provider, credentialReference: CredentialReference(accountID: account.0),
+                          displayOrder: place, authorizationState: .connected)
         }
+
+        // The Collector as the app runs it on the stage: the player as the network, the recording's sign-ins
+        // in the item store in memory, and a clock standing at the recording's moment.
+        let (engine, desk) = try await Polls.engine(on: stage.player, clock: StandingClock(at: recording.moment),
+                                                    itemStore: stage.itemStore, accounts: accounts, store: store)
+        for id in ids {
+            await engine.poll(id, trigger: .accountAdded, manualCycle: nil)
+        }
+        let recorder = try await desk.kept()
+        defer { try? recorder.close() }
+
         let words = TimeWords(timeZone: recording.zone, now: recording.moment)
         let cards = try Says.read(folder.appending(path: "says.txt"))
         #expect(cards.map(\.label) == ["work, Anthropic", "home, Anthropic"])
         for card in cards {
             let name = String(card.label.prefix { $0 != "," })
             let id = Kit.AccountID(StageAccount.id(recording: recording.name, account: name))
+            // The seeded history is the recording's; the newest asking is the one the Collector just made.
+            let newest = try #require(try await recorder.askings(of: id).last)
+            guard case .reading(let sent) = newest.outcome, newest.trigger == .accountAdded, sent.at == recording.moment else {
+                Issue.record("\(card.label): the newest asking is not the poll at the moment"); continue
+            }
             let readings = try await recorder.recentReadings(of: id).map(\.reading)
-            let now = try #require(AccountNow(readings: readings, asked: nil, words: words))
+            let now = try #require(AccountNow(readings: readings, asked: newest, words: words))
             #expect(now.rows.map(\.spoken) == card.rows, "\(card.label)")
         }
     }

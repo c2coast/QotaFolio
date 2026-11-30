@@ -8,25 +8,17 @@ extension UsagePollingEngine {
     /// trigger: `ProviderNetworkConstraints` decides from it whether this poll may use a
     /// constrained or expensive network path. A retry after a 401 is the same poll, so it keeps
     /// the same answer.
-    func runFlight(
-        _ key: FlightKey,
-        provider: any ProductionUsageProvider,
-        trigger: PollTrigger
-    ) async {
-        let outcome = await executeFlight(key, provider: provider, trigger: trigger)
+    func runFlight(_ key: FlightKey, trigger: PollTrigger) async {
+        let outcome = await executeFlight(key, trigger: trigger)
         if let outcome {
             await settleFlight(key, outcome: outcome)
         }
         finishFlight(key)
     }
 
-    private func executeFlight(
-        _ key: FlightKey,
-        provider: any ProductionUsageProvider,
-        trigger: PollTrigger
-    ) async -> FlightOutcome? {
+    private func executeFlight(_ key: FlightKey, trigger: PollTrigger) async -> FlightOutcome? {
         guard let state = currentState(key) else { return nil }
-        await reporter?.receive(report(state, isRefreshing: true, snapshot: .unchanged))
+        await reporter?.receive(report(state, isRefreshing: true, reading: .unchanged))
         guard isCurrent(key) else { return nil }
         if Task.isCancelled { return .temporaryFailure(attemptedAt: nil) }
 
@@ -40,7 +32,7 @@ extension UsagePollingEngine {
         if Task.isCancelled { return .temporaryFailure(attemptedAt: nil) }
         clearRejectedRevisionIfSuperseded(key, revision: token.revision)
 
-        let outcome = await attemptUsage(key, provider: provider, token: token, trigger: trigger)
+        let outcome = await attemptUsage(key, account: state.config, token: token, trigger: trigger)
         // A 401 on the first attempt is a question, not an answer: the token may simply have been
         // superseded. One refresh and one retry decide it.
         guard case .authorizationRejected(let revision, let attemptedAt) = outcome else {
@@ -48,21 +40,22 @@ extension UsagePollingEngine {
         }
         return await recoverUnauthorized(
             key,
-            provider: provider,
+            account: state.config,
             rejectedRevision: revision,
             attemptedAt: attemptedAt,
             trigger: trigger
         )
     }
 
-    /// One GET with one token: start it, join it, and read the answer into an outcome.
+    /// One GET with one token, read into an outcome.
     ///
     /// `.authorizationRejected` here means only "the server refused this token". Whether that is
     /// recoverable is the caller's question, because it depends on whether the token has already
-    /// been refreshed once.
+    /// been refreshed once. A cancelled GET that completes anyway returns a reading into a flight
+    /// that is no longer the account's, and nobody reads it.
     private func attemptUsage(
         _ key: FlightKey,
-        provider: any ProductionUsageProvider,
+        account: AccountConfig,
         token: ValidAccessToken,
         trigger: PollTrigger
     ) async -> FlightOutcome? {
@@ -71,37 +64,17 @@ extension UsagePollingEngine {
             key,
             attemptedAt: attemptedAt
         )
+        let asked = await ask(account, token: token, trigger: trigger)
+        recordAnswer(key, asked.answer)
 
-        // The handle is a detached observation, so cancelling this task would not reach it on its
-        // own. The cancellation handler is what stops the request on the wire, and it is all that
-        // is needed: a cancelled GET that completes anyway returns a number into a flight that
-        // is no longer the account's, and nobody reads it.
-        let handle = provider.startUsageRequest(
-            id: UsageRequestID(rawValue: UUID()),
-            token: token,
-            trigger: trigger
-        )
-        let reply = await withTaskCancellationHandler {
-            await handle.reply()
-        } onCancel: {
-            handle.cancel()
-        }
-        recordAnswer(key, reply.answer)
-
-        guard let state = currentState(key) else {
+        guard isCurrent(key) else {
             return nil
         }
         if Task.isCancelled { return .temporaryFailure(attemptedAt: attemptedAt) }
 
-        switch reply.result {
-        case .success(let snapshot):
-            guard snapshot.provider == state.config.provider,
-                  snapshot.provider == provider.provider
-            else {
-                assertionFailure("usage snapshot provider tag mismatch")
-                return .providerTagMismatch(attemptedAt: attemptedAt)
-            }
-            return .success(snapshot: snapshot, attemptedAt: attemptedAt)
+        switch asked.result {
+        case .reading(let reading):
+            return .success(reading: reading, attemptedAt: attemptedAt)
         case .failure(.unauthorized):
             return .authorizationRejected(revision: token.revision, attemptedAt: attemptedAt)
         case .failure(let error):
@@ -113,7 +86,7 @@ extension UsagePollingEngine {
 
     private func recoverUnauthorized(
         _ key: FlightKey,
-        provider: any ProductionUsageProvider,
+        account: AccountConfig,
         rejectedRevision: CredentialRevision,
         attemptedAt: Date,
         trigger: PollTrigger
@@ -137,7 +110,7 @@ extension UsagePollingEngine {
         guard isCurrent(key) else { return nil }
         if Task.isCancelled { return .temporaryFailure(attemptedAt: attemptedAt) }
 
-        return await attemptUsage(key, provider: provider, token: refreshed, trigger: trigger)
+        return await attemptUsage(key, account: account, token: refreshed, trigger: trigger)
     }
 
     private func vaultOutcome(_ error: any Error, key: FlightKey, attemptedAt: Date?) -> FlightOutcome? {
@@ -161,21 +134,16 @@ extension UsagePollingEngine {
         state.inFlight = flight
 
         let failuresBefore = state.consecutiveFailures
-        let snapshotDisposition: SnapshotDisposition?
+        let readingDisposition: ReadingDisposition?
         switch outcome {
-        case .success(let snapshot, let attemptedAt):
+        case .success(let reading, let attemptedAt):
             state.lastAttemptAt = attemptedAt
             state.lastSuccessAt = clock.wallNow()
-            state.cache = (snapshot, clock.now())
+            state.readAt = clock.now()
             state.consecutiveFailures = 0
             state.authorizationRejectedRevision = nil
             state.phase = .current
-            snapshotDisposition = .replaced(snapshot)
-
-        case .providerTagMismatch(let attemptedAt):
-            state.lastAttemptAt = attemptedAt
-            state.phase = .configurationFailure
-            snapshotDisposition = .unchanged
+            readingDisposition = .replaced(reading)
 
         case .providerFailure(let error, let attemptedAt):
             switch error {
@@ -195,11 +163,11 @@ extension UsagePollingEngine {
                 state.consecutiveFailures += 1
                 state.phase = .stale(.invalidPayload)
             case .configuration:
-                // Both current providers throw `.configuration` only before `transport.send`.
-                // The provider invocation happened, but no GET crossed the request boundary.
+                // A request that cannot be built as its provider's data says: no GET crossed the
+                // request boundary.
                 state.phase = .configurationFailure
             }
-            snapshotDisposition = .unchanged
+            readingDisposition = .unchanged
 
         case .vaultFailure(let error, let attemptedAt):
             if let attemptedAt {
@@ -210,24 +178,24 @@ extension UsagePollingEngine {
                 assertionFailure("credentialStoreInProgress is unreachable from polling")
                 state.consecutiveFailures += 1
                 state.phase = .stale(.temporarilyUnavailable)
-                snapshotDisposition = .unchanged
+                readingDisposition = .unchanged
             case .temporarilyUnavailable:
                 state.consecutiveFailures += 1
                 state.phase = .stale(.temporarilyUnavailable)
-                snapshotDisposition = .unchanged
+                readingDisposition = .unchanged
             case .storageTemporarilyUnavailable:
                 state.consecutiveFailures += 1
                 state.phase = .stale(.storageTemporarilyUnavailable)
-                snapshotDisposition = .unchanged
+                readingDisposition = .unchanged
             case .credentialUnavailable, .providerMismatch:
                 state.phase = .configurationFailure
-                snapshotDisposition = .unchanged
+                readingDisposition = .unchanged
             case .credentialCorrupt:
                 state.consecutiveFailures += 1
                 state.phase = .stale(.credentialUnreadable)
-                snapshotDisposition = .unchanged
+                readingDisposition = .unchanged
             case .accountRemoved:
-                snapshotDisposition = nil
+                readingDisposition = nil
             case .reauthenticationRequired:
                 // No epoch of its own. The engine found out first, but what the account *is*
                 // is still the store's question: this report puts the account in front of the
@@ -235,7 +203,7 @@ extension UsagePollingEngine {
                 // reconciliation that follows mints the epoch and suspends. The flight this
                 // outcome belongs to is already settled, so there is nothing left to invalidate.
                 state.phase = .suspendedForReauthentication
-                snapshotDisposition = .unchanged
+                readingDisposition = .unchanged
             }
 
         case .authorizationRejected(let revision, let attemptedAt):
@@ -243,7 +211,7 @@ extension UsagePollingEngine {
             state.lastAttemptAt = attemptedAt
             state.consecutiveFailures += 1
             state.phase = .stale(.authorizationRejectedAfterRefresh)
-            snapshotDisposition = .unchanged
+            readingDisposition = .unchanged
 
         case .temporaryFailure(let attemptedAt):
             if let attemptedAt {
@@ -251,7 +219,7 @@ extension UsagePollingEngine {
             }
             state.consecutiveFailures += 1
             state.phase = .stale(.temporarilyUnavailable)
-            snapshotDisposition = .unchanged
+            readingDisposition = .unchanged
         }
 
         // One place decides the failure backoff, so no failure mode can be added later that widens
@@ -264,7 +232,7 @@ extension UsagePollingEngine {
         }
         states[key.account] = state
 
-        if let snapshotDisposition {
+        if let readingDisposition {
             // The settled flight is one asking: when it began, what made it, how long it took to
             // settle, and the provider's last answer in it.
             let asking = PollAsking(
@@ -277,7 +245,7 @@ extension UsagePollingEngine {
             // caller joins the settled flight instead of starting a successor that could overtake
             // this report or overlap the owned request.
             await reporter?.receive(
-                report(state, isRefreshing: false, snapshot: snapshotDisposition, asking: asking)
+                report(state, isRefreshing: false, reading: readingDisposition, asking: asking)
             )
         }
     }

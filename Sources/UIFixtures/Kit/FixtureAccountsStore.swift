@@ -88,7 +88,7 @@ import QotaFolioKit
     /// One poll arriving, as the app records it: its reading, its asking and its snapshot published.
     public func record(_ snapshot: UsageSnapshot, for id: QotaFolioModel.AccountID) {
         snapshots[id] = snapshot
-        guard let asking = Asking(account: id, at: snapshot.fetchedAt, trigger: .scheduled, took: .zero, snapshot: snapshot, phase: .current),
+        guard let asking = Asking(account: id, at: snapshot.fetchedAt, trigger: .scheduled, took: .zero, reading: SentReading(snapshot, of: id), phase: .current),
               case .reading(let sent) = asking.outcome else { return }
         readings[id, default: []].append(sent.reading)
         askings[id] = asking

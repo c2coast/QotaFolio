@@ -10,8 +10,6 @@ final class ProductionAppRuntime: AppRuntime {
     private let log: ProductionRedactingLogger
     private let network: any CancellableHTTPTransport
     private let endpointGuard: ProviderEndpointGuard
-    private let providerEnvironment: ProviderEnvironment
-    private let providerSuites: [AccountProvider: ProviderSuite]
 
     private let catalog: AccountCatalog
     private let vault: QotaFolioTokenVault
@@ -93,13 +91,15 @@ final class ProductionAppRuntime: AppRuntime {
         let now: @Sendable () -> Date = { clock.now() }
         let monotonic = SystemMonotonicClock()
         let browser = edges.browser
-        let providerEnvironment = ProviderRegistry.productionEnvironment(
+        let version = appVersion()
+        let signIns = ProviderEnvironment(
             transport: endpointGuard,
-            appVersion: appVersion(),
+            appVersion: version,
             now: now,
-            log: log,
             clock: monotonic,
-            browser: browser
+            random: SystemRandomBytes(),
+            browser: browser,
+            log: log
         )
 
         // The store opens, and the migration from 1.0.0 runs when none has finished, before anything
@@ -141,16 +141,12 @@ final class ProductionAppRuntime: AppRuntime {
             scan: scan
         )
 
-        let providerSuites = Dictionary(
-            uniqueKeysWithValues: AccountProvider.allCases.map { provider in
-                (provider, ProviderRegistry.suite(for: provider, environment: providerEnvironment))
-            }
-        )
-        let usageProviders = providerSuites.mapValues(\.usage)
+        // Each provider's usage request leaves through the same guard as every other request.
         let pollingSystem = ProductionUsagePollingSystem(
             clock: ContinuousPollClock(wall: clock),
             vault: vault,
-            providers: usageProviders,
+            transport: endpointGuard,
+            appVersion: version,
             activityLease: AppNapLease(),
             history: record?.history
         )
@@ -164,16 +160,11 @@ final class ProductionAppRuntime: AppRuntime {
             catalog: catalog,
             store: store,
             vault: vault,
-            providerSuites: providerSuites,
+            makeSignInFlow: { ProviderSignIns.flow(for: $0, in: signIns) },
             browser: browser,
             monotonic: monotonic,
             log: log,
-            makeIdentitySource: { provider in
-                ProviderIdentitySource.make(
-                    provider: provider,
-                    environment: providerEnvironment
-                )
-            }
+            makeIdentitySource: { ProviderSignIns.identity(for: $0, in: signIns) }
         )
 
         let visibility = PersistedAccountVisibilityController(catalog: catalog)
@@ -317,8 +308,6 @@ final class ProductionAppRuntime: AppRuntime {
             log: log,
             network: edges.network,
             endpointGuard: endpointGuard,
-            providerEnvironment: providerEnvironment,
-            providerSuites: providerSuites,
             catalog: catalog,
             vault: vault,
             pollingSystem: pollingSystem,
@@ -358,8 +347,6 @@ final class ProductionAppRuntime: AppRuntime {
         log: ProductionRedactingLogger,
         network: any CancellableHTTPTransport,
         endpointGuard: ProviderEndpointGuard,
-        providerEnvironment: ProviderEnvironment,
-        providerSuites: [AccountProvider: ProviderSuite],
         catalog: AccountCatalog,
         vault: QotaFolioTokenVault,
         pollingSystem: ProductionUsagePollingSystem,
@@ -383,8 +370,6 @@ final class ProductionAppRuntime: AppRuntime {
         self.log = log
         self.network = network
         self.endpointGuard = endpointGuard
-        self.providerEnvironment = providerEnvironment
-        self.providerSuites = providerSuites
         self.catalog = catalog
         self.vault = vault
         self.pollingSystem = pollingSystem

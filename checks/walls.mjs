@@ -85,9 +85,9 @@ export const walls = [
   },
   {
     folder: "app/providers/",
-    imports: ["Foundation", "Kit"],
-    importFix: "What one reading says otherwise than another is said of Kit's values, with Foundation alone. The fixture test and tools/capture hand it the readings.",
-    calls: pure("The comparison of readings"),
+    imports: ["Foundation", "Kit", ...providers],
+    importFix: "What the app keeps of the providers is Kit's values and each provider's own module: the parts each provider folder holds, and what one reading says otherwise than another.",
+    calls: pure("What the app keeps of the providers"),
   },
   {
     folder: "app/providers/tests/",
@@ -268,8 +268,8 @@ export const walls = [
   },
   {
     folder: "app/collector/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
-    importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and need nothing else.",
+    imports: ["Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
+    importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and record into a store in a temporary folder through the Collector's own record, which logs. They need nothing else.",
     calls: [
       { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of the Collector hands it a transport that answers as the test says, and reaches no server." },

@@ -1,5 +1,3 @@
-import ClaudeProvider
-import CodexProvider
 import CryptoKit
 import Foundation
 import Kit
@@ -15,20 +13,6 @@ enum CaptureTool {
 
         """
 
-    /// A provider by the name of its folder, with its parser. A later piece generates the catalog of
-    /// providers, and this reads it.
-    struct Provider {
-        let folder: String
-        let parse: (Data, AccountID, Date) throws(ParseFailure) -> SentReading
-    }
-
-    static func provider(_ provider: Account.Provider) -> Provider {
-        switch provider {
-        case .anthropic: Provider(folder: "claude", parse: Claude.parse(_:of:at:))
-        case .openai: Provider(folder: "codex", parse: Codex.parse(_:of:at:))
-        }
-    }
-
     static func main() async throws {
         var arguments = Array(CommandLine.arguments.dropFirst())
         var store: URL?, into: URL?, replay = false, only: String?
@@ -42,7 +26,7 @@ enum CaptureTool {
             default: fail(usage)
             }
         }
-        let folders = Account.Provider.allCases.map { provider($0).folder }
+        let folders = ProviderParts.all.map(\.folder)
         guard let store, (into == nil) == replay, only.map(folders.contains) ?? true else { fail(usage) }
 
         let recorder = try Recorder(readingOnly: store)
@@ -50,7 +34,7 @@ enum CaptureTool {
         if case .held(let held) = try await recorder.accounts() { accounts = held }
         let answered = try await recorder.answered().compactMap { asked -> Answered? in
             let place = accounts.firstIndex { $0.id == asked.asking.account }
-            let known = place.map { provider(accounts[$0].provider) }
+            let known = place.map { ProviderParts.of(accounts[$0].provider) }
             guard only == nil || known?.folder == only else { return nil }
             return Answered(asking: asked.asking, answer: asked.answer, place: place.map { $0 + 1 }, provider: known)
         }
@@ -64,7 +48,7 @@ enum CaptureTool {
         let asking: Asking
         let answer: Data
         let place: Int?
-        let provider: Provider?
+        let provider: ProviderParts?
 
         var who: String {
             let account = if let place, let provider { "account \(place) (\(provider.folder))" } else { "an account the store does not list" }

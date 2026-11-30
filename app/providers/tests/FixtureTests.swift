@@ -1,5 +1,3 @@
-import ClaudeProvider
-import CodexProvider
 import Foundation
 import Kit
 import QotaFolioCore
@@ -10,14 +8,9 @@ import Testing
 /// fixtures need no test of their own. A failure names the file and the field.
 @Suite("Every provider's fixtures")
 struct FixtureTests {
-    /// Each provider's parser, by the name of its folder. A later piece generates the catalog of
-    /// providers, and this reads it.
-    static func parser(_ provider: String) -> ((Data, Kit.AccountID, Date) throws(ParseFailure) -> SentReading)? {
-        switch provider {
-        case "claude": Claude.parse(_:of:at:)
-        case "codex": Codex.parse(_:of:at:)
-        default: nil
-        }
+    /// Each provider's parser, by the name of its folder, as the app names it.
+    static func parser(_ folder: String) -> (@Sendable (Data, Kit.AccountID, Date) throws(ParseFailure) -> SentReading)? {
+        ProviderParts.all.first { $0.folder == folder }?.parse
     }
 
     /// The repository's root, four folders above this file.
@@ -33,7 +26,7 @@ struct FixtureTests {
     func found() {
         #expect(Set(Self.fixtures.map(\.provider)).isSuperset(of: ["claude", "codex"]))
         for provider in Set(Self.fixtures.map(\.provider)) where Self.parser(provider) == nil {
-            Issue.record("providers/\(provider)/fixtures: no parser for \(provider). Name it in FixtureTests.parser until the catalog of providers lists it.")
+            Issue.record("providers/\(provider)/fixtures: no parser for \(provider). Name its parts in app/providers/Parts.swift until the catalog of providers lists them.")
         }
     }
 

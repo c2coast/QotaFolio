@@ -85,6 +85,8 @@ targets:
       # Only this framework and AppTests compile it.
       - path: app/collector
         excludes: ["tests/**"]
+      # Each provider's parts, its usage request and its parser, which the Collector sends and reads.
+      - app/providers/Parts.swift
       # The app's one clock, which qota and AppTests compile too.
       - app/clock
       # The stage, in Debug builds only: every file in it is inside `#if DEBUG`. Its stand-ins for the
@@ -107,6 +109,8 @@ targets:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: Kit, link: true }
       - { target: Graph, link: true }
+      - { target: ClaudeProvider, link: true }
+      - { target: CodexProvider, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB }
@@ -564,10 +568,11 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         GENERATE_INFOPLIST_FILE: "YES"
 
-  # Each provider folder's pure files, as the module `<Name>Provider`: its parser, from its answer to
-  # Kit's sent reading, with Foundation and Kit only, so the fixtures prove it with nothing else. One
-  # target for each folder, because every provider's files have the same names and Xcode compiles no two
-  # files of one name in one target. The fixture test and tools/capture link them; the app does not yet.
+  # Each provider folder's pure files, as the module `<Name>Provider`: its usage request, as data, and its
+  # parser, from its answer to Kit's sent reading, with Foundation and Kit only, so the fixtures prove it
+  # with nothing else. One target for each folder, because every provider's files have the same names and
+  # Xcode compiles no two files of one name in one target. QotaFolioKit links them into the app, once;
+  # the fixture test and tools/capture link their own.
   ClaudeProvider:
     templates: [Provider]
     templateAttributes: { folder: claude }
@@ -694,6 +699,7 @@ targets:
     sources:
       - tools/capture.swift
       - app/providers/Differences.swift
+      - app/providers/Parts.swift
       - path: app/recorder
         excludes: ["tests/**"]
     dependencies:
