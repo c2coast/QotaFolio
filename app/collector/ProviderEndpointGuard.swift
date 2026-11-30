@@ -6,9 +6,8 @@ import QotaFolioCore
 /// Every credentialed request this app makes goes to an endpoint named in
 /// `ProviderTransportEndpoint`, and that enumeration is the whole list — no prose beside it
 /// carries a count, because a count written twice is a count that goes stale. Read
-/// `ProviderTransportEndpoint.allCases` for the roster; `providerTransportEndpointRoster`
-/// in the domain suite pins every case's method, host and path, so adding one is a decision
-/// somebody makes rather than a line that slips through.
+/// `ProviderTransportEndpoint.allCases` for the roster. Each case names its method, host and path
+/// in one place, so adding one is a decision somebody makes in that list.
 ///
 /// This wraps the transport and refuses anything else — wrong scheme, wrong host, wrong path, a
 /// port, a query, a fragment, embedded credentials, or a percent-encoded alias of any of those.

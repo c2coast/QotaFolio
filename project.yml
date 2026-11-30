@@ -65,6 +65,11 @@ targets:
       # qota holds no token.
       - path: app/vault
         excludes: ["tests/**"]
+      # The Collector: the polling engine, the accounts store, the pace and the transport. Its edges are
+      # in app/collector/system, which this entry compiles too; a second entry would compile it twice.
+      # Only this framework and AppTests compile it.
+      - path: app/collector
+        excludes: ["tests/**"]
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
@@ -575,6 +580,7 @@ targets:
       - app/poll
       - app/accounts
       - app/vault
+      - app/collector
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:

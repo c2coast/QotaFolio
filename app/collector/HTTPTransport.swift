@@ -9,9 +9,7 @@ public nonisolated enum HTTPTransportError: Error, Sendable {
   case transport(underlying: URLError)       // connection/TLS/timeout
   case invalidResponse }
 
-public nonisolated protocol HTTPTransport: Sendable {   // ONE production impl (composition root, redirect-denying ephemeral URLSession); fakes in tests
+public nonisolated protocol HTTPTransport: Sendable {   // ONE production impl (composition root, redirect-denying URLSession); fakes in tests
   func send(_ request: URLRequest, maxResponseBytes: Int) async throws -> (Data, HTTPURLResponse) }
-
-public nonisolated let CREDENTIAL_POST_MAX_BYTES: Int = 64 * 1024
 
 public nonisolated let TERMINATION_DRAIN_TIMEOUT: Duration = .seconds(2)
