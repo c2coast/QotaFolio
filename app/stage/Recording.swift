@@ -6,17 +6,23 @@ import QotaFolioCore
 /// A recording: the app's world at one moment, read from `recordings/usage/<name>/`, for the stage to
 /// run the real wiring on.
 ///
-/// The folder holds `recording.json`, the answer files it names, and `says.txt`, what each card says,
-/// worked by hand. `recording.json` holds the moment and its zone, and each account by a made-up name:
-/// its provider, whether it is hidden, its sign-in or none, its history as a few points of each limit,
-/// and the answers its requests are given, in order, for each endpoint. Every time in it is the
-/// zone's own clock, written `2026-11-26 14:05`. A token is letters, digits, dots and hyphens, so
-/// that it reads the same in a header, a JSON body and a form.
+/// The folder holds `recording.json`, the answer files it names, `says.txt`, what each card says,
+/// worked by hand, and `legacy/` when the world holds version 1.0.0's files. `recording.json` holds
+/// the moment and its zone; each account by a made-up name: its provider, whether it is hidden, its
+/// sign-in or none, its history as a few points of each limit, and the answers its requests are
+/// given, in order, for each endpoint; the sign-ins the Keychain holds that no account names; and the
+/// answers of a sign-in. Every time in it is the zone's own clock, written `2026-11-26 14:05`. A token
+/// is letters, digits, dots and hyphens, so that it reads the same in a header, a JSON body and a form.
 public nonisolated struct Recording: Sendable {
     public let name: String
     public let moment: Date
     public let zone: TimeZone
     public let accounts: [Account]
+    /// The sign-ins the Keychain holds that no account names, each under a name of its own.
+    public let unnamedSignIns: [Unnamed]
+    /// Version 1.0.0's files, `legacy/` in the folder, which the migration reads in place of the App
+    /// Group's folder. A recording without the folder is a Mac 1.0.0 never ran on.
+    public let legacyFiles: URL
     /// The answers for a request that names no account of the recording: a sign-in, and what the
     /// account it adds is asked after.
     public let signInAnswers: [ProviderTransportEndpoint: [Player.Answer]]
@@ -29,6 +35,13 @@ public nonisolated struct Recording: Sendable {
         public let signIn: SignIn?
         public let history: [SentReading]
         public let answers: [ProviderTransportEndpoint: [Player.Answer]]
+    }
+
+    /// A sign-in in the Keychain that no account names, as 1.0.0's list leaves one when it is lost.
+    public struct Unnamed: Sendable {
+        public let name: String
+        public let provider: AccountProvider
+        public let signIn: SignIn
     }
 
     public struct SignIn: Sendable {
@@ -63,31 +76,41 @@ public nonisolated struct Recording: Sendable {
         let times = RecordingTimes(zone: zone, file: file)
         let moment = try times.date(form.moment, at: "moment")
         var tokens = Set<String>()
+        func provider(_ word: String, at place: String) throws -> AccountProvider {
+            guard let provider = AccountProvider(rawValue: word) else {
+                throw Unreadable(description: "\(file.path): \(place).provider: \(word) is no provider")
+            }
+            return provider
+        }
+        func signIn(_ signIn: RecordingForm.SignIn, at place: String) throws -> SignIn {
+            for token in [signIn.access, signIn.refresh] {
+                guard token.wholeMatch(of: /[A-Za-z0-9.\-]+/) != nil, tokens.insert(token).inserted else {
+                    throw Unreadable(description: "\(file.path): \(place).signIn: \(token) is no token of its own")
+                }
+            }
+            return SignIn(access: signIn.access, refresh: signIn.refresh, account: signIn.account,
+                          received: try times.date(signIn.received, at: "\(place).signIn.received"),
+                          expires: try signIn.expires.map { try times.date($0, at: "\(place).signIn.expires") })
+        }
         let accounts = try form.accounts.enumerated().map { index, account in
             let place = "accounts[\(index)] (\(account.name))"
-            guard let provider = AccountProvider(rawValue: account.provider) else {
-                throw Unreadable(description: "\(file.path): \(place).provider: \(account.provider) is no provider")
-            }
-            let signIn = try account.signIn.map { signIn in
-                for token in [signIn.access, signIn.refresh] {
-                    guard token.wholeMatch(of: /[A-Za-z0-9.\-]+/) != nil, tokens.insert(token).inserted else {
-                        throw Unreadable(description: "\(file.path): \(place).signIn: \(token) is no token of its own")
-                    }
-                }
-                return SignIn(access: signIn.access, refresh: signIn.refresh, account: signIn.account,
-                              received: try times.date(signIn.received, at: "\(place).signIn.received"),
-                              expires: try signIn.expires.map { try times.date($0, at: "\(place).signIn.expires") })
-            }
+            let provider = try provider(account.provider, at: place)
+            let signIn = try account.signIn.map { try signIn($0, at: place) }
             let id = StageAccount.id(recording: name, account: account.name)
             return Account(
                 name: account.name, provider: provider, hidden: account.hidden ?? false, signIn: signIn,
                 history: try account.history.map { try $0.readings(of: Kit.AccountID(id.rawValue.uuidString), times, at: "\(place).history") } ?? [],
                 answers: try Self.answers(account.answers ?? [:], in: folder, file: file, at: "\(place).answers"))
         }
-        guard Set(accounts.map(\.name)).count == accounts.count else {
-            throw Unreadable(description: "\(file.path): accounts: two accounts have one name")
+        let unnamed = try (form.unnamedSignIns ?? []).enumerated().map { index, unnamed in
+            let place = "unnamedSignIns[\(index)] (\(unnamed.name))"
+            return Unnamed(name: unnamed.name, provider: try provider(unnamed.provider, at: place), signIn: try signIn(unnamed.signIn, at: place))
         }
-        return Recording(name: name, moment: moment, zone: zone, accounts: accounts,
+        guard Set(accounts.map(\.name) + unnamed.map(\.name)).count == accounts.count + unnamed.count else {
+            throw Unreadable(description: "\(file.path): accounts: two accounts or unnamed sign-ins have one name")
+        }
+        return Recording(name: name, moment: moment, zone: zone, accounts: accounts, unnamedSignIns: unnamed,
+                         legacyFiles: folder.appending(path: "legacy", directoryHint: .isDirectory),
                          signInAnswers: try Self.answers(form.signIn?.answers ?? [:], in: folder, file: file, at: "signIn.answers"))
     }
 
@@ -140,7 +163,15 @@ nonisolated struct RecordingForm: Decodable {
     let moment: String
     let zone: String
     let accounts: [Account]
+    let unnamedSignIns: [UnnamedSignIn]?
     let signIn: SignInLane?
+
+    /// A sign-in the Keychain holds that no account of the store names.
+    struct UnnamedSignIn: Decodable {
+        let name: String
+        let provider: String
+        let signIn: SignIn
+    }
 
     struct Account: Decodable {
         let name: String

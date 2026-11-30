@@ -69,6 +69,9 @@ public nonisolated final class Stage: Sendable {
         try FileManager.default.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
         let recorder = try Recorder(file: store)
         defer { try? recorder.close() }
+        // A recording with no account is a store that never held one, as on a first launch: an empty
+        // list would be one whose accounts were all removed.
+        guard !recording.accounts.isEmpty else { return }
         try await recorder.setAccounts(recording.accounts.enumerated().map { order, account in
             Kit.Account(id: kitID(recording, account), provider: Kit.Provider(account.provider),
                         name: account.name, order: order, status: .connected, identity: nil)
@@ -81,20 +84,20 @@ public nonisolated final class Stage: Sendable {
         }
     }
 
-    /// Each account's sign-in, in the shape its provider's grant has. A sign-in that names no expiry runs out
-    /// eight hours after the moment where its provider's grant always says one, and one that names no account
-    /// carries the account's name where its provider's grant carries one.
+    /// Each account's sign-in, and each sign-in no account names, in the shape its provider's grant has. A
+    /// sign-in that names no expiry runs out eight hours after the moment where its provider's grant always
+    /// says one, and one that names no account carries its name where its provider's grant carries one.
     static func signIns(of recording: Recording) -> [SeededSignIn] {
-        recording.accounts.compactMap { account in
-            account.signIn.map { signIn in
-                let shape = ProviderSignIns.token(for: account.provider)
-                return SeededSignIn(
-                    account: StageAccount.id(recording: recording.name, account: account.name),
-                    revision: StageAccount.revision(recording: recording.name, account: account.name),
-                    receivedAt: signIn.received, provider: account.provider, access: signIn.access, refresh: signIn.refresh,
-                    expiresAt: signIn.expires ?? (shape.alwaysExpires ? recording.moment.addingTimeInterval(8 * 3600) : nil),
-                    providerAccount: shape.accountKey == nil ? nil : signIn.account ?? account.name)
-            }
+        let named = recording.accounts.compactMap { account in account.signIn.map { (account.name, account.provider, $0) } }
+        let unnamed = recording.unnamedSignIns.map { ($0.name, $0.provider, $0.signIn) }
+        return (named + unnamed).map { name, provider, signIn in
+            let shape = ProviderSignIns.token(for: provider)
+            return SeededSignIn(
+                account: StageAccount.id(recording: recording.name, account: name),
+                revision: StageAccount.revision(recording: recording.name, account: name),
+                receivedAt: signIn.received, provider: provider, access: signIn.access, refresh: signIn.refresh,
+                expiresAt: signIn.expires ?? (shape.alwaysExpires ? recording.moment.addingTimeInterval(8 * 3600) : nil),
+                providerAccount: shape.accountKey == nil ? nil : signIn.account ?? name)
         }
     }
 

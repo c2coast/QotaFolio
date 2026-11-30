@@ -40,40 +40,6 @@ final class ProductionAppRuntime: AppRuntime {
     private var photographer: Photographer?
     #endif
 
-    /// Opens the store in the identity's support folder and, until a migration from version 1.0.0
-    /// has finished, carries 1.0.0's files into it from the App Group's folder, where they stay.
-    /// A migration that fails changes nothing and is tried again at the next launch. In the launch it
-    /// failed in, there is no store, whatever the store kept of the run: a run that could not even
-    /// write that it began would otherwise read as a store that never held an account.
-    ///
-    /// A store that does not open, or whose readings do not read, is no store either: the answer is nil, the
-    /// accounts are unreadable and nothing polls, as for an unreadable list, and the app still starts,
-    /// so Remove My Data is there to take the folder.
-    private static func openStore(now: @escaping @Sendable () -> Date) async -> (recorder: Recorder, history: UsageRecord)? {
-        let identity = AppIdentity.current
-        let log = Logger(subsystem: identity.bundleID, category: "history")
-        do {
-            let recorder = try Recorder(file: identity.historyStore(home: .homeDirectory))
-            if try await !recorder.migrations().contains(where: { $0.outcome == .carried }) {
-                do {
-                    let carried = try await recorder.migrate(from: [identity.legacyFilesFolder(home: .homeDirectory)], at: now())
-                    let readings = carried.readings.map(\.added).reduce(0, +)
-                    log.notice("The history of 1.0.0 is carried: \(carried.accounts.count, privacy: .public) accounts, \(readings, privacy: .public) readings.")
-                    if !carried.unread.isEmpty {
-                        log.error("Some of 1.0.0's history did not read and was left out: \(carried.unread.joined(separator: "; "), privacy: .private)")
-                    }
-                } catch {
-                    log.error("The history of 1.0.0 was not carried, and the next launch tries again: \(String(describing: error), privacy: .private)")
-                    return nil
-                }
-            }
-            return (recorder, try await UsageRecord.open(recorder, now: now, log: log))
-        } catch {
-            log.error("The store did not open, and the accounts are unreadable: \(String(describing: error), privacy: .private)")
-            return nil
-        }
-    }
-
     /// The app on the Mac's own edges.
     static func make() async throws -> ProductionAppRuntime {
         let log = ProductionRedactingLogger()
@@ -105,7 +71,9 @@ final class ProductionAppRuntime: AppRuntime {
         // The store opens, and the migration from 1.0.0 runs when none has finished, before anything
         // reads it. The accounts are read from it next, and only then does the sweep below look at the
         // Keychain.
-        let record = await openStore(now: now)
+        let identity = AppIdentity.current
+        let record = await UsageRecord.opened(store: identity.historyStore(home: .homeDirectory), legacy: edges.legacyFiles,
+                                              now: now, log: Logger(subsystem: identity.bundleID, category: "history"))
         let catalog = AccountCatalog(recorder: record?.recorder, log: log)
         let vault = QotaFolioTokenVault(
             // The sign-ins' home.
@@ -122,14 +90,7 @@ final class ProductionAppRuntime: AppRuntime {
         )
 
         await catalog.load()
-        let records = reconcileRecords(from: catalog.accounts)
-        let scan = await vault.scanStoredCredentials()
-        let startupReauthenticated = await applyStartupReconciliation(
-            catalog: catalog,
-            vault: vault,
-            records: records,
-            scan: scan
-        )
+        let startupReauthenticated = await LaunchSweep.run(catalog: catalog, vault: vault)
 
         // Each provider's usage request leaves through the same guard as every other request.
         let pollingSystem = ProductionUsagePollingSystem(
@@ -486,92 +447,5 @@ final class ProductionAppRuntime: AppRuntime {
         (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
             .flatMap { $0.isEmpty ? nil : $0 }
             ?? "0"
-    }
-
-    static func reconcileRecords(
-        from accounts: [AccountConfig]
-    ) -> [CredentialReconcileRecord] {
-        accounts.map { account in
-            let failedRevision: CredentialRevision? = if case .needsReauthentication(let revision) = account.authorizationState {
-                revision
-            } else {
-                nil
-            }
-            return CredentialReconcileRecord(
-                reference: account.credentialReference,
-                accountID: account.id,
-                provider: account.provider,
-                failedRevision: failedRevision
-            )
-        }
-    }
-
-    /// Startup credential reconciliation, and the one rule that makes it safe to run: this launch
-    /// may repair the credential store only if this launch could read it.
-    ///
-    /// `scanStoredCredentials()` returns an enum, not a set, so that "the store could not be
-    /// enumerated" is never mistaken for "nothing is unreferenced". The gate below is the first
-    /// half of that rule and it belongs here, in the root: `.unavailable` calls no `reconcile(_:)`
-    /// at all, so this launch deletes nothing and writes no authorization state derived from a
-    /// store it never read. `reconcile`'s own availability abort cannot stand in for this gate,
-    /// because a second enumeration can succeed after the root's scan failed — and a deletion
-    /// decided by that second read would be exactly the conflation the enum exists to forbid.
-    ///
-    /// The second half is the outcome, and `reconcile(_:)` states it. A bare map cannot: its
-    /// emptiness means both "I finished and there was nothing to repair" and "I stopped because
-    /// the store would not answer", and the difference cannot be re-derived by enumerating the
-    /// store again — a pass that aborts on a READ while enumeration still works and leaves no
-    /// orphan behind looks exactly like a clean pass, the locked-Keychain-with-a-tidy-store case,
-    /// in which the user would be told everything was fine while nothing had been checked.
-    /// `CredentialReconcileOutcome` carries the verdict, so the switch below reads the fact
-    /// instead of deriving it, and a consumer that forgets an abort does not compile. The advisory
-    /// is published only AFTER the pass, and never before: silence is the one disposition that is
-    /// definitely wrong here.
-    static func applyStartupReconciliation(
-        catalog: any AccountCataloging,
-        vault: any TokenVaultMaintenance,
-        records: [CredentialReconcileRecord],
-        scan: StoredCredentialScan
-    ) async -> [AccountID: CredentialRevision] {
-        switch (catalog.loadState, scan) {
-        case (.missing, .unavailable),
-             (.unreadable, .unavailable),
-             (.loaded, .unavailable):
-            catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
-            return [:]
-
-        case (.missing, .enumerated(let stored)),
-             (.unreadable, .enumerated(let stored)):
-            let referenced = Set(records.map(\.reference))
-            let unreferenced = stored.subtracting(referenced)
-            catalog.setRecoveryAdvisory(
-                unreferenced.isEmpty
-                    ? nil
-                    : .credentialsWithoutCatalog(count: unreferenced.count)
-            )
-            return [:]
-
-        case (.loaded, .enumerated):
-            switch await vault.reconcile(records) {
-            case .completed(let reauthenticated):
-                catalog.setRecoveryAdvisory(nil)
-                return reauthenticated
-
-            // The three refusals are listed rather than matched with `_` so that a fourth one
-            // cannot be added without someone deciding here what the user is told about it. All
-            // three say the same true thing today: this launch could not finish checking the
-            // credential store, so nothing about those credentials may be reported as settled.
-            case .aborted(.enumerationRefused, let reauthenticated),
-                 .aborted(.itemReadRefused, let reauthenticated),
-                 .aborted(.itemDeleteRefused, let reauthenticated):
-                catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
-                return reauthenticated
-            }
-
-        case (.loading, _):
-            assertionFailure("AccountCatalog remained loading after load().")
-            catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
-            return [:]
-        }
     }
 }

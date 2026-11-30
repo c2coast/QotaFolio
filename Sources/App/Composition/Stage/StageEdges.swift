@@ -39,7 +39,8 @@ extension AppEdges {
                 ? SkyLightScreenWatcherProbe()
                 : StageScreenProbe(isAvailable: photography.probeAvailable, watched: photography.screenShared),
             launchAtLogin: StageLoginItem(),
-            updater: QuietUpdater(settings: StageUpdater(say: say))
+            updater: QuietUpdater(settings: StageUpdater(say: say)),
+            legacyFiles: stage.recording.legacyFiles
         )
         edges.photography = photography
         return edges

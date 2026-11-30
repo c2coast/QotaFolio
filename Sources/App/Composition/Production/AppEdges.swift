@@ -4,7 +4,7 @@ import QotaFolioCore
 import QotaFolioKit
 
 /// What the app reaches of the Mac: the network, the Keychain, the browser, the notification centre,
-/// the screen probe, the login item, the updater and the clock. `ProductionAppRuntime` is built on
+/// the screen probe, the login item, the updater, the clock and 1.0.0's files. `ProductionAppRuntime` is built on
 /// them, and nothing above them knows which ones it was handed: the Mac's, or, in a Debug build
 /// under a lane, the stage's.
 @MainActor
@@ -19,6 +19,8 @@ struct AppEdges {
     let screenProbe: any ScreenWatcherProbing
     let launchAtLogin: any LoginAtStartupControlling
     let updater: any AppUpdater
+    /// The folder of version 1.0.0's files, which the migration reads until one has finished.
+    let legacyFiles: URL
     #if DEBUG
     /// What the photographer does over the runtime, in a Debug build that asks.
     var photography: Photographer.Options?
@@ -37,7 +39,8 @@ struct AppEdges {
             alertCenter: UserNotificationAlertCenter(),
             screenProbe: SkyLightScreenWatcherProbe(),
             launchAtLogin: SMAppServiceLoginAtStartupAdapter(),
-            updater: SparkleUpdater(log: log)
+            updater: SparkleUpdater(log: log),
+            legacyFiles: identity.legacyFilesFolder(home: .homeDirectory)
         )
     }
 }
