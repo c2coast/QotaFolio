@@ -14,7 +14,6 @@ final class ProductionAppRuntime: AppRuntime {
     private let providerSuites: [AccountProvider: ProviderSuite]
 
     private let catalog: AccountCatalog
-    private let keychainStore: KeychainTokenStore
     private let vault: QotaFolioTokenVault
 
     private let pollingSystem: ProductionUsagePollingSystem
@@ -101,9 +100,10 @@ final class ProductionAppRuntime: AppRuntime {
         // Keychain.
         let record = await openStore(now: now)
         let catalog = AccountCatalog(recorder: record?.recorder, log: log)
-        let keychainStore = KeychainTokenStore()
         let vault = QotaFolioTokenVault(
-            itemStore: keychainStore,
+            // The sign-ins' home. The service name is the identity's, so a build with an identity of
+            // its own cannot reach the installed app's items.
+            itemStore: KeychainTokenStore(service: AppIdentity.current.keychainService),
             refreshDecoders: [
                 .anthropic: AnthropicRefreshResponseDecoder(),
                 .openai: OpenAIRefreshResponseDecoder(),
@@ -309,7 +309,6 @@ final class ProductionAppRuntime: AppRuntime {
             providerEnvironment: providerEnvironment,
             providerSuites: providerSuites,
             catalog: catalog,
-            keychainStore: keychainStore,
             vault: vault,
             pollingSystem: pollingSystem,
             store: store,
@@ -341,7 +340,6 @@ final class ProductionAppRuntime: AppRuntime {
         providerEnvironment: ProviderEnvironment,
         providerSuites: [AccountProvider: ProviderSuite],
         catalog: AccountCatalog,
-        keychainStore: KeychainTokenStore,
         vault: QotaFolioTokenVault,
         pollingSystem: ProductionUsagePollingSystem,
         store: AccountsStore,
@@ -370,7 +368,6 @@ final class ProductionAppRuntime: AppRuntime {
         self.providerEnvironment = providerEnvironment
         self.providerSuites = providerSuites
         self.catalog = catalog
-        self.keychainStore = keychainStore
         self.vault = vault
         self.pollingSystem = pollingSystem
         self.store = store

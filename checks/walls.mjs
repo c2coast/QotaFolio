@@ -153,6 +153,25 @@ export const walls = [
     ],
   },
   {
+    folder: "app/vault/",
+    imports: ["Dispatch", "Foundation", "QotaFolioCore", "Security", "Synchronization"],
+    importFix: "The vault keeps the sign-ins in the item store it is handed and refreshes them over the network it is handed. It needs nothing of the app's.",
+    calls: [
+      ...pure("The vault"),
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The vault takes its Keychain service from the runtime, which derives it from the app's identity." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The vault keeps the sign-ins in the Keychain, and no file." },
+    ],
+  },
+  {
+    folder: "app/vault/tests/",
+    imports: ["Foundation", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    importFix: "The vault's tests run it on the item store in memory, with a network and a catalog made for the test, and need nothing else.",
+    calls: [
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the vault reaches no identity's Keychain. It hands the vault the item store in memory." },
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the vault hands it a clock that stands where the test says." },
+    ],
+  },
+  {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
     importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",

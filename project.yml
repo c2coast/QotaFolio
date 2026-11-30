@@ -61,6 +61,10 @@ targets:
         excludes: ["tests/**"]
       - path: app/accounts
         excludes: ["tests/**"]
+      # The vault: the one code that touches the Keychain. Only this framework and AppTests compile it;
+      # qota holds no token.
+      - path: app/vault
+        excludes: ["tests/**"]
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
@@ -570,6 +574,7 @@ targets:
       - app/recorder
       - app/poll
       - app/accounts
+      - app/vault
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:
