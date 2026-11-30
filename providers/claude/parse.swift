@@ -14,8 +14,9 @@ public enum Claude {
     /// A row is classified by its `kind`, never by a name. The three kinds the app knows are the
     /// session, the week, and a model's week, which names its model. Every other row is kept under the
     /// provider's own label: the name it sends for the row's model, or else its kind word made
-    /// readable. A row with no amount is not a limit the answer states, so it is left out, never read
-    /// as zero. An answer that is not JSON, or that holds no limit, fails with its bytes.
+    /// readable. A row on all models, besides the session and the week, is the week under another name,
+    /// so it is left out. A row with no amount is not a limit the answer states, so it is left out, never
+    /// read as zero. An answer that is not JSON, or that holds no limit, fails with its bytes.
     public static func parse(_ answer: Data, of account: AccountID, at moment: Date) throws(ParseFailure) -> SentReading {
         guard let top = (try? JSONSerialization.jsonObject(with: answer)) as? [String: Any] else {
             throw ParseFailure(answer, "the answer is not a JSON object")
@@ -34,13 +35,17 @@ public enum Claude {
                                  severity: text(row["severity"]).flatMap(SentReading.Severity.init(rawValue:)))
     }
 
-    /// Absent for a row that names nothing: no kind word and no model.
+    /// Absent for a row that names nothing, no kind word and no model, and for a row on all models.
     private static func kind(_ row: [String: Any]) -> Limit.Kind? {
-        let model = text(((row["scope"] as? [String: Any])?["model"] as? [String: Any])?["display_name"])
+        let scope = (row["scope"] as? [String: Any])?["model"] as? [String: Any]
+        let model = text(scope?["display_name"])
         let word = text(row["kind"])
         switch (word, model) {
         case ("session"?, _): return Limit.Kind(model: nil, period: .session)
         case ("weekly_all"?, _): return .week
+        // Any other row whose model is all models, by its id or its name, is the week under another
+        // name, and a second row of it would say there are two limits where there is one.
+        case _ where [scope?["id"], scope?["display_name"]].contains(where: { text($0).map(isAllModels) == true }): return nil
         case ("weekly_scoped"?, let model?): return .modelWeek(model)
         default:
             // Anthropic groups every limit as a session or a week. A row of another group is filed as a
@@ -84,6 +89,12 @@ public enum Claude {
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         plain.formatOptions = [.withInternetDateTime]
         return fractional.date(from: s) ?? plain.date(from: s)
+    }
+
+    /// Whether a model's id or name says all models: "All models", or one that ends so, such as
+    /// `claude-all-models`, word by word and in any case.
+    private static func isAllModels(_ name: String) -> Bool {
+        name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).suffix(2) == ["all", "models"]
     }
 
     /// A kind word as a person reads it: `weekly_omelette` is "Weekly omelette".
