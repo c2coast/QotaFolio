@@ -1,5 +1,5 @@
 # Thu 26 Nov 2026 at 14:05 in London, on a Mac where version 1.0.0 ran: its files are in legacy/, and
-# its catalog.json breaks off in the middle of its first account. The migration reads every catalog as
+# the first account of its catalog.json has no id. The migration reads every catalog as
 # strictly as 1.0.0 did, so it fails, changes nothing, and is tried again at the next launch. In this
 # launch there is no store, so the list cannot be read and nothing polls: the panel is the takeover
 # that says so, and no card is drawn.

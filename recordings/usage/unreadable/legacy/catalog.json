@@ -1,1 +1,1 @@
-{ "schemaVersion": 1, "accounts": [ { "name": "Personal", "provider": "anthropic"
+{ "schemaVersion": 1, "accounts": [ { "name": "Personal", "provider": "anthropic" } ] }
