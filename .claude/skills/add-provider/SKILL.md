@@ -277,6 +277,8 @@ It turns the answer into a `SentReading` of that account, true at that moment, w
 - A row is classified by the kind the provider sends, never by a label or a plan name. A row of a kind the app does not know is kept under the provider's own label, `Limit.Kind(label:period:)`: the name it sends for the row, or else its kind word made readable, `weekly_omelette` as "Weekly omelette".
 - An answer it cannot read throws `ParseFailure(answer, "the reason")`, which carries the answer's bytes. The store keeps them, and a later parser reads the past again.
 
+Read each value of the answer with `Wire.number`, `Wire.text` and `Wire.readable` from `kit/model/Wire.swift`, which read a number, a word and a kind word the same way for every provider.
+
 `providers/claude/parse.swift` and `providers/codex/parse.swift` are the two parsers. Read both before you write yours.
 
 Then run both:

@@ -123,6 +123,7 @@ public enum ${Type} {
     /// The reading of one answer, true at the moment the caller names, each limit in the order sent.
     public static func parse(_ answer: Data, of account: AccountID, at moment: Date) throws(ParseFailure) -> SentReading {
         // ${FILL} read the answer into a SentReading, by the three rules of a parser. Until then every answer fails with its bytes, and the store keeps it.
+        // Kit's Wire.number, Wire.text and Wire.readable read a number, a word and a kind word of the answer as every parser reads them.
         throw ParseFailure(answer, "the parser is not written yet")
     }
 }

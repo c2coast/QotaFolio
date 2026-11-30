@@ -24,7 +24,7 @@ public enum Codex {
         }
         var limits = slots(top["rate_limit"]) { Limit.Kind(model: nil, period: $0) }
         for case let extra as [String: Any] in top["additional_rate_limits"] as? [Any] ?? [] {
-            guard let label = text(extra["limit_name"]) ?? text(extra["metered_feature"]).flatMap(readable) else { continue }
+            guard let label = Wire.text(extra["limit_name"]) ?? Wire.text(extra["metered_feature"]).flatMap(Wire.readable) else { continue }
             limits += slots(extra["rate_limit"]) { Limit.Kind(label: label, period: $0) }
         }
         let prepaid = credits(top["credits"])
@@ -38,10 +38,10 @@ public enum Codex {
     private static func slots(_ value: Any?, _ kind: (Limit.Period) -> Limit.Kind) -> [SentReading.Limit] {
         guard let rateLimit = value as? [String: Any] else { return [] }
         return ["primary_window", "secondary_window"].compactMap { key in
-            guard let slot = rateLimit[key] as? [String: Any], let used = number(slot["used_percent"]), used >= 0,
-                  let seconds = number(slot["limit_window_seconds"]), (1...31_622_400).contains(seconds) else { return nil }
+            guard let slot = rateLimit[key] as? [String: Any], let used = Wire.number(slot["used_percent"]), used >= 0,
+                  let seconds = Wire.number(slot["limit_window_seconds"]), (1...31_622_400).contains(seconds) else { return nil }
             return SentReading.Limit(kind: kind(period(seconds)), used: used,
-                                     resets: number(slot["reset_at"]).map(Date.init(timeIntervalSince1970:)))
+                                     resets: Wire.number(slot["reset_at"]).map(Date.init(timeIntervalSince1970:)))
         }
     }
 
@@ -55,7 +55,7 @@ public enum Codex {
 
     /// The plan as OpenAI's own clients print it: "prolite" is "Pro 5x" and "pro" is "Pro 20x".
     private static func plan(_ value: Any?) -> String? {
-        guard let word = text(value) else { return nil }
+        guard let word = Wire.text(value) else { return nil }
         return switch word.lowercased() {
         case "prolite": "Pro 5x"
         case "pro": "Pro 20x"
@@ -66,31 +66,8 @@ public enum Codex {
     /// Flex credits, floored before they are priced, at four cents each, as the Codex CLI prints them.
     /// A negative balance is none. A balance not sent is absent, never zero.
     private static func credits(_ value: Any?) -> SentReading.Credits? {
-        guard let balance = number((value as? [String: Any])?["balance"]) else { return nil }
+        guard let balance = Wire.number((value as? [String: Any])?["balance"]) else { return nil }
         let count = Int(max(0, balance.rounded(.down)))
         return SentReading.Credits(count: count, dollars: Double(count) * 0.04)
-    }
-
-    /// A finite number, sent as a number or as the text of one. A JSON true or false is no number.
-    private static func number(_ value: Any?) -> Double? {
-        let number: Double? = switch value {
-        case let n as NSNumber where CFGetTypeID(n) != CFBooleanGetTypeID(): n.doubleValue
-        case let s as String: Double(s.trimmingCharacters(in: .whitespaces))
-        default: nil
-        }
-        return number.flatMap { $0.isFinite ? $0 : nil }
-    }
-
-    /// A string with something in it, trimmed.
-    private static func text(_ value: Any?) -> String? {
-        guard let s = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
-        return s
-    }
-
-    /// A kind word as a person reads it: `gpt_lark` is "Gpt lark".
-    private static func readable(_ word: String) -> String? {
-        let words = word.split(whereSeparator: { $0 == "_" || $0 == "-" || $0 == " " })
-        guard let first = words.first else { return nil }
-        return ([first.prefix(1).uppercased() + first.dropFirst()] + words.dropFirst().map(String.init)).joined(separator: " ")
     }
 }
