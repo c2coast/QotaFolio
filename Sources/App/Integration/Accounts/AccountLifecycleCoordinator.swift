@@ -377,9 +377,10 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
                 )
             }
             do {
-                // The vault ends the grant at the provider on its way out. Nothing here waits on
-                // that answer or reads it: the row is already gone from the list, and a network
-                // that will not answer never keeps a credential on this Mac.
+                // The vault ends the grant at the provider on its way out, where the provider has a
+                // way to end one. Nothing here waits on that answer or reads it: the row is already
+                // gone from the list, and a network that will not answer never keeps a credential
+                // on this Mac.
                 try await vault.deleteTokens(for: id)
                 deleted = true
             } catch {
@@ -618,8 +619,8 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// Refusing an add because a profile request timed out would block a legitimate account over
     /// a network blip, and a row with no identity is a state the app already supports.
     ///
-    /// The provider's sign-in answers it: one costs a GET to its profile address, another no request
-    /// at all, because its grant already carries the account id.
+    /// The provider's sign-in answers it: with a GET to its profile address, or with no request at
+    /// all where the grant already carries the account id.
     private func fetchProviderIdentity(
         for accountID: AccountID,
         provider: AccountProvider
@@ -678,7 +679,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     ///
     /// The credential was committed before the provider could be asked whose account it is —
     /// `performStore` mints and stores in one step — so undoing it is a real delete, and the
-    /// vault ends the grant at the provider on its way out.
+    /// vault ends the grant at the provider on its way out, where the provider has a way to end one.
     ///
     /// A reconnect is the harder half. It has already replaced one account's credential with a
     /// grant for somebody else's account, and the credential it replaced is gone. So the row is
@@ -779,8 +780,9 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// two together are the success signal. A `.connected` sitting in the flow would be a success
     /// step drawn over the account list it just added to.
     ///
-    /// This is where that rule is enforced. Nothing downstream depends on it: the panel decides from what a phase renders, so a
-    /// `.connected` that did reach `activeFlow` would leave every surface where it stood.
+    /// This is where that rule is enforced. Nothing downstream depends on it: the panel decides
+    /// from what a phase renders, so a `.connected` that did reach `activeFlow` would leave every
+    /// surface where it stood.
     private func setPhase(_ phase: AccountFlowPhase) {
         guard context != nil else { return }
         if case .connected = phase { return }

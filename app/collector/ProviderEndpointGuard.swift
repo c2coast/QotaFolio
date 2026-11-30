@@ -5,8 +5,7 @@ import QotaFolioCore
 ///
 /// Every credentialed request this app makes goes to an endpoint in `ProviderTransportEndpoint.all`,
 /// and that list is the whole roster: each provider's usage request and each address its
-/// `provider.json` names, with its method, host and path. No prose beside it carries a count,
-/// because a count written twice is a count that goes stale. Adding an address is a decision
+/// `provider.json` names, with its method, host and path. Adding an address is a decision
 /// somebody makes in the provider's own folder.
 ///
 /// This wraps the transport and refuses anything else — wrong scheme, wrong host, wrong path, a

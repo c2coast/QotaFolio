@@ -110,7 +110,7 @@ public final class UsageRecord {
     }
 
     /// Removes an account's history from the store, its readings, its askings and their answers, and
-    /// from what is published. It takes its place in the chain now, so every asking recorded after the
+    /// from what is published. It takes its place in the chain at the call, so every asking recorded after the
     /// call goes in after the forgetting, and it waits for `after` before it deletes. `then` runs once
     /// the forgetting is kept, and never when the write fails.
     public func forget(_ id: QotaFolioModel.AccountID, after: (@MainActor @Sendable () async -> Void)? = nil,

@@ -4,7 +4,7 @@ import QotaFolioCore
 import Testing
 
 /// Each provider is asked at its own pace, the pace version 1.4.0 asked it at. Every expected value was worked
-/// from 1.4.0's table, in `AdaptiveCadence.nominal` and `PollingPolicy.softTTL` at `b55a8a2`: a Claude account
+/// by hand from 1.4.0's table of tiers and of how long a reading stays fresh: a Claude account
 /// is asked every 3 minutes while the panel was opened in the last quarter hour and every 5 in the last hour,
 /// and its reading is fresh for 3 minutes; a ChatGPT account every 5 and every 10, fresh for 5. Past the hour
 /// the two share the pace: 15 minutes until 4 hours, then 30.

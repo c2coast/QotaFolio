@@ -17,7 +17,7 @@ struct ProviderTests {
     }
 
     /// A provider's id is lower-case letters and digits, so a word with a hyphen is one no folder can name,
-    /// whatever folders a later build adds.
+    /// whatever folders `providers/` holds.
     @Test func `a word no provider's folder names is no provider`() {
         #expect(Provider(rawValue: "a-later-provider") == nil)
         #expect(Provider(rawValue: "Anthropic") == nil)

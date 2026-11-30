@@ -13,10 +13,10 @@ nonisolated struct OpenAIDevicePollRequestDTO: Encodable, Sendable {
 nonisolated struct OpenAIDeviceCodeClient: Sendable {
     nonisolated struct Start: Sendable {
         let deviceAuthID: SecretString
-        let userCode: String   // deliberately displayable — the user reads this code aloud to the provider; see OpenAIDeviceFlowDTO
+        let userCode: String   // deliberately displayable: the person types this code on the provider's page; see OpenAIDeviceFlowDTO
         let interval: Duration
         /// When the server says the code stops working, when it said. The caller bounds its
-        /// own polling with `OpenAIWire.deviceDeadline` only when this is absent.
+        /// own polling with `OpenAIWire.deviceDeadline` only when this is absent or already past.
         let expiresAt: Date?
     }
 

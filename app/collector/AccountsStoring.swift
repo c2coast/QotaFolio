@@ -9,9 +9,9 @@ import QotaFolioCore
   var manualRefresh: ManualRefreshActivity? { get }
   /// Whether quota updates are still running for this run of the app.
   ///
-  /// Observed, because the panel renders it. The engine can close itself permanently, and every
+  /// Observed, because the panel renders it. A store may say its updates halted for good, so every
   /// surface that offers a refresh — the footer button, the status menu's Refresh Now, the card —
-  /// has to read that fact instead of calling into a store that returns without doing anything.
+  /// reads it instead of calling into a store that returns without doing anything.
   var usageUpdates: UsageUpdatesState { get }
   /// Each account's readings, the newest poll last, as the record reads them from the store after
   /// every recorded asking that added a reading, bounded to what the Engine reads of the week in

@@ -2,9 +2,8 @@ import Foundation
 import Kit
 import QotaFolioModel
 
-/// A sent reading as the old tree's snapshot, which the card's face and `qota status` read until P12
-/// moves them onto Kit's values: every limit as sent with its severity, the plan, the extra usage and
-/// the credits. The parsers read each answer into a sent reading, and the Recorder keeps it.
+/// A sent reading as the old tree's snapshot, which the card's face and `qota status` read: every
+/// limit as sent with its severity, the plan, the extra usage and the credits. The parsers read each answer into a sent reading, and the Recorder keeps it.
 ///
 /// The old tree's snapshot has no label. So a labelled limit goes back into a snapshot as a limit on a
 /// model named by its label, which the old tree shows by that name and never reads as the week.

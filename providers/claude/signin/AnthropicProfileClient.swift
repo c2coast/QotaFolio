@@ -3,7 +3,7 @@ import QotaFolioCore
 
 /// Asks Anthropic whose account a grant belongs to.
 ///
-/// One GET, the same headers the usage request carries, and the answer normalised into
+/// One GET with the OAuth beta header and the app's User-Agent, and the answer normalised into
 /// `ProviderAccountIdentity`. No cache, no schedule, no retry — the caller decides when to
 /// ask, exactly as it does for usage.
 ///

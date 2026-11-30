@@ -2,9 +2,9 @@ import Foundation
 import QotaFolioCore
 import Testing
 
-/// Codex's refresh, as version 1.4.0 sent and read it. Every expected value is worked by hand from 1.4.0's
-/// refresh request and decoder: a form body that keeps letters, digits and `-._~`, sends a space as `+` and every
-/// other byte escaped, and an answer that may leave out the refresh token and the ID token.
+/// Codex's refresh request and the reading of its answer. Every expected value is worked by hand: a form body that
+/// keeps letters, digits and `-._~`, sends a space as `+` and every other byte escaped, and an answer that may leave
+/// out the refresh token and the ID token.
 @Suite("Codex's refresh")
 struct OpenAIRefreshTests {
     static let moment = Date(timeIntervalSinceReferenceDate: 817_732_800)

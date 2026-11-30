@@ -15,7 +15,7 @@ public nonisolated enum AXIdentifiers {
     public static let authDismissFailure = "qotafolio.auth.dismissFailure"
     public static let authDisclosure = "qotafolio.auth.disclosure"
     // A sign-in step's identifiers, named by its kind of sign-in. Their values keep 1.4.0's spelling, in which a
-    // device-code step's words were "chatgpt" and a browser step's "anthropic", because the verify skill's
+    // device-code step's words are "chatgpt" and a browser step's "anthropic", because the verify skill's
     // recipes press them. A provider's kind of sign-in picks them, never its name.
     public static let deviceCode = "qotafolio.auth.chatgpt.code"
     public static let deviceCodeCopy = "qotafolio.auth.chatgpt.copyCode"

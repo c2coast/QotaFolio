@@ -84,7 +84,7 @@ public nonisolated enum LaunchSweep {
 
             // The three refusals are listed rather than matched with `_` so that a fourth one
             // cannot be added without someone deciding here what the user is told about it. All
-            // three say the same true thing today: this launch could not finish checking the
+            // three say the same true thing: this launch could not finish checking the
             // credential store, so nothing about those credentials may be reported as settled.
             case .aborted(.enumerationRefused, let reauthenticated),
                  .aborted(.itemReadRefused, let reauthenticated),

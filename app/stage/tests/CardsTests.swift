@@ -16,7 +16,7 @@ import Testing
 ///
 /// Only the clock stands still: it is the recording's moment for every time the launch reads, and a
 /// poll after the launch's never comes unless a test moves the clock and asks. A request the recording
-/// holds is never answered; the card of its account is waiting.
+/// answers with a hold is never answered; the card of its account is waiting.
 @MainActor
 struct CardsTests {
     /// Every folder of `recordings/usage/`.
@@ -192,8 +192,8 @@ private final class Wake: Sendable {
 /// `says.txt`: what the panel says, worked by hand. `#` starts a comment. An unindented line is a
 /// card's spoken label, and each indented line under it one sentence of its value, which the card
 /// speaks joined by spaces. `list:` says the state of the list, `missing`, `loaded` or `unreadable`,
-/// and is `loaded` when no line says it; `advisory:` is what the panel says of the sign-ins the list
-/// does not name; each `back:` is a spent limit that is back, in the alert's words.
+/// and is `loaded` when no line says it; `advisory:` is the recovery advisory, as the panel says it;
+/// each `back:` is a spent limit that is back, in the alert's words.
 struct Says: Equatable {
     struct Card: Equatable, CustomStringConvertible {
         let label: String

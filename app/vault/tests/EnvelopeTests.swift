@@ -2,8 +2,8 @@ import Foundation
 import QotaFolioCore
 import Testing
 
-/// A sign-in's item as version 1.4.0 writes it. The owner's sign-ins are such items, so a later change
-/// to the vault's insides must still read them, and must still write what 1.4.0 reads. The items are
+/// A sign-in's item as version 1.4.0 writes it. The owner's sign-ins are such items, so the vault
+/// reads them, and writes what 1.4.0 reads. The items are
 /// written by hand from the format in `Envelopes`, and each sign-in below is worked by hand from the
 /// same values.
 @Suite("A sign-in's item, as 1.4.0 writes it")

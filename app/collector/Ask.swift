@@ -64,7 +64,7 @@ nonisolated extension URLRequest {
     /// the sign-in's access token as `Authorization: Bearer`, and the network the trigger may spend.
     ///
     /// Absent when it cannot be sent as the data says: a token of another provider, which would carry one
-    /// provider's sign-in to the other's server; a sign-in that carries no account for a header that names
+    /// provider's sign-in to another's server; a sign-in that carries no account for a header that names
     /// one; or a version of the app that a header cannot carry.
     init?(usage: UsageRequest, of provider: AccountProvider, token: ValidAccessToken, appVersion: String, for trigger: PollTrigger) {
         var address = URLComponents()

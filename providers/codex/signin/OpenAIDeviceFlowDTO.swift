@@ -19,8 +19,8 @@ import QotaFolioCore
 /// fields into safe and unsafe by hand is exactly the judgement that gets one wrong. A type
 /// tells the next reader everything the value would have.
 ///
-/// `interval` is a **string**. Both shapes are accepted; this endpoint is as undocumented as the
-/// two usage endpoints and its types are nobody's promise.
+/// `interval` is a **string**. A string and a number are both read: this endpoint is undocumented,
+/// as the usage endpoint is, and its types are nobody's promise.
 nonisolated struct OpenAIDeviceUsercodeDTO: Decodable, Sendable {
     let deviceAuthID: SecretString?
     // `userCode` is the ONE credential-adjacent value the product shows on purpose — see the
@@ -47,26 +47,24 @@ nonisolated struct OpenAIDeviceUsercodeDTO: Decodable, Sendable {
     }
 }
 
-// This struct holds a COMPLETE OpenAI grant — the authorization code,
-// the PKCE challenge and the PKCE verifier together. All three are the carrier type.
+// A whole OpenAI grant: the authorization code, the PKCE challenge and the PKCE verifier
+// together, each a `SecretString`.
 //
-// Nobody has yet seen a successful poll response from this endpoint, so none of these three
-// types is confirmed — and the one field on this flow that HAS been seen arrived as a string
-// where a number was expected. A quoted value is therefore accepted for each of them, in the
-// same spirit and for the same reason. What is confirmed against the live server is the
-// unapproved case: HTTP 403 with `error.code = deviceauth_authorization_pending`, which the
-// client's `case 403, 404: return .pending` already reads correctly.
+// No successful poll answer from this endpoint has been recorded, so none of the three types is
+// confirmed, and the one field of this flow that has been seen came as a string where a number
+// was expected. So each is read as a string or as a whole number. What is confirmed against the
+// live server is the unapproved case: HTTP 403 with `error.code = deviceauth_authorization_pending`,
+// which the client reads as pending.
 //
-// WHOEVER SEES THE FIRST 200 FROM THIS ENDPOINT: record the shape, never the body. This is the
-// one response in the whole app that carries a complete grant — `authorization_code`,
-// `code_challenge` and `code_verifier` in one object — and a body pasted here is a live grant
-// committed to git history, where no later deletion reaches it. The shape, and all of it, is:
+// A 200 from this endpoint is written here by its shape, never its body. It is the one answer in
+// the app that carries a whole grant, `authorization_code`, `code_challenge` and `code_verifier` in
+// one object, and a body pasted here is a live grant in git history, where no later deletion
+// reaches it. The shape, and all of it, is:
 //
 //     HTTP 200 · {"authorization_code": string, "code_challenge": string, "code_verifier": string}
 //
-// If a field arrives quoted where a number was expected, or arrives at all where it was not
-// expected, say so in words on the line below this one. That sentence is what a reader needs;
-// the value is what nobody needs.
+// A field that comes in another type, or that is not in the shape above, is said in words below
+// this line, never by its value.
 nonisolated struct OpenAIDevicePollDTO: Decodable, Sendable {
     let authorizationCode: SecretString?
     let codeChallenge: SecretString?
@@ -85,8 +83,8 @@ nonisolated struct OpenAIDevicePollDTO: Decodable, Sendable {
         codeVerifier = Self.secret(.codeVerifier, from: container)
     }
 
-    /// A grant value, whether the server quoted it or not. The carrier type is built from
-    /// the decoded text so the raw value never lands in a plain `String` on the way through.
+    /// A grant value, whether the server quoted it or not. The `SecretString` is built from
+    /// the decoded text, so the raw value never lands in a plain `String` on the way through.
     private static func secret(
         _ key: CodingKeys,
         from container: KeyedDecodingContainer<CodingKeys>

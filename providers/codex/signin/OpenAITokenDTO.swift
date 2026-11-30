@@ -1,8 +1,8 @@
 import Foundation
 import QotaFolioCore
 
-// This carries `id_token`, `access_token` and `refresh_token`
-// off the wire. The payload is the carrier type, so no raw String ever reaches the field.
+// One of `id_token`, `access_token` and `refresh_token` off the wire. The payload is a
+// `SecretString`, so no raw String ever reaches the field.
 nonisolated enum OpenAIStringFieldDTO: Sendable {
     case absentOrNull
     case value(SecretString)

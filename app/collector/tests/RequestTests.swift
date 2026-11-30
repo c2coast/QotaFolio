@@ -4,10 +4,8 @@ import QotaFolioCore
 import Testing
 
 /// The usage request each provider's account sends is the request version 1.4.0 sent, header for header.
-/// 1.4.0's two usage clients built each request by hand; every expected value here was worked from their
-/// code, `AnthropicUsageRequestCore.makeRequest` and `OpenAIUsageRequestCore.makeRequest`, for the app at
-/// 1.4.0, before they were deleted. The owner's accounts are polled by this request, and a wrong header
-/// would stop his readings.
+/// Every expected value here was worked by hand from the request 1.4.0 built for each provider. The owner's
+/// accounts are polled by this request, and a wrong header would stop his readings.
 @Suite("The usage request")
 struct RequestTests {
     /// What 1.4.0 sent, as it reached the transport.

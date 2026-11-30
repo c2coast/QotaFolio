@@ -40,7 +40,7 @@ public struct DebugAccommodationOverrides: ViewModifier {
             )
             // The system's own accommodation values, forced on for this process. Liquid Glass and
             // the standard materials read these — the glass goes opaque under Reduce Transparency
-            // and the panel's own tones deepen under Increase Contrast — so the forms the stage
+            // and the panel's own tones deepen under Increase Contrast — so the forms a photograph
             // captures are the forms the app draws.
             .transformEnvironment(\._colorSchemeContrast) { if accommodations.increaseContrast { $0 = .increased } }
             .transformEnvironment(\._accessibilityReduceTransparency) { if accommodations.reduceTransparency { $0 = true } }

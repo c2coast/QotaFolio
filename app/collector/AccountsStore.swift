@@ -101,8 +101,8 @@ import QotaFolioCore
     @ObservationIgnored let pathMonitorFactory: @MainActor () -> any NetworkPathMonitoring
     @ObservationIgnored let displayVisibilityProbe: @MainActor () -> DisplayVisibility
 
-    /// What the app remembers between launches: the store, through the record. Absent in tests,
-    /// which own their own state and should never touch a store.
+    /// What the app remembers between launches: the store, through the record. Absent when no
+    /// store opened, and then nothing is kept.
     ///
     /// Every call on it but `close()` is synchronous and returns instantly — the store never waits
     /// on a write and never learns whether one succeeded. That is the point: a number the user is looking at
@@ -177,8 +177,8 @@ import QotaFolioCore
         // what we last saw rather than an empty card — each snapshot carries its own age, so a
         // stale number is offered as a stale number and never as news.
         //
-        // Only on a cold start. A stop/start cycle already holds newer numbers in memory than
-        // the file does, and re-reading would walk the display backwards.
+        // Only on a cold start. A stop/start cycle holds newer numbers in memory than the store
+        // does, and re-reading would walk the display backwards.
         if snapshots.isEmpty, let restored = history?.restoreSnapshots(providers: knownConfigs.mapValues(\.provider)), !restored.isEmpty {
             snapshots = restored
         }

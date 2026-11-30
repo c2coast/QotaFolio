@@ -45,7 +45,7 @@ nonisolated func batteryFade(_ colour: CGColor, _ alpha: CGFloat) -> CGColor {
     colour.copy(alpha: colour.alpha * alpha) ?? colour
 }
 
-/// How one battery is drawn: which quantity, at what size, in what form.
+/// How one battery is drawn: at what size, and in what form.
 nonisolated struct BatteryOptions: Hashable, Sendable {
     /// Apple's small menu-bar battery, 19 x 10.
     var body: BatteryBody = .small

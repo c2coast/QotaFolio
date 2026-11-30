@@ -5,9 +5,9 @@ import Kit
 ///
 /// The endpoint is undocumented and unversioned. Its limits are the rows of `limits[]`, each with a
 /// `kind`, a `group` that says how long it runs, a percent, a reset and a severity. The top-level
-/// windows such as `seven_day` are their older spelling, which Anthropic left behind and now answers
-/// null, or with a copy of a row of `limits[]`; they are not read. `spend`, `seven_day_breakdown` and
-/// `weekly_scoped_shares` are not limits. The Recorder keeps the answer whole, so none of it is lost.
+/// windows such as `seven_day` are an older spelling of the same limits, which Anthropic answers
+/// null or with a copy of a row of `limits[]`, so they are not read. `spend`, `seven_day_breakdown`
+/// and `weekly_scoped_shares` are not limits. The Recorder keeps the answer whole, so none of it is lost.
 public enum Claude {
     /// The reading of one answer, true at the moment the caller names, each limit in the order sent.
     ///

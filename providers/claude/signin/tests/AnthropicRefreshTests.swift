@@ -2,9 +2,9 @@ import Foundation
 import QotaFolioCore
 import Testing
 
-/// Claude's refresh, as version 1.4.0 sent and read it. Every expected value is worked by hand from 1.4.0's
-/// refresh request and decoder: a JSON body with the client id, the grant type and the refresh token, its quote
-/// escaped, and an answer whose new access token lasts the seconds it says from the moment it came.
+/// Claude's refresh request and the reading of its answer. Every expected value is worked by hand: a JSON body with
+/// the client id, the grant type and the refresh token, its quote escaped, and an answer whose new access token lasts
+/// the seconds it says from the moment it came.
 @Suite("Claude's refresh")
 struct AnthropicRefreshTests {
     static let moment = Date(timeIntervalSinceReferenceDate: 817_732_800)

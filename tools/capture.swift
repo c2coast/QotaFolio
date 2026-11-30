@@ -46,7 +46,7 @@ enum CaptureTool {
     }
 
     /// One asking and the answer the store kept of it, with its account's place in the list, from 1, and
-    /// its provider. Both are absent for an account the store no longer lists.
+    /// its provider. Both are absent for an account the store does not list.
     struct Answered {
         let asking: Asking
         let answer: Data

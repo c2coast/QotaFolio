@@ -6,8 +6,7 @@ import QotaFolioCore
 /// One keyboard shortcut, as Carbon speaks it and as a person reads it.
 ///
 /// Carbon's `RegisterEventHotKey` is the one road to a system-wide key that needs no
-/// Accessibility permission and works inside the sandbox — proven against the 26.5 SDK before
-/// this file was written. The key code and modifier mask are stored in Carbon's own units so
+/// Accessibility permission. The key code and modifier mask are stored in Carbon's own units so
 /// registration is a pass-through.
 public nonisolated struct GlobalShortcut: Hashable, Sendable {
     public let keyCode: UInt32

@@ -4,8 +4,8 @@ import QotaFolioCore
 import QotaFolioKit
 
 /// The photographer's tools: what a Debug build does on its own so a script can look at the app, drive
-/// its keyboard and photograph it, with nothing pressed on the Mac. The stage runs it over the runtime it
-/// built. The environment says what it does:
+/// its keyboard and photograph it, with nothing pressed on the Mac. The runtime runs it on the stage's
+/// edges. The environment says what it does:
 ///
 /// - `QOTAFOLIO_UI_APPEARANCE=dark|light` — the app's own windows wear that appearance, set as the
 ///   person's own choice, and a backdrop is put behind them: the Sonoma wallpaper's representation, with
@@ -28,6 +28,10 @@ import QotaFolioKit
 /// - `QOTAFOLIO_UI_PLACEMENT=hidden` — the panel is told macOS refused the item.
 /// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|accounts|alerts|privacy|updates|about>` — opens Settings on that
 ///   tab and prints `QF_SETTINGS_REGION`, with the window's number.
+///
+/// Three more knobs are read where they act, in any Debug build: `QOTAFOLIO_UI_EXPANDED=<name>` and
+/// `QOTAFOLIO_UI_HOVER=<name>` open or hover that card when the list is built, and
+/// `QOTAFOLIO_UI_ACCOMMODATIONS=…` turns on accommodation forms for this process, as `DebugAccommodations` says.
 ///
 /// Every panel height prints as `QF_PANEL_RESIZE`. The system is never switched: no appearance change,
 /// no accessibility setting, no wallpaper.
@@ -160,7 +164,7 @@ final class Photographer {
         }
         // Every height the panel's window takes, on record with its top edge: a card opening is
         // expected to leave a run of heights along one curve with the top edge never moving; a
-        // single jump from one height to the next is the two-clock fault.
+        // single jump from one height to the next is the window and its content moving on two clocks.
         let startedAt = ProcessInfo.processInfo.systemUptime
         resizeObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: nil, queue: nil) { [weak self] _ in
             // Window notifications are posted on the main thread, where the windows live.

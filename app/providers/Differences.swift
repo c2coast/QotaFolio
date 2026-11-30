@@ -12,9 +12,10 @@ struct Difference: Hashable, Sendable {
 }
 
 extension SentReading {
-    /// What this reading says otherwise than the one expected of the same answer. Limits are matched
-    /// by their kind, the first of a kind with the first, and their order is held only once every limit
-    /// matched. Then the plan, the extra usage and the credits. Empty when the two are the same reading.
+    /// What this reading says otherwise than the one expected of the same answer: the account, the
+    /// moment, then the limits, matched by their kind, the first of a kind with the first. Their order is
+    /// held only when nothing before it differs. Then the plan, the extra usage and the credits. Empty
+    /// when the two are the same reading.
     func differences(from expected: SentReading) -> [Difference] {
         var found: [Difference] = []
         func differ<T: Equatable>(_ field: String, _ want: T, _ have: T, _ say: (T) -> String) {

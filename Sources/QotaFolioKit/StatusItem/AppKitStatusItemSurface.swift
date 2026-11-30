@@ -109,7 +109,7 @@ import QotaFolioCore
         guard let button = statusItem.button else { return }
 
         // Read here, at the call site, and handed to the renderer as two plain arguments —
-        // so a test, the stage and a debug launch can draw every accommodation form without
+        // so a test and a Debug launch can draw every accommodation form without
         // anybody changing a setting on the Mac they are running on.
         let accessibility = NSWorkspace.shared
         var increaseContrast = accessibility.accessibilityDisplayShouldIncreaseContrast

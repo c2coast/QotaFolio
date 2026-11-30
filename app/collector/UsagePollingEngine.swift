@@ -333,15 +333,15 @@ actor UsagePollingEngine {
     /// still the one entitled to say so.
     ///
     /// `Task.isCancelled` reads the *supervisor's* task, and dropping the acknowledgement when it
-    /// is cancelled is deliberate, not an oversight. A retired supervisor does not speak for the
-    /// cycle, because retirement does not mean the same thing every time: a supervisor retired as
-    /// `.replaced` is succeeded at once by one that inherits the same cycle and will settle it,
-    /// and a supervisor that acknowledged on its way out would end the cycle — stopping the
-    /// spinner and re-arming Refresh All — while the refresh it announced was still running.
+    /// is cancelled is deliberate. A retired supervisor does not speak for the cycle, because
+    /// retirement does not mean the same thing every time: a supervisor retired by a newer start
+    /// is succeeded at once by one that inherits the same cycle and will settle it, and a
+    /// supervisor that acknowledged on its way out would end the cycle — stopping the spinner and
+    /// re-arming Refresh All — while the refresh it announced was still running.
     ///
     /// So what a retirement means is the store's to decide, at the site that performs it, where
-    /// the reason is known. Every reason that drops a supervisor without a successor settles the
-    /// cycle there: `.removed`, `.suspended`, `.stopped`, `.lineageReset` and `.displayDark`.
+    /// the reason is known. Every other retirement settles the cycle there: a removal, a
+    /// suspension, a stop, a lineage reset, and screens going dark.
     private func acknowledgeManualIfCurrent(_ id: AccountID, cycle: UInt64?) async {
         guard !Task.isCancelled, let cycle else { return }
         await reporter?.manualParticipantSettled(id, cycle: cycle)

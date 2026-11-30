@@ -6,9 +6,10 @@ import SwiftUI
 
 /// The stage's stand-ins for the parts of the Mac the app reaches beside the network and the
 /// Keychain: the browser, the notification centre, the screen probe, the login item and the updater.
-/// Each says what it was asked, a `QF_` line on the stage's output, and touches nothing of the Mac's.
+/// None touches anything of the Mac's. The browser, the notification centre and the updater say what
+/// they were asked, a `QF_` line on the stage's output.
 
-/// The browser: a sign-in's page, said and not opened.
+/// The browser: every page the app opens, said and not opened.
 public nonisolated struct PrintingBrowser: BrowserOpening {
     private let say: @Sendable (String) -> Void
 

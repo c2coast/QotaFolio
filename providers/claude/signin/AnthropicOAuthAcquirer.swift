@@ -189,7 +189,7 @@ public nonisolated struct AnthropicOAuthAcquirer: OAuthTokenAcquirer {
           do {
             _ = try await group.next()
           } catch {
-            // The losing child is cancelled and drained. Its error is not the transaction result.
+            // The losing child is cancelled and drained. Its error is not the race's result.
           }
         }
         try Task.checkCancellation()

@@ -13,7 +13,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     case unknown
 }
 
-/// The door to the system's notifications, narrow enough for a fixture to stand in for it.
+/// The door to the system's notifications, narrow enough for the stage's stand-in to take its place.
 @MainActor public protocol AlertCenter: AnyObject {
     func authorization() async -> AlertAuthorization
     /// Puts the system's question to the person. The dialog is the system's; the answer is

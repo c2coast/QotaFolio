@@ -52,7 +52,8 @@ struct LabelledLimitTests {
     }
 
     /// A, Tue 18 Nov 23:45: the poll of 23:42 reads the week at 15 and Fable at 12, both resetting
-    /// Wed 19 Nov 21:00 (`AccountNowTests`). The labelled rows follow them, in the reading's order, though the reading sends them first.
+    /// Wed 19 Nov 21:00 (`AccountNowTests`). The labelled rows follow them in the reading's order,
+    /// though the reading sends them first.
     @Test("At a moment, the week picture, its sentences and the menu bar are the same, and each label has its row")
     func theAccountNow() throws {
         let words = TimeWords(timeZone: Record.zone, twelveHour: false, now: AccountNowTests.at("after-banked-reset"))

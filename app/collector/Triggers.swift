@@ -118,8 +118,8 @@ import QotaFolioCore
     ///
     /// Two callers, one meaning: every supervisor carrying this cycle has been dropped and none
     /// of them will be replaced, so nothing is left that could ever settle it. `beginStop()` is
-    /// one — the run is over. `setDisplayVisibility` is the other: retiring the supervisors as
-    /// `.displayDark` starts no successors, and `startSupervisors` refuses to start any while the
+    /// one — the run is over. `setDisplayVisibility` is the other: retiring the supervisors when
+    /// the screens go dark starts no successors, and `startSupervisors` refuses to start any while the
     /// screens are dark, so without this call `manualPending` keeps the accounts, `manualRefresh`
     /// stays `.inProgress`, `requestRefreshAll()` returns at its first guard, and the spinner
     /// turns for as long as the screens sleep.

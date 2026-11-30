@@ -36,7 +36,7 @@ const text = (file, field, value) => {
   return value;
 };
 
-// "POST https://platform.claude.com/v1/oauth/token": the method and the whole address, which the endpoint guard
+// "POST https://auth.example.com/oauth/token": the method and the whole address, which the endpoint guard
 // matches exactly, so it has no port, query, fragment or user.
 function address(file, name, value) {
   const at = `addresses.${name}`;

@@ -100,12 +100,11 @@ nonisolated final class ChunkedResponseRouter: NSObject, URLSessionDataDelegate,
 /// URLSession keeps its HTTP connection pool and its TLS session-ticket cache per session, so a
 /// session that lives for one request can reuse nothing and every poll pays a cold handshake. This
 /// session is built once and lives as long as the transport, which is the whole process in the
-/// shipping app. That also removes the per-request invalidation obligation entirely: no request
-/// creates a session, so no request has to tear one down.
+/// shipping app. No request creates a session, so no request has to tear one down.
 ///
 /// `URLSessionConfiguration.default` rather than `.ephemeral` is what keeps the ticket cache warm.
-/// The explicit cache, cookie and credential settings below give the same privacy posture that
-/// `.ephemeral` provided.
+/// The explicit cache, cookie and credential settings below keep what `.ephemeral` keeps: no cache,
+/// no cookies and no stored credentials.
 public nonisolated final class CancellableURLSessionTransport: CancellableHTTPTransport, Sendable {
   private let session: URLSession
   private let router: ChunkedResponseRouter

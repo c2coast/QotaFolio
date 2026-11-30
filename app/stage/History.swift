@@ -9,7 +9,7 @@ nonisolated extension RecordingForm {
     nonisolated struct History: Decodable {
         let every: Int
         let plan: String?
-        /// Each limit by its name: `week`, `session`, or a model's, `Fable week`.
+        /// Each limit by its name: `week`, `session`, or a model's, such as `Fable week`.
         let limits: [String: Limit]
 
         struct Limit: Decodable {

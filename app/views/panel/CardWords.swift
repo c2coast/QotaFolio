@@ -16,8 +16,8 @@ public nonisolated struct CardWords: Equatable, Sendable {
     /// The one thing a resting card's header says of its state: a spent account's return, "Back at
     /// Thu 14:52", or the time its last-known numbers were read, "As of Thu 13:13". None otherwise.
     public let note: String?
-    /// "Personal, Anthropic": the account's name, or the provider's while names are hidden, then the
-    /// provider.
+    /// "Personal, Anthropic": the account's name, or `hiddenAccountName` while names are hidden, then
+    /// the provider's name.
     public let label: String
     /// The plan, then each limit's row as Kit says it, then why the newest asking brought no reading
     /// and how old the numbers are: "Max 20x. Weekly, 47% used, resets Fri 13:00, lasts with about

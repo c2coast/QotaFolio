@@ -71,9 +71,6 @@ nonisolated enum AddFlowSurface: Equatable, Sendable {
 
 /// The rule `panelPresentsAddFlow` and `settingsPresentsAddFlow` each state from one side, said
 /// once with all three of its answers.
-///
-/// `PanelSurfaceTests` pins `.thisPanel` against `panelPresentsAddFlow` over every phase and both
-/// readings of the Settings window, so the two cannot drift apart.
 nonisolated func surfaceHoldingAddFlow(
     _ flow: AccountFlowPhase?,
     settingsIsPresentingAddFlow: Bool
@@ -270,9 +267,9 @@ nonisolated func surfaceHoldingAddFlow(
 
         if panel.contentViewController == nil {
             // Nothing here masks the content. A mask on this layer changes no pixel of the
-            // glass's own shadow — measured, on the same desktop, masked against unmasked —
-            // and it costs the material the bleed its own edge needs. The cut of the panel's
-            // contents to the slab's outline is done in `PanelRoot`, where the outline is.
+            // glass's own shadow, and it costs the material the bleed its own edge needs. The cut
+            // of the panel's contents to the slab's outline is done in `PanelRoot`, where the
+            // outline is.
             panel.contentViewController = makeHostingController()
         }
 
@@ -532,9 +529,10 @@ nonisolated func surfaceHoldingAddFlow(
         anchorButton = nil
     }
 
-    /// The content's height as laid out, recorded so the photographer can frame the glass rather than the
-    /// room around it. The window does not follow it — see `layoutPanel` — and neither does the
-    /// shadow, which is the material's own and travels with the glass. Nothing has to be told.
+    /// The content's height as laid out, recorded so the photographer can frame the glass rather
+    /// than the room around it. The window does not follow it — see `layoutPanel` — and neither
+    /// does the shadow, which is the material's own and travels with the glass. Nothing has to be
+    /// told.
     public func contentTargetHeightDidChange(_ height: CGFloat) {
         guard height.isFinite, height > 0, height != targetContentHeight else { return }
         targetContentHeight = height
@@ -567,8 +565,8 @@ nonisolated func surfaceHoldingAddFlow(
 
     /// The content saying it has changed height. Nothing follows it: the window is the room the
     /// panel was given and stands still, and the shadow is the material's own and travels with
-    /// the glass. The seam stays because it is the path a card's growth takes, and the
-    /// guarantee worth pinning is that the window ignores it.
+    /// the glass. The seam is the path a card's growth takes, and what it holds is that the
+    /// window ignores it.
     public func requestContentResize() {
         guard !resizeQueued else { return }
         resizeQueued = true
@@ -585,9 +583,9 @@ nonisolated func surfaceHoldingAddFlow(
     /// can see; what a person sees is the glass, top-pinned inside it, and the glass is SwiftUI's
     /// to move. Sizing the window to the content instead — following it up and down as cards open
     /// and close — puts a second clock on the same motion: `setFrame` re-lays out the hosting view
-    /// there and then, outside the animation, and the measured result was an opening panel that
-    /// jumped a quarter of its travel in one frame and then glided the rest, while a closing one
-    /// glided the whole way. Same curve, two different motions. So the window is set once, when
+    /// there and then, outside the animation, so an opening panel jumps a quarter of its travel in
+    /// one frame and glides the rest, while a closing one glides the whole way. Same curve, two
+    /// different motions. So the window is set once, when
     /// the panel is shown, and stands still while the glass does the moving.
     private func layoutPanel(relativeTo button: NSStatusBarButton?) {
         let screen = button?.window?.screen ?? NSScreen.main ?? NSScreen.screens[0]

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Writes a new thing's folder with its fixed names, for an agent to fill in. Today it makes one kind:
+# Writes a new thing's folder with its fixed names, for an agent to fill in. It makes one kind:
 #
 #   tools/new provider <name> --like <provider>
 #

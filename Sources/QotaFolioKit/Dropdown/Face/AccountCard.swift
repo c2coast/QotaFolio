@@ -10,8 +10,8 @@ import SwiftUI
 /// and spend, with its chrome pinned.
 ///
 /// The card speaks to VoiceOver as one informational sentence (`CardWords`, in
-/// `app/views/panel/`) and keeps its controls — the actions menu and the state's own affordance — as their own
-/// elements beside it.
+/// `app/views/panel/`) and keeps its controls — the actions menu and the state's own
+/// affordance — as their own elements beside it.
 struct AccountCard: View {
     let account: AccountConfig
     let face: AccountFace
@@ -127,8 +127,7 @@ struct AccountCard: View {
     /// its state: a spent account's return time, or the instant its last-known numbers were
     /// true at. Room is left for the `…` that floats beside it.
     ///
-    /// Room is left for the `…` that floats beside it; the header is part of the face the card
-    /// is carried by (`summary`).
+    /// The header is part of the face the card is carried by (`summary`).
     private func header(note: String?) -> some View {
         HStack(alignment: .center, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {

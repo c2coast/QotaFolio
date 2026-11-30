@@ -24,8 +24,8 @@ import QotaFolioCore
 ///     cancellation.
 ///
 /// The private queue does not make a Keychain call interruptible — nothing can. It confines the
-/// blocking to one dedicated thread that exists for exactly this purpose, which is the property
-/// the other two I/O actors already have.
+/// blocking to one dedicated thread that exists for exactly this purpose, as the store's writes are
+/// confined to its own queue.
 ///
 /// Serial does not mean the vault decides the order of its callers: Swift makes no promise about
 /// the order in which concurrent calls to an actor are serviced, whatever executor it runs on.

@@ -156,9 +156,9 @@ nonisolated struct AnthropicAuthCodeExchange {
   }
 }
 
-// This struct holds a COMPLETE Anthropic grant — the authorization
-// code, the CSRF state and the PKCE verifier together. PKCE protects nothing once code and verifier travel in one
-// value. All three are the carrier type; synthesised Encodable writes the same three JSON strings.
+/// A whole Anthropic grant: the authorization code, the CSRF state and the PKCE verifier together. PKCE
+/// protects nothing once code and verifier travel in one value, so all three are `SecretString`, which never
+/// prints and encodes as the bare JSON string it wraps.
 nonisolated struct TokenExchangePayload: Encodable, Sendable {
   let grantType: String
   let code: SecretString

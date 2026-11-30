@@ -4,8 +4,8 @@ import QotaFolioCore
 import Testing
 
 /// The endpoint guard admits each provider's usage request and each address its `provider.json` names, and
-/// nothing else. For Claude and ChatGPT that is exactly what 1.4.0 admitted: the eight cases of its
-/// `ProviderTransportEndpoint`, at `b55a8a2`, each written here by hand with the method, host and path it held.
+/// nothing else. For Claude and ChatGPT that is exactly the eight endpoints version 1.4.0 admitted, each
+/// written here by hand with its method, host and path.
 @Suite("The endpoint guard's roster")
 struct EndpointTests {
     static let held: Set<String> = [

@@ -69,7 +69,7 @@ public struct AccountListView: View {
         self.addFlow = addFlow
         self.visibility = visibility
         #if DEBUG
-        // The photographer's way of opening or hovering a card without a pointer.
+        // A Debug launch's way of opening or hovering a card without a pointer, for a photograph.
         let environment = ProcessInfo.processInfo.environment
         if let name = environment["QOTAFOLIO_UI_EXPANDED"],
            let account = catalog.accounts.first(where: { $0.name == name }) {
@@ -242,9 +242,9 @@ public struct AccountListView: View {
     /// surface, and two open instruments would push the fleet off the bottom of it.
     ///
     /// The motion is asked for here, at the change, and not by an `.animation` around the cards.
-    /// An animation scoped to the card list animates only what the list itself draws: measured on
-    /// this Mac, the instrument crossfaded over the whole curve while the glass slab jumped to its
-    /// new height in a single frame, because the views that size the slab — the scroll view, the
+    /// An animation scoped to the card list animates only what the list itself draws: the
+    /// instrument crossfades over the whole curve while the glass slab jumps to its new height in
+    /// a single frame, because the views that size the slab — the scroll view, the
     /// panel's content, the fixed-size frame the glass is shaped to — are all above that scope.
     /// A transaction reaches them, so the slab travels with the cards and the panel opens and
     /// closes as one motion. Under Reduce Motion the transaction carries no animation, and the

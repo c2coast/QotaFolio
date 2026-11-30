@@ -48,7 +48,7 @@ public nonisolated struct OpenAIOAuthAcquirer: OAuthTokenAcquirer {
         let receivedAt = now()
         // The server states its own expiry, so the client honours it instead of running a
         // second, private fifteen-minute timer beside it. Two clocks for one deadline agree
-        // only by luck. `OpenAIWire.deviceDeadline` is the bound when the server said nothing.
+        // only by luck. `OpenAIWire.deviceDeadline` is the bound when the server said no time to come.
         let remaining = start.expiresAt.map { $0.timeIntervalSince(receivedAt) }
         let lifetime: Duration = if let remaining, remaining.isFinite, remaining > 0 {
             .seconds(remaining)

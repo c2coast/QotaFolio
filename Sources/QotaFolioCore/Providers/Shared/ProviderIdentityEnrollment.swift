@@ -3,7 +3,7 @@ import Foundation
 /// Answers the one question the add flow has to ask before it commits a grant: **is this
 /// provider account already in the app?**
 ///
-/// Called by the account lifecycle after a grant is minted and its profile fetched, and
+/// Called by the account lifecycle after a grant is minted and the provider asked whose it is, and
 /// before the row is written. A match is not an error the app recovers from — it is the
 /// user having granted the same account twice, which the browser will do silently every
 /// time it is already signed in.
@@ -13,7 +13,7 @@ public nonisolated enum ProviderIdentityEnrollment {
   /// - Parameters:
   ///   - identity: the identity the provider reported for the grant just made.
   ///   - provider: which provider it came from. Identifiers are only unique within one
-  ///     provider, so a match is never claimed across the two.
+  ///     provider, so a match is never claimed across providers.
   ///   - accounts: the rows the app already holds.
   ///   - excluding: an account that may not collide with itself — the row being
   ///     reconnected, in the flow that mints a fresh grant for an account already present.
@@ -36,8 +36,8 @@ public nonisolated enum ProviderIdentityEnrollment {
 
   /// The accounts whose provider identity is still unknown or in doubt, in display order.
   ///
-  /// Every row written before the app learned to ask starts here. They work normally; they
-  /// simply cannot take part in the check above until someone fetches their profile. A row
+  /// A row whose provider was never asked starts here. It works normally; it simply cannot
+  /// take part in the check above until the provider says whose account it is. A row
   /// whose sign-in changed while the provider could not say whose it is waits here too, so
   /// the answer can settle its history. This is the list the identity backfill walks.
   public static func awaitingIdentity(in accounts: [AccountConfig]) -> [AccountConfig] {

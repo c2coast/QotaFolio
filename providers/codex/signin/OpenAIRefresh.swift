@@ -59,7 +59,8 @@ nonisolated struct OpenAIRefresh: GrantRefreshing {
   }
 
   /// The refresh body's form encoding: letters, digits and `-._~` as they are, a space as `+`, and every other byte
-  /// as `%` and two capital hex digits. It is what 1.4.0 sent, which escapes `*` where the device requests do not.
+  /// as `%` and two capital hex digits. It escapes `*` and keeps `~`, where the device requests keep `*` and escape
+  /// `~`.
   private static func formEncode(_ value: String) -> String {
     let hexadecimal = Array("0123456789ABCDEF".utf8)
     var output = [UInt8]()

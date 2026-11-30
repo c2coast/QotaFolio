@@ -84,9 +84,9 @@ nonisolated struct DisplayVisibility: Equatable, Sendable {
             pendingWake = nil
             retireAllSupervisors()
             // The one retirement that starts no successor, so the one that has to end the manual
-            // cycle itself. Every other reason is settled by whatever follows it: `.replaced` by
-            // the successor, `.removed` and `.suspended` by the pump and the report, `.stopped` by
-            // `beginStop`, `.lineageReset` by the restart. Dark screens are followed by nothing
+            // cycle itself. Every other retirement is settled by whatever follows it: a newer start
+            // by its successor, a removal and a suspension by the pump and the report, a stop by
+            // `beginStop`, a lineage reset by the restart. Dark screens are followed by nothing
             // until they wake.
             abandonManualCycle()
             return

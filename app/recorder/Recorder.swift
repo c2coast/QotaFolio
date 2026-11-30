@@ -28,8 +28,8 @@ public nonisolated final class Recorder: Sendable {
     }
 
     /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.
-    /// It never creates a file and never changes one. A table a later migration adds is empty in an
-    /// earlier version's store, so `qota` and the tools read the installed app's store before that app
+    /// It never creates a file and never changes one. A table a later migration adds reads as empty in
+    /// an earlier version's store, so `qota` and the tools read the installed app's store before that app
     /// has opened it once in this version.
     public init(readingOnly file: URL) throws {
         var configuration = Configuration()
@@ -256,8 +256,8 @@ public nonisolated final class Recorder: Sendable {
         // A limit of a kind the app does not know has a table of its own, not a column of
         // `readingLimit`. Version 1.4.0 opens a store with this migration, because GRDB's migrator
         // passes over one it does not know, and it reads every limit of `readingLimit` as a known
-        // kind: a labelled weekly limit there would be its week. Here 1.4.0 never sees one, as its
-        // parser never kept one.
+        // kind: a labelled weekly limit there would be its week. In a table of its own, a labelled
+        // limit is one 1.4.0 never reads, as its own parser never made one.
         migrator.registerMigration("2") { db in
             try db.execute(sql: """
                 CREATE TABLE labelledLimit (

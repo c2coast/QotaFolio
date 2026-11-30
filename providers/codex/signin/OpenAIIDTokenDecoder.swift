@@ -41,7 +41,7 @@ private nonisolated struct OpenAIAccessTokenClaimsDTO: Decodable, Sendable {
 }
 
 nonisolated enum OpenAIIDTokenDecoder {
-    // These take the credential itself, so they take the carrier. The raw JWT exists only inside
+    // These take the credential itself, so they take a `SecretString`. The raw JWT exists only inside
     // `payloadData`'s unwrap, never in a caller's local — which is where an interpolation would find it.
     static func accountID(_ jwt: SecretString) -> SecretString? {
         guard let payload = payloadData(jwt) else { return nil }

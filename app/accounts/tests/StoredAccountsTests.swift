@@ -78,9 +78,10 @@ struct StoredAccountsTests {
         #expect(await Self.loaded(recorder) == (.unreadable, []))
     }
 
-    /// What a later build's store holds after the person goes back to this one: an account of a provider whose
-    /// folder this build does not have. A provider's id has no hyphen, so no folder of any build names this one. Leaving that account out would leave its sign-in named by no account,
-    /// and the sweep would delete it; so the list is unreadable and the sweep only counts.
+    /// What a later build's store holds after the person goes back to this one: an account of a provider
+    /// whose folder this build does not have. A provider's id has no hyphen, so no folder of any build
+    /// names this one. Leaving that account out would leave its sign-in named by no account, and the
+    /// sweep would delete it; so the list is unreadable and the sweep only counts.
     @Test("A store that holds an account of a provider no folder names is unreadable, never loaded without it")
     func aProviderThisBuildDoesNotKnow() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)

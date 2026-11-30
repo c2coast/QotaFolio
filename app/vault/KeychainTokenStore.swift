@@ -81,8 +81,8 @@ public nonisolated struct KeychainTokenStore: CredentialItemStore {
     /// **`kSecMatchLimitAll` is load-bearing and must not be removed.** The common advice is
     /// that `SecItemDelete` takes no match limit and removes everything matching its query.
     /// That is true of the data-protection keychain. This app uses the macOS file-based
-    /// keychain — it never sets `kSecUseDataProtectionKeychain`, because doing so is what
-    /// produced -34018 — and there the default limit is ONE. Without this line the call
+    /// keychain — it never sets `kSecUseDataProtectionKeychain`, because that keychain answers
+    /// this app -34018, `errSecMissingEntitlement` — and there the default limit is ONE. Without this line the call
     /// returns `errSecSuccess` having deleted a single item, and a user with two accounts who
     /// pressed "Remove My Data" would be left with one credential still in their Keychain and
     /// an app telling them everything was gone.

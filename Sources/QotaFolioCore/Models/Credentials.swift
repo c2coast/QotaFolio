@@ -23,7 +23,6 @@ public nonisolated struct SecretString: Sendable, Codable, Equatable, CustomStri
   public var isEmpty: Bool { rawValue.isEmpty }   // the one derived fact call sites need (every DTO validates non-emptiness); reveals nothing about the value
 
   // Wire transparency. A SecretString encodes and decodes exactly as the String it wraps: no wrapper key, no nesting.
-  // Stored envelopes written before this type existed still decode.
   public init(from decoder: any Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
   public func encode(to encoder: any Encoder) throws { var container = encoder.singleValueContainer(); try container.encode(rawValue) }
 

@@ -58,7 +58,7 @@ extension QotaFolioTokenVault {
     /// settings page the user can clear themselves.
     ///
     /// The app revokes only a grant it minted. Every credential here came from QotaFolio's own
-    /// PKCE flow and lives in QotaFolio's own Keychain item, and the app reads no other
+    /// sign-in flow and lives in QotaFolio's own Keychain item, and the app reads no other
     /// application's credential store.
     ///
     /// `endEveryGrant()` is this for the whole app, and the two must never disagree about what
@@ -119,7 +119,7 @@ extension QotaFolioTokenVault {
     /// cannot read is still deleted. It simply cannot be revoked, and that is the honest trade:
     /// nothing this app can only half-understand becomes a reason to leave it on the user's Mac.
     ///
-    /// **Only grants this app minted.** Every credential here came from QotaFolio's own PKCE
+    /// **Only grants this app minted.** Every credential here came from QotaFolio's own sign-in
     /// flow and lives in QotaFolio's own Keychain service, derived from this bundle's own
     /// identifier — so a Debug build cannot reach the installed app's items, and neither build
     /// can reach another application's. The app reads no other credential store, so there is

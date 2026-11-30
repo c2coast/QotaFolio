@@ -76,10 +76,10 @@ public struct AuthFailureStep: View {
     /// tick from the provider's absolute deadline and the clock.
     ///
     /// Two entries past the last changing number, not one. `ExplicitTimelineSchedule` does not
-    /// render its LAST entry — it uses it as the end of the one before, which was measured
-    /// rather than assumed — so one of the two is the render that re-enables Try again
-    /// and the other is the terminator that lets it happen. A schedule that stopped at zero would
-    /// leave the button dead with the gate open, which is the stuck-countdown defect again.
+    /// render its LAST entry — it uses it as the end of the one before — so one of the two is
+    /// the render that re-enables Try again and the other is the terminator that lets it happen.
+    /// A schedule that stopped at zero would leave the button dead with the gate open: a stuck
+    /// countdown.
     private func ticks(_ remainingSeconds: Int64) -> UnfoldFirstSequence<Date> {
         var remaining = remainingSeconds + 1
         return sequence(first: Date.now) { previous in

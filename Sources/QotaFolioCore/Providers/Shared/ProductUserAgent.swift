@@ -10,7 +10,7 @@ public nonisolated enum ProductUserAgent {
     return "QotaFolio/\(appVersion)"
   }
 
-  /// The User-Agent of the profile GET: the product token, on macOS.
+  /// A `User-Agent` header's value: the product token, on macOS.
   public static func value(appVersion: String) -> String? {
     product(appVersion: appVersion).map { "\($0) (macOS)" }
   }

@@ -17,8 +17,8 @@ public nonisolated struct AnthropicListenerReady: Sendable {
   }
 }
 
-// This is `public`, so its shape is exported to every consumer of
-// QotaFolioKit, and it carries a LIVE authorization code. The payload is the carrier type.
+/// What the loopback listener heard. It is public, so every importer of QotaFolioKit sees its shape, and
+/// it carries a live authorization code: the code is a `SecretString`, which never prints.
 public nonisolated enum AnthropicCallbackOutcome: Sendable {
   case authorized(code: SecretString)
   case denied

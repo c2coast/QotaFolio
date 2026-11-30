@@ -146,8 +146,8 @@ public nonisolated enum AdaptiveCadence {
             return input.provider.pace.openedThisQuarterHour
         case .some(let elapsed) where elapsed <= .seconds(3_600):
             return input.provider.pace.openedThisHour
-        // The product table assigns hidden idle time of >=4 h to the 30-minute tier.
-        // Equality therefore belongs to the default arm; only values below 4 h stay at 15 minutes.
+        // Four hours or more since the panel opened is the 30-minute tier, so four hours exactly
+        // belongs to the default arm; only less than four hours stays at 15 minutes.
         case .some(let elapsed) where elapsed < .seconds(14_400):
             return .seconds(900)
         default:

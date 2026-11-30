@@ -25,18 +25,18 @@ public nonisolated struct CredentialReference: RawRepresentable, Codable, Hashab
 /// show identical bars under two names and the app would never say a word. This is what the
 /// app asks the provider so it can say so.
 ///
-/// **An account may not have one.** A row written before this existed carries no identity,
-/// and neither does a row whose first profile fetch has not happened yet. That is a normal
+/// **An account may not have one.** A row whose provider has not been asked carries no
+/// identity, and neither does one whose provider could not answer. That is a normal
 /// state: the account polls, shows its numbers and behaves in every way like any other. It
 /// simply cannot take part in duplicate detection until the provider has been asked.
 public nonisolated struct ProviderAccountIdentity: Codable, Equatable, Hashable, Sendable {
-  /// The provider's own identifier for the account. Anthropic sends `account.uuid`;
-  /// ChatGPT's is the `chatgpt_account_id` claim in the ID token.
+  /// The provider's own identifier for the account, as its sign-in reads it from the provider's
+  /// answer or from the grant itself.
   public let accountKey: String
 
-  /// The organization the grant acts within, when the provider names one. Anthropic sends
-  /// `organization.uuid`. One account can hold several organizations with separate quotas,
-  /// so this is part of the identity and not decoration.
+  /// The organization the grant acts within, when the provider names one. One account can hold
+  /// several organizations with separate quotas, so this is part of the identity and not
+  /// decoration.
   public let organizationKey: String?
 
   /// The address the provider prints for the account. Shown to the user when a second grant
@@ -64,7 +64,7 @@ public nonisolated enum AccountAuthorizationState: Codable, Equatable, Sendable 
 public nonisolated struct AccountConfig: Codable, Equatable, Sendable, Identifiable {
   public let id: AccountID; public var name: String; public let provider: AccountProvider; public let credentialReference: CredentialReference; public var displayOrder: Int; public var authorizationState: AccountAuthorizationState
   /// Which provider account this grant belongs to, once the provider has been asked. `nil`
-  /// until then, and on every row written before the app knew how to ask.
+  /// until then.
   public var providerIdentity: ProviderAccountIdentity?
   /// True when the sign-in changed and the provider could not say whose it is: `providerIdentity` is
   /// the earlier sign-in's, the history stays, and the provider is asked again. `Reconnect` sets it and

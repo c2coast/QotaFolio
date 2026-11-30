@@ -87,25 +87,23 @@ public nonisolated enum ProviderEndpointPolicy {
 ///
 /// `URLRequest.allowsConstrainedNetworkAccess` and `.allowsExpensiveNetworkAccess` both default
 /// to `true`, which means a MacBook tethered to a phone, or one whose Wi-Fi is in Low Data
-/// Mode, polls both providers at the ordinary cadence over the path the user asked the system
-/// to spare. This is the one finding in the energy audit a user could feel, and it is the one
-/// place in the app where the user has already stated a preference to the operating system and
-/// the app was not asking.
+/// Mode, would poll every account at the ordinary cadence over the path the user asked the
+/// system to spare. Here the user has stated a preference to the operating system, and a
+/// request that does not ask would ignore it.
 ///
-/// The line is the line `PollingPolicy.isAttention(_:)` already draws, because it is the same
+/// The line is the line `PollingPolicy.isAttention(_:)` draws, because it is the same
 /// question: is somebody waiting for this number? A poll the user asked for — the panel opened,
 /// Refresh pressed, an account added, a wake, a network coming back — goes out whatever the
 /// path costs, because refusing it would answer a person with a blank. A `.scheduled` or
 /// `.contextChanged` poll of a menu bar nobody is looking at does not, and the refusal arrives
-/// as `URLError.networkUnavailableReason`, which the existing failure backoff already treats as
-/// transient. The next attention trigger — including the `.networkRestored` one `NWPathMonitor`
+/// as `URLError.networkUnavailableReason`, which the failure backoff treats as transient. The next attention trigger — including the `.networkRestored` one `NWPathMonitor`
 /// delivers — refills the panel.
 ///
 /// **Set per request, not on the session.** A session-wide setting would refuse the poll the
 /// user is watching for as readily as the one nobody asked for, and those are exactly the two
 /// cases that must differ.
 ///
-/// **Only the usage GET carries this.** Token refresh, revoke, and both halves of the device
+/// **Only the usage GET carries this.** Token refresh, revoke, and every request of a sign-in
 /// flow are user-initiated by construction or ride inside a poll that has already been
 /// admitted; none of them recurs on a cadence, so constraining them would risk a sign-in on a
 /// tethered laptop to save roughly one POST an hour.

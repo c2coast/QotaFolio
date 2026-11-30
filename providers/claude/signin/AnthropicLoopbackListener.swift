@@ -12,7 +12,7 @@ actor AnthropicLoopbackListener {
 
   private var listener: NWListener?
   private var readyValue: AnthropicListenerReady?
-  private var expectedState: SecretString?   // the live CSRF state of an in-flight transaction; the exact-callback validation below depends on its secrecy
+  private var expectedState: SecretString?   // the live CSRF state of the sign-in in flight; only a callback that carries exactly this value is admitted
   private var claimedOutcome: AnthropicCallbackOutcome?
   private var terminalState: TerminalState?
   private var startContinuation: CheckedContinuation<AnthropicListenerReady, any Error>?

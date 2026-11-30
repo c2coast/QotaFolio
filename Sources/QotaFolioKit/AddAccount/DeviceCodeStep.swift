@@ -55,10 +55,10 @@ public struct DeviceCodeStep: View {
     /// converted, so the schedule is as absolute as the deadline it counts to.
     ///
     /// It runs one entry past expiry on purpose. `ExplicitTimelineSchedule` does not render its
-    /// LAST entry — it uses it as the end of the one before, which was measured rather than
-    /// assumed — so a sequence that stopped at expiry would never draw the
-    /// expired state, and a user would read "Code expires in 0m 0s" until they gave up. The
-    /// trailing entry is that terminator, and an already-expired code still gets its one render.
+    /// LAST entry — it uses it as the end of the one before — so a sequence that stopped at
+    /// expiry would never draw the expired state, and a user would read "Code expires in 0m 0s"
+    /// until they gave up. The trailing entry is that terminator, and an already-expired code
+    /// still gets its one render.
     private var secondsUntilExpiry: UnfoldFirstSequence<Date> {
         let expiresAt = clock.macTime(of: expiresAt)
         var drewExpiredState = false

@@ -66,8 +66,8 @@ enum Bench {
 /// A sign-in's item as version 1.4.0 writes it, written by hand from the format. The item is a binary
 /// property list of one dictionary: `schemaVersion` is 1, `revision` is a dictionary whose `rawValue`
 /// is the revision's UUID in capitals, `receivedAt` and each expiry are property-list dates,
-/// `provider` and `payloadType` are both the provider's name, and each token is a string under a
-/// key of its own. An OpenAI sign-in leaves `accessExpiresAt` out when it has none.
+/// `provider` and `payloadType` are both the provider's id, and each token is a string under a
+/// key of its own. An `openai` sign-in leaves `accessExpiresAt` out when it has none.
 enum Envelopes {
     static func anthropic(
         revision: CredentialRevision, receivedAt: Date, access: String, refresh: String, expiresAt: Date

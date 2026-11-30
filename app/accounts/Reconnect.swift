@@ -14,7 +14,7 @@ import QotaFolioCore
 /// with none, and at the identity backfill, which asks again. It ends in the same place however often it
 /// runs: once the row carries the sign-in's identity, the same answer again keeps everything.
 public nonisolated enum Reconnect: Equatable, Sendable {
-    /// The history stays, and the row carries the sign-in's identity, no longer in doubt.
+    /// The history stays, and the row carries the sign-in's identity, not in doubt.
     case keep
     /// The history is another account's. It is forgotten, and the row carries the sign-in's identity.
     case forget

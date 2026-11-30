@@ -15,7 +15,7 @@ public extension Notification.Name {
     /// The wiring goes both ways on this one assignment. Settings uses the panel to get it off
     /// screen; the panel uses Settings to answer whether the add-account flow is somewhere else.
     /// Installing the back-reference here means the composition root states the relationship
-    /// once, in the line it already had.
+    /// once, in this one assignment.
     @ObservationIgnored public weak var panel: (any PanelToggling)? {
         didSet { panel?.settingsAddFlowSurface = self }
     }
@@ -45,11 +45,6 @@ public extension Notification.Name {
     public private(set) var windowIsOnScreen = false
 
     /// The Settings window this presenter owns.
-    ///
-    /// Not private, for the reason `MenuBarPanelController.panelWindow` is not: a suite that
-    /// drives both surfaces has to act on the window this presenter built and on no other. A
-    /// window found by title is whichever one AppKit lists first, and `isReleasedWhenClosed` is
-    /// false here, so closed windows stay listed.
     var presentedWindow: NSWindow? { controller?.window }
 
     public init(

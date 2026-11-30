@@ -1,12 +1,13 @@
 #!/bin/bash
 # Refuses a build of QotaFolio that carries the stage, the player or the photographer, which are a Debug
 # build's alone. Each leaves its names in a binary that holds it: a type's name in its metadata, a word in
-# a string. Every knob a Debug build reads starts QOTAFOLIO_UI_, so one prefix finds them all.
+# a string. Every knob of the Debug build's views starts QOTAFOLIO_UI_, so one prefix finds them all; the
+# recording's knob and the stage's printed lines are named one by one.
 #
 #   tools/release/no-stage.sh <QotaFolio.app>
 #
-# ship.sh's verify runs it on every export. On the unsigned release archive it is the proof that a
-# release holds no stage.
+# ship.sh's verify runs it on every export. It reads any built app, so it proves the same of an unsigned
+# Release archive.
 set -euo pipefail
 app="${1:?usage: no-stage.sh <QotaFolio.app>}"
 for binary in "$app/Contents/MacOS/QotaFolio" "$app/Contents/MacOS/qota" \

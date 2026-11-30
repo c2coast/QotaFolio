@@ -210,7 +210,7 @@ notarize() {
 # A disk image would be prettier, and it cannot be honest here: a cloud-managed team holds
 # no local Developer ID key, `codesign` has no cloud path, and an unsigned
 # image is refused by Gatekeeper on download — measured, not assumed. The app inside carries
-# its own stapled ticket, so a zip needs no signature of its own and never did.
+# its own stapled ticket, so a zip needs no signature of its own.
 package() {
     say "packaging the stapled app"
     rm -f "$ZIP"
@@ -308,7 +308,7 @@ notes() {
 # --- draft: writes the go-day commands and stops, because the word is the owner's.
 #
 # The push runs from the primary checkout, whose branch is `main` — a public repository
-# should lead with main, not with the branch a stage happened to be built on. The main
+# should lead with main, not with the branch a release happened to be built on. The main
 # working tree is asked for rather than named, so the file is right on any machine.
 #
 # Everything go-day needs is written here rather than added to the file afterwards. A

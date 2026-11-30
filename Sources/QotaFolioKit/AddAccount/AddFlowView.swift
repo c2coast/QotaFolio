@@ -9,11 +9,10 @@ public struct AddFlowView: View {
     @State private var selectedProvider: AccountProvider = AccountProvider.allCases[0]
     /// The sentence this view has already spoken about the flow that is running.
     ///
-    /// The SENTENCE, not the phase, and that distinction was measured rather than guessed. The
-    /// accessibility probe reported one device code twice, with the
-    /// same code and a deadline a few seconds further out. Two phases, not equal, and the user's
-    /// code had not changed — so a phase-keyed record spelled the same nine characters at them a
-    /// second time. What must not repeat is what they hear, so that is what is recorded. A phase
+    /// The SENTENCE, not the phase. One device code can arrive twice, with the same code and a
+    /// deadline a few seconds further out: two phases, not equal, while the user's code has not
+    /// changed — so a phase-keyed record would spell the same nine characters at them a second
+    /// time. What must not repeat is what they hear, so that is what is recorded. A phase
     /// that changes without changing what there is to say is not an arrival.
     ///
     /// The two triggers below can both fire for one arrival; this is what makes them produce one
