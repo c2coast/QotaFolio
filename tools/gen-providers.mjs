@@ -16,7 +16,7 @@ const FIELDS = ["id", "name", "product", "mark", "pace", "addresses"];
 const PACE = ["fresh", "openedThisQuarterHour", "openedThisHour"];
 
 function fail(file, message) {
-  throw new Error(`${file}: ${message}`);
+  throw new Error(`${file}:1 ${message}`);
 }
 
 const text = (file, field, value) => {

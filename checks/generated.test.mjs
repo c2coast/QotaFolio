@@ -7,10 +7,13 @@ import { report } from "./tree.mjs";
 
 const root = new URL("../", import.meta.url);
 
+// Several files are made of one source, so one mistake in it is said once.
+const once = (breaches) => [...new Set(breaches)];
+
 report(
   "the generated files",
   generated.length,
-  generated.flatMap(({ path, source, make }) => {
+  once(generated.flatMap(({ path, source, make }) => {
     let text;
     try {
       text = make();
@@ -24,5 +27,5 @@ report(
     if (line < 0 && held.length === wanted.length) return [];
     const at = (line < 0 ? Math.min(held.length, wanted.length) : line) + 1;
     return [`${path}:${at} differs from what tools/gen makes of ${source}. Change ${source}, never the generated file, then run tools/gen.`];
-  }),
+  })),
 );
