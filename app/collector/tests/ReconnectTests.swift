@@ -32,12 +32,13 @@ struct ReconnectTests {
     @MainActor
     final class Bench {
         let folder: URL
+        let signIn: CredentialRevision
         let catalog: AccountCatalog
         let vault: QotaFolioTokenVault
         let store: AccountsStore
 
-        init(status: Kit.Account.Status, signIn: CredentialRevision) async throws {
-            folder = FileManager.default.temporaryDirectory.appending(path: "reconnect-\(UUID().uuidString)")
+        convenience init(status: Kit.Account.Status, signIn: CredentialRevision) async throws {
+            let folder = FileManager.default.temporaryDirectory.appending(path: "reconnect-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))
             try await recorder.setAccounts([Kit.Account(
@@ -47,6 +48,12 @@ struct ReconnectTests {
                 try await recorder.record(Asking(account: ReconnectTests.account, at: reading.at, trigger: .scheduled, took: .seconds(2),
                                                  outcome: .reading(reading)), answer: nil)
             }
+            try await self.init(folder: folder, recorder: recorder, signIn: signIn)
+        }
+
+        /// The app on the store in the folder, as a launch opens it.
+        init(folder: URL, recorder: Recorder, signIn: CredentialRevision) async throws {
+            (self.folder, self.signIn) = (folder, signIn)
             catalog = AccountCatalog(recorder: recorder)
             await catalog.load()
 
@@ -69,6 +76,21 @@ struct ReconnectTests {
                 history: record)
         }
 
+        /// Stops the polling once the engine has heard every change, and closes the store once every
+        /// write is kept: the history's, then the list's, which a kept forgetting writes last.
+        func quit() async {
+            await store.beginStop().wait()
+            await store.history?.settled()
+            await catalog.drainPendingCommits()
+            await store.closeHistory()
+        }
+
+        /// The app quit with every write so far kept, and launched again on the same store.
+        func relaunched() async throws -> Bench {
+            await quit()
+            return try await Bench(folder: folder, recorder: Recorder(file: folder.appending(path: "history.sqlite")), signIn: signIn)
+        }
+
         /// What the coordinator does when a reconnect's sign-in lands, with the identity the provider gave.
         func reconnect(signedIn: ProviderAccountIdentity?) {
             catalog.markConnected(Polls.claude, revision: ReconnectTests.second)
@@ -84,9 +106,7 @@ struct ReconnectTests {
         /// The store once every write is in and the engine has heard every change, read again as a
         /// relaunch reads it: the account's readings, and the account.
         func kept() async throws -> (readings: [SentReading], account: AccountConfig) {
-            await catalog.drainPendingCommits()
-            await store.beginStop().wait()
-            await store.closeHistory()
+            await quit()
             let reader = try Recorder(readingOnly: folder.appending(path: "history.sqlite"))
             defer {
                 try? reader.close()
@@ -115,10 +135,12 @@ struct ReconnectTests {
         #expect(kept.account.providerIdentity == Self.workRenamed && !kept.account.identityInDoubt)
     }
 
-    @Test("A reconnect to another account forgets the history, and the row takes the new identity")
+    @Test("A reconnect to another account forgets the history, and the row takes the new identity once the forgetting is kept")
     func anotherAccount() async throws {
         let bench = try await running()
         bench.reconnect(signedIn: Self.other)
+        // The first of the forgetting's three writes: the row in doubt, its identity the earlier one.
+        #expect(bench.catalog.accounts.only?.providerIdentity == Self.work && bench.catalog.accounts.only?.identityInDoubt == true)
         let kept = try await bench.kept()
         #expect(kept.readings == [])
         #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
@@ -153,6 +175,23 @@ struct ReconnectTests {
         let kept = try await bench.kept()
         #expect(kept.readings == Self.held)
         #expect(kept.account.providerIdentity == Self.work && !kept.account.identityInDoubt)
+    }
+
+    @Test("A crash after the forgetting's first write leaves the row in doubt, and the launch's asking again ends as a finished forgetting")
+    func aCrashMidForgetting() async throws {
+        let bench = try await running()
+        // The state the first write alone leaves: the new sign-in connected, its row in doubt with the
+        // earlier identity, and the history whole, as a crash before the forgetting leaves the store.
+        bench.catalog.markConnected(Polls.claude, revision: Self.second)
+        bench.catalog.recordProviderIdentity(Self.work, inDoubt: true, for: Polls.claude)
+        let launched = try await bench.relaunched()
+        #expect(launched.catalog.accounts.only?.identityInDoubt == true)
+
+        launched.store.reconcile(accounts: launched.catalog.accounts, reauthenticated: [:])
+        launched.backfill(answer: Self.other)
+        let kept = try await launched.kept()
+        #expect(kept.readings == [])
+        #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
     }
 
     @Test("A sign-in the sweep repairs at launch keeps the history in doubt, and a later answer of another account forgets it then")

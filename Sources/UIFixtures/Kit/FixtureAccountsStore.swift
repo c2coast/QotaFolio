@@ -56,9 +56,11 @@ import QotaFolioKit
         }
     }
 
-    public func forgetHistory(_ id: QotaFolioModel.AccountID) {
+    public func forgetHistory(_ id: QotaFolioModel.AccountID, after: @escaping @MainActor @Sendable () async -> Void,
+                              then: @escaping @MainActor () -> Void) {
         readings[id] = nil
         askings[id] = nil
+        then()
     }
 
     public func setPanelVisible(_ visible: Bool) {

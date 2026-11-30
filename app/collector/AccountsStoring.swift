@@ -27,11 +27,13 @@ import QotaFolioCore
   func start()
   func stop()
   /// A reconnect resets an account's polling lineage and keeps its history. Only the reconnect rule
-  /// forgets the history, through `forgetHistory(_:)`, and a removal does.
+  /// forgets the history, through `forgetHistory`, and a removal does.
   func reconcile(accounts: [AccountConfig], reauthenticated: [AccountID: CredentialRevision])
   /// Removes an account's history, its readings, its askings and their answers, from the store and
-  /// from what is published. `Reconnect.settle` calls it when a sign-in is another account's.
-  func forgetHistory(_ id: AccountID)
+  /// from what is published. `Reconnect.settle` calls it when a sign-in is another account's. It takes
+  /// its place among the store's writes at the call, waits for `after`, and runs `then` once the
+  /// forgetting is kept; a forgetting the store did not keep never runs `then`.
+  func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void)
   func setPanelVisible(_ visible: Bool)
   func requestRefreshAll()                 // the panel footer's Refresh — the manual cohort
   func requestRefresh(_ id: AccountID) }

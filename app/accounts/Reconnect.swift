@@ -42,8 +42,11 @@ public nonisolated enum Reconnect: Equatable, Sendable {
     /// Applies the rule to one account of the list: its row takes what the verdict says, and its history
     /// is forgotten when the verdict is `.forget`. An account the list no longer holds is left alone.
     ///
-    /// The history is forgotten before the row changes and before the caller resets the polling's lineage,
-    /// so no reading of the new sign-in goes in ahead of the forgetting.
+    /// A forgetting is three writes, each kept before the next: the row in doubt, the history gone, then
+    /// the new identity with the doubt cleared. A crash after any of them leaves a row in doubt or a
+    /// finished forgetting, and the launch asks a row in doubt again, so the rule ends where it would
+    /// have. The forgetting takes its place among the store's writes at the call, before the caller
+    /// resets the polling's lineage, so no reading of the new sign-in goes in ahead of it.
     @discardableResult
     public static func settle(_ id: QotaFolioModel.AccountID, signedIn: ProviderAccountIdentity?,
                               catalog: any AccountCataloging, store: any AccountsStoring) -> Reconnect? {
@@ -53,8 +56,14 @@ public nonisolated enum Reconnect: Equatable, Sendable {
         case .keep:
             catalog.recordProviderIdentity(signedIn, inDoubt: false, for: id)
         case .forget:
-            store.forgetHistory(id)
-            catalog.recordProviderIdentity(signedIn, inDoubt: false, for: id)
+            let kept = row.providerIdentity
+            catalog.recordProviderIdentity(kept, inDoubt: true, for: id)
+            store.forgetHistory(id, after: { await catalog.drainPendingCommits() }) {
+                // A later sign-in that changed the row meanwhile has settled it by the rule itself.
+                guard let now = catalog.accounts.first(where: { $0.id == id }),
+                      now.providerIdentity == kept, now.identityInDoubt else { return }
+                catalog.recordProviderIdentity(signedIn, inDoubt: false, for: id)
+            }
         case .doubt:
             catalog.recordProviderIdentity(row.providerIdentity, inDoubt: true, for: id)
         }

@@ -109,15 +109,20 @@ public final class UsageRecord {
         }
     }
 
-    /// Removes an account's history from the store, its readings, its askings and its answers, and
-    /// from what is published.
-    public func forget(_ id: QotaFolioModel.AccountID) {
+    /// Removes an account's history from the store, its readings, its askings and their answers, and
+    /// from what is published. It takes its place in the chain now, so every asking recorded after the
+    /// call goes in after the forgetting, and it waits for `after` before it deletes. `then` runs once
+    /// the forgetting is kept, and never when the write fails.
+    public func forget(_ id: QotaFolioModel.AccountID, after: (@MainActor @Sendable () async -> Void)? = nil,
+                       then: (@MainActor () -> Void)? = nil) {
         chain { recorder in
+            await after?()
             try await recorder.forget(Kit.AccountID(id))
             return []
         } then: { record, _ in
             record.readings[id] = nil
             record.askings[id] = nil
+            then?()
         }
     }
 
@@ -147,12 +152,17 @@ public final class UsageRecord {
     /// removed. Nothing is recorded after it.
     public func close() async {
         stopWatching()
-        await chain.value
+        await settled()
         do {
             try recorder.close()
         } catch {
             log.error("The store did not close: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Waits for every write made so far, and what each ran once it was kept.
+    func settled() async {
+        await chain.value
     }
 
     /// Runs one write after every write before it, then hands what it read back over on the main

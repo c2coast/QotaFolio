@@ -81,8 +81,9 @@ nonisolated enum StoreEngineOperation: Sendable {
         }
     }
 
-    public func forgetHistory(_ id: AccountID) {
-        history?.forget(id)
+    public func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void,
+                              then: @escaping @MainActor () -> Void) {
+        history?.forget(id, after: after, then: then)
     }
 
     /// Waits for the askings still being written, stops the watch, and closes the store. For a
