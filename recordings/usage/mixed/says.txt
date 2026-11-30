@@ -32,7 +32,7 @@
 # limit of a kind the app does not know, which names the model Lumen: it is kept under that label and
 # has no verdict.
 #
-# A session's row has no verdict. The lab's fifth seat, a setup issue, no launch can show: see states.
+# A session's row has no verdict. A setup issue no launch can show: see states.
 
 Personal Claude, Anthropic
   Spent, back at Thu 16:00.

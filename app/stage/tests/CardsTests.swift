@@ -15,8 +15,8 @@ import Testing
 /// and each spent limit that is back, in the alert's words.
 ///
 /// Only the clock stands still: it is the recording's moment for every time the launch reads, and a
-/// poll after the launch's never comes. A request the recording holds is never answered; the card of
-/// its account is waiting.
+/// poll after the launch's never comes unless a test moves the clock and asks. A request the recording
+/// holds is never answered; the card of its account is waiting.
 @MainActor
 struct CardsTests {
     /// Every folder of `recordings/usage/`.
@@ -30,11 +30,39 @@ struct CardsTests {
         let says = try Says.read(folder.appending(path: "says.txt"))
         let launched = try await Launched(folder)
         defer { launched.remove() }
+        await launched.asked()
         let said = await launched.said()
         #expect(said.cards == says.cards, "\(name): the cards")
         #expect(said.list == says.list, "\(name): the list")
         #expect(said.advisory == says.advisory, "\(name): the advisory")
         #expect(said.back == says.back, "\(name): the spent limits that are back")
+    }
+
+    /// A setup issue is the one state no recording shows, because the launch's sweep marks an account
+    /// whose sign-in is missing as needing a sign-in before the first asking. The app reaches it when a
+    /// sign-in vanishes while it runs: the next asking finds none. Worked by hand from `face/says.txt`:
+    /// Personal keeps the rows of its 14:05 reading. Five minutes later, past the three minutes the engine
+    /// leaves between two requests, its asking says why it brought no reading and how old the numbers
+    /// are, as `states`' Attilus does.
+    @Test(.timeLimit(.minutes(1)))
+    func `a sign-in that vanishes while the app runs leaves its card with a setup issue`() async throws {
+        let launched = try await Launched(Recordings.folder("face"))
+        defer { launched.remove() }
+        await launched.asked()
+        let personal = StageAccount.id(recording: "face", account: "Personal")
+        try launched.itemStore.delete(CredentialReference(accountID: personal))
+        launched.clock.advance(by: .seconds(300))
+        let later = launched.recording.moment.addingTimeInterval(300)
+        launched.polling.requestRefresh(personal)
+        await launched.until { launched.polling.askings[personal]?.at == later }
+        let said = await launched.said(at: later)
+        #expect(said.cards.first == Says.Card(
+            label: "Personal, Anthropic",
+            value: "Weekly, 47% used, resets Fri 13:00, lasts with about 46% left. "
+                + "Fable, 8% used, resets Fri 13:00, lasts with about 91% left. "
+                + "Session, 38% used, resets Thu 16:45. "
+                + "No reading at Thu 14:10. The account’s setup needs a repair in Settings. "
+                + "Numbers as of Thu 14:05."))
     }
 }
 
@@ -45,6 +73,10 @@ final class Launched {
     let store: URL
     let catalog: AccountCatalog
     let polling: AccountsStore
+    /// The launch's clock, which stands at the recording's moment until a test moves it.
+    let clock: StandingClock
+    /// The recording's sign-ins, as the vault keeps them.
+    let itemStore: InMemoryItemStore
 
     init(_ folder: URL) async throws {
         store = try Stores.new()
@@ -52,6 +84,8 @@ final class Launched {
         recording = stage.recording
         let moment = recording.moment
         let clock = StandingClock(at: moment)
+        self.clock = clock
+        itemStore = stage.itemStore
         let log = Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "stage")
         let network = ProviderEndpointGuard(underlying: stage.player, log: Unheard())
 
@@ -73,9 +107,8 @@ final class Launched {
         polling.start()
     }
 
-    /// What the panel says once every account the launch asks has its asking kept: each visible card,
-    /// the list's state, the advisory, and each limit an account's newest reading finds back.
-    func said() async -> Says {
+    /// Returns once every account the launch asks has its asking kept.
+    func asked() async {
         let moment = recording.moment
         let asked = catalog.accounts.filter { account in
             guard case .connected = account.authorizationState,
@@ -84,8 +117,12 @@ final class Launched {
             return !played.answers.values.contains { $0.first == .hold }
         }.map(\.id)
         await until { asked.allSatisfy { self.polling.askings[$0]?.at == moment } }
+    }
 
-        let words = TimeWords(timeZone: recording.zone, now: moment)
+    /// What the panel says at `moment`, the recording's when unsaid: each visible card, the list's
+    /// state, the advisory, and each limit an account's newest reading finds back. The polling stops.
+    func said(at moment: Date? = nil) async -> Says {
+        let words = TimeWords(timeZone: recording.zone, now: moment ?? recording.moment)
         let hidden = Set(recording.accounts.filter(\.hidden).map { StageAccount.id(recording: recording.name, account: $0.name) })
         let visible = catalog.accounts.filter { !hidden.contains($0.id) }
         let cards = visible.map { account in
@@ -115,7 +152,7 @@ final class Launched {
     }
 
     /// Returns once `done` holds, waking at each change of what it reads, and not before.
-    private func until(_ done: @escaping @MainActor () -> Bool) async {
+    func until(_ done: @escaping @MainActor () -> Bool) async {
         while !done(), !Task.isCancelled {
             let wake = Wake()
             await withTaskCancellationHandler {

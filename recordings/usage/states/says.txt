@@ -14,9 +14,10 @@
 # invalid_grant. The account needs a new sign-in, and the asking says so. It was never read, so the
 # sentence stands alone.
 #
-# The lab's fifth state, a setup issue, is not here. The app reaches it only when the vault finds no
-# sign-in or another provider's for an account it polls, and the launch's sweep marks either as needing
-# a sign-in first, so no world a launch starts in shows it.
+# A setup issue is not here. The app reaches it only when the vault finds no sign-in or another
+# provider's for an account it polls, and the launch's sweep marks either as needing a sign-in first,
+# so no world a launch starts in shows it. CardsTests holds what a card says when a sign-in vanishes
+# while the app runs.
 
 Personal, Anthropic
   Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
