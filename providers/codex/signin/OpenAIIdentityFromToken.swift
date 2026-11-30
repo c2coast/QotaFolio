@@ -5,8 +5,8 @@ import QotaFolioCore
 ///
 /// ChatGPT needs no profile request: the `chatgpt_account_id` claim in the ID token already
 /// names the account, and the vault has been carrying it since the grant was minted. So this
-/// satisfies the same protocol as the Anthropic client and makes no request at all — the add
-/// flow asks both providers the same question in the same line, and only one of them costs a
+/// answers the question every provider's sign-in answers, and makes no request at all: the add
+/// flow asks every provider the same question in the same line, and only some answers cost a
 /// round trip.
 public nonisolated struct OpenAITokenIdentity: ProviderIdentityFetching {
   public let provider: AccountProvider = .openai
