@@ -64,16 +64,10 @@ nonisolated enum StoreEngineOperation: Sendable {
                 adoptSnapshot(UsageSnapshot(reading, provider: provider), for: id)
             }
         case .cleared:
+            // The engine's lineage was reset by a reconnect. The card drops the old grant's number;
+            // the history stays, because whether it is this sign-in's account is the reconnect
+            // rule's to say, and `Reconnect.settle` said it before the reset.
             snapshots[id] = nil
-            // History leaves with the lineage. A cleared snapshot means this row now points at a
-            // different grant, and the app itself has stopped trusting its old numbers. Carrying
-            // a trace across that would let two accounts' usage be spliced into one line, and
-            // the Engine would read the join as a pace — wrong in a way nobody could see.
-            //
-            // The cost is the account's whole history in the store after a reconnect: its readings,
-            // its askings and its answers. The alternative is a confident wrong forecast, which is
-            // the one thing this app must not produce.
-            history?.forget(id)
         }
 
         let pollable = PollingPolicy.isPollable(report.phase)
@@ -85,6 +79,10 @@ nonisolated enum StoreEngineOperation: Sendable {
         if !pollable {
             settleManualParticipant(id)
         }
+    }
+
+    public func forgetHistory(_ id: AccountID) {
+        history?.forget(id)
     }
 
     /// Waits for the askings still being written, stops the watch, and closes the store. For a

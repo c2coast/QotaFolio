@@ -53,11 +53,9 @@ import QotaFolioCore
                 // never shows the old grant's number": there is no window in which the panel
                 // still holds it, and no queue of pending resets to keep in step.
                 //
-                // History leaves with it. The row now points at a different grant, and
-                // splicing two accounts' usage into one line would read as a burn rate that
-                // nobody could see was wrong.
+                // The history stays. Whether it is this sign-in's account is the reconnect rule's
+                // to say, and `Reconnect.settle` has said it before the reconnect reaches here.
                 snapshots[account.id] = nil
-                history?.forget(account.id)
                 retireSupervisor(account.id)
                 pendingAttention[account.id] = nil
                 ops.yield(

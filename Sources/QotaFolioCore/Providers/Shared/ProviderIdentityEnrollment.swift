@@ -34,15 +34,15 @@ public nonisolated enum ProviderIdentityEnrollment {
     }
   }
 
-  /// The accounts whose provider identity is still unknown, in display order.
+  /// The accounts whose provider identity is still unknown or in doubt, in display order.
   ///
   /// Every row written before the app learned to ask starts here. They work normally; they
-  /// simply cannot take part in the check above until someone fetches their profile. This
-  /// is the list to walk when doing that — after a successful poll, when the access token is
-  /// known good and one extra GET costs nothing anyone will notice.
+  /// simply cannot take part in the check above until someone fetches their profile. A row
+  /// whose sign-in changed while the provider could not say whose it is waits here too, so
+  /// the answer can settle its history. This is the list the identity backfill walks.
   public static func awaitingIdentity(in accounts: [AccountConfig]) -> [AccountConfig] {
     accounts
-      .filter { $0.providerIdentity == nil }
+      .filter { $0.providerIdentity == nil || $0.identityInDoubt }
       .sorted { $0.displayOrder < $1.displayOrder }
   }
 }

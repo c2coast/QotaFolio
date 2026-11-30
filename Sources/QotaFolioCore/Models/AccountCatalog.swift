@@ -48,11 +48,11 @@ import Observation
   // durable write; neither performs it.
   func markConnected(_ id: AccountID, revision: CredentialRevision)
   func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?)
-  // Which provider account a row's grant belongs to, once the provider has answered for it. This
-  // is what makes `ProviderIdentityEnrollment` able to say "you already added this account": a row
-  // with no identity cannot take part in that check, and every row written before the app learned
-  // to ask starts without one.
-  func recordProviderIdentity(_ identity: ProviderAccountIdentity, for id: AccountID)
+  // Which provider account a row's grant belongs to, and whether that is in doubt. This is what
+  // makes `ProviderIdentityEnrollment` able to say "you already added this account": a row with no
+  // identity cannot take part in that check, and every row written before the app learned to ask
+  // starts without one. Only `Reconnect.settle` calls it, with what the reconnect rule decided.
+  func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: AccountID)
   // Every catalog mutation is optimistic in memory and durable later, because the write runs on the
   // store's own queue and this protocol is @MainActor. This waits for the outcome of every write
   // scheduled BEFORE the call. It never waits on a write scheduled after it, so it cannot chase a

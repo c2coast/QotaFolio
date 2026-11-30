@@ -56,6 +56,11 @@ import QotaFolioKit
         }
     }
 
+    public func forgetHistory(_ id: QotaFolioModel.AccountID) {
+        readings[id] = nil
+        askings[id] = nil
+    }
+
     public func setPanelVisible(_ visible: Bool) {
         isPanelVisible = visible
     }

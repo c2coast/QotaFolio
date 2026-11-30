@@ -183,7 +183,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         clearNonrenderableCancelledFlowIfNeeded()
         guard activeFlow == nil else { return }
 
-        beginProviderIdentityBackfill()
+        beginProviderIdentityBackfill(ProviderIdentityEnrollment.awaitingIdentity(in: catalog.accounts))
         addFlowRefusal = nil
 
         context = FlowContext(
@@ -258,7 +258,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         guard let account = catalog.accounts.first(where: { $0.id == id }) else {
             return .accountIsNoLongerListed
         }
-        beginProviderIdentityBackfill()
+        beginProviderIdentityBackfill(ProviderIdentityEnrollment.awaitingIdentity(in: catalog.accounts))
         context = FlowContext(
             purpose: .reauthenticate,
             provider: account.provider,
@@ -582,12 +582,10 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
                     revision: receipt.revision
                 )
             }
-            // After the row exists, and only if the provider actually answered. An account whose
-            // identity stayed unknown is a normal account; it simply cannot take part in the
-            // duplicate check until someone asks again.
-            if let identity {
-                catalog.recordProviderIdentity(identity, for: receipt.accountID)
-            }
+            // After the row exists, and before the lineage resets: the reconnect rule keeps the
+            // history of the same account, forgets another's, and keeps it in doubt when the
+            // provider did not answer. An account whose identity stayed unknown is a normal account.
+            Reconnect.settle(receipt.accountID, signedIn: identity, catalog: catalog, store: store)
             context?.reservationHeld = false
             store.reconcile(
                 accounts: catalog.accounts,
@@ -642,28 +640,35 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         return answered ?? nil
     }
 
-    /// Asks the provider who each identity-less account belongs to, in the background.
+    /// Asks the provider again for each account whose identity is in doubt, in the background. The
+    /// launch calls it, so a sign-in whose identity could not be told is settled at the next launch,
+    /// not at the next add. Nothing waits for it.
+    func askIdentitiesInDoubt() {
+        beginProviderIdentityBackfill(catalog.accounts.filter(\.identityInDoubt))
+    }
+
+    /// Asks the provider who each account awaiting its identity belongs to, in the background.
     ///
     /// Rows an update inherits carry no provider identity, and a row with no identity cannot take
     /// part in the duplicate check — so on the first add after an update the check would have
-    /// nothing to compare against. This starts when a flow starts, which is many seconds before a
+    /// nothing to compare against. A row in doubt is asked too, and its answer settles its history
+    /// by the reconnect rule. This starts when a flow starts, which is many seconds before a
     /// grant comes back from a browser or a device code, so the answers are in place by the time
     /// they are read. Nothing waits for it.
-    private func beginProviderIdentityBackfill() {
-        guard identityBackfillTask == nil else { return }
-        let awaiting = ProviderIdentityEnrollment.awaitingIdentity(in: catalog.accounts)
-        guard !awaiting.isEmpty else { return }
+    private func beginProviderIdentityBackfill(_ awaiting: [AccountConfig]) {
+        guard identityBackfillTask == nil, !awaiting.isEmpty else { return }
 
         identityBackfillTask = Task { @MainActor [weak self] in
             for account in awaiting {
                 if Task.isCancelled { break }
                 guard let self else { return }
-                if let identity = await self.fetchProviderIdentity(
+                let identity = await self.fetchProviderIdentity(
                     for: account.id,
                     provider: account.provider
-                ) {
-                    self.catalog.recordProviderIdentity(identity, for: account.id)
-                }
+                )
+                // The row is read again inside the rule, after the wait: it may have been removed
+                // or signed in again meanwhile.
+                Reconnect.settle(account.id, signedIn: identity, catalog: self.catalog, store: self.store)
             }
             self?.identityBackfillTask = nil
         }

@@ -159,20 +159,23 @@ public nonisolated enum FixtureCatalogPersistOutcome: Sendable {
     }
 
     public func recordProviderIdentity(
-        _ identity: ProviderAccountIdentity,
+        _ identity: ProviderAccountIdentity?,
+        inDoubt: Bool,
         for id: AccountID
     ) {
         resolveLoadIfNeeded()
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
-        guard accounts[index].providerIdentity != identity else { return }
+        guard accounts[index].providerIdentity != identity || accounts[index].identityInDoubt != inDoubt else { return }
 
         if loadState == .unreadable {
             accounts[index].providerIdentity = identity
+            accounts[index].identityInDoubt = inDoubt
             return
         }
 
         let snapshot = snapshot()
         accounts[index].providerIdentity = identity
+        accounts[index].identityInDoubt = inDoubt
         _ = persistOrQuarantine(restoring: snapshot)
     }
 

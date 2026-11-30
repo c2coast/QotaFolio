@@ -151,6 +151,12 @@ final class ProductionAppRuntime: AppRuntime {
             history: record?.history
         )
         let store = pollingSystem.store
+        // A sign-in the sweep found landed and not recorded has no identity of its own yet, so the
+        // reconnect rule keeps the account's history and puts its identity in doubt. The launch asks
+        // the provider again once it starts.
+        for id in startupReauthenticated.keys {
+            Reconnect.settle(id, signedIn: nil, catalog: catalog, store: store)
+        }
         store.reconcile(
             accounts: catalog.accounts,
             reauthenticated: startupReauthenticated
@@ -405,6 +411,7 @@ final class ProductionAppRuntime: AppRuntime {
         started = true
         updater.start()
         store.start()
+        accountLifecycle.askIdentitiesInDoubt()
         // The blanket watches for a shared screen from here on; the deliverer watches the
         // readings and asks the system for permission only when an alert is first due.
         privacy.start()

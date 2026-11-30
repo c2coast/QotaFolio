@@ -142,11 +142,13 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         scheduleWrite(attributedTo: nil)
     }
 
-    /// Records which provider account a row's grant belongs to. A row that already carries the same
-    /// identity is left alone, and nothing is written.
-    public func recordProviderIdentity(_ identity: ProviderAccountIdentity, for id: QotaFolioModel.AccountID) {
-        guard let index = accounts.firstIndex(where: { $0.id == id }), accounts[index].providerIdentity != identity else { return }
+    /// Records which provider account a row's grant belongs to, and whether that is in doubt, as the
+    /// reconnect rule decided. A row that already carries both is left alone, and nothing is written.
+    public func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: QotaFolioModel.AccountID) {
+        guard let index = accounts.firstIndex(where: { $0.id == id }),
+              accounts[index].providerIdentity != identity || accounts[index].identityInDoubt != inDoubt else { return }
         accounts[index].providerIdentity = identity
+        accounts[index].identityInDoubt = inDoubt
         if takesChanges { scheduleWrite(attributedTo: id) }
     }
 
