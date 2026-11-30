@@ -39,13 +39,17 @@ public nonisolated struct PrintingBrowser: BrowserOpening {
     }
 }
 
-/// The screen probe: a Mac that can tell, and whose screen nobody watches.
-@MainActor public final class QuietScreenProbe: ScreenWatcherProbing {
-    public init() {}
+/// The screen probe: a Mac that can tell, and whose screen nobody watches, unless the stage is told
+/// otherwise.
+@MainActor public final class StageScreenProbe: ScreenWatcherProbing {
+    public let isAvailable: Bool
+    private let watched: Bool
 
-    public var isAvailable: Bool { true }
+    public init(isAvailable: Bool, watched: Bool) {
+        (self.isAvailable, self.watched) = (isAvailable, watched)
+    }
 
-    public func isScreenWatched() -> Bool { false }
+    public func isScreenWatched() -> Bool { watched }
 }
 
 /// The login item: off, and a switch that changes nothing of the Mac's.

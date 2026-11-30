@@ -19,6 +19,10 @@ struct AppEdges {
     let screenProbe: any ScreenWatcherProbing
     let launchAtLogin: any LoginAtStartupControlling
     let updater: any AppUpdater
+    #if DEBUG
+    /// What the photographer does over the runtime, in a Debug build that asks.
+    var photography: Photographer.Options?
+    #endif
 
     /// The Mac's own: URLSession, the login Keychain under the identity's service, the workspace,
     /// the system's notifications, the window server, the login item, Sparkle and the Mac's clock.

@@ -28,16 +28,21 @@ extension AppEdges {
         if stage.seeded {
             HiddenAccounts.store(stage.hidden, in: .standard)
         }
-        return AppEdges(
+        let photography = Photographer.Options(environment: environment)
+        var edges = AppEdges(
             clock: stage.clock.clock,
             network: stage.player,
             itemStore: stage.itemStore,
             browser: PrintingBrowser(say: say),
             alertCenter: PrintingAlertCenter(say: say),
-            screenProbe: QuietScreenProbe(),
+            screenProbe: photography.realProbe
+                ? SkyLightScreenWatcherProbe()
+                : StageScreenProbe(isAvailable: photography.probeAvailable, watched: photography.screenShared),
             launchAtLogin: StageLoginItem(),
             updater: QuietUpdater(settings: StageUpdater(say: say))
         )
+        edges.photography = photography
+        return edges
     }
 
     /// One line on the stage's output, at once.

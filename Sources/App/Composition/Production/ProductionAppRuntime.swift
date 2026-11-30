@@ -38,6 +38,9 @@ final class ProductionAppRuntime: AppRuntime {
     private let settingsPresenter: SettingsWindowPresenter
 
     private var started = false
+    #if DEBUG
+    private var photographer: Photographer?
+    #endif
 
     /// Opens the store in the identity's support folder and, until a migration from version 1.0.0
     /// has finished, carries 1.0.0's files into it from the App Group's folder, where they stay.
@@ -193,6 +196,18 @@ final class ProductionAppRuntime: AppRuntime {
         // Which quantity the menu-bar batteries are drawn to: what this session lets you spend,
         // or what the week still holds.
         let stripPreferences = StripPreferences()
+        #if DEBUG
+        // The photographer's choices are set as the person's own, so the Settings pickers show them.
+        if let photography = edges.photography {
+            stripPreferences.shows = photography.stripShows ?? stripPreferences.shows
+            if let appearance = photography.appearance {
+                appearancePreferences.appearance = appearance == .darkAqua ? .dark : .light
+            }
+        }
+        let placementHidden = edges.photography?.placementHidden == true
+        #else
+        let placementHidden = false
+        #endif
         let alerts = AlertDeliverer(
             store: store,
             catalog: catalog,
@@ -233,7 +248,7 @@ final class ProductionAppRuntime: AppRuntime {
                     addFlow: addFlow,
                     visibility: visibility,
                     privacy: privacy,
-                    menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
+                    menuBarPlacement: { placementHidden ? .hiddenByMenuBarSettings : statusItem?.menuBarPlacement ?? .placed }
                 )
                 .environment(\.appClock, clock)
             }
@@ -298,7 +313,7 @@ final class ProductionAppRuntime: AppRuntime {
         settingsPresenter.panel = panelController
         settingsRoute.install(settingsPresenter)
 
-        return ProductionAppRuntime(
+        let runtime = ProductionAppRuntime(
             log: log,
             network: edges.network,
             endpointGuard: endpointGuard,
@@ -324,6 +339,19 @@ final class ProductionAppRuntime: AppRuntime {
             uninstall: uninstall,
             settingsPresenter: settingsPresenter
         )
+        #if DEBUG
+        if let photography = edges.photography {
+            // Only a keyboard walk needs the panel to have the keyboard; a photograph does not, and a
+            // key panel would swallow whatever someone at this Mac types while it is up.
+            panelController.takesKeyboardFocus = photography.takesKeyboardFocus
+            runtime.photographer = Photographer(
+                options: photography, statusSurface: statusSurface, statusItem: statusItem,
+                settingsPresenter: settingsPresenter, privacy: privacy,
+                glassFrame: { [weak panelController] in panelController?.glassFrame }
+            )
+        }
+        #endif
+        return runtime
     }
 
     private init(
@@ -396,6 +424,9 @@ final class ProductionAppRuntime: AppRuntime {
         // readings and asks the system for permission only when an alert is first due.
         privacy.start()
         alerts.start()
+        #if DEBUG
+        photographer?.start()
+        #endif
     }
 
     /// Puts the panel in front of a user who asked for an app that is already running.
@@ -436,6 +467,9 @@ final class ProductionAppRuntime: AppRuntime {
         guard started else { return }
         started = false
         privacy.stop()
+        #if DEBUG
+        photographer?.stop()
+        #endif
 
         let writers = Task { @MainActor [self] in
             await accountLifecycle.beginOrdinaryShutdown()
