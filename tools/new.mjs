@@ -128,6 +128,28 @@ public enum ${Type} {
 }
 `;
 
+// The mark's catalog, as the other provider's is made: its Contents.json, and an image for each look whose drawing
+// is a FILL, because the mark is the new provider's own.
+function markCatalog(like, Type) {
+  const from = `providers/${like.folder}/mark.xcassets/`;
+  const set = `${from}${like.mark}.imageset/`;
+  const mark = `ProviderMark${Type}`;
+  const looks = readdirSync(new URL(set, root)).filter((f) => f.endsWith(".svg")).sort();
+  return [
+    { path: "mark.xcassets/Contents.json", text: read(`${from}Contents.json`) },
+    { path: `mark.xcassets/${mark}.imageset/Contents.json`, text: read(`${set}Contents.json`).replaceAll(like.mark, mark) },
+    ...looks.map((file) => {
+      const word = file.slice(like.mark.length + 1, -".svg".length);
+      const look = `${word.replace("-high", "")} look${word.endsWith("-high") ? " with Increase Contrast" : ""}`;
+      const box = read(set + file).match(/viewBox="([^"]*)"/)?.[1] ?? "0 0 26 26";
+      return {
+        path: `mark.xcassets/${mark}.imageset/${file.replace(like.mark, mark)}`,
+        text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"><!-- ${FILL} draw ${Type}'s mark for the ${look}, in the viewBox ${box}, as ${set}${file} is drawn. --></svg>\n`,
+      };
+    }),
+  ];
+}
+
 const fixture = (Type) => [
   { path: "fixtures/usual.raw.json", text: `${JSON.stringify(`${FILL} replace this file with one answer of ${Type}'s, as tools/capture wrote it, with every number, time and name made up. Rename the pair for the state it shows.`)}\n` },
   {
@@ -172,6 +194,7 @@ function main(argv) {
     { path: "request.swift", text: request(Type) },
     { path: "parse.swift", text: parse(Type) },
     ...fixture(Type),
+    ...markCatalog(like, Type),
     ...signIn.files,
   ];
   for (const { path, text } of files) {

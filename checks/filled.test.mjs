@@ -11,7 +11,7 @@ report(
     read(p).split("\n").flatMap((line, i) => {
       const at = line.indexOf(FILL);
       if (at < 0) return [];
-      const what = line.slice(at + FILL.length).replace(/["\s,)\]}]*$/, "").trim();
+      const what = line.slice(at + FILL.length).replace(/\s*(-->|\*\/).*$/, "").replace(/["\s,)\]}]*$/, "").trim();
       return [`${p}:${i + 1} is not filled in: ${what}`];
     }),
   ),

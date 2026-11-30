@@ -116,8 +116,8 @@ function provider(folder) {
   text(file, "name", json.name);
   text(file, "product", json.product);
   text(file, "mark", json.mark);
-  if (!existsSync(new URL(`Assets/Assets.xcassets/${json.mark}.imageset`, root))) {
-    fail(file, `mark is ${json.mark}, and Assets/Assets.xcassets holds no ${json.mark}.imageset. The mark is an image of the app's asset catalog: add the folder ${json.mark}.imageset there, with its Contents.json and an image for each look, as the other marks are made.`);
+  if (!existsSync(new URL(`providers/${folder}/mark.xcassets/${json.mark}.imageset/Contents.json`, root))) {
+    fail(file, `mark is ${json.mark}, and providers/${folder}/mark.xcassets holds no ${json.mark}.imageset. The mark is the image of the provider's own asset catalog, mark.xcassets: name the imageset there, or make it as the other providers' are.`);
   }
   const pace = json.pace ?? {};
   if (Object.keys(pace).sort().join() !== [...PACE].sort().join() || PACE.some((k) => !Number.isInteger(pace[k]) || pace[k] < 60)) {
@@ -140,6 +140,8 @@ export function providers() {
   for (const [i, p] of all.entries()) {
     const twin = all.findIndex((q) => q.id === p.id);
     if (twin !== i) fail(`providers/${p.folder}/provider.json`, `id is ${p.id}, which providers/${all[twin].folder}/provider.json already is. Each provider has its own id.`);
+    const same = all.findIndex((q) => q.mark === p.mark);
+    if (same !== i) fail(`providers/${p.folder}/provider.json`, `mark is ${p.mark}, which providers/${all[same].folder}/provider.json already is. The app's catalogs are merged, so each mark has its own name.`);
   }
   return all;
 }
@@ -243,10 +245,13 @@ function project(all) {
   const list = (target, entry) => [`  ${target}:`, "    dependencies:", ...all.map(entry)];
   return [
     `# ${HEADER}`,
-    "# project.yml includes it: one target for each provider, and where the app's framework, the tests and",
-    "# tools/capture take each one in.",
+    "# project.yml includes it: one target for each provider, and where the app, its framework, the tests and",
+    "# tools/capture take each one in. The app merges each provider's mark.xcassets into its own catalog.",
     "targets:",
     ...all.flatMap((p) => [`  ${p.module}:`, "    templates: [Provider]", `    templateAttributes: { folder: ${p.folder} }`]),
+    "  QotaFolio:",
+    "    sources:",
+    ...all.map((p) => `      - providers/${p.folder}/mark.xcassets`),
     "  QotaFolioKit:",
     "    sources:",
     ...all.flatMap((p) => [`      - path: providers/${p.folder}/signin`, '        excludes: ["tests/**"]']),

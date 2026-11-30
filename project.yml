@@ -64,7 +64,7 @@ targetTemplates:
     platform: macOS
     sources:
       - path: providers/${folder}
-        excludes: ["fixtures/**", "signin/**", "provider.json"]
+        excludes: ["fixtures/**", "signin/**", "mark.xcassets", "provider.json"]
     dependencies:
       - { target: Kit }
     settings:

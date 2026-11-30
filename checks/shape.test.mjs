@@ -2,7 +2,7 @@
 // list to add one. Each folder of providers/ holds exactly these, and providers/ holds nothing else.
 import { files, report } from "./tree.mjs";
 
-const HOLDS = ["provider.json", "request.swift", "parse.swift", "fixtures/", "signin/"];
+const HOLDS = ["provider.json", "request.swift", "parse.swift", "fixtures/", "signin/", "mark.xcassets/"];
 const LIST = `${HOLDS.slice(0, -1).join(", ")} and ${HOLDS.at(-1)}`;
 
 const inside = files.filter((p) => p.startsWith("providers/")).map((p) => p.split("/"));

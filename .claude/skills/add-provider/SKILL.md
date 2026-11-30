@@ -15,7 +15,7 @@ A provider is one folder, `providers/<name>/`, with fixed names.
 - The check, `make check`, names each mistake as `file:line` and then what to do. The landing check runs the same rules.
 - The code in the folder describes and reads. The app sends the requests, keeps the sign-ins and stores the readings.
 
-Two things live outside the folder. The provider's mark is an image in `Assets/` (step 4). The proof of what a person sees is a recording in `recordings/usage/` (step 11).
+The folder is the whole provider, its mark included. The one thing outside it is the proof of what a person sees, a recording in `recordings/usage/` (step 11).
 
 The app asks a provider with a sign-in that the person made in QotaFolio, through the provider's own page. QotaFolio never reads another program's stored login. If the provider has no sign-in for other apps, or no address that answers with the account's usage, it cannot be a QotaFolio provider. Stop, and say so in your report.
 
@@ -54,6 +54,8 @@ providers/acme/
     usual.raw.json
     usual.reading.json
   signin/              the sign-in of codex, with every type and file renamed for acme
+  mark.xcassets/       the provider's mark, which the app merges into its own catalog
+    ProviderMarkAcme.imageset/
 ```
 
 ## Step 2. Read what the check says
@@ -78,7 +80,7 @@ Work through steps 3 to 10. Run `make check` as often as you like. The lines tha
 | `id` | What the store and the Keychain call the provider. `tools/new` writes the name. Do not change it: it never changes once a store holds it, and the copied sign-in names it. |
 | `name` | The provider's name, as the app says it: "Anthropic". |
 | `product` | The product, as `qota status` says it: "Claude". |
-| `mark` | The image of the provider's mark in the asset catalog. `tools/new` writes `ProviderMark<Name>`. |
+| `mark` | The name of the mark's image in the folder's `mark.xcassets`. `tools/new` writes `ProviderMark<Name>`. No other provider's mark has the name. |
 | `pace` | `fresh`, `openedThisQuarterHour` and `openedThisHour`: how many seconds a reading stays fresh, and how often the app asks while the panel was opened in the last quarter hour and in the last hour. Each is a whole number, 60 or more. Ask no faster than the provider allows. |
 | `addresses` | Each address the sign-in sends to, by its name, as `"token": "POST https://auth.acme.example/oauth/token"`. The method is GET or POST. The address is https, with a path, and with no port, query or fragment. The usage address is not here: it is `request.swift`. |
 | `signIn` | How the sign-in is kept: `steps`, `expiry`, `refreshAfter` and `envelope`. |
@@ -92,19 +94,15 @@ Work through steps 3 to 10. Run `make check` as often as you like. The lines tha
 
 The names in `addresses` are the names that the copied sign-in reads, as `Kit.Provider.acme.address("token")!`. Keep each name that the sign-in reads, and give it the new provider's address. Remove a name only together with the code that reads it.
 
-## Step 4. Add the mark
+## Step 4. Draw the mark
 
-The mark is the one part of a provider that is not in its folder. The app draws it in the menu bar and on the card, from `Assets/Assets.xcassets`.
+The app draws the provider's mark in the menu bar, on the card and in the add flow. It is the provider's own asset catalog, `mark.xcassets/`, which the build merges into the app's.
 
-1. Make the folder `Assets/Assets.xcassets/ProviderMarkAcme.imageset`.
-2. Put four SVG images in it, each with the viewBox `0 0 26 26`: `ProviderMarkAcme-light.svg`, `ProviderMarkAcme-dark.svg`, `ProviderMarkAcme-light-high.svg` and `ProviderMarkAcme-dark-high.svg`. The last two are for Increase Contrast.
-3. Copy `Contents.json` from `Assets/Assets.xcassets/ProviderMarkAnthropic.imageset`, and change `ProviderMarkAnthropic` to `ProviderMarkAcme` in it.
-
-Use the provider's own mark, in the shape and colours of the other marks.
+`mark.xcassets/ProviderMarkAcme.imageset/` holds `Contents.json` and four SVG images, one for each look: light, dark, and each of them with Increase Contrast. Each image is a `FILL:`. Replace each file with the provider's own mark for its look, in the viewBox that the `FILL:` names, in the shape and colours of the other providers' marks. Keep the file names: `Contents.json` names them.
 
 ## Step 5. Write the catalog
 
-When `provider.json` and the mark are done, run:
+When `provider.json` is done, run:
 
 ```
 tools/gen
@@ -276,15 +274,17 @@ Each line names the file and the line, and then what to do. These are the lines 
   Make the line say what the new provider does. A fixture may name anything, and is not read by this rule.
 - `providers/acme/provider.json:1 is not filled in yet. make check names each FILL in it, with what to write there. Then run tools/gen.`
   Fill in each `FILL:` of `provider.json`, as step 3 says, then run `tools/gen`.
-- `providers/acme/provider.json:1 mark is ProviderMarkAcme, and Assets/Assets.xcassets holds no ProviderMarkAcme.imageset. The mark is an image of the app's asset catalog: add the folder ProviderMarkAcme.imageset there, with its Contents.json and an image for each look, as the other marks are made. Then run tools/gen.`
-  Add the mark, as step 4 says.
+- `providers/acme/mark.xcassets/ProviderMarkAcme.imageset/ProviderMarkAcme-light.svg:1 is not filled in: draw Acme's mark for the light look, in the viewBox 0 0 26 26, as providers/codex/mark.xcassets/ProviderMarkOpenAI.imageset/ProviderMarkOpenAI-light.svg is drawn.`
+  Replace the file with the provider's mark, as step 4 says.
+- `providers/acme/provider.json:1 mark is ProviderMarkAcmeCorp, and providers/acme/mark.xcassets holds no ProviderMarkAcmeCorp.imageset. The mark is the image of the provider's own asset catalog, mark.xcassets: name the imageset there, or make it as the other providers' are. Then run tools/gen.`
+  Put back the `mark` that `tools/new` wrote, which is the name of the imageset in `mark.xcassets/`.
 - `providers/acme/provider.json:1 id is "Acme". The id is what the store and the Keychain call the provider: lower-case letters and digits that Swift can name, such as anthropic. It never changes once a store holds it. Then run tools/gen.`
   Put back the id that `tools/new` wrote. Every other field of `provider.json` is refused in the same form: the field, its value, and what it must be.
 - `kit/model/Providers.swift:7 differs from what tools/gen makes of providers/*/provider.json. Change providers/*/provider.json, never the generated file, then run tools/gen.`
   You changed `provider.json` and did not run `tools/gen`, or you edited a generated file. Run `tools/gen`.
-- `providers/acme/helpers.swift:1 is not one of the files a provider folder holds: provider.json, request.swift, parse.swift, fixtures/ and signin/. Move the code or the data into one of them.`
+- `providers/acme/helpers.swift:1 is not one of the files a provider folder holds: provider.json, request.swift, parse.swift, fixtures/, signin/ and mark.xcassets/. Move the code or the data into one of them.`
   A helper of the parser goes in `parse.swift`, and a file of the sign-in goes in `signin/`.
-- `providers/acme/request.swift:1 is missing. A provider folder holds provider.json, request.swift, parse.swift, fixtures/ and signin/.`
+- `providers/acme/request.swift:1 is missing. A provider folder holds provider.json, request.swift, parse.swift, fixtures/, signin/ and mark.xcassets/.`
   Put the file back. `tools/new` wrote each one.
 - `providers/acme/parse.swift:50 imports Network. providers/ may import only Foundation, Kit. A provider turns its answer into Kit's values, with Foundation alone. The Collector sends its request, the vault keeps its sign-in, and the Recorder keeps what it reads.`
 - `providers/acme/parse.swift:51 uses Date(). A provider is pure. Take now as a parameter: the moment the answer came.`
@@ -322,7 +322,7 @@ Each line names the file and the line, and then what to do. These are the lines 
 ## Done means
 
 - `make check` ends in `check: pass`, and `make test` ends in `test: pass`.
-- Your change is the folder `providers/<name>/`, the five files that `tools/gen` writes, the mark's imageset in `Assets/`, and a recording in `recordings/usage/`.
+- Your change is the folder `providers/<name>/`, the five files that `tools/gen` writes, and a recording in `recordings/usage/`.
 - Your report says where each raw answer came from: `tools/capture`, or written by hand from the provider's documentation.
 
 If your change is larger than that, say why in your report.

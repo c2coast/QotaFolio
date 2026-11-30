@@ -4,7 +4,8 @@
 #   tools/new provider <name> --like <provider>
 #
 # It writes providers/<name>/: a provider.json, a request.swift and a parse.swift to fill in, a fixture pair
-# to replace, and a copy of the sign-in of the provider whose sign-in yours is like, with every name it declares
-# made the new provider's. Each value to write is a FILL, and make check names each one until it is written.
+# to replace, the mark's catalog with an image to draw for each look, and a copy of the sign-in of the provider
+# whose sign-in yours is like, with every name it declares made the new provider's. Each value to write is a
+# FILL, and make check names each one until it is written.
 # .claude/skills/add-provider/SKILL.md is the whole procedure.
 exec node "$(dirname "$0")/new.mjs" "$@"
