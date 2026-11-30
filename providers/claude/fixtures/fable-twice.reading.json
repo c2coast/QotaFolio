@@ -1,0 +1,7 @@
+{
+  "why": "Fable's week twice, one row for each surface, at 30 and 95 percent. A reading holds one limit of a kind, so the 95, the one more used, stands, in the place of the first Fable row, as 1.4.0 kept it.",
+  "limits": [
+    { "period": "week", "used": 40, "resets": "2026-12-03T21:00:00.000000+00:00", "severity": "normal" },
+    { "model": "Fable", "period": "week", "used": 95, "resets": "2026-12-03T21:00:00.000000+00:00", "severity": "critical" }
+  ]
+}

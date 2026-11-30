@@ -8,8 +8,8 @@ import Kit
 /// - `refused`: the word for what the status says before any parse, such as `unauthorized`.
 /// - `fails`: the reason the parser gives for an answer it cannot read.
 /// - Otherwise the reading: `limits`, each with `model` or `label` or neither, its `period` ("week",
-///   "session" or a number of seconds), `used`, `resets` in ISO 8601 and `severity`; then `plan`,
-///   `extraUsage` and `credits`.
+///   "session" or a number of seconds), `used`, `resets` in ISO 8601 and `severity`, each kind once;
+///   then `plan`, `extraUsage` and `credits`.
 struct Expected: Decodable {
     let status: Int?
     let refused: String?
@@ -65,6 +65,10 @@ struct Expected: Decodable {
     /// The reading the answer must give, of the account and at the moment the test names.
     func reading(of account: AccountID, at moment: Date) throws -> SentReading {
         guard let limits else { throw Unreadable(description: "it says neither a reading, a failure nor a refusal") }
+        let kinds = limits.map { [$0.model, $0.label, "\($0.period.period)"] }
+        guard Set(kinds).count == kinds.count else {
+            throw Unreadable(description: "it lists one kind of limit twice, and a reading holds one limit of a kind")
+        }
         return SentReading(account: account, at: moment, limits: try limits.map { limit in
             let scope: Kit.Limit.Scope = switch (limit.model, limit.label) {
             case (let model?, nil): .model(model)

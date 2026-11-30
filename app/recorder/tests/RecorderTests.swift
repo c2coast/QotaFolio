@@ -97,6 +97,24 @@ struct RecorderTests {
         #expect(try await recorder.readings() == [[sent]])
     }
 
+    @Test("A stored reading that holds Fable's week twice, at 30 and 95, reads back with the 95 alone, where the first was")
+    func aKindStoredTwice() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.db.write { db in
+            try db.execute(sql: """
+                INSERT INTO reading (id, account, at, recordedAt, source, content) VALUES (1, ?, ?, ?, 'poll', 'twice');
+                INSERT INTO readingLimit (reading, position, model, period, seconds, used, resets, severity)
+                  VALUES (1, 0, 'Fable', 'week', NULL, 30, NULL, 'normal'), (1, 1, NULL, 'week', NULL, 40, NULL, NULL),
+                         (1, 2, 'Fable', 'week', NULL, 95, NULL, 'critical');
+                """, arguments: [account.rawValue, t.timeIntervalSince1970, t.timeIntervalSince1970])
+        }
+        #expect(try await recorder.readings() == [[SentReading(account: account, at: t, limits: [
+            SentReading.Limit(kind: .modelWeek("Fable"), used: 95, resets: nil, severity: .critical),
+            SentReading.Limit(kind: .week, used: 40, resets: nil),
+        ])]])
+        #expect(try await recorder.newestReadings().map(\.limits.count) == [2])
+    }
+
     @Test("A store that never held an account says so, and one whose accounts were all removed says that")
     func neverHeldAndEmptied() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)

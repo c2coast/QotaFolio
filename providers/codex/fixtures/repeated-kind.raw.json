@@ -1,0 +1,19 @@
+{
+  "plan_type": "plus",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": { "used_percent": 20, "limit_window_seconds": 18000, "reset_at": 1796122800 },
+    "secondary_window": { "used_percent": 60, "limit_window_seconds": 18000, "reset_at": 1796122800 }
+  },
+  "additional_rate_limits": [
+    {
+      "limit_name": "Codex-Lark",
+      "rate_limit": { "primary_window": { "used_percent": 10, "limit_window_seconds": 604800, "reset_at": 1796418000 } }
+    },
+    {
+      "limit_name": "Codex-Lark",
+      "rate_limit": { "primary_window": { "used_percent": 70, "limit_window_seconds": 604800, "reset_at": 1796418000 } }
+    }
+  ]
+}
