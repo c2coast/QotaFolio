@@ -37,7 +37,7 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 
 | Feature | Covers |
 |---|---|
-| [Usage panel](./usage-panel.md) | Opening the panel, account cards and their states, each poll said at once, card details, reorder, footer, reopen, Quit |
+| [Usage panel](./usage-panel.md) | Opening the panel, account cards and their states, each poll said at once, card details, a card below the fold, reorder, footer, reopen, Quit |
 | [Menu-bar batteries](./menu-bar-strip.md) | One battery per account, the spoken sentence, week or session, hidden names |
 | [qota command](./qota-cli.md) | `qota status`, `--json`, `--version`, errors, agreement with the panel |
 | [Add an account](./add-account.md) | The naming step, Cancel, the ChatGPT device-code step, the recovery advisory |

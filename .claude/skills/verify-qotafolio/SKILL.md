@@ -80,13 +80,16 @@ The drive is the accessibility API, aimed at the lane's pid. `qfv ax press` perf
 "$Q" ax press 'role=AXRadioButton&label=Accounts'   # a Settings tab
 "$Q" ax press 'role=AXCheckBox&label=Show account&nth=2'   # the second match
 "$Q" ax type  id=qotafolio.auth.nameField "Test account"    # type into a field, as dictation does
+"$Q" ax scroll 'label=Points used this week'            # scroll the panel until the element shows whole
 "$Q" says                                       # the open panel's cards against the recording's says.txt
 "$Q" reopen                                    # a second process by path; it rings the running one and exits
 ```
 
 - `qfv reopen` starts a second process of the lane's build, as a second copy of the app does. The second process rings the running one through the lease and exits. Finder, the Dock and Spotlight start no second process: they send the running app a reopen event, which `qfv` does not drive.
-- Selectors: `id=` exact AXIdentifier, `role=` exact AXRole, `label=` case-insensitive substring of title, label, value or help, `nth=` the k-th match in tree order. Join terms with `&` and quote the whole selector.
+- Selectors: `id=` exact AXIdentifier, `role=` exact AXRole, `label=` case-insensitive substring of title, label, value, value description or help, `nth=` the k-th match in tree order. Join terms with `&` and quote the whole selector.
 - `qfv ax type` focuses a field and puts the text at its selection, as dictation and Voice Control do, so the field's binding hears it as it hears a typist. It posts no key, so the panel needs no keyboard. `qfv ax set` writes an element's AXValue, which a SwiftUI field shows and its binding never hears.
+- `qfv ax scroll` moves the scroll bar of the list that holds the element until the element shows whole. `AXScrollToVisible` on a panel element scrolls nothing. A press reaches an element below the fold without it; a `shot` does not.
+- An element SwiftUI gives a value, such as the opened card's graph, carries it as `AXValueDescription`, which `qfv` prints as `valueDescription`.
 - An account's identifiers carry its id in lower case. The stage makes each id from the recording's name and the account's, so it is the same at every launch of that recording. `qfv id <account>` prints it.
 - **The panel is transient.** It closes when the owner clicks anywhere else, exactly as it does for a user. Chain the press that opens it and the steps that use it in one shell command with `&&`. If a step reports "no element matches", reopen the panel and repeat the chain.
 - A menu opened with AXPress (the footer's More, a card's More) stays open until one of its items is pressed or the panel closes.
