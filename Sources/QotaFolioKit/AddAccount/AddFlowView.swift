@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 public struct AddFlowView: View {
@@ -9,7 +10,7 @@ public struct AddFlowView: View {
     /// The sentence this view has already spoken about the flow that is running.
     ///
     /// The SENTENCE, not the phase, and that distinction was measured rather than guessed. The
-    /// accessibility probe reported one ChatGPT device code twice, with the
+    /// accessibility probe reported one device code twice, with the
     /// same code and a deadline a few seconds further out. Two phases, not equal, and the user's
     /// code had not changed — so a phase-keyed record spelled the same nine characters at them a
     /// second time. What must not repeat is what they hear, so that is what is recorded. A phase
@@ -72,7 +73,7 @@ public struct AddFlowView: View {
     ///     the same place at the moment they want it rather than at the moment we chose.
     ///   * The step a user is most often moved through is `.starting`, which is replaced again a
     ///     second later. Focus placed there is yanked twice for one sign-in.
-    ///   * Worst: `.anthropicWaitingInBrowser` arrives as the browser takes the foreground. Moving
+    ///   * Worst: `.waitingInBrowser` arrives as the browser takes the foreground. Moving
     ///     assistive focus then would pull the user's VoiceOver cursor out of the sign-in page this
     ///     app just sent them to.
     ///
@@ -142,18 +143,19 @@ public struct AddFlowView: View {
                 cancel: nil
             )
 
-        case .anthropicWaitingInBrowser(let authorizationURL):
-            AnthropicBrowserStep(
+        case .waitingInBrowser(let authorizationURL):
+            BrowserStep(
                 authorizationURL: authorizationURL,
                 reopen: { addFlow.reopenAuthorizationBrowser() },
                 cancel: { addFlow.cancelActiveFlow(.userCancel) }
             )
 
-        case .openAIAwaitingDevice(let userCode, let verificationURL, let expiresAt):
+        case .awaitingDeviceCode(let userCode, let verificationURL, let expiresAt):
             DeviceCodeStep(
                 userCode: userCode,
                 verificationURL: verificationURL,
                 expiresAt: expiresAt,
+                providerName: Provider(flowProvider).name,
                 requestNewCode: { addFlow.requestNewDeviceCode() },
                 cancel: { addFlow.cancelActiveFlow(.userCancel) }
             )

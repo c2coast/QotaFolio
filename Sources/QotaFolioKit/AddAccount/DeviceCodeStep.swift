@@ -6,6 +6,8 @@ public struct DeviceCodeStep: View {
     public let userCode: String
     public let verificationURL: URL
     public let expiresAt: Date
+    /// The provider's name, which the step's words say: "Sign in to" and the name.
+    public let providerName: String
     public let requestNewCode: () -> Void
     public let cancel: () -> Void
 
@@ -19,12 +21,14 @@ public struct DeviceCodeStep: View {
         userCode: String,
         verificationURL: URL,
         expiresAt: Date,
+        providerName: String,
         requestNewCode: @escaping () -> Void,
         cancel: @escaping () -> Void
     ) {
         self.userCode = userCode
         self.verificationURL = verificationURL
         self.expiresAt = expiresAt
+        self.providerName = providerName
         self.requestNewCode = requestNewCode
         self.cancel = cancel
     }
@@ -69,30 +73,28 @@ public struct DeviceCodeStep: View {
         let remaining = max(0, Int(ceil(expiresAt.timeIntervalSince(now))))
 
         return VStack(alignment: .leading, spacing: 16) {
-            Text(qfLocalized("auth.heading.signIn.chatGPT", defaultValue: "Sign in to ChatGPT", comment: "Heading for the ChatGPT device-code sign-in flow."))
+            Text(qfLocalized("auth.heading.signIn.deviceCode", defaultValue: "Sign in to \(providerName)", comment: "Heading for a device-code sign-in, with the provider's name."))
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AXIdentifiers.authHeading)
 
             if expired {
                 Label(
-                    qfLocalized("auth.chatgpt.expired", defaultValue: "Code expired", comment: "The ChatGPT device code is no longer valid."),
+                    qfLocalized("auth.deviceCode.expired", defaultValue: "Code expired", comment: "The device code is no longer valid."),
                     systemImage: "clock.badge.exclamationmark"
                 )
                 .font(.headline)
                 .foregroundStyle(.orange)
 
-                Text(qfLocalized(
-                    "auth.chatgpt.expired.body",
-                    defaultValue: "Get a new code to continue. The ChatGPT authorization page remains the correct page.",
-                    comment: "Instructions after a ChatGPT device code expires."
+                Text(qfLocalized("auth.deviceCode.expired.body",
+                    defaultValue: "Get a new code to continue. The \(providerName) authorization page remains the correct page.",
+                    comment: "Instructions after a device code expires, with the provider's name."
                 ))
                 .foregroundStyle(.secondary)
             } else {
-                Text(qfLocalized(
-                    "auth.chatgpt.instructions",
+                Text(qfLocalized("auth.deviceCode.instructions",
                     defaultValue: "Open the page below and enter this code:",
-                    comment: "Instructions for the active ChatGPT device-code flow."
+                    comment: "Instructions for the active device-code sign-in."
                 ))
                 .font(.body)
                 .foregroundStyle(.secondary)
@@ -101,9 +103,9 @@ public struct DeviceCodeStep: View {
                     Text(userCode)
                         .font(.system(.title2, design: .monospaced, weight: .semibold))
                         .textSelection(.enabled)
-                        .accessibilityLabel(qfLocalized("auth.chatgpt.code.label", defaultValue: "ChatGPT device code", comment: "VoiceOver label for the exact ChatGPT device code."))
+                        .accessibilityLabel(qfLocalized("auth.deviceCode.code.label", defaultValue: "\(providerName) device code", comment: "VoiceOver label for the exact device code, with the provider's name."))
                         .accessibilityValue(spokenCode)
-                        .accessibilityIdentifier(AXIdentifiers.chatGPTCode)
+                        .accessibilityIdentifier(AXIdentifiers.deviceCode)
 
                     Spacer()
 
@@ -114,12 +116,12 @@ public struct DeviceCodeStep: View {
                         )
                     } label: {
                         Label(
-                            qfLocalized("auth.chatgpt.copyCode", defaultValue: "Copy code", comment: "Copy the exact ChatGPT device code."),
+                            qfLocalized("auth.deviceCode.copyCode", defaultValue: "Copy code", comment: "Copy the exact device code."),
                             systemImage: "doc.on.doc"
                         )
                     }
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                    .accessibilityIdentifier(AXIdentifiers.chatGPTCopyCode)
+                    .accessibilityIdentifier(AXIdentifiers.deviceCodeCopy)
                 }
                 .padding(12)
                 .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -149,7 +151,7 @@ public struct DeviceCodeStep: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
-                .accessibilityIdentifier(AXIdentifiers.chatGPTStatus)
+                .accessibilityIdentifier(AXIdentifiers.deviceCodeStatus)
                 .accessibilityHidden(expired)
 
             HStack {
@@ -165,13 +167,13 @@ public struct DeviceCodeStep: View {
                 if expired {
                     Button(action: requestNewCode) {
                         Label(
-                            qfLocalized("auth.chatgpt.getNewCode", defaultValue: "Get a new code", comment: "Request a fresh ChatGPT device code."),
+                            qfLocalized("auth.deviceCode.getNewCode", defaultValue: "Get a new code", comment: "Request a fresh device code."),
                             systemImage: "arrow.clockwise"
                         )
                     }
                     .buttonStyle(.borderedProminent)
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                    .accessibilityIdentifier(AXIdentifiers.chatGPTGetNewCode)
+                    .accessibilityIdentifier(AXIdentifiers.deviceCodeGetNew)
                 }
             }
         }
@@ -182,13 +184,13 @@ public struct DeviceCodeStep: View {
             NSWorkspace.shared.open(verificationURL)
         } label: {
             Label(
-                qfLocalized("auth.chatgpt.openPage", defaultValue: "Open ChatGPT authorization page", comment: "Open the ChatGPT device authorization page."),
+                qfLocalized("auth.deviceCode.openPage", defaultValue: "Open \(providerName) authorization page", comment: "Open the provider's device authorization page, with the provider's name."),
                 systemImage: "arrow.up.forward.app"
             )
         }
         .buttonStyle(.borderedProminent)
         .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-        .accessibilityIdentifier(AXIdentifiers.chatGPTOpenVerification)
+        .accessibilityIdentifier(AXIdentifiers.deviceCodeOpenPage)
     }
 
     private var copyAddressButton: some View {
@@ -199,12 +201,12 @@ public struct DeviceCodeStep: View {
             )
         } label: {
             Label(
-                qfLocalized("auth.chatgpt.copyAddress", defaultValue: "Copy web address", comment: "Copy the ChatGPT device authorization URL."),
+                qfLocalized("auth.deviceCode.copyAddress", defaultValue: "Copy web address", comment: "Copy the provider's device authorization URL."),
                 systemImage: "link"
             )
         }
         .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-        .accessibilityIdentifier(AXIdentifiers.chatGPTCopyVerificationURL)
+        .accessibilityIdentifier(AXIdentifiers.deviceCodeCopyAddress)
     }
 
     /// The code spelled out, from the one derivation the arrival announcement also reads.
@@ -218,10 +220,9 @@ public struct DeviceCodeStep: View {
     private func expirationText(_ seconds: Int) -> String {
         let minutes = seconds / 60
         let remainder = seconds % 60
-        return qfLocalized(
-            "auth.chatgpt.expires",
+        return qfLocalized("auth.deviceCode.expires",
             defaultValue: "Code expires in \(minutes)m \(remainder)s",
-            comment: "Visible countdown for the active ChatGPT device code. Never announce every tick."
+            comment: "Visible countdown for the active device code. Never announce every tick."
         )
     }
 

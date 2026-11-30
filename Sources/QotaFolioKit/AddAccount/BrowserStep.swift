@@ -1,7 +1,7 @@
 import SwiftUI
 import QotaFolioCore
 
-public struct AnthropicBrowserStep: View {
+public struct BrowserStep: View {
     public let authorizationURL: URL
     public let reopen: () -> Void
     public let cancel: () -> Void
@@ -19,10 +19,9 @@ public struct AnthropicBrowserStep: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label {
-                Text(qfLocalized(
-                    "auth.anthropic.waiting",
-                    defaultValue: "Waiting for \(authorizationURL.host() ?? "claude.ai") to confirm…",
-                    comment: "Anthropic browser OAuth wait state. Only the host is shown."
+                Text(qfLocalized("auth.browser.waiting",
+                    defaultValue: "Waiting for \(authorizationURL.host() ?? authorizationURL.absoluteString) to confirm…",
+                    comment: "A browser sign-in's wait state. Only the host is shown."
                 ))
                 .font(.title3.weight(.semibold))
             } icon: {
@@ -30,12 +29,11 @@ public struct AnthropicBrowserStep: View {
                     .foregroundStyle(Color.accentColor)
             }
             .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier(AXIdentifiers.anthropicStatus)
+            .accessibilityIdentifier(AXIdentifiers.browserStatus)
 
-            Text(qfLocalized(
-                "auth.anthropic.body",
+            Text(qfLocalized("auth.browser.body",
                 defaultValue: "Finish signing in in your browser. You can reopen the same authorization page without restarting this sign-in.",
-                comment: "Anthropic loopback OAuth instructions."
+                comment: "Instructions while a browser sign-in waits for the provider's answer."
             ))
             .font(.body)
             .foregroundStyle(.secondary)
@@ -53,13 +51,13 @@ public struct AnthropicBrowserStep: View {
 
                 Button(action: reopen) {
                     Label(
-                        qfLocalized("auth.anthropic.openAgain", defaultValue: "Open browser again", comment: "Reopen the live Anthropic authorization URL."),
+                        qfLocalized("auth.browser.openAgain", defaultValue: "Open browser again", comment: "Reopen the live authorization URL of a browser sign-in."),
                         systemImage: "arrow.up.forward.app"
                     )
                 }
                 .buttonStyle(.borderedProminent)
                 .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.anthropicOpenBrowser)
+                .accessibilityIdentifier(AXIdentifiers.browserOpenAgain)
             }
         }
     }

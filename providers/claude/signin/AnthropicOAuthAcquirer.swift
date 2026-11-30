@@ -82,7 +82,7 @@ public nonisolated struct AnthropicOAuthAcquirer: OAuthTokenAcquirer {
         throw CancellationError()
       }
 
-      await report(.anthropicWaitingInBrowser(authorizationURL: authorizeURL))
+      await report(.waitingInBrowser(authorizationURL: authorizeURL))
 
       let callback: AnthropicCallbackOutcome
       do {

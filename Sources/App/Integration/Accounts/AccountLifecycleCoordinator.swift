@@ -307,14 +307,14 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     }
 
     func requestNewDeviceCode() {
-        guard activeFlowProvider == .openai,
+        guard let provider = activeFlowProvider, ProviderSignIns.steps(for: provider) == .deviceCode,
               accountChangesAreOpen,
               retryIsAllowedNow() else {
             return
         }
 
         switch activeFlow {
-        case .some(.openAIAwaitingDevice):
+        case .some(.awaitingDeviceCode):
             replaceLiveDeviceCodeAttempt()
         case .some(.failed(.deadlineExpired)),
              .some(.failed(.startFailed)):
@@ -326,8 +326,8 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     func reopenAuthorizationBrowser() {
         guard accountChangesAreOpen,
-              activeFlowProvider == .anthropic,
-              case .some(.anthropicWaitingInBrowser(let authorizationURL)) = activeFlow,
+              let provider = activeFlowProvider, ProviderSignIns.steps(for: provider) == .browser,
+              case .some(.waitingInBrowser(let authorizationURL)) = activeFlow,
               browserOpenTask == nil else {
             return
         }
@@ -618,8 +618,8 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// Refusing an add because a profile request timed out would block a legitimate account over
     /// a network blip, and a row with no identity is a state the app already supports.
     ///
-    /// Anthropic costs one GET to `/api/oauth/profile`. ChatGPT costs no request at all, because
-    /// the grant already carries the account id.
+    /// The provider's sign-in answers it: one costs a GET to its profile address, another no request
+    /// at all, because its grant already carries the account id.
     private func fetchProviderIdentity(
         for accountID: AccountID,
         provider: AccountProvider
@@ -881,13 +881,13 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     private func replaceLiveDeviceCodeAttempt() {
         guard let flowContext = context,
-              flowContext.provider == .openai,
+              let provider = flowContext.provider, ProviderSignIns.steps(for: provider) == .deviceCode,
               let accountID = flowContext.accountID else {
             return
         }
 
-        let acquirer = makeSignInFlow(.openai)
-        guard acquirer.provider == .openai else { return }
+        let acquirer = makeSignInFlow(provider)
+        guard acquirer.provider == provider else { return }
 
         let retiringTask = flowTask
         retiringTask?.cancel()
@@ -896,7 +896,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         let channel = startChannel()
         let request = CredentialStoreRequest(
             accountID: accountID,
-            provider: .openai,
+            provider: provider,
             purpose: flowContext.purpose
         )
         startDriving(

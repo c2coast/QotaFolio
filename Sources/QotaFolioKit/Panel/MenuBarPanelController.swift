@@ -322,8 +322,8 @@ nonisolated func surfaceHoldingAddFlow(
         // in another application. While this panel is showing an account flow that other
         // application is a browser this app opened, on a page this app sent the user to, and the
         // click is part of the transaction rather than a dismissal of it. The panel is then the
-        // surface that flow has: it is where a ChatGPT device code is displayed and where an
-        // Anthropic sign-in reports its progress, and the app has no Dock icon, no window and no
+        // surface that flow has: it is where a device code is displayed and where a browser
+        // sign-in reports its progress, and the app has no Dock icon, no window and no
         // Cmd-Tab entry to return to once it is gone. Every other reason dismisses — including a
         // click on this app's own Settings window, which is a deliberate move elsewhere.
         //
@@ -414,9 +414,9 @@ nonisolated func surfaceHoldingAddFlow(
 
     /// True when a flow that was waiting on a browser is not waiting any more.
     ///
-    /// Both providers pass through here. Anthropic's loopback listener receives the callback and
-    /// the flow leaves `.anthropicWaitingInBrowser`; ChatGPT's device poll succeeds and the flow
-    /// leaves `.openAIAwaitingDevice`. A denial counts too — the listener answers the browser with
+    /// Both kinds of sign-in pass through here. A browser sign-in's loopback listener receives the
+    /// callback and the flow leaves `.waitingInBrowser`; a device code's poll succeeds and the flow
+    /// leaves `.awaitingDeviceCode`. A denial counts too — the listener answers the browser with
     /// "Authorization was denied. You can return to QotaFolio", and a promise of a return is a
     /// promise whether the answer was yes or no.
     ///
@@ -433,7 +433,7 @@ nonisolated func surfaceHoldingAddFlow(
         to current: AccountFlowPhase?
     ) -> Bool {
         switch previous {
-        case .anthropicWaitingInBrowser?, .openAIAwaitingDevice?:
+        case .waitingInBrowser?, .awaitingDeviceCode?:
             break
         default:
             return false

@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 // The terminal sign-in failure step. The taxonomy it renders — title, detail, supporting text, affordance and enabled-state for
@@ -62,7 +63,7 @@ public struct AuthFailureStep: View {
     }
 
     var retryIdentifier: String {
-        AuthFailurePresentation.retryAccessibilityIdentifier(for: provider)
+        AuthFailurePresentation.retryAccessibilityIdentifier(for: ProviderSignIns.steps(for: provider))
     }
 
     /// One tick a second for the seconds the gate has left, plus the one that re-enables it.
@@ -89,7 +90,9 @@ public struct AuthFailureStep: View {
     }
 
     private func makePresentation(now: ContinuousClock.Instant) -> AuthFailurePresentation {
-        AuthFailurePresentation.make(failure: failure, provider: provider, now: now)
+        AuthFailurePresentation.make(
+            failure: failure, steps: ProviderSignIns.steps(for: provider), providerName: Provider(provider).name, now: now
+        )
     }
 
     private func content(_ presentation: AuthFailurePresentation) -> some View {

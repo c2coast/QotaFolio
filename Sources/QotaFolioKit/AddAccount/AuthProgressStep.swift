@@ -65,7 +65,7 @@ public struct AuthProgressStep: View {
             qfLocalized("auth.progress.exchanging", defaultValue: "Finishing sign-in…", comment: "Provider code is being exchanged for credentials.")
         case .storing:
             qfLocalized("auth.progress.storing", defaultValue: "Saving sign-in…", comment: "Credential is being saved to the Mac Keychain.")
-        case .naming, .anthropicWaitingInBrowser, .openAIAwaitingDevice, .connected, .failed:
+        case .naming, .waitingInBrowser, .awaitingDeviceCode, .connected, .failed:
             qfLocalized("auth.progress.starting", defaultValue: "Starting sign-in…", comment: "Provider sign-in is starting.")
         }
     }

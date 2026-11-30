@@ -112,7 +112,7 @@ public nonisolated enum FixtureUIScenarios {
             pollStatus: [:],
             loadState: .loaded,
             recoveryAdvisory: nil,
-            activeFlow: .openAIAwaitingDevice(
+            activeFlow: .awaitingDeviceCode(
                 userCode: "ABCD-EFGH",
                 verificationURL: URL(string: "https://auth.openai.com/codex/device")!,
                 expiresAt: now.addingTimeInterval(900)

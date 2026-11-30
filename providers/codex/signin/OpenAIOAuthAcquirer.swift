@@ -64,7 +64,7 @@ public nonisolated struct OpenAIOAuthAcquirer: OAuthTokenAcquirer {
         }
 
         await report(
-            .openAIAwaitingDevice(
+            .awaitingDeviceCode(
                 userCode: start.userCode,
                 verificationURL: verificationURL,
                 expiresAt: displayExpiresAt

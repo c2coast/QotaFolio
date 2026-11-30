@@ -2,7 +2,7 @@ import Foundation
 import struct Kit.Provider
 import QotaFolioCore
 
-/// The ChatGPT device code as it has to be HEARD: one character at a time.
+/// A device code as it has to be HEARD: one character at a time.
 ///
 /// `A1B2-C3D4` read as a word is a noise, and the user's whole task at that step is to transcribe
 /// it into a browser. Spelled out, every character arrives on its own.
@@ -43,7 +43,7 @@ public nonisolated func spokenDeviceCode(_ userCode: String) -> String {
 /// - Parameters:
 ///   - phase: the step that has just arrived.
 ///   - provider: the provider this flow signs in to. It names the provider in the starting
-///     sentence and selects the failure taxonomy's per-provider copy.
+///     sentence and the device code's, and its kind of sign-in selects the failure taxonomy's copy.
 ///   - now: read only by the failure taxonomy, whose rate-limit copy counts down.
 public nonisolated func addFlowArrivalAnnouncement(
     _ phase: AccountFlowPhase,
@@ -70,25 +70,23 @@ public nonisolated func addFlowArrivalAnnouncement(
             comment: "VoiceOver announcement when a sign-in starts and the naming step is replaced by the progress step."
         )
 
-    case .anthropicWaitingInBrowser(let authorizationURL):
+    case .waitingInBrowser(let authorizationURL):
         // The hand-off. This is the sentence that decides whether the user knows to go to their
         // browser or is simply stranded, and the panel survives the hand-off, so "QotaFolio is
         // waiting" is a promise the app keeps. Only the HOST is spoken: the query carries the live
         // CSRF state and the PKCE challenge, which are never rendered anywhere.
-        return qfLocalized(
-            "announce.auth.anthropicBrowser",
-            defaultValue: "Finish signing in to \(authorizationURL.host() ?? "claude.ai") in your browser. QotaFolio is waiting.",
-            comment: "VoiceOver announcement when the Anthropic sign-in hands the user to their browser. Only the host is spoken."
+        return qfLocalized("announce.auth.browser",
+            defaultValue: "Finish signing in to \(authorizationURL.host() ?? authorizationURL.absoluteString) in your browser. QotaFolio is waiting.",
+            comment: "VoiceOver announcement when a browser sign-in hands the user to their browser. Only the host is spoken."
         )
 
-    case .openAIAwaitingDevice(let userCode, _, _):
+    case .awaitingDeviceCode(let userCode, _, _):
         // The one credential-adjacent value this app displays on purpose, and the user has to copy
         // it by hand. The sentence says what to do first and ends with the code, so nothing follows
         // the characters they are trying to write down.
-        return qfLocalized(
-            "announce.auth.deviceCode",
-            defaultValue: "Enter this code on the ChatGPT authorization page in your browser: \(spokenDeviceCode(userCode))",
-            comment: "VoiceOver announcement when the ChatGPT device code appears. The code is spelled one character at a time so it can be transcribed."
+        return qfLocalized("announce.auth.deviceCode",
+            defaultValue: "Enter this code on the \(Provider(provider).name) authorization page in your browser: \(spokenDeviceCode(userCode))",
+            comment: "VoiceOver announcement when a device code appears, with the provider's name. The code is spelled one character at a time so it can be transcribed."
         )
 
     case .exchanging, .storing:
@@ -108,6 +106,8 @@ public nonisolated func addFlowArrivalAnnouncement(
         // it answers it wrong twice: a second, different failure reuses the same view identity and
         // is never announced, and a view that appears again re-announces a failure the user heard
         // already.
-        return AuthFailurePresentation.make(failure: failure, provider: provider, now: now).title
+        return AuthFailurePresentation.make(
+            failure: failure, steps: ProviderSignIns.steps(for: provider), providerName: Provider(provider).name, now: now
+        ).title
     }
 }

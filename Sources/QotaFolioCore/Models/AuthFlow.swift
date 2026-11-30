@@ -10,11 +10,11 @@ public nonisolated enum SignInSteps: Sendable, Equatable {
 }
 
 public nonisolated enum AccountFlowFailure: Equatable, Sendable {   // Every OAuthLoginError case appears here, mapped one for one by the coordinator, plus the failures only the store and the flow itself can produce. `.cancelled` is one of the second group: it arrives from a `CancellationError` inside `performStore`, never from the login half.
-  case browserOpenFailed          // Anthropic only. ChatGPT's device flow needs no local browser, so a failed open there leaves .openAIAwaitingDevice live and the user copies the URL instead. Here the listener is already stopped and the transaction is dead, so a fresh sign-in through retryActiveFlow() is the only affordance.
+  case browserOpenFailed          // A browser sign-in only. A device-code flow needs no local browser, so a failed open there leaves .awaitingDeviceCode live and the user copies the URL instead. Here the listener is already stopped and the transaction is dead, so a fresh sign-in through retryActiveFlow() is the only affordance.
   case startFailed(DeviceCodeStartFailure)   // The payload is CARRIED across the mapping rather than dropped. A bare case leaves the panel
                                              // unable to tell "429, try shortly" from "your admin disabled device-code sign-in, you cannot
                                              // add this account", so both would arrive at the user as one generic "Try again".
-  case deadlineExpired            // Anthropic ~10m transaction / OpenAI 15m device code — offer "Get a new code" / "Try again"
+  case deadlineExpired            // the provider's deadline: a browser sign-in's transaction or a device code — offer "Try again" / "Get a new code"
   case denied                     // provider auth denial (terminal, no exchange)
   case listenerUnavailable        // the loopback listener could not bind — a port already taken, or the sandbox refusing network.server
   case exchangeFailed             // token exchange rejected (single-use, no auto-retry)
@@ -33,8 +33,8 @@ public nonisolated enum AccountFlowFailure: Equatable, Sendable {   // Every OAu
 public nonisolated enum AccountFlowPhase: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {   // The UI-facing projection of a sign-in, symmetric with AccountPollStatus. The coordinator owns the machine and the panel only switches on it; the acquirer emits the mid-flow subset (WaitingInBrowser/AwaitingDevice/exchanging) through `report`.
   case naming                                                                          // entering the display name (pre-auth, .add)
   case starting                                                                        // flow starting — slot reserved (.add only; reauth reserves none), acquirer being built. Both add and reauth pass through here.
-  case anthropicWaitingInBrowser(authorizationURL: URL)   // The URL is CARRIED, not merely described in prose: `reopenAuthorizationBrowser()` has no other source for one. It re-opens the SAME live URL — same state, same PKCE, same port — and never starts a new flow.
-  case openAIAwaitingDevice(userCode: String, verificationURL: URL, expiresAt: Date)   // device code shown; polling
+  case waitingInBrowser(authorizationURL: URL)   // The URL is CARRIED, not merely described in prose: `reopenAuthorizationBrowser()` has no other source for one. It re-opens the SAME live URL — same state, same PKCE, same port — and never starts a new flow.
+  case awaitingDeviceCode(userCode: String, verificationURL: URL, expiresAt: Date)   // device code shown; polling
   case exchanging                                                                      // callback/code received; exchanging
   case storing                                                                         // performStore committing
   case connected                                                                       // **TRANSIENT — this phase NEVER persists in `activeFlow`.** After this attempt's channel is finished and drained, the coordinator checks `channel.id == attempt` once more, then finalizes in one synchronous no-suspension segment: catalog append/markConnected → set pendingConnectedAnnouncement → `activeFlow = nil`. `.connected` may be emitted through `report:` as a momentary phase and may be observed for the length of one render, but it is never a state a dismissal has to clear. **The ROW + the announcement are the success signal**, so there is no separate result carrier for a surface to read. Consequences: the Escape table's second arm is `.failed`-only, the hide edge's "clears a TERMINAL .failed" is COMPLETE, and a flow that completes while the panel is hidden leaves `activeFlow == nil` with the announcement pending — so an add-flow view never outranks the account list when the panel is opened next.
@@ -50,8 +50,8 @@ public nonisolated enum AccountFlowPhase: Equatable, Sendable, CustomStringConve
     switch self {
     case .naming: "naming"
     case .starting: "starting"
-    case .anthropicWaitingInBrowser(let url): "anthropicWaitingInBrowser(host: \(url.host() ?? "?"))"
-    case .openAIAwaitingDevice(let userCode, _, _): "openAIAwaitingDevice(userCode: \(userCode))"
+    case .waitingInBrowser(let url): "waitingInBrowser(host: \(url.host() ?? "?"))"
+    case .awaitingDeviceCode(let userCode, _, _): "awaitingDeviceCode(userCode: \(userCode))"
     case .exchanging: "exchanging"
     case .storing: "storing"
     case .connected: "connected"
@@ -101,7 +101,7 @@ public nonisolated enum FlowDismissalReason: Equatable, Sendable { case userCanc
 
 @MainActor public protocol AddFlowPresenting: AnyObject, Observable {
   var activeFlow: AccountFlowPhase? { get }              // nil = no flow; the panel renders a projection and NEVER owns flow state
-  var activeFlowProvider: AccountProvider? { get }       // set for the flow's whole lifetime INCLUDING terminal .failed — without it `.deadlineExpired`'s affordance copy and the per-provider retry identifiers are underivable from any declared surface
+  var activeFlowProvider: AccountProvider? { get }       // set for the flow's whole lifetime INCLUDING terminal .failed — without it `.deadlineExpired`'s affordance copy and the retry identifier of its kind of sign-in are underivable from any declared surface
   var pendingConnectedAnnouncement: AccountID? { get }   // set on EVERY receipt (the finalize order is unconditional — it does not consult visibility); consumed on one of the two triggers below, so it is pending only for as long as it takes the nearer one to fire
   func consumeConnectedAnnouncement() -> AccountID?      // The announcement's DECLARED CONSUMER — returns the pending ID and CLEARS it ATOMICALLY (one @MainActor call; a read-then-clear pair would race the panel's own read on the same edge). The property above stays for the panel's rendering and observation; THIS is the only clearer. Idempotent: a second call on the same trigger returns nil.
     // ── **TWO CONSUMER TRIGGERS, NOT ONE.** The panel calls `consumeConnectedAnnouncement()` and announces a non-nil result:
@@ -134,8 +134,8 @@ public nonisolated enum FlowDismissalReason: Equatable, Sendable { case userCanc
   func cancelActiveFlow(_ reason: FlowDismissalReason)
   func acknowledgeFailure()                               // clears a TERMINAL .failed flow without cancelling anything live
   func retryActiveFlow()                                  // generic retry for a terminal failure — starts a FRESH flow; also the ONLY affordance for .browserOpenFailed (on that path the listener and the transaction are already dead, so "Open browser again" is impossible)
-  func requestNewDeviceCode()                             // OpenAI: user asked for a fresh code. Gated by DeviceCodeStartFailure.rateLimited(retryAt:) — the panel disables the retry affordance until that instant when the provider named one; the coordinator NEVER auto-retries. Both halves of the gate read the SAME instant off the failure, so the panel and the coordinator cannot disagree about when the gate opens.
-  func reopenAuthorizationBrowser()                       // Anthropic: "Open browser again" — re-opens the SAME live authorize URL (same state/PKCE/port); it does NOT start a new flow; valid ONLY in .anthropicWaitingInBrowser
+  func requestNewDeviceCode()                             // A device-code sign-in: user asked for a fresh code. Gated by DeviceCodeStartFailure.rateLimited(retryAt:) — the panel disables the retry affordance until that instant when the provider named one; the coordinator NEVER auto-retries. Both halves of the gate read the SAME instant off the failure, so the panel and the coordinator cannot disagree about when the gate opens.
+  func reopenAuthorizationBrowser()                       // A browser sign-in: "Open browser again" — re-opens the SAME live authorize URL (same state/PKCE/port); it does NOT start a new flow; valid ONLY in .waitingInBrowser
   // The removal answers. Deliberately NOT `@discardableResult`: under warnings-as-errors a caller that drops
   // the answer does not compile, so a further guard cannot be added without a case, and a case
   // cannot be added without a sentence for the user to read.
