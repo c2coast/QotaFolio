@@ -1,0 +1,68 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Personal Claude",
+      "provider": "anthropic",
+      "signIn": { "access": "personal.access", "refresh": "personal.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-30 10:00"], "used": [["2026-11-23 10:00", 0], ["2026-11-26 14:00", 30]] },
+          "Fable week": { "resets": ["2026-11-30 10:00"], "used": [["2026-11-23 10:00", 0], ["2026-11-26 14:00", 56]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/personal-usage.json" }] }
+    },
+    {
+      "name": "Work ChatGPT",
+      "provider": "openai",
+      "signIn": { "access": "work.access", "refresh": "work.refresh", "account": "work-workspace", "received": "2026-11-26 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Plus",
+        "limits": {
+          "week": { "resets": ["2026-11-30 08:00"], "used": [["2026-11-23 08:00", 0], ["2026-11-26 14:00", 37]] },
+          "session": { "resets": ["2026-11-26 17:00"], "used": [["2026-11-26 12:00", 10], ["2026-11-26 14:00", 18]] }
+        }
+      },
+      "answers": { "openai.usage": [{ "status": 200, "body": "<html>maintenance</html>" }] }
+    },
+    {
+      "name": "Research Claude",
+      "provider": "anthropic",
+      "signIn": { "access": "research.access", "refresh": "research.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-12-01 09:00"], "used": [["2026-11-24 09:00", 0], ["2026-11-26 14:00", 22]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/research-usage.json" }] }
+    },
+    {
+      "name": "Family ChatGPT",
+      "provider": "openai",
+      "history": {
+        "every": 30,
+        "plan": "Plus",
+        "limits": {
+          "week": { "resets": ["2026-11-30 08:00"], "used": [["2026-11-23 08:00", 0], ["2026-11-26 14:00", 74]] }
+        }
+      }
+    },
+    {
+      "name": "Archive Claude",
+      "provider": "anthropic",
+      "signIn": { "access": "archive.access", "refresh": "archive.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 53]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/archive-usage.json" }] }
+    }
+  ]
+}

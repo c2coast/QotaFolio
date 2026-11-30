@@ -1,0 +1,38 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Personal",
+      "provider": "anthropic",
+      "signIn": { "access": "personal.access", "refresh": "personal.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 47]] },
+          "Fable week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 8]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/personal-usage.json" }] }
+    },
+    {
+      "name": "Attilus",
+      "provider": "anthropic",
+      "signIn": { "access": "attilus.access", "refresh": "attilus.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-29 18:00"], "used": [["2026-11-22 18:27", 0], ["2026-11-26 13:27", 55]] },
+          "session": { "resets": ["2026-11-26 15:43"], "used": [["2026-11-26 08:57", 40], ["2026-11-26 13:27", 71]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 429, "headers": { "Retry-After": "720" }, "body": { "error": { "type": "rate_limit_error" } } }] }
+    },
+    {
+      "name": "Work",
+      "provider": "openai",
+      "signIn": { "access": "work.access", "refresh": "work.refresh", "account": "work-workspace", "received": "2026-11-26 09:00" },
+      "answers": { "openai.usage": [{ "error": "cannotConnectToHost" }] }
+    }
+  ]
+}

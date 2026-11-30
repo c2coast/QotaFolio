@@ -73,7 +73,7 @@ public nonisolated struct CardWords: Equatable, Sendable {
         case .windows:
             if face.isSpent {
                 if let backAt {
-                    clauses.append(qfLocalized("face.ax.spentBack", defaultValue: "Spent, back \(backAt).", comment: "VoiceOver clause for an account with nothing spendable now, and the clock time it comes back."))
+                    clauses.append(qfLocalized("face.ax.spentBack", defaultValue: "Spent, back at \(backAt).", comment: "VoiceOver clause for an account with nothing spendable now, and the clock time it comes back."))
                 } else {
                     clauses.append(qfLocalized("face.ax.spent", defaultValue: "Spent.", comment: "VoiceOver clause for an account with nothing spendable now and no return time reported."))
                 }

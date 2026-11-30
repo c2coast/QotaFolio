@@ -1,0 +1,51 @@
+# What each card says on Thu 26 Nov 2026 at 14:05 in London, once the launch's poll is answered.
+# London keeps UTC in November, so every time below is the answers' own. A card is its spoken label,
+# then its spoken value, one sentence a line. Worked by hand:
+#
+# The week's start is its reset less seven days, and its pace is the points used since then over the
+# hours since then. The last three hours decide instead when they moved two points or more. A verdict
+# is said only if one whole percent either way, at its own step, says the same. A reading holds each
+# percent in hundredths, which moves none of the verdicts below.
+#
+# Personal's week began Fri 13:00, 145 h 05 min ago: 47 points is 0.3240 an hour. The line from 0 to
+# 47 read 46.05 at 11:05, so the last three hours moved 0.95 points and the pace decides. 22 h 55 min to
+# the reset add 7.42 points: the week lands at 54.42, and 100 - 54 is 46 left. Fable is 8 of the 47
+# points, so its pace is 0.3240 x 8/47 = 0.0551 an hour: it adds 1.26 and lands at 9.26, 91 left. At
+# 0.5 points less and the step's higher pace, or more and the lower, neither reaches 100 before Fri
+# 13:00, so both speak. The answer names no plan: Anthropic sends none.
+#
+# Attilus's week went from 50 at 11:00 to 62 at 14:00, so at 11:05 it read 50.33: 11.67 points in the
+# last three hours, a burn of 3.889 an hour. The 38 points left last 9 h 46 min, to Thu 23:51, and the
+# nearest quarter hour is 23:45. At 61.5 points and (11.67 + 1)/3 = 4.22 an hour it runs out at 23:12,
+# and at 62.5 and (11.67 - 1)/3 = 3.56 at 00:38 Fri, both before Sun 18:00, so it speaks.
+#
+# Work's week began Mon 08:00, 78 h 05 min ago: 37 points is 0.4739 an hour, and the last three hours
+# moved 1.38. 89 h 55 min to Mon 08:00 add 42.61: 79.61, 21 left. The plan is OpenAI's "plus".
+#
+# Spare's session is spent until 14:52, so the account is spent and back then: the header says "Back
+# at Thu 14:52", and the value says it first, in the string catalog's words, "Spent, back at". Its
+# week began Fri 20 Nov 06:00, 152 h 05 min ago: 88 points is 0.5786 an hour, and the last three hours
+# moved 1.74. 15 h 55 min to Fri 06:00 add 9.21: 97.21, 3 left. At 87.5 points and the higher step it
+# would take 21.5 hours to reach 100, more than the 15.9 left, so it speaks. "pro" is the plan OpenAI's
+# clients print as "Pro 20x".
+#
+# A session's row has no verdict.
+
+Personal, Anthropic
+  Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
+  Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
+  Session, 38% used, resets Thu 16:45.
+
+Attilus, Anthropic
+  Weekly, 62% used, resets Sun 18:00, runs out around Thu 23:45.
+
+Work, ChatGPT
+  Plus.
+  Weekly, 37% used, resets Mon 08:00, lasts with about 21% left.
+  Session, 18% used, resets Thu 17:00.
+
+Spare, ChatGPT
+  Pro 20x.
+  Spent, back at Thu 14:52.
+  Weekly, 88% used, resets Fri 06:00, lasts with about 3% left.
+  Session, 100% used, resets Thu 14:52.

@@ -1,0 +1,16 @@
+# What the card of an account connected a quarter of an hour ago says on Thu 26 Nov 2026 at 14:05 in
+# London, once the launch's poll is answered. London keeps UTC in November. Worked by hand:
+#
+# The app has read the account three times, at 13:50, 13:55 and 14:00, and the launch reads it at
+# 14:05. Its week began Wed 25 Nov 12:00, so before the first reading the week is drawn from 0 at its
+# start to 3 at 13:50, and at 11:05 it read 3 x 23 h 05 min / 25 h 50 min = 2.68. The last three hours
+# moved 5 - 2.68 = 2.32 points, two or more, so the burn speaks: 0.773 an hour. But one whole percent
+# either way changes what it says. At 4.5 points and (2.32 + 1)/3 = 1.106 an hour the week runs out in
+# 86 hours, before Wed 12:00, 142 hours away; at 5.5 and (2.32 - 1)/3 = 0.440 it lasts, 215 hours. So
+# the week's row says no verdict: a new account's week is inside one step.
+#
+# Wed 2 Dec is six days from today, so its day's name is enough. A session's row has no verdict.
+
+New account, Anthropic
+  Weekly, 5% used, resets Wed 12:00.
+  Session, 8% used, resets Thu 18:50.

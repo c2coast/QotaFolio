@@ -1,0 +1,11 @@
+{
+  "extra_usage": { "is_enabled": true, "monthly_limit": 15000, "used_credits": 1240, "utilization": 8.27, "currency": "GBP", "decimal_places": 2 },
+  "limits": [
+    { "kind": "session", "group": "session", "percent": 38.0, "severity": "normal", "resets_at": "2026-11-26T16:45:00Z" },
+    { "kind": "weekly_all", "group": "weekly", "percent": 47.0, "severity": "normal", "resets_at": "2026-11-27T13:00:00Z" },
+    {
+      "kind": "weekly_scoped", "group": "weekly", "percent": 8.0, "severity": "normal", "resets_at": "2026-11-27T13:00:00Z",
+      "scope": { "model": { "id": "fable", "display_name": "Fable" } }
+    }
+  ]
+}

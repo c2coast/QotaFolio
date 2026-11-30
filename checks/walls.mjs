@@ -306,8 +306,8 @@ export const walls = [
   },
   {
     folder: "app/stage/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
-    importFix: "The stage's tests read recordings and play them, and need nothing else.",
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
+    importFix: "The stage's tests read recordings and play them to the launch the app runs, whose store logs and is observed, and need nothing else.",
     calls: [
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the stage seeds a store in a temporary folder, never a lane's." },
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the stage works in a temporary folder, never in the home folder." },

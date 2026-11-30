@@ -1,0 +1,36 @@
+# What each card says on Thu 26 Nov 2026 at 14:05 in London, once the launch has asked each account.
+# London keeps UTC in November. Worked by hand:
+#
+# Personal is the face's Personal: the same week, the same answer, the same words.
+#
+# Attilus was last read at 13:13, and the launch's asking is answered 503, so the provider could not be
+# reached. The card keeps the 13:13 numbers, its header says "As of Thu 13:13", and its value ends with
+# the asking's sentence and the time the numbers were true at. Its week came with no reset, so the
+# Engine cannot place it in a week: the row says the level and no reset or verdict.
+#
+# Work's usage request is never answered, so the account waits for its first reading.
+#
+# Spare's usage request is refused, 401, and the refresh it then tries is refused for good,
+# invalid_grant. The account needs a new sign-in, and the asking says so. It was never read, so the
+# sentence stands alone.
+#
+# The lab's fifth state, a setup issue, is not here. The app reaches it only when the vault finds no
+# sign-in or another provider's for an account it polls, and the launch's sweep marks either as needing
+# a sign-in first, so no world a launch starts in shows it.
+
+Personal, Anthropic
+  Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
+  Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
+  Session, 38% used, resets Thu 16:45.
+
+Attilus, Anthropic
+  Weekly, 62% used.
+  Session, 71% used, resets Thu 15:43.
+  No reading at Thu 14:05. The provider could not be reached.
+  Numbers as of Thu 13:13.
+
+Work, ChatGPT
+  Waiting for the first reading.
+
+Spare, ChatGPT
+  No reading at Thu 14:05. The account needs a new sign-in.

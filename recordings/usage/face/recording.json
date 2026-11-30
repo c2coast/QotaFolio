@@ -1,0 +1,57 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Personal",
+      "provider": "anthropic",
+      "signIn": { "access": "personal.access", "refresh": "personal.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 47]] },
+          "Fable week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 8]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/personal-usage.json" }] }
+    },
+    {
+      "name": "Attilus",
+      "provider": "anthropic",
+      "signIn": { "access": "attilus.access", "refresh": "attilus.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-29 18:00"], "used": [["2026-11-22 18:00", 0], ["2026-11-26 11:00", 50], ["2026-11-26 14:00", 62]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/attilus-usage.json" }] }
+    },
+    {
+      "name": "Work",
+      "provider": "openai",
+      "signIn": { "access": "work.access", "refresh": "work.refresh", "account": "work-workspace", "received": "2026-11-26 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Plus",
+        "limits": {
+          "week": { "resets": ["2026-11-30 08:00"], "used": [["2026-11-23 08:00", 0], ["2026-11-26 14:00", 37]] }
+        }
+      },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/work-usage.json" }] }
+    },
+    {
+      "name": "Spare",
+      "provider": "openai",
+      "signIn": { "access": "spare.access", "refresh": "spare.refresh", "account": "spare-workspace", "received": "2026-11-26 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Pro 20x",
+        "limits": {
+          "week": { "resets": ["2026-11-27 06:00"], "used": [["2026-11-20 06:00", 0], ["2026-11-26 14:00", 88]] }
+        }
+      },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/spare-usage.json" }] }
+    }
+  ]
+}

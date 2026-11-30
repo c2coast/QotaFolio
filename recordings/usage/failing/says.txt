@@ -1,0 +1,30 @@
+# What each card says on Thu 26 Nov 2026 at 14:05 in London, once the launch has asked each account:
+# one whole, one whose asking failed after a reading, and one never read. London keeps UTC in November.
+# Worked by hand:
+#
+# Personal is the face's Personal: the same week, the same answer, the same words.
+#
+# Attilus was last read at 13:27, and the launch's asking is answered 429 with Retry-After: the
+# provider asked the app to slow down. The card keeps the 13:27 numbers with "As of Thu 13:27", and the
+# verdict is the one of that reading. Its week began Sun 22 Nov 18:00, 91 h 27 min before 13:27: 55
+# points is 0.6014 an hour. The line from 0 at 18:27 to 55 at 13:27 rises 0.604 an hour, so the last
+# three hours moved 1.81 points and the pace decides. 45 points left last 74 h 49 min, to Sun 16:16,
+# before the reset at Sun 18:00, 76 h 33 min away; the nearest quarter hour is 16:15. At 54.5 points
+# and the higher step it runs out in 74 h 58 min, at 55.5 and the lower in 74 h 40 min, both before
+# the reset, so it speaks.
+#
+# Work's usage request finds no server. It was never read, so the sentence stands alone.
+
+Personal, Anthropic
+  Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
+  Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
+  Session, 38% used, resets Thu 16:45.
+
+Attilus, Anthropic
+  Weekly, 55% used, resets Sun 18:00, runs out around Sun 16:15.
+  Session, 71% used, resets Thu 15:43.
+  No reading at Thu 14:05. The provider asked the app to slow down.
+  Numbers as of Thu 13:27.
+
+Work, ChatGPT
+  No reading at Thu 14:05. The provider could not be reached.
