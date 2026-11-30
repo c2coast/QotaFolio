@@ -6,13 +6,16 @@ import { test } from "node:test";
 
 const root = new URL("../", import.meta.url);
 
-// The files git would commit, tracked or new, by their path from the repository's root. No rule reads
-// Sources/, the old tree, or .claude/, the sessions' own tooling.
-export const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root })
+// The files git would commit, tracked or new, by their path from the repository's root, without .claude/,
+// the sessions' own tooling. The app is built of them all, the old tree included.
+export const appFiles = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root })
   .toString()
   .split("\0")
-  .filter((p) => p && !p.startsWith("Sources/") && !p.startsWith(".claude/") && !p.includes("/.claude/"))
+  .filter((p) => p && !p.startsWith(".claude/") && !p.includes("/.claude/"))
   .filter((p) => existsSync(new URL(p, root)));
+
+// The new tree's files. No rule reads Sources/, the old tree, but the rules of what the whole app does.
+export const files = appFiles.filter((p) => !p.startsWith("Sources/"));
 
 // A fixture or a recording: data copied from the world, which no person writes by hand.
 export const DATA = /(^|\/)(fixtures|recordings)\//;

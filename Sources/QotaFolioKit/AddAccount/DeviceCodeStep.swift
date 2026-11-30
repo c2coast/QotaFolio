@@ -16,6 +16,7 @@ public struct DeviceCodeStep: View {
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen
     /// The expiry is the app's time, and the countdown's ticks are the Mac's.
     @Environment(\.appClock) private var clock
+    @Environment(\.openURL) private var openURL
 
     public init(
         userCode: String,
@@ -181,7 +182,7 @@ public struct DeviceCodeStep: View {
 
     private var openPageButton: some View {
         Button {
-            NSWorkspace.shared.open(verificationURL)
+            openURL(verificationURL)
         } label: {
             Label(
                 qfLocalized("auth.deviceCode.openPage", defaultValue: "Open \(providerName) authorization page", comment: "Open the provider's device authorization page, with the provider's name."),

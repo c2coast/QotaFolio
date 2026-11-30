@@ -27,6 +27,18 @@ extension EnvironmentValues {
     @Entry public var appClock: AppClock = .mac
 }
 
+extension View {
+    /// Every page and pane a view opens, through `openURL` or a `Link`, goes to the app's browser
+    /// edge: the Mac's browser in the app, the stage's printer on a lane. The runtime sets it on the
+    /// panel and on the Settings window.
+    public func opening(through browser: any BrowserOpening) -> some View {
+        environment(\.openURL, OpenURLAction { url in
+            Task { _ = await browser.open(url) }
+            return .handled
+        })
+    }
+}
+
 /// The one clock the panel runs, gated on the surface being on screen: it hands its content the
 /// instant every row and every spoken sentence is said at, at each minute, the finest step the
 /// panel's words take.

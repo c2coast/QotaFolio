@@ -16,7 +16,8 @@ This folder is the maintained source for verifying what a QotaFolio user can see
 - An account's identifiers carry the id the stage gave it. `"$Q" id <account>` prints it, so a selector reads `"id=qotafolio.account.$("$Q" id Personal).summary"`.
 - The panel closes when anyone clicks elsewhere. Open it and use it in one `&&` chain: `"$Q" ax press id=qotafolio.statusItem && "$Q" ax wait id=qotafolio.panel 5 && …`.
 - Treat every command as literal. Keep quoted selectors and values unchanged.
-- Never press `Open ChatGPT authorization page`, `Copy code`, `Copy web address` or the Terminal row's `Copy`. The first opens the owner's own browser even on the stage, because the button opens the page itself and not through the stage's browser. The others overwrite his clipboard.
+- Never press `Copy code`, `Copy web address` or the Terminal row's `Copy`. They overwrite the owner's clipboard.
+- A button that opens a page or a pane of System Settings opens it through the app's browser edge. On the stage that edge prints the address as a `QF_BROWSER` line and opens nothing, so press it and read `"$Q" log`.
 - End every run with `"$Q" clean`.
 
 ## Proof and skip reporting

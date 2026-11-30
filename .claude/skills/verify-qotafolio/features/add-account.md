@@ -9,6 +9,7 @@ A user adds an account from the panel: he names it, picks Anthropic or ChatGPT, 
 - `add-cancel` leaves the naming step and returns to the panel.
 - `add-continue` takes a name and a provider to the sign-in step.
 - `add-device-code-live` shows a live ChatGPT device code with its countdown.
+- `add-device-code-page` opens the provider's authorization page.
 - `add-device-code-expired` shows an expired code with `Get a new code`.
 - `add-recovery` explains a missing account list with saved sign-ins.
 
@@ -29,6 +30,7 @@ Preconditions:
 - **Open from the footer.** Run `"$Q" clean && "$Q" launch face`. The same chain opens the same step, and the footer button's label is `Add Account…`.
 - **Cancel.** In the naming step, run `"$Q" ax press id=qotafolio.auth.cancel && sleep 0.5 && "$Q" ax find id=qotafolio.footer.addAccount`. The naming step is gone, and the empty panel is back.
 - **Continue to ChatGPT.** In the naming step, run `"$Q" ax set id=qotafolio.auth.nameField "Test account" && "$Q" ax press 'role=AXRadioButton&label=ChatGPT' && "$Q" ax press id=qotafolio.auth.continue && "$Q" ax wait id=qotafolio.auth.chatgpt.code 5 && "$Q" snap add-device-code`. A user sees the ChatGPT sign-in step: the code `ABCD-EFGH` (`qotafolio.auth.chatgpt.code`), its countdown, and `https://auth.openai.com/codex/device`. The log holds `QF_PLAYED` lines for `openai.deviceStart` and `openai.devicePoll`. If the step stays on naming, see Gotchas.
+- **Open the authorization page.** In the ChatGPT sign-in step, run `"$Q" ax press id=qotafolio.auth.chatgpt.openVerification && sleep 0.5 && "$Q" log | grep '^QF_BROWSER'`. The line is `QF_BROWSER https://auth.openai.com/codex/device`. A person's Mac opens that page in the browser.
 - **Expired device code.** The code expires at 14:20 on the lane's clock, fifteen minutes after the lane's first launch. After that time the step shows `Code expired` and the button `qotafolio.auth.chatgpt.getNewCode` labelled `Get a new code`.
 - **Continue to Anthropic.** In the naming step, keep `Anthropic` selected, set the name and press Continue as above, then run `"$Q" ax wait id=qotafolio.auth.anthropic.status 5`. The step waits in the browser, and `"$Q" log` holds one `QF_BROWSER` line with the provider's page.
 - **Recovery.** Run `"$Q" clean && "$Q" launch recovery`, then open the panel. An element `qotafolio.catalog.recoveryAdvisory` reads `QotaFolio's account list is missing, but 2 saved sign-ins are still in your Mac's Keychain. Nothing has been deleted. Add your accounts again to continue.` It sits above `Add your first account…`.
@@ -38,6 +40,6 @@ Preconditions:
 
 - `qfv ax set` writes the text field's accessibility value, and the field shows it. In earlier runs the step did not advance after that write. The Continue button is disabled while the trimmed name is empty (`NameProviderStep.swift`), so the likely cause is that an accessibility value write does not reach SwiftUI's binding. Typing would reach it, and `qfv` posts no keyboard events. If the step stays on naming, report `add-continue` and the two sign-in steps as failing with that reason.
 - The Anthropic sign-in waits for its loopback redirect. To drive it to the end, open the redirect that the `QF_BROWSER` page names, with a code and the page's `state`. The player then trades the code for the sign-in `added.access`, whose first reading is 20% of the week and 12% of the session.
-- Do not press `Open ChatGPT authorization page`, `Copy web address`, `Copy code` or the Anthropic `Open browser` button. The ChatGPT page button opens the owner's own browser even on the stage, because it opens the page itself. The copy buttons replace the owner's clipboard. The Anthropic button goes through the stage's browser, and so proves nothing that the `QF_BROWSER` line does not.
+- Do not press `Copy web address` or `Copy code`. They replace the owner's clipboard. The ChatGPT page button and the Anthropic `Open browser` button open nothing on the stage: each prints a `QF_BROWSER` line.
 - The panel closes when the owner clicks elsewhere, and an add flow closes with it. Keep each step in one `&&` chain.
 - `qfv quit` presses `Cancel` before it quits, so an open add flow does not block the cleanup.

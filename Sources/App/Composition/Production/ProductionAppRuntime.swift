@@ -199,6 +199,7 @@ final class ProductionAppRuntime {
                     menuBarPlacement: { placementHidden ? .hiddenByMenuBarSettings : statusItem?.menuBarPlacement ?? .placed }
                 )
                 .environment(\.appClock, clock)
+                .opening(through: browser)
             }
         )
         statusItem.panel = panelController
@@ -253,7 +254,8 @@ final class ProductionAppRuntime {
             panelShortcut: panelShortcut,
             appearance: appearancePreferences,
             stripShows: stripPreferences,
-            clock: clock
+            clock: clock,
+            browser: browser
         )
         panelController.appearanceSource = { [weak appearancePreferences] in
             appearancePreferences?.nsAppearance
