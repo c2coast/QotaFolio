@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 // The terminal sign-in failure step. The taxonomy it renders — title, detail, supporting text, affordance and enabled-state for
@@ -62,7 +63,7 @@ public struct AuthFailureStep: View {
     }
 
     var retryIdentifier: String {
-        AuthFailurePresentation.retryAccessibilityIdentifier(for: provider)
+        AuthFailurePresentation.retryAccessibilityIdentifier(for: ProviderSignIns.steps(for: provider))
     }
 
     /// One tick a second for the seconds the gate has left, plus the one that re-enables it.
@@ -75,10 +76,10 @@ public struct AuthFailureStep: View {
     /// tick from the provider's absolute deadline and the clock.
     ///
     /// Two entries past the last changing number, not one. `ExplicitTimelineSchedule` does not
-    /// render its LAST entry — it uses it as the end of the one before, which was measured
-    /// rather than assumed — so one of the two is the render that re-enables Try again
-    /// and the other is the terminator that lets it happen. A schedule that stopped at zero would
-    /// leave the button dead with the gate open, which is the stuck-countdown defect again.
+    /// render its LAST entry — it uses it as the end of the one before — so one of the two is
+    /// the render that re-enables Try again and the other is the terminator that lets it happen.
+    /// A schedule that stopped at zero would leave the button dead with the gate open: a stuck
+    /// countdown.
     private func ticks(_ remainingSeconds: Int64) -> UnfoldFirstSequence<Date> {
         var remaining = remainingSeconds + 1
         return sequence(first: Date.now) { previous in
@@ -89,7 +90,9 @@ public struct AuthFailureStep: View {
     }
 
     private func makePresentation(now: ContinuousClock.Instant) -> AuthFailurePresentation {
-        AuthFailurePresentation.make(failure: failure, provider: provider, now: now)
+        AuthFailurePresentation.make(
+            failure: failure, steps: ProviderSignIns.steps(for: provider), providerName: Provider(provider).name, now: now
+        )
     }
 
     private func content(_ presentation: AuthFailurePresentation) -> some View {

@@ -9,16 +9,16 @@ import SwiftUI
 /// in place to show the account's week as the Ceiling graph with its two sentences, then its plan
 /// and spend, with its chrome pinned.
 ///
-/// The card speaks to VoiceOver as one informational sentence (`AccountAccessibilityPresentation`)
-/// and keeps its controls — the actions menu and the state's own affordance — as their own
-/// elements beside it.
+/// The card speaks to VoiceOver as one informational sentence (`CardWords`, in
+/// `app/views/panel/`) and keeps its controls — the actions menu and the state's own
+/// affordance — as their own elements beside it.
 struct AccountCard: View {
     let account: AccountConfig
     let face: AccountFace
-    /// What Kit says of the account at the panel's minute, built by the list. None before its first
+    /// What Kit says of the account at the present, built by the list. None before its first
     /// reading, unless its newest asking failed.
     let now: AccountNow?
-    /// The words at the panel's minute, on the person's clock.
+    /// The words at the present, on the person's clock.
     let words: TimeWords
     let store: any AccountsStoring
     let addFlow: any AddFlowPresenting
@@ -97,10 +97,9 @@ struct AccountCard: View {
     /// The header and the rows, spoken as one sentence. The actions menu floats beside the
     /// header as its own element, and the state's affordance sits under the rows as another.
     private func summary(_ now: AccountNow?, _ words: TimeWords) -> some View {
-        let note = headerNote(now, words)
-        let spoken = spoken(now, note)
+        let said = CardWords(account: account, face: face, now: now, words: words, namesHidden: namesHidden)
         return VStack(alignment: .leading, spacing: 8) {
-            header(note: note.shown)
+            header(note: said.note)
             if case .windows = face.body, let now {
                 // Why nothing newer came stands with "As of", above the numbers it speaks of. Under
                 // the last row it would read as that one limit's verdict.
@@ -112,8 +111,8 @@ struct AccountCard: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken.label)
-        .accessibilityValue(spoken.value)
+        .accessibilityLabel(said.label)
+        .accessibilityValue(said.value)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(
             isExpanded
@@ -128,8 +127,7 @@ struct AccountCard: View {
     /// its state: a spent account's return time, or the instant its last-known numbers were
     /// true at. Room is left for the `…` that floats beside it.
     ///
-    /// Room is left for the `…` that floats beside it; the header is part of the face the card
-    /// is carried by (`summary`).
+    /// The header is part of the face the card is carried by (`summary`).
     private func header(note: String?) -> some View {
         HStack(alignment: .center, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
@@ -169,24 +167,6 @@ struct AccountCard: View {
         DragGesture(minimumDistance: 5, coordinateSpace: .global)
             .onChanged { liftChanged($0.translation.height) }
             .onEnded { liftEnded($0.translation.height) }
-    }
-
-    /// The one thing a resting card says of its state, shown and spoken: a spent account's return,
-    /// or the time its last-known numbers were read. Each carries its day, in Kit's words. The
-    /// numbers are last known when this run's poll did not land, or when the store's newest asking
-    /// of the account failed, as after a relaunch.
-    private func headerNote(_ now: AccountNow?, _ words: TimeWords) -> (shown: String?, backAt: String?, asOf: String?) {
-        if face.isSpent {
-            guard let back = face.returnsAt else {
-                return (qfLocalized("face.spent", defaultValue: "Spent", comment: "Header note on an account with nothing spendable now and no return time reported."), nil, nil)
-            }
-            let day = words.day(ResetTime(back).instant)
-            return (qfLocalized("face.backAt", defaultValue: "Back at \(day)", comment: "Header note on an account with nothing spendable now: the day and time it comes back."), day, nil)
-        }
-        if face.isLastKnown || now?.failed != nil, let read = now?.readWords ?? face.observedAt.map(words.day) {
-            return (qfLocalized("face.asOf", defaultValue: "As of \(read)", comment: "Header note when the numbers on the card are the last known ones: the day and time they were read."), nil, read)
-        }
-        return (nil, nil, nil)
     }
 
     // MARK: The state's own line and affordance
@@ -292,20 +272,6 @@ struct AccountCard: View {
     /// account: five cards can be on screen and only one of them was pressed.
     var reconnectRefusalReason: String? {
         panelQuestions?.reconnectRefusalReason(for: account.id)
-    }
-
-    // MARK: One sentence for VoiceOver
-
-    private func spoken(_ now: AccountNow?, _ note: (shown: String?, backAt: String?, asOf: String?)) -> AccountAccessibilityPresentation {
-        AccountAccessibilityPresentation.make(
-            account: account,
-            face: face,
-            rows: now?.rows.map(\.spoken) ?? [],
-            backAt: note.backAt,
-            asOf: note.asOf,
-            noReading: failed,
-            namesHidden: namesHidden
-        )
     }
 }
 

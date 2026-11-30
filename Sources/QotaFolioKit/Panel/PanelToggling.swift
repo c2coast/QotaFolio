@@ -5,10 +5,9 @@ import QotaFolioCore
     var isPanelShown: Bool { get }
     var dismissalMonitor: any EscapeInterceptable { get }
 
-    /// The flow's other surface, installed by the Settings window when the app has one.
+    /// The flow's other surface, which the Settings window installs.
     ///
-    /// nil means this build has no Settings window at all, which is the fixture runtime and the
-    /// UI suites. A panel with no second surface presents every flow itself.
+    /// nil until it does. A panel with no second surface presents every flow itself.
     var settingsAddFlowSurface: (any SettingsAddFlowPresenting)? { get set }
 
     func togglePanel(relativeTo button: NSStatusBarButton)

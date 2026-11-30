@@ -50,9 +50,9 @@ public struct SpokenGraph: AXChartDescriptorRepresentable, Sendable {
     /// the order a reader meets them, each with its points from left to right.
     func series() -> [AXDataSeriesDescriptor] {
         let h = ceiling.plot.height
-        let kinds = Set(ceiling.strokes.compactMap(\.part.kind)).sorted { ($0.model ?? "") < ($1.model ?? "") }
+        let kinds = Set(ceiling.strokes.compactMap(\.part.kind)).sorted { ($0.name ?? "") < ($1.name ?? "") }
         return kinds.flatMap { kind in
-            let name = kind.model ?? "Weekly"
+            let name = kind.name ?? "Weekly"
             return [("\(name) use", Ceiling.Stroke.Part.record(kind)), ("\(name) limit", .ceiling(kind)), ("\(name) forecast", .forecast(kind))]
                 .compactMap { title, part -> AXDataSeriesDescriptor? in
                     let drawn = ceiling.strokes.filter { $0.part == part }.flatMap { $0.lines.joined() }

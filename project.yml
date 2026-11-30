@@ -10,6 +10,11 @@ options:
 configs:
   Debug: debug
   Release: release
+# Each provider's target, and where the targets below take each one in, written by tools/gen from the folders
+# of providers/, so a new provider is a new folder and nobody edits this file for it.
+include:
+  - path: project-providers.yml
+    relativePaths: false
 packages:
   QotaFolioCore: { path: . }
   Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: 2.9.4 }
@@ -29,8 +34,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.4.0"
-    CURRENT_PROJECT_VERSION: "140"
+    MARKETING_VERSION: "1.5.0"
+    CURRENT_PROJECT_VERSION: "150"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -47,6 +52,25 @@ settings:
       QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio.dev
     Release:
       LD_GENERATE_MAP_FILE: "YES"
+targetTemplates:
+  # A provider folder as a library, the module `<Name>Provider`: its usage request, as data, and its parser,
+  # from its answer to Kit's sent reading, with Foundation and Kit only, so the fixtures prove it with nothing
+  # else. Its provider.json is Kit's catalog, its fixtures are the fixture test's, and its sign-in compiles into
+  # the app's framework. One target for each folder, because every provider's files have the same names and
+  # Xcode compiles no two files of one name in one target. tools/gen writes one target for each folder into
+  # project-providers.yml. A library ships nonisolated API and lets its caller choose where it runs.
+  Provider:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: providers/${folder}
+        excludes: ["fixtures/**", "signin/**", "mark.xcassets", "provider.json"]
+    dependencies:
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
 targets:
   QotaFolioKit:
     type: framework
@@ -61,6 +85,28 @@ targets:
         excludes: ["tests/**"]
       - path: app/accounts
         excludes: ["tests/**"]
+      # The vault: the one code that touches the Keychain. Only this framework and AppTests compile it;
+      # qota holds no token.
+      - path: app/vault
+        excludes: ["tests/**"]
+      # The Collector: the polling engine, the accounts store, the pace and the transport. Its edges are
+      # in app/collector/system, which this entry compiles too; a second entry would compile it twice.
+      # Only this framework and AppTests compile it.
+      - path: app/collector
+        excludes: ["tests/**"]
+      # Each provider's parts, its usage request and its parser, which the Collector sends and reads.
+      - app/providers/Parts.swift
+      - app/providers/Catalog.swift
+      # The app's one clock, which qota and AppTests compile too.
+      - app/clock
+      # The stage, in Debug builds only: every file in it is inside `#if DEBUG`. Its stand-ins for the
+      # Mac, in mac/, conform to this framework's own protocols, so only this framework compiles them.
+      - path: app/stage
+        excludes: ["tests/**"]
+      # What every sign-in is handed, and which flow is each provider's. Each provider's sign-in reads the old
+      # shared library and Network and holds tokens until it hands them to the vault, so project-providers.yml
+      # compiles it here, never into the provider's pure target. app/signin/system is compiled by this entry.
+      - app/signin
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
@@ -79,35 +125,6 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         LM_SKIP_METADATA_EXTRACTION: "YES"
 
-  QotaFolioCoreFixtures:
-    type: library.static
-    platform: macOS
-    sources:
-      - path: Sources/UIFixtures
-        excludes: [Kit]
-    dependencies:
-      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
-    settings:
-      base:
-        PRODUCT_MODULE_NAME: UIFixtures
-        PRODUCT_NAME: QotaFolioCoreFixtures
-        SKIP_INSTALL: "YES"
-
-  QotaFolioKitFixtures:
-    type: library.static
-    platform: macOS
-    sources: [Sources/UIFixtures/Kit]
-    dependencies:
-      - { target: QotaFolioKit }
-      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
-      # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
-      # module the framework imports. So each client names the package, and Xcode builds GRDB as one
-      # framework that the app embeds once.
-      - { package: GRDB, product: GRDB, link: true }
-    settings:
-      base:
-        SKIP_INSTALL: "YES"
-
   # `qota`: the terminal command. Reads the accounts and their readings from the store through the
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
   # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
@@ -124,6 +141,9 @@ targets:
         excludes: ["tests/**"]
       - app/poll/Sent.swift
       - app/accounts/StoredAccounts.swift
+      # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
+      - app/clock
+      - app/stage/StageClock.swift
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioModel }
       - { target: Kit }
@@ -156,10 +176,10 @@ targets:
       - { target: QotaFolioKit, embed: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode, embed: true }
       - { target: qota, embed: true, copy: { destination: executables } }
-      - { target: QotaFolioCoreFixtures, link: false }
-      - { target: QotaFolioKitFixtures, link: false }
       - { package: Sparkle, product: Sparkle, link: false }
-      # As QotaFolioKitFixtures says: a client of QotaFolioKit names GRDB.
+      # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
+      # module the framework imports. So the app names the package, and Xcode builds GRDB as one
+      # framework that the app embeds once.
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -179,19 +199,6 @@ targets:
         LD_RUNPATH_SEARCH_PATHS: []
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         QOTAFOLIO_RELEASE_BASE_URL: "https://github.com/c2coast/QotaFolio/releases"
-      configs:
-        Debug:
-          # The Debug identifier itself lives at the project level (`QOTAFOLIO_BUNDLE_ID`), so
-          # the tool and the framework follow it. CFBundleIdentifier and the App Group
-          # interpolate PRODUCT_BUNDLE_IDENTIFIER, which is that string here.
-          #
-          # A Debug build carries the fixture lab (`FixtureAppRuntime`), which imports both
-          # fixture slices, so both archives are linked here. They are dependencies with
-          # `link: false` above, which keeps them out of a Release build entirely.
-          OTHER_LDFLAGS:
-            - "$(inherited)"
-            - "$(BUILT_PRODUCTS_DIR)/libQotaFolioKitFixtures.a"
-            - "$(BUILT_PRODUCTS_DIR)/libQotaFolioCoreFixtures.a"
     postBuildScripts:
       - name: Embed, Prune, and Sign Sparkle.framework
         basedOnDependencyAnalysis: true
@@ -570,8 +577,20 @@ targets:
       - app/recorder
       - app/poll
       - app/accounts
+      - app/vault
+      - app/collector
+      - app/clock
+      - path: app/stage
+        excludes: ["mac/**"]
+      - app/providers
+      # What every sign-in is handed, without the Mac's edges. Each provider's sign-in, its tests with it, is
+      # in project-providers.yml, so the vault's tests run each provider's own refresh.
+      - path: app/signin
+        excludes: ["system/**"]
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
+      # What a card says, which the stage's test reads for every recording.
+      - app/views/panel/CardWords.swift
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
@@ -618,11 +637,34 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # tools/capture: the providers' answers a store kept, written into a folder, or read again by today's
+  # parsers. It opens the store to read only and sends no request. The app scheme builds it, and the
+  # script tools/capture builds it through the scheme of the same name.
+  capture:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/capture.swift
+      - app/providers/Differences.swift
+      - app/providers/Parts.swift
+      - app/providers/Catalog.swift
+      - path: app/recorder
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: Kit }
+      - { package: GRDB, product: GRDB }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all } }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all } }
     test: { targets: [KitTests, GraphTests, AppTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:
     build: { targets: { migrate: all } }
+  capture:
+    build: { targets: { capture: all } }

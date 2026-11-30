@@ -1,10 +1,17 @@
 import AppKit
+import struct Kit.Provider
 import SwiftUI
 
-nonisolated enum BrandAsset: String, CaseIterable, Sendable {
-    case qotaFolioGlyph = "QotaFolioGlyph"
-    case providerMarkAnthropic = "ProviderMarkAnthropic"
-    case providerMarkOpenAI = "ProviderMarkOpenAI"
+/// An image of the app's asset catalog, by its name.
+nonisolated struct BrandAsset: Hashable, Sendable {
+    let rawValue: String
+
+    static let qotaFolioGlyph = BrandAsset(rawValue: "QotaFolioGlyph")
+
+    /// A provider's mark, by the name its `provider.json` gives it.
+    static func mark(of provider: Provider) -> BrandAsset {
+        BrandAsset(rawValue: provider.mark)
+    }
 }
 
 @MainActor

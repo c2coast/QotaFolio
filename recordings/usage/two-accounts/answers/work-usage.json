@@ -1,0 +1,10 @@
+{
+  "limits": [
+    { "kind": "session", "group": "session", "percent": 12.0, "severity": "normal", "resets_at": "2026-11-26T21:00:00Z" },
+    { "kind": "weekly_all", "group": "weekly", "percent": 58.0, "severity": "normal", "resets_at": "2026-11-27T18:00:00Z" },
+    {
+      "kind": "weekly_scoped", "group": "weekly", "percent": 31.0, "severity": "normal", "resets_at": "2026-11-27T18:00:00Z",
+      "scope": { "model": { "id": "fable", "display_name": "Fable" } }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "why": "Both slots of the account's own limits run five hours, at 20 and 60 percent, and Codex-Lark's week comes in two entries, at 10 and 70. A reading holds one limit of a kind, so of each pair the one more used stands, in the place of the first: one session at 60 and one Codex-Lark week at 70. The answer sends no credits, so there are none.",
+  "limits": [
+    { "period": "session", "used": 60, "resets": "2026-12-01T11:00:00Z" },
+    { "label": "Codex-Lark", "period": "week", "used": 70, "resets": "2026-12-04T21:00:00Z" }
+  ],
+  "plan": "Plus"
+}

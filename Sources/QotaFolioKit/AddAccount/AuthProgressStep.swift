@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 public struct AuthProgressStep: View {
@@ -23,7 +24,7 @@ public struct AuthProgressStep: View {
             Text(
                 qfLocalized(
                     "auth.heading.signIn",
-                    defaultValue: "Sign in to \(providerName)",
+                    defaultValue: "Sign in to \(Provider(provider).name)",
                     comment: "Heading for a provider sign-in flow after provider selection."
                 )
             )
@@ -56,12 +57,6 @@ public struct AuthProgressStep: View {
         }
     }
 
-    private var providerName: String {
-        provider == .anthropic
-            ? qfLocalized("provider.anthropic", defaultValue: "Anthropic", comment: "Anthropic provider name.")
-            : qfLocalized("provider.openai", defaultValue: "ChatGPT", comment: "ChatGPT provider name.")
-    }
-
     private var progressText: String {
         switch phase {
         case .starting:
@@ -70,7 +65,7 @@ public struct AuthProgressStep: View {
             qfLocalized("auth.progress.exchanging", defaultValue: "Finishing sign-in…", comment: "Provider code is being exchanged for credentials.")
         case .storing:
             qfLocalized("auth.progress.storing", defaultValue: "Saving sign-in…", comment: "Credential is being saved to the Mac Keychain.")
-        case .naming, .anthropicWaitingInBrowser, .openAIAwaitingDevice, .connected, .failed:
+        case .naming, .waitingInBrowser, .awaitingDeviceCode, .connected, .failed:
             qfLocalized("auth.progress.starting", defaultValue: "Starting sign-in…", comment: "Provider sign-in is starting.")
         }
     }

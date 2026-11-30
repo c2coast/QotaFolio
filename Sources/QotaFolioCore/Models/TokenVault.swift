@@ -17,11 +17,11 @@ public nonisolated struct CredentialStoreReceipt: Sendable { public let accountI
   public init(accountID: AccountID, provider: AccountProvider, revision: CredentialRevision) { self.accountID = accountID; self.provider = provider; self.revision = revision } }
 
 public nonisolated enum OAuthLoginError: Error, Sendable {   // login-side failures; the coordinator maps 1:1 → AccountFlowFailure (except .storeFailed, which is the vault's commit half)
-  case browserOpenFailed        // ANTHROPIC-ONLY — thrown when the authorize browser cannot open; the listener is stopped first, so the transaction is dead and the only affordance is retryActiveFlow(). A ChatGPT builder must NEVER throw this: the device flow needs no local browser — a failed open leaves .openAIAwaitingDevice LIVE and the panel offers copy-URL from the phase payload.
+  case browserOpenFailed        // A BROWSER SIGN-IN ONLY — thrown when the authorize browser cannot open; the listener is stopped first, so the transaction is dead and the only affordance is retryActiveFlow(). A device-code flow must NEVER throw this: it needs no local browser — a failed open leaves .awaitingDeviceCode LIVE and the panel offers copy-URL from the phase payload.
   case startFailed(DeviceCodeStartFailure)   // flow couldn't BEGIN. The typed payload is what lets the panel render specific copy:
-                                             //   .rateLimited  → /deviceauth/usercode 429 ⇒ serialize + back off; "Too many attempts, try shortly"
-                                             //   .unavailable  → device-code sign-in disabled by the user's ChatGPT security settings or a workspace admin ⇒ an Enterprise
-                                             //                   user may be UNABLE to add a ChatGPT account at all; say so specifically, never a mystery error
+                                             //   .rateLimited  → the device-code request's 429 ⇒ serialize + back off; "Too many attempts, try shortly"
+                                             //   .unavailable  → device-code sign-in disabled by the user's security settings or a workspace admin ⇒ an Enterprise
+                                             //                   user may be UNABLE to add the account at all; say so specifically, never a mystery error
                                              //   .transport    → network/transport failure at start ⇒ plain "Try again"
   case deadlineExpired; case denied; case listenerUnavailable; case exchangeFailed
   case scopeNotGranted          // the grant came back short of the ONE permission this app asks for, so it can never read a number. Terminal and distinct from .exchangeFailed: retrying the same sign-in reproduces it, and the user has to approve the permission instead.
@@ -85,22 +85,14 @@ public nonisolated enum StoredCredentialScan: Equatable, Sendable {
 // stays invisible to it: a pass that aborts on a READ while enumeration still works and leaves no orphan behind — the
 // locked-Keychain-with-a-tidy-store case, where the user would be told everything was fine while nothing had been checked.
 //
-// WHY AN ENUM AND NOT `[AccountID: CredentialRevision]?`: the Optional forces an unwrap and then **`?? [:]` restores the
-// exact collapse in ONE innocuous token**, which is the argument that decided `StoredCredentialScan` and decides this.
-// MEASURED on this enum, by compiling each mistake: `?? [:]` is EXIT=1 ("binary operator '??' cannot be applied
-// to operands of type 'CredentialReconcileOutcome' and '[AnyHashable : Any]'"), a consumer that handles `.completed` and
-// not `.aborted` is EXIT=1 ("switch must be exhaustive"), reading the pre-repair map straight out of the call is EXIT=1
-// ("cannot convert return expression of type 'CredentialReconcileOutcome' to return type '[AccountID : CredentialRevision]'"),
-// `.isEmpty` on the result is EXIT=1 ("value of type 'CredentialReconcileOutcome' has no member 'isEmpty'"), and `.aborted`
-// cannot be spelled without naming the refusal observed ("missing argument for parameter #1 in call"; and in prose instead
-// of a case, "cannot convert value of type 'String' to expected argument type 'CredentialStoreObstruction'"). The mistake is
-// UNWRITABLE, not merely discouraged. [RUN] locked store + tidy store ⇒ `.aborted(.itemReadRefused, [:])` · the same store
-// reading ⇒ `.completed([:])` · a stale row over a live credential ⇒ `.completed([id: revision])` — and the root
-// publishes `.credentialStoreUnreachable` for the first.
+// An enum and not `[AccountID: CredentialRevision]?`: an Optional forces an unwrap, and `?? [:]` restores the exact
+// collapse in one innocuous token. With the enum, `?? [:]`, `.isEmpty` and reading the map straight out of the call do not
+// compile, a consumer must handle `.aborted`, and `.aborted` cannot be built without naming the refusal observed. A locked
+// store with a tidy catalog gives `.aborted(.itemReadRefused, [:])`, the same store unlocked gives `.completed([:])`, and
+// the root publishes `.credentialStoreUnreachable` for the first.
 //
 // There is deliberately NO `var reauthenticated` accessor on the outcome. It would hand back the map without the verdict
-// attached, which is `?? [:]` wearing a property name — the one token that undoes everything this type is for. MEASURED:
-// `outcome.reauthenticated` is EXIT=1 ("value of type 'CredentialReconcileOutcome' has no member 'reauthenticated'").
+// attached, which is `?? [:]` wearing a property name — the one token that undoes everything this type is for.
 
 /// What the credential store refused to do, when a reconciliation pass stopped early.
 ///
@@ -131,13 +123,11 @@ public nonisolated protocol TokenVaultMaintenance: Sendable {
   // re-authorize"*. That promise is only makeable if the vault was actually READ. When enumeration fails, publishing NOTHING
   // tells the user "nothing to worry about" — the false-reassurance mode this whole area exists to prevent, and the same shape
   // as the "never a 0% bar implying spare capacity" rule. Silence is the one disposition that is definitely wrong.
-  // WHY AN ENUM AND NOT `Set?` — and this is the deciding argument: an Optional forces an unwrap, but
-  // **`?? []` restores the exact collapse in ONE innocuous token**. MEASURED on the enum: `?? []` is EXIT=1 (*"binary operator
-  // '??' cannot be applied to operands of type 'StoredCredentialScan' and '[Any]'"*), treating the scan as a set is EXIT=1
-  // (*"has no member 'subtracting'"*), and a consumer that ignores the new advisory case is EXIT=1 (*"switch must be
-  // exhaustive"*). The mistake is UNWRITABLE, not merely discouraged. [RUN] `.missing` + failure ⇒ `.credentialStoreUnreachable`
-  // · `.missing` + 3 found ⇒ `.credentialsWithoutCatalog(count: 3)` · `.missing` + 0 found ⇒ `nil` — THREE distinct outcomes,
-  // and silence survives in the one place it is true.
+  // An enum and not `Set?`: an Optional forces an unwrap, and `?? []` restores the exact collapse in one innocuous token.
+  // With the enum, `?? []` and treating the scan as a set do not compile, and a consumer must handle the
+  // `.unavailable` case. `.missing` + failure gives `.credentialStoreUnreachable`, `.missing` + 3 found gives
+  // `.credentialsWithoutCatalog(count: 3)`, and `.missing` + 0 found gives `nil`: three distinct outcomes, and silence
+  // survives in the one place it is true.
   // `.loaded` is necessary but not sufficient. The root may call `reconcile(_:)` if and only if its own
   // `scanStoredCredentials()` result is `.enumerated(_)`; `.loaded + .unavailable` makes no reconcile call and performs no
   // deletion this launch. `reconcile`'s internal availability abort is not a substitute for this root gate: a hypothetical
@@ -160,7 +150,7 @@ public nonisolated protocol TokenVaultMaintenance: Sendable {
 /// on a call that can fail.
 ///
 /// The rule this app keeps is **never revoke a credential it did not mint** — not "never revoke".
-/// Every credential the vault holds came from QotaFolio's own PKCE flow, and the app reads no
+/// Every credential the vault holds came from one of QotaFolio's own sign-in flows, and the app reads no
 /// other application's credential store, so there is nothing else here to reach.
 public nonisolated protocol GrantRevoking: Sendable {
   var provider: AccountProvider { get }

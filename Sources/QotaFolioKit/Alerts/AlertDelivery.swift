@@ -13,7 +13,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     case unknown
 }
 
-/// The door to the system's notifications, narrow enough for a fixture to stand in for it.
+/// The door to the system's notifications, narrow enough for the stage's stand-in to take its place.
 @MainActor public protocol AlertCenter: AnyObject {
     func authorization() async -> AlertAuthorization
     /// Puts the system's question to the person. The dialog is the system's; the answer is
@@ -83,6 +83,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     @ObservationIgnored private let center: any AlertCenter
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let style: SentenceStyle
+    @ObservationIgnored private let clock: AppClock
     /// Keys already delivered or deliberately skipped, newest last, capped.
     @ObservationIgnored private var seenKeys: [String]
     @ObservationIgnored private var seen: Set<String>
@@ -98,6 +99,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         catalog: any AccountCataloging,
         preferences: AlertPreferences,
         center: any AlertCenter,
+        clock: AppClock,
         defaults: UserDefaults = .standard,
         style: SentenceStyle = SentenceStyle()
     ) {
@@ -107,6 +109,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         self.center = center
         self.defaults = defaults
         self.style = style
+        self.clock = clock
         seenKeys = defaults.stringArray(forKey: Self.seenKeysKey) ?? []
         seen = Set(seenKeys)
     }
@@ -182,7 +185,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         authorization = status
         guard status == .authorized else { return }
 
-        let words = TimeWords(timeZone: style.timeZone, twelveHour: style.locale.clockIsTwelveHour, now: Date())
+        let words = TimeWords(timeZone: style.timeZone, twelveHour: style.locale.clockIsTwelveHour, now: clock.now())
         for (id, back) in wanted {
             let key = Self.key(back)
             do {
@@ -195,15 +198,20 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     }
 
     /// The event as a key: the account, the limit, the reset it was spent until, and how it
-    /// came back.
+    /// came back. A labelled limit's key says so, so it never meets a model's of the same name.
     static func key(_ back: SpentLimitBack) -> String {
+        let scope = switch back.limit.scope {
+        case .everyModel: ""
+        case .model(let model): model
+        case .labelled(let label): "label:" + label
+        }
         let period = switch back.limit.period {
         case .week: "week"
         case .session: "session"
         case .other(let seconds): "\(Int(seconds))s"
         }
         let until = Int(back.spentUntil.instant.timeIntervalSince1970)
-        return "back|\(back.account.rawValue)|\(back.limit.model ?? "")|\(period)|\(until)|\(back.how)"
+        return "back|\(back.account.rawValue)|\(scope)|\(period)|\(until)|\(back.how)"
     }
 
     private func markSeen(_ key: String) {

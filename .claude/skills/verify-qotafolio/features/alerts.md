@@ -1,11 +1,11 @@
 # Alerts
 
-QotaFolio shows one kind of alert: a spent limit is back. When a poll finds that a limit which had reached 100 percent has come back, by its reset or by a banked reset, the app shows one banner that names the account, the limit and the reset with its day, such as `Personal's week is back. It reset Wed 21:00.` Each event is shown once, however many polls read it again. Settings has one switch for all alerts and one switch per account, and macOS asks for permission the first time an alert is due.
+QotaFolio shows one kind of alert: a spent limit is back. When a poll finds that a limit which had reached 100 percent has come back, by its reset or by a banked reset, the app shows one banner. The banner names the account, the limit and the reset with its day, such as `Spare's session is back. It reset Thu 14:00.` Each event is shown once, however many polls read it again. Settings has one switch for all alerts and one switch per account, and macOS asks for permission the first time an alert is due.
 
 ## Sub-features
 
 - `alert-back` shows one alert when a poll finds a spent limit back.
-- `alert-once` shows it once when the next poll reads the same.
+- `alert-once` shows the alert once, however often the same event is read again.
 
 ## How to get to it (user POV)
 
@@ -16,14 +16,14 @@ QotaFolio shows one kind of alert: a spent limit is back. When a poll finds that
 
 Preconditions:
 
-- `"$Q" launch face QOTAFOLIO_UI_ALERTS=1`, and `"$Q" doctor` reports `"ok":true`.
-- The lab replaces macOS's notification centre with a recording one, so nothing appears on screen and nothing is asked. Each delivered alert is a `QF_ALERT` line in `qfv log`.
+- `"$Q" launch spent-back`, and `"$Q" doctor` reports `"ok":true`.
+- On the stage the notification centre is a stand-in that allows alerts and prints each one as a `QF_ALERT` line, so nothing appears on screen and nothing is asked. Read the lines with `"$Q" log`.
 
-- **One alert.** Three seconds after the launch, run `"$Q" log`. One poll arrives that reads `Spare`'s spent session at nothing. The log holds one line `QF_ALERT id=back|00000000-0000-4000-8000-000000000004||session|<seconds>|reset body=Spare's session is back. It reset <day> <time>.`
-- **Once.** A second poll a second later reads the same. The log still holds one `QF_ALERT` line.
-- **Proof.** The `app.log` in the run folder, and `"$Q" clean` after.
+- **One alert.** A second after the launch, run `"$Q" log`. `Spare`'s session read 100 until its last reading at 13:30, spent until 14:00. The launch's poll at 14:05 reads it at 0. The log holds one line `QF_ALERT back|<id>||session|1795701600|reset Spare's session is back. It reset Thu 14:00.`, where `<id>` is the id that the `QF_ACCOUNT Spare` line prints and `1795701600` is 14:00 that day.
+- **Once.** Run `"$Q" stop && "$Q" launch spent-back`, then `"$Q" log`. The stage keeps the lane's store, and the app keeps the alerts it showed in the lane's domain, so the new log holds no `QF_ALERT` line.
+- **Proof.** Keep the `app.log` of each run folder, and run `"$Q" clean` after.
 
 ## Gotchas
 
-- The face scenario has no poll that brings a limit back, so `QOTAFOLIO_UI_ALERTS=1` makes one. The alert then says the session reset at that poll's minute, not at the reset time the card showed.
-- The fixture's settings are emptied at every launch, so a second launch shows the alert again. Within one run it shows once.
+- The alert's key carries the account's id in upper case, as the `QF_ACCOUNT` line prints it. `"$Q" id Spare` prints it in lower case, as the accessibility identifiers spell it.
+- `"$Q" clean` removes the lane's domain with the alerts it showed, so the next launch of `spent-back` shows the alert again.

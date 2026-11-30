@@ -176,8 +176,9 @@ struct AccountNowTests {
         #expect(back.sentence(account: "Work", words: words) == "Work's limit of 30 days is back. It reset Wed 12:00.")
     }
 
-    /// Two made-up accounts read Wed 3 Dec 2025 at 12:00: one whose week came with no reset, as the
-    /// lab's Attilus does, and one with a session alone. Neither has a week to draw, and each says why.
+    /// Two made-up accounts read Wed 3 Dec 2025 at 12:00: one whose week came with no reset, as
+    /// Attilus's does in the `states` recording, and one with a session alone. Neither has a week to
+    /// draw, and each says why.
     @Test("With no week to draw, the week says why")
     func noWeek() throws {
         let session = Limit(kind: Limit.Kind(model: nil, period: .session), used: Percent(71)!, resets: ResetTime(Self.december(3, 14, 0)))

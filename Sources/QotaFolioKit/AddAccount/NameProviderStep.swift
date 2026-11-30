@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 /// Why the naming step is back on screen, in the words a user reads and VoiceOver speaks.
@@ -97,16 +98,10 @@ public struct NameProviderStep: View {
                 qfLocalized("auth.provider.label", defaultValue: "Provider", comment: "Provider picker label in the add-account flow."),
                 selection: $provider
             ) {
-                providerChoice(
-                    .anthropic,
-                    qfLocalized("provider.anthropic", defaultValue: "Anthropic", comment: "Anthropic provider name.")
-                )
-                .tag(AccountProvider.anthropic)
-                providerChoice(
-                    .openai,
-                    qfLocalized("provider.openai", defaultValue: "ChatGPT", comment: "ChatGPT provider name.")
-                )
-                .tag(AccountProvider.openai)
+                ForEach(AccountProvider.allCases, id: \.self) { provider in
+                    providerChoice(provider)
+                        .tag(provider)
+                }
             }
             .pickerStyle(.radioGroup)
             .accessibilityIdentifier(AXIdentifiers.authProvider)
@@ -161,11 +156,11 @@ public struct NameProviderStep: View {
     }
 
     /// The provider's own mark beside its name, the way the cards carry it.
-    private func providerChoice(_ provider: AccountProvider, _ name: String) -> some View {
+    private func providerChoice(_ provider: AccountProvider) -> some View {
         HStack(spacing: 8) {
             ProviderMark(provider: provider)
                 .frame(width: 18, height: 18)
-            Text(name)
+            Text(Provider(provider).name)
         }
         .frame(minHeight: 24)
     }

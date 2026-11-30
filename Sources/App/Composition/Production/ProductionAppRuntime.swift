@@ -1,20 +1,17 @@
 import AppKit
 import Foundation
 import OSLog
-import Sparkle
+import SwiftUI
 import QotaFolioCore
 import QotaFolioKit
 
 @MainActor
-final class ProductionAppRuntime: AppRuntime {
+final class ProductionAppRuntime {
     private let log: ProductionRedactingLogger
-    private let transport: CancellableURLSessionTransport
+    private let network: any CancellableHTTPTransport
     private let endpointGuard: ProviderEndpointGuard
-    private let providerEnvironment: ProviderEnvironment
-    private let providerSuites: [AccountProvider: ProviderSuite]
 
     private let catalog: AccountCatalog
-    private let keychainStore: KeychainTokenStore
     private let vault: QotaFolioTokenVault
 
     private let pollingSystem: ProductionUsagePollingSystem
@@ -24,11 +21,8 @@ final class ProductionAppRuntime: AppRuntime {
     private let visibility: PersistedAccountVisibilityController
     private let scheduler: AppCandidacyScheduler
 
-    private let updaterDelegate: ProductionSparkleUpdateDelegate
-    private let updaterController: SPUStandardUpdaterController
-    private let updaterSource: ProductionSparkleControllerSource
-    private let updater: SparkleSettingsAdapter
-    private let launchAtLogin: SMAppServiceLoginAtStartupAdapter
+    private let updater: any AppUpdater
+    private let launchAtLogin: any LoginAtStartupControlling
 
     private let privacy: ScreenPrivacy
     private let alertPreferences: AlertPreferences
@@ -42,113 +36,78 @@ final class ProductionAppRuntime: AppRuntime {
     private let settingsPresenter: SettingsWindowPresenter
 
     private var started = false
+    #if DEBUG
+    private var photographer: Photographer?
+    #endif
 
-    /// Opens the store in the identity's support folder and, until a migration from version 1.0.0
-    /// has finished, carries 1.0.0's files into it from the App Group's folder, where they stay.
-    /// A migration that fails changes nothing and is tried again at the next launch. In the launch it
-    /// failed in, there is no store, whatever the store kept of the run: a run that could not even
-    /// write that it began would otherwise read as a store that never held an account.
-    ///
-    /// A store that does not open, or whose readings do not read, is no store either: the answer is nil, the
-    /// accounts are unreadable and nothing polls, as for an unreadable list, and the app still starts,
-    /// so Remove My Data is there to take the folder.
-    private static func openStore(now: @escaping @Sendable () -> Date) async -> (recorder: Recorder, history: UsageRecord)? {
-        let identity = AppIdentity.current
-        let log = Logger(subsystem: identity.bundleID, category: "history")
-        do {
-            let recorder = try Recorder(file: identity.historyStore(home: .homeDirectory))
-            if try await !recorder.migrations().contains(where: { $0.outcome == .carried }) {
-                do {
-                    let carried = try await recorder.migrate(from: [identity.legacyFilesFolder(home: .homeDirectory)], at: now())
-                    let readings = carried.readings.map(\.added).reduce(0, +)
-                    log.notice("The history of 1.0.0 is carried: \(carried.accounts.count, privacy: .public) accounts, \(readings, privacy: .public) readings.")
-                    if !carried.unread.isEmpty {
-                        log.error("Some of 1.0.0's history did not read and was left out: \(carried.unread.joined(separator: "; "), privacy: .private)")
-                    }
-                } catch {
-                    log.error("The history of 1.0.0 was not carried, and the next launch tries again: \(String(describing: error), privacy: .private)")
-                    return nil
-                }
-            }
-            return (recorder, try await UsageRecord.open(recorder, now: now, log: log))
-        } catch {
-            log.error("The store did not open, and the accounts are unreadable: \(String(describing: error), privacy: .private)")
-            return nil
-        }
-    }
-
+    /// The app on the Mac's own edges.
     static func make() async throws -> ProductionAppRuntime {
         let log = ProductionRedactingLogger()
-        let transport = CancellableURLSessionTransport()
+        return try await make(on: .mac(identity: .current, log: log), log: log)
+    }
+
+    /// The app on the edges it is handed. Everything above them is the same code, whichever they are.
+    static func make(on edges: AppEdges, log: ProductionRedactingLogger) async throws -> ProductionAppRuntime {
         // Every provider request goes through here. Nothing addressed anywhere but the endpoints
         // named in `ProviderTransportEndpoint` reaches the network, and the guard says so out
         // loud when it refuses one.
-        let endpointGuard = ProviderEndpointGuard(underlying: transport, log: log)
-        let now: @Sendable () -> Date = { Date() }
+        let endpointGuard = ProviderEndpointGuard(underlying: edges.network, log: log)
+        // The app's one clock: every time the app writes, says or decides by.
+        let clock = edges.clock
+        let now: @Sendable () -> Date = { clock.now() }
         let monotonic = SystemMonotonicClock()
-        let browser = WorkspaceBrowserOpener()
-        let providerEnvironment = ProviderRegistry.productionEnvironment(
+        let browser = edges.browser
+        let version = appVersion()
+        let signIns = ProviderEnvironment(
             transport: endpointGuard,
-            appVersion: appVersion(),
+            appVersion: version,
             now: now,
-            log: log,
             clock: monotonic,
-            browser: browser
+            random: SystemRandomBytes(),
+            browser: browser,
+            log: log
         )
 
         // The store opens, and the migration from 1.0.0 runs when none has finished, before anything
         // reads it. The accounts are read from it next, and only then does the sweep below look at the
         // Keychain.
-        let record = await openStore(now: now)
+        let identity = AppIdentity.current
+        let record = await UsageRecord.opened(store: identity.historyStore(home: .homeDirectory), legacy: edges.legacyFiles,
+                                              now: now, log: Logger(subsystem: identity.bundleID, category: "history"))
         let catalog = AccountCatalog(recorder: record?.recorder, log: log)
-        let keychainStore = KeychainTokenStore()
         let vault = QotaFolioTokenVault(
-            itemStore: keychainStore,
-            refreshDecoders: [
-                .anthropic: AnthropicRefreshResponseDecoder(),
-                .openai: OpenAIRefreshResponseDecoder(),
-            ],
+            // The sign-ins' home.
+            itemStore: edges.itemStore,
             transport: endpointGuard,
             now: now,
             sink: catalog,
             log: log,
-            // Disconnect ends the grant at Anthropic as well as here. This is the whole of that
-            // wire: the vault holds the refresh token, so the vault is what revokes. ChatGPT has
-            // no public revocation endpoint, so it has no entry, and the dictionary says that
-            // without anyone writing a branch.
-            revokers: [
-                .anthropic: AnthropicRevokeClient(
-                    transport: endpointGuard,
-                    clock: monotonic,
-                    log: log
-                ),
-            ]
+            // Disconnect ends the grant at the provider as well as here, where the provider's folder names a
+            // revoke address. The vault holds the refresh token, so the vault is what revokes.
+            revokers: Dictionary(uniqueKeysWithValues: AccountProvider.allCases.compactMap { provider in
+                ProviderSignIns.revoke(for: provider, in: signIns).map { (provider, $0) }
+            })
         )
 
         await catalog.load()
-        let records = reconcileRecords(from: catalog.accounts)
-        let scan = await vault.scanStoredCredentials()
-        let startupReauthenticated = await applyStartupReconciliation(
-            catalog: catalog,
-            vault: vault,
-            records: records,
-            scan: scan
-        )
+        let startupReauthenticated = await LaunchSweep.run(catalog: catalog, vault: vault)
 
-        let providerSuites = Dictionary(
-            uniqueKeysWithValues: AccountProvider.allCases.map { provider in
-                (provider, ProviderRegistry.suite(for: provider, environment: providerEnvironment))
-            }
-        )
-        let usageProviders = providerSuites.mapValues(\.usage)
+        // Each provider's usage request leaves through the same guard as every other request.
         let pollingSystem = ProductionUsagePollingSystem(
-            clock: ContinuousPollClock(),
+            clock: ContinuousPollClock(wall: clock),
             vault: vault,
-            providers: usageProviders,
+            transport: endpointGuard,
+            appVersion: version,
             activityLease: AppNapLease(),
             history: record?.history
         )
         let store = pollingSystem.store
+        // A sign-in the sweep found landed and not recorded has no identity of its own yet, so the
+        // reconnect rule keeps the account's history and puts its identity in doubt. The launch asks
+        // the provider again once it starts.
+        for id in startupReauthenticated.keys {
+            Reconnect.settle(id, signedIn: nil, catalog: catalog, store: store)
+        }
         store.reconcile(
             accounts: catalog.accounts,
             reauthenticated: startupReauthenticated
@@ -158,41 +117,26 @@ final class ProductionAppRuntime: AppRuntime {
             catalog: catalog,
             store: store,
             vault: vault,
-            providerSuites: providerSuites,
+            makeSignInFlow: { ProviderSignIns.flow(for: $0, in: signIns) },
             browser: browser,
             monotonic: monotonic,
             log: log,
-            makeIdentitySource: { provider in
-                ProviderIdentitySource.make(
-                    provider: provider,
-                    environment: providerEnvironment
-                )
-            }
+            makeIdentitySource: { ProviderSignIns.identity(for: $0, in: signIns) }
         )
 
         let visibility = PersistedAccountVisibilityController(catalog: catalog)
-        let scheduler = AppCandidacyScheduler()
+        let scheduler = AppCandidacyScheduler(clock: clock)
 
         // The panel's global shortcut: ⌃⌥Q until the person records another. What it fires is
         // installed with the status item below.
         let panelShortcut = GlobalShortcutStore()
 
-        let updaterDelegate = ProductionSparkleUpdateDelegate()
-        let updaterController = SPUStandardUpdaterController(
-            startingUpdater: false,
-            updaterDelegate: updaterDelegate,
-            userDriverDelegate: nil
-        )
-        let updaterSource = ProductionSparkleControllerSource(
-            controller: updaterController,
-            log: log
-        )
-        let updater = SparkleSettingsAdapter(source: updaterSource)
-        let launchAtLogin = SMAppServiceLoginAtStartupAdapter()
+        let updater = edges.updater
+        let launchAtLogin = edges.launchAtLogin
 
         // The privacy blanket and the alerts. Both keep their preferences in the app's own
         // defaults domain, beside the account visibility.
-        let privacy = ScreenPrivacy()
+        let privacy = ScreenPrivacy(probe: edges.screenProbe)
         let alertPreferences = AlertPreferences()
         // Which appearance QotaFolio's own windows wear. Not the application's: the menu-bar
         // batteries follow the bar they sit in, and `AppearancePreferences` says why.
@@ -200,16 +144,29 @@ final class ProductionAppRuntime: AppRuntime {
         // Which quantity the menu-bar batteries are drawn to: what this session lets you spend,
         // or what the week still holds.
         let stripPreferences = StripPreferences()
+        #if DEBUG
+        // The photographer's choices are set as the person's own, so the Settings pickers show them.
+        if let photography = edges.photography {
+            stripPreferences.shows = photography.stripShows ?? stripPreferences.shows
+            if let appearance = photography.appearance {
+                appearancePreferences.appearance = appearance == .darkAqua ? .dark : .light
+            }
+        }
+        let placementHidden = edges.photography?.placementHidden == true
+        #else
+        let placementHidden = false
+        #endif
         let alerts = AlertDeliverer(
             store: store,
             catalog: catalog,
             preferences: alertPreferences,
-            center: UserNotificationAlertCenter()
+            center: edges.alertCenter,
+            clock: clock
         )
 
         let settingsRoute = ProductionSettingsRoute()
         let statusMenu = ProductionStatusMenuController(
-            updater: updater,
+            updater: updater.settings,
             store: store,
             privacy: privacy,
             openSettings: settingsRoute.openSettings
@@ -239,8 +196,10 @@ final class ProductionAppRuntime: AppRuntime {
                     addFlow: addFlow,
                     visibility: visibility,
                     privacy: privacy,
-                    menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
+                    menuBarPlacement: { placementHidden ? .hiddenByMenuBarSettings : statusItem?.menuBarPlacement ?? .placed }
                 )
+                .environment(\.appClock, clock)
+                .opening(through: browser)
             }
         )
         statusItem.panel = panelController
@@ -283,7 +242,7 @@ final class ProductionAppRuntime: AppRuntime {
         )
 
         let settingsPresenter = SettingsWindowPresenter(
-            updater: updater,
+            updater: updater.settings,
             launchAtLogin: launchAtLogin,
             catalog: catalog,
             addFlow: accountLifecycle,
@@ -294,7 +253,9 @@ final class ProductionAppRuntime: AppRuntime {
             privacy: privacy,
             panelShortcut: panelShortcut,
             appearance: appearancePreferences,
-            stripShows: stripPreferences
+            stripShows: stripPreferences,
+            clock: clock,
+            browser: browser
         )
         panelController.appearanceSource = { [weak appearancePreferences] in
             appearancePreferences?.nsAppearance
@@ -302,23 +263,17 @@ final class ProductionAppRuntime: AppRuntime {
         settingsPresenter.panel = panelController
         settingsRoute.install(settingsPresenter)
 
-        return ProductionAppRuntime(
+        let runtime = ProductionAppRuntime(
             log: log,
-            transport: transport,
+            network: edges.network,
             endpointGuard: endpointGuard,
-            providerEnvironment: providerEnvironment,
-            providerSuites: providerSuites,
             catalog: catalog,
-            keychainStore: keychainStore,
             vault: vault,
             pollingSystem: pollingSystem,
             store: store,
             accountLifecycle: accountLifecycle,
             visibility: visibility,
             scheduler: scheduler,
-            updaterDelegate: updaterDelegate,
-            updaterController: updaterController,
-            updaterSource: updaterSource,
             updater: updater,
             launchAtLogin: launchAtLogin,
             privacy: privacy,
@@ -332,27 +287,34 @@ final class ProductionAppRuntime: AppRuntime {
             uninstall: uninstall,
             settingsPresenter: settingsPresenter
         )
+        #if DEBUG
+        if let photography = edges.photography {
+            // Only a keyboard walk needs the panel to have the keyboard; a photograph does not, and a
+            // key panel would swallow whatever someone at this Mac types while it is up.
+            panelController.takesKeyboardFocus = photography.takesKeyboardFocus
+            runtime.photographer = Photographer(
+                options: photography, statusSurface: statusSurface, statusItem: statusItem,
+                settingsPresenter: settingsPresenter, privacy: privacy,
+                glassFrame: { [weak panelController] in panelController?.glassFrame }
+            )
+        }
+        #endif
+        return runtime
     }
 
     private init(
         log: ProductionRedactingLogger,
-        transport: CancellableURLSessionTransport,
+        network: any CancellableHTTPTransport,
         endpointGuard: ProviderEndpointGuard,
-        providerEnvironment: ProviderEnvironment,
-        providerSuites: [AccountProvider: ProviderSuite],
         catalog: AccountCatalog,
-        keychainStore: KeychainTokenStore,
         vault: QotaFolioTokenVault,
         pollingSystem: ProductionUsagePollingSystem,
         store: AccountsStore,
         accountLifecycle: AccountLifecycleCoordinator,
         visibility: PersistedAccountVisibilityController,
         scheduler: AppCandidacyScheduler,
-        updaterDelegate: ProductionSparkleUpdateDelegate,
-        updaterController: SPUStandardUpdaterController,
-        updaterSource: ProductionSparkleControllerSource,
-        updater: SparkleSettingsAdapter,
-        launchAtLogin: SMAppServiceLoginAtStartupAdapter,
+        updater: any AppUpdater,
+        launchAtLogin: any LoginAtStartupControlling,
         privacy: ScreenPrivacy,
         alertPreferences: AlertPreferences,
         alerts: AlertDeliverer,
@@ -365,21 +327,15 @@ final class ProductionAppRuntime: AppRuntime {
         settingsPresenter: SettingsWindowPresenter
     ) {
         self.log = log
-        self.transport = transport
+        self.network = network
         self.endpointGuard = endpointGuard
-        self.providerEnvironment = providerEnvironment
-        self.providerSuites = providerSuites
         self.catalog = catalog
-        self.keychainStore = keychainStore
         self.vault = vault
         self.pollingSystem = pollingSystem
         self.store = store
         self.accountLifecycle = accountLifecycle
         self.visibility = visibility
         self.scheduler = scheduler
-        self.updaterDelegate = updaterDelegate
-        self.updaterController = updaterController
-        self.updaterSource = updaterSource
         self.updater = updater
         self.launchAtLogin = launchAtLogin
         self.privacy = privacy
@@ -406,12 +362,16 @@ final class ProductionAppRuntime: AppRuntime {
     func start() {
         guard !started else { return }
         started = true
-        updaterSource.start()
+        updater.start()
         store.start()
+        accountLifecycle.askIdentitiesInDoubt()
         // The blanket watches for a shared screen from here on; the deliverer watches the
         // readings and asks the system for permission only when an alert is first due.
         privacy.start()
         alerts.start()
+        #if DEBUG
+        photographer?.start()
+        #endif
     }
 
     /// Puts the panel in front of a user who asked for an app that is already running.
@@ -452,6 +412,9 @@ final class ProductionAppRuntime: AppRuntime {
         guard started else { return }
         started = false
         privacy.stop()
+        #if DEBUG
+        photographer?.stop()
+        #endif
 
         let writers = Task { @MainActor [self] in
             await accountLifecycle.beginOrdinaryShutdown()
@@ -478,7 +441,7 @@ final class ProductionAppRuntime: AppRuntime {
         }
 
         visibility.cancelObservation()
-        updater.cancelObservation()
+        updater.stop()
         statusItem.remove()
     }
 
@@ -486,92 +449,5 @@ final class ProductionAppRuntime: AppRuntime {
         (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
             .flatMap { $0.isEmpty ? nil : $0 }
             ?? "0"
-    }
-
-    static func reconcileRecords(
-        from accounts: [AccountConfig]
-    ) -> [CredentialReconcileRecord] {
-        accounts.map { account in
-            let failedRevision: CredentialRevision? = if case .needsReauthentication(let revision) = account.authorizationState {
-                revision
-            } else {
-                nil
-            }
-            return CredentialReconcileRecord(
-                reference: account.credentialReference,
-                accountID: account.id,
-                provider: account.provider,
-                failedRevision: failedRevision
-            )
-        }
-    }
-
-    /// Startup credential reconciliation, and the one rule that makes it safe to run: this launch
-    /// may repair the credential store only if this launch could read it.
-    ///
-    /// `scanStoredCredentials()` returns an enum, not a set, so that "the store could not be
-    /// enumerated" is never mistaken for "nothing is unreferenced". The gate below is the first
-    /// half of that rule and it belongs here, in the root: `.unavailable` calls no `reconcile(_:)`
-    /// at all, so this launch deletes nothing and writes no authorization state derived from a
-    /// store it never read. `reconcile`'s own availability abort cannot stand in for this gate,
-    /// because a second enumeration can succeed after the root's scan failed — and a deletion
-    /// decided by that second read would be exactly the conflation the enum exists to forbid.
-    ///
-    /// The second half is the outcome, and `reconcile(_:)` states it. A bare map cannot: its
-    /// emptiness means both "I finished and there was nothing to repair" and "I stopped because
-    /// the store would not answer", and the difference cannot be re-derived by enumerating the
-    /// store again — a pass that aborts on a READ while enumeration still works and leaves no
-    /// orphan behind looks exactly like a clean pass, the locked-Keychain-with-a-tidy-store case,
-    /// in which the user would be told everything was fine while nothing had been checked.
-    /// `CredentialReconcileOutcome` carries the verdict, so the switch below reads the fact
-    /// instead of deriving it, and a consumer that forgets an abort does not compile. The advisory
-    /// is published only AFTER the pass, and never before: silence is the one disposition that is
-    /// definitely wrong here.
-    static func applyStartupReconciliation(
-        catalog: any AccountCataloging,
-        vault: any TokenVaultMaintenance,
-        records: [CredentialReconcileRecord],
-        scan: StoredCredentialScan
-    ) async -> [AccountID: CredentialRevision] {
-        switch (catalog.loadState, scan) {
-        case (.missing, .unavailable),
-             (.unreadable, .unavailable),
-             (.loaded, .unavailable):
-            catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
-            return [:]
-
-        case (.missing, .enumerated(let stored)),
-             (.unreadable, .enumerated(let stored)):
-            let referenced = Set(records.map(\.reference))
-            let unreferenced = stored.subtracting(referenced)
-            catalog.setRecoveryAdvisory(
-                unreferenced.isEmpty
-                    ? nil
-                    : .credentialsWithoutCatalog(count: unreferenced.count)
-            )
-            return [:]
-
-        case (.loaded, .enumerated):
-            switch await vault.reconcile(records) {
-            case .completed(let reauthenticated):
-                catalog.setRecoveryAdvisory(nil)
-                return reauthenticated
-
-            // The three refusals are listed rather than matched with `_` so that a fourth one
-            // cannot be added without someone deciding here what the user is told about it. All
-            // three say the same true thing today: this launch could not finish checking the
-            // credential store, so nothing about those credentials may be reported as settled.
-            case .aborted(.enumerationRefused, let reauthenticated),
-                 .aborted(.itemReadRefused, let reauthenticated),
-                 .aborted(.itemDeleteRefused, let reauthenticated):
-                catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
-                return reauthenticated
-            }
-
-        case (.loading, _):
-            assertionFailure("AccountCatalog remained loading after load().")
-            catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
-            return [:]
-        }
     }
 }

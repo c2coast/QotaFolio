@@ -1,4 +1,3 @@
-import AppKit
 import Kit
 import Graph
 import SwiftUI
@@ -11,6 +10,8 @@ import QotaFolioCore
 /// nobody can see (`MenuBarPlacement`), so the panel — opened centred under the bar, as
 /// `layoutPanel` does without an anchor — is the only place the person can be told.
 public struct MenuBarPlacementAdvisoryRow: View {
+    @Environment(\.openURL) private var openURL
+
     public init() {}
 
     public var body: some View {
@@ -46,6 +47,6 @@ public struct MenuBarPlacementAdvisoryRow: View {
 
     private func openMenuBarSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") else { return }
-        NSWorkspace.shared.open(url)
+        openURL(url)
     }
 }

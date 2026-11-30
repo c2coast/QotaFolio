@@ -15,7 +15,7 @@ public extension Notification.Name {
     /// The wiring goes both ways on this one assignment. Settings uses the panel to get it off
     /// screen; the panel uses Settings to answer whether the add-account flow is somewhere else.
     /// Installing the back-reference here means the composition root states the relationship
-    /// once, in the line it already had.
+    /// once, in this one assignment.
     @ObservationIgnored public weak var panel: (any PanelToggling)? {
         didSet { panel?.settingsAddFlowSurface = self }
     }
@@ -32,7 +32,9 @@ public extension Notification.Name {
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
-    /// The tab the window opens on the first time. The lab photographs one tab at a time.
+    private let clock: AppClock
+    private let browser: any BrowserOpening
+    /// The tab the window opens on the first time. The photographer opens one tab at a time.
     public var initialTab: SettingsTab = .general
     @ObservationIgnored private var controller: NSWindowController?
 
@@ -43,11 +45,6 @@ public extension Notification.Name {
     public private(set) var windowIsOnScreen = false
 
     /// The Settings window this presenter owns.
-    ///
-    /// Not private, for the reason `MenuBarPanelController.panelWindow` is not: a suite that
-    /// drives both surfaces has to act on the window this presenter built and on no other. A
-    /// window found by title is whichever one AppKit lists first, and `isReleasedWhenClosed` is
-    /// false here, so closed windows stay listed.
     var presentedWindow: NSWindow? { controller?.window }
 
     public init(
@@ -62,7 +59,9 @@ public extension Notification.Name {
         privacy: ScreenPrivacy,
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
-        stripShows: StripPreferences
+        stripShows: StripPreferences,
+        clock: AppClock,
+        browser: any BrowserOpening
     ) {
         self.updater = updater
         self.launchAtLogin = launchAtLogin
@@ -76,6 +75,8 @@ public extension Notification.Name {
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
+        self.clock = clock
+        self.browser = browser
         super.init()
         watchAppearance()
 
@@ -171,6 +172,8 @@ public extension Notification.Name {
                 stripShows: stripShows,
                 initialTab: initialTab
             )
+            .environment(\.appClock, clock)
+            .opening(through: browser)
         )
         window.appearance = appearance.nsAppearance
         window.center()

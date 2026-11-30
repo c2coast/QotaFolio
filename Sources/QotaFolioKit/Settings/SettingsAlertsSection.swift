@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import QotaFolioCore
 
@@ -11,6 +10,7 @@ public struct SettingsAlertsSection: View {
     private let catalog: any AccountCataloging
     private let preferences: AlertPreferences
     private let alerts: AlertDeliverer
+    @Environment(\.openURL) private var openURL
 
     public init(catalog: any AccountCataloging, preferences: AlertPreferences, alerts: AlertDeliverer) {
         self.catalog = catalog
@@ -114,6 +114,6 @@ public struct SettingsAlertsSection: View {
 
     private func openNotificationSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") else { return }
-        NSWorkspace.shared.open(url)
+        openURL(url)
     }
 }

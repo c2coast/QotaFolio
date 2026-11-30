@@ -20,6 +20,7 @@ public struct AccountListView: View {
     @Environment(\.requestPanelResize) private var requestPanelResize
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
+    @Environment(\.appClock) private var clock
     /// The panel's prompt, not this view's.
     ///
     /// `MenuBarPanelController` owns it and clears it whenever the panel leaves the screen. Held
@@ -54,8 +55,8 @@ public struct AccountListView: View {
     /// the first arrow key shows it where focus already is, the next ones move it, and the
     /// pointer's return hides it again.
     @State private var keyboardFocusVisible = false
-    /// Each account's `AccountNow`, built once per minute of the panel's clock and once per change
-    /// of its readings, so a hover or a carry runs no Engine.
+    /// Each account's `AccountNow`, built at the present once per minute of the panel's clock and once
+    /// per change of its readings or its newest asking, so a hover or a carry runs no Engine.
     @State private var nows = AccountNows()
 
     public init(
@@ -69,7 +70,7 @@ public struct AccountListView: View {
         self.addFlow = addFlow
         self.visibility = visibility
         #if DEBUG
-        // The fixture runtime's way of photographing an open or hovered card without a pointer.
+        // A Debug launch's way of opening or hovering a card without a pointer, for a photograph.
         let environment = ProcessInfo.processInfo.environment
         if let name = environment["QOTAFOLIO_UI_EXPANDED"],
            let account = catalog.accounts.first(where: { $0.name == name }) {
@@ -92,20 +93,18 @@ public struct AccountListView: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AXIdentifiers.accountPrompt)
             } else {
-                PanelClock { moment in
-                    rowsContent(words: TimeWords(locale: locale, timeZone: timeZone, now: moment))
-                }
+                PanelClock { rowsContent() }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AXIdentifiers.accountList)
             }
         }
     }
 
-    private func rowsContent(words: TimeWords) -> some View {
+    private func rowsContent() -> some View {
         let accounts = presentedAccounts
         return VStack(spacing: PanelMetrics.cardGap) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
-                card(account: account, index: index, of: accounts, words: words)
+                card(account: account, index: index, of: accounts)
                     .onGeometryChange(for: Double.self) { proxy in
                         Double(proxy.size.height)
                     } action: { rowHeights[account.id] = $0 }
@@ -133,7 +132,7 @@ public struct AccountListView: View {
             if let expanded, !ids.contains(expanded) { self.expanded = nil }
         }
         #if DEBUG
-        // The lab's card toggle, arriving by the same path a tap takes.
+        // The photographer's card toggle, arriving by the same path a tap takes.
         .onReceive(NotificationCenter.default.publisher(for: DebugCardToggle.notification)) { note in
             guard let name = note.userInfo?[DebugCardToggle.accountNameKey] as? String,
                   let account = accounts.first(where: { $0.name == name })
@@ -143,7 +142,10 @@ public struct AccountListView: View {
         #endif
     }
 
-    private func card(account: AccountConfig, index: Int, of accounts: [AccountConfig], words: TimeWords) -> some View {
+    /// One account's card, said at the present. The time is read here, beside the store's readings and
+    /// askings, so a poll that changes them builds the card again at a moment no earlier than the poll.
+    private func card(account: AccountConfig, index: Int, of accounts: [AccountConfig]) -> some View {
+        let words = TimeWords(locale: locale, timeZone: timeZone, now: clock.now())
         let face = AccountFace.make(
             account: account,
             snapshot: store.snapshots[account.id],
@@ -242,9 +244,9 @@ public struct AccountListView: View {
     /// surface, and two open instruments would push the fleet off the bottom of it.
     ///
     /// The motion is asked for here, at the change, and not by an `.animation` around the cards.
-    /// An animation scoped to the card list animates only what the list itself draws: measured on
-    /// this Mac, the instrument crossfaded over the whole curve while the glass slab jumped to its
-    /// new height in a single frame, because the views that size the slab — the scroll view, the
+    /// An animation scoped to the card list animates only what the list itself draws: the
+    /// instrument crossfades over the whole curve while the glass slab jumps to its new height in
+    /// a single frame, because the views that size the slab — the scroll view, the
     /// panel's content, the fixed-size frame the glass is shaped to — are all above that scope.
     /// A transaction reaches them, so the slab travels with the cards and the panel opens and
     /// closes as one motion. Under Reduce Motion the transaction carries no animation, and the

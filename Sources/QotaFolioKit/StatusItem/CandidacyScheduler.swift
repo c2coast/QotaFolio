@@ -16,12 +16,17 @@ import Foundation
     ) -> any CandidacyWake
 }
 
+/// The status item's wakes, on the app's clock. A timer is set for the Mac's time at which the app's
+/// clock reaches the deadline.
 @MainActor public final class AppCandidacyScheduler: NSObject, CandidacyScheduling {
-    public override init() {
+    private let clock: AppClock
+
+    public init(clock: AppClock) {
+        self.clock = clock
         super.init()
     }
 
-    public var now: Date { .now }
+    public var now: Date { clock.now() }
 
     @discardableResult
     public func schedule(
@@ -29,7 +34,7 @@ import Foundation
         tolerance: TimeInterval,
         _ action: @escaping @MainActor () -> Void
     ) -> any CandidacyWake {
-        TimerCandidacyWake(deadline: deadline, tolerance: tolerance, action: action)
+        TimerCandidacyWake(deadline: clock.macTime(of: deadline), tolerance: tolerance, action: action)
     }
 }
 

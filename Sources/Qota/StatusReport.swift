@@ -112,7 +112,7 @@ nonisolated enum StatusReport {
     static func text(_ accounts: [(SurfaceAccount, AccountNow?)], observedAt: Date?, words: TimeWords) -> String {
         var lines: [String] = []
         for (account, now) in accounts {
-            var heading = account.name + " (" + providerName(account.provider)
+            var heading = account.name + " (" + Provider(account.provider).product
             if let plan = account.planName, !plan.isEmpty { heading += " · " + plan }
             heading += ")"
             lines.append(heading)
@@ -135,13 +135,6 @@ nonisolated enum StatusReport {
     }
 
     // MARK: - Pieces
-
-    static func providerName(_ provider: AccountProvider) -> String {
-        switch provider {
-        case .anthropic: "Claude"
-        case .openai: "ChatGPT"
-        }
-    }
 
     static func stateLine(_ level: AccountLevel) -> String {
         switch level.state {

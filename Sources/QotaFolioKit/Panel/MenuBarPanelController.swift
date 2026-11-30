@@ -71,9 +71,6 @@ nonisolated enum AddFlowSurface: Equatable, Sendable {
 
 /// The rule `panelPresentsAddFlow` and `settingsPresentsAddFlow` each state from one side, said
 /// once with all three of its answers.
-///
-/// `PanelSurfaceTests` pins `.thisPanel` against `panelPresentsAddFlow` over every phase and both
-/// readings of the Settings window, so the two cannot drift apart.
 nonisolated func surfaceHoldingAddFlow(
     _ flow: AccountFlowPhase?,
     settingsIsPresentingAddFlow: Bool
@@ -115,8 +112,8 @@ nonisolated func surfaceHoldingAddFlow(
     ///
     /// The default is the Mac's own, which is what Control Center's panels wear — not the menu
     /// bar's ink polarity, which follows the wallpaper and can be dark over a light desktop. The
-    /// composition root points this at the person's choice in Settings; the fixture runtime points
-    /// it at whichever form is being photographed, without changing the Mac's appearance.
+    /// composition root points this at the person's choice in Settings; the photographer sets that
+    /// choice to whichever form is being photographed, without changing the Mac's appearance.
     ///
     /// A closure and not a value, because the choice can be made while the panel is away: opening
     /// Settings is a click outside the panel, which puts the panel away, so a panel on screen and
@@ -127,7 +124,7 @@ nonisolated func surfaceHoldingAddFlow(
 
     /// Whether presenting makes the panel the key window. On, as the product wants: a panel the
     /// person opened takes their typing — arrows walk the cards, Return opens one, Escape
-    /// closes. A lab that only photographs the panel turns it off, so a stranger's keystroke
+    /// closes. The photographer turns it off unless it walks the keyboard, so a stranger's keystroke
     /// on this Mac never lands in a panel nobody asked for.
     public var takesKeyboardFocus = true
 
@@ -270,9 +267,9 @@ nonisolated func surfaceHoldingAddFlow(
 
         if panel.contentViewController == nil {
             // Nothing here masks the content. A mask on this layer changes no pixel of the
-            // glass's own shadow — measured, on the same desktop, masked against unmasked —
-            // and it costs the material the bleed its own edge needs. The cut of the panel's
-            // contents to the slab's outline is done in `PanelRoot`, where the outline is.
+            // glass's own shadow, and it costs the material the bleed its own edge needs. The cut
+            // of the panel's contents to the slab's outline is done in `PanelRoot`, where the
+            // outline is.
             panel.contentViewController = makeHostingController()
         }
 
@@ -322,8 +319,8 @@ nonisolated func surfaceHoldingAddFlow(
         // in another application. While this panel is showing an account flow that other
         // application is a browser this app opened, on a page this app sent the user to, and the
         // click is part of the transaction rather than a dismissal of it. The panel is then the
-        // surface that flow has: it is where a ChatGPT device code is displayed and where an
-        // Anthropic sign-in reports its progress, and the app has no Dock icon, no window and no
+        // surface that flow has: it is where a device code is displayed and where a browser
+        // sign-in reports its progress, and the app has no Dock icon, no window and no
         // Cmd-Tab entry to return to once it is gone. Every other reason dismisses — including a
         // click on this app's own Settings window, which is a deliberate move elsewhere.
         //
@@ -414,9 +411,9 @@ nonisolated func surfaceHoldingAddFlow(
 
     /// True when a flow that was waiting on a browser is not waiting any more.
     ///
-    /// Both providers pass through here. Anthropic's loopback listener receives the callback and
-    /// the flow leaves `.anthropicWaitingInBrowser`; ChatGPT's device poll succeeds and the flow
-    /// leaves `.openAIAwaitingDevice`. A denial counts too — the listener answers the browser with
+    /// Both kinds of sign-in pass through here. A browser sign-in's loopback listener receives the
+    /// callback and the flow leaves `.waitingInBrowser`; a device code's poll succeeds and the flow
+    /// leaves `.awaitingDeviceCode`. A denial counts too — the listener answers the browser with
     /// "Authorization was denied. You can return to QotaFolio", and a promise of a return is a
     /// promise whether the answer was yes or no.
     ///
@@ -433,7 +430,7 @@ nonisolated func surfaceHoldingAddFlow(
         to current: AccountFlowPhase?
     ) -> Bool {
         switch previous {
-        case .anthropicWaitingInBrowser?, .openAIAwaitingDevice?:
+        case .waitingInBrowser?, .awaitingDeviceCode?:
             break
         default:
             return false
@@ -532,9 +529,10 @@ nonisolated func surfaceHoldingAddFlow(
         anchorButton = nil
     }
 
-    /// The content's height as laid out, recorded so the lab can frame the glass rather than the
-    /// room around it. The window does not follow it — see `layoutPanel` — and neither does the
-    /// shadow, which is the material's own and travels with the glass. Nothing has to be told.
+    /// The content's height as laid out, recorded so the photographer can frame the glass rather
+    /// than the room around it. The window does not follow it — see `layoutPanel` — and neither
+    /// does the shadow, which is the material's own and travels with the glass. Nothing has to be
+    /// told.
     public func contentTargetHeightDidChange(_ height: CGFloat) {
         guard height.isFinite, height > 0, height != targetContentHeight else { return }
         targetContentHeight = height
@@ -567,8 +565,8 @@ nonisolated func surfaceHoldingAddFlow(
 
     /// The content saying it has changed height. Nothing follows it: the window is the room the
     /// panel was given and stands still, and the shadow is the material's own and travels with
-    /// the glass. The seam stays because it is the path a card's growth takes, and the
-    /// guarantee worth pinning is that the window ignores it.
+    /// the glass. The seam is the path a card's growth takes, and what it holds is that the
+    /// window ignores it.
     public func requestContentResize() {
         guard !resizeQueued else { return }
         resizeQueued = true
@@ -585,9 +583,9 @@ nonisolated func surfaceHoldingAddFlow(
     /// can see; what a person sees is the glass, top-pinned inside it, and the glass is SwiftUI's
     /// to move. Sizing the window to the content instead — following it up and down as cards open
     /// and close — puts a second clock on the same motion: `setFrame` re-lays out the hosting view
-    /// there and then, outside the animation, and the measured result was an opening panel that
-    /// jumped a quarter of its travel in one frame and then glided the rest, while a closing one
-    /// glided the whole way. Same curve, two different motions. So the window is set once, when
+    /// there and then, outside the animation, so an opening panel jumps a quarter of its travel in
+    /// one frame and glides the rest, while a closing one glides the whole way. Same curve, two
+    /// different motions. So the window is set once, when
     /// the panel is shown, and stands still while the glass does the moving.
     private func layoutPanel(relativeTo button: NSStatusBarButton?) {
         let screen = button?.window?.screen ?? NSScreen.main ?? NSScreen.screens[0]

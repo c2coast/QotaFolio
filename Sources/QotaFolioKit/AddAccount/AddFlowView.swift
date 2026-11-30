@@ -1,18 +1,18 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 public struct AddFlowView: View {
     private let addFlow: any AddFlowPresenting
 
     @State private var name = ""
-    @State private var selectedProvider: AccountProvider = .anthropic
+    @State private var selectedProvider: AccountProvider = AccountProvider.allCases[0]
     /// The sentence this view has already spoken about the flow that is running.
     ///
-    /// The SENTENCE, not the phase, and that distinction was measured rather than guessed. The
-    /// accessibility probe reported one ChatGPT device code twice, with the
-    /// same code and a deadline a few seconds further out. Two phases, not equal, and the user's
-    /// code had not changed — so a phase-keyed record spelled the same nine characters at them a
-    /// second time. What must not repeat is what they hear, so that is what is recorded. A phase
+    /// The SENTENCE, not the phase. One device code can arrive twice, with the same code and a
+    /// deadline a few seconds further out: two phases, not equal, while the user's code has not
+    /// changed — so a phase-keyed record would spell the same nine characters at them a second
+    /// time. What must not repeat is what they hear, so that is what is recorded. A phase
     /// that changes without changing what there is to say is not an arrival.
     ///
     /// The two triggers below can both fire for one arrival; this is what makes them produce one
@@ -72,7 +72,7 @@ public struct AddFlowView: View {
     ///     the same place at the moment they want it rather than at the moment we chose.
     ///   * The step a user is most often moved through is `.starting`, which is replaced again a
     ///     second later. Focus placed there is yanked twice for one sign-in.
-    ///   * Worst: `.anthropicWaitingInBrowser` arrives as the browser takes the foreground. Moving
+    ///   * Worst: `.waitingInBrowser` arrives as the browser takes the foreground. Moving
     ///     assistive focus then would pull the user's VoiceOver cursor out of the sign-in page this
     ///     app just sent them to.
     ///
@@ -142,18 +142,19 @@ public struct AddFlowView: View {
                 cancel: nil
             )
 
-        case .anthropicWaitingInBrowser(let authorizationURL):
-            AnthropicBrowserStep(
+        case .waitingInBrowser(let authorizationURL):
+            BrowserStep(
                 authorizationURL: authorizationURL,
                 reopen: { addFlow.reopenAuthorizationBrowser() },
                 cancel: { addFlow.cancelActiveFlow(.userCancel) }
             )
 
-        case .openAIAwaitingDevice(let userCode, let verificationURL, let expiresAt):
+        case .awaitingDeviceCode(let userCode, let verificationURL, let expiresAt):
             DeviceCodeStep(
                 userCode: userCode,
                 verificationURL: verificationURL,
                 expiresAt: expiresAt,
+                providerName: Provider(flowProvider).name,
                 requestNewCode: { addFlow.requestNewDeviceCode() },
                 cancel: { addFlow.cancelActiveFlow(.userCancel) }
             )

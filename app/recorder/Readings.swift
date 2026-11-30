@@ -60,13 +60,25 @@ nonisolated extension Recorder {
     /// Each is found through the index of an account's askings by time, so a year of askings costs
     /// what a day costs.
     public func newestAskings() async throws -> [Asking] {
+        try await db.read(Self.newestAskings)
+    }
+
+    static func newestAskings(_ db: Database) throws -> [Asking] {
+        try Row.fetchAll(db, sql: """
+            SELECT asking.* FROM (SELECT DISTINCT account FROM asking) AS each
+            JOIN asking ON asking.id = (
+                SELECT id FROM asking AS newest WHERE newest.account = each.account ORDER BY newest.at DESC, newest.id DESC LIMIT 1)
+            ORDER BY asking.id
+            """).map { try Self.asking($0, db) }
+    }
+
+    /// Every asking whose answer the store kept, oldest first, each with the answer's bytes as they came.
+    /// An answer two askings were sent comes with each.
+    public func answered() async throws -> [(asking: Asking, answer: Data)] {
         try await db.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT asking.* FROM (SELECT DISTINCT account FROM asking) AS each
-                JOIN asking ON asking.id = (
-                    SELECT id FROM asking AS newest WHERE newest.account = each.account ORDER BY newest.at DESC, newest.id DESC LIMIT 1)
-                ORDER BY asking.id
-                """).map { try Self.asking($0, db) }
+                SELECT asking.*, answer.bytes FROM asking JOIN answer ON answer.hash = asking.answer ORDER BY asking.at, asking.id
+                """).map { row -> (asking: Asking, answer: Data) in (try Self.asking(row, db), row["bytes"]) }
         }
     }
 
@@ -99,10 +111,12 @@ nonisolated extension Recorder {
 
     /// Each account's newest reading: what the card shows before the first asking.
     public func newestReadings() async throws -> [SentReading] {
-        try await db.read { db in
-            try Row.fetchAll(db, sql: "SELECT account, MAX(at) AS at FROM reading GROUP BY account ORDER BY MIN(id)").map { row in
-                Self.folded(try Self.readings(db, where: "reading.account = ? AND reading.at = ?", [row["account"] as String, row["at"] as Double])).last!
-            }
+        try await db.read(Self.newestReadings)
+    }
+
+    static func newestReadings(_ db: Database) throws -> [SentReading] {
+        try Row.fetchAll(db, sql: "SELECT account, MAX(at) AS at FROM reading GROUP BY account ORDER BY MIN(id)").map { row in
+            Self.folded(try Self.readings(db, where: "reading.account = ? AND reading.at = ?", [row["account"] as String, row["at"] as Double])).last!
         }
     }
 
@@ -158,7 +172,8 @@ nonisolated extension Recorder {
     }
 
     /// Adds a reading unless the store holds it already: the same account, source, moment and
-    /// content. Its limits go in with it, in the order sent.
+    /// content. Its limits go in with it, in the order sent: a labelled limit into `labelledLimit`,
+    /// every other into `readingLimit`, the one table version 1.4.0 reads.
     static func ingest(_ sent: SentReading, from source: Source, recordedAt: Date, _ db: Database) throws -> (id: Int64, added: Bool) {
         let content = hash(sent)
         let key: StatementArguments = [sent.account.rawValue, source.rawValue, sent.at.timeIntervalSince1970, content]
@@ -175,21 +190,35 @@ nonisolated extension Recorder {
         let id = db.lastInsertedRowID
         for (position, limit) in sent.limits.enumerated() {
             let (period, seconds) = Self.period(limit.kind.period)
+            let (table, column, name): (String, String, String?) = switch limit.kind.scope {
+            case .everyModel: ("readingLimit", "model", nil)
+            case .model(let model): ("readingLimit", "model", model)
+            case .labelled(let label): ("labelledLimit", "label", label)
+            }
             try db.execute(sql: """
-                INSERT INTO readingLimit (reading, position, model, period, seconds, used, resets, severity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, arguments: [id, position, limit.kind.model, period, seconds, limit.used, limit.resets?.timeIntervalSince1970, limit.severity?.rawValue])
+                INSERT INTO \(table) (reading, position, \(column), period, seconds, used, resets, severity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [id, position, name, period, seconds, limit.used, limit.resets?.timeIntervalSince1970, limit.severity?.rawValue])
         }
         return (id, true)
     }
 
     /// The content of a reading, apart from its account, source and moment, as a SHA-256 in hex.
     /// Each number is hashed by its bits, so two readings hash alike only when they are alike.
+    ///
+    /// A limit the app knows hashes as version 1.4.0 hashed it, so a reading the store holds is never
+    /// added twice. A labelled limit leads with the field "label" and then its label. No known limit
+    /// can pass for it: its third field is a period, where a known limit's is a number's bits or "-".
     static func hash(_ sent: SentReading) -> String {
         func bits(_ x: Double?) -> String { x.map { String($0.bitPattern, radix: 16) } ?? "-" }
         var fields: [String?] = [sent.plan]
         for limit in sent.limits {
             let (period, seconds) = Self.period(limit.kind.period)
-            fields += [limit.kind.model, period, bits(seconds), bits(limit.used), bits(limit.resets?.timeIntervalSince1970), limit.severity?.rawValue]
+            let scope: [String?] = switch limit.kind.scope {
+            case .everyModel: [nil]
+            case .model(let model): [model]
+            case .labelled(let label): ["label", label]
+            }
+            fields += scope + [period, bits(seconds), bits(limit.used), bits(limit.resets?.timeIntervalSince1970), limit.severity?.rawValue]
         }
         if let extra = sent.extraUsage {
             fields += ["extra", extra.isEnabled ? "1" : "0", bits(extra.monthlyLimit), bits(extra.usedCredits), bits(extra.utilization), extra.currency]
@@ -216,21 +245,44 @@ nonisolated extension Recorder {
         }
     }
 
+    /// The limits of the readings the condition picks, of both tables, each row with its reading's
+    /// account and source, and with its model or its label. The condition is on `reading`, and each
+    /// table meets the readings inside its own branch, with the arguments given to each branch: SQLite
+    /// does not carry a condition into a union, so a limit table joined to the readings outside it is
+    /// read whole, and a week of one account would cost every limit the store holds. A store of 1.4.0,
+    /// opened to read only, has no table of labelled limits, and so holds none.
+    static func limits(where condition: String, _ arguments: StatementArguments, _ db: Database) throws -> (sql: String, arguments: StatementArguments) {
+        func branch(_ table: String, _ scope: String) -> String {
+            """
+            SELECT \(table).reading AS reading, position, \(scope), period, seconds, used, resets, severity, account, source
+            FROM \(table) JOIN reading ON reading.id = \(table).reading WHERE \(condition)
+            """
+        }
+        let known = branch("readingLimit", "model, NULL AS label")
+        guard try db.tableExists("labelledLimit") else { return (known, arguments) }
+        return ("\(known) UNION ALL \(branch("labelledLimit", "NULL AS model, label"))", arguments + arguments)
+    }
+
+    /// The kind of a row of `limits(where:_:_:)`.
+    static func kind(_ row: Row) -> Limit.Kind {
+        let seconds: Double? = row["seconds"]
+        let period: Limit.Period = switch row["period"] as String {
+        case "week": .week
+        case "session": .session
+        default: .other(seconds: seconds ?? 0)
+        }
+        let label: String? = row["label"]
+        return label.map { Limit.Kind(label: $0, period: period) } ?? Limit.Kind(model: row["model"], period: period)
+    }
+
     /// Stored readings with their limits, in the order they were stored.
     static func readings(_ db: Database, where condition: String, _ arguments: StatementArguments) throws -> [Stored] {
         var limits: [Int64: [SentReading.Limit]] = [:]
-        for row in try Row.fetchAll(db, sql: """
-            SELECT readingLimit.* FROM readingLimit JOIN reading ON reading.id = readingLimit.reading WHERE \(condition) ORDER BY reading, position
-            """, arguments: arguments) {
-            let seconds: Double? = row["seconds"]
-            let period: Limit.Period = switch row["period"] as String {
-            case "week": .week
-            case "session": .session
-            default: .other(seconds: seconds ?? 0)
-            }
+        let picked = try Self.limits(where: condition, arguments, db)
+        for row in try Row.fetchAll(db, sql: "\(picked.sql) ORDER BY reading, position", arguments: picked.arguments) {
             let resets: Double? = row["resets"], severity: String? = row["severity"]
             limits[row["reading"], default: []].append(SentReading.Limit(
-                kind: Limit.Kind(model: row["model"], period: period), used: row["used"], resets: resets.map(Date.init(timeIntervalSince1970:)),
+                kind: kind(row), used: row["used"], resets: resets.map(Date.init(timeIntervalSince1970:)),
                 severity: try severity.map { try word(SentReading.Severity.self, $0) }))
         }
         return try Row.fetchAll(db, sql: "SELECT * FROM reading WHERE \(condition) ORDER BY id", arguments: arguments).map { row in

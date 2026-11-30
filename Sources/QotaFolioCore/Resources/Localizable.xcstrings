@@ -253,8 +253,8 @@
         }
       }
     },
-    "announce.auth.anthropicBrowser": {
-      "comment": "VoiceOver announcement when the Anthropic sign-in hands the user to their browser. Only the host is spoken.",
+    "announce.auth.browser": {
+      "comment": "VoiceOver announcement when a browser sign-in hands the user to their browser. Only the host is spoken.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -266,13 +266,13 @@
       }
     },
     "announce.auth.deviceCode": {
-      "comment": "VoiceOver announcement when the ChatGPT device code appears. The code is spelled one character at a time so it can be transcribed.",
+      "comment": "VoiceOver announcement when a device code appears, with the provider's name. The code is spelled one character at a time so it can be transcribed.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter this code on the ChatGPT authorization page in your browser: %1$@"
+            "value": "Enter this code on the %1$@ authorization page in your browser: %2$@"
           }
         }
       }
@@ -469,8 +469,8 @@
         }
       }
     },
-    "auth.anthropic.body": {
-      "comment": "Anthropic loopback OAuth instructions.",
+    "auth.browser.body": {
+      "comment": "Instructions while a browser sign-in waits for the provider's answer.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -481,8 +481,8 @@
         }
       }
     },
-    "auth.anthropic.openAgain": {
-      "comment": "Reopen the live Anthropic authorization URL.",
+    "auth.browser.openAgain": {
+      "comment": "Reopen the live authorization URL of a browser sign-in.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -493,8 +493,8 @@
         }
       }
     },
-    "auth.anthropic.waiting": {
-      "comment": "Anthropic browser OAuth wait state. Only the host is shown.",
+    "auth.browser.waiting": {
+      "comment": "A browser sign-in's wait state. Only the host is shown.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -505,20 +505,20 @@
         }
       }
     },
-    "auth.chatgpt.code.label": {
-      "comment": "VoiceOver label for the exact ChatGPT device code.",
+    "auth.deviceCode.code.label": {
+      "comment": "VoiceOver label for the exact device code, with the provider's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ChatGPT device code"
+            "value": "%1$@ device code"
           }
         }
       }
     },
-    "auth.chatgpt.copyAddress": {
-      "comment": "Copy the ChatGPT device authorization URL.",
+    "auth.deviceCode.copyAddress": {
+      "comment": "Copy the provider's device authorization URL.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -529,8 +529,8 @@
         }
       }
     },
-    "auth.chatgpt.copyCode": {
-      "comment": "Copy the exact ChatGPT device code.",
+    "auth.deviceCode.copyCode": {
+      "comment": "Copy the exact device code.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -541,8 +541,8 @@
         }
       }
     },
-    "auth.chatgpt.expired": {
-      "comment": "The ChatGPT device code is no longer valid.",
+    "auth.deviceCode.expired": {
+      "comment": "The device code is no longer valid.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -553,20 +553,20 @@
         }
       }
     },
-    "auth.chatgpt.expired.body": {
-      "comment": "Instructions after a ChatGPT device code expires.",
+    "auth.deviceCode.expired.body": {
+      "comment": "Instructions after a device code expires, with the provider's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get a new code to continue. The ChatGPT authorization page remains the correct page."
+            "value": "Get a new code to continue. The %1$@ authorization page remains the correct page."
           }
         }
       }
     },
-    "auth.chatgpt.expires": {
-      "comment": "Visible countdown for the active ChatGPT device code. Never announce every tick.",
+    "auth.deviceCode.expires": {
+      "comment": "Visible countdown for the active device code. Never announce every tick.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -577,8 +577,8 @@
         }
       }
     },
-    "auth.chatgpt.getNewCode": {
-      "comment": "Request a fresh ChatGPT device code.",
+    "auth.deviceCode.getNewCode": {
+      "comment": "Request a fresh device code.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -589,8 +589,8 @@
         }
       }
     },
-    "auth.chatgpt.instructions": {
-      "comment": "Instructions for the active ChatGPT device-code flow.",
+    "auth.deviceCode.instructions": {
+      "comment": "Instructions for the active device-code sign-in.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -601,14 +601,14 @@
         }
       }
     },
-    "auth.chatgpt.openPage": {
-      "comment": "Open the ChatGPT device authorization page.",
+    "auth.deviceCode.openPage": {
+      "comment": "Open the provider's device authorization page, with the provider's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open ChatGPT authorization page"
+            "value": "Open %1$@ authorization page"
           }
         }
       }
@@ -650,7 +650,7 @@
       }
     },
     "auth.fail.browserOpen": {
-      "comment": "Anthropic authorization browser could not open.",
+      "comment": "A browser sign-in's authorization page could not open.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -662,7 +662,7 @@
       }
     },
     "auth.fail.browserOpen.detail": {
-      "comment": "A browser-open failure ends the current Anthropic transaction.",
+      "comment": "A browser-open failure ends the current browser sign-in.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -698,7 +698,7 @@
       }
     },
     "auth.fail.deviceUnavailable": {
-      "comment": "ChatGPT device-code sign-in is disabled by the account or workspace.",
+      "comment": "Device-code sign-in is disabled by the account or workspace.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -710,13 +710,13 @@
       }
     },
     "auth.fail.deviceUnavailable.detail": {
-      "comment": "ChatGPT device-code admin/security failure explanation.",
+      "comment": "Why device-code sign-in is unavailable, with the provider's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "QotaFolio can't add this ChatGPT account until its security setting or workspace policy changes."
+            "value": "QotaFolio can't add this %1$@ account until its security setting or workspace policy changes."
           }
         }
       }
@@ -757,32 +757,32 @@
         }
       }
     },
-    "auth.fail.expired.anthropic": {
-      "comment": "Anthropic deadline-expired guidance.",
+    "auth.fail.expired.browser": {
+      "comment": "Deadline-expired guidance for a browser sign-in, with the provider's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start a fresh Anthropic sign-in attempt."
+            "value": "Start a fresh %1$@ sign-in attempt."
           }
         }
       }
     },
-    "auth.fail.expired.chatgpt": {
-      "comment": "ChatGPT deadline-expired guidance.",
+    "auth.fail.expired.deviceCode": {
+      "comment": "Deadline-expired guidance for a device-code sign-in, with the provider's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get a new ChatGPT device code to continue."
+            "value": "Get a new %1$@ device code to continue."
           }
         }
       }
     },
     "auth.fail.listener": {
-      "comment": "Anthropic loopback listener could not start.",
+      "comment": "A browser sign-in's loopback listener could not start.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -794,7 +794,7 @@
       }
     },
     "auth.fail.listener.detail": {
-      "comment": "Anthropic loopback listener failure guidance.",
+      "comment": "Guidance when a browser sign-in's loopback listener fails.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -806,7 +806,7 @@
       }
     },
     "auth.fail.rateLimited": {
-      "comment": "ChatGPT device-code start was rate-limited.",
+      "comment": "A device-code sign-in's start was rate-limited.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -866,13 +866,13 @@
       }
     },
     "auth.fail.startTransport": {
-      "comment": "ChatGPT device-code start transport failure.",
+      "comment": "A device-code sign-in could not reach the provider, named.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't reach ChatGPT"
+            "value": "Couldn't reach %1$@"
           }
         }
       }
@@ -949,14 +949,14 @@
         }
       }
     },
-    "auth.heading.signIn.chatGPT": {
-      "comment": "Heading for the ChatGPT device-code sign-in flow.",
+    "auth.heading.signIn.deviceCode": {
+      "comment": "Heading for a device-code sign-in, with the provider's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to ChatGPT"
+            "value": "Sign in to %1$@"
           }
         }
       }
@@ -1701,54 +1701,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No extra usage"
-          }
-        }
-      }
-    },
-    "privacy.hiddenName.anthropic": {
-      "comment": "Stands in for an Anthropic account's name while account names are hidden.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anthropic account"
-          }
-        }
-      }
-    },
-    "privacy.hiddenName.openai": {
-      "comment": "Stands in for a ChatGPT account's name while account names are hidden.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ChatGPT account"
-          }
-        }
-      }
-    },
-    "provider.anthropic": {
-      "comment": "Anthropic provider name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anthropic"
-          }
-        }
-      }
-    },
-    "provider.openai": {
-      "comment": "ChatGPT provider name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ChatGPT"
           }
         }
       }

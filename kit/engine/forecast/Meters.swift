@@ -34,7 +34,7 @@ struct Meters {
     init(_ all: [Reading]) {
         // A reading the Engine can place in a week carries the week and the week's reset.
         let readings = all.filter { $0.limit(.week)?.resets != nil }
-        let modelKind = all.lazy.flatMap(\.limits).map(\.kind).first { $0.model != nil && $0.period == .week }
+        let modelKind = all.lazy.flatMap(\.limits).map(\.kind).first(where: \.isModelWeek)
         var modelRead: [Percent?] = []
         var latest: (at: Date, used: Percent)?
         var next = all.startIndex

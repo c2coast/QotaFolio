@@ -1,0 +1,13 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [],
+  "signIn": {
+    "answers": {
+      "openai.deviceStart": [{ "status": 200, "body": { "device_auth_id": "device-auth-1", "user_code": "ABCD-EFGH", "interval": "5", "expires_at": "2026-11-26T14:20:00.000000+00:00" } }],
+      "openai.devicePoll": [{ "status": 403, "body": { "error": { "code": "deviceauth_authorization_pending" } } }],
+      "anthropic.token": [{ "status": 200, "body": { "access_token": "added.access", "refresh_token": "added.refresh", "expires_in": 28800, "token_type": "Bearer" } }],
+      "anthropic.usage": [{ "status": 200, "file": "answers/added-usage.json" }]
+    }
+  }
+}

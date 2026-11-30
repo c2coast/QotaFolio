@@ -1,0 +1,7 @@
+{
+  "why": "Pro with no five-hour window: the week comes in the primary slot, and its length, not its slot, says it is the week. No session is sent, so none is read. The plan word pro is Pro 20x. No credits are sent, so there are none, never zero.",
+  "limits": [
+    { "period": "week", "used": 63.5, "resets": "2026-12-05T20:00:00Z" }
+  ],
+  "plan": "Pro 20x"
+}

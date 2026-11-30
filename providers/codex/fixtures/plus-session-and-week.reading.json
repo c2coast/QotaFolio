@@ -1,0 +1,9 @@
+{
+  "why": "Plus, with both of its limits on: 18000 seconds is the session and 604800 the week. The balance comes as the text of a number, and zero credits are worth zero dollars.",
+  "limits": [
+    { "period": "session", "used": 18, "resets": "2026-12-01T11:00:00Z" },
+    { "period": "week", "used": 44, "resets": "2026-12-04T21:00:00Z" }
+  ],
+  "plan": "Plus",
+  "credits": { "count": 0, "dollars": 0 }
+}

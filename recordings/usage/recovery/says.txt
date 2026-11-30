@@ -1,0 +1,7 @@
+# Thu 26 Nov 2026 at 14:05 in London: the store never held an account, and the Keychain holds two
+# sign-ins, one of each provider, that no account names, as when the list is lost and the sign-ins
+# stay. The launch's sweep reads both, keeps them, and says how many it found: two, so the advisory
+# is the one for more than one sign-in and a missing list. No card is drawn.
+
+list: missing
+advisory: QotaFolio's account list is missing, but 2 saved sign-ins are still in your Mac's Keychain. Nothing has been deleted. Add your accounts again to continue.

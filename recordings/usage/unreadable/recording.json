@@ -1,0 +1,8 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [],
+  "unnamedSignIns": [
+    { "name": "Kept", "provider": "anthropic", "signIn": { "access": "kept.access", "refresh": "kept.refresh", "received": "2026-11-20 09:00", "expires": "2026-11-26 22:00" } }
+  ]
+}

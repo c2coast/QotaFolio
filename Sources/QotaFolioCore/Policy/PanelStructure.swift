@@ -2,7 +2,7 @@ import Foundation
 
 public nonisolated enum PanelFlowStep: Hashable, Sendable, CaseIterable {
     case naming
-    case anthropicBrowser
+    case browser
     case deviceCode
     case progress
     case failure
@@ -13,9 +13,9 @@ public nonisolated enum PanelFlowStep: Hashable, Sendable, CaseIterable {
             return nil
         case .naming?:
             self = .naming
-        case .anthropicWaitingInBrowser?:
-            self = .anthropicBrowser
-        case .openAIAwaitingDevice?:
+        case .waitingInBrowser?:
+            self = .browser
+        case .awaitingDeviceCode?:
             self = .deviceCode
         case .starting?, .exchanging?, .storing?:
             self = .progress

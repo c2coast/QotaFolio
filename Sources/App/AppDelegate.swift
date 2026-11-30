@@ -47,6 +47,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var revealIsPending = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        // A lane with no recording refuses here, before the lease makes its support folder.
+        if let lane = Lane.name(of: AppIdentity.current.bundleID) {
+            _ = AppEdges.recording(lane: lane, identity: .current, environment: ProcessInfo.processInfo.environment)
+        }
+        #endif
         do {
             switch try SingleInstanceLease.acquire(at: AppIdentity.current.leaseFile(home: .homeDirectory)) {
             case .held(let lease):

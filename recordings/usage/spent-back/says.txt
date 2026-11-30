@@ -1,0 +1,17 @@
+# What the card and the alert say on Thu 26 Nov 2026 at 14:05 in London, once the launch's poll is
+# answered. London keeps UTC in November. Worked by hand:
+#
+# Spare's session read 100 from 11:00 to its last reading at 13:30, spent until 14:00. The launch's
+# answer at 14:05 reads it at 0, after 14:00: the spent limit is back by its reset, and the alert says
+# so, with the reset it was spent until. The session now resets at 19:00.
+#
+# Its week began Mon 23 Nov 08:00, 78 h 05 min ago: 40 points is 0.5123 an hour. The line from 0 to 40
+# at 13:30 read 38.75 at 11:05, so the last three hours moved 1.25 and the pace decides. 89 h 55 min to
+# Mon 08:00 add 46.06: 86.06, 14 left. "pro" is the plan OpenAI's clients print as "Pro 20x".
+
+Spare, ChatGPT
+  Pro 20x.
+  Weekly, 40% used, resets Mon 08:00, lasts with about 14% left.
+  Session, 0% used, resets Thu 19:00.
+
+back: Spare's session is back. It reset Thu 14:00.

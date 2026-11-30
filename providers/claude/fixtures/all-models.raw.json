@@ -1,0 +1,43 @@
+{
+  "five_hour": null,
+  "seven_day": null,
+  "extra_usage": null,
+  "limits": [
+    {
+      "kind": "weekly_all",
+      "group": "weekly",
+      "percent": 40,
+      "severity": "normal",
+      "resets_at": "2026-12-03T21:00:00.000000+00:00",
+      "is_active": false,
+      "scope": null
+    },
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": 40,
+      "severity": "normal",
+      "resets_at": "2026-12-03T21:00:00.000000+00:00",
+      "is_active": false,
+      "scope": { "model": { "id": null, "display_name": "All models" }, "surface": null }
+    },
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": 81,
+      "severity": "warning",
+      "resets_at": "2026-12-03T21:00:00.000000+00:00",
+      "is_active": true,
+      "scope": { "model": { "id": null, "display_name": "Fable" }, "surface": null }
+    },
+    {
+      "kind": "weekly_lantern",
+      "group": "weekly",
+      "percent": 40,
+      "severity": "normal",
+      "resets_at": "2026-12-03T21:00:00.000000+00:00",
+      "is_active": false,
+      "scope": { "model": { "id": "claude-all-models", "display_name": "Every model" }, "surface": null }
+    }
+  ]
+}

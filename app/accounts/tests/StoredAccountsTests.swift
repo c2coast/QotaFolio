@@ -78,6 +78,19 @@ struct StoredAccountsTests {
         #expect(await Self.loaded(recorder) == (.unreadable, []))
     }
 
+    /// What a later build's store holds after the person goes back to this one: an account of a provider
+    /// whose folder this build does not have. A provider's id has no hyphen, so no folder of any build
+    /// names this one. Leaving that account out would leave its sign-in named by no account, and the
+    /// sweep would delete it; so the list is unreadable and the sweep only counts.
+    @Test("A store that holds an account of a provider no folder names is unreadable, never loaded without it")
+    func aProviderThisBuildDoesNotKnow() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1)])
+        let foreign = "UPDATE account SET provider = 'a-later-provider' WHERE id = '\(Self.home)'"
+        try await recorder.db.write { try $0.execute(sql: foreign) }
+        #expect(await Self.loaded(recorder) == (.unreadable, []))
+    }
+
     @Test("An account read back and written again keeps its id and its refused revision, letter for letter")
     func idsKeepTheirCase() throws {
         let account = Self.kept(Self.home, "Home", order: 0, status: .needsSignIn(failedRevision: Self.revision))

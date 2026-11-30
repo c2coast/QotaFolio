@@ -29,6 +29,23 @@ struct RecorderTests {
         #expect((census.askings, census.answers) == (1, 1))
     }
 
+    @Test("Each asking whose answer was kept comes back with the answer as it came, oldest first, and one with none does not")
+    func answered() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let (shared, own) = (Data(#"{"limits":[]}"#.utf8), Data(#"{"limits":null}"#.utf8))
+        let later = Asking(account: account, at: t + 60, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t + 60, week: 41)))
+        let first = Asking(account: account, at: t, trigger: .manual, took: .zero, outcome: .noReading(.unreadableAnswer))
+        let again = Asking(account: account, at: t + 120, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable))
+        try await recorder.record(later, answer: shared)
+        try await recorder.record(first, answer: own)
+        try await recorder.record(again, answer: shared)
+        try await recorder.record(Asking(account: account, at: t + 180, trigger: .wake, took: .zero, outcome: .noReading(.needsSignIn)), answer: nil)
+
+        let kept = try await recorder.answered()
+        #expect(kept.map(\.asking) == [first, later, again])
+        #expect(kept.map(\.answer) == [own, shared, shared])
+    }
+
     @Test("Askings that read keep each reading whole, each answer once, and say whether a limit moved")
     func askingsThatRead() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)
@@ -78,6 +95,24 @@ struct RecorderTests {
         #expect(first.added && !second.added && first.id == second.id)
         #expect(try await recorder.census() == census)
         #expect(try await recorder.readings() == [[sent]])
+    }
+
+    @Test("A stored reading that holds Fable's week twice, at 30 and 95, reads back with the 95 alone, where the first was")
+    func aKindStoredTwice() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.db.write { db in
+            try db.execute(sql: """
+                INSERT INTO reading (id, account, at, recordedAt, source, content) VALUES (1, ?, ?, ?, 'poll', 'twice');
+                INSERT INTO readingLimit (reading, position, model, period, seconds, used, resets, severity)
+                  VALUES (1, 0, 'Fable', 'week', NULL, 30, NULL, 'normal'), (1, 1, NULL, 'week', NULL, 40, NULL, NULL),
+                         (1, 2, 'Fable', 'week', NULL, 95, NULL, 'critical');
+                """, arguments: [account.rawValue, t.timeIntervalSince1970, t.timeIntervalSince1970])
+        }
+        #expect(try await recorder.readings() == [[SentReading(account: account, at: t, limits: [
+            SentReading.Limit(kind: .modelWeek("Fable"), used: 95, resets: nil, severity: .critical),
+            SentReading.Limit(kind: .week, used: 40, resets: nil),
+        ])]])
+        #expect(try await recorder.newestReadings().map(\.limits.count) == [2])
     }
 
     @Test("A store that never held an account says so, and one whose accounts were all removed says that")

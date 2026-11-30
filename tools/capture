@@ -1,0 +1,40 @@
+#!/bin/bash
+# The providers' answers a store kept, from the store alone: no request, no sign-in, the store opened to
+# read only, whatever version of the app wrote it.
+#
+#   tools/capture <history.sqlite> --into <folder> [--provider <folder of providers/>]
+#   tools/capture <history.sqlite> --replay [--provider <folder of providers/>]
+#
+# --into writes each answer once, byte for byte, as <provider>-<time>-<hash>.raw.json, to start a
+# fixture from. A real answer is a person's own: make up its numbers before it is committed.
+# --replay runs today's parser over every answer and prints, for each asking, whether the reading is
+# the one the store kept, differs from it and in what, or fails and why, then the counts. It prints
+# no value.
+#
+# The tool is the project's target `capture`, which the app scheme builds too. This script builds it
+# through the scheme of the same name, into .build/DerivedData beside make test's products, and only
+# when a source of it is newer than the tool.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tool="$root/.build/DerivedData/Build/Products/Debug/capture"
+
+newer() {
+  find "$root/kit" "$root/providers" "$root/app/recorder" "$root/app/providers" "$root/tools/capture.swift" "$root/project.yml" \
+    \( -path "$root/kit/tests" -o -path "$root/app/recorder/tests" -o -path "$root/app/providers/tests" -o -name fixtures \) -prune -o \
+    \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
+}
+
+if [[ ! -x "$tool" || -n "$(newer)" ]]; then
+  cd "$root"
+  mkdir -p .build
+  xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
+  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme capture -destination "platform=macOS,arch=$(uname -m)" \
+      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/capture.log 2>&1; then
+    grep -E 'error:' .build/capture.log >&2 || true
+    echo "tools/capture did not build. The whole log is .build/capture.log." >&2
+    exit 1
+  fi
+  touch "$tool"
+fi
+
+exec "$tool" "$@"

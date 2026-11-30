@@ -27,13 +27,16 @@ public nonisolated final class Recorder: Sendable {
         try Self.schema.migrate(db)
     }
 
-    /// Opens a store this version wrote, to read only. It never creates a file and never changes one.
+    /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.
+    /// It never creates a file and never changes one. A table a later migration adds reads as empty in
+    /// an earlier version's store, so `qota` and the tools read the installed app's store before that app
+    /// has opened it once in this version.
     public init(readingOnly file: URL) throws {
         var configuration = Configuration()
         configuration.readonly = true
         db = try DatabasePool(path: file.path, configuration: configuration)
-        guard try db.read({ try Self.schema.hasCompletedMigrations($0) }) else {
-            throw Refused(description: "\(file.path) is not a store of this version")
+        guard try db.read({ try !Self.schema.completedMigrations($0).isEmpty }) else {
+            throw Refused(description: "\(file.path) is not a store of QotaFolio")
         }
     }
 
@@ -65,7 +68,7 @@ public nonisolated final class Recorder: Sendable {
     }
 
     /// Replaces the accounts with this list, whole or not at all, and marks the store as having held
-    /// accounts. Each is kept as given: its place, its name and its status.
+    /// accounts. Each is kept as given: its place, its name, its status, and its identity, in doubt or not.
     ///
     /// It returns once the list is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
     /// the vault goes on only after the accounts it changed are kept. Every other write, the
@@ -89,13 +92,17 @@ public nonisolated final class Recorder: Sendable {
             guard let newest, newest["outcome"] as String? != "carried" else { return .neverHeld }
             return .migrationUnsettled(newest["failure"] ?? "the migration from 1.0.0 did not finish")
         }
+        // A store an earlier version wrote, opened to read only, has no identity in doubt.
+        let doubted = try db.tableExists("identityInDoubt") ? Set(String.fetchAll(db, sql: "SELECT account FROM identityInDoubt")) : []
         return .held(try Row.fetchAll(db, sql: "SELECT * FROM account ORDER BY position, id").map { row in
             let failed: String? = row["failedRevision"]
             let key: String? = row["identityAccount"]
+            let id: String = row["id"]
             return Account(
-                id: AccountID(row["id"]), provider: try word(Account.Provider.self, row["provider"]), name: row["name"], order: row["position"],
+                id: AccountID(id), provider: try word(Provider.self, row["provider"]), name: row["name"], order: row["position"],
                 status: row["status"] == "connected" ? .connected : .needsSignIn(failedRevision: failed),
-                identity: key.map { .init(accountKey: $0, organizationKey: row["identityOrganization"], emailAddress: row["identityEmail"]) })
+                identity: key.map { .init(accountKey: $0, organizationKey: row["identityOrganization"], emailAddress: row["identityEmail"]) },
+                identityInDoubt: key != nil && doubted.contains(id))
         })
     }
 
@@ -109,6 +116,10 @@ public nonisolated final class Recorder: Sendable {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, arguments: [account.id.rawValue, account.provider.rawValue, account.name, account.order, status, failed,
                                  account.identity?.accountKey, account.identity?.organizationKey, account.identity?.emailAddress])
+        }
+        try db.execute(sql: "DELETE FROM identityInDoubt")
+        for account in accounts where account.identityInDoubt && account.identity != nil {
+            try db.execute(sql: "INSERT INTO identityInDoubt (account) VALUES (?)", arguments: [account.id.rawValue])
         }
         try db.execute(sql: "UPDATE store SET heldAccounts = 1")
     }
@@ -239,6 +250,37 @@ public nonisolated final class Recorder: Sendable {
                   readingsAdded INTEGER,
                   readingsPresent INTEGER,
                   unread TEXT NOT NULL DEFAULT '[]'
+                ) STRICT;
+                """)
+        }
+        // A limit of a kind the app does not know has a table of its own, not a column of
+        // `readingLimit`. Version 1.4.0 opens a store with this migration, because GRDB's migrator
+        // passes over one it does not know, and it reads every limit of `readingLimit` as a known
+        // kind: a labelled weekly limit there would be its week. In a table of its own, a labelled
+        // limit is one 1.4.0 never reads, as its own parser never made one.
+        migrator.registerMigration("2") { db in
+            try db.execute(sql: """
+                CREATE TABLE labelledLimit (
+                  reading INTEGER NOT NULL REFERENCES reading (id) ON DELETE CASCADE,
+                  position INTEGER NOT NULL,
+                  label TEXT NOT NULL,
+                  period TEXT NOT NULL CHECK (period IN ('week', 'session', 'other')),
+                  seconds REAL CHECK ((seconds IS NOT NULL) = (period = 'other')),
+                  used REAL NOT NULL,
+                  resets REAL,
+                  severity TEXT CHECK (severity IN ('normal', 'warning', 'critical')),
+                  PRIMARY KEY (reading, position)
+                ) STRICT;
+                """)
+        }
+        // An account whose sign-in changed while the provider could not say whose it is. Its own table,
+        // as the labelled limits have theirs, so the account table is as 1.4.0 made it: 1.4.0 opens the
+        // store and rewrites the accounts as it always did, and the marks it never reads stay here. A
+        // mark of an account that is gone is read as nothing and goes at the next write.
+        migrator.registerMigration("3") { db in
+            try db.execute(sql: """
+                CREATE TABLE identityInDoubt (
+                  account TEXT PRIMARY KEY NOT NULL
                 ) STRICT;
                 """)
         }

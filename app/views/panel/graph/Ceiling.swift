@@ -95,7 +95,7 @@ public struct Ceiling: Sendable {
         let x = axis.x
         let model = picture.model, now = picture.now
         let reset = picture.resets.instant
-        let name = model?.model ?? ""
+        let name = model?.name ?? ""
 
         let weekCeiling = { (q: WeekPicture.Point) in 100 + q.week.givenBack }
         let modelCeiling = { (q: WeekPicture.Point) in 50 + (q.model?.givenBack ?? 0) / 2 }

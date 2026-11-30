@@ -1,0 +1,9 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [],
+  "unnamedSignIns": [
+    { "name": "Old work", "provider": "anthropic", "signIn": { "access": "old-work.access", "refresh": "old-work.refresh", "received": "2026-11-20 09:00", "expires": "2026-11-26 22:00" } },
+    { "name": "Old home", "provider": "openai", "signIn": { "access": "old-home.access", "refresh": "old-home.refresh", "account": "old-home-workspace", "received": "2026-11-20 09:00" } }
+  ]
+}

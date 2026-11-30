@@ -46,9 +46,9 @@ nonisolated extension Recorder {
     /// never held an account. Every catalog is read as strictly as 1.0.0 read it, and one that breaks a
     /// rule fails the whole migration. A book of history that does not read is left out and named, so
     /// a broken history never keeps the accounts from being carried. The history goes in reading by
-    /// reading, the trace's and the snapshots', and a reading the store holds already is not added again, so folders that overlap
-    /// merge and a second run adds nothing. What 1.0.0 derived, its forecast file and its ledger of
-    /// completed weeks, is not carried.
+    /// reading, the trace's and the snapshots', and a reading the store holds already is not added
+    /// again, so folders that overlap merge and a second run adds nothing. What 1.0.0 derived, its
+    /// forecast file and its ledger of completed weeks, is not carried.
     ///
     /// Each run is kept, before it begins and again when it ends, so a migration that failed or did not
     /// finish never reads as a store with no accounts.
@@ -125,23 +125,17 @@ nonisolated extension Recorder {
                 SELECT account, source, COUNT(*) AS n FROM reading AS r GROUP BY account, source
                 ORDER BY (SELECT MIN(id) FROM reading WHERE account = r.account), MIN(id)
                 """)
+            let every = try Self.limits(where: "1", [], db)
             let limits = try Row.fetchAll(db, sql: """
-                SELECT account, source, model, period, seconds, COUNT(*) AS n FROM readingLimit JOIN reading ON reading.id = readingLimit.reading
-                GROUP BY account, source, model, period, seconds ORDER BY MIN(reading.id), model
-                """)
+                SELECT account, source, model, label, period, seconds, COUNT(*) AS n FROM (\(every.sql))
+                GROUP BY account, source, model, label, period, seconds ORDER BY MIN(reading), model, label
+                """, arguments: every.arguments)
             var counts: [Census.Count] = []
             for total in totals {
                 let account: String = total["account"], source: String = total["source"]
                 counts.append(.init(account: AccountID(account), source: try Self.word(Source.self, source), limit: nil, count: total["n"]))
                 for row in limits where row["account"] == account && row["source"] == source {
-                    let seconds: Double? = row["seconds"]
-                    let period: Limit.Period = switch row["period"] as String {
-                    case "week": .week
-                    case "session": .session
-                    default: .other(seconds: seconds ?? 0)
-                    }
-                    counts.append(.init(account: AccountID(account), source: try Self.word(Source.self, source),
-                                        limit: Limit.Kind(model: row["model"], period: period), count: row["n"]))
+                    counts.append(.init(account: AccountID(account), source: try Self.word(Source.self, source), limit: Self.kind(row), count: row["n"]))
                 }
             }
             return Census(accounts: try Self.accounts(db), readings: counts, answers: try count("answer"), askings: try count("asking"),
@@ -160,8 +154,9 @@ nonisolated extension Recorder {
 
     /// One folder of version 1.0.0's files, each read in full and then decoded. A file that is not
     /// there is no file, and only that: one the app may not read, or that the disk does not give,
-    /// is a file that did not read. A catalog that is there and does not read fails the migration, because the
-    /// accounts cannot be guessed. A book of history that does not read is left out and named.
+    /// is a file that did not read. A catalog that is there and does not read fails the migration,
+    /// because the accounts cannot be guessed. A book of history that does not read is left out and
+    /// named.
     static func legacyFiles(_ folder: URL) throws -> LegacyFiles {
         func read<T>(_ name: String, _ decode: (Data) throws -> T) throws -> T? {
             let file = folder.appending(path: name)

@@ -1,0 +1,11 @@
+# Thu 26 Nov 2026 at 14:05 in London, on a Mac where version 1.0.0 ran: its files are in legacy/, and
+# the first account of its catalog.json has no id. The migration reads every catalog as
+# strictly as 1.0.0 did, so it fails, changes nothing, and is tried again at the next launch. In this
+# launch there is no store, so the list cannot be read and nothing polls: the panel is the takeover
+# that says so, and no card is drawn.
+#
+# The Keychain holds one sign-in, which the unreadable list cannot name. The sweep counts it and
+# deletes nothing, and the advisory is the one for a single sign-in under an unreadable list.
+
+list: unreadable
+advisory: 1 saved sign-in is still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read.

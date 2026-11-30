@@ -1,0 +1,14 @@
+{
+  "plan_type": "team",
+  "rate_limit": {
+    "primary_window": "not-an-object",
+    "secondary_window": { "used_percent": 3, "limit_window_seconds": 2592000, "reset_at": 1798200000 }
+  },
+  "additional_rate_limits": [
+    {
+      "limit_name": "Codex-Lark",
+      "rate_limit": { "primary_window": { "used_percent": 40, "reset_at": 1796122800 }, "secondary_window": null }
+    }
+  ],
+  "credits": { "has_credits": true, "unlimited": false, "balance": null }
+}

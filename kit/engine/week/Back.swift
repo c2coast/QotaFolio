@@ -29,9 +29,10 @@ extension SpentLimitBack {
         }
     }
 
-    /// "week", "Fable week", "session", "limit of 30 days".
+    /// "week", "Fable week", "session", "limit of 30 days". A labelled limit is said by its label in
+    /// the model's place: "Spark week".
     private var subject: String {
-        let model = limit.model.map { "\($0) " } ?? ""
+        let model = limit.name.map { "\($0) " } ?? ""
         switch limit.period {
         case .week: return model + "week"
         case .session: return model + "session"

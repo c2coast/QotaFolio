@@ -1,11 +1,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { providerFiles } from "./gen-providers.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 
 const TOKENS = "design/tokens.json";
 
-export const generated = [{ path: "kit/design/Tokens.swift", source: TOKENS, make: () => tokensSwift(JSON.parse(read(TOKENS))) }];
+export const generated = [
+  { path: "kit/design/Tokens.swift", source: TOKENS, make: () => tokensSwift(JSON.parse(read(TOKENS))) },
+  ...providerFiles,
+];
 
 const fail = (path, message) => {
   throw new Error(`${TOKENS}: ${path.join(".")} ${message}`);
@@ -114,9 +118,17 @@ function tokensSwift(json) {
   return out.join("\n");
 }
 
+// Every file is made before any is written, so a source that is refused leaves every generated file as it was.
 if (import.meta.main) {
-  for (const { path, make } of generated) {
-    writeFileSync(new URL(path, root), make());
+  let made;
+  try {
+    made = generated.map(({ path, make }) => ({ path, text: make() }));
+  } catch (error) {
+    process.stderr.write(`tools/gen: ${error.message}\n`);
+    process.exit(1);
+  }
+  for (const { path, text } of made) {
+    writeFileSync(new URL(path, root), text);
     console.log(path);
   }
 }

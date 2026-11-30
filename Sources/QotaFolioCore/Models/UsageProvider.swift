@@ -1,13 +1,6 @@
 import Foundation
 
-// The provider seam. `UsageProvider` names a live network call, so it is bound to
-// `ValidAccessToken` and stays in Core with it — nothing that only reads this app's files
-// has a use for it. Every value type the call produces lives in `QotaFolioModel`, which is
-// why the `qota` command can decode a snapshot without linking any of this.
+// How one usage request failed, as the polling engine reads it. A provider's sign-in throws it too when
+// it asks whose account a grant is, and the sign-ins read Core, which is why it stays here.
 
 public nonisolated enum UsageProviderError: Error, Sendable { case unauthorized; case rateLimited(retryAfter: Duration?); case temporarilyUnavailable; case invalidPayload; case configuration }
-
-public nonisolated protocol UsageProvider: Sendable {
-  var provider: AccountProvider { get }
-  func fetchUsage(token: ValidAccessToken) async throws -> UsageSnapshot   // ONE GET + normalize. No cache/schedule/refresh/retry/persist here.
-}

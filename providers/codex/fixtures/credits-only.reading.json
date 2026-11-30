@@ -1,0 +1,6 @@
+{
+  "why": "A workspace that sends no rate limit and a balance of credits. It reads as the credits and no limit: 50 whole credits, at four cents each.",
+  "limits": [],
+  "plan": "Business",
+  "credits": { "count": 50, "dollars": 2 }
+}

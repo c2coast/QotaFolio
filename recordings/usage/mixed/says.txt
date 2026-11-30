@@ -1,0 +1,63 @@
+# What each card says on Thu 26 Nov 2026 at 14:05 in London: five accounts, the most the app holds,
+# with an awkward one in every seat. London keeps UTC in November. Worked by hand:
+#
+# Personal Claude has spent its session, until 16:00, over a week that is far from spent: the account is
+# spent and back at 16:00, and its header says "Back at Thu 16:00". Its week began Mon 23 Nov 10:00, 76 h
+# 05 min ago: 30 points is 0.3943 an hour, and the last three hours moved 1.15, so the pace decides.
+# 91 h 55 min to Mon 10:00 add 36.24: 66.24, 34 left. Fable is 56 points of the week's 30, so its pace
+# is 0.3943 x 56/30 = 0.7360 an hour, and its 44 points left last 59 h 47 min, to Sun 01:52, before
+# the reset; the nearest quarter hour is 01:45. At 55.5 points and the higher step it runs out in 59 h
+# 28 min, at 56.5 and the lower in 60 h 06 min, so it speaks. The week lasts, so Fable's row says its
+# own time.
+#
+# Work ChatGPT was read at 14:00, and the launch's answer is a page, not the usage: it cannot be read.
+# The card keeps the 14:00 numbers with "As of Thu 14:00", and their verdict is the 14:00 poll's: 37
+# points in the 78 hours since Mon 08:00 is 0.4744 an hour, the last three hours moved 1.42, and the 90
+# hours to the reset add 42.69: 79.69, 21 left. The plan is the one the readings carry.
+#
+# Research Claude's week began Tue 24 Nov 09:00, 53 h 05 min ago: 22 points is 0.4144 an hour, the last
+# three hours moved 1.25, and 114 h 55 min to Tue 09:00 add 47.63: 69.63, 31 left. Tue 1 Dec is five
+# days from today, under the seven that add a date, so the card says Tue 09:00.
+#
+# Family ChatGPT has no sign-in in the Keychain, so the launch's sweep marks it as needing one and
+# nothing asks it. The card keeps its 14:00 numbers with "As of Thu 14:00". Its week rose 74 points in
+# the 78 hours since Mon 08:00, evenly, so at 11:00 it read 74 x 75/78 = 71.1538, which a reading holds
+# in hundredths of a percent: 71.15. The last three hours moved 2.85 points, two or more, and the burn
+# speaks: 0.95 an hour. The 26 points left last 27 h 22 min, to Fri 17:22, and the nearest quarter hour
+# is 17:15. At 73.5 points and (2.85 + 1)/3 = 1.28 an hour it runs out in 20.7 hours, at 74.5 and
+# (2.85 - 1)/3 = 0.62 in 41.4 hours, both before Mon 08:00, so it speaks.
+#
+# Archive Claude's week began Fri 20 Nov 13:00, 145 h 05 min ago: 53 points is 0.3653 an hour, the last
+# three hours moved 1.07, and 22 h 55 min to Fri 13:00 add 8.37: 61.37, 39 left. Its answer carries a
+# limit of a kind the app does not know, which names the model Lumen: it is kept under that label and
+# has no verdict.
+#
+# A session's row has no verdict. A setup issue no launch can show: see states.
+
+Personal Claude, Anthropic
+  Spent, back at Thu 16:00.
+  Weekly, 30% used, resets Mon 10:00, lasts with about 34% left.
+  Fable, 56% used, resets Mon 10:00, runs out around Sun 01:45.
+  Session, 100% used, resets Thu 16:00.
+
+Work ChatGPT, ChatGPT
+  Plus.
+  Weekly, 37% used, resets Mon 08:00, lasts with about 21% left.
+  Session, 18% used, resets Thu 17:00.
+  No reading at Thu 14:05. The provider’s answer could not be read.
+  Numbers as of Thu 14:00.
+
+Research Claude, Anthropic
+  Weekly, 22% used, resets Tue 09:00, lasts with about 31% left.
+  Session, 5% used, resets Thu 18:30.
+
+Family ChatGPT, ChatGPT
+  Plus.
+  Weekly, 74% used, resets Mon 08:00, runs out around Fri 17:15.
+  Needs sign-in.
+  Numbers as of Thu 14:00.
+
+Archive Claude, Anthropic
+  Weekly, 53% used, resets Fri 13:00, lasts with about 39% left.
+  Session, 48% used, resets Thu 19:00.
+  Lumen, 45% used, resets Fri 13:00.

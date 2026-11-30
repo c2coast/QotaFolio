@@ -1,0 +1,9 @@
+{
+  "why": "Two rows of kinds the app does not know, each naming the model Lumen. Each is kept under the model's name as its label, never as Lumen's week, so neither has a verdict; its group says how long it runs, and one label over two periods is two limits.",
+  "limits": [
+    { "period": "week", "used": 20, "resets": "2026-12-04T21:00:00.000000+00:00", "severity": "normal" },
+    { "model": "Fable", "period": "week", "used": 30, "resets": "2026-12-04T21:00:00.000000+00:00", "severity": "normal" },
+    { "label": "Lumen", "period": "week", "used": 45, "resets": "2026-12-04T21:00:00.000000+00:00", "severity": "normal" },
+    { "label": "Lumen", "period": "session", "used": 91, "resets": "2026-12-01T11:00:00.000000+00:00", "severity": "critical" }
+  ]
+}

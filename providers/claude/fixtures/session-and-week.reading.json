@@ -1,0 +1,8 @@
+{
+  "why": "An account with a five-hour window. five_hour and seven_day repeat the two rows of limits[], so each limit is read once. Overage of 1234 cents against a cap of 5000 is 12.34 against 50.",
+  "limits": [
+    { "period": "session", "used": 12.5, "resets": "2026-12-01T13:00:00.250000+00:00", "severity": "normal" },
+    { "period": "week", "used": 64, "resets": "2026-12-05T07:00:00.250000+00:00", "severity": "warning" }
+  ],
+  "extraUsage": { "isEnabled": true, "monthlyLimit": 50, "usedCredits": 12.34, "utilization": 24.68, "currency": "CHF" }
+}

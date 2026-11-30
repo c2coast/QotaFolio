@@ -12,7 +12,7 @@ struct SpentLimitBackTests {
     func theRecord() {
         let seen = Record.accounts.flatMap { readings in
             readings.indices.flatMap { SpentLimitBack.newest(in: readings[...$0]) }
-        }.map { "\($0.account.rawValue) \($0.limit.model ?? "week") \(Record.minute($0.spentUntil.instant)) \($0.how)" }
+        }.map { "\($0.account.rawValue) \($0.limit.name ?? "week") \(Record.minute($0.spentUntil.instant)) \($0.how)" }
         #expect(seen == [
             "A week Wed 12 Nov 21:00 reset",
             "A week Wed 19 Nov 21:00 banked",

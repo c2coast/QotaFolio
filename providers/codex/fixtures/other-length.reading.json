@@ -1,0 +1,7 @@
+{
+  "why": "A window of 2592000 seconds is neither the session nor the week, so it is kept with its own length. The primary slot is no object, and Codex-Lark's slot sends no length, so neither is read. A balance that is not sent is no credits, never zero.",
+  "limits": [
+    { "period": 2592000, "used": 3, "resets": "2026-12-25T12:00:00Z" }
+  ],
+  "plan": "Team"
+}

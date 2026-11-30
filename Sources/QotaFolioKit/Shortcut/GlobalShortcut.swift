@@ -6,8 +6,7 @@ import QotaFolioCore
 /// One keyboard shortcut, as Carbon speaks it and as a person reads it.
 ///
 /// Carbon's `RegisterEventHotKey` is the one road to a system-wide key that needs no
-/// Accessibility permission and works inside the sandbox — proven against the 26.5 SDK before
-/// this file was written. The key code and modifier mask are stored in Carbon's own units so
+/// Accessibility permission. The key code and modifier mask are stored in Carbon's own units so
 /// registration is a pass-through.
 public nonisolated struct GlobalShortcut: Hashable, Sendable {
     public let keyCode: UInt32
@@ -122,16 +121,12 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
         )
         #if DEBUG
         print("QF_HOTKEY register keyCode=\(shortcut.keyCode) modifiers=\(shortcut.carbonModifiers) status=\(status)")
+        fflush(stdout)
         #endif
         // A refusal means another app owns the combination system-wide. The recorder's owner
         // reads this and says so; registering nothing is the honest state until then.
         guard status == noErr else { return }
         hotKeyRef = ref
-    }
-
-    public func unregister() {
-        register(nil, onPress: onPress ?? {})
-        onPress = nil
     }
 
     private func installHandlerIfNeeded() {
@@ -161,6 +156,7 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
         guard !isSuspended else { return }
         #if DEBUG
         print("QF_HOTKEY fired")
+        fflush(stdout)
         #endif
         onPress?()
     }
@@ -199,11 +195,6 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
     public func activate(onPress: @escaping @MainActor () -> Void) {
         action = onPress
         applyRegistration()
-    }
-
-    public func deactivate() {
-        action = nil
-        center.unregister()
     }
 
     public func set(_ new: GlobalShortcut?) {

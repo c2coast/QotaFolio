@@ -7,13 +7,13 @@ import QotaFolioCore
 
 nonisolated extension Asking {
     /// The asking a poll of an account was, from what the polling engine reported when it settled:
-    /// the snapshot it adopted, or the phase its failure left the account in. Absent for a phase
-    /// that is no failure with no snapshot, which no settled poll reports.
+    /// the reading it adopted, or the phase its failure left the account in. Absent for a phase
+    /// that is no failure with no reading, which no settled poll reports.
     public init?(account: QotaFolioModel.AccountID, at: Date, trigger: PollTrigger, took: Duration,
-                 snapshot: UsageSnapshot?, phase: AccountPollPhase) {
+                 reading: SentReading?, phase: AccountPollPhase) {
         let outcome: Outcome
-        if let snapshot {
-            outcome = .reading(SentReading(snapshot, of: account))
+        if let reading {
+            outcome = .reading(reading)
         } else if let reason = NoReading(phase) {
             outcome = .noReading(reason)
         } else {

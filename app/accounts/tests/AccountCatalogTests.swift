@@ -98,8 +98,8 @@ struct AccountCatalogTests {
         let (catalog, recorder, codes, _) = try await twoAccounts()
         let work = catalog.accounts[0].id
         let identity = ProviderAccountIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: nil)
-        catalog.recordProviderIdentity(identity, for: work)
-        catalog.recordProviderIdentity(identity, for: work)
+        catalog.recordProviderIdentity(identity, inDoubt: false, for: work)
+        catalog.recordProviderIdentity(identity, inDoubt: false, for: work)
         await catalog.drainPendingCommits()
         #expect(codes.written == 1)
         guard case .held(let accounts) = try await recorder.accounts() else { throw StoredAccounts.Refused(description: "not held") }

@@ -2,8 +2,8 @@ import Observation
 
 // The vault's reporting seam, and ONLY the vault's. Both members are `async` because a report
 // is not finished until the catalog change it describes is durable on the device. The vault awaits
-// them, so a refresh flight stays in `activeRefreshTasks` until its commit lands — which is what makes
-// the vault's existing quiescence drain, the one quit and uninstall already await, cover the commit
+// them, so a refresh flight stays in `inFlightRefresh` until its commit lands — which is what makes
+// the vault's quiescence drain, the one quit and uninstall await, cover the commit
 // too. No separate shutdown hook is needed for the automatic path.
 //
 // `AccountCataloging` does not inherit this protocol.
@@ -48,11 +48,11 @@ import Observation
   // durable write; neither performs it.
   func markConnected(_ id: AccountID, revision: CredentialRevision)
   func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?)
-  // Which provider account a row's grant belongs to, once the provider has answered for it. This
-  // is what makes `ProviderIdentityEnrollment` able to say "you already added this account": a row
-  // with no identity cannot take part in that check, and every row written before the app learned
-  // to ask starts without one.
-  func recordProviderIdentity(_ identity: ProviderAccountIdentity, for id: AccountID)
+  // Which provider account a row's grant belongs to, and whether that is in doubt. This is what
+  // makes `ProviderIdentityEnrollment` able to say "you already added this account": a row with no
+  // identity cannot take part in that check, and a row whose provider was never asked
+  // starts without one. Only `Reconnect.settle` calls it, with what the reconnect rule decided.
+  func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: AccountID)
   // Every catalog mutation is optimistic in memory and durable later, because the write runs on the
   // store's own queue and this protocol is @MainActor. This waits for the outcome of every write
   // scheduled BEFORE the call. It never waits on a write scheduled after it, so it cannot chase a
@@ -72,6 +72,6 @@ public nonisolated enum CatalogRecoveryAdvisory: Equatable, Sendable {
   case credentialsWithoutCatalog(count: Int)   // the Keychain ANSWERED: N sign-ins survive a missing or unreadable list — "do not re-authorize"
   // The list is missing or unreadable AND the credential store could not be read. A SEPARATE CASE, not `count: Int?` —
   // these are different FACTS with different user instructions ("N survive" vs "we could not check; do NOT assume they are
-  // gone"), an optional count forces the panel to branch inside the case anyway, AND it lets a builder render the survivors-copy with
+  // gone"), an optional count forces the panel to branch inside the case anyway, AND it lets the panel render the survivors-copy with
   // a blank number: false reassurance with extra steps. Copy owned by the panel; NEVER a deletion, NEVER auto-repair.
   case credentialStoreUnreachable }

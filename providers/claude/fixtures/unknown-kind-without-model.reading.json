@@ -1,0 +1,9 @@
+{
+  "why": "Rows that name no model. weekly_omelette is a kind the app does not know, so its kind word, made readable, is its label. A weekly_scoped row that names no model cannot be a model's week, so it too is labelled by its kind word. monthly_tangelo sends no group, so it is filed as a week, which the card says by its label alone; its severity is no word the app knows, and its reset is no time, so both are absent.",
+  "limits": [
+    { "period": "week", "used": 52, "resets": "2026-12-05T20:00:00Z", "severity": "warning" },
+    { "label": "Weekly omelette", "period": "week", "used": 9, "resets": "2026-12-05T20:00:00Z", "severity": "normal" },
+    { "label": "Weekly scoped", "period": "week", "used": 14, "resets": "2026-12-05T20:00:00Z", "severity": "normal" },
+    { "label": "Monthly tangelo", "period": "week", "used": 3 }
+  ]
+}

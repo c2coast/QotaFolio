@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
 // only the modules its wall lists, and it may not make the calls its wall names. Each refusal names its fix.
 
@@ -8,6 +10,38 @@ const pure = (who) => [
   { call: "FileManager", pattern: /\bFileManager\b/g, fix: `${who} is pure. The app reads files and hands it the values.` },
   { call: "URLSession", pattern: /\bURLSession\w*/g, fix: `${who} is pure. The app asks servers and hands it the answer.` },
 ];
+
+// Each provider folder is the module <Name>Provider, which the code that reads every provider may import.
+const folders = readdirSync(new URL("../providers/", import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map(({ name }) => name);
+const providers = folders.map((name) => `${name[0].toUpperCase()}${name.slice(1)}Provider`);
+
+// A provider's sign-in flow is not pure: it opens the provider's own page and trades what comes back for tokens,
+// through the browser and the transport it is handed, and hands the tokens to the vault. So it compiles into
+// the app's framework, with a wall of its own in each provider's folder.
+const signins = folders.flatMap((name) => [
+  {
+    folder: `providers/${name}/signin/`,
+    imports: ["CryptoKit", "Foundation", "Kit", "Network", "QotaFolioCore"],
+    importFix: "A sign-in flow opens the provider's page through the browser it is handed, hears the answer, and trades it for tokens over the transport it is handed, at the addresses its provider.json names in Kit's catalog. What reaches the Mac is in app/signin/system/.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A sign-in flow sends through the transport it is handed. app/collector/system/ holds the URLSession transport." },
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A sign-in flow takes now as it is handed, so the app has one clock." },
+      { call: "the Keychain", pattern: /\bSecItem\w+|\bSecKeychain\w*|\bkSec\w+/g, fix: "A sign-in flow returns its tokens. The vault in app/vault/ keeps them." },
+      { call: "the preferences", pattern: /\bUserDefaults\b|\bCFPreferences\w*/g, fix: "A sign-in flow reads no setting. What it needs comes in the environment it is handed." },
+      { call: "the store", pattern: /\bRecorder\b|\bsqlite3?_\w+|\bDatabase(Pool|Queue)\b/g, fix: "A sign-in flow keeps nothing. The vault keeps the sign-in, and the Recorder keeps what the app reads." },
+    ],
+  },
+  {
+    folder: `providers/${name}/signin/tests/`,
+    imports: ["Foundation", "QotaFolioCore", "Testing"],
+    importFix: "A sign-in flow's tests run its pure pieces on answers written by hand, and need nothing else.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of a sign-in flow reaches no server. Hand the piece the answer." },
+    ],
+  },
+]);
 
 export const walls = [
   {
@@ -23,9 +57,50 @@ export const walls = [
     calls: [],
   },
   {
+    folder: "providers/",
+    imports: ["Foundation", "Kit"],
+    importFix: "A provider turns its answer into Kit's values, with Foundation alone. The Collector sends its request, the vault keeps its sign-in, and the Recorder keeps what it reads.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A provider describes its request. The Collector sends it." },
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A provider is pure. Take now as a parameter: the moment the answer came." },
+      { call: "the Keychain", pattern: /\bSecItem\w+|\bSecKeychain\w*|\bkSec\w+/g, fix: "Sign-ins live in the vault. The Collector attaches the token to the request." },
+      { call: "the preferences", pattern: /\bUserDefaults\b|\bCFPreferences\w*/g, fix: "A provider reads no setting. What it needs comes in its answer." },
+      { call: "the store", pattern: /\bRecorder\b|\bsqlite3?_\w+|\bDatabase(Pool|Queue)\b/g, fix: "A provider returns a reading. The Recorder stores it." },
+      { call: "FileManager", pattern: /\bFileManager\b/g, fix: "A provider reads the answer it is handed, and no file." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "A provider reads the answer it is handed, and runs no program." },
+    ],
+  },
+  ...signins,
+  {
+    folder: "app/signin/",
+    imports: ["Foundation", "QotaFolioCore"],
+    importFix: "What every sign-in flow is handed is a contract: the browser, the clock, the random bytes and the question of whose account a grant is. What reaches the Mac is in app/signin/system/.",
+    calls: pure("What a sign-in flow is handed"),
+  },
+  {
+    folder: "app/signin/system/",
+    imports: ["AppKit", "Foundation", "QotaFolioCore"],
+    importFix: "The sign-in flows' edges reach the Mac's browser, clock and random bytes, and hand the flows plain values. They need nothing else.",
+    calls: [],
+  },
+  {
+    folder: "app/providers/",
+    imports: ["Foundation", "Kit", ...providers],
+    importFix: "What the app keeps of the providers is Kit's values and each provider's own module: the parts each provider folder holds, and what one reading says otherwise than another.",
+    calls: pure("What the app keeps of the providers"),
+  },
+  {
+    folder: "app/providers/tests/",
+    imports: ["Foundation", "Kit", ...providers, "QotaFolioCore", "Testing"],
+    importFix: "The fixture test reads each provider's fixtures, runs the status through the poll's own rule from QotaFolioCore, and the body through the provider's module. It needs nothing else.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A fixture is the answer, recorded. The test sends no request." },
+    ],
+  },
+  {
     folder: "app/views/panel/",
-    imports: ["Graph", "Kit", "SwiftUI"],
-    importFix: "The panel's views lay out Kit's value in the design values. The old tree's card hands them the value and the words.",
+    imports: ["Foundation", "Graph", "Kit", "QotaFolioCore", "SwiftUI"],
+    importFix: "The panel's views lay out Kit's value in the design values, and say the card's words from the account and its face, which the old tree's card hands them with the value and the words.",
     calls: pure("The panel's views"),
   },
   {
@@ -126,8 +201,8 @@ export const walls = [
   },
   {
     folder: "app/recorder/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
-    importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog through QotaFolioModel, and read the store through the Recorder.",
+    imports: ["Foundation", "GRDB", "Kit", "QotaFolioModel", "Testing"],
+    importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog through QotaFolioModel, a store of an earlier version as that version's migrations left it, through GRDB, and read the store through the Recorder.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
     ],
@@ -150,6 +225,93 @@ export const walls = [
     importFix: "The accounts' tests run the catalog on a store in a temporary folder, and need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the accounts works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
+    folder: "app/vault/",
+    imports: ["Dispatch", "Foundation", "QotaFolioCore", "Security", "Synchronization"],
+    importFix: "The vault keeps the sign-ins in the item store it is handed and refreshes them over the network it is handed. It needs nothing of the app's.",
+    calls: [
+      ...pure("The vault"),
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The vault takes its Keychain service from the runtime, which derives it from the app's identity." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The vault keeps the sign-ins in the Keychain, and no file." },
+    ],
+  },
+  {
+    folder: "app/vault/tests/",
+    imports: ["Foundation", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    importFix: "The vault's tests run it on the item store in memory, with a network and a catalog made for the test, and need nothing else.",
+    calls: [
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the vault reaches no identity's Keychain. It hands the vault the item store in memory." },
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the vault hands it a clock that stands where the test says." },
+    ],
+  },
+  {
+    folder: "app/collector/",
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "Synchronization"],
+    importFix: "The Collector polls through the clock, the network and the Mac it is handed. What touches the Mac itself lives in app/collector/system/.",
+    calls: [
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Collector reads the time from the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The Collector sends through the transport it is handed. app/collector/system/ holds the URLSession transport." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "The Collector asks providers over the network it is handed, and runs no program." },
+      { call: "FileManager", pattern: /\bFileManager\b/g, fix: "The Collector keeps its record through the UsageRecord it is handed, and opens no file." },
+      { call: "ContinuousClock", pattern: /\bContinuousClock\b/g, fix: "The Collector waits on the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
+      { call: "ProcessInfo", pattern: /\bProcessInfo\b/g, fix: "The Collector reads the Mac's power, heat and App Nap through what app/collector/system/ hands it." },
+      { call: "NotificationCenter", pattern: /\b\w*NotificationCenter\b/g, fix: "The Collector hears the Mac's sleep, screens and clock through app/collector/system/, which observes them." },
+    ],
+  },
+  {
+    folder: "app/collector/system/",
+    imports: ["AppKit", "CoreGraphics", "Foundation", "Network", "QotaFolioCore", "Synchronization"],
+    importFix: "The Collector's edges reach the Mac's clock, network, power and screens, and hand the rest of the Collector plain values. They need nothing else.",
+    calls: [],
+  },
+  {
+    folder: "app/collector/tests/",
+    imports: ["Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
+    importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and record into a store in a temporary folder through the Collector's own record, which logs. They need nothing else.",
+    calls: [
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of the Collector hands it a transport that answers as the test says, and reaches no server." },
+      { call: "ContinuousPollClock", pattern: /\bContinuousPollClock\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the Collector reaches no identity's files or sign-ins." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Collector works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
+    folder: "app/clock/",
+    imports: ["Foundation"],
+    importFix: "The app's clock is the Mac's clock and an offset, and needs Foundation alone.",
+    calls: pure("The app's clock").filter(({ call }) => call !== "Date()"),
+  },
+  {
+    folder: "app/stage/",
+    imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioCore", "Synchronization"],
+    importFix: "The stage reads a recording and plays it to the real wiring. What it stands in for of the Mac lives in app/stage/mac/.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The stage answers from the recording, and nothing it holds reaches the network." },
+      { call: "KeychainTokenStore", pattern: /\bKeychainTokenStore\b/g, fix: "The stage keeps the sign-ins in InMemoryItemStore, and never reaches the login Keychain." },
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The stage takes the store it seeds from the runtime, which derives it from the lane's identity." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The stage takes the store it seeds from the runtime, which derives it from the lane's identity." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "The stage plays a recording, and runs no program." },
+    ],
+  },
+  {
+    folder: "app/stage/mac/",
+    imports: ["Foundation", "Observation", "QotaFolioCore", "SwiftUI"],
+    importFix: "The stage's stand-ins say what they were asked, and reach nothing of the Mac's.",
+    calls: [
+      { call: "the Mac", pattern: /\b(NSWorkspace|UNUserNotificationCenter|SMAppService|SPU\w+|URLSession\w*|KeychainTokenStore|SkyLightScreenWatcherProbe)\b/g, fix: "A stand-in of the stage says what it was asked, and never asks the Mac." },
+    ],
+  },
+  {
+    folder: "app/stage/tests/",
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
+    importFix: "The stage's tests read recordings and play them to the launch the app runs, whose store logs and is observed, and need nothing else.",
+    calls: [
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the stage seeds a store in a temporary folder, never a lane's." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the stage works in a temporary folder, never in the home folder." },
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the stage runs at the recording's moment, never the Mac's." },
     ],
   },
   {
