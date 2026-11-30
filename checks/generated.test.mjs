@@ -18,7 +18,7 @@ report(
     try {
       text = make();
     } catch (error) {
-      return [`${error.message} Change ${source}, then run tools/gen.`];
+      return [`${error.message} Then run tools/gen.`];
     }
     if (!existsSync(new URL(path, root))) return [`${path}:1 is missing. Run tools/gen.`];
     const held = readFileSync(new URL(path, root), "utf8").split("\n");
