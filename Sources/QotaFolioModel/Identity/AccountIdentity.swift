@@ -68,5 +68,9 @@ public nonisolated struct AccountConfig: Codable, Equatable, Sendable, Identifia
   /// Which provider account this grant belongs to, once the provider has been asked. `nil`
   /// until then, and on every row written before the app knew how to ask.
   public var providerIdentity: ProviderAccountIdentity?
-  public init(id: AccountID, name: String, provider: AccountProvider, credentialReference: CredentialReference, displayOrder: Int, authorizationState: AccountAuthorizationState, providerIdentity: ProviderAccountIdentity? = nil) {
-    self.id = id; self.name = name; self.provider = provider; self.credentialReference = credentialReference; self.displayOrder = displayOrder; self.authorizationState = authorizationState; self.providerIdentity = providerIdentity } }
+  /// True when the sign-in changed and the provider could not say whose it is: `providerIdentity` is
+  /// the earlier sign-in's, the history stays, and the provider is asked again. `Reconnect` sets it and
+  /// clears it.
+  public var identityInDoubt: Bool
+  public init(id: AccountID, name: String, provider: AccountProvider, credentialReference: CredentialReference, displayOrder: Int, authorizationState: AccountAuthorizationState, providerIdentity: ProviderAccountIdentity? = nil, identityInDoubt: Bool = false) {
+    self.id = id; self.name = name; self.provider = provider; self.credentialReference = credentialReference; self.displayOrder = displayOrder; self.authorizationState = authorizationState; self.providerIdentity = providerIdentity; self.identityInDoubt = identityInDoubt } }

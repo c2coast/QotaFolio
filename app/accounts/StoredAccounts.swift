@@ -56,7 +56,8 @@ public nonisolated extension AccountConfig {
             displayOrder: account.order, authorizationState: state,
             providerIdentity: account.identity.map {
                 ProviderAccountIdentity(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress)
-            })
+            },
+            identityInDoubt: account.identityInDoubt)
     }
 
     private static func uuid(_ text: String) throws -> UUID {
@@ -80,7 +81,8 @@ public nonisolated extension Kit.Account {
             status: status,
             identity: config.providerIdentity.map {
                 ProviderIdentity(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress)
-            })
+            },
+            identityInDoubt: config.identityInDoubt)
     }
 }
 
