@@ -90,7 +90,7 @@ Work through steps 3 to 10. Run `make check` as often as you like. The lines tha
 - `steps`: `browser` or `deviceCode`, the kind of sign-in. `tools/new` writes the kind of the provider you copied. The screens of the add flow draw by it.
 - `expiry`: `always` when every grant says when its access token runs out, and `sometimes` when a grant can leave it out.
 - `refreshAfter`: the seconds after which the vault refreshes a sign-in, whatever its access token says. A provider whose `expiry` is `sometimes` must have it. Remove the line otherwise.
-- `envelope`: the keys under which a Keychain item keeps the access token's expiry, `expiry`, and the provider's own id for the account, `account`. Write `account` only when the grant carries that id. A key is a word in camel case, such as `acmeAccountID`. It never changes once a Keychain item holds it.
+- `envelope`: the keys under which a Keychain item keeps the access token's expiry, `expiry`, and the provider's own id for the account, `account`. Write `account` only when the grant carries that id, and step 7 says what follows when it does not. A key is a word in camel case, such as `acmeAccountID`. It never changes once a Keychain item holds it.
 
 The names in `addresses` are the names that the copied sign-in reads, as `Kit.Provider.acme.address("token")!`. Keep each name that the sign-in reads, and give it the new provider's address. Remove a name only together with the code that reads it.
 
@@ -153,6 +153,50 @@ You never send the request. The Collector sends it, and adds the access token as
 - `refresh`: the vault's refresh, the request and the reading of its answer.
 - `revoke(in:)`: how a grant ends at the provider. Only a provider whose `provider.json` names a `revoke` address has it.
 
+### What each copy assumes of the provider
+
+A copy is the other provider's whole flow, not a plain one. Compare each step below with the provider's documentation before you edit a line. Remove or rework each step that the provider does not have. The file names are those of a copy for acme.
+
+`--like codex` assumes these steps:
+
+1. A POST to `deviceStart` with the client id answers a user code, a device id and a poll interval. `AcmeDeviceCodeClient.swift` sends it, and `AcmeDeviceFlowDTO.swift` reads the answer.
+2. A POST to `devicePoll` waits until the person approves. Its answer is an authorization code and a PKCE verifier, not tokens.
+3. A POST to `token` trades that code and verifier for an access token, a refresh token and an ID token. `AcmeDeviceCodeExchange.swift` sends it, and `AcmeTokenDTO.swift` reads the answer.
+4. The ID token's claim names the account. `AcmeIDTokenDecoder.swift` reads it, and `AcmeAccountIdentity.swift` and `AcmeIdentityFromToken.swift` make the identity from it.
+5. The access token's own `exp` claim says when it runs out, so `expiry` is `sometimes`. The refresh is a form POST, and its answer may leave out the refresh token and the ID token.
+
+When the poll answers the tokens itself, delete `AcmeDeviceCodeExchange.swift`. Then rework the poll's answer in `AcmeDeviceFlowDTO.swift`, the poll in `AcmeDeviceCodeClient.swift`, the token's form in `AcmeTokenDTO.swift`, and `AcmeOAuthAcquirer.swift`, which then returns the poll's tokens.
+
+`--like claude` assumes these steps:
+
+1. The provider's authorize page takes the client id, the scope, a PKCE challenge, a state and a `prompt`. It sends the browser back to `http://localhost:<port>/callback`. `AcmeOAuthAcquirer.swift` builds the page's address.
+2. A loopback listener on this Mac hears that return: `AcmeLoopbackListener.swift`, `AcmeLoopbackConnectionReader.swift`, `AcmeLoopbackHTTP.swift` and `AcmeCallbackListening.swift`. The app hears a browser's return in no other way. If the provider allows no localhost return for an app, stop, and say so in your report.
+3. A JSON POST to `token` trades the code for an access token, a refresh token and how many seconds the access token lasts, so `expiry` is `always`. `AcmeAuthCodeExchange.swift` sends it, and `AcmeTokenDTO.swift` reads it.
+4. A GET to `profile` says whose account the grant is: `AcmeProfileClient.swift` and `AcmeProfileParser.swift`.
+5. A POST to `revoke` ends a grant: `AcmeRevokeClient.swift`. Without a revoke address, remove `revoke` from `addresses`, delete the file and `revoke(in:)`.
+6. The refresh is a JSON POST, and its answer carries both tokens and the lifetime.
+
+A provider that sends a form where the copy sends JSON, or the reverse, reworks the body of the request in the file that sends it, and the reading of the answer.
+
+### A grant with no account id
+
+When the grant carries no id for the account, leave `account` out of `signIn.envelope`, and send no `.signInAccount` header in `request.swift`. Then `identity(in:)` has two choices:
+
+- When the provider has an address that says whose account a token is, ask it, as `AcmeProfileClient.swift` does in a copy of claude.
+- When it has none, the identity throws, as `UsageProviderError.configuration`. The account then has no identity. It polls and shows its numbers as any other account does. But the add flow cannot tell that a second sign-in is the same account, so the same account can be added twice and show the same numbers twice. A reconnect keeps the account's history, because nothing can be compared.
+
+In a copy of codex with no account id, delete `AcmeIDTokenDecoder.swift` and `AcmeAccountIdentity.swift`. Make `AcmeIdentityFromToken.swift` the identity that throws, or replace it with a profile request. Remove the reading of the ID token from `AcmeRefresh.swift` and `AcmeTokenDTO.swift`.
+
+### The types a sign-in is written against
+
+- `ProviderEnvironment`, what every flow is handed, is in `app/signin/Environment.swift`. `ProviderIdentityFetching`, `BrowserOpening`, `MonotonicClock` and `RandomBytesGenerating` are in `app/signin/Dependencies.swift`.
+- `OAuthTokenAcquirer`, what a flow is, and `GrantRevoking` are in `Sources/QotaFolioCore/Models/TokenVault.swift`. The phases a flow reports, `AccountFlowPhase`, are in `Sources/QotaFolioCore/Models/AuthFlow.swift`.
+- `OAuthTokenSet`, what a flow returns, and `ValidAccessToken`, what an identity is handed, are in `Sources/QotaFolioCore/Models/Credentials.swift`.
+- `GrantRefreshing`, `OAuthTokenRefreshDelta`, what a refresh's answer carries, and `TokenRefreshError` are in `Sources/QotaFolioCore/Models/Refresh.swift`.
+- `ProviderAccountIdentity`, whose account a grant is, is in `Sources/QotaFolioModel/Identity/AccountIdentity.swift`.
+
+### Make the copy the provider's
+
 The file whose name ends in `Wire` holds what the sign-in sends that is not an address: the client id, the pages it opens, the scope. Each of its text values is a `FILL:`. Write the provider's own, from its documentation for other apps.
 
 Read every line in `signin/` that the check names. Each is a place where the copy still does what the other provider does: a header, a field of an answer, a claim of a token, a word in a log. Make it what the new provider does. Then read the rest of the copy once, with the provider's documentation beside it. A value that names no provider, such as the shape of a request body, does not show in the check.
@@ -164,7 +208,7 @@ The rules of a sign-in:
 - Every sign-in compiles into one framework, so every type and file name in it names the provider. A new file is `Acme<What>.swift`, and a new type is `Acme<What>`.
 - An actor lists its conformances in an extension, as `extension AcmeLoopbackListener: AcmeCallbackListening {}`.
 
-`tools/new` does not copy the other provider's tests, because they test its values. Write tests of the new sign-in's pure parts in `signin/tests/`, as `providers/claude/signin/tests/AnthropicRefreshTests.swift` tests Claude's refresh. Work each expected value by hand from the provider's documentation.
+`tools/new` does not copy the other provider's tests, because they test its values. Write tests of the new sign-in's pure parts in `signin/tests/`, as `providers/claude/signin/tests/AnthropicRefreshTests.swift` tests Claude's refresh. Work each expected value by hand from the provider's documentation. `make test` runs them: the test target compiles each provider's `signin/` whole, its tests included. A test imports Foundation, `QotaFolioCore` and Testing only, and reaches no server.
 
 ## Step 8. Record real answers
 
@@ -227,7 +271,7 @@ The fixture test reads every pair of every provider, so a fixture needs no test 
 public static func parse(_ answer: Data, of account: AccountID, at moment: Date) throws(ParseFailure) -> SentReading
 ```
 
-It turns the answer into a `SentReading` of that account, true at that moment, with Foundation and Kit alone. It sends nothing, reads no clock and holds no sign-in. Three rules hold for every parser:
+It turns the answer into a `SentReading` of that account, true at that moment, with Foundation and Kit alone. `SentReading` is in `kit/model/SentReading.swift`, and `ParseFailure` in `kit/model/ParseFailure.swift`. A limit's kind is in `kit/model/Limit.swift`: `.week`, `.modelWeek(_:)`, `Limit.Kind(model:period:)` for a session or a model's session, and `Limit.Kind(label:period:)`. A period is `.week`, `.session` or `.other(seconds:)`. It sends nothing, reads no clock and holds no sign-in. Three rules hold for every parser:
 
 - A limit that the answer does not contain is absent. It is never zero.
 - A row is classified by the kind the provider sends, never by a label or a plan name. A row of a kind the app does not know is kept under the provider's own label, `Limit.Kind(label:period:)`: the name it sends for the row, or else its kind word made readable, `weekly_omelette` as "Weekly omelette".
@@ -250,7 +294,7 @@ A recording is the app's world at one moment: the accounts, their history and th
 
 1. Make `recordings/usage/<name>/recording.json`. It holds the `moment` and its `zone`, and an account of the new provider by a made-up name, with `"provider": "acme"`. Give the account a `signIn` of made-up tokens, with an `account` when the usage request sends `.signInAccount`. Give it a `history`, and its `answers` by endpoint, `"acme.usage"`, each with a `status` and a `file` in `answers/`.
 2. Write the answer files from your fixtures.
-3. Work out by hand what the card says at that moment, and write it in `says.txt`. A card is its name and the provider's name on one line, and then each of its rows on a line of its own, two spaces in. The plan is a row of its own. Read `two-accounts/says.txt` for the words of a week's forecast.
+3. Work out by hand what the card says at that moment, by the rules below, and write it in `says.txt`.
 4. Run `make test`. When a card says something else, the test prints both:
 
    ```
@@ -259,6 +303,18 @@ A recording is the app's world at one moment: the accounts, their history and th
    ```
 
    Work the card out again to find which one is wrong. Never copy the card's words into `says.txt` unread.
+
+A card says these lines, in this order:
+
+- The account's name and the provider's `name`, on one line: `lab, Acme`. Each line after it is two spaces in.
+- The plan, when the answer states one, as a line of its own: `Team.`
+- Each limit of the newest reading, in the order sent: its title, the percent used, the reset when the answer states one, and the verdict for the week and a model's week. The line ends with a full stop: `Session, 12% used, resets Tue 13:00.`
+- The title is `Weekly` for the week, the model's name for a model's week, `Session` for the session, and the model's name and `session` for a model's session. A labelled limit is titled as a model's is, by its label. A limit of any other length says its length after the label: `Images, 1 day`. A length is in whole days from a day on, and in whole hours below.
+- The percent is the whole percent, rounded down: 99.9 is `99%`.
+- A time is the day and the time in the recording's zone: `Tue 13:00`. A time seven days or more from the moment's day says its date too: `Wed 9 Dec 21:00`.
+- A limit of any other length than the week and a model's week has no verdict. The words of a week's verdict are the Engine's: read `two-accounts/says.txt`, which works them by hand.
+
+The rules are code in `kit/engine/week/Now.swift`, where `Said` makes each row and `title` names it, `kit/model/TimeWords.swift`, `kit/model/Whole.swift` and `app/views/panel/CardWords.swift`, which puts the card's lines together.
 
 To see the card on screen, the verify skill runs a recording on the stage, with `qfv launch <name>`, and `qfv qota status` prints what `qota` says. A launch puts the app in the menu bar of the Mac it runs on, so ask the Mac's owner first. Read `.claude/skills/verify-qotafolio/SKILL.md` before you do.
 
