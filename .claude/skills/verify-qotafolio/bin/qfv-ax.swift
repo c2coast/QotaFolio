@@ -11,6 +11,7 @@
 //   qfv-ax wait    <pid> <selector> [timeout-seconds]
 //   qfv-ax press   <pid> <selector>
 //   qfv-ax set     <pid> <selector> <text>  sets AXValue, as dictation or VoiceOver typing does
+//   qfv-ax says    <pid> <says.txt>      each card's spoken label and value, and the advisory, against says.txt
 //   qfv-ax windows <pid>
 //   qfv-ax window  <pid> <selector>      the CG window number that holds the element
 //
@@ -181,8 +182,27 @@ func windowList(_ pid: pid_t) -> [[String: Any]] {
     }
 }
 
+/// `says.txt`, as the stage's `CardsTests` reads it: each card's spoken label, then its value, the
+/// indented sentences joined by spaces; and the recovery advisory. `#` starts a comment.
+func says(_ path: String) -> (cards: [(label: String, value: String)], advisory: String?) {
+    guard let file = try? String(contentsOfFile: path, encoding: .utf8) else { fail("no says.txt at \(path)", code: 3) }
+    var cards: [(label: String, value: String)] = []
+    var advisory: String?
+    for line in file.split(separator: "\n") where !line.hasPrefix("#") && !line.allSatisfy(\.isWhitespace) {
+        let text = line.trimmingCharacters(in: .whitespaces)
+        if line.hasPrefix(" "), !cards.isEmpty {
+            cards[cards.count - 1].value += (cards[cards.count - 1].value.isEmpty ? "" : " ") + text
+        } else if text.hasPrefix("advisory: ") {
+            advisory = String(text.dropFirst(10))
+        } else if !text.hasPrefix("list: "), !text.hasPrefix("back: ") {
+            cards.append((text, ""))
+        }
+    }
+    return (cards, advisory)
+}
+
 let arguments = CommandLine.arguments
-guard arguments.count >= 2 else { fail("usage: qfv-ax perm|tree|find|wait|press|windows|window …", code: 64) }
+guard arguments.count >= 2 else { fail("usage: qfv-ax perm|tree|find|wait|press|set|says|windows|window …", code: 64) }
 
 switch arguments[1] {
 case "perm":
@@ -245,6 +265,45 @@ case "wait":
         usleep(150_000)
     }
     fail("no element matched '\(arguments[3])' within \(timeout) s", code: 2)
+
+case "says":
+    // The panel's cards in their order, each `qotafolio.account.<id>.summary`, and the advisory, against
+    // says.txt. Exit 1 when any differs.
+    guard arguments.count >= 4 else { fail("usage: qfv-ax says <pid> <says.txt>", code: 64) }
+    let app = application(arguments[2])
+    let expected = says(arguments[3])
+    var cards: [(label: String, value: String)] = []
+    var advisory: String?
+    func collect(_ elements: [AXUIElement], depth: Int) {
+        guard depth < 40 else { return }
+        for element in elements {
+            let id = text(attribute(element, "AXIdentifier")) ?? ""
+            if id.hasPrefix("qotafolio.account."), id.hasSuffix(".summary") {
+                cards.append((text(attribute(element, kAXDescriptionAttribute)) ?? "", text(attribute(element, kAXValueAttribute)) ?? ""))
+            }
+            if id == "qotafolio.catalog.recoveryAdvisory" {
+                advisory = text(attribute(element, kAXDescriptionAttribute)) ?? text(attribute(element, kAXValueAttribute))
+            }
+            collect(children(element), depth: depth + 1)
+        }
+    }
+    guard search(roots(app), Selector("id=qotafolio.panel")) != nil else { fail("the panel is not open; press id=qotafolio.statusItem first", code: 2) }
+    collect(roots(app), depth: 0)
+    var differ: [[String: String]] = []
+    for index in 0..<max(cards.count, expected.cards.count) {
+        let said = index < cards.count ? cards[index] : nil
+        let want = index < expected.cards.count ? expected.cards[index] : nil
+        guard said?.label != want?.label || said?.value != want?.value else { continue }
+        differ.append(["label": said?.label ?? want?.label ?? "", "says": want.map { $0.value } ?? "(no such card)",
+                       "said": said.map { $0.value } ?? "(no such card)"])
+    }
+    if advisory != expected.advisory {
+        differ.append(["label": "advisory", "says": expected.advisory ?? "(none)", "said": advisory ?? "(none)"])
+    }
+    let report: [String: Any] = ["ok": differ.isEmpty, "cards": cards.count, "differ": differ]
+    let data = (try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+    FileHandle.standardOutput.write(data + Data("\n".utf8))
+    exit(differ.isEmpty ? 0 : 1)
 
 case "windows":
     guard arguments.count >= 3, let pid = pid_t(arguments[2]) else { fail("usage: qfv-ax windows <pid>", code: 64) }

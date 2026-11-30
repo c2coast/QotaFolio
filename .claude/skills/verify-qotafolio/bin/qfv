@@ -189,6 +189,15 @@ cmd_ax() {
   "$AX" "$sub" "$PID" "$@"
 }
 
+cmd_says() {  # the open panel's cards against the running recording's says.txt; exit 1 when one differs
+  require_pid
+  local recording; recording=$(sed -n 's/^QOTAFOLIO_RECORDING=//p' "$(run_dir)/launch.env" 2>/dev/null)
+  [ -n "$recording" ] || die "no recording in $(run_dir)/launch.env" 3
+  compile_ax
+  REPORTED=1   # qfv-ax prints the answer, a difference or not
+  "$AX" says "$PID" "$recording/says.txt"
+}
+
 cmd_snap() {  # the accessibility tree, as evidence
   local name="${1:-}"; [ -n "$name" ] || die "usage: qfv snap <name>" 64
   local dir pid file; dir=$(run_dir); require_pid; pid=$PID; file="$dir/$name.ax.json"
@@ -299,6 +308,7 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv ax find|wait|press|window <sel>     one element; wait takes [seconds]; press is AXPress
   qfv ax set <sel> <text>                 set a text field's value
   qfv ax windows                          the instance's windows, with numbers and frames
+  qfv says                                the open panel's cards against the recording's says.txt
   qfv snap <name>                         save the tree as <evidence>/<name>.ax.json
   qfv shot <name> <sel> [--frame]         save <evidence>/<name>.png: the element's window, or its frame
   qfv qota [args]                         run the lane's own qota; output kept as evidence
@@ -320,6 +330,7 @@ case "$sub" in
   id) cmd_id "$@" ;;
   doctor) cmd_doctor "$@" ;;
   ax) cmd_ax "$@" ;;
+  says) cmd_says "$@" ;;
   snap) cmd_snap "$@" ;;
   shot) cmd_shot "$@" ;;
   qota) cmd_qota "$@" ;;

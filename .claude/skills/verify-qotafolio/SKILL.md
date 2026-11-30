@@ -43,7 +43,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 "$Q" launch face      # starts the stage on the `face` recording; prints pid, accounts, evidence folder, the strip's sentence
 ```
 
-- Each recording is a folder of `recordings/usage/` with its `says.txt`, the words its cards say once the launch has asked each account. `AppTests`' `CardsTests` holds every recording to its `says.txt`, so the words a recipe expects are proven before the screen shows them.
+- Each recording is a folder of `recordings/usage/` with its `says.txt`, the words its cards say once the launch has asked each account. `AppTests`' `CardsTests` holds every recording to its `says.txt`, so the words a recipe expects are proven before the screen shows them. `"$Q" says` holds the open panel to it.
 - The recordings are `face` (four accounts with a week of history), `states` (last-known numbers, waiting, needs sign-in), `failing` (an account whose newest asking failed after a reading, and one that has never been read), `spent-back` (a spent session that the launch's poll finds back), `empty` (a first run, with the answers of both sign-ins), `recovery` (no account list, two saved sign-ins), `unreadable` (the list cannot be read, so the panel is the takeover), `mixed` (five accounts: a spent one, an answer that does not read, a lapsed sign-in and a limit of a kind the app does not know), `new-account` (one account connected a quarter of an hour ago) and `two-accounts` (two Claude accounts in New York).
 - Every recording is Thu 26 Nov 2026 at 14:05, in London except `two-accounts`, which is in New York. The lane's clock starts there at the lane's first launch and runs on, and the app runs in the recording's zone.
 - `launch` refuses a name that is no recording, and lists the recordings.
@@ -79,6 +79,7 @@ The drive is the accessibility API, aimed at the lane's pid. `qfv ax press` perf
 "$Q" ax press 'role=AXRadioButton&label=Accounts'   # a Settings tab
 "$Q" ax press 'role=AXCheckBox&label=Show account&nth=2'   # the second match
 "$Q" ax set   id=qotafolio.auth.nameField "Test account"    # write a field's value
+"$Q" says                                       # the open panel's cards against the recording's says.txt
 "$Q" reopen                                    # a second process by path; it rings the running one and exits
 ```
 
