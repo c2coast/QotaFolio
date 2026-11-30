@@ -99,8 +99,8 @@ export const walls = [
   },
   {
     folder: "app/views/panel/",
-    imports: ["Graph", "Kit", "SwiftUI"],
-    importFix: "The panel's views lay out Kit's value in the design values. The old tree's card hands them the value and the words.",
+    imports: ["Foundation", "Graph", "Kit", "QotaFolioCore", "SwiftUI"],
+    importFix: "The panel's views lay out Kit's value in the design values, and say the card's words from the account and its face, which the old tree's card hands them with the value and the words.",
     calls: pure("The panel's views"),
   },
   {

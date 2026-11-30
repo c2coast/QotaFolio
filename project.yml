@@ -631,6 +631,8 @@ targets:
         excludes: ["system/**"]
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
+      # What a card says, which the stage's test reads for every recording.
+      - app/views/panel/CardWords.swift
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
