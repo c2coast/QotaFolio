@@ -1,5 +1,6 @@
 #!/bin/bash
-# qfv — build, launch, drive, photograph and stop a QotaFolio Debug build over fixture accounts.
+# qfv — build, launch, drive, photograph and stop a QotaFolio Debug build on a recording, or over the lab's
+# fixture accounts.
 #
 # One lane is one bundle identifier, net.c2coast.QotaFolio.dev.<lane>. AppIdentity derives every
 # name the app owns from it and the signing team: its group, its preferences domain, its Keychain
@@ -27,7 +28,10 @@ GROUP_FILES="$HOME/Library/Group Containers/NCCKY76LD4.group.$BUNDLE_ID/Library/
 SUPPORT="$HOME/Library/Application Support/$BUNDLE_ID"
 FIXTURE_DOMAIN="$BUNDLE_ID.fixture"
 FIXTURE_PREFERENCES="$HOME/Library/Preferences/$FIXTURE_DOMAIN.plist"
+# The lane's own preferences domain, where the stage writes a recording's hidden accounts.
+LANE_PREFERENCES="$HOME/Library/Preferences/$BUNDLE_ID.plist"
 SCENARIO_SOURCE="$ROOT/Sources/UIFixtures/FixtureUIScenarios.swift"
+RECORDINGS="$ROOT/recordings/usage"
 
 json_str() {  # a JSON string literal
   local s=${1//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}; printf '"%s"' "$s"
@@ -46,7 +50,7 @@ our_pid() {  # the lane's running instance, or nothing
   if pid_alive "$pid" && ps -o command= -p "$pid" | grep -q "^$APP/Contents/MacOS/QotaFolio"; then echo "$pid"; fi
 }
 require_pid() {  # sets PID; dies in this shell, so its message reaches stdout
-  PID=$(our_pid); [ -n "$PID" ] || die "no $LANE instance is running; run qfv launch <scenario>" 3
+  PID=$(our_pid); [ -n "$PID" ] || die "no $LANE instance is running; run qfv launch <recording>" 3
 }
 run_dir() { [ -f "$RUN/evidence" ] && cat "$RUN/evidence" || readlink "$EVIDENCE_ROOT/latest" 2>/dev/null || true; }
 note() {  # one manifest line per artifact
@@ -54,6 +58,7 @@ note() {  # one manifest line per artifact
   printf '{"t":%s,"cmd":%s,"file":%s}\n' "$(json_str "$(date -u +%FT%TZ)")" "$(json_str "$1")" "$(json_str "$2")" >>"$dir/manifest.jsonl"
 }
 scenarios() { sed -n 's/^ *case "\([a-z-]*\)":.*/\1/p' "$SCENARIO_SOURCE" | tr '\n' ' ' | sed 's/ $//'; }
+recordings() { find "$RECORDINGS" -mindepth 2 -maxdepth 2 -name recording.json 2>/dev/null | sed 's|/recording.json$||; s|.*/||' | sort | tr '\n' ' ' | sed 's/ $//'; }
 released_pid() { pgrep -f "^/Applications/QotaFolio.app/Contents/MacOS/QotaFolio" | head -1 || true; }
 compile_ax() {
   mkdir -p "$TOOLS"
@@ -93,10 +98,14 @@ cmd_build() {
 }
 
 cmd_launch() {
-  local scenario="${1:-}"; [ -n "$scenario" ] || die "usage: qfv launch <scenario> [QOTAFOLIO_UI_X=value ...]; scenarios: $(scenarios)" 64
+  local scenario="${1:-}"; [ -n "$scenario" ] || die "usage: qfv launch <recording|scenario> [QOTAFOLIO_UI_X=value ...]; recordings: $(recordings); scenarios: $(scenarios)" 64
   shift
-  # An unknown name falls through to the production runtime (Keychain, network), so it is refused here.
-  case " $(scenarios) " in *" $scenario "*) ;; *) die "no fixture scenario '$scenario'; scenarios: $(scenarios)" 64;; esac
+  # A recording runs the stage: the real wiring on the recording's answers. Any other name is the lab's.
+  # A lane with neither does not start, so an unknown name is refused here, where it can be said.
+  local stage=""
+  if [ -f "$RECORDINGS/$scenario/recording.json" ]; then stage="$RECORDINGS/$scenario"; else
+    case " $(scenarios) " in *" $scenario "*) ;; *) die "no recording or scenario '$scenario'; recordings: $(recordings); scenarios: $(scenarios)" 64;; esac
+  fi
   [ -x "$APP/Contents/MacOS/QotaFolio" ] || die "no $LANE build at $APP; run qfv build" 3
   [ -n "$(our_pid)" ] && die "a $LANE instance is already running (pid $(our_pid)); run qfv stop first" 3
   local extra
@@ -109,23 +118,25 @@ cmd_launch() {
   ln -sfn "$dir" "$EVIDENCE_ROOT/latest"
   echo "$dir" >"$RUN/evidence"
   : >"$RUN/app.log"
-  # The app's own stdout carries the lab's QF_ lines. It is started from this shell, by path,
-  # so the pid below is the app itself and nothing else is ever signalled.
-  env QOTAFOLIO_UI_SCENARIO="$scenario" QOTAFOLIO_UI_PUBLISH_FILES=1 "$@" \
-    nohup "$APP/Contents/MacOS/QotaFolio" >"$RUN/app.log" 2>&1 </dev/null &
+  # The app's own stdout carries the QF_ lines of the stage or the lab. It is started from this shell,
+  # by path, so the pid below is the app itself and nothing else is ever signalled.
+  local how
+  if [ -n "$stage" ]; then how=("QOTAFOLIO_RECORDING=$stage"); else how=("QOTAFOLIO_UI_SCENARIO=$scenario" "QOTAFOLIO_UI_PUBLISH_FILES=1"); fi
+  env "${how[@]}" "$@" nohup "$APP/Contents/MacOS/QotaFolio" >"$RUN/app.log" 2>&1 </dev/null &
   local pid=$!
   echo "$pid" >"$RUN/pid"
-  printf '%s\n' "QOTAFOLIO_UI_SCENARIO=$scenario" "QOTAFOLIO_UI_PUBLISH_FILES=1" "$@" >"$dir/launch.env"
+  printf '%s\n' "${how[@]}" "$@" >"$dir/launch.env"
   note "launch $scenario $*" "launch.env"
   local ready
   ready=$("$AX" wait "$pid" 'id=qotafolio.statusItem' 20) || {
     pid_alive "$pid" || die "the app exited during launch; see $RUN/app.log"
     die "the status item did not appear within 20 s; see $RUN/app.log"
   }
-  # The files for qota: wait at most 4 s for the app to say it wrote them, or that it could not.
+  # The files for qota: the stage seeds the store before the status item exists; the lab says it wrote
+  # them within 4 s, or that it could not.
   local i=0 published=false
-  until grep -q '^QF_PUBLISHED\|^QF_PUBLISH_FAILED' "$RUN/app.log" || [ $i -ge 40 ]; do sleep 0.1; i=$((i+1)); done
-  if grep -q '^QF_PUBLISHED' "$RUN/app.log"; then published=true; fi
+  until grep -q '^QF_PUBLISHED\|^QF_PUBLISH_FAILED\|^QF_STAGE' "$RUN/app.log" || [ $i -ge 40 ]; do sleep 0.1; i=$((i+1)); done
+  if grep -q '^QF_PUBLISHED\|^QF_STAGE' "$RUN/app.log"; then published=true; fi
   printf '{"ok":true,"pid":%d,"lane":%s,"scenario":%s,"evidence":%s,"log":%s,"statusItem":%s,"published":%s}\n' \
     "$pid" "$(json_str "$LANE")" "$(json_str "$scenario")" "$(json_str "$dir")" "$(json_str "$RUN/app.log")" \
     "$(json_str "$(echo "$ready" | field element.label)")" "$published"
@@ -154,7 +165,7 @@ cmd_doctor() {
   printf '{"ok":%s,"lane":%s,"bundleId":%s,"built":%s,"buildSource":%s,"currentSource":%s,"pid":%s,"scenario":%s,"statusItem":%s,"panelOpen":%s,"evidence":%s,"permissions":{"accessibility":%s,"screenRecording":%s},"releasedAppPid":%s,"otherDebugInstances":%s,"issues":%s}\n' \
     "$([ -z "$issues" ] && echo true || echo false)" "$(json_str "$LANE")" "$(json_str "$BUNDLE_ID")" "$built" \
     "$(json_str "$stamp")" "$(json_str "$now_stamp")" "${pid:-null}" \
-    "$(json_str "$(sed -n 's/^QOTAFOLIO_UI_SCENARIO=//p' "$(run_dir)/launch.env" 2>/dev/null)")" \
+    "$(json_str "$(sed -n 's/^QOTAFOLIO_UI_SCENARIO=//p; s|^QOTAFOLIO_RECORDING=.*/||p' "$(run_dir)/launch.env" 2>/dev/null)")" \
     "$(json_str "$status_label")" "$panel" "$(json_str "$(run_dir)")" \
     "$(echo "$perm" | field accessibility)" "$(echo "$perm" | field screenRecording)" \
     "${released:-null}" "$(json_str "$others")" "$(json_str "${issues# }")"
@@ -198,7 +209,7 @@ cmd_shot() {  # a PNG of the window that holds an element, or of the element's o
 
 cmd_qota() {  # the lane's own qota, over the lane's own files; stdout, stderr and exit kept
   local q="$APP/Contents/MacOS/qota"; [ -x "$q" ] || die "no $LANE build; run qfv build" 3
-  local dir n file rc; dir=$(run_dir); [ -n "$dir" ] || die "no run yet; run qfv launch <scenario>" 3
+  local dir n file rc; dir=$(run_dir); [ -n "$dir" ] || die "no run yet; run qfv launch <recording>" 3
   n=$(find "$dir" -maxdepth 1 -name 'qota-*.txt' | wc -l | tr -d ' '); n=$((n + 1)); file="$dir/qota-$n.txt"
   set +e; "$q" "$@" >"$file.out" 2>"$file.err"; rc=$?; set -e
   { echo "\$ qota $*"; echo "--- stdout"; cat "$file.out"; echo "--- stderr"; cat "$file.err"; echo "--- exit $rc"; } >"$file"
@@ -231,7 +242,7 @@ cmd_quit() {  # the user's own Quit: open the panel if it is closed, footer More
 }
 
 cmd_reopen() {  # a second process by path, which rings the running one through the lease and exits
-  local pid; require_pid; pid=$PID   # with no instance running, a bare start would build the production runtime
+  local pid; require_pid; pid=$PID   # with no instance running, a bare start of a lane refuses to start
   set +e; "$APP/Contents/MacOS/QotaFolio" >"$RUN/reopen.log" 2>&1 </dev/null; local rc=$?; set -e
   printf '{"ok":%s,"secondProcessExit":%d,"runningPid":%d,"stillRunning":%s}\n' \
     "$([ $rc -eq 0 ] && echo true || echo false)" "$rc" "$pid" "$(pid_alive "$pid" && echo true || echo false)"
@@ -257,11 +268,13 @@ cmd_clean() {  # stop, then remove what the run left on this Mac; the evidence s
   rm -rf "$GROUP_FILES" "$SUPPORT"
   defaults delete "$FIXTURE_DOMAIN" >/dev/null 2>&1 || true
   rm -f "$FIXTURE_PREFERENCES"   # macOS can keep an empty file for a domain it has emptied
+  defaults delete "$BUNDLE_ID" >/dev/null 2>&1 || true
+  rm -f "$LANE_PREFERENCES"
   [ -d "$APP" ] && { /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true; }
   local dir; dir=$(run_dir)
   rm -rf "$RUN"
   local released place left=""; released=$(released_pid)
-  for place in "$GROUP_FILES" "$SUPPORT" "$FIXTURE_PREFERENCES"; do if [ -e "$place" ]; then left="$left${left:+,}$(json_str "$place")"; fi; done
+  for place in "$GROUP_FILES" "$SUPPORT" "$FIXTURE_PREFERENCES" "$LANE_PREFERENCES"; do if [ -e "$place" ]; then left="$left${left:+,}$(json_str "$place")"; fi; done
   printf '{"ok":%s,"stop":%s,"left":[%s],"evidence":%s,"releasedAppPid":%s}\n' \
     "$([ -z "$left" ] && echo true || echo false)" "$stopped" "$left" "$(json_str "$dir")" "${released:-null}"
 }
@@ -270,7 +283,9 @@ cmd_help() {
   cat <<EOF
 qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON.
   qfv build                               xcodegen + Debug build of the lane, about 30 s cold
-  qfv launch <scenario> [QOTAFOLIO_UI_X=v ...]   start over fixtures; scenarios: $(scenarios)
+  qfv launch <recording|scenario> [QOTAFOLIO_UI_X=v ...]   start the stage on a recording, or the lab
+                                          recordings: $(recordings)
+                                          scenarios: $(scenarios)
   qfv doctor                              is this lane worth driving? read-only
   qfv ax tree [depth]                     the accessibility tree of the lane's instance
   qfv ax find|wait|press|window <sel>     one element; wait takes [seconds]; press is AXPress

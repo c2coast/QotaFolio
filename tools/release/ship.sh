@@ -179,6 +179,7 @@ verify() {
     if [ "$METHOD" = "developer-id" ]; then
         codesign -dvv "$APP" 2>&1 | grep "Timestamp=" >/dev/null || fail "no secure timestamp on the app"
     fi
+    "$ROOT/tools/release/no-stage.sh" "$APP" || fail "the shipped app carries what only a Debug build may"
     say "verified: $expect, no sandbox, entitlements intact, versions agree"
 }
 
