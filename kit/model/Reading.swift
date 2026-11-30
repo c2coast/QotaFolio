@@ -13,12 +13,13 @@ public struct AccountID: Hashable, Sendable {
 public struct Reading: Hashable, Sendable {
     public let account: AccountID
     public let at: Date
+    /// One of each kind: of two of one kind, the one more used, in the place of the first.
     public let limits: [Limit]
 
     public init(account: AccountID, at: Date, limits: [Limit]) {
         self.account = account
         self.at = at
-        self.limits = limits
+        self.limits = Limit.Kind.onePerKind(limits, \.kind, \.used)
     }
 
     public func limit(_ kind: Limit.Kind) -> Limit? {

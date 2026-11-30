@@ -14,7 +14,7 @@ public struct Limit: Hashable, Sendable {
     }
 
     /// Which limit: what it counts, and how long it runs. The same kind at two readings is the same
-    /// limit, so one label with two periods is two limits.
+    /// limit, so one label with two periods is two limits, and a reading holds one limit of a kind.
     public struct Kind: Hashable, Sendable {
         public let scope: Scope
         public let period: Period
@@ -79,5 +79,24 @@ public struct Limit: Hashable, Sendable {
         case week
         case session
         case other(seconds: Double)
+    }
+}
+
+extension Limit.Kind {
+    /// The limits with one of each kind, each in the place where the first of its kind was sent. Of
+    /// two of one kind, the one more used stands, because it is the one that runs out first; of two
+    /// used alike, the first. A provider can send one kind twice, as Claude sends a model's week for
+    /// each surface, and every reading is made through this, so no reading holds a kind twice.
+    static func onePerKind<Each, Used: Comparable>(_ limits: [Each], _ kind: (Each) -> Limit.Kind, _ used: (Each) -> Used) -> [Each] {
+        var kept: [Each] = [], place: [Limit.Kind: Int] = [:]
+        for limit in limits {
+            if let i = place[kind(limit)] {
+                if used(limit) > used(kept[i]) { kept[i] = limit }
+            } else {
+                place[kind(limit)] = kept.count
+                kept.append(limit)
+            }
+        }
+        return kept
     }
 }

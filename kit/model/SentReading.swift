@@ -7,7 +7,9 @@ public struct SentReading: Hashable, Sendable {
     public let account: AccountID
     /// When the provider's numbers were true.
     public let at: Date
-    /// In the order the provider sent them.
+    /// In the order the provider sent them, one of each kind: of two of one kind, the one more used
+    /// stands, in the place of the first, as version 1.4.0's parsers kept it. The Recorder keeps the
+    /// provider's answer whole, so the other is not lost.
     public let limits: [Limit]
     /// The plan's name as the provider printed it, such as "Pro 20x".
     public let plan: String?
@@ -15,7 +17,8 @@ public struct SentReading: Hashable, Sendable {
     public let credits: Credits?
 
     public init(account: AccountID, at: Date, limits: [Limit], plan: String? = nil, extraUsage: ExtraUsage? = nil, credits: Credits? = nil) {
-        (self.account, self.at, self.limits, self.plan, self.extraUsage, self.credits) = (account, at, limits, plan, extraUsage, credits)
+        (self.account, self.at, self.plan, self.extraUsage, self.credits) = (account, at, plan, extraUsage, credits)
+        self.limits = Kit.Limit.Kind.onePerKind(limits, \.kind, \.used)
     }
 
     /// One limit as sent.
@@ -73,7 +76,7 @@ public struct SentReading: Hashable, Sendable {
     /// amount or its reset changed. The plan, the extra usage and the credits are not limits.
     public func movesALimit(from earlier: SentReading) -> Bool {
         func key(_ limits: [Limit]) -> [Kit.Limit.Kind: [Double?]] {
-            Dictionary(limits.map { ($0.kind, [$0.used, $0.resets?.timeIntervalSince1970]) }, uniquingKeysWith: { a, _ in a })
+            Dictionary(uniqueKeysWithValues: limits.map { ($0.kind, [$0.used, $0.resets?.timeIntervalSince1970]) })
         }
         return key(limits) != key(earlier.limits)
     }
