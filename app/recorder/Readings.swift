@@ -158,7 +158,8 @@ nonisolated extension Recorder {
     }
 
     /// Adds a reading unless the store holds it already: the same account, source, moment and
-    /// content. Its limits go in with it, in the order sent.
+    /// content. Its limits go in with it, in the order sent: a labelled limit into `labelledLimit`,
+    /// every other into `readingLimit`, the one table version 1.4.0 reads.
     static func ingest(_ sent: SentReading, from source: Source, recordedAt: Date, _ db: Database) throws -> (id: Int64, added: Bool) {
         let content = hash(sent)
         let key: StatementArguments = [sent.account.rawValue, source.rawValue, sent.at.timeIntervalSince1970, content]
@@ -175,21 +176,35 @@ nonisolated extension Recorder {
         let id = db.lastInsertedRowID
         for (position, limit) in sent.limits.enumerated() {
             let (period, seconds) = Self.period(limit.kind.period)
+            let (table, column, name): (String, String, String?) = switch limit.kind.scope {
+            case .everyModel: ("readingLimit", "model", nil)
+            case .model(let model): ("readingLimit", "model", model)
+            case .labelled(let label): ("labelledLimit", "label", label)
+            }
             try db.execute(sql: """
-                INSERT INTO readingLimit (reading, position, model, period, seconds, used, resets, severity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, arguments: [id, position, limit.kind.model, period, seconds, limit.used, limit.resets?.timeIntervalSince1970, limit.severity?.rawValue])
+                INSERT INTO \(table) (reading, position, \(column), period, seconds, used, resets, severity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [id, position, name, period, seconds, limit.used, limit.resets?.timeIntervalSince1970, limit.severity?.rawValue])
         }
         return (id, true)
     }
 
     /// The content of a reading, apart from its account, source and moment, as a SHA-256 in hex.
     /// Each number is hashed by its bits, so two readings hash alike only when they are alike.
+    ///
+    /// A limit the app knows hashes as version 1.4.0 hashed it, so a reading the store holds is never
+    /// added twice. A labelled limit leads with the field "label" and then its label. No known limit
+    /// can pass for it: its third field is a period, where a known limit's is a number's bits or "-".
     static func hash(_ sent: SentReading) -> String {
         func bits(_ x: Double?) -> String { x.map { String($0.bitPattern, radix: 16) } ?? "-" }
         var fields: [String?] = [sent.plan]
         for limit in sent.limits {
             let (period, seconds) = Self.period(limit.kind.period)
-            fields += [limit.kind.model, period, bits(seconds), bits(limit.used), bits(limit.resets?.timeIntervalSince1970), limit.severity?.rawValue]
+            let scope: [String?] = switch limit.kind.scope {
+            case .everyModel: [nil]
+            case .model(let model): [model]
+            case .labelled(let label): ["label", label]
+            }
+            fields += scope + [period, bits(seconds), bits(limit.used), bits(limit.resets?.timeIntervalSince1970), limit.severity?.rawValue]
         }
         if let extra = sent.extraUsage {
             fields += ["extra", extra.isEnabled ? "1" : "0", bits(extra.monthlyLimit), bits(extra.usedCredits), bits(extra.utilization), extra.currency]
@@ -216,21 +231,33 @@ nonisolated extension Recorder {
         }
     }
 
+    /// Every limit the store holds, of both tables, each row with its model or its label.
+    static let everyLimit = """
+        (SELECT reading, position, model, NULL AS label, period, seconds, used, resets, severity FROM readingLimit
+         UNION ALL SELECT reading, position, NULL, label, period, seconds, used, resets, severity FROM labelledLimit)
+        """
+
+    /// The kind of a row of `everyLimit`.
+    static func kind(_ row: Row) -> Limit.Kind {
+        let seconds: Double? = row["seconds"]
+        let period: Limit.Period = switch row["period"] as String {
+        case "week": .week
+        case "session": .session
+        default: .other(seconds: seconds ?? 0)
+        }
+        let label: String? = row["label"]
+        return label.map { Limit.Kind(label: $0, period: period) } ?? Limit.Kind(model: row["model"], period: period)
+    }
+
     /// Stored readings with their limits, in the order they were stored.
     static func readings(_ db: Database, where condition: String, _ arguments: StatementArguments) throws -> [Stored] {
         var limits: [Int64: [SentReading.Limit]] = [:]
         for row in try Row.fetchAll(db, sql: """
-            SELECT readingLimit.* FROM readingLimit JOIN reading ON reading.id = readingLimit.reading WHERE \(condition) ORDER BY reading, position
+            SELECT l.* FROM \(everyLimit) AS l JOIN reading ON reading.id = l.reading WHERE \(condition) ORDER BY l.reading, l.position
             """, arguments: arguments) {
-            let seconds: Double? = row["seconds"]
-            let period: Limit.Period = switch row["period"] as String {
-            case "week": .week
-            case "session": .session
-            default: .other(seconds: seconds ?? 0)
-            }
             let resets: Double? = row["resets"], severity: String? = row["severity"]
             limits[row["reading"], default: []].append(SentReading.Limit(
-                kind: Limit.Kind(model: row["model"], period: period), used: row["used"], resets: resets.map(Date.init(timeIntervalSince1970:)),
+                kind: kind(row), used: row["used"], resets: resets.map(Date.init(timeIntervalSince1970:)),
                 severity: try severity.map { try word(SentReading.Severity.self, $0) }))
         }
         return try Row.fetchAll(db, sql: "SELECT * FROM reading WHERE \(condition) ORDER BY id", arguments: arguments).map { row in

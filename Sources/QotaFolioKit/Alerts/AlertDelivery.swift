@@ -198,15 +198,20 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     }
 
     /// The event as a key: the account, the limit, the reset it was spent until, and how it
-    /// came back.
+    /// came back. A labelled limit's key says so, so it never meets a model's of the same name.
     static func key(_ back: SpentLimitBack) -> String {
+        let scope = switch back.limit.scope {
+        case .everyModel: ""
+        case .model(let model): model
+        case .labelled(let label): "label:" + label
+        }
         let period = switch back.limit.period {
         case .week: "week"
         case .session: "session"
         case .other(let seconds): "\(Int(seconds))s"
         }
         let until = Int(back.spentUntil.instant.timeIntervalSince1970)
-        return "back|\(back.account.rawValue)|\(back.limit.model ?? "")|\(period)|\(until)|\(back.how)"
+        return "back|\(back.account.rawValue)|\(scope)|\(period)|\(until)|\(back.how)"
     }
 
     private func markSeen(_ key: String) {

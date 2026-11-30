@@ -76,7 +76,7 @@ enum MigrateTool {
                 case .session: "session"
                 case .other(let seconds): "\(seconds) s"
                 }
-                return "      carrying \(kind.model.map { "\($0)'s " } ?? "the ")\(period)"
+                return "      carrying \(kind.name.map { "\($0)'s " } ?? "the ")\(period)"
             }
             print(limit.map { "\($0): \(count.count)" } ?? "  \(count.account.rawValue), \(count.source.rawValue): \(count.count) readings")
         }

@@ -63,7 +63,7 @@ enum ForecastTool {
         let recordEnd = all.compactMap { $0.polls.last?.reading.at }.max() ?? .distantPast
         // The week first, then each model's week, as the polls carry them.
         let kinds = [Limit.Kind.week] + Set(all.flatMap { $0.polls.flatMap(\.verdicts.keys) })
-            .filter { $0 != .week }.sorted { ($0.model ?? "") < ($1.model ?? "") }
+            .filter { $0 != .week }.sorted { ($0.name ?? "") < ($1.name ?? "") }
         var from = Date.distantPast
         if let since {
             guard let moment = moment(since, beside: history) else { fail("--since takes a day and a time, \"2025-11-18 23:45\", or a moment's name\n" + usage) }
@@ -85,7 +85,7 @@ enum ForecastTool {
         exit(2)
     }
 
-    static func label(_ kind: Limit.Kind) -> String { kind.model ?? "week" }
+    static func label(_ kind: Limit.Kind) -> String { kind.name ?? "week" }
 
     /// Each account's readings, from a history file alone or from a folder of version 1.0.0's files,
     /// whose snapshots give the newest poll, through the reader the app uses, or from the Recorder's

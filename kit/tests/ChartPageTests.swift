@@ -131,7 +131,7 @@ struct ChartPageTests {
                 if case .runsOut(_, _, let speed) = week { self.speed = Self.word(speed) }
                 if case .lasts(_, _, let speed) = week { self.speed = Self.word(speed) }
             case .runsOut(let limit, let at, let speed, let other):
-                first = limit.model ?? "week"
+                first = limit.name ?? "week"
                 (weekOut, fableOut) = limit == .week ? (at.timeIntervalSince1970, other.flatMap(Self.out)) : (other.flatMap(Self.out), at.timeIntervalSince1970)
                 self.speed = Self.word(speed)
             case .lasts(_, _, let speed):

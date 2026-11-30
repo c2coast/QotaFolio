@@ -17,7 +17,8 @@ public struct AccountNow: Sendable {
     /// That time in the time words, "Thu 23:45", as the card's "As of" says it.
     public let readWords: String?
     /// One for each limit of the newest reading: the week first, then the model's week, then the
-    /// rest in the reading's order. Empty before the first reading.
+    /// rest in the reading's order, a limit of a kind the app does not know among them under its
+    /// label. Empty before the first reading.
     public let rows: [Row]
     /// The week and its sentences, or why there is none. None before the first reading.
     public let week: Week?
@@ -49,7 +50,7 @@ public struct AccountNow: Sendable {
     /// One limit of the newest reading.
     public struct Row: Hashable, Sendable {
         public let limit: Limit.Kind
-        /// "Weekly", "Fable", "Session".
+        /// "Weekly", "Fable", "Session", or the provider's own label.
         public let title: String
         public let state: State
         /// The row in one line, for VoiceOver and `qota`: "Weekly, 38% used, resets Fri 13:00, runs out
@@ -101,9 +102,11 @@ public struct AccountNow: Sendable {
     }
 
     /// The menu bar's part for the account: the week, or the first limit of an account with none,
-    /// and why the newest asking brought no reading.
+    /// and why the newest asking brought no reading. It never shows a limit of a kind the app does
+    /// not know.
     public struct MenuBar: Hashable, Sendable {
-        /// What the battery fills to. None for an account with no reading: the outline alone.
+        /// What the battery fills to. None for an account with no reading, or with only limits of
+        /// kinds the app does not know: the outline alone.
         public let fill: Fill?
         /// What follows the account's name in the tooltip: "53% left this week".
         public let text: String

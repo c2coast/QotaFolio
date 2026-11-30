@@ -126,8 +126,8 @@ export const walls = [
   },
   {
     folder: "app/recorder/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioModel", "Testing"],
-    importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog through QotaFolioModel, and read the store through the Recorder.",
+    imports: ["Foundation", "GRDB", "Kit", "QotaFolioModel", "Testing"],
+    importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog through QotaFolioModel, a store of an earlier version as that version's migrations left it, through GRDB, and read the store through the Recorder.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
     ],

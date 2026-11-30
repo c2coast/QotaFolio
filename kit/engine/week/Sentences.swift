@@ -23,7 +23,7 @@ private struct Said {
     let picture: WeekPicture
 
     /// The model's name, such as "Fable".
-    var name: String { picture.model?.model ?? "" }
+    var name: String { picture.model?.name ?? "" }
 
     var reset: Double { picture.resets.instant.timeIntervalSince1970 }
 

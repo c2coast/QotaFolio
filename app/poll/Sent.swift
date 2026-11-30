@@ -5,6 +5,11 @@ import QotaFolioModel
 /// A poll's snapshot as Kit keeps it, and back: every limit as sent with its severity, the plan, the
 /// extra usage and the credits. The Recorder keeps the one, and the card's face reads the other, so a
 /// snapshot that goes into the store comes back whole.
+///
+/// The old tree's snapshot has no label: its parser drops a kind it does not know unless the kind
+/// names a model. So a snapshot gives no labelled limit, and a labelled limit goes back into a
+/// snapshot as a limit on a model named by its label, which the old tree shows by that name and
+/// never reads as the week.
 
 nonisolated extension Kit.AccountID {
     /// The app's account, as Kit and the store name it: the UUID, upper case.
@@ -44,7 +49,7 @@ nonisolated extension UsageSnapshot {
         self.init(
             provider: provider,
             readings: sent.limits.map { limit in
-                UsageReading(scope: limit.kind.model, period: UsagePeriod(limit.kind.period),
+                UsageReading(scope: limit.kind.name, period: UsagePeriod(limit.kind.period),
                              window: UsageWindow(usedPercent: limit.used, resetsAt: limit.resets, severity: limit.severity.map(UsageSeverity.init)))
             },
             planName: sent.plan,

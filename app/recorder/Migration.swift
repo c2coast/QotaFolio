@@ -126,22 +126,15 @@ nonisolated extension Recorder {
                 ORDER BY (SELECT MIN(id) FROM reading WHERE account = r.account), MIN(id)
                 """)
             let limits = try Row.fetchAll(db, sql: """
-                SELECT account, source, model, period, seconds, COUNT(*) AS n FROM readingLimit JOIN reading ON reading.id = readingLimit.reading
-                GROUP BY account, source, model, period, seconds ORDER BY MIN(reading.id), model
+                SELECT account, source, model, label, period, seconds, COUNT(*) AS n FROM \(Self.everyLimit) AS l JOIN reading ON reading.id = l.reading
+                GROUP BY account, source, model, label, period, seconds ORDER BY MIN(reading.id), model, label
                 """)
             var counts: [Census.Count] = []
             for total in totals {
                 let account: String = total["account"], source: String = total["source"]
                 counts.append(.init(account: AccountID(account), source: try Self.word(Source.self, source), limit: nil, count: total["n"]))
                 for row in limits where row["account"] == account && row["source"] == source {
-                    let seconds: Double? = row["seconds"]
-                    let period: Limit.Period = switch row["period"] as String {
-                    case "week": .week
-                    case "session": .session
-                    default: .other(seconds: seconds ?? 0)
-                    }
-                    counts.append(.init(account: AccountID(account), source: try Self.word(Source.self, source),
-                                        limit: Limit.Kind(model: row["model"], period: period), count: row["n"]))
+                    counts.append(.init(account: AccountID(account), source: try Self.word(Source.self, source), limit: Self.kind(row), count: row["n"]))
                 }
             }
             return Census(accounts: try Self.accounts(db), readings: counts, answers: try count("answer"), askings: try count("asking"),

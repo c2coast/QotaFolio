@@ -242,6 +242,26 @@ public nonisolated final class Recorder: Sendable {
                 ) STRICT;
                 """)
         }
+        // A limit of a kind the app does not know has a table of its own, not a column of
+        // `readingLimit`. Version 1.4.0 opens a store with this migration, because GRDB's migrator
+        // passes over one it does not know, and it reads every limit of `readingLimit` as a known
+        // kind: a labelled weekly limit there would be its week. Here 1.4.0 never sees one, as its
+        // parser never kept one.
+        migrator.registerMigration("2") { db in
+            try db.execute(sql: """
+                CREATE TABLE labelledLimit (
+                  reading INTEGER NOT NULL REFERENCES reading (id) ON DELETE CASCADE,
+                  position INTEGER NOT NULL,
+                  label TEXT NOT NULL,
+                  period TEXT NOT NULL CHECK (period IN ('week', 'session', 'other')),
+                  seconds REAL CHECK ((seconds IS NOT NULL) = (period = 'other')),
+                  used REAL NOT NULL,
+                  resets REAL,
+                  severity TEXT CHECK (severity IN ('normal', 'warning', 'critical')),
+                  PRIMARY KEY (reading, position)
+                ) STRICT;
+                """)
+        }
         return migrator
     }()
 }

@@ -59,6 +59,20 @@ struct MappingTests {
         #expect(try await recorder.askings(of: kit).map(\.trigger) == [.scheduled])
     }
 
+    @Test("A labelled limit goes back to the old tree's snapshot under its label, beside the week it never takes")
+    func aLabelledLimit() {
+        let sent = SentReading(account: kit, at: t, limits: [
+            .init(kind: .week, used: 81.5, resets: t + 3 * 86400 + 1),
+            .init(kind: Limit.Kind(label: "Spark", period: .week), used: 12, resets: t + 86400, severity: .warning),
+        ])
+        let snapshot = UsageSnapshot(sent, provider: .openai)
+        #expect(snapshot.readings == [
+            UsageReading(scope: nil, period: .weekly, window: UsageWindow(usedPercent: 81.5, resetsAt: t + 3 * 86400 + 1, severity: nil)),
+            UsageReading(scope: "Spark", period: .weekly, window: UsageWindow(usedPercent: 12, resetsAt: t + 86400, severity: .warning)),
+        ])
+        #expect(snapshot.weekly?.usedPercent == 81.5)
+    }
+
     @Test("Each reason a poll fails for is one reason for no reading, and a poll that did not fail has none")
     func eachFailure() {
         let phases: [(AccountPollPhase, NoReading?)] = [

@@ -49,7 +49,7 @@ extension AccountNow {
                 : Week(picture: picture, sentences: picture.sentences(in: words))
         } ?? Week(picture: nil, sentences: Sentences(forecast: Said.noWeek(read: known.contains { $0.limit(.week) != nil }), record: nil))
         let readWords = words.day(newest.at)
-        var menuBar = said.menuBar(limits, now: now)
+        var menuBar = said.menuBar(limits.filter { if case .labelled = $0.kind.scope { false } else { true } }, now: now)
         if let failed {
             let since = ", as of \(readWords). \(failed.sentence.dropLast())"
             menuBar = MenuBar(fill: menuBar.fill, text: menuBar.text + since, spoken: menuBar.spoken + since)
@@ -70,7 +70,7 @@ extension AccountNow {
 
     /// The week first, then each model's week, then the rest as the reading has them.
     static func order(_ limits: [Limit]) -> [Limit] {
-        func rank(_ limit: Limit) -> Int { limit.kind == .week ? 0 : limit.kind.period == .week ? 1 : 2 }
+        func rank(_ limit: Limit) -> Int { limit.kind == .week ? 0 : limit.kind.isModelWeek ? 1 : 2 }
         return limits.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 }
@@ -98,7 +98,7 @@ private struct Said {
     /// The verdict in a few words when the Engine speaks. A silent verdict says nothing on the row,
     /// and the tapped card's sentence says why in its own words.
     func verdict(_ verdict: Verdict, _ limit: Limit) -> String? {
-        if limit.kind != .week, limit.kind.period == .week, weekFirst(before: verdict) { return "the week runs out first" }
+        if limit.kind.isModelWeek, weekFirst(before: verdict) { return "the week runs out first" }
         return switch verdict {
         case .spent: limit.kind != .week && weekSpent && limit.used.value < 100 ? "waits on the week" : "spent"
         case .silent: nil
@@ -132,9 +132,13 @@ private struct Said {
     }
 
     /// The week, or the first limit of an account with no week, and a session beside it while one
-    /// is open.
+    /// is open. A labelled limit is not among them, and an account with no other has the outline
+    /// alone.
     func menuBar(_ limits: [Limit], now: Date) -> AccountNow.MenuBar {
-        let limit = limits[0], what = subject(limit.kind), span = span(limit.kind.period)
+        guard let limit = limits.first else {
+            return AccountNow.MenuBar(fill: nil, text: Self.onlyLabelled, spoken: Self.onlyLabelled)
+        }
+        let what = subject(limit.kind), span = span(limit.kind.period)
         if let resets = limit.resets, now >= resets.instant {
             let reset = "\(what) reset \(words.day(resets.instant))"
             return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: 100, level: Level(used: 0)), text: reset, spoken: "\(reset), not read since")
@@ -152,9 +156,12 @@ private struct Said {
                                   spoken: "\(left) percent left \(span)" + (session.map { ", \($0) percent this session" } ?? ""))
     }
 
+    /// What the menu bar says of an account whose every limit is of a kind the app does not know.
+    static let onlyLabelled = "its limits are on its card"
+
     /// How the menu bar names the limit it shows: "week", "session", or the row's title.
     func subject(_ kind: Limit.Kind) -> String {
-        switch (kind.model, kind.period) {
+        switch (kind.name, kind.period) {
         case (nil, .week): "week"
         case (nil, .session): "session"
         default: title(kind)
@@ -162,9 +169,9 @@ private struct Said {
     }
 
     /// "Weekly", "Fable", "Session", "Fable session", "30 days". The week is "Weekly", as the graph
-    /// names it.
+    /// names it. A labelled kind is titled as a model's is, by its label: "Spark", "Spark session".
     func title(_ kind: Limit.Kind) -> String {
-        switch (kind.model, kind.period) {
+        switch (kind.name, kind.period) {
         case (nil, .week): "Weekly"
         case (let model?, .week): model
         case (nil, .session): "Session"
