@@ -20,6 +20,7 @@ public struct AccountListView: View {
     @Environment(\.requestPanelResize) private var requestPanelResize
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
+    @Environment(\.appClock) private var clock
     /// The panel's prompt, not this view's.
     ///
     /// `MenuBarPanelController` owns it and clears it whenever the panel leaves the screen. Held
@@ -54,8 +55,8 @@ public struct AccountListView: View {
     /// the first arrow key shows it where focus already is, the next ones move it, and the
     /// pointer's return hides it again.
     @State private var keyboardFocusVisible = false
-    /// Each account's `AccountNow`, built once per minute of the panel's clock and once per change
-    /// of its readings, so a hover or a carry runs no Engine.
+    /// Each account's `AccountNow`, built at the present once per minute of the panel's clock and once
+    /// per change of its readings or its newest asking, so a hover or a carry runs no Engine.
     @State private var nows = AccountNows()
 
     public init(
@@ -92,20 +93,18 @@ public struct AccountListView: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AXIdentifiers.accountPrompt)
             } else {
-                PanelClock { moment in
-                    rowsContent(words: TimeWords(locale: locale, timeZone: timeZone, now: moment))
-                }
+                PanelClock { rowsContent() }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AXIdentifiers.accountList)
             }
         }
     }
 
-    private func rowsContent(words: TimeWords) -> some View {
+    private func rowsContent() -> some View {
         let accounts = presentedAccounts
         return VStack(spacing: PanelMetrics.cardGap) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
-                card(account: account, index: index, of: accounts, words: words)
+                card(account: account, index: index, of: accounts)
                     .onGeometryChange(for: Double.self) { proxy in
                         Double(proxy.size.height)
                     } action: { rowHeights[account.id] = $0 }
@@ -143,7 +142,10 @@ public struct AccountListView: View {
         #endif
     }
 
-    private func card(account: AccountConfig, index: Int, of accounts: [AccountConfig], words: TimeWords) -> some View {
+    /// One account's card, said at the present. The time is read here, beside the store's readings and
+    /// askings, so a poll that changes them builds the card again at a moment no earlier than the poll.
+    private func card(account: AccountConfig, index: Int, of accounts: [AccountConfig]) -> some View {
+        let words = TimeWords(locale: locale, timeZone: timeZone, now: clock.now())
         let face = AccountFace.make(
             account: account,
             snapshot: store.snapshots[account.id],

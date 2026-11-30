@@ -15,10 +15,10 @@ import SwiftUI
 struct AccountCard: View {
     let account: AccountConfig
     let face: AccountFace
-    /// What Kit says of the account at the panel's minute, built by the list. None before its first
+    /// What Kit says of the account at the present, built by the list. None before its first
     /// reading, unless its newest asking failed.
     let now: AccountNow?
-    /// The words at the panel's minute, on the person's clock.
+    /// The words at the present, on the person's clock.
     let words: TimeWords
     let store: any AccountsStoring
     let addFlow: any AddFlowPresenting
