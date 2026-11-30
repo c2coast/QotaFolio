@@ -42,12 +42,13 @@ QotaFolio is a macOS menu-bar app that shows how much usage each AI account has 
 | `Package.swift` | The Swift package of `QotaFolioModel` and `QotaFolioCore`, whose code is in `Sources/`. |
 | `checks/` | The rules of the codebase, as node test files. |
 | `Makefile` | `make check` and `make test`. |
-| `tools/` | Scripts and tools. `tools/forecast` prints the forecast and its sentences on a recorded history, and draws the graph. It is the project's `forecast` target, which the app scheme builds too. `tools/migrate` runs the migration from 1.0.0 on any folders into any store, and prints a store's counts. It is the project's `migrate` target. `tools/capture` writes the providers' answers a store kept into a folder, byte for byte, or reads every one again with today's parsers. It is the project's `capture` target. `tools/gen` writes every generated file from its source: `gen.mjs` the design values, and `gen-providers.mjs` the catalog of providers. `tools/release/ship.sh` is the release lane. |
+| `tools/` | Scripts and tools. `tools/forecast` prints the forecast and its sentences on a recorded history, and draws the graph. It is the project's `forecast` target, which the app scheme builds too. `tools/migrate` runs the migration from 1.0.0 on any folders into any store, and prints a store's counts. It is the project's `migrate` target. `tools/capture` writes the providers' answers a store kept into a folder, byte for byte, or reads every one again with today's parsers. It is the project's `capture` target. `tools/gen` writes every generated file from its source: `gen.mjs` the design values, and `gen-providers.mjs` the catalog of providers. `tools/new provider <name> --like <provider>`, from `new.mjs`, writes a new provider's folder to fill in, with a copy of that provider's sign-in renamed for the new one. `tools/release/ship.sh` is the release lane. |
 | `recordings/` | `usage/<name>/`: the recordings the stage runs, each with `recording.json`, its answer files, `says.txt`, and `legacy/` where the world holds 1.0.0's files. The tests of `app/stage/` read them from the source tree. |
 | `docs/` | The release documents and the pictures in `README.md`. |
 | `.ci.toml` | The stacks of the landing check that read each path. |
 | `.mcp.json`, `.xcodebuildmcp/` | The MCP servers a session in this repository starts, and the macOS tools of XcodeBuildMCP. |
 | `.claude/skills/verify-qotafolio/` | The verify skill: the stage on the recordings of `recordings/usage/`, driven by `bin/qfv`, and a recipe for each feature in `features/`. Git ignores the rest of `.claude/`. |
+| `.claude/skills/add-provider/` | The paved path's page: the whole procedure to add a provider, from `tools/new provider` to `make check`, `make test` and a recording, with every line the check prints on the way. |
 
 ## The words
 
@@ -128,6 +129,9 @@ QotaFolio is a macOS menu-bar app that shows how much usage each AI account has 
 - The app runs outside the App Sandbox. No entitlements file and no setting in `project.yml` asks for the sandbox or for a sandbox exception.
 - The build number in `project.yml` is a whole number above 100, the build of version 1.0.0. Version 1.0.0 updates only to such a number.
 - Every folder of `providers/` holds exactly `provider.json`, `request.swift`, `parse.swift`, `fixtures/` and `signin/`, and `providers/` holds nothing else. `checks/shape.test.mjs` holds it, and names the files a provider folder holds.
+- A provider folder holds no `FILL:`, the mark `tools/new` writes where a value is still to be written. `checks/filled.test.mjs` names each, with what to write there.
+- A provider's folder, its fixtures aside, names no other provider: no folder name, id, name or product of another. `checks/own.test.mjs` holds it, so a copied sign-in says only the new provider's values.
+- An actor lists its conformances in an extension, never in its declaration: Swift 6.4 infers a nonisolated from a nonisolated protocol there, and refuses it in some batches of files. `checks/actors.test.mjs` holds it.
 - A provider's pure Swift imports Foundation and Kit only. It sends no request, reads no clock, and touches neither the Keychain, the preferences nor the store.
 - A provider's sign-in flow imports CryptoKit, Foundation, Kit, Network and `QotaFolioCore` only. It makes no `URLSession` of its own, calls no `Date()`, and touches neither the Keychain, the preferences nor the store. The walls of each `providers/<name>/signin/` hold it.
 - A hand-written code file in the new tree has 400 lines at most. A generated file does not count.
@@ -157,7 +161,7 @@ Never edit `Tokens.swift` by hand: `make check` refuses it and names the command
 ## Adding to the tree
 
 - A new top-level folder adds its prefix to `.ci.toml` in the same pull request. If a rule reads the folder, its list has `node`.
-- A new provider is a new folder `providers/<name>/`, its name lower-case letters and digits, with its fixed names, and then `tools/gen`. Its `parse.swift` declares `<Name>`, such as `Claude`, with its parser, its `request.swift` extends it with its usage request, and its `signin/` holds `<Name>SignIn`, with its flow, its identity, its refresh and, when its `provider.json` names a `revoke` address, its revoke, in files and types whose names name the provider. Nobody edits a list for it, and no hand-written code outside its folder names it. Its mark is an image of `Assets/Assets.xcassets`, the one part of a provider outside its folder.
+- A new provider is `tools/new provider <name> --like <provider>`, then `.claude/skills/add-provider/SKILL.md`, the whole procedure: a new folder `providers/<name>/`, its name lower-case letters and digits, with its fixed names, and then `tools/gen`. Its `parse.swift` declares `<Name>`, such as `Claude`, with its parser, its `request.swift` extends it with its usage request, and its `signin/` holds `<Name>SignIn`, with its flow, its identity, its refresh and, when its `provider.json` names a `revoke` address, its revoke, in files and types whose names name the provider. Nobody edits a list for it, and no hand-written code outside its folder names it. Its mark is an image of `Assets/Assets.xcassets`, the one part of a provider outside its folder.
 - A new wall is a row in `checks/walls.mjs`. A new rule is a file `checks/<name>.test.mjs`.
 - A rule arrives with the code that it fences. Show it red once on that code.
 - A Swift test of `kit/` goes in `kit/tests/`. Its expected value comes from the owner's data, a case worked by hand, or the prototype, never from the code it tests.

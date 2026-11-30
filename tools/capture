@@ -2,8 +2,8 @@
 # The providers' answers a store kept, from the store alone: no request, no sign-in, the store opened to
 # read only, whatever version of the app wrote it.
 #
-#   tools/capture <history.sqlite> --into <folder> [--provider claude|codex]
-#   tools/capture <history.sqlite> --replay [--provider claude|codex]
+#   tools/capture <history.sqlite> --into <folder> [--provider <folder of providers/>]
+#   tools/capture <history.sqlite> --replay [--provider <folder of providers/>]
 #
 # --into writes each answer once, byte for byte, as <provider>-<time>-<hash>.raw.json, to start a
 # fixture from. A real answer is a person's own: make up its numbers before it is committed.
