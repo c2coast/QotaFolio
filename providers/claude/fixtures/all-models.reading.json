@@ -1,0 +1,7 @@
+{
+  "why": "A model's week named All models, and a row of an unknown kind whose model id ends in all-models, are each the account's week under another name, so both are left out, as 1.4.0 left them out: a second row would say there are two limits where there is one. The week and Fable's week stand.",
+  "limits": [
+    { "period": "week", "used": 40, "resets": "2026-12-03T21:00:00.000000+00:00", "severity": "normal" },
+    { "model": "Fable", "period": "week", "used": 81, "resets": "2026-12-03T21:00:00.000000+00:00", "severity": "warning" }
+  ]
+}
