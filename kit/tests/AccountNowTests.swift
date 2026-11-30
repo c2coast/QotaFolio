@@ -177,7 +177,7 @@ struct AccountNowTests {
     }
 
     /// Two made-up accounts read Wed 3 Dec 2025 at 12:00: one whose week came with no reset, as the
-    /// lab's Attilus does, and one with a session alone. Neither has a week to draw, and each says why.
+    /// `states` recording's Attilus does, and one with a session alone. Neither has a week to draw, and each says why.
     @Test("With no week to draw, the week says why")
     func noWeek() throws {
         let session = Limit(kind: Limit.Kind(model: nil, period: .session), used: Percent(71)!, resets: ResetTime(Self.december(3, 14, 0)))

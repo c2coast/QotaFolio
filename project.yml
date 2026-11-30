@@ -125,35 +125,6 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         LM_SKIP_METADATA_EXTRACTION: "YES"
 
-  QotaFolioCoreFixtures:
-    type: library.static
-    platform: macOS
-    sources:
-      - path: Sources/UIFixtures
-        excludes: [Kit]
-    dependencies:
-      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
-    settings:
-      base:
-        PRODUCT_MODULE_NAME: UIFixtures
-        PRODUCT_NAME: QotaFolioCoreFixtures
-        SKIP_INSTALL: "YES"
-
-  QotaFolioKitFixtures:
-    type: library.static
-    platform: macOS
-    sources: [Sources/UIFixtures/Kit]
-    dependencies:
-      - { target: QotaFolioKit }
-      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
-      # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
-      # module the framework imports. So each client names the package, and Xcode builds GRDB as one
-      # framework that the app embeds once.
-      - { package: GRDB, product: GRDB, link: true }
-    settings:
-      base:
-        SKIP_INSTALL: "YES"
-
   # `qota`: the terminal command. Reads the accounts and their readings from the store through the
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
   # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
@@ -205,10 +176,10 @@ targets:
       - { target: QotaFolioKit, embed: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode, embed: true }
       - { target: qota, embed: true, copy: { destination: executables } }
-      - { target: QotaFolioCoreFixtures, link: false }
-      - { target: QotaFolioKitFixtures, link: false }
       - { package: Sparkle, product: Sparkle, link: false }
-      # As QotaFolioKitFixtures says: a client of QotaFolioKit names GRDB.
+      # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
+      # module the framework imports. So the app names the package, and Xcode builds GRDB as one
+      # framework that the app embeds once.
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -228,19 +199,6 @@ targets:
         LD_RUNPATH_SEARCH_PATHS: []
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         QOTAFOLIO_RELEASE_BASE_URL: "https://github.com/c2coast/QotaFolio/releases"
-      configs:
-        Debug:
-          # The Debug identifier itself lives at the project level (`QOTAFOLIO_BUNDLE_ID`), so
-          # the tool and the framework follow it. CFBundleIdentifier and the App Group
-          # interpolate PRODUCT_BUNDLE_IDENTIFIER, which is that string here.
-          #
-          # A Debug build carries the fixture lab (`FixtureAppRuntime`), which imports both
-          # fixture slices, so both archives are linked here. They are dependencies with
-          # `link: false` above, which keeps them out of a Release build entirely.
-          OTHER_LDFLAGS:
-            - "$(inherited)"
-            - "$(BUILT_PRODUCTS_DIR)/libQotaFolioKitFixtures.a"
-            - "$(BUILT_PRODUCTS_DIR)/libQotaFolioCoreFixtures.a"
     postBuildScripts:
       - name: Embed, Prune, and Sign Sparkle.framework
         basedOnDependencyAnalysis: true

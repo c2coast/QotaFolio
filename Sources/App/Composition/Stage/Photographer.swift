@@ -4,8 +4,8 @@ import QotaFolioCore
 import QotaFolioKit
 
 /// The photographer's tools: what a Debug build does on its own so a script can look at the app, drive
-/// its keyboard and photograph it, with nothing pressed on the Mac. The stage and the lab both run it,
-/// over whichever runtime they built. The environment says what it does:
+/// its keyboard and photograph it, with nothing pressed on the Mac. The stage runs it over the runtime it
+/// built. The environment says what it does:
 ///
 /// - `QOTAFOLIO_UI_APPEARANCE=dark|light` — the app's own windows wear that appearance, set as the
 ///   person's own choice, and a backdrop is put behind them: the Sonoma wallpaper's representation, with

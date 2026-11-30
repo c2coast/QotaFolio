@@ -87,7 +87,7 @@ import QotaFolioCore
     }
 
     /// Where the batteries are on screen, in screen coordinates, once macOS has placed the item.
-    /// The fixture runtime draws its backdrop's strip here so a photograph shows the real bar's
+    /// The photographer draws its backdrop's strip here so a photograph shows the real bar's
     /// geometry.
     public var statusButtonScreenFrame: NSRect? {
         guard let button = statusItem.button, let window = button.window else { return nil }
@@ -109,7 +109,7 @@ import QotaFolioCore
         guard let button = statusItem.button else { return }
 
         // Read here, at the call site, and handed to the renderer as two plain arguments —
-        // so a test, the lab and a debug launch can draw every accommodation form without
+        // so a test, the stage and a debug launch can draw every accommodation form without
         // anybody changing a setting on the Mac they are running on.
         let accessibility = NSWorkspace.shared
         var increaseContrast = accessibility.accessibilityDisplayShouldIncreaseContrast

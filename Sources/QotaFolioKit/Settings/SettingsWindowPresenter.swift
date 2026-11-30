@@ -33,7 +33,7 @@ public extension Notification.Name {
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
     private let clock: AppClock
-    /// The tab the window opens on the first time. The lab photographs one tab at a time.
+    /// The tab the window opens on the first time. The photographer opens one tab at a time.
     public var initialTab: SettingsTab = .general
     @ObservationIgnored private var controller: NSWindowController?
 

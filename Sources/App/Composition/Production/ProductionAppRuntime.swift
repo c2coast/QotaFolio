@@ -6,7 +6,7 @@ import QotaFolioCore
 import QotaFolioKit
 
 @MainActor
-final class ProductionAppRuntime: AppRuntime {
+final class ProductionAppRuntime {
     private let log: ProductionRedactingLogger
     private let network: any CancellableHTTPTransport
     private let endpointGuard: ProviderEndpointGuard

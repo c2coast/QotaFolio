@@ -115,8 +115,8 @@ nonisolated func surfaceHoldingAddFlow(
     ///
     /// The default is the Mac's own, which is what Control Center's panels wear — not the menu
     /// bar's ink polarity, which follows the wallpaper and can be dark over a light desktop. The
-    /// composition root points this at the person's choice in Settings; the fixture runtime points
-    /// it at whichever form is being photographed, without changing the Mac's appearance.
+    /// composition root points this at the person's choice in Settings; the photographer sets that
+    /// choice to whichever form is being photographed, without changing the Mac's appearance.
     ///
     /// A closure and not a value, because the choice can be made while the panel is away: opening
     /// Settings is a click outside the panel, which puts the panel away, so a panel on screen and
@@ -127,7 +127,7 @@ nonisolated func surfaceHoldingAddFlow(
 
     /// Whether presenting makes the panel the key window. On, as the product wants: a panel the
     /// person opened takes their typing — arrows walk the cards, Return opens one, Escape
-    /// closes. A lab that only photographs the panel turns it off, so a stranger's keystroke
+    /// closes. The photographer turns it off unless it walks the keyboard, so a stranger's keystroke
     /// on this Mac never lands in a panel nobody asked for.
     public var takesKeyboardFocus = true
 
@@ -532,7 +532,7 @@ nonisolated func surfaceHoldingAddFlow(
         anchorButton = nil
     }
 
-    /// The content's height as laid out, recorded so the lab can frame the glass rather than the
+    /// The content's height as laid out, recorded so the photographer can frame the glass rather than the
     /// room around it. The window does not follow it — see `layoutPanel` — and neither does the
     /// shadow, which is the material's own and travels with the glass. Nothing has to be told.
     public func contentTargetHeightDidChange(_ height: CGFloat) {

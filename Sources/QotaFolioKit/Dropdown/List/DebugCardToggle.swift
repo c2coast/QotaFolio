@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// The lab's way of opening and closing a card after launch.
+/// The photographer's way of opening and closing a card after launch.
 ///
 /// `QOTAFOLIO_UI_TOGGLE=<account name>@<ms>,<ms>,…` — the account, and the times from the moment
 /// the panel opens at which its card is toggled. The open card is the list's own state, and this

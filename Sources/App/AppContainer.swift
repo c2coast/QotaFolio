@@ -5,29 +5,15 @@ import QotaFolioKit
 
 /// The app, built once and held for as long as the process runs.
 @MainActor
-protocol AppRuntime: AnyObject {
-    var ordinaryTerminationIsAllowed: Bool { get }
-    func start()
-    func revealPrimarySurface()
-    func beginOrdinaryTermination() async
-}
-
-@MainActor
 final class AppContainer {
-    private let runtime: any AppRuntime
+    private let runtime: ProductionAppRuntime
 
-    private init(runtime: any AppRuntime) {
+    private init(runtime: ProductionAppRuntime) {
         self.runtime = runtime
     }
 
     static func make() async throws -> AppContainer {
         #if DEBUG
-        // A debug build asked to show fixture accounts builds the app over them instead of over
-        // the Keychain and the network: the same surfaces, the same panel, no grant. This is how
-        // the panel is looked at and photographed on a Mac that holds no account.
-        if let fixture = FixtureAppRuntime.make(environment: ProcessInfo.processInfo.environment) {
-            return AppContainer(runtime: fixture)
-        }
         // A lane runs the stage and nothing else: the real wiring on a recording, which never builds
         // the edges that reach the network and the login Keychain.
         if let lane = Lane.name(of: AppIdentity.current.bundleID) {

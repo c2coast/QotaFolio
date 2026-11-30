@@ -14,7 +14,7 @@ import Kit
 /// Ink polarity is not a mode question. The menu bar on macOS 26 is transparent and follows
 /// the wallpaper, so the only truth about it is `button.effectiveAppearance` after the item
 /// is placed. Everything here is derived from that one answer plus the two accessibility
-/// settings, and every one of them is a parameter — so a test or the lab can draw every form
+/// settings, and every one of them is a parameter — so a test or the stage can draw every form
 /// without touching the Mac's settings.
 nonisolated struct BatteryTheme: Hashable, Sendable {
     /// Apple's label colour for this bar: white on a dark bar, black on a light one.

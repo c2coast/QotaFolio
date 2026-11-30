@@ -129,11 +129,6 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
         hotKeyRef = ref
     }
 
-    public func unregister() {
-        register(nil, onPress: onPress ?? {})
-        onPress = nil
-    }
-
     private func installHandlerIfNeeded() {
         guard handlerRef == nil else { return }
         var spec = EventTypeSpec(
@@ -199,11 +194,6 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
     public func activate(onPress: @escaping @MainActor () -> Void) {
         action = onPress
         applyRegistration()
-    }
-
-    public func deactivate() {
-        action = nil
-        center.unregister()
     }
 
     public func set(_ new: GlobalShortcut?) {
