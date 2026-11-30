@@ -36,7 +36,7 @@ import QotaFolioCore
 /// `Storing.swift`, a refresh in `Refreshing.swift`, the sweep at launch in `Sweep.swift`, and the
 /// end of a grant in `Removal.swift`. What an envelope holds and how it changes is
 /// `EnvelopeRules.swift`, and its bytes are `StoredTokenEnvelope.swift`.
-public actor QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantEnding {
+public actor QotaFolioTokenVault {
     private let queue = DispatchSerialQueue(
         label: "net.c2coast.QotaFolio.token-vault",
         qos: .userInitiated
@@ -229,3 +229,5 @@ public actor QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantE
         )
     }
 }
+
+extension QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantEnding {}

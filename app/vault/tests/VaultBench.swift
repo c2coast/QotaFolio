@@ -182,7 +182,7 @@ final class TokenEndpoint: HTTPTransport, @unchecked Sendable {
 }
 
 /// A provider that can end a grant: the refresh tokens it was asked to revoke.
-actor Revocations: GrantRevoking {
+actor Revocations {
     nonisolated let provider: AccountProvider = .anthropic
     private(set) var revoked: [String] = []
 
@@ -190,6 +190,8 @@ actor Revocations: GrantRevoking {
         revoked.append(Bench.text(refreshToken))
     }
 }
+
+extension Revocations: GrantRevoking {}
 
 /// A sign-in that has already happened: it hands over its tokens and reports nothing.
 struct FinishedSignIn: OAuthTokenAcquirer {

@@ -2,7 +2,7 @@ import Foundation
 import Network
 import QotaFolioCore
 
-actor AnthropicLoopbackListener: AnthropicCallbackListening {
+actor AnthropicLoopbackListener {
   private static let applicationReaderLimit = 8
   private static let frameworkConnectionLimit = 32
   private static let headerReadTimeout: Duration = .seconds(2)
@@ -367,3 +367,5 @@ private nonisolated enum AnthropicLoopbackListenerError: Error, Sendable {
   case stateChanged
   case unavailable
 }
+
+extension AnthropicLoopbackListener: AnthropicCallbackListening {}

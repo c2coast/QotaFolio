@@ -2,7 +2,7 @@ import Foundation
 import struct Kit.Provider
 import QotaFolioCore
 
-actor UsagePollingEngine: UsagePollingEngineDriving {
+actor UsagePollingEngine {
     let clock: any PollClock
     let vault: any TokenVault
     /// The one transport every usage request leaves through. The app hands it the network under the
@@ -369,3 +369,5 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
         )
     }
 }
+
+extension UsagePollingEngine: UsagePollingEngineDriving {}
