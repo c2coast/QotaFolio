@@ -629,6 +629,12 @@ targets:
       - path: app/stage
         excludes: ["mac/**"]
       - app/providers
+      # A sign-in's pure pieces and their tests. The rest of a sign-in reads Network and the framework,
+      # which these tests do not link.
+      - providers/claude/signin/AnthropicProfileParser.swift
+      - providers/claude/signin/tests
+      - providers/codex/signin/OpenAIAccountIdentity.swift
+      - providers/codex/signin/tests
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:
