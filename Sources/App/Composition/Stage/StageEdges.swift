@@ -9,10 +9,7 @@ extension AppEdges {
     /// and stand-ins that say what they were asked for the rest. A lane with no recording, or one the
     /// stage refuses, says why on stderr and does not start.
     static func stage(lane: String, identity: AppIdentity, environment: [String: String]) async -> AppEdges {
-        guard let folder = environment["QOTAFOLIO_RECORDING"], !folder.isEmpty else {
-            refuse("\(identity.bundleID) is the lane \(lane), and a lane runs only on a recording. Start it with "
-                + "QOTAFOLIO_RECORDING set to a folder of recordings/usage/, as `qfv launch <recording>` does.")
-        }
+        let folder = recording(lane: lane, identity: identity, environment: environment)
         let stage: Stage
         do {
             stage = try await Stage.open(
@@ -44,6 +41,16 @@ extension AppEdges {
         )
         edges.photography = photography
         return edges
+    }
+
+    /// The folder of the recording a lane runs on, `QOTAFOLIO_RECORDING`. A lane with none says why and
+    /// exits. The delegate asks before it takes the lease, so a bare start leaves nothing on the Mac.
+    static func recording(lane: String, identity: AppIdentity, environment: [String: String]) -> String {
+        guard let folder = environment["QOTAFOLIO_RECORDING"], !folder.isEmpty else {
+            refuse("\(identity.bundleID) is the lane \(lane), and a lane runs only on a recording. Start it with "
+                + "QOTAFOLIO_RECORDING set to a folder of recordings/usage/, as `qfv launch <recording>` does.")
+        }
+        return folder
     }
 
     /// One line on the stage's output, at once.

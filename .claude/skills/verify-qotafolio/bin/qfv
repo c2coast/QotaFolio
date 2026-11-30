@@ -260,11 +260,22 @@ cmd_quit() {  # the user's own Quit: open the panel if it is closed, footer More
   printf '{"ok":true,"pid":%d,"exitedAfterMs":%d}\n' "$pid" $((i * 100))
 }
 
-cmd_reopen() {  # a second process by path, which rings the running one through the lease and exits
-  local pid; require_pid; pid=$PID   # with no instance running, a bare start of a lane refuses to start
-  set +e; "$APP/Contents/MacOS/QotaFolio" >"$RUN/reopen.log" 2>&1 </dev/null; local rc=$?; set -e
+cmd_reopen() {  # a second process by path on the same recording, which rings the running one through the lease and exits
+  local pid; require_pid; pid=$PID
+  local recording; recording=$(sed -n 's/^QOTAFOLIO_RECORDING=//p' "$(run_dir)/launch.env" 2>/dev/null)
+  set +e; env "QOTAFOLIO_RECORDING=$recording" "$APP/Contents/MacOS/QotaFolio" >"$RUN/reopen.log" 2>&1 </dev/null; local rc=$?; set -e
   printf '{"ok":%s,"secondProcessExit":%d,"runningPid":%d,"stillRunning":%s}\n' \
     "$([ $rc -eq 0 ] && echo true || echo false)" "$rc" "$pid" "$(pid_alive "$pid" && echo true || echo false)"
+}
+
+cmd_bare() {  # the lane's build started with no recording, as a double-click starts it: it refuses and leaves nothing
+  [ -x "$APP/Contents/MacOS/QotaFolio" ] || die "no $LANE build at $APP; run qfv build" 3
+  [ -z "$(our_pid)" ] && [ ! -e "$SUPPORT" ] || die "the lane holds an instance or its folder; run qfv clean first" 3
+  local said rc
+  set +e; said=$(env -u QOTAFOLIO_RECORDING "$APP/Contents/MacOS/QotaFolio" 2>&1 >/dev/null </dev/null); rc=$?; set -e
+  local left=""; [ -e "$SUPPORT" ] && left=$(json_str "$SUPPORT")
+  printf '{"ok":%s,"exit":%d,"said":%s,"left":[%s]}\n' \
+    "$([ $rc -eq 64 ] && [ -z "$left" ] && echo true || echo false)" "$rc" "$(json_str "$said")" "$left"
 }
 
 cmd_stop() {  # the lane's instance, ended: the user's Quit first, the pid's signal only if Quit cannot
@@ -314,6 +325,7 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv qota [args]                         run the lane's own qota; output kept as evidence
   qfv log                                 the instance's stdout: the stage's QF_ lines
   qfv reopen                              start a second process; it rings the running one and exits
+  qfv bare                                start the build with no recording; it refuses and leaves nothing
   qfv quit                                the user's Quit, through the panel's More menu
   qfv stop                                quit, or signal the recorded pid if Quit cannot
   qfv clean                               stop, remove what the lane left on this Mac; keep evidence
@@ -331,6 +343,7 @@ case "$sub" in
   doctor) cmd_doctor "$@" ;;
   ax) cmd_ax "$@" ;;
   says) cmd_says "$@" ;;
+  bare) cmd_bare "$@" ;;
   snap) cmd_snap "$@" ;;
   shot) cmd_shot "$@" ;;
   qota) cmd_qota "$@" ;;
