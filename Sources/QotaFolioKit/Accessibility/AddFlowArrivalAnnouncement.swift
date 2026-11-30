@@ -1,4 +1,6 @@
 import Foundation
+import struct Kit.Provider
+import QotaFolioCore
 
 /// The ChatGPT device code as it has to be HEARD: one character at a time.
 ///
@@ -64,7 +66,7 @@ public nonisolated func addFlowArrivalAnnouncement(
         // Continue button is destroyed, and a VoiceOver user is left standing on a dead element.
         return qfLocalized(
             "announce.auth.starting",
-            defaultValue: "Starting sign-in to \(providerName(provider))",
+            defaultValue: "Starting sign-in to \(Provider(provider).name)",
             comment: "VoiceOver announcement when a sign-in starts and the naming step is replaced by the progress step."
         )
 
@@ -108,11 +110,4 @@ public nonisolated func addFlowArrivalAnnouncement(
         // already.
         return AuthFailurePresentation.make(failure: failure, provider: provider, now: now).title
     }
-}
-
-/// The provider's name as this app writes it everywhere else.
-private nonisolated func providerName(_ provider: AccountProvider) -> String {
-    provider == .anthropic
-        ? qfLocalized("provider.anthropic", defaultValue: "Anthropic", comment: "Anthropic provider name.")
-        : qfLocalized("provider.openai", defaultValue: "ChatGPT", comment: "ChatGPT provider name.")
 }

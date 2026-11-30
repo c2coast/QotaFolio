@@ -1,4 +1,5 @@
 import Foundation
+import struct Kit.Provider
 import QotaFolioCore
 
 nonisolated struct PendingAttention: Equatable, Sendable {
@@ -169,7 +170,7 @@ nonisolated struct PendingAttention: Equatable, Sendable {
         let resetDuration = earliestReset(id).flatMap(durationUntilReset)
 
         return CadenceInput(
-            provider: config.provider,
+            provider: Provider(config.provider),
             isPanelVisible: isPanelVisible,
             timeSinceLastPanelOpen: lastPanelOpenAt.map {
                 clock.duration(from: $0, to: now)

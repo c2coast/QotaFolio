@@ -94,15 +94,6 @@ public nonisolated enum PollingPolicy {
         return min(failureBackoffBase * (1 << (streak - 1)), cadenceCeiling)
     }
 
-    public static func softTTL(_ provider: AccountProvider) -> Duration {
-        switch provider {
-        case .anthropic:
-            .seconds(180)
-        case .openai:
-            .seconds(300)
-        }
-    }
-
     public static func isPollable(_ phase: AccountPollPhase) -> Bool {
         switch phase {
         case .waitingForFirstSnapshot, .current, .stale:

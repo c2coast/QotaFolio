@@ -1,4 +1,6 @@
 import Foundation
+import struct Kit.Provider
+import QotaFolioCore
 
 /// The name a surface shows for an account while names are hidden.
 ///
@@ -9,11 +11,7 @@ public nonisolated func presentedAccountName(_ account: AccountConfig, namesHidd
     namesHidden ? hiddenAccountName(for: account.provider) : account.name
 }
 
+/// The provider's name and the word "account": "Anthropic account".
 public nonisolated func hiddenAccountName(for provider: AccountProvider) -> String {
-    switch provider {
-    case .anthropic:
-        qfLocalized("privacy.hiddenName.anthropic", defaultValue: "Anthropic account", comment: "Stands in for an Anthropic account's name while account names are hidden.")
-    case .openai:
-        qfLocalized("privacy.hiddenName.openai", defaultValue: "ChatGPT account", comment: "Stands in for a ChatGPT account's name while account names are hidden.")
-    }
+    "\(Provider(provider).name) account"
 }

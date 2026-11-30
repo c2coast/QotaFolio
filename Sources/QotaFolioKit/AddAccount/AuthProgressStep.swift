@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 public struct AuthProgressStep: View {
@@ -23,7 +24,7 @@ public struct AuthProgressStep: View {
             Text(
                 qfLocalized(
                     "auth.heading.signIn",
-                    defaultValue: "Sign in to \(providerName)",
+                    defaultValue: "Sign in to \(Provider(provider).name)",
                     comment: "Heading for a provider sign-in flow after provider selection."
                 )
             )
@@ -54,12 +55,6 @@ public struct AuthProgressStep: View {
                 .accessibilityIdentifier(AXIdentifiers.authCancel)
             }
         }
-    }
-
-    private var providerName: String {
-        provider == .anthropic
-            ? qfLocalized("provider.anthropic", defaultValue: "Anthropic", comment: "Anthropic provider name.")
-            : qfLocalized("provider.openai", defaultValue: "ChatGPT", comment: "ChatGPT provider name.")
     }
 
     private var progressText: String {

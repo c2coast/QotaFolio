@@ -1,4 +1,5 @@
 import Foundation
+import struct Kit.Provider
 import QotaFolioCore
 
 actor UsagePollingEngine: UsagePollingEngineDriving {
@@ -194,7 +195,7 @@ actor UsagePollingEngine: UsagePollingEngineDriving {
 
         if !PollingPolicy.isAttention(trigger),
            let readAt = state.readAt,
-           clock.duration(from: readAt, to: now) < PollingPolicy.softTTL(state.config.provider)
+           clock.duration(from: readAt, to: now) < Provider(state.config.provider).pace.fresh
         {
             return nil
         }

@@ -11,10 +11,10 @@ import Testing
 @Suite("The pace of asking")
 struct PaceTests {
     struct Case: Sendable, CustomTestStringConvertible {
-        let provider: AccountProvider
+        let provider: Provider
         let opened: Duration?
         let delay: Duration
-        var testDescription: String { "\(provider), the panel opened \(opened.map { "\($0) ago" } ?? "never")" }
+        var testDescription: String { "\(provider.rawValue), the panel opened \(opened.map { "\($0) ago" } ?? "never")" }
     }
 
     static let tiers: [Case] = [
@@ -34,7 +34,7 @@ struct PaceTests {
     }
 
     @Test func `while the panel is open every provider is asked every three minutes`() {
-        for provider in AccountProvider.allCases {
+        for provider in Provider.all {
             #expect(AdaptiveCadence.decide(Self.input(provider, visible: true)).delay == .seconds(180))
         }
     }
@@ -42,15 +42,15 @@ struct PaceTests {
     /// Half an hour after the panel closed, with the last asking started long enough ago that the tier
     /// alone would ask again in seconds, and a reading 100 seconds old: the asking waits until the reading
     /// is no longer fresh.
-    @Test(arguments: [(AccountProvider.anthropic, Duration.seconds(80)), (.openai, .seconds(200))])
-    func `an asking waits while the newest reading is fresh`(_ provider: AccountProvider, _ wait: Duration) {
+    @Test(arguments: [(Provider.anthropic, Duration.seconds(80)), (.openai, .seconds(200))])
+    func `an asking waits while the newest reading is fresh`(_ provider: Provider, _ wait: Duration) {
         let started: Duration = provider == .anthropic ? .seconds(290) : .seconds(590)
         let decision = AdaptiveCadence.decide(Self.input(provider, opened: .seconds(1_800), started: started, age: .seconds(100)))
         #expect(decision.delay == wait)
         #expect(decision.rationale == .softTTLFloored)
     }
 
-    static func input(_ provider: AccountProvider, visible: Bool = false, opened: Duration? = nil,
+    static func input(_ provider: Provider, visible: Bool = false, opened: Duration? = nil,
                       started: Duration? = nil, age: Duration? = nil) -> CadenceInput {
         CadenceInput(provider: provider, isPanelVisible: visible, timeSinceLastPanelOpen: opened,
                      isLowPowerModeEnabled: false, thermalPressure: .nominal, timeSinceLastRequestStart: started,

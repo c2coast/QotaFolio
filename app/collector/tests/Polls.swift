@@ -186,3 +186,16 @@ final class Desk: PollReporting, AccountAuthorizationStateSink {
 nonisolated struct Unheard: RedactingLog {
     func emit(_ event: DiagEvent) {}
 }
+
+/// The endpoints the tests send to and script, found in the providers' own data by the name a recording gives
+/// them. A name no provider's folder holds stops the test that reads it.
+nonisolated extension ProviderTransportEndpoint {
+    static let anthropicUsage = endpoint("anthropic.usage")
+    static let anthropicToken = endpoint("anthropic.token")
+    static let openAIUsage = endpoint("openai.usage")
+
+    private static func endpoint(_ name: String) -> ProviderTransportEndpoint {
+        guard let endpoint = named(name) else { preconditionFailure("no provider's folder names the endpoint \(name)") }
+        return endpoint
+    }
+}

@@ -3,11 +3,11 @@ import QotaFolioCore
 
 /// The one place a provider request can reach the network, and the check it has to pass first.
 ///
-/// Every credentialed request this app makes goes to an endpoint named in
-/// `ProviderTransportEndpoint`, and that enumeration is the whole list — no prose beside it
-/// carries a count, because a count written twice is a count that goes stale. Read
-/// `ProviderTransportEndpoint.allCases` for the roster. Each case names its method, host and path
-/// in one place, so adding one is a decision somebody makes in that list.
+/// Every credentialed request this app makes goes to an endpoint in `ProviderTransportEndpoint.all`,
+/// and that list is the whole roster: each provider's usage request and each address its
+/// `provider.json` names, with its method, host and path. No prose beside it carries a count,
+/// because a count written twice is a count that goes stale. Adding an address is a decision
+/// somebody makes in the provider's own folder.
 ///
 /// This wraps the transport and refuses anything else — wrong scheme, wrong host, wrong path, a
 /// port, a query, a fragment, embedded credentials, or a percent-encoded alias of any of those.

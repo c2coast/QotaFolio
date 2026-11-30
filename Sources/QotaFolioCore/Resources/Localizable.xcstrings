@@ -1705,54 +1705,6 @@
         }
       }
     },
-    "privacy.hiddenName.anthropic": {
-      "comment": "Stands in for an Anthropic account's name while account names are hidden.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anthropic account"
-          }
-        }
-      }
-    },
-    "privacy.hiddenName.openai": {
-      "comment": "Stands in for a ChatGPT account's name while account names are hidden.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ChatGPT account"
-          }
-        }
-      }
-    },
-    "provider.anthropic": {
-      "comment": "Anthropic provider name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anthropic"
-          }
-        }
-      }
-    },
-    "provider.openai": {
-      "comment": "ChatGPT provider name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ChatGPT"
-          }
-        }
-      }
-    },
     "reconnect.refused.finishingQuit": {
       "comment": "Shown on an account card when a quit holds account changes closed and Reconnect was pressed. Nothing is being deleted.",
       "extractionState": "manual",

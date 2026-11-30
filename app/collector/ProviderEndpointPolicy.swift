@@ -1,57 +1,31 @@
 import Foundation
+import Kit
 import QotaFolioCore
 
-public nonisolated enum ProviderTransportEndpoint: CaseIterable, Sendable {
-  case anthropicToken
-  case anthropicRevoke
-  case anthropicUsage
-  case anthropicProfile
-  case openAIDeviceStart
-  case openAIDevicePoll
-  case openAIToken
-  case openAIUsage
+/// One address the app may send to for a provider: each provider's usage request, as its `request.swift` says
+/// it, and each address its `provider.json` names. The list is the providers' own data, so the guard admits
+/// exactly what the providers' folders say, and a new provider's addresses arrive with its folder.
+public nonisolated struct ProviderTransportEndpoint: Hashable, Sendable, CustomStringConvertible {
+  public let provider: Provider
+  /// Its name in the provider's folder: `usage`, or the name `provider.json` gives it, such as `token`.
+  public let name: String
+  public let method: String
+  public let host: String
+  public let path: String
 
-  public var method: String {
-    switch self {
-    case .anthropicUsage, .anthropicProfile, .openAIUsage:
-      "GET"
-    case .anthropicToken, .anthropicRevoke, .openAIDeviceStart, .openAIDevicePoll, .openAIToken:
-      "POST"
-    }
+  /// The provider's word and the address's name, such as `anthropic.usage`, as a recording names it.
+  public var description: String { "\(provider.rawValue).\(name)" }
+
+  /// Every address of every provider, the usage request first.
+  public static let all: [ProviderTransportEndpoint] = ProviderParts.all.flatMap { parts in
+    let usage = parts.usage
+    return [Self(provider: parts.provider, name: "usage", method: usage.method.rawValue, host: usage.host, path: usage.path)]
+      + parts.provider.addresses.map { Self(provider: parts.provider, name: $0.name, method: $0.method, host: $0.host, path: $0.path) }
   }
 
-  public var host: String {
-    switch self {
-    case .anthropicToken, .anthropicRevoke:
-      "platform.claude.com"
-    case .anthropicUsage, .anthropicProfile:
-      "api.anthropic.com"
-    case .openAIDeviceStart, .openAIDevicePoll, .openAIToken:
-      "auth.openai.com"
-    case .openAIUsage:
-      "chatgpt.com"
-    }
-  }
-
-  public var path: String {
-    switch self {
-    case .anthropicToken:
-      "/v1/oauth/token"
-    case .anthropicRevoke:
-      "/v1/oauth/token/revoke"
-    case .anthropicUsage:
-      "/api/oauth/usage"
-    case .anthropicProfile:
-      "/api/oauth/profile"
-    case .openAIDeviceStart:
-      "/api/accounts/deviceauth/usercode"
-    case .openAIDevicePoll:
-      "/api/accounts/deviceauth/token"
-    case .openAIToken:
-      "/oauth/token"
-    case .openAIUsage:
-      "/backend-api/wham/usage"
-    }
+  /// The endpoint a recording or a test names, such as `anthropic.usage`, or none.
+  public static func named(_ name: String) -> ProviderTransportEndpoint? {
+    all.first { $0.description == name }
   }
 }
 
@@ -59,7 +33,7 @@ public nonisolated enum ProviderEndpointPolicy {
   public static func permittedEndpoint(
     for request: URLRequest
   ) -> ProviderTransportEndpoint? {
-    ProviderTransportEndpoint.allCases.first { endpoint in
+    ProviderTransportEndpoint.all.first { endpoint in
       permits(request, endpoint: endpoint)
     }
   }

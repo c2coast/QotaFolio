@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 /// Why a visibility change was refused.
@@ -135,7 +136,7 @@ public struct SettingsAccountsSection: View {
         } message: { account in
             Text(qfLocalized(
                 "settings.accounts.rename.message",
-                defaultValue: "Your name for this \(providerName(account.provider)) account, as the panel and the menu bar say it.",
+                defaultValue: "Your name for this \(Provider(account.provider).name) account, as the panel and the menu bar say it.",
                 comment: "Body of the rename dialog in Settings. The argument is the provider's name."
             ))
         }
@@ -171,7 +172,7 @@ public struct SettingsAccountsSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.name)
                     .font(.body.weight(.semibold))
-                Text(providerName(account.provider))
+                Text(Provider(account.provider).name)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -251,12 +252,6 @@ public struct SettingsAccountsSection: View {
                 pendingReservationCount: catalog.pendingReservationCount
             ) >= qotaFolioMaximumAccounts
             || catalog.loadState == .unreadable
-    }
-
-    private func providerName(_ provider: AccountProvider) -> String {
-        provider == .anthropic
-            ? qfLocalized("provider.anthropic", defaultValue: "Anthropic", comment: "Anthropic provider name.")
-            : qfLocalized("provider.openai", defaultValue: "ChatGPT", comment: "ChatGPT provider name.")
     }
 
     /// Renames, then reads the catalog back: a rename the catalog declined is said, not assumed.

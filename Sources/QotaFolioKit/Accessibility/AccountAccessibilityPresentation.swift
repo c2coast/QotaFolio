@@ -1,4 +1,6 @@
 import Foundation
+import struct Kit.Provider
+import QotaFolioCore
 
 /// What VoiceOver says for one account's card: one informational sentence.
 ///
@@ -28,9 +30,7 @@ public nonisolated struct AccountAccessibilityPresentation: Equatable, Sendable 
         noReading: String?,
         namesHidden: Bool = false
     ) -> AccountAccessibilityPresentation {
-        let provider = account.provider == .anthropic
-            ? qfLocalized("provider.anthropic", defaultValue: "Anthropic", comment: "Anthropic provider name.")
-            : qfLocalized("provider.openai", defaultValue: "ChatGPT", comment: "ChatGPT provider name.")
+        let provider = Provider(account.provider).name
         let label = qfLocalized(
             "account.ax.label",
             defaultValue: "\(presentedAccountName(account, namesHidden: namesHidden)), \(provider)",

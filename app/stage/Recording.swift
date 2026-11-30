@@ -94,8 +94,8 @@ public nonisolated struct Recording: Sendable {
     private static func answers(_ form: [String: [RecordingForm.WrittenAnswer]], in folder: URL, file: URL, at place: String) throws
         -> [ProviderTransportEndpoint: [Player.Answer]] {
         try form.reduce(into: [:]) { answers, entry in
-            guard let endpoint = ProviderTransportEndpoint.allCases.first(where: { "\($0)" == entry.key }) else {
-                let names = ProviderTransportEndpoint.allCases.map { "\($0)" }.joined(separator: ", ")
+            guard let endpoint = ProviderTransportEndpoint.named(entry.key) else {
+                let names = ProviderTransportEndpoint.all.map(\.description).joined(separator: ", ")
                 throw Unreadable(description: "\(file.path): \(place): \(entry.key) is no endpoint. The endpoints are \(names).")
             }
             guard !entry.value.isEmpty else { throw Unreadable(description: "\(file.path): \(place).\(entry.key) holds no answer") }

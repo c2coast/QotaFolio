@@ -5,7 +5,7 @@ public struct AddFlowView: View {
     private let addFlow: any AddFlowPresenting
 
     @State private var name = ""
-    @State private var selectedProvider: AccountProvider = .anthropic
+    @State private var selectedProvider: AccountProvider = AccountProvider.allCases[0]
     /// The sentence this view has already spoken about the flow that is running.
     ///
     /// The SENTENCE, not the phase, and that distinction was measured rather than guessed. The

@@ -14,7 +14,7 @@
         }
       },
       "answers": {
-        "anthropicUsage": [{ "status": 200, "file": "answers/work-usage.json" }]
+        "anthropic.usage": [{ "status": 200, "file": "answers/work-usage.json" }]
       }
     },
     {
@@ -28,7 +28,7 @@
         }
       },
       "answers": {
-        "anthropicUsage": [{ "status": 200, "file": "answers/home-usage.json" }]
+        "anthropic.usage": [{ "status": 200, "file": "answers/home-usage.json" }]
       }
     }
   ]

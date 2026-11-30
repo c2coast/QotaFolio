@@ -24,9 +24,9 @@ struct FixtureTests {
 
     @Test("Each provider has fixtures, and each fixture's provider has a parser")
     func found() {
-        #expect(Set(Self.fixtures.map(\.provider)).isSuperset(of: ["claude", "codex"]))
+        #expect(Set(Self.fixtures.map(\.provider)) == Set(ProviderParts.all.map(\.folder)))
         for provider in Set(Self.fixtures.map(\.provider)) where Self.parser(provider) == nil {
-            Issue.record("providers/\(provider)/fixtures: no parser for \(provider). Name its parts in app/providers/Parts.swift until the catalog of providers lists them.")
+            Issue.record("providers/\(provider)/fixtures: no parser for \(provider). Run tools/gen, which writes each provider's parts from its folder.")
         }
     }
 

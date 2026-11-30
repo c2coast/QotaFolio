@@ -46,9 +46,9 @@ struct RecordingTests {
 
     @Test(arguments: [
         (#""answers": { "nowhere": [{ "status": 200 }] }"#, "nowhere is no endpoint"),
-        (#""answers": { "anthropicUsage": [{ "status": 200, "error": "timedOut" }] }"#, "a status, an error or a hold"),
-        (#""answers": { "anthropicUsage": [{ "error": "busy" }] }"#, "busy is no transport error"),
-        (#""answers": { "anthropicUsage": [{ "status": 200, "file": "missing.json" }] }"#, "missing.json does not read"),
+        (#""answers": { "anthropic.usage": [{ "status": 200, "error": "timedOut" }] }"#, "a status, an error or a hold"),
+        (#""answers": { "anthropic.usage": [{ "error": "busy" }] }"#, "busy is no transport error"),
+        (#""answers": { "anthropic.usage": [{ "status": 200, "file": "missing.json" }] }"#, "missing.json does not read"),
         (#""history": { "every": 30, "limits": { "fortnight": { "used": [["2026-11-26 14:00", 1]] } } }"#, "a limit is week, session"),
         (#""history": { "every": 30, "limits": { "week": { "used": [["26 Nov 14:00", 1]] } } }"#, "26 Nov 14:00 is no time"),
         (#""signIn": { "access": "work access", "refresh": "r", "received": "2026-11-26 09:00" }"#, "work access is no token of its own"),

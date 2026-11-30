@@ -1,8 +1,9 @@
 import Foundation
+import Kit
 import QotaFolioCore
 
 public nonisolated struct CadenceInput: Equatable, Sendable {
-    public let provider: AccountProvider
+    public let provider: Provider
     public let isPanelVisible: Bool
     public let timeSinceLastPanelOpen: Duration?
     public let isLowPowerModeEnabled: Bool
@@ -14,7 +15,7 @@ public nonisolated struct CadenceInput: Equatable, Sendable {
     public let timeUntilEarliestReset: Duration?
 
     public init(
-        provider: AccountProvider,
+        provider: Provider,
         isPanelVisible: Bool,
         timeSinceLastPanelOpen: Duration?,
         isLowPowerModeEnabled: Bool,
@@ -116,7 +117,7 @@ public nonisolated enum AdaptiveCadence {
         }
 
         if let age = input.cacheAge {
-            let ttlRemaining = max(.zero, PollingPolicy.softTTL(input.provider) - age)
+            let ttlRemaining = max(.zero, input.provider.pace.fresh - age)
             if ttlRemaining > delay {
                 delay = ttlRemaining
                 rationale = .softTTLFloored
@@ -142,9 +143,9 @@ public nonisolated enum AdaptiveCadence {
 
         switch input.timeSinceLastPanelOpen {
         case .some(let elapsed) where elapsed <= .seconds(900):
-            return input.provider == .anthropic ? .seconds(180) : .seconds(300)
+            return input.provider.pace.openedThisQuarterHour
         case .some(let elapsed) where elapsed <= .seconds(3_600):
-            return input.provider == .anthropic ? .seconds(300) : .seconds(600)
+            return input.provider.pace.openedThisHour
         // The product table assigns hidden idle time of >=4 h to the 30-minute tier.
         // Equality therefore belongs to the default arm; only values below 4 h stay at 15 minutes.
         case .some(let elapsed) where elapsed < .seconds(14_400):

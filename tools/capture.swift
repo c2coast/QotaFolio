@@ -7,11 +7,14 @@ import Kit
 /// The shell script `tools/capture` builds this.
 @main
 enum CaptureTool {
-    static let usage = """
-        usage: tools/capture <history.sqlite> --into <folder> [--provider claude|codex]
-               tools/capture <history.sqlite> --replay [--provider claude|codex]
+    static let usage = {
+        let folders = ProviderParts.all.map(\.folder).joined(separator: "|")
+        return """
+            usage: tools/capture <history.sqlite> --into <folder> [--provider \(folders)]
+                   tools/capture <history.sqlite> --replay [--provider \(folders)]
 
-        """
+            """
+    }()
 
     static func main() async throws {
         var arguments = Array(CommandLine.arguments.dropFirst())

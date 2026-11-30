@@ -1,4 +1,5 @@
 import SwiftUI
+import struct Kit.Provider
 import QotaFolioCore
 
 /// A provider's mark, from the app's own asset catalog. It follows the panel's appearance
@@ -9,7 +10,7 @@ struct ProviderMark: View {
     let provider: AccountProvider
 
     var body: some View {
-        BrandAssetLoader.image(provider == .anthropic ? .providerMarkAnthropic : .providerMarkOpenAI)
+        BrandAssetLoader.image(.mark(of: Provider(provider)))
             .resizable()
             .interpolation(.high)
             .aspectRatio(contentMode: .fit)

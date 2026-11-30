@@ -29,7 +29,7 @@ struct PlayerTests {
         let outcome = await Script.outcome(player.start(Script.usage(token: "home.access"), maxResponseBytes: 1 << 20))
         #expect(outcome == "failure resourceUnavailable")
         #expect(player.unanswered == [Player.Unanswered(caller: .account("home"), endpoint: .anthropicUsage)])
-        #expect(heard.lines == ["QF_UNANSWERED home anthropicUsage: the recording has no answer for it"])
+        #expect(heard.lines == ["QF_UNANSWERED home anthropic.usage: the recording has no answer for it"])
     }
 
     @Test func `an error, a redirect and a body past the limit fail as the URLSession transport fails them`() async {
