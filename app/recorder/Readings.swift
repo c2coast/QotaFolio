@@ -245,15 +245,25 @@ nonisolated extension Recorder {
         }
     }
 
-    /// Every limit the store holds, of both tables, each row with its model or its label. A store of
-    /// 1.4.0, opened to read only, has no table of labelled limits, and so holds none.
-    static func everyLimit(_ db: Database) throws -> String {
-        let known = "SELECT reading, position, model, NULL AS label, period, seconds, used, resets, severity FROM readingLimit"
-        guard try db.tableExists("labelledLimit") else { return "(\(known))" }
-        return "(\(known) UNION ALL SELECT reading, position, NULL, label, period, seconds, used, resets, severity FROM labelledLimit)"
+    /// The limits of the readings the condition picks, of both tables, each row with its reading's
+    /// account and source, and with its model or its label. The condition is on `reading`, and each
+    /// table meets the readings inside its own branch, with the arguments given to each branch: SQLite
+    /// does not carry a condition into a union, so a limit table joined to the readings outside it is
+    /// read whole, and a week of one account would cost every limit the store holds. A store of 1.4.0,
+    /// opened to read only, has no table of labelled limits, and so holds none.
+    static func limits(where condition: String, _ arguments: StatementArguments, _ db: Database) throws -> (sql: String, arguments: StatementArguments) {
+        func branch(_ table: String, _ scope: String) -> String {
+            """
+            SELECT \(table).reading AS reading, position, \(scope), period, seconds, used, resets, severity, account, source
+            FROM \(table) JOIN reading ON reading.id = \(table).reading WHERE \(condition)
+            """
+        }
+        let known = branch("readingLimit", "model, NULL AS label")
+        guard try db.tableExists("labelledLimit") else { return (known, arguments) }
+        return ("\(known) UNION ALL \(branch("labelledLimit", "NULL AS model, label"))", arguments + arguments)
     }
 
-    /// The kind of a row of `everyLimit`.
+    /// The kind of a row of `limits(where:_:_:)`.
     static func kind(_ row: Row) -> Limit.Kind {
         let seconds: Double? = row["seconds"]
         let period: Limit.Period = switch row["period"] as String {
@@ -268,9 +278,8 @@ nonisolated extension Recorder {
     /// Stored readings with their limits, in the order they were stored.
     static func readings(_ db: Database, where condition: String, _ arguments: StatementArguments) throws -> [Stored] {
         var limits: [Int64: [SentReading.Limit]] = [:]
-        for row in try Row.fetchAll(db, sql: """
-            SELECT l.* FROM \(try everyLimit(db)) AS l JOIN reading ON reading.id = l.reading WHERE \(condition) ORDER BY l.reading, l.position
-            """, arguments: arguments) {
+        let picked = try Self.limits(where: condition, arguments, db)
+        for row in try Row.fetchAll(db, sql: "\(picked.sql) ORDER BY reading, position", arguments: picked.arguments) {
             let resets: Double? = row["resets"], severity: String? = row["severity"]
             limits[row["reading"], default: []].append(SentReading.Limit(
                 kind: kind(row), used: row["used"], resets: resets.map(Date.init(timeIntervalSince1970:)),
