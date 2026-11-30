@@ -172,6 +172,38 @@ export const walls = [
     ],
   },
   {
+    folder: "app/collector/",
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "Synchronization"],
+    importFix: "The Collector polls through the clock, the network and the Mac it is handed. What touches the Mac itself lives in app/collector/system/.",
+    calls: [
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Collector reads the time from the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The Collector sends through the transport it is handed. app/collector/system/ holds the URLSession transport." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "The Collector asks providers over the network it is handed, and runs no program." },
+      { call: "FileManager", pattern: /\bFileManager\b/g, fix: "The Collector keeps its record through the UsageRecord it is handed, and opens no file." },
+      { call: "ContinuousClock", pattern: /\bContinuousClock\b/g, fix: "The Collector waits on the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
+      { call: "ProcessInfo", pattern: /\bProcessInfo\b/g, fix: "The Collector reads the Mac's power, heat and App Nap through what app/collector/system/ hands it." },
+      { call: "NotificationCenter", pattern: /\b\w*NotificationCenter\b/g, fix: "The Collector hears the Mac's sleep, screens and clock through app/collector/system/, which observes them." },
+    ],
+  },
+  {
+    folder: "app/collector/system/",
+    imports: ["AppKit", "CoreGraphics", "Foundation", "Network", "QotaFolioCore", "Synchronization"],
+    importFix: "The Collector's edges reach the Mac's clock, network, power and screens, and hand the rest of the Collector plain values. They need nothing else.",
+    calls: [],
+  },
+  {
+    folder: "app/collector/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and need nothing else.",
+    calls: [
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of the Collector hands it a transport that answers as the test says, and reaches no server." },
+      { call: "ContinuousPollClock", pattern: /\bContinuousPollClock\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the Collector reaches no identity's files or sign-ins." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Collector works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
     importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",
