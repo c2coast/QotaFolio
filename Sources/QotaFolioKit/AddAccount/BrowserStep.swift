@@ -45,6 +45,7 @@ public struct BrowserStep: View {
                     action: cancel
                 )
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier(AXIdentifiers.authCancel)
                 .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
 
                 Spacer()

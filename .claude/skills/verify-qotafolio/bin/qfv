@@ -182,7 +182,7 @@ cmd_doctor() {
 }
 
 cmd_ax() {
-  local sub="${1:-}"; [ -n "$sub" ] || die "usage: qfv ax tree|find|wait|press|set|window|windows [selector] [arg]" 64
+  local sub="${1:-}"; [ -n "$sub" ] || die "usage: qfv ax tree|find|wait|press|set|type|window|windows [selector] [arg]" 64
   shift
   compile_ax
   require_pid
@@ -317,7 +317,8 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv doctor                              is this lane worth driving? read-only
   qfv ax tree [depth]                     the accessibility tree of the lane's instance
   qfv ax find|wait|press|window <sel>     one element; wait takes [seconds]; press is AXPress
-  qfv ax set <sel> <text>                 set a text field's value
+  qfv ax set <sel> <text>                 set an element's AXValue; a SwiftUI field's binding never hears it
+  qfv ax type <sel> <text>                focus a field and put the text at its selection, as dictation does
   qfv ax windows                          the instance's windows, with numbers and frames
   qfv says                                the open panel's cards against the recording's says.txt
   qfv snap <name>                         save the tree as <evidence>/<name>.ax.json

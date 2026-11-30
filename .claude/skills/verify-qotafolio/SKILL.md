@@ -22,6 +22,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 
 - From `qfv launch` until `qfv clean`, the lane's item sits in his menu bar beside the installed app's.
 - While it runs, the lane holds the panel shortcut ⌃⌥Q, the same keys the installed app uses. Its log shows `QF_HOTKEY register … status=0`.
+- On the stage the open panel does not take the keyboard, as a person's does, unless a launch passes `QOTAFOLIO_UI_KEY_WINDOW=1` or `QOTAFOLIO_UI_KEYS`. Then it takes every key the owner types while it is open. No recipe needs either.
 - Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`.
 
 `build`, `list`, `doctor`, `help` and `log` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
@@ -78,13 +79,14 @@ The drive is the accessibility API, aimed at the lane's pid. `qfv ax press` perf
 "$Q" ax press "id=qotafolio.account.$("$Q" id Personal).summary"   # one account's card
 "$Q" ax press 'role=AXRadioButton&label=Accounts'   # a Settings tab
 "$Q" ax press 'role=AXCheckBox&label=Show account&nth=2'   # the second match
-"$Q" ax set   id=qotafolio.auth.nameField "Test account"    # write a field's value
+"$Q" ax type  id=qotafolio.auth.nameField "Test account"    # type into a field, as dictation does
 "$Q" says                                       # the open panel's cards against the recording's says.txt
 "$Q" reopen                                    # a second process by path; it rings the running one and exits
 ```
 
 - `qfv reopen` starts a second process of the lane's build, as a second copy of the app does. The second process rings the running one through the lease and exits. Finder, the Dock and Spotlight start no second process: they send the running app a reopen event, which `qfv` does not drive.
 - Selectors: `id=` exact AXIdentifier, `role=` exact AXRole, `label=` case-insensitive substring of title, label, value or help, `nth=` the k-th match in tree order. Join terms with `&` and quote the whole selector.
+- `qfv ax type` focuses a field and puts the text at its selection, as dictation and Voice Control do, so the field's binding hears it as it hears a typist. It posts no key, so the panel needs no keyboard. `qfv ax set` writes an element's AXValue, which a SwiftUI field shows and its binding never hears.
 - An account's identifiers carry its id in lower case. The stage makes each id from the recording's name and the account's, so it is the same at every launch of that recording. `qfv id <account>` prints it.
 - **The panel is transient.** It closes when the owner clicks anywhere else, exactly as it does for a user. Chain the press that opens it and the steps that use it in one shell command with `&&`. If a step reports "no element matches", reopen the panel and repeat the chain.
 - A menu opened with AXPress (the footer's More, a card's More) stays open until one of its items is pressed or the panel closes.

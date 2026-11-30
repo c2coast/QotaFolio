@@ -10,7 +10,8 @@
 //   qfv-ax find    <pid> <selector>
 //   qfv-ax wait    <pid> <selector> [timeout-seconds]
 //   qfv-ax press   <pid> <selector>
-//   qfv-ax set     <pid> <selector> <text>  sets AXValue, as dictation or VoiceOver typing does
+//   qfv-ax set     <pid> <selector> <text>  sets AXValue; a SwiftUI field shows it, and its binding never hears it
+//   qfv-ax type    <pid> <selector> <text>  focuses the field and puts the text at its selection, as dictation does
 //   qfv-ax says    <pid> <says.txt>      each card's spoken label and value, and the advisory, against says.txt
 //   qfv-ax windows <pid>
 //   qfv-ax window  <pid> <selector>      the CG window number that holds the element
@@ -182,6 +183,18 @@ func windowList(_ pid: pid_t) -> [[String: Any]] {
     }
 }
 
+/// Types `text` into a field as dictation and Voice Control do: the field takes the focus, and the text
+/// replaces its selection, all of it once the field has the focus, through the field editor, so the
+/// field's binding hears it as it hears a typist. No key is posted, so the panel needs no keyboard and
+/// nobody's typing at the Mac reaches it.
+func type(_ text: String, into element: AXUIElement) -> Bool {
+    AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    usleep(150_000)
+    let result = AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFString)
+    usleep(200_000)
+    return result == .success
+}
+
 /// `says.txt`, as the stage's `CardsTests` reads it: each card's spoken label, then its value, the
 /// indented sentences joined by spaces; and the recovery advisory. `#` starts a comment.
 func says(_ path: String) -> (cards: [(label: String, value: String)], advisory: String?) {
@@ -202,7 +215,7 @@ func says(_ path: String) -> (cards: [(label: String, value: String)], advisory:
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count >= 2 else { fail("usage: qfv-ax perm|tree|find|wait|press|set|says|windows|window …", code: 64) }
+guard arguments.count >= 2 else { fail("usage: qfv-ax perm|tree|find|wait|press|set|type|says|windows|window …", code: 64) }
 
 switch arguments[1] {
 case "perm":
@@ -214,13 +227,18 @@ case "tree":
     let maxDepth = arguments.count >= 4 ? Int(arguments[3]) ?? 30 : 30
     emit(["ok": true, "pid": Int(arguments[2])!, "roots": roots(app).map { tree($0, depth: 0, maxDepth: maxDepth) }])
 
-case "find", "press", "window", "set":
+case "find", "press", "window", "set", "type":
     guard arguments.count >= 4 else { fail("usage: qfv-ax \(arguments[1]) <pid> <selector>", code: 64) }
     let app = application(arguments[2])
     guard let element = search(roots(app), Selector(arguments[3])) else {
         fail("no element matches '\(arguments[3])'", code: 2)
     }
     if arguments[1] == "find" { emit(["ok": true, "element": describe(element)]) }
+    if arguments[1] == "type" {
+        guard arguments.count >= 5 else { fail("usage: qfv-ax type <pid> <selector> <text>", code: 64) }
+        guard type(arguments[4], into: element) else { fail("the element takes no text at its selection") }
+        emit(["ok": true, "typed": describe(element)])
+    }
     if arguments[1] == "set" {
         guard arguments.count >= 5 else { fail("usage: qfv-ax set <pid> <selector> <text>", code: 64) }
         // A switch, checkbox or slider takes a number; a text field takes the string.

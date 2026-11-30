@@ -161,6 +161,7 @@ public struct DeviceCodeStep: View {
                     action: cancel
                 )
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier(AXIdentifiers.authCancel)
                 .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
 
                 Spacer()
