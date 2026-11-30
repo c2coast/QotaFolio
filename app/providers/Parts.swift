@@ -1,25 +1,23 @@
-import ClaudeProvider
-import CodexProvider
 import Foundation
 import Kit
 
-/// Each provider's parts, by Kit's name for the provider: the folder that holds them, its usage request
-/// and its parser. This is the one place the app names them. The Collector sends a provider's request
-/// and reads its answer through it, and the fixture test and `tools/capture` find a parser through it.
-/// The sign-in flows are named apart, in `ProviderSignIns`, because only the app's framework compiles
-/// them. A catalog generated from `providers/*/` replaces both in a later piece.
+/// A provider's parts: the folder that holds them, its usage request and its parser. `tools/gen` writes each
+/// provider's, `ProviderParts.all`, into `Catalog.swift` from the folders of `providers/`. The Collector sends
+/// a provider's request and reads its answer through them, and the fixture test and `tools/capture` find a
+/// parser through them.
 nonisolated struct ProviderParts: Sendable {
+    let provider: Provider
     /// The provider's folder in `providers/`, such as `claude`.
     let folder: String
     let usage: UsageRequest
     let parse: @Sendable (Data, Kit.AccountID, Date) throws(ParseFailure) -> SentReading
 
-    static func of(_ provider: Account.Provider) -> ProviderParts {
-        switch provider {
-        case .anthropic: ProviderParts(folder: "claude", usage: Claude.usage, parse: Claude.parse(_:of:at:))
-        case .openai: ProviderParts(folder: "codex", usage: Codex.usage, parse: Codex.parse(_:of:at:))
+    /// The provider's parts. `tools/gen` writes `ProviderParts.all` and `Provider.all` from the same folders,
+    /// so every provider has its parts.
+    static func of(_ provider: Provider) -> ProviderParts {
+        guard let parts = all.first(where: { $0.provider == provider }) else {
+            preconditionFailure("\(provider.rawValue) has no parts: run tools/gen, which writes the providers and their parts from the same folders.")
         }
+        return parts
     }
-
-    static let all = Account.Provider.allCases.map(of)
 }

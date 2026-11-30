@@ -70,7 +70,7 @@ public nonisolated final class Stage: Sendable {
         let recorder = try Recorder(file: store)
         defer { try? recorder.close() }
         try await recorder.setAccounts(recording.accounts.enumerated().map { order, account in
-            Kit.Account(id: kitID(recording, account), provider: account.provider == .anthropic ? .anthropic : .openai,
+            Kit.Account(id: kitID(recording, account), provider: Kit.Provider(account.provider),
                         name: account.name, order: order, status: .connected, identity: nil)
         })
         for account in recording.accounts {
@@ -84,13 +84,16 @@ public nonisolated final class Stage: Sendable {
     static func signIns(of recording: Recording) -> [SeededSignIn] {
         recording.accounts.compactMap { account in
             account.signIn.map { signIn in
-                SeededSignIn(
+                let tokens: SeededSignIn.Tokens = switch account.provider {
+                case .anthropic:
+                    .anthropic(access: signIn.access, refresh: signIn.refresh, expiresAt: signIn.expires ?? recording.moment.addingTimeInterval(8 * 3600))
+                case .openai:
+                    .openai(access: signIn.access, refresh: signIn.refresh, account: signIn.chatGPTAccount ?? account.name, expiresAt: signIn.expires)
+                }
+                return SeededSignIn(
                     account: StageAccount.id(recording: recording.name, account: account.name),
                     revision: StageAccount.revision(recording: recording.name, account: account.name),
-                    receivedAt: signIn.received,
-                    tokens: account.provider == .anthropic
-                        ? .anthropic(access: signIn.access, refresh: signIn.refresh, expiresAt: signIn.expires ?? recording.moment.addingTimeInterval(8 * 3600))
-                        : .openai(access: signIn.access, refresh: signIn.refresh, account: signIn.chatGPTAccount ?? account.name, expiresAt: signIn.expires))
+                    receivedAt: signIn.received, tokens: tokens)
             }
         }
     }

@@ -86,18 +86,21 @@ public nonisolated extension Kit.Account {
     }
 }
 
-nonisolated extension Kit.Account.Provider {
+nonisolated extension Kit.Provider {
+    /// The provider the old tree's word names. `tools/gen` writes `AccountProvider` and `Provider.all` from
+    /// the same folders, so every case names one.
     init(_ provider: AccountProvider) {
-        switch provider {
-        case .anthropic: self = .anthropic
-        case .openai: self = .openai
+        guard let known = Self(rawValue: provider.rawValue) else {
+            preconditionFailure("\(provider.rawValue) is no provider: run tools/gen, which writes both from the same folders.")
         }
+        self = known
     }
 
+    /// The old tree's word for the provider.
     var app: AccountProvider {
-        switch self {
-        case .anthropic: .anthropic
-        case .openai: .openai
+        guard let word = AccountProvider(rawValue: rawValue) else {
+            preconditionFailure("\(rawValue) is no AccountProvider: run tools/gen, which writes both from the same folders.")
         }
+        return word
     }
 }

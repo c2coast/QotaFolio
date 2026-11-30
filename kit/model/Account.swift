@@ -25,11 +25,6 @@ public struct Account: Hashable, Sendable {
         self.identityInDoubt = identityInDoubt
     }
 
-    /// Each raw value is the word version 1.0.0 wrote, and the Recorder keeps.
-    public enum Provider: String, Hashable, Sendable, CaseIterable {
-        case anthropic, openai
-    }
-
     public enum Status: Hashable, Sendable {
         case connected
         /// The sign-in was refused. The revision is the sign-in that failed, when it is known.

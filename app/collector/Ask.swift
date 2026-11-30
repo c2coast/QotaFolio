@@ -25,7 +25,7 @@ extension UsagePollingEngine {
     /// reaches the provider's parser, at the moment the answer came. An answer the parser cannot read is
     /// an unreadable answer, and the bytes the parse failure carries are kept with it.
     func ask(_ account: AccountConfig, token: ValidAccessToken, trigger: PollTrigger) async -> Asked {
-        let provider = ProviderParts.of(Kit.Account.Provider(account.provider))
+        let provider = ProviderParts.of(Kit.Provider(account.provider))
         guard let request = URLRequest(usage: provider.usage, of: account.provider, token: token, appVersion: appVersion, for: trigger) else {
             return Asked(result: .failure(.configuration), answer: nil)
         }

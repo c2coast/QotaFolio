@@ -4,8 +4,6 @@ public nonisolated struct AccountID: RawRepresentable, Codable, Hashable, Sendab
 
 public nonisolated struct CredentialRevision: RawRepresentable, Codable, Hashable, Sendable { public let rawValue: UUID; public init(rawValue: UUID) { self.rawValue = rawValue } }
 
-public nonisolated enum AccountProvider: String, Codable, CaseIterable, Sendable { case anthropic, openai }
-
 public nonisolated struct CredentialReference: RawRepresentable, Codable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }

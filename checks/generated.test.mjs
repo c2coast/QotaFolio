@@ -1,8 +1,11 @@
 // A generated file is committed, and it holds exactly what tools/gen makes of its source. A change made
 // in the generated file alone is lost at the next run, and a change made in the source alone never
-// reaches the build.
+// reaches the build. The rule reads every generated file wherever it is, the one the old tree compiles too.
+import { existsSync, readFileSync } from "node:fs";
 import { generated } from "../tools/gen.mjs";
-import { files, read, report } from "./tree.mjs";
+import { report } from "./tree.mjs";
+
+const root = new URL("../", import.meta.url);
 
 report(
   "the generated files",
@@ -14,8 +17,8 @@ report(
     } catch (error) {
       return [`${error.message} Change ${source}, then run tools/gen.`];
     }
-    if (!files.includes(path)) return [`${path}:1 is missing. Run tools/gen.`];
-    const held = read(path).split("\n");
+    if (!existsSync(new URL(path, root))) return [`${path}:1 is missing. Run tools/gen.`];
+    const held = readFileSync(new URL(path, root), "utf8").split("\n");
     const wanted = text.split("\n");
     const line = wanted.findIndex((l, i) => held[i] !== l);
     if (line < 0 && held.length === wanted.length) return [];

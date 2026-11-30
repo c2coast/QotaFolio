@@ -1,11 +1,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { providerFiles } from "./gen-providers.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 
 const TOKENS = "design/tokens.json";
 
-export const generated = [{ path: "kit/design/Tokens.swift", source: TOKENS, make: () => tokensSwift(JSON.parse(read(TOKENS))) }];
+export const generated = [
+  { path: "kit/design/Tokens.swift", source: TOKENS, make: () => tokensSwift(JSON.parse(read(TOKENS))) },
+  ...providerFiles,
+];
 
 const fail = (path, message) => {
   throw new Error(`${TOKENS}: ${path.join(".")} ${message}`);

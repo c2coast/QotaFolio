@@ -37,7 +37,7 @@ public nonisolated enum LegacyCatalog {
             case "needsReauthentication": status = .needsSignIn(failedRevision: row.failedRevision?.rawValue.uuidString)
             default: throw LegacyHistory.Unreadable(description: "a catalog account whose status is \(row.status), with a failed revision: \(row.failedRevision != nil)")
             }
-            guard let provider = Account.Provider(rawValue: row.provider) else {
+            guard let provider = Provider(rawValue: row.provider) else {
                 throw LegacyHistory.Unreadable(description: "a catalog account of the provider \(row.provider)")
             }
             return Account(id: AccountID(id.uuidString), provider: provider, name: row.name, order: row.displayOrder, status: status,

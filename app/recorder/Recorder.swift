@@ -99,7 +99,7 @@ public nonisolated final class Recorder: Sendable {
             let key: String? = row["identityAccount"]
             let id: String = row["id"]
             return Account(
-                id: AccountID(id), provider: try word(Account.Provider.self, row["provider"]), name: row["name"], order: row["position"],
+                id: AccountID(id), provider: try word(Provider.self, row["provider"]), name: row["name"], order: row["position"],
                 status: row["status"] == "connected" ? .connected : .needsSignIn(failedRevision: failed),
                 identity: key.map { .init(accountKey: $0, organizationKey: row["identityOrganization"], emailAddress: row["identityEmail"]) },
                 identityInDoubt: key != nil && doubted.contains(id))

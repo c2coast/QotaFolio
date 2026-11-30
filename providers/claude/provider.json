@@ -1,0 +1,12 @@
+{
+  "id": "anthropic",
+  "name": "Anthropic",
+  "product": "Claude",
+  "mark": "ProviderMarkAnthropic",
+  "pace": { "fresh": 180, "openedThisQuarterHour": 180, "openedThisHour": 300 },
+  "addresses": {
+    "token": "POST https://platform.claude.com/v1/oauth/token",
+    "revoke": "POST https://platform.claude.com/v1/oauth/token/revoke",
+    "profile": "GET https://api.anthropic.com/api/oauth/profile"
+  }
+}
