@@ -50,7 +50,7 @@ private nonisolated struct PendingRevocation: Sendable {
 extension QotaFolioTokenVault {
     /// Ends one account's grant — on this Mac first, then at the provider.
     ///
-    /// The order is deliberate, and it is the reverse of the one Anthropic's own client uses.
+    /// The order is deliberate, and it is the reverse of the one a provider's own client may use.
     /// Deleting first means no network failure, no cancellation and no quit can leave a
     /// credential on the user's Mac after they asked for it to go, which is the harm this path
     /// exists to prevent. Revoking afterwards, with the secret already in hand, costs nothing and
@@ -126,9 +126,9 @@ extension QotaFolioTokenVault {
     /// nothing else within reach. The rule is "never revoke a credential we did not mint", not
     /// "never revoke".
     ///
-    /// A provider that publishes no revocation endpoint — ChatGPT — simply has no entry in
-    /// `revokers`. Its credential is deleted and that is all. The dictionary says so, and no
-    /// branch anywhere has to ask which provider this is.
+    /// A provider whose folder names no revoke address simply has no entry in `revokers`. Its
+    /// credential is deleted and that is all. The dictionary says so, and no branch anywhere has
+    /// to ask which provider this is.
     public func endEveryGrant() async -> OwnedGrantRemoval {
         // Nothing may commit a credential on top of the wipe. A refresh whose POST is still in
         // the air re-reads the item before it writes and finds it gone, so a resurrection is
@@ -228,8 +228,8 @@ extension QotaFolioTokenVault {
                 )
                 continue
             }
-            // A provider with no revoker is not a failure and not a branch. ChatGPT publishes no
-            // public revocation endpoint, so it has no entry, and the dictionary says so.
+            // A provider with no revoker is not a failure and not a branch. Its folder names no
+            // revoke address, so it has no entry, and the dictionary says so.
             guard let revoker = revokers[envelope.provider] else { continue }
             pending.append(
                 PendingRevocation(revoker: revoker, refreshToken: envelope.refreshToken)
