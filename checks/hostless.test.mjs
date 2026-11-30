@@ -14,6 +14,11 @@ const REFUSED = [
     pattern: /\b(SecItem\w+|SecKeychain\w*)\b/g,
     fix: "A test leaves the login Keychain alone. Hand the code a store that keeps its items in memory.",
   },
+  {
+    // The Keychain store reaches the login Keychain without the test naming a SecItem call.
+    pattern: /\b(KeychainTokenStore)\b/g,
+    fix: "A test leaves the login Keychain alone. Hand the vault InMemoryItemStore instead.",
+  },
 ];
 
 const sources = files.filter((p) => TEST_SOURCE.test(p));
