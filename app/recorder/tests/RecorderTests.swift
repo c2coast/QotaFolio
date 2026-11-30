@@ -29,6 +29,23 @@ struct RecorderTests {
         #expect((census.askings, census.answers) == (1, 1))
     }
 
+    @Test("Each asking whose answer was kept comes back with the answer as it came, oldest first, and one with none does not")
+    func answered() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let (shared, own) = (Data(#"{"limits":[]}"#.utf8), Data(#"{"limits":null}"#.utf8))
+        let later = Asking(account: account, at: t + 60, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t + 60, week: 41)))
+        let first = Asking(account: account, at: t, trigger: .manual, took: .zero, outcome: .noReading(.unreadableAnswer))
+        let again = Asking(account: account, at: t + 120, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable))
+        try await recorder.record(later, answer: shared)
+        try await recorder.record(first, answer: own)
+        try await recorder.record(again, answer: shared)
+        try await recorder.record(Asking(account: account, at: t + 180, trigger: .wake, took: .zero, outcome: .noReading(.needsSignIn)), answer: nil)
+
+        let kept = try await recorder.answered()
+        #expect(kept.map(\.asking) == [first, later, again])
+        #expect(kept.map(\.answer) == [own, shared, shared])
+    }
+
     @Test("Askings that read keep each reading whole, each answer once, and say whether a limit moved")
     func askingsThatRead() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)

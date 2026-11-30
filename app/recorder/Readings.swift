@@ -70,6 +70,16 @@ nonisolated extension Recorder {
         }
     }
 
+    /// Every asking whose answer the store kept, oldest first, each with the answer's bytes as they came.
+    /// An answer two askings were sent comes with each.
+    public func answered() async throws -> [(asking: Asking, answer: Data)] {
+        try await db.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT asking.*, answer.bytes FROM asking JOIN answer ON answer.hash = asking.answer ORDER BY asking.at, asking.id
+                """).map { row -> (asking: Asking, answer: Data) in (try Self.asking(row, db), row["bytes"]) }
+        }
+    }
+
     static func asking(_ row: Row, _ db: Database) throws -> Asking {
         let outcome: Asking.Outcome = if let id: Int64 = row["reading"] {
             .reading(try Self.readings(db, where: "reading.id = ?", [id])[0].sent)

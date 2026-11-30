@@ -671,11 +671,34 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # tools/capture: the providers' answers a store kept, written into a folder, or read again by today's
+  # parsers. It opens the store to read only and sends no request. The app scheme builds it, and the
+  # script tools/capture builds it through the scheme of the same name.
+  capture:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/capture.swift
+      - app/providers/Differences.swift
+      - path: app/recorder
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: Kit }
+      - { target: ClaudeProvider }
+      - { target: CodexProvider }
+      - { package: GRDB, product: GRDB }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all } }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all } }
     test: { targets: [KitTests, GraphTests, AppTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:
     build: { targets: { migrate: all } }
+  capture:
+    build: { targets: { capture: all } }
