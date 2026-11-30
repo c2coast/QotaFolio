@@ -60,14 +60,16 @@ nonisolated extension Recorder {
     /// Each is found through the index of an account's askings by time, so a year of askings costs
     /// what a day costs.
     public func newestAskings() async throws -> [Asking] {
-        try await db.read { db in
-            try Row.fetchAll(db, sql: """
-                SELECT asking.* FROM (SELECT DISTINCT account FROM asking) AS each
-                JOIN asking ON asking.id = (
-                    SELECT id FROM asking AS newest WHERE newest.account = each.account ORDER BY newest.at DESC, newest.id DESC LIMIT 1)
-                ORDER BY asking.id
-                """).map { try Self.asking($0, db) }
-        }
+        try await db.read(Self.newestAskings)
+    }
+
+    static func newestAskings(_ db: Database) throws -> [Asking] {
+        try Row.fetchAll(db, sql: """
+            SELECT asking.* FROM (SELECT DISTINCT account FROM asking) AS each
+            JOIN asking ON asking.id = (
+                SELECT id FROM asking AS newest WHERE newest.account = each.account ORDER BY newest.at DESC, newest.id DESC LIMIT 1)
+            ORDER BY asking.id
+            """).map { try Self.asking($0, db) }
     }
 
     /// Every asking whose answer the store kept, oldest first, each with the answer's bytes as they came.
@@ -109,10 +111,12 @@ nonisolated extension Recorder {
 
     /// Each account's newest reading: what the card shows before the first asking.
     public func newestReadings() async throws -> [SentReading] {
-        try await db.read { db in
-            try Row.fetchAll(db, sql: "SELECT account, MAX(at) AS at FROM reading GROUP BY account ORDER BY MIN(id)").map { row in
-                Self.folded(try Self.readings(db, where: "reading.account = ? AND reading.at = ?", [row["account"] as String, row["at"] as Double])).last!
-            }
+        try await db.read(Self.newestReadings)
+    }
+
+    static func newestReadings(_ db: Database) throws -> [SentReading] {
+        try Row.fetchAll(db, sql: "SELECT account, MAX(at) AS at FROM reading GROUP BY account ORDER BY MIN(id)").map { row in
+            Self.folded(try Self.readings(db, where: "reading.account = ? AND reading.at = ?", [row["account"] as String, row["at"] as Double])).last!
         }
     }
 
