@@ -36,7 +36,7 @@ Run `tools/new` with the new provider's name and your pick:
 tools/new provider acme --like codex
 ```
 
-The name is the folder's name and the provider's id. It is lower-case letters and digits, from a letter. `tools/new` refuses a name that a provider has, a word that Swift keeps, and a name whose types the build declares already. Each refusal says why, such as:
+The name is the folder's name and the provider's id. It is lower-case letters and digits, from a letter. `tools/new` refuses a name that a provider has, a word that Swift keeps, and a name whose types the build declares already. It also refuses to start a provider while another provider's folder is not finished: finish that folder, or remove it, first. Each refusal says why, such as:
 
 ```
 tools/new: providers/claude/ exists already. Choose another name, or finish the provider that is there.
@@ -54,7 +54,7 @@ providers/acme/
     usual.raw.json
     usual.reading.json
   signin/              the sign-in of codex, with every type and file renamed for acme
-  mark.xcassets/       the provider's mark, which the app merges into its own catalog
+  mark.xcassets/       the provider's mark: an asset catalog with one imageset, which the app merges into its own catalog
     ProviderMarkAcme.imageset/
 ```
 
@@ -139,7 +139,7 @@ extension Acme {
 ```
 
 - The method is `.get` when you leave out `method:`.
-- A header's value is made of parts: text, `.app`, the app's name and version, such as `QotaFolio/1.4.0`, and `.signInAccount`, the provider's own id for the account, which the sign-in carries. A header with `.signInAccount` needs an `account` key in `signIn.envelope`.
+- A header's value is made of parts: text, `.app`, the app's name and version as the bundle says them, and `.signInAccount`, the provider's own id for the account, which the sign-in carries. A header with `.signInAccount` needs an `account` key in `signIn.envelope`.
 - `mostBytes` is the largest answer the app reads. Make it room for any answer and no more.
 
 You never send the request. The Collector sends it, and adds the access token as `Authorization: Bearer`. A provider never sees a token.
@@ -298,15 +298,15 @@ A recording is the app's world at one moment: the accounts, their history and th
 4. Run `make test`. When a card says something else, the test prints both:
 
    ```
-   ↳   said.cards → [lab, Acme | Team. Session, 12% used, resets Tue 13:00. Images, 1 day, 40% used.]
-   ↳   says.cards → [lab, Acme | Session, 12% used, resets Tue 13:00. Images, 40% used.]
+   ↳   said.cards → [home, Acme | Team. Session, 12% used, resets Tue 13:00. Images, 1 day, 40% used.]
+   ↳   says.cards → [home, Acme | Session, 12% used, resets Tue 13:00. Images, 40% used.]
    ```
 
    Work the card out again to find which one is wrong. Never copy the card's words into `says.txt` unread.
 
 A card says these lines, in this order:
 
-- The account's name and the provider's `name`, on one line: `lab, Acme`. Each line after it is two spaces in.
+- The account's name and the provider's `name`, on one line: `home, Acme`. Each line after it is two spaces in.
 - The plan, when the answer states one, as a line of its own: `Team.`
 - Each limit of the newest reading, in the order sent: its title, the percent used, the reset when the answer states one, and the verdict for the week and a model's week. The line ends with a full stop: `Session, 12% used, resets Tue 13:00.`
 - The title is `Weekly` for the week, the model's name for a model's week, `Session` for the session, and the model's name and `session` for a model's session. A labelled limit is titled as a model's is, by its label. A limit of any other length says its length after the label: `Images, 1 day`. A length is in whole days from a day on, and in whole hours below.
@@ -370,7 +370,7 @@ Each line names the file and the line, and then what to do. These are the lines 
   Work the reading out again from the raw answer. If the expected file is right, the parser is wrong. Never copy what the parser gave into the expected file.
 - `↳ providers/acme/fixtures/alone.raw.json: no reading written beside it.`
   Each raw answer has its expected file, of the same name with `.reading.json`.
-- `↳ acme-lab: the cards`, with the two lines `said.cards` and `says.cards` beside it.
+- `↳ acme: the cards`, where `acme` is the recording's folder, with the two lines `said.cards` and `says.cards` beside it.
   A card of a recording says other words than its `says.txt`. Step 11 says what to do.
 - A Swift compiler `error:` line.
   It names the file and the line. Read the whole log in `.build/test.log`.

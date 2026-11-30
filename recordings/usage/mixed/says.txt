@@ -17,7 +17,7 @@
 #
 # Research Claude's week began Tue 24 Nov 09:00, 53 h 05 min ago: 22 points is 0.4144 an hour, the last
 # three hours moved 1.25, and 114 h 55 min to Tue 09:00 add 47.63: 69.63, 31 left. Tue 1 Dec is five
-# days from today.
+# days from today, under the seven that add a date, so the card says Tue 09:00.
 #
 # Family ChatGPT has no sign-in in the Keychain, so the launch's sweep marks it as needing one and
 # nothing asks it. The card keeps its 14:00 numbers with "As of Thu 14:00". Its week rose 74 points in
