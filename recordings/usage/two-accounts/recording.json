@@ -1,0 +1,35 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "America/New_York",
+  "accounts": [
+    {
+      "name": "work",
+      "provider": "anthropic",
+      "signIn": { "access": "work.access", "refresh": "work.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 58]] },
+          "Fable week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 31]] }
+        }
+      },
+      "answers": {
+        "anthropicUsage": [{ "status": 200, "file": "answers/work-usage.json" }]
+      }
+    },
+    {
+      "name": "home",
+      "provider": "anthropic",
+      "signIn": { "access": "home.access", "refresh": "home.refresh", "received": "2026-11-26 08:00", "expires": "2026-11-26 21:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-28 09:00"], "used": [["2026-11-21 09:00", 0], ["2026-11-26 11:00", 60], ["2026-11-26 14:00", 72]] }
+        }
+      },
+      "answers": {
+        "anthropicUsage": [{ "status": 200, "file": "answers/home-usage.json" }]
+      }
+    }
+  ]
+}

@@ -28,6 +28,13 @@ final class AppContainer {
         if let fixture = FixtureAppRuntime.make(environment: ProcessInfo.processInfo.environment) {
             return AppContainer(runtime: fixture)
         }
+        // A lane runs the stage and nothing else: the real wiring on a recording, which never builds
+        // the edges that reach the network and the login Keychain.
+        if let lane = Lane.name(of: AppIdentity.current.bundleID) {
+            let edges = await AppEdges.stage(lane: lane, identity: .current, environment: ProcessInfo.processInfo.environment)
+            carryLegacySettings(identity: .current)
+            return AppContainer(runtime: try await ProductionAppRuntime.make(on: edges, log: ProductionRedactingLogger()))
+        }
         #endif
         carryLegacySettings(identity: .current)
         return AppContainer(runtime: try await ProductionAppRuntime.make())

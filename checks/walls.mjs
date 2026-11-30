@@ -210,6 +210,36 @@ export const walls = [
     calls: pure("The app's clock").filter(({ call }) => call !== "Date()"),
   },
   {
+    folder: "app/stage/",
+    imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioCore", "Synchronization"],
+    importFix: "The stage reads a recording and plays it to the real wiring. What it stands in for of the Mac lives in app/stage/mac/.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The stage answers from the recording, and nothing it holds reaches the network." },
+      { call: "KeychainTokenStore", pattern: /\bKeychainTokenStore\b/g, fix: "The stage keeps the sign-ins in InMemoryItemStore, and never reaches the login Keychain." },
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The stage takes the store it seeds from the runtime, which derives it from the lane's identity." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The stage takes the store it seeds from the runtime, which derives it from the lane's identity." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "The stage plays a recording, and runs no program." },
+    ],
+  },
+  {
+    folder: "app/stage/mac/",
+    imports: ["Foundation", "Observation", "QotaFolioCore", "SwiftUI"],
+    importFix: "The stage's stand-ins say what they were asked, and reach nothing of the Mac's.",
+    calls: [
+      { call: "the Mac", pattern: /\b(NSWorkspace|UNUserNotificationCenter|SMAppService|SPU\w+|URLSession\w*|KeychainTokenStore|SkyLightScreenWatcherProbe)\b/g, fix: "A stand-in of the stage says what it was asked, and never asks the Mac." },
+    ],
+  },
+  {
+    folder: "app/stage/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
+    importFix: "The stage's tests read recordings and play them, and need nothing else.",
+    calls: [
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the stage seeds a store in a temporary folder, never a lane's." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the stage works in a temporary folder, never in the home folder." },
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the stage runs at the recording's moment, never the Mac's." },
+    ],
+  },
+  {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
     importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",

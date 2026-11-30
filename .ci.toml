@@ -11,6 +11,7 @@
 "checks/" = ["node"]
 "design/" = ["node"]
 "tools/" = ["swift", "node"]
+"recordings/" = ["swift", "node"]
 "Makefile" = []
 "docs/" = []
 "LICENSE" = []

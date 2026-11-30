@@ -72,6 +72,10 @@ targets:
         excludes: ["tests/**"]
       # The app's one clock, which qota and AppTests compile too.
       - app/clock
+      # The stage, in Debug builds only: every file in it is inside `#if DEBUG`. Its stand-ins for the
+      # Mac, in mac/, conform to this framework's own protocols, so only this framework compiles them.
+      - path: app/stage
+        excludes: ["tests/**"]
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
@@ -135,6 +139,9 @@ targets:
         excludes: ["tests/**"]
       - app/poll/Sent.swift
       - app/accounts/StoredAccounts.swift
+      # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
+      - app/clock
+      - app/stage/StageClock.swift
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioModel }
       - { target: Kit }
@@ -584,6 +591,8 @@ targets:
       - app/vault
       - app/collector
       - app/clock
+      - path: app/stage
+        excludes: ["mac/**"]
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:

@@ -1,0 +1,22 @@
+# What each card says on Thu 26 Nov 2026 at 14:05 in New York, once the first poll is answered.
+# A card is its spoken label, then its spoken value, one row of the card a line. Worked by hand:
+#
+# work's week reads 58 points in the 145 h 05 min since it began, Fri 13:00, 0.400 an hour. Its last
+# three hours moved 1.2 points, under the two that make a burn, so the week's pace decides: 22 h 55 min
+# to the reset add 9.2 points, the week lands at 67.2, and 100 - 67 is 33 left. Fable's pace is the
+# week's at Fable's share, 31 of 58 points: 0.214 an hour adds 4.9, Fable lands at 35.9, 65 left.
+#
+# home's week moved from 60.33 at 11:05 to 72 at 14:05: 11.67 points in three hours, a burn of 3.89 an
+# hour. The 28 points left last 7 h 12 min, to Thu 21:17, and the nearest quarter hour is 21:15. One
+# whole percent either way, at the burn's own step, still runs out before Sat 09:00.
+#
+# A session's row has no verdict.
+
+work, Anthropic
+  Weekly, 58% used, resets Fri 13:00, lasts with about 33% left.
+  Fable, 31% used, resets Fri 13:00, lasts with about 65% left.
+  Session, 12% used, resets Thu 16:00.
+
+home, Anthropic
+  Weekly, 72% used, resets Sat 09:00, runs out around Thu 21:15.
+  Session, 40% used, resets Thu 17:00.

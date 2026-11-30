@@ -77,8 +77,8 @@ nonisolated func run(arguments: [String]) async -> Never {
         )
     }
 
-    let now = Date()
     let store = identity.historyStore(home: .homeDirectory)
+    let now = clock(besideStore: store).now()
     guard FileManager.default.fileExists(atPath: store.path) else {
         fail("qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.", .noApp)
     }
