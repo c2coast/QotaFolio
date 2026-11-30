@@ -1,17 +1,16 @@
 # Add an account
 
-A user adds an account from the panel: he names it, picks Anthropic or ChatGPT, and continues to the provider's sign-in. ChatGPT signs in with a device code shown in the panel; Anthropic signs in through the browser. When the account list is missing but saved sign-ins remain, the panel says so instead of showing an empty fleet. In the lab every sign-in stops before the provider: nothing opens a browser or calls the network.
+A user adds an account from the panel: he names it, picks Anthropic or ChatGPT, and continues to the provider's sign-in. ChatGPT signs in with a device code shown in the panel, and Anthropic signs in through the browser. When the account list is missing but saved sign-ins remain, the panel says so instead of showing an empty fleet. On the stage the recording's player answers every request of the sign-in, and the browser that a sign-in flow opens is a stand-in that prints the page as `QF_BROWSER`. Nothing reaches the network.
 
 ## Sub-features
 
-- `add-open-empty` opens the naming step from an empty panel.
+- `add-open-empty` opens the naming step from an empty panel, as on a first run.
 - `add-open-footer` opens the naming step from the footer of a panel that has accounts.
 - `add-cancel` leaves the naming step and returns to the panel.
 - `add-continue` takes a name and a provider to the sign-in step.
 - `add-device-code-live` shows a live ChatGPT device code with its countdown.
 - `add-device-code-expired` shows an expired code with `Get a new code`.
 - `add-recovery` explains a missing account list with saved sign-ins.
-- `add-first-run` opens straight on the naming step.
 
 ## How to get to it (user POV)
 
@@ -23,22 +22,22 @@ A user adds an account from the panel: he names it, picks Anthropic or ChatGPT, 
 
 Preconditions:
 
-- `"$Q" launch empty` unless a step names another scenario. `"$Q" doctor` reports `"ok":true`.
+- `"$Q" launch empty`, unless a step names another recording. `"$Q" doctor` reports `"ok":true`.
+- Each step that names another recording starts with `"$Q" clean`, because the stage refuses a store that another recording seeded.
 
-- **Open from an empty panel.** Run `"$Q" ax press id=qotafolio.statusItem && "$Q" ax wait id=qotafolio.footer.addAccount 5 && "$Q" snap add-before && "$Q" ax press id=qotafolio.footer.addAccount && "$Q" ax wait id=qotafolio.auth.nameField 5 && "$Q" snap add-naming`. Before: a static text `No accounts yet, …` and the button `Add your first account…`. After: heading `Add an account` (`qotafolio.auth.add.heading`), the text field `qotafolio.auth.nameField`, the radio group `qotafolio.auth.provider` with `Anthropic` selected, and the buttons `qotafolio.auth.cancel` and `qotafolio.auth.continue`.
-- **Open from the footer.** With `face`, the same chain opens the same step; the footer button's label is `Add Account…`.
-- **Cancel.** In the naming step run `"$Q" ax press id=qotafolio.auth.cancel && sleep 0.5 && "$Q" ax find id=qotafolio.footer.addAccount`. The naming step is gone and the empty panel is back.
-- **Continue.** In the naming step run `"$Q" ax set id=qotafolio.auth.nameField "Lab account" && "$Q" ax press id=qotafolio.auth.continue && sleep 1 && "$Q" snap add-continue`. A user expects the Anthropic sign-in step (`qotafolio.auth.anthropic.status`). In the lab the field shows `Lab account` and the step stays on naming: this journey fails. See Gotchas.
-- **Expired device code.** `"$Q" stop && "$Q" launch device-code`, then open the panel. Heading `Sign in to ChatGPT`, static texts `Code expired` and `https://auth.openai.com/codex/device`, and the button `qotafolio.auth.chatgpt.getNewCode` labelled `Get a new code`.
-- **Live device code.** A user who just started the flow sees the code `ABCD-EFGH` (`qotafolio.auth.chatgpt.code`) and a countdown. The lab cannot show it: this journey fails. See Gotchas.
-- **Recovery.** `"$Q" stop && "$Q" launch recovery`, then open the panel. An element `qotafolio.catalog.recoveryAdvisory` reads `QotaFolio's account list is missing, but 2 saved sign-ins are still in your Mac's Keychain. Nothing has been d…`, above `Add your first account…`.
-- **First run.** `"$Q" stop && "$Q" launch first-run`, then open the panel. It opens on the naming step.
-- **Proof.** `add-before.ax.json` and `add-naming.ax.json`, plus a `shot` of `id=qotafolio.panel` at each step.
+- **Open from an empty panel.** Run `"$Q" ax press id=qotafolio.statusItem && "$Q" ax wait id=qotafolio.footer.addAccount 5 && "$Q" snap add-before && "$Q" ax press id=qotafolio.footer.addAccount && "$Q" ax wait id=qotafolio.auth.nameField 5 && "$Q" snap add-naming`. Before the press, the panel holds a static text `No accounts yet, …` and the button `Add your first account…`. After it, the panel holds the heading `Add an account` (`qotafolio.auth.add.heading`), the text field `qotafolio.auth.nameField`, the radio group `qotafolio.auth.provider` with `Anthropic` selected, and the buttons `qotafolio.auth.cancel` and `qotafolio.auth.continue`.
+- **Open from the footer.** Run `"$Q" clean && "$Q" launch face`. The same chain opens the same step, and the footer button's label is `Add Account…`.
+- **Cancel.** In the naming step, run `"$Q" ax press id=qotafolio.auth.cancel && sleep 0.5 && "$Q" ax find id=qotafolio.footer.addAccount`. The naming step is gone, and the empty panel is back.
+- **Continue to ChatGPT.** In the naming step, run `"$Q" ax set id=qotafolio.auth.nameField "Test account" && "$Q" ax press 'role=AXRadioButton&label=ChatGPT' && "$Q" ax press id=qotafolio.auth.continue && "$Q" ax wait id=qotafolio.auth.chatgpt.code 5 && "$Q" snap add-device-code`. A user sees the ChatGPT sign-in step: the code `ABCD-EFGH` (`qotafolio.auth.chatgpt.code`), its countdown, and `https://auth.openai.com/codex/device`. The log holds `QF_PLAYED` lines for `openai.deviceStart` and `openai.devicePoll`. If the step stays on naming, see Gotchas.
+- **Expired device code.** The code expires at 14:20 on the lane's clock, fifteen minutes after the lane's first launch. After that time the step shows `Code expired` and the button `qotafolio.auth.chatgpt.getNewCode` labelled `Get a new code`.
+- **Continue to Anthropic.** In the naming step, keep `Anthropic` selected, set the name and press Continue as above, then run `"$Q" ax wait id=qotafolio.auth.anthropic.status 5`. The step waits in the browser, and `"$Q" log` holds one `QF_BROWSER` line with the provider's page.
+- **Recovery.** Run `"$Q" clean && "$Q" launch recovery`, then open the panel. An element `qotafolio.catalog.recoveryAdvisory` reads `QotaFolio's account list is missing, but 2 saved sign-ins are still in your Mac's Keychain. Nothing has been deleted. Add your accounts again to continue.` It sits above `Add your first account…`.
+- **Proof.** Keep `add-before.ax.json` and `add-naming.ax.json`, and a `shot` of `id=qotafolio.panel` at each step.
 
 ## Gotchas
 
-- `add-continue` fails through this harness. `qfv ax set` writes the text field's accessibility value, and the field shows it, but the step does not advance. The Continue button is disabled while the trimmed name is empty (`NameProviderStep.swift`), so the likely cause is that an accessibility value write does not reach SwiftUI's binding. Typing would, and this lab posts no keyboard events. Not yet determined whether VoiceOver typing has the same problem.
-- `add-device-code-live` fails in the lab because the `device-code` scenario is pinned to a fixed date, 1 September 2026, with a 15-minute expiry. Every launch after that shows the expired state. A scenario anchored to the launch time, as `face` is, would show the live code.
-- Do not press `Open ChatGPT authorization page`, `Copy web address`, `Copy code` or the Anthropic `Open browser` button. They open the owner's browser or replace his clipboard.
+- `qfv ax set` writes the text field's accessibility value, and the field shows it. In earlier runs the step did not advance after that write. The Continue button is disabled while the trimmed name is empty (`NameProviderStep.swift`), so the likely cause is that an accessibility value write does not reach SwiftUI's binding. Typing would reach it, and `qfv` posts no keyboard events. If the step stays on naming, report `add-continue` and the two sign-in steps as failing with that reason.
+- The Anthropic sign-in waits for its loopback redirect. To drive it to the end, open the redirect that the `QF_BROWSER` page names, with a code and the page's `state`. The player then trades the code for the sign-in `added.access`, whose first reading is 20% of the week and 12% of the session.
+- Do not press `Open ChatGPT authorization page`, `Copy web address`, `Copy code` or the Anthropic `Open browser` button. The ChatGPT page button opens the owner's own browser even on the stage, because it opens the page itself. The copy buttons replace the owner's clipboard. The Anthropic button goes through the stage's browser, and so proves nothing that the `QF_BROWSER` line does not.
 - The panel closes when the owner clicks elsewhere, and an add flow closes with it. Keep each step in one `&&` chain.
 - `qfv quit` presses `Cancel` before it quits, so an open add flow does not block the cleanup.

@@ -90,11 +90,12 @@ cmd_build() {
   return $rc
 }
 
-# Each account the stage printed at its start, as one JSON object of name to id.
+# Each account the stage printed at its start, as one JSON object of name to id. An id is in lower case, as
+# the app's accessibility identifiers spell it.
 accounts_json() {
   local line name id out=""
   while IFS= read -r line; do
-    line=${line#QF_ACCOUNT }; id=${line##* }; name=${line% *}
+    line=${line#QF_ACCOUNT }; id=$(echo "${line##* }" | tr 'A-F' 'a-f'); name=${line% *}
     out="$out${out:+,}$(json_str "$name"):$(json_str "$id")"
   done < <(grep '^QF_ACCOUNT ' "$RUN/app.log" 2>/dev/null || true)
   printf '{%s}' "$out"
@@ -144,11 +145,11 @@ cmd_launch() {
     "$(json_str "$dir")" "$(json_str "$RUN/app.log")" "$(json_str "$(echo "$ready" | field element.label)")"
 }
 
-cmd_id() {  # the id the stage gave an account of the running recording, bare, for a selector
+cmd_id() {  # the id the stage gave an account of the running recording, bare and in lower case, for a selector
   local name="${1:-}"; [ -n "$name" ] || die "usage: qfv id <account name>" 64
   local line; line=$(grep -m1 "^QF_ACCOUNT $name [0-9A-F-]*\$" "$RUN/app.log" 2>/dev/null) \
     || die "the running recording has no account '$name'; see qfv launch's accounts" 3
-  REPORTED=1; echo "${line##* }"
+  REPORTED=1; echo "${line##* }" | tr 'A-F' 'a-f'
 }
 
 cmd_doctor() {

@@ -5,16 +5,18 @@ This folder is the maintained source for verifying what a QotaFolio user can see
 ## Baseline preconditions
 
 - `"$Q" build` has run at the current source: `"$Q" doctor` shows `buildSource` equal to `currentSource`.
-- `"$Q" launch <scenario>` has started the lane's own instance, and `"$Q" doctor` reports `"ok":true`.
+- `"$Q" launch <recording>` has started the lane's own instance on a recording of `recordings/usage/`, and `"$Q" doctor` reports `"ok":true`. `"$Q" list` names the recordings.
 - The installed app keeps running throughout. `doctor` shows its pid as `releasedAppPid`. Nothing in this map touches it.
-- Each recipe names the scenario it needs. A recipe that needs a different scenario starts with `"$Q" stop` and a new `launch`.
+- Each recipe names the recording it needs. A recipe that needs a different recording starts with `"$Q" clean` and a new `launch`, because the stage refuses a store that another recording seeded.
+- The words a recipe expects are the recording's `says.txt`, which `CardsTests` holds hostless. A recipe proves that the screen says them.
 
 ## Driving conventions
 
-- Drive through `"$Q" ax …` against the lane's pid. Selectors are stable accessibility identifiers wherever the app has one; `label=` and `nth=` are used only where it has none, and the recipe says so.
+- Drive through `"$Q" ax …` against the lane's pid. Selectors are stable accessibility identifiers wherever the app has one. A recipe uses `label=` and `nth=` only where the app has none, and says so.
+- An account's identifiers carry the id the stage gave it. `"$Q" id <account>` prints it, so a selector reads `"id=qotafolio.account.$("$Q" id Personal).summary"`.
 - The panel closes when anyone clicks elsewhere. Open it and use it in one `&&` chain: `"$Q" ax press id=qotafolio.statusItem && "$Q" ax wait id=qotafolio.panel 5 && …`.
 - Treat every command as literal. Keep quoted selectors and values unchanged.
-- Never press a control that leaves the Mac: `Open ChatGPT authorization page`, `Open browser`, `Copy code`, `Copy web address`, `Copy` (Terminal row). They open the owner's browser or overwrite his clipboard.
+- Never press `Open ChatGPT authorization page`, `Copy code`, `Copy web address` or the Terminal row's `Copy`. The first opens the owner's own browser even on the stage, because the button opens the page itself and not through the stage's browser. The others overwrite his clipboard.
 - End every run with `"$Q" clean`.
 
 ## Proof and skip reporting
@@ -22,7 +24,7 @@ This folder is the maintained source for verifying what a QotaFolio user can see
 - Capture the action and the result: a `snap` before the press and one after, plus a `shot` of the result.
 - UI proof is an accessibility snapshot (`<name>.ax.json`) and a PNG of the window that holds the element.
 - `qota` proof is the transcript `qfv qota` writes: command, stdout, stderr and exit code.
-- A change made in one surface is proven in a second surface: the panel's order in the strip's sentence, a published scenario in `qota`.
+- A change made in one surface is proven in a second surface: the panel's order in the strip's sentence and in `qota`.
 - Name the feature file and the sub-feature ID with each artifact you report.
 - A journey that cannot pass is reported as failing, with the command that showed it and the reason in that file's Gotchas. Never report a skipped entry point as verified through a different one.
 
@@ -44,3 +46,4 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 ## Not covered by this map yet
 
 - The panel shortcut ⌃⌥Q, the notification centre's own banner, Sparkle updates and Remove My Data. Each needs synthetic keyboard input, the notification centre, the network, or real data. The alert's words and its once-only rule are in [Alerts](./alerts.md).
+- A setup issue, the card of an account whose sign-in vanished while the app ran. No launch starts in that world, because the launch's sweep marks a missing sign-in as needing a sign-in. `CardsTests` holds what the card says then.
