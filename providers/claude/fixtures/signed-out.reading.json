@@ -1,0 +1,5 @@
+{
+  "why": "A sign-in Anthropic no longer accepts. The answer comes with the status 401, which decides before any parse: the sign-in was refused, and the body is never read as usage.",
+  "status": 401,
+  "refused": "unauthorized"
+}

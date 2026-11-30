@@ -47,6 +47,21 @@ settings:
       QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio.dev
     Release:
       LD_GENERATE_MAP_FILE: "YES"
+targetTemplates:
+  # A provider folder as a library: the folder's Swift, without its fixtures, on Kit. A library ships
+  # nonisolated API and lets its caller choose where it runs.
+  Provider:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: providers/${folder}
+        excludes: ["fixtures/**"]
+    dependencies:
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
 targets:
   QotaFolioKit:
     type: framework
@@ -541,6 +556,18 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         GENERATE_INFOPLIST_FILE: "YES"
 
+  # Each provider folder's pure files, as the module `<Name>Provider`: its parser, from its answer to
+  # Kit's sent reading, with Foundation and Kit only, so the fixtures prove it with nothing else. One
+  # target for each folder, because every provider's files have the same names and Xcode compiles no two
+  # files of one name in one target. The fixture test and tools/capture link them; the app does not yet.
+  ClaudeProvider:
+    templates: [Provider]
+    templateAttributes: { folder: claude }
+
+  CodexProvider:
+    templates: [Provider]
+    templateAttributes: { folder: codex }
+
   # The Ceiling graph: its geometry, its colours and the view that draws them, and the one turning of
   # a design value into a colour or a font, which the panel draws with too. QotaFolioKit links it
   # into the app beside Kit, and tools/forecast links its own.
@@ -593,12 +620,15 @@ targets:
       - app/clock
       - path: app/stage
         excludes: ["mac/**"]
+      - app/providers
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
+      - { target: ClaudeProvider }
+      - { target: CodexProvider }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated

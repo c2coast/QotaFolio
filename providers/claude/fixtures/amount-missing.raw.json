@@ -1,0 +1,22 @@
+{
+  "five_hour": null,
+  "extra_usage": null,
+  "limits": [
+    {
+      "kind": "session",
+      "group": "session",
+      "percent": null,
+      "severity": "normal",
+      "resets_at": "2026-12-01T11:00:00Z",
+      "scope": null
+    },
+    {
+      "kind": "weekly_all",
+      "group": "weekly",
+      "percent": "57",
+      "severity": "normal",
+      "resets_at": "2026-12-05T20:00:00Z",
+      "scope": null
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "five_hour": null,
+  "seven_day": {
+    "utilization": 37.0,
+    "resets_at": "2026-12-03T21:00:00.482190+00:00",
+    "limit_dollars": null,
+    "used_dollars": null,
+    "remaining_dollars": null,
+    "locked_reason": null
+  },
+  "seven_day_oauth_apps": null,
+  "seven_day_opus": null,
+  "seven_day_sonnet": null,
+  "seven_day_cowork": null,
+  "seven_day_omelette": null,
+  "iguana_necktie": null,
+  "omelette_promotional": null,
+  "amber_cistern": null,
+  "amber_cistern_offer": null,
+  "amber_gauge": null,
+  "amber_ladder": null,
+  "brass_thimble": null,
+  "cedar_ember": null,
+  "cinder_cove": null,
+  "copper_kite": null,
+  "granite_teacup": null,
+  "harbor_lantern": null,
+  "juniper_tide": null,
+  "maple_sundial": null,
+  "nimbus_quill": null,
+  "starry_waterfall": null,
+  "tangelo": null,
+  "wattle_ember": null,
+  "indicator": null,
+  "message_limit": null,
+  "pace": null,
+  "promo_credits": null,
+  "usage_scopes": null,
+  "usage_credits_settings_path": null,
+  "member_dashboard_available": false,
+  "extra_usage": {
+    "is_enabled": false,
+    "user_disabled": true,
+    "disabled_reason": "user_disabled",
+    "monthly_limit": 4000,
+    "used_credits": 0.0,
+    "utilization": 0.0,
+    "currency": "EUR",
+    "decimal_places": 2,
+    "credits_can_pay": "none",
+    "credits_ever_enabled": false,
+    "spend_limit_reached": false,
+    "daily": null,
+    "weekly": null
+  },
+  "spend": {
+    "enabled": false,
+    "can_toggle": true,
+    "can_purchase_credits": false,
+    "disabled_reason": "user_disabled",
+    "disclaimer": "Spend past your plan is billed at the end of the month.",
+    "percent": 0,
+    "severity": "normal",
+    "limit": { "amount_minor": 4000, "currency": "EUR", "exponent": 2 },
+    "used": { "amount_minor": 0, "currency": "EUR", "exponent": 2 },
+    "cap": { "credits": { "amount_minor": 0, "exponent": 2 }, "money": null },
+    "balance": null,
+    "auto_reload": null
+  },
+  "limits": [
+    {
+      "kind": "weekly_all",
+      "group": "weekly",
+      "percent": 37,
+      "severity": "normal",
+      "resets_at": "2026-12-03T21:00:00.482190+00:00",
+      "is_active": false,
+      "scope": null
+    },
+    {
+      "kind": "weekly_scoped",
+      "group": "weekly",
+      "percent": 81,
+      "severity": "warning",
+      "resets_at": "2026-12-03T21:00:00.482190+00:00",
+      "is_active": true,
+      "scope": { "model": { "id": null, "display_name": "Fable" }, "surface": null }
+    }
+  ],
+  "weekly_scoped_shares": [
+    { "limit_index": 1, "allowance_percent_of_weekly": 50, "used_percent_of_weekly": 41 }
+  ],
+  "seven_day_breakdown": {
+    "as_of": "2026-12-01T09:58:12.104233+00:00",
+    "window_started_at": "2026-11-26T21:00:00.482190+00:00",
+    "rows": [
+      { "key": "claude_code", "display_name": "Claude Code", "percent": 22, "percent_of_limit": 59 },
+      { "key": "chats", "display_name": "Chats", "percent": 9, "percent_of_limit": 24 },
+      { "key": "cowork", "display_name": "Cowork", "percent": 4, "percent_of_limit": 11 },
+      { "key": "other", "display_name": "Other", "percent": 2, "percent_of_limit": 6 }
+    ]
+  }
+}

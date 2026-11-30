@@ -1,0 +1,6 @@
+{
+  "why": "The session row says no amount, so the answer does not state the session: it is absent, never zero. The week's percent comes as the text of a number, and is read as the number.",
+  "limits": [
+    { "period": "week", "used": 57, "resets": "2026-12-05T20:00:00Z", "severity": "normal" }
+  ]
+}

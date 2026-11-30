@@ -1,0 +1,4 @@
+{
+  "why": "An answer with the status 200 whose slots are both empty and which sends no credits. It is not read as an empty reading: it fails, and carries its bytes.",
+  "fails": "the answer holds no limit and no credits"
+}

@@ -1,0 +1,34 @@
+{
+  "plan_type": "prolite",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": { "used_percent": 9, "limit_window_seconds": 18000, "reset_at": 1796122800 },
+    "secondary_window": { "used_percent": 27, "limit_window_seconds": 604800, "reset_at": 1796418000 }
+  },
+  "additional_rate_limits": [
+    {
+      "limit_name": "Codex-Lark",
+      "metered_feature": "codex_lark",
+      "rate_limit": {
+        "allowed": true,
+        "limit_reached": true,
+        "primary_window": { "used_percent": 30, "limit_window_seconds": 18000, "reset_after_seconds": 3600, "reset_at": 1796122800 },
+        "secondary_window": { "used_percent": 100, "limit_window_seconds": 604800, "reset_after_seconds": 298800, "reset_at": 1796418000 }
+      }
+    },
+    {
+      "metered_feature": "codex_wren",
+      "rate_limit": {
+        "primary_window": { "used_percent": 12, "limit_window_seconds": 604800, "reset_at": 1796317200 },
+        "secondary_window": null
+      }
+    },
+    {
+      "rate_limit": { "primary_window": { "used_percent": 5, "limit_window_seconds": 18000, "reset_at": 1796122800 } }
+    },
+    "garbage-not-an-object",
+    42
+  ],
+  "credits": { "has_credits": true, "unlimited": false, "balance": 250.7 }
+}

@@ -1,0 +1,8 @@
+{
+  "why": "The account as Anthropic sends it today: no five-hour window, the week, and Fable's week, which names its model. The top-level seven_day is the week's older spelling and is not a second week. The cap of 4000 cents is 40 euros.",
+  "limits": [
+    { "period": "week", "used": 37, "resets": "2026-12-03T21:00:00.482190+00:00", "severity": "normal" },
+    { "model": "Fable", "period": "week", "used": 81, "resets": "2026-12-03T21:00:00.482190+00:00", "severity": "warning" }
+  ],
+  "extraUsage": { "isEnabled": false, "monthlyLimit": 40, "usedCredits": 0, "utilization": 0, "currency": "EUR" }
+}

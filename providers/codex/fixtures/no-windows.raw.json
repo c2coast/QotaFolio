@@ -1,0 +1,5 @@
+{
+  "plan_type": "plus",
+  "rate_limit": { "primary_window": null, "secondary_window": null },
+  "additional_rate_limits": []
+}

@@ -5,6 +5,7 @@
 "Sources/" = ["swift"]
 "kit/" = ["swift", "node"]
 "app/" = ["swift", "node"]
+"providers/" = ["swift", "node"]
 "Assets/" = ["swift"]
 "project.yml" = ["swift", "node"]
 "Package.swift" = ["swift", "node"]

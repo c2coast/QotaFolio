@@ -1,0 +1,12 @@
+{
+  "why": "Pro 5x, its own two limits, and two extra limits, each kept under the provider's label and never as a model's week: Codex-Lark by its limit_name, over two lengths, and the one that sends only codex_wren by that kind word made readable. An entry that names itself neither way, and the two entries that are no object, are left out. 250.7 credits are floored to 250, at four cents each.",
+  "limits": [
+    { "period": "session", "used": 9, "resets": "2026-12-01T11:00:00Z" },
+    { "period": "week", "used": 27, "resets": "2026-12-04T21:00:00Z" },
+    { "label": "Codex-Lark", "period": "session", "used": 30, "resets": "2026-12-01T11:00:00Z" },
+    { "label": "Codex-Lark", "period": "week", "used": 100, "resets": "2026-12-04T21:00:00Z" },
+    { "label": "Codex wren", "period": "week", "used": 12, "resets": "2026-12-03T17:00:00Z" }
+  ],
+  "plan": "Pro 5x",
+  "credits": { "count": 250, "dollars": 10 }
+}

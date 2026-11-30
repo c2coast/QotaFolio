@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
 // only the modules its wall lists, and it may not make the calls its wall names. Each refusal names its fix.
 
@@ -8,6 +10,11 @@ const pure = (who) => [
   { call: "FileManager", pattern: /\bFileManager\b/g, fix: `${who} is pure. The app reads files and hands it the values.` },
   { call: "URLSession", pattern: /\bURLSession\w*/g, fix: `${who} is pure. The app asks servers and hands it the answer.` },
 ];
+
+// Each provider folder is the module <Name>Provider, which the code that reads every provider may import.
+const providers = readdirSync(new URL("../providers/", import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map(({ name }) => `${name[0].toUpperCase()}${name.slice(1)}Provider`);
 
 export const walls = [
   {
@@ -21,6 +28,34 @@ export const walls = [
     imports: ["Foundation", "Kit", "Testing"],
     importFix: "kit's tests use Kit and Swift Testing. A test of the app's code goes beside that code.",
     calls: [],
+  },
+  {
+    folder: "providers/",
+    imports: ["Foundation", "Kit"],
+    importFix: "A provider turns its answer into Kit's values, with Foundation alone. The Collector sends its request, the vault keeps its sign-in, and the Recorder keeps what it reads.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A provider describes its request. The Collector sends it." },
+      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A provider is pure. Take now as a parameter: the moment the answer came." },
+      { call: "the Keychain", pattern: /\bSecItem\w+|\bSecKeychain\w*|\bkSec\w+/g, fix: "Sign-ins live in the vault. The Collector attaches the token to the request." },
+      { call: "the preferences", pattern: /\bUserDefaults\b|\bCFPreferences\w*/g, fix: "A provider reads no setting. What it needs comes in its answer." },
+      { call: "the store", pattern: /\bRecorder\b|\bsqlite3?_\w+|\bDatabase(Pool|Queue)\b/g, fix: "A provider returns a reading. The Recorder stores it." },
+      { call: "FileManager", pattern: /\bFileManager\b/g, fix: "A provider reads the answer it is handed, and no file." },
+      { call: "Process", pattern: /\bProcess\b/g, fix: "A provider reads the answer it is handed, and runs no program." },
+    ],
+  },
+  {
+    folder: "app/providers/",
+    imports: ["Foundation", "Kit"],
+    importFix: "What one reading says otherwise than another is said of Kit's values, with Foundation alone. The fixture test and tools/capture hand it the readings.",
+    calls: pure("The comparison of readings"),
+  },
+  {
+    folder: "app/providers/tests/",
+    imports: ["Foundation", "Kit", ...providers, "QotaFolioCore", "Testing"],
+    importFix: "The fixture test reads each provider's fixtures, runs the status through the poll's own rule from QotaFolioCore, and the body through the provider's module. It needs nothing else.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A fixture is the answer, recorded. The test sends no request." },
+    ],
   },
   {
     folder: "app/views/panel/",
