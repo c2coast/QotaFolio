@@ -121,6 +121,7 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
         )
         #if DEBUG
         print("QF_HOTKEY register keyCode=\(shortcut.keyCode) modifiers=\(shortcut.carbonModifiers) status=\(status)")
+        fflush(stdout)
         #endif
         // A refusal means another app owns the combination system-wide. The recorder's owner
         // reads this and says so; registering nothing is the honest state until then.
@@ -155,6 +156,7 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
         guard !isSuspended else { return }
         #if DEBUG
         print("QF_HOTKEY fired")
+        fflush(stdout)
         #endif
         onPress?()
     }

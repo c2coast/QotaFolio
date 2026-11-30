@@ -21,7 +21,7 @@ Read [features/README.md](features/README.md) next. It indexes the user-facing f
 The stage runs on the owner's own Mac, beside his work. Ask him before you run `qfv launch`.
 
 - From `qfv launch` until `qfv clean`, the lane's item sits in his menu bar beside the installed app's.
-- While it runs, the lane holds the panel shortcut ⌃⌥Q, the same keys the installed app uses. Its log shows `QF_HOTKEY register … status=0`.
+- While it runs, the lane holds the panel shortcut ⌃⌥Q, the same keys the installed app uses. Its log shows `QF_HOTKEY register … status=0` from the launch on.
 - On the stage the open panel does not take the keyboard, as a person's does, unless a launch passes `QOTAFOLIO_UI_KEY_WINDOW=1` or `QOTAFOLIO_UI_KEYS`. Then it takes every key the owner types while it is open. No recipe needs either.
 - Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`.
 
@@ -94,7 +94,7 @@ The drive is the accessibility API, aimed at the lane's pid. `qfv ax press` perf
 - **The panel is transient.** It closes when the owner clicks anywhere else, exactly as it does for a user. Chain the press that opens it and the steps that use it in one shell command with `&&`. If a step reports "no element matches", reopen the panel and repeat the chain.
 - A menu opened with AXPress (the footer's More, a card's More) stays open until one of its items is pressed or the panel closes.
 - Settings is an ordinary window. It opens beside the owner's windows without taking keyboard focus from them.
-- The stage's stdout carries `QF_` lines: `QF_STAGE`, `QF_ACCOUNT`, `QF_PLAYED`, `QF_UNANSWERED`, `QF_BROWSER`, `QF_ALERT`, `QF_UPDATE_CHECK`, `QF_HOTKEY …` and the photographer's `QF_PANEL_RESIZE …`. Read them with `"$Q" log`.
+- The stage's stdout carries `QF_` lines: `QF_STAGE`, `QF_ACCOUNT`, `QF_PLAYED`, `QF_UNANSWERED`, `QF_BROWSER`, `QF_ALERT`, `QF_UPDATE_CHECK`, `QF_HOTKEY …`, and the photographer's `QF_PANEL_RESIZE …`, `QF_KEY_EVENT …` and `QF_MOUSE_EVENT …`, one for each key and each mouse button the app receives. `qfv` posts neither, so such a line is someone at the Mac. Read them with `"$Q" log`.
 
 ## Evidence
 
@@ -134,5 +134,5 @@ Proof standards:
 ## Helpers
 
 - `bin/qfv` (bash, executable): every subcommand above. `"$Q" help` lists them with their arguments.
-- `bin/qfv-ax.swift` (Swift, executable): the accessibility reader and presser. `qfv` compiles it into `.build/verify/tools/qfv-ax` when the source is newer, and passes the lane's pid. Call it through `qfv ax …`. Run directly it takes the pid first: `.build/verify/tools/qfv-ax find <pid> id=qotafolio.panel`.
+- `bin/qfv-ax.swift` (Swift, executable): the accessibility reader, presser, typist and scroller, and the comparison of the panel with `says.txt`. `qfv` compiles it into `.build/verify/tools/qfv-ax` when the source is newer, and passes the lane's pid. Call it through `qfv ax …`. Run directly it takes the pid first: `.build/verify/tools/qfv-ax find <pid> id=qotafolio.panel`.
 - The build log and report: `.build/verify/<lane>/build.json` (axbuild's JSON) and the run folder it names.
