@@ -17,16 +17,15 @@ import QotaFolioCore
 /// The rule is not decoration. Three of the four fields above are credential material or
 /// credential-adjacent, a comment survives in git history after any deletion, and sorting live
 /// fields into safe and unsafe by hand is exactly the judgement that gets one wrong. A type
-/// tells the next reader everything the value would have, and the parser tests carry the
-/// examples, built from synthetic values.
+/// tells the next reader everything the value would have.
 ///
 /// `interval` is a **string**. Both shapes are accepted; this endpoint is as undocumented as the
 /// two usage endpoints and its types are nobody's promise.
 nonisolated struct OpenAIDeviceUsercodeDTO: Decodable, Sendable {
     let deviceAuthID: SecretString?
     // `userCode` is the ONE credential-adjacent value the product shows on purpose — see the
-    // rendering rule on AccountFlowPhase. It stays a plain String deliberately, and the redaction
-    // suites hold it out of their secret list for that reason.
+    // rendering rule on AccountFlowPhase. It stays a plain String deliberately, so it is not
+    // redacted where a SecretString would be.
     let userCode: String?
     let interval: Double?
     /// When the server says this code stops working.

@@ -35,10 +35,6 @@ public nonisolated struct WorkspaceBrowserOpener: BrowserOpening {
     }
   }
 
-  init(openWorkspace: @escaping @MainActor @Sendable (URL) -> Bool) {
-    self.openWorkspace = openWorkspace
-  }
-
   public func open(_ url: URL) async -> Bool {
     await MainActor.run {
       guard !Task.isCancelled else { return false }

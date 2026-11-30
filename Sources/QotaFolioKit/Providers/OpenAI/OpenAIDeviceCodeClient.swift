@@ -9,7 +9,7 @@ private nonisolated struct OpenAIClientIDRequestDTO: Encodable, Sendable {
     let client_id: String
 }
 
-nonisolated struct OpenAIDevicePollRequestDTO: Encodable, Sendable {   // module-internal, not file-private: the redaction suite executes the four printing paths against a populated instance of this type
+nonisolated struct OpenAIDevicePollRequestDTO: Encodable, Sendable {
     let device_auth_id: SecretString
     let user_code: String
 }

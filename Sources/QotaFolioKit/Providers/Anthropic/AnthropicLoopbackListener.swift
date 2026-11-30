@@ -26,11 +26,6 @@ actor AnthropicLoopbackListener: AnthropicCallbackListening {
     }
   }
 
-  /// Internal construction seam used only by artifact probes to force listener failures.
-  init(listenerFactory: @escaping @Sendable (NWParameters) throws -> NWListener) {
-    self.listenerFactory = listenerFactory
-  }
-
   func startIPv4Only(expectedState: SecretString) async throws -> AnthropicListenerReady {
     guard !expectedState.isEmpty else {
       throw AnthropicLoopbackListenerError.stateChanged
@@ -572,14 +567,14 @@ private nonisolated enum LoopbackEvaluation: Sendable {
   case claim(outcome: AnthropicCallbackOutcome, response: LoopbackHTTPResponse)
 }
 
-nonisolated enum LoopbackRequestResult: Sendable {   // module-internal, not file-private: the redaction suite executes the four printing paths against a populated instance of this type
+nonisolated enum LoopbackRequestResult: Sendable {
   case authorized(code: SecretString)
   case denied
   case badRequest
   case notFound
 }
 
-nonisolated enum LoopbackRequestParser {   // module-internal: the CSRF-state gate is exercised directly by the domain tests
+nonisolated enum LoopbackRequestParser {
   static func parse(
     _ data: Data,
     expectedPort: UInt16,

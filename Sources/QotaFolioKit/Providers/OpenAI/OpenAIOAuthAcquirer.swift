@@ -6,7 +6,7 @@ private nonisolated enum OpenAIRaceResult<Value: Sendable>: Sendable {
     case deadline
 }
 
-nonisolated struct OpenAIPollIteration: Sendable {   // module-internal, not file-private: the redaction suite executes the four printing paths against a populated instance of this type
+nonisolated struct OpenAIPollIteration: Sendable {
     let step: OpenAIDeviceCodeClient.PollStep
     let completedAt: ContinuousClock.Instant
 }

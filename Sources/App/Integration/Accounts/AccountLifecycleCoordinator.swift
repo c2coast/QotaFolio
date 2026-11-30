@@ -229,11 +229,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
             context?.accountID = pendingID
             context?.reservationHeld = true
         } catch AccountCatalogError.accountLimitReached {
-            context?.provider = nil
-            activeFlowProvider = nil
-            setPhase(.naming)
-            addFlowRefusal = .accountLimitReached
-            return .accountLimitReached
+            return refuseAddSubmission(.accountLimitReached)
         } catch AccountCatalogError.catalogUnreadable {
             return refuseAddSubmission(.accountListUnreadable)
         } catch {
@@ -781,9 +777,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// two together are the success signal. A `.connected` sitting in the flow would be a success
     /// step drawn over the account list it just added to.
     ///
-    /// This is where that rule is enforced, and
-    /// `AddFlowPhaseDeliveryTests.connectedPhaseIsObservableButTransient` is where it is proven.
-    /// Nothing downstream depends on it: the panel decides from what a phase renders, so a
+    /// This is where that rule is enforced. Nothing downstream depends on it: the panel decides from what a phase renders, so a
     /// `.connected` that did reach `activeFlow` would leave every surface where it stood.
     private func setPhase(_ phase: AccountFlowPhase) {
         guard context != nil else { return }
@@ -803,8 +797,6 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// Only the coordinator's record of an attempt that never started is unwound here. No slot
     /// was reserved on any of these paths, so there is no reservation to release.
     ///
-    /// The five-account cap does the same thing a few lines above, written out rather than routed
-    /// through here, because a source scan in the panel suite counts that assignment by name.
     /// Returns the refusal it recorded, so the caller answers the press with the same value the
     /// step draws its caption from. Two writes of one fact could disagree; one value cannot.
     private func refuseAddSubmission(_ refusal: AddFlowRefusal) -> AddFlowRefusal {
