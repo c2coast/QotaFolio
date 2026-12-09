@@ -113,8 +113,6 @@ public struct PanelRoot<Content: View>: View {
         // it, so the root draws no fallback of its own; the plates answer for themselves.
         content(catalog, store, addFlow)
             .frame(width: PanelLayout.width)
-            // The content takes its own height. The window does not follow: it is the room the
-            // panel was given and it stands still while the glass travels inside it.
             .fixedSize(horizontal: false, vertical: true)
             // The panel is the surface that outlives its window: this hosting controller is
             // built once and never torn down, so its subtree keeps rendering after `orderOut`.

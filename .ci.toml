@@ -1,6 +1,6 @@
 # Which stacks of the landing check read each path. A prefix is a plain path prefix, and case matters.
-# A path that the rules of checks/ read lists node, because the rules are node tests. Sources/ is the old
-# tree, which two rules read: checks/browser.test.mjs and checks/generated.test.mjs. A new top-level folder adds its prefix in the pull request that brings it.
+# A path that the rules of checks/ read lists node, because the rules are node tests. A new top-level
+# folder adds its prefix in the pull request that brings it.
 [paths]
 "Sources/" = ["swift", "node"]
 "kit/" = ["swift", "node"]

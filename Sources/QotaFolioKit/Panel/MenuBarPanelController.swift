@@ -122,11 +122,10 @@ nonisolated func surfaceHoldingAddFlow(
     /// appearance nil and macOS moves it at sunset without anybody being told.
     public var appearanceSource: @MainActor () -> NSAppearance? = { nil }
 
-    /// Whether the panel becomes the key window when it shows, on an open and on a browser's hand-back.
-    /// On, as the product wants: a panel the person opened takes their typing — arrows walk the cards,
-    /// Return opens one, Escape closes. The stage turns it off, so a keystroke of someone at this Mac
-    /// never lands in a panel a script opened. The panel is a non-activating panel, so a key panel takes
-    /// the keyboard without the app being active.
+    /// Whether the panel becomes the key window when it shows. On, as the product wants: a panel the
+    /// person opened takes their typing — arrows walk the cards, Return opens one, Escape closes. Off,
+    /// a panel a script opened never takes the keystrokes of someone at this Mac. It would otherwise,
+    /// even with the app inactive, because it is a non-activating panel.
     public var takesKeyboardFocus = true
 
     /// The question the panel is asking, for as long as the panel is on screen. See

@@ -286,8 +286,6 @@ final class ProductionAppRuntime {
         )
         #if DEBUG
         if let photography = edges.photography {
-            // The stage runs on the owner's Mac beside his work, and is driven through accessibility,
-            // which needs no keyboard. A key panel would take whatever he types while it is up.
             panelController.takesKeyboardFocus = false
             runtime.photographer = Photographer(
                 options: photography, statusSurface: statusSurface, statusItem: statusItem,

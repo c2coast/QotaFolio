@@ -108,8 +108,6 @@ import QotaFolioCore
         lastColourless = colourless
         guard let button = statusItem.button else { return }
 
-        // Read here, at the call site, and handed to the renderer as two plain arguments, so a
-        // test can draw every accommodation form without changing a setting on the Mac it runs on.
         let accessibility = NSWorkspace.shared
         let increaseContrast = accessibility.accessibilityDisplayShouldIncreaseContrast
         let differentiateWithoutColor = accessibility.accessibilityDisplayShouldDifferentiateWithoutColor

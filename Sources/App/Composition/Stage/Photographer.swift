@@ -3,21 +3,19 @@ import AppKit
 import QotaFolioCore
 import QotaFolioKit
 
-/// The photographer: what a Debug build does on its own so a script can photograph the app, with
-/// nothing pressed on the Mac and nothing taken from its keyboard. The runtime runs it on the stage's
-/// edges. The environment says what it does, and these are all its knobs:
+/// The photographer: what a Debug build does on its own so a script can photograph the app. Its knobs,
+/// set in the environment:
 ///
-/// - `QOTAFOLIO_UI_APPEARANCE=dark|light` — the app's own windows wear that appearance, set as the
-///   person's own choice, and a backdrop is put behind them: the Sonoma wallpaper's representation, with
-///   the real strip drawn on it at the real bar's geometry.
-/// - `QOTAFOLIO_UI_STRIP=session|week` — which quantity the batteries are drawn to, as the person's choice.
-/// - `QOTAFOLIO_UI_HIDE_NAMES=1` — the person's own blanket is on.
+/// - `QOTAFOLIO_UI_APPEARANCE=dark|light` — the app's own windows wear that appearance, with a backdrop
+///   of the Sonoma wallpaper and the real strip drawn on it at the real bar's geometry.
+/// - `QOTAFOLIO_UI_STRIP=session|week` — which quantity the batteries are drawn to.
+/// - `QOTAFOLIO_UI_HIDE_NAMES=1` — the names blanket is on.
 /// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|accounts|alerts|privacy|updates|about>` — Settings opens on
-///   that tab, with no backdrop, which would cover it.
+///   that tab, with no backdrop.
 ///
 /// It prints `QF_PANEL_RESIZE` for every height the panel takes, and `QF_KEY_EVENT` and `QF_MOUSE_EVENT`
-/// for every key and mouse button the app receives. The stage posts neither, so such a line is someone at
-/// the Mac. The system is never switched: no appearance change, no accessibility setting, no wallpaper.
+/// for every key and mouse button the app receives. The stage posts no key, so a `QF_KEY_EVENT` line is
+/// someone at the Mac.
 @MainActor
 final class Photographer {
     struct Options {
@@ -64,8 +62,6 @@ final class Photographer {
     }
 
     func start() {
-        // Every key the app receives, on record. Nothing on the stage posts one, and the panel never
-        // takes the keyboard, so a line here is a keystroke of someone at this Mac that reached the app.
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             print("QF_KEY_EVENT code=\(event.keyCode) chars=\(event.characters.map { $0.unicodeScalars.map { String(format: "U+%04X", $0.value) }.joined(separator: " ") } ?? "-")")
             fflush(stdout)

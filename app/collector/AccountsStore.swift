@@ -28,10 +28,6 @@ import QotaFolioCore
     }
 }
 
-/// The accounts the app polls, and what the panel, the menu bar and the alerts read of them through
-/// `AccountsStoring`. It tells the engine of each account, starts each account's next poll on the pace
-/// `AdaptiveCadence` sets, and records every settled poll through `UsageRecord`. When it starts, it
-/// installs the observers of the Mac's sleep, screens, session lock, power, heat and clock from `system/`.
 @MainActor @Observable public final class AccountsStore: AccountsStoring, PollReporting {
     public internal(set) var snapshots: [AccountID: UsageSnapshot] = [:]
     public internal(set) var pollStatus: [AccountID: AccountPollStatus] = [:]

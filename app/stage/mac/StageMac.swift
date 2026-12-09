@@ -40,7 +40,6 @@ public nonisolated struct PrintingBrowser: BrowserOpening {
     }
 }
 
-/// The screen probe: a Mac that can tell, and whose screen nobody watches.
 @MainActor public final class StageScreenProbe: ScreenWatcherProbing {
     public let isAvailable = true
 

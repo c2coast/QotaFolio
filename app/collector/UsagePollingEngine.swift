@@ -2,12 +2,6 @@ import Foundation
 import struct Kit.Provider
 import QotaFolioCore
 
-/// The polling engine: it asks each account's provider for its usage, with the token the vault hands it.
-///
-/// One asking of one account is a flight: the vault, the request, one retry after the provider refuses
-/// the token, and the settlement. An account has one flight in the air at most, and a caller that asks
-/// while one is in the air joins it. After a failure or a rate limit the account backs off. The engine
-/// reads only the clock, the vault and the transport it is handed.
 actor UsagePollingEngine {
     let clock: any PollClock
     let vault: any TokenVault
