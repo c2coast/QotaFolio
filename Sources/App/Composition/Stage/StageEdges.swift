@@ -32,9 +32,7 @@ extension AppEdges {
             itemStore: stage.itemStore,
             browser: PrintingBrowser(say: say),
             alertCenter: PrintingAlertCenter(say: say),
-            screenProbe: photography.realProbe
-                ? SkyLightScreenWatcherProbe()
-                : StageScreenProbe(isAvailable: photography.probeAvailable, watched: photography.screenShared),
+            screenProbe: StageScreenProbe(),
             launchAtLogin: StageLoginItem(),
             updater: QuietUpdater(settings: StageUpdater(say: say)),
             legacyFiles: stage.recording.legacyFiles

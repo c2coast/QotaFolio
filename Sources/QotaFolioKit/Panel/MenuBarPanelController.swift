@@ -122,10 +122,11 @@ nonisolated func surfaceHoldingAddFlow(
     /// appearance nil and macOS moves it at sunset without anybody being told.
     public var appearanceSource: @MainActor () -> NSAppearance? = { nil }
 
-    /// Whether presenting makes the panel the key window. On, as the product wants: a panel the
-    /// person opened takes their typing — arrows walk the cards, Return opens one, Escape
-    /// closes. The photographer turns it off unless it walks the keyboard, so a stranger's keystroke
-    /// on this Mac never lands in a panel nobody asked for.
+    /// Whether the panel becomes the key window when it shows, on an open and on a browser's hand-back.
+    /// On, as the product wants: a panel the person opened takes their typing — arrows walk the cards,
+    /// Return opens one, Escape closes. The stage turns it off, so a keystroke of someone at this Mac
+    /// never lands in a panel a script opened. The panel is a non-activating panel, so a key panel takes
+    /// the keyboard without the app being active.
     public var takesKeyboardFocus = true
 
     /// The question the panel is asking, for as long as the panel is on screen. See
@@ -300,9 +301,6 @@ nonisolated func surfaceHoldingAddFlow(
             openSettings: openSettingsAction,
             requestContentResize: { [weak self] in
                 self?.requestContentResize()
-            },
-            contentTargetHeightDidChange: { [weak self] height in
-                self?.contentTargetHeightDidChange(height)
             },
             settingsAddFlowSurface: { [weak self] in
                 self?.settingsAddFlowSurface
@@ -482,10 +480,14 @@ nonisolated func surfaceHoldingAddFlow(
                 show(relativeTo: button)
             }
             guard isPanelShown else { return }
-            NSApplication.shared.activate()
             // Ordering front is what moves a `.moveToActiveSpace` panel onto the space the browser
             // was full-screen on.
-            panel.makeKeyAndOrderFront(nil)
+            if takesKeyboardFocus {
+                NSApplication.shared.activate()
+                panel.makeKeyAndOrderFront(nil)
+            } else {
+                panel.orderFrontRegardless()
+            }
         }
     }
 
@@ -527,40 +529,6 @@ nonisolated func surfaceHoldingAddFlow(
         anchorButton?.highlight(false)
         anchorButton?.window?.makeFirstResponder(anchorButton)
         anchorButton = nil
-    }
-
-    /// The content's height as laid out, recorded so the photographer can frame the glass rather
-    /// than the room around it. The window does not follow it — see `layoutPanel` — and neither
-    /// does the shadow, which is the material's own and travels with the glass. Nothing has to be
-    /// told.
-    public func contentTargetHeightDidChange(_ height: CGFloat) {
-        guard height.isFinite, height > 0, height != targetContentHeight else { return }
-        targetContentHeight = height
-    }
-
-    private var targetContentHeight: CGFloat?
-
-    /// Where the glass is drawn inside the window, on screen.
-    ///
-    /// Not the window's frame, which is the room the panel was given: it stands still at the full
-    /// height the panel is allowed while the glass travels inside it, and it carries the shadow's
-    /// room on every side. Anything photographing this panel wants the slab, because the slab is
-    /// all there is to see — a picture framed on the window carries a strip of bare desktop under
-    /// it and the shadow's room of it either side.
-    ///
-    /// Measured where it can be and read from the layout where it cannot: the height is what the
-    /// content reported, the width is the width the slab is given, and the slab is centred in the
-    /// window and hangs the shadow's top room below its top edge. Those are the same three numbers
-    /// `PanelRoot` draws with, not a second account of them.
-    public var glassFrame: NSRect? {
-        guard let height = targetContentHeight else { return nil }
-        let frame = panel.frame
-        return NSRect(
-            x: frame.midX - PanelLayout.width / 2,
-            y: frame.maxY - PanelLayout.shadowRoom.top - height,
-            width: PanelLayout.width,
-            height: height
-        )
     }
 
     /// The content saying it has changed height. Nothing follows it: the window is the room the

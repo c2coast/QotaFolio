@@ -152,9 +152,6 @@ final class ProductionAppRuntime {
                 appearancePreferences.appearance = appearance == .darkAqua ? .dark : .light
             }
         }
-        let placementHidden = edges.photography?.placementHidden == true
-        #else
-        let placementHidden = false
         #endif
         let alerts = AlertDeliverer(
             store: store,
@@ -196,7 +193,7 @@ final class ProductionAppRuntime {
                     addFlow: addFlow,
                     visibility: visibility,
                     privacy: privacy,
-                    menuBarPlacement: { placementHidden ? .hiddenByMenuBarSettings : statusItem?.menuBarPlacement ?? .placed }
+                    menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
                 )
                 .environment(\.appClock, clock)
                 .opening(through: browser)
@@ -289,13 +286,12 @@ final class ProductionAppRuntime {
         )
         #if DEBUG
         if let photography = edges.photography {
-            // Only a keyboard walk needs the panel to have the keyboard; a photograph does not, and a
-            // key panel would swallow whatever someone at this Mac types while it is up.
-            panelController.takesKeyboardFocus = photography.takesKeyboardFocus
+            // The stage runs on the owner's Mac beside his work, and is driven through accessibility,
+            // which needs no keyboard. A key panel would take whatever he types while it is up.
+            panelController.takesKeyboardFocus = false
             runtime.photographer = Photographer(
                 options: photography, statusSurface: statusSurface, statusItem: statusItem,
-                settingsPresenter: settingsPresenter, privacy: privacy,
-                glassFrame: { [weak panelController] in panelController?.glassFrame }
+                settingsPresenter: settingsPresenter, privacy: privacy
             )
         }
         #endif
