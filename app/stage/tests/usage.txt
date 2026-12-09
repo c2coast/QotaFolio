@@ -35,7 +35,7 @@ Attilus (Claude), read 38 min ago
 Work (ChatGPT), never read
   No reading at Thu 14:05. The provider could not be reached.
 
-"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does.
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
 
 # mixed: Personal Claude's session is spent, at 100% until 16:00. Work ChatGPT was last read at
 # 14:00, five minutes before, with OpenAI's plan Plus, and the launch's answer could not be read.
@@ -69,7 +69,7 @@ Archive Claude (Claude), read just now
   Session, 48% used, resets Thu 19:00.
   Lumen, 45% used, resets Fri 13:00.
 
-"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does.
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
 
 # states: Attilus was last read at 13:13, 52 minutes before, and its launch's asking found the
 # provider unavailable. Work's request is never answered, so it was never read and no asking ended.
@@ -94,7 +94,7 @@ Work (ChatGPT), never read
 Spare (ChatGPT), never read
   No reading at Thu 14:05. The account needs a new sign-in.
 
-"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does.
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
 
 # two-accounts: New York, whose zone the first line names. Both were read by the launch.
 
@@ -110,7 +110,7 @@ home (Claude), read just now
   Weekly, 72% used, resets Sat 09:00, runs out around Thu 21:15.
   Session, 40% used, resets Thu 17:00.
 
-"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does.
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
 
 # hidden: Kept apart is hidden in Settings, so only Shown is said, and the count is one. With both
 # hidden there is no account to show, and the text is one line.
@@ -121,7 +121,7 @@ QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 1 account. Each percent is 
 Shown (Claude), read just now
   Session, 20% used, resets Thu 18:00.
 
-"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does.
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
 
 == hidden, every account hidden
 QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). No accounts to show: none has been added, or every one is hidden in QotaFolio's Settings.

@@ -21,7 +21,7 @@ public enum UsageText {
             let own = readings.first { $0.first?.account == account.id } ?? []
             lines += said(account, own, askings.first { $0.account == account.id }, words: words) + [""]
         }
-        lines.append(forecasts)
+        lines.append(howToRead)
         return lines.joined(separator: "\n")
     }
 
@@ -57,7 +57,11 @@ public enum UsageText {
         }
     }
 
-    /// How to read a verdict, the one thing on a row that is not what the provider sent.
-    static let forecasts = "\"Runs out around\" and \"lasts with about N% left\" are forecasts at the account's present pace:"
+    /// How to read a verdict, the one thing on a row that is not what the provider sent, and what a row
+    /// named for a model and a session count, which a reader with no panel in front of it was unsure of.
+    /// A labelled limit named for a model is the provider's limit on that model, as a model's week is.
+    static let howToRead = "\"Runs out around\" and \"lasts with about N% left\" are forecasts at the account's present pace:"
         + " when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does."
+        + " A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short"
+        + " window of a few hours."
 }
