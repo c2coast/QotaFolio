@@ -23,7 +23,15 @@ final class AppContainer {
         }
         #endif
         carryLegacySettings(identity: .current)
+        keepCommandLink(identity: .current)
         return AppContainer(runtime: try await ProductionAppRuntime.make())
+    }
+
+    /// Points `~/.local/bin/qota` at this bundle's `qota`, for the release identity, and says in the log
+    /// what it found: the one line that tells why `qota` is not on a terminal's path.
+    private static func keepCommandLink(identity: AppIdentity) {
+        let kept = CommandLink.keep(app: Bundle.main.bundleURL, identity: identity, home: .homeDirectory)
+        Logger(subsystem: identity.bundleID, category: "link").notice("~/.local/bin/qota: \(String(describing: kept), privacy: .public)")
     }
 
     /// Carries version 1.0.0's settings into the home domain before anything reads a setting or Sparkle

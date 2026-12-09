@@ -31,6 +31,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 - **The Engine** forecasts an account's week from its readings. It is in `kit/engine/forecast/`.
 - **The Recorder** is the one writer of the store, `history.sqlite`. **The vault** is the one keeper of the sign-ins. **The Collector** asks each provider for each account's usage. Each is a folder of `app/`.
 - **The identity** is the app's bundle identifier: `net.c2coast.QotaFolio`, with `.dev` added for a development build. `AppIdentity` derives every name the app owns from it.
+- **The link** is `~/.local/bin/qota`, which points at the `qota` inside the running app. The plugin runs `qota usage` through it. The release identity remakes it at every launch, and a development build or a lane keeps none. `app/link/` holds it.
 - **The stage** is the real app on a recording instead of the Mac. It reaches no network and no login Keychain. A Debug build runs it under **a lane**, an identity of its own such as `net.c2coast.QotaFolio.dev.verify`.
 - **A fixture** is data in a `fixtures/` folder. **A fixture pair** is a provider's answer as it came, `<name>.raw.json`, beside what it must give, `<name>.reading.json`, which is worked out by hand. The header of `app/providers/tests/Expected.swift` says what a `.reading.json` holds.
 - **A recording** is the app's world at one moment, in `recordings/usage/<name>/`. It holds the accounts, their history, the answer each request gets, and `says.txt`, what the panel says, which is worked out by hand.
