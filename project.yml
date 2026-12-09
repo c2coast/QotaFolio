@@ -83,8 +83,9 @@ targets:
         excludes: ["tests/**"]
       - path: app/poll
         excludes: ["tests/**"]
+      # The store as qota reads it is qota's alone.
       - path: app/accounts
-        excludes: ["tests/**"]
+        excludes: ["tests/**", "StoredUsage.swift"]
       # The vault: the one code that touches the Keychain. Only this framework and AppTests compile it;
       # qota holds no token.
       - path: app/vault
@@ -141,6 +142,7 @@ targets:
         excludes: ["tests/**"]
       - app/poll/Sent.swift
       - app/accounts/StoredAccounts.swift
+      - app/accounts/StoredUsage.swift
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
       - app/clock
       - app/stage/StageClock.swift
@@ -580,8 +582,9 @@ targets:
       - app/vault
       - app/collector
       - app/clock
+      # usage.txt is read from the source tree, not copied in.
       - path: app/stage
-        excludes: ["mac/**"]
+        excludes: ["mac/**", "tests/usage.txt"]
       - app/providers
       # What every sign-in is handed, without the Mac's edges. Each provider's sign-in, its tests with it, is
       # in project-providers.yml, so the vault's tests run each provider's own refresh.

@@ -1,0 +1,10 @@
+# What the panel says on Thu 26 Nov 2026 at 14:05 in London, once the launch has asked each account:
+# two accounts, one of them hidden in Settings. London keeps UTC in November. Worked by hand:
+#
+# Both are asked, because hiding an account takes it off the panel, the menu bar and qota, and not
+# off the polling. Kept apart is hidden, so it has no card. Shown has no history, and its first
+# answer, at 14:05, holds only the session: 20 points, resetting at 18:00. A session's row has no
+# verdict.
+
+Shown, Anthropic
+  Session, 20% used, resets Thu 18:00.

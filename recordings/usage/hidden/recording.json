@@ -1,0 +1,27 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Shown",
+      "provider": "anthropic",
+      "signIn": { "access": "shown.access", "refresh": "shown.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "answers": {
+        "anthropic.usage": [{ "status": 200, "body": { "limits": [
+          { "kind": "session", "group": "session", "percent": 20.0, "severity": "normal", "resets_at": "2026-11-26T18:00:00Z" }
+        ] } }]
+      }
+    },
+    {
+      "name": "Kept apart",
+      "provider": "anthropic",
+      "hidden": true,
+      "signIn": { "access": "kept.access", "refresh": "kept.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "answers": {
+        "anthropic.usage": [{ "status": 200, "body": { "limits": [
+          { "kind": "session", "group": "session", "percent": 60.0, "severity": "normal", "resets_at": "2026-11-26T17:00:00Z" }
+        ] } }]
+      }
+    }
+  ]
+}
