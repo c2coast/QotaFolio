@@ -26,8 +26,13 @@ export async function usageText($: any): Promise<string> {
   let answer: { exitCode: number; stdout: string; stderr: string }
   try {
     answer = await $.process.run([qota, 'usage'], { timeoutMs: WAIT_MS })
-  } catch {
-    return TOO_SLOW
+  } catch (err: any) {
+    // Claude Code 2.1.334 rejects both with a HooksError and no code; only its message tells them apart:
+    // "... aborted: still running after 4000ms" and "... failed to start: EACCES: permission denied, ...".
+    const message = String(err?.message ?? err)
+    if (/aborted: still running after/.test(message)) return TOO_SLOW
+    const reason = message.split('failed to start: ').pop()!.split('\n')[0]
+    return `QotaFolio could not read the usage: ${reason}`
   }
   if (answer.exitCode !== 0) {
     return `QotaFolio could not read the usage: ${answer.stderr.split('\n')[0]}`

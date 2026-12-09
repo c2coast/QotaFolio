@@ -78,8 +78,19 @@ test("a qota that fails says its first line on stderr", async () => {
 });
 
 test("a qota that does not answer in four seconds says so", async () => {
-  const state = mac({ run: async () => Promise.reject(new Error("still running at the timeout")) });
+  const state = mac({
+    run: async () => Promise.reject(Object.assign(new Error("qotafolio: $.process.run(/x/qota) aborted: still running after 4000ms"), { name: "HooksError" })),
+  });
   assert.deepEqual(await answer(state), { result: "QotaFolio did not answer within 4 seconds." });
+});
+
+test("a qota that cannot be started says why, in one line, and not that it was slow", async () => {
+  const state = mac({
+    run: async () => Promise.reject(new Error("qotafolio: $.process.run(/x/qota) failed to start: EACCES: permission denied, posix_spawn '/x/qota'")),
+  });
+  assert.deepEqual(await answer(state), {
+    result: "QotaFolio could not read the usage: EACCES: permission denied, posix_spawn '/x/qota'",
+  });
 });
 
 test("Agent's description ends with the sentence, after whatever was there", async () => {
