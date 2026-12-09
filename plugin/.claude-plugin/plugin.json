@@ -1,0 +1,6 @@
+{
+  "name": "qotafolio",
+  "version": "1.0.0",
+  "description": "Gives Claude the usage tool: how much each of your AI accounts has left, read by the QotaFolio app.",
+  "author": { "name": "c2coast" }
+}

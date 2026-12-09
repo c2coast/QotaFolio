@@ -24,3 +24,7 @@ __pycache__/
 # The sessions' own tooling stays on each Mac, except the skills, which the repository carries.
 /.claude/*
 !/.claude/skills/
+
+# An interactive Claude Code session writes these into a writable plugin folder.
+plugin/.claude-plugin/types/
+plugin/tsconfig.json

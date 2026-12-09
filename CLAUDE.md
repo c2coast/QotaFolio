@@ -13,6 +13,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 | `Sources/` | The old tree: version 1.0.0's app, the `qota` command and their libraries. |
 | `kit/` | Pure Swift, the target `Kit`: the values, the Engine, and what the app says of an account at a moment. It uses Foundation only, and reads no clock and no file. |
 | `providers/` | One folder for each provider. |
+| `plugin/` | The Claude Code plugin, in TypeScript: one tool, `usage`, whose answer is what `qota usage` prints, and one fixed sentence at the end of the Agent tool's description. It holds no other hook. `checks/plugin.test.mjs` holds that. |
 | `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `signin/`, `stage/` and `views/`. |
 | `design/` | `tokens.json`: every design value, with its why. `tools/gen` writes the values into Kit's `Tokens`. |
 | `checks/` | The rules, as node tests. |
