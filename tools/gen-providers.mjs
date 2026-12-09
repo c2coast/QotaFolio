@@ -20,8 +20,6 @@ export const STEPS = {
   browser: "a person approves the grant on the provider's page",
   deviceCode: "a person types the code the app shows on the provider's page",
 };
-// What tools/new writes where a value is still to be written. A rule names each one, so none is built.
-export const FILL = "FILL:";
 // The keys every envelope holds, which a provider's own keys may not be.
 const ENVELOPE = ["schemaVersion", "revision", "receivedAt", "provider", "payloadType", "accessToken", "refreshToken"];
 
@@ -98,7 +96,6 @@ function provider(folder) {
   if (!/^[a-z][a-z0-9]*$/.test(folder)) fail(`providers/${folder}/`, "is not a name for a provider's folder. It is lower-case letters and digits, such as claude.");
   if (!existsSync(new URL(file, root))) fail(file, "is missing. A provider says what it is in its provider.json.");
   const source = readFileSync(new URL(file, root), "utf8");
-  if (source.includes(FILL)) fail(file, `is not filled in yet. make check names each FILL in it, with what to write there.`);
   let json;
   try {
     json = JSON.parse(source);

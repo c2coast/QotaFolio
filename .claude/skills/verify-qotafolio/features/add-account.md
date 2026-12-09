@@ -34,13 +34,13 @@ Preconditions:
 - **Open the authorization page.** The step opens the page once by itself when the code arrives, so the log already holds one `QF_BROWSER` line. In the ChatGPT sign-in step, run `"$Q" ax press id=qotafolio.auth.chatgpt.openVerification && sleep 0.5 && "$Q" log | grep '^QF_BROWSER'`. The press adds exactly one line, `QF_BROWSER https://auth.openai.com/codex/device`, and no browser window opens. A person's Mac opens that page in the browser.
 - **Expired device code.** The code expires at 14:20 on the lane's clock, fifteen minutes after the lane's first launch. After that time the step shows `Code expired` and the button `qotafolio.auth.chatgpt.getNewCode` labelled `Get a new code`.
 - **Continue to Anthropic.** In the naming step, keep `Anthropic` selected, type the name and press Continue as above, then run `"$Q" ax wait id=qotafolio.auth.anthropic.status 5`. The step waits in the browser, and `"$Q" log` holds one `QF_BROWSER` line with the provider's page.
-- **Recovery.** Run `"$Q" clean && "$Q" launch recovery`, then open the panel. An element `qotafolio.catalog.recoveryAdvisory` reads `QotaFolio's account list is missing, but 2 saved sign-ins are still in your Mac's Keychain. Nothing has been deleted. Add your accounts again to continue.` It sits above `Add your first account…`.
+- **Recovery.** Run `"$Q" clean && "$Q" launch recovery`, then open the panel and run `"$Q" says`. The element `qotafolio.catalog.recoveryAdvisory` reads the `advisory:` line of `recovery/says.txt`, which `says` compares. It sits above `Add your first account…`.
 - **Proof.** Keep `add-before.ax.json` and `add-naming.ax.json`, and a `shot` of `id=qotafolio.panel` at each step.
 
 ## Gotchas
 
 - Type a name with `qfv ax type`, never `qfv ax set`. `set` writes the field's accessibility value, which the field shows and its binding never hears, so Continue stays disabled. `type` puts the text at the field's selection, as dictation and Voice Control do, and the binding hears it.
-- `type` posts no key, so the panel needs no keyboard. Do not launch with `QOTAFOLIO_UI_KEY_WINDOW=1` to type: a panel with the keyboard takes every key the owner types while it is open, and they land in the name field beside the typed name.
+- `type` posts no key, so the panel needs no keyboard. The stage's panel never takes it, so nothing the owner types lands in the name field.
 - The Anthropic sign-in waits for its loopback redirect. To drive it to the end, open the redirect that the `QF_BROWSER` page names, with a code and the page's `state`. The player then trades the code for the sign-in `added.access`, whose first reading is 20% of the week and 12% of the session.
 - Do not press `Copy web address` or `Copy code`. They replace the owner's clipboard. The ChatGPT page button and the Anthropic `Open browser` button open nothing on the stage: each prints a `QF_BROWSER` line.
 - The panel closes when the owner clicks elsewhere, and an add flow closes with it. Keep each step in one `&&` chain.

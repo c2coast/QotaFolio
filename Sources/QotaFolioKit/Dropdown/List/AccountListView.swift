@@ -69,18 +69,6 @@ public struct AccountListView: View {
         self.store = store
         self.addFlow = addFlow
         self.visibility = visibility
-        #if DEBUG
-        // A Debug launch's way of opening or hovering a card without a pointer, for a photograph.
-        let environment = ProcessInfo.processInfo.environment
-        if let name = environment["QOTAFOLIO_UI_EXPANDED"],
-           let account = catalog.accounts.first(where: { $0.name == name }) {
-            _expanded = State(initialValue: account.id)
-        }
-        if let name = environment["QOTAFOLIO_UI_HOVER"],
-           let account = catalog.accounts.first(where: { $0.name == name }) {
-            _hovered = State(initialValue: account.id)
-        }
-        #endif
     }
 
     public var body: some View {
@@ -131,15 +119,6 @@ public struct AccountListView: View {
         .onChange(of: accounts.map(\.id)) { _, ids in
             if let expanded, !ids.contains(expanded) { self.expanded = nil }
         }
-        #if DEBUG
-        // The photographer's card toggle, arriving by the same path a tap takes.
-        .onReceive(NotificationCenter.default.publisher(for: DebugCardToggle.notification)) { note in
-            guard let name = note.userInfo?[DebugCardToggle.accountNameKey] as? String,
-                  let account = accounts.first(where: { $0.name == name })
-            else { return }
-            toggle(account.id)
-        }
-        #endif
     }
 
     /// One account's card, said at the present. The time is read here, beside the store's readings and

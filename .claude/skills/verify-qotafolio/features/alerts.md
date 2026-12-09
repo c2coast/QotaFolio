@@ -1,6 +1,6 @@
 # Alerts
 
-QotaFolio shows one kind of alert: a spent limit is back. When a poll finds that a limit which had reached 100 percent has come back, by its reset or by a banked reset, the app shows one banner. The banner names the account, the limit and the reset with its day, such as `Spare's session is back. It reset Thu 14:00.` Each event is shown once, however many polls read it again. Settings has one switch for all alerts and one switch per account, and macOS asks for permission the first time an alert is due.
+QotaFolio shows one kind of alert: a spent limit is back. When a poll finds that a limit which had reached 100 percent has come back, by its reset or by a banked reset, the app shows one banner. The banner names the account, the limit and the reset with its day, in the words of the `back:` line of a recording's `says.txt`. Each event is shown once, however many polls read it again. Settings has one switch for all alerts and one switch per account, and macOS asks for permission the first time an alert is due.
 
 ## Sub-features
 
@@ -19,7 +19,7 @@ Preconditions:
 - `"$Q" launch spent-back`, and `"$Q" doctor` reports `"ok":true`.
 - On the stage the notification centre is a stand-in that allows alerts and prints each one as a `QF_ALERT` line, so nothing appears on screen and nothing is asked. Read the lines with `"$Q" log`.
 
-- **One alert.** A second after the launch, run `"$Q" log`. `Spare`'s session read 100 until its last reading at 13:30, spent until 14:00. The launch's poll at 14:05 reads it at 0. The log holds one line `QF_ALERT back|<id>||session|1795701600|reset Spare's session is back. It reset Thu 14:00.`, where `<id>` is the id that the `QF_ACCOUNT Spare` line prints and `1795701600` is 14:00 that day.
+- **One alert.** A second after the launch, run `"$Q" log`. `recordings/usage/spent-back/says.txt` says why the launch's poll finds `Spare`'s session back. The log holds one line `QF_ALERT back|<id>||session|1795701600|reset <words>`, where `<words>` is the `back:` line of that `says.txt`, `<id>` is the id that the `QF_ACCOUNT Spare` line prints, and `1795701600` is 14:00 that day.
 - **Once.** Run `"$Q" stop && "$Q" launch spent-back`, then `"$Q" log`. The stage keeps the lane's store, and the app keeps the alerts it showed in the lane's domain, so the new log holds no `QF_ALERT` line.
 - **Proof.** Keep the `app.log` of each run folder, and run `"$Q" clean` after.
 

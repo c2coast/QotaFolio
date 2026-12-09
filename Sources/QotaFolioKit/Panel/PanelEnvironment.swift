@@ -69,9 +69,6 @@ public struct PanelRoot<Content: View>: View {
     private let accountPrompt: AccountPromptState
     private let openSettingsAction: OpenSettings
     private let requestContentResize: @MainActor () -> Void
-    /// The content's height as laid out: where any animation is heading, known the moment the
-    /// layout changes.
-    private let contentTargetHeightDidChange: @MainActor (CGFloat) -> Void
     /// The flow's other surface, looked up on every render rather than captured once.
     ///
     /// A closure, because this root is a struct built before the composition root has a Settings
@@ -91,7 +88,6 @@ public struct PanelRoot<Content: View>: View {
         accountPrompt: AccountPromptState,
         openSettings: @escaping OpenSettings,
         requestContentResize: @escaping @MainActor () -> Void,
-        contentTargetHeightDidChange: @escaping @MainActor (CGFloat) -> Void = { _ in },
         settingsAddFlowSurface: @escaping @MainActor () -> (any SettingsAddFlowPresenting)? = { nil },
         @ViewBuilder content: @escaping @MainActor (
             any AccountCataloging,
@@ -105,7 +101,6 @@ public struct PanelRoot<Content: View>: View {
         self.accountPrompt = accountPrompt
         self.openSettingsAction = openSettings
         self.requestContentResize = requestContentResize
-        self.contentTargetHeightDidChange = contentTargetHeightDidChange
         self.settingsAddFlowSurface = settingsAddFlowSurface
         self.content = content
     }
@@ -118,17 +113,7 @@ public struct PanelRoot<Content: View>: View {
         // it, so the root draws no fallback of its own; the plates answer for themselves.
         content(catalog, store, addFlow)
             .frame(width: PanelLayout.width)
-            // The content takes its own height and reports it — once, at the target, the moment
-            // the layout changes, because SwiftUI interpolates what it renders and not what it
-            // lays out. The window does not follow: it is the room the panel was given and it
-            // stands still while the glass travels inside it. What the report is for is where
-            // the glass is on screen, which is what a picture of this panel is framed on.
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-            } action: { height in
-                contentTargetHeightDidChange(height)
-            }
             // The panel is the surface that outlives its window: this hosting controller is
             // built once and never torn down, so its subtree keeps rendering after `orderOut`.
             // That is why the panel has to answer, and the store's own visibility flag is the
@@ -180,9 +165,6 @@ public struct PanelRoot<Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("QotaFolio")
             .accessibilityIdentifier(AXIdentifiers.panel)
-#if DEBUG
-            .modifier(DebugAccommodationOverrides())
-#endif
     }
 
     /// Whether the Settings window has the flow, asked fresh on every render.
