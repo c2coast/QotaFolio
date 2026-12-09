@@ -97,5 +97,8 @@ test("Agent's description ends with the sentence, after whatever was there", asy
   const describe = hooks.find((h) => h.event === "tool.describe").hook;
   const out = await describe({}, { tool: "Agent" }, async (e) => ({ description: "Launch a new agent.", isDeferred: true }));
   assert.deepEqual(out, { description: `Launch a new agent.\n\n${SENTENCE}`, isDeferred: true });
-  assert.equal(SENTENCE, "Before you launch several agents at once, call the `usage` tool to see how much each account has left.");
+  assert.equal(
+    SENTENCE,
+    "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit.",
+  );
 });

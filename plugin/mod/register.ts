@@ -3,7 +3,8 @@
 // Agent tool's description. It holds no other hook, writes no file and sends no request.
 // checks/plugin.test.mjs holds that promise.
 
-export const SENTENCE = 'Before you launch several agents at once, call the `usage` tool to see how much each account has left.'
+export const SENTENCE =
+  "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit."
 
 export const DESCRIPTION =
   "Shows how much usage each of the user's AI accounts has left, from the QotaFolio app: each limit's " +
