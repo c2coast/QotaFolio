@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
-  tools/standin <room|six|team> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
+  tools/standin <room|six|team|roomtool> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
                 [--seconds <n>]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
@@ -10,6 +10,8 @@ the stand-in model (standin-model.py) on 127.0.0.1.
 
   room   three levels of agents, then three at once, one of which fails.
   six    six Bash calls and an answer.
+  roomtool  the main loop launches one agent, then calls the plugin's room tool: the tool's result is in the
+         request that follows its call, in dump/.
   team   a teammate in a pane. It needs --interactive. The pane is a background process: the stand-in it2
          (standin-it2) comes first on the PATH, so no pane opens on a screen.
 
@@ -41,8 +43,9 @@ ENDS = {
     "room": {"ROOM-FINAL": 1, "LEVEL-1-FINAL": 1, "LEVEL-2-FINAL": 1, "LEAF-FINAL-ANSWER": 2, "SLOW-FINAL": 1, "REFUSED": 1},
     "six": {"SIX-FINAL": 1},
     "team": {"TEAM-FINAL": 1, "LEAF-FINAL-ANSWER": 1},
+    "roomtool": {"ROOMTOOL-FINAL": 1},
 }
-PROMPT = {"room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM"}
+PROMPT = {"room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM", "roomtool": "QF-ROOMTOOL"}
 
 started = []  # the pids this run started
 
@@ -175,7 +178,7 @@ def environment(logs, port, script, interactive):
 
 def settings(script):
     # "default" mode: a fresh interactive config starts in auto mode, whose safety check cannot reach the stand-in.
-    value = {"permissions": {"allow": ["Agent", "Bash"], "defaultMode": "default"}}
+    value = {"permissions": {"allow": ["Agent", "Bash", "mcp__qotafolio__room"], "defaultMode": "default"}}
     if script == "team":
         value["teammateMode"] = "iterm2"
     return json.dumps(value)
@@ -252,9 +255,9 @@ def main():
         elif arg in ENDS and script is None:
             script = arg
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n]")
     if script is None:
-        die("name a script: room, six or team.")
+        die("name a script: room, six, team or roomtool.")
     if script == "team" and not interactive:
         die("the team script needs --interactive: in a headless session the Agent tool's name makes a named subagent, not a teammate.")
 

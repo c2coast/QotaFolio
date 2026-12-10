@@ -17,6 +17,8 @@ The first user text of a loop that holds `QF-` picks the script:
   QF-SLOW <s>           run Bash `sleep <s>` with a description, then answer.
   QF-FAIL               the request is refused with HTTP 400, so the agent fails.
   QF-SIX                six Bash calls one after another, then an answer.
+  QF-ROOMTOOL           launch one agent in the background, wait a second, call the plugin's room tool, then
+                        answer with its result.
   QF-TEAM               launch one teammate (name + team_name) with QF-LEAF, then answer.
 Anything else gets a one-line answer.
 
@@ -200,6 +202,14 @@ class Handler(BaseHTTPRequestHandler):
             if turns < 6:
                 return self.reply([("tool", "Bash", {"command": "true", "description": f"call {turns + 1}"})], "tool_use")
             return self.reply([("text", "SIX-FINAL")], "end_turn")
+        if verb == "QF-ROOMTOOL":
+            if turns == 0:
+                return self.reply([("tool", agent["name"], agent_input(agent, "QF-SLOW 5", "room tool sleeper", bg=True))], "tool_use")
+            if turns == 1:  # the agent's launch reaches the app within a few hundred milliseconds
+                return self.reply([("tool", "Bash", {"command": "sleep 1", "description": "let the room fill"})], "tool_use")
+            if turns == 2:
+                return self.reply([("tool", "mcp__qotafolio__room", {})], "tool_use")
+            return self.reply([("text", "ROOMTOOL-FINAL the room tool answered.")], "end_turn")
         if verb == "QF-TEAM":
             if turns == 0:
                 return self.reply([("tool", agent["name"], agent_input(agent, "QF-LEAF", "team leaf",

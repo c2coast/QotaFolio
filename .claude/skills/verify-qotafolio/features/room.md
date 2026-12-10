@@ -25,7 +25,7 @@ Preconditions:
 
 - **The whole Room.** Run `"$Q" room`. It builds the lane when the build is stale, then prints one line for each check, `ok` or `FAIL` with what was not so, and the answers it judged by. The last line starts with `room: pass` or `room: fail`. Exit 0 on a pass. It takes about a minute.
 - **The oldest build in use.** Run `"$Q" room --build 2.1.332`. The build is downloaded once into `/tmp/qf-standin-builds/`, as `tools/standin` says.
-- **What it runs.** `tools/hub` at the path the lane's `qota socket` prints. Then three sessions of `tools/standin` with the worktree's `plugin/` and the lane's `qota`: the room script headless, the room script interactive, and the team script interactive. `qota room` is asked four times a second while each runs.
+- **What it runs.** `tools/hub` at the path the lane's `qota socket` prints. Then four sessions of `tools/standin` with the worktree's `plugin/` and the lane's `qota`: the room script headless, the room script interactive, and the team script interactive, which `qota room` is asked about four times a second while each runs, and the roomtool script headless, in which the model calls the plugin's `room` tool and its result must be the hub's text with the session's agents in it.
 - **What it holds.** Each `room-*` sub-feature above, from what `qota room` printed. An agent's expected model and effort are what its own requests carried to the stand-in model. The failing agent's reason is the sentence the stand-in refuses it with.
 - **Proof.** The evidence folder is the second line of the output, in `.artifacts/verify/`. `answers.jsonl` holds every answer with its time and exit code. `verdict.txt` holds the output. Each session's folder holds the stand-in's index of requests.
 

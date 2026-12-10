@@ -4,10 +4,11 @@
   qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
-path the lane's `qota socket` prints, and runs three stand-in sessions with the worktree's plugin and the lane's
+path the lane's `qota socket` prints, and runs four stand-in sessions with the worktree's plugin and the lane's
 qota: the room script headless, the room script interactive, and the team script interactive. While each runs,
-it asks `qota room` four times a second, and `qota room <number>` for the agent three levels deep. Then it asks
-through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 2.
+it asks `qota room` four times a second, and `qota room <number>` for the agent three levels deep. A fourth
+session, the roomtool script, has the model call the plugin's `room` tool, and holds its result to the hub's
+text with the session's agents in it. Then it asks through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 2.
 
 Each check prints `ok` or `FAIL` and what was not so. Its expected values come from the stand-in, never from the
 Room: the agents its scripts launch, the model and effort of each agent's own requests in its dump, and the
@@ -99,6 +100,24 @@ def dials(folder):
     return seen
 
 
+def tool_answer(folder):
+    """What the model was told the room tool answered: the tool_result that follows its call, in the stand-in's
+    saved requests, as (text, is_error), or None when the model never called it."""
+    found = None
+    for name in sorted(os.listdir(f"{folder}/dump")):
+        if not re.fullmatch(r"\d+\.json", name):
+            continue
+        messages = json.load(open(f"{folder}/dump/{name}")).get("messages", [])
+        calls = {b["id"] for m in messages if m["role"] == "assistant" and isinstance(m["content"], list)
+                 for b in m["content"] if b.get("type") == "tool_use" and b["name"].endswith("__room")}
+        for m in messages if calls else []:
+            for b in m["content"] if m["role"] == "user" and isinstance(m["content"], list) else []:
+                if b.get("type") == "tool_result" and b["tool_use_id"] in calls:
+                    c = b["content"]
+                    found = ("".join(x.get("text", "") for x in c) if isinstance(c, list) else str(c), bool(b.get("is_error")))
+    return found
+
+
 def claude_of(standin, folder):
     """The Claude Code process tools/standin started for the session."""
     table = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout
@@ -119,7 +138,7 @@ def session(script, interactive):
     first = proc.stdout.readline()
     folder = first.split(" ", 1)[1].strip() if first.startswith("logs ") else None
     sessions.append((proc, folder))
-    found = {"all": [], "one": [], "ended": None, "gone": None}
+    found = {"all": [], "one": [], "ended": None, "gone": None, "tool": None}
     stop = threading.Event()
 
     def poll():
@@ -164,6 +183,8 @@ def session(script, interactive):
         t.join()
     open(f"{evidence}/{name}.standin.txt", "w").write(told)
     found["dials"] = dials(folder) if folder else {}
+    if folder and script == "roomtool":
+        found["tool"] = tool_answer(folder)
     if folder:
         os.makedirs(f"{evidence}/{name}")
         for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log"):
@@ -245,6 +266,19 @@ def judge_room(name, s):
         say(f"    gone {gone * 1000:.0f} ms after the process ended")
 
 
+def judge_tool(s):
+    """The room tool, which Claude reads the Room through: its result in the model's next request is the hub's text."""
+    say(f"--- the room tool, headless: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check("tool: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
+    text, error = s["tool"] or ("", True)
+    if s["tool"]:
+        show(text)
+    names = {r["name"] for r in rows(text)}
+    check("tool: the room tool's result is the hub's text, with the main loop and its agent at work in it",
+          s["tool"] is not None and not error and {"lead", "room tool sleeper"} <= names,
+          "the model never called the tool" if s["tool"] is None else f"it was {'an error' if error else 'text'} with the agents {sorted(names)}: {text.strip()[:200]!r}")
+
+
 def judge_team(name, s):
     say(f"--- the team script, {name}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
     check(f"{name}: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
@@ -313,6 +347,7 @@ def main():
     judge_room("headless", session("room", False))
     judge_room("interactive", session("room", True))
     judge_team("interactive", session("team", True))
+    judge_tool(session("roomtool", False))
 
     say("--- the cases")
     status, body = raw(sock, "/v2/room")
