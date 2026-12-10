@@ -62,7 +62,10 @@ function start($: any, cwd: string): void {
   room.cwd = cwd
   const session = (async (): Promise<Session> => {
     const [id, version, home, usage] = await Promise.all([
-      $.session.id(), $.session.version(), $.env.get('HOME'), $.session.usage().catch(() => undefined),
+      $.session.id(),
+      $.session.version(),
+      $.env.get('HOME'),
+      $.session.usage().catch(() => undefined),
     ])
     room.home = home ?? ''
     const window = usage?.context?.window
@@ -92,7 +95,8 @@ async function results($: any, agent: string, ids: string[]): Promise<void> {
 async function failure($: any, agent: string): Promise<void> {
   const rows = await $.session.messages({ agentId: agent, last: 1 })
   const row = Array.isArray(rows) ? rows.at(-1) : undefined
-  if (row?.role === 'assistant' && typeof row.text === 'string' && row.text.trim()) take($, { t: Date.now(), ev: 'failure', agent, text: row.text })
+  if (row?.role === 'assistant' && typeof row.text === 'string' && row.text.trim())
+    take($, { t: Date.now(), ev: 'failure', agent, text: row.text })
 }
 
 /** The context window of each agent that streamed without one: Claude Code lists it beside the agent. */
@@ -119,30 +123,36 @@ function chunkOf(c: any): Chunk | undefined {
   }
 }
 
-const effortOf = (effort: unknown): string | null => (typeof effort === 'string' ? effort : typeof effort === 'number' ? String(effort) : null)
+const effortOf = (effort: unknown): string | null =>
+  typeof effort === 'string' ? effort : typeof effort === 'number' ? String(effort) : null
 const STATUS = { completed: 'finished', failed: 'failed' } as const
 
 export function register(on: any) {
   on('session.start', async ($: any, e: any, next: any) => {
-    await $.tool.register({
-      name: 'usage',
-      description: DESCRIPTION,
-      inputSchema: { type: 'object', properties: {} },
-      isReadOnly: true,
-      isConcurrencySafe: true,
-      searchHint: 'usage limits accounts plan quota left resets forecast',
-    })
-    await $.tool.register({
-      name: 'room',
-      description: ROOM_DESCRIPTION,
-      inputSchema: {
-        type: 'object',
-        properties: { agent: { type: 'string', description: "One agent's number or name, from the list. Leave it out for the whole room." } },
-      },
-      isReadOnly: true,
-      isConcurrencySafe: true,
-      searchHint: 'room agents subagents teammates doing status progress context model effort',
-    })
+    // Both at once: the session's start waits for its hooks.
+    await Promise.all([
+      $.tool.register({
+        name: 'usage',
+        description: DESCRIPTION,
+        inputSchema: { type: 'object', properties: {} },
+        isReadOnly: true,
+        isConcurrencySafe: true,
+        searchHint: 'usage limits accounts plan quota left resets forecast',
+      }),
+      $.tool.register({
+        name: 'room',
+        description: ROOM_DESCRIPTION,
+        inputSchema: {
+          type: 'object',
+          properties: {
+            agent: { type: 'string', description: "One agent's number or name, from the list. Leave it out for the whole room." },
+          },
+        },
+        isReadOnly: true,
+        isConcurrencySafe: true,
+        searchHint: 'room agents subagents teammates doing status progress context model effort',
+      }),
+    ])
     start($, String(e?.cwd ?? ''))
     return next(e)
   })
@@ -171,8 +181,17 @@ export function register(on: any) {
     else {
       const kind = !started.teammateId ? 'subagent' : started.teammateId === id ? 'pane' : 'teammate'
       take($, {
-        t, ev: 'spawn', agent: id, parent: e.parentAgentId ?? 'main', kind, name: e.name ?? null, description: e.description ?? null,
-        type: e.subagentType ?? null, model: started.model ?? null, call: e.tool_use_id || null, brief: String(e.prompt ?? ''),
+        t,
+        ev: 'spawn',
+        agent: id,
+        parent: e.parentAgentId ?? 'main',
+        kind,
+        name: e.name ?? null,
+        description: e.description ?? null,
+        type: e.subagentType ?? null,
+        model: started.model ?? null,
+        call: e.tool_use_id || null,
+        brief: String(e.prompt ?? ''),
       })
     }
     return started
@@ -233,7 +252,13 @@ export function register(on: any) {
     if (e.trigger === 'precompute') return next(e)
     take($, { t: Date.now(), ev: 'compacting', agent })
     const done = await next(e)
-    take($, { t: Date.now(), ev: 'compacted', agent, skipped: done?.skip !== undefined, ...numbers({ before: done?.tokensBefore, after: done?.tokensAfter }) })
+    take($, {
+      t: Date.now(),
+      ev: 'compacted',
+      agent,
+      skipped: done?.skip !== undefined,
+      ...numbers({ before: done?.tokensBefore, after: done?.tokensAfter }),
+    })
     return done
   })
 }
