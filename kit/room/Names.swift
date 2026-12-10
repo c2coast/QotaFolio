@@ -37,9 +37,11 @@ private func numbers(_ names: [String]) -> [Int?] {
     }
 }
 
-/// The verb a launch's description starts with, which says what kind of work it is and not which.
+/// The verb a launch's description starts with, which says what kind of work it is and not which. The list is closed,
+/// because the first word of a description is not always a verb. A word that is as often a noun there stays off it:
+/// plan, profile, record, release, document, trace, wire, land, clean and research ("Release notes", "Profile page").
 private var leadingVerb: some RegexComponent {
-    /^(?:check|checks|explore|read|find|map|review|verify|search|draft|probe|design director|run|write|fix|build|test|look|scan|audit)\b[:\s]*/
+    /^(?:check|checks|explore|read|find|map|review|verify|search|draft|probe|design director|run|write|fix|build|test|look|scan|audit|port|update|migrate|add|implement|refactor|rewrite|create|make|remove|delete|rename|move|investigate|debug|measure|compare|summarise|summarize|analyse|analyze|inspect|validate|prove|replay|generate|convert|merge|deploy)\b[:\s]*/
         .ignoresCase()
 }
 

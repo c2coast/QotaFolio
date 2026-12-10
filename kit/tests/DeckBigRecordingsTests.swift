@@ -185,8 +185,9 @@ struct DeckBigRecordingsTests {
         #expect(api.agents.map(\.label) == [nil, Label("sonnet", "high"), Label("haiku", "low")])
         #expect(api.agents[0].name == "account")
         // The two with one name are numbered in start order. The first of them has an agent of its own, a third level.
-        #expect(api.agents[1].name.hasSuffix(" 1") && api.agents[2].name.hasSuffix(" 2"))
-        #expect(api.agents[1].name.dropLast(2) == api.agents[2].name.dropLast(2))
+        // "Port" goes. Of "the report endpoints" every word is shared by more than half of the three siblings or is small,
+        // so the words after the verb stay, three at most.
+        #expect(api.agents.map(\.name) == ["account", "the report endpoints 1", "the report endpoints 2"])
         let third = try #require(api.agents[1].family)
         #expect(third.label == Label("haiku", "low") && third.agents.map(\.name) == ["report paging"] && third.finished == 0)
         #expect(api.agents[0].family == nil && api.agents[2].family == nil && third.agents[0].family == nil)
