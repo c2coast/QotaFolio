@@ -143,30 +143,71 @@ struct DeckBigRecordingsTests {
 
     // MARK: cards-20
 
-    @Test("cards-20, post 5: twenty cards at work at once, in start order, each with its label and its context")
+    @Test("cards-20, post 5: twenty cards at work at once, in start order, each with its name, its label and its context")
     func twenty() throws {
         let cards = try R.cards("cards-20", after: 5)
-        let checks = [
-            ("the account list", "haiku", "low"), ("the alert rules", "haiku", "low"), ("the sign-in for the first provider", "sonnet", "medium"),
-            ("the sign-in for the second provider", "sonnet", "medium"), ("the sign-in for the third provider", "sonnet", "medium"),
-            ("the forecast", "opus", "high"), ("the graph in dark mode", "haiku", "medium"), ("the graph in light mode", "haiku", "medium"),
-            ("the menu bar strip", "haiku", "low"), ("the Room text", "sonnet", "low"), ("the hub socket", "sonnet", "high"),
-            ("the store migration", "opus", "max"), ("the export to CSV", "haiku", "low"), ("the settings window", "sonnet", "medium"),
-            ("the keyboard shortcuts", "haiku", "low"), ("the about page", "haiku", "low"), ("the update feed", "sonnet", "low"),
-            ("the app icon sizes", "haiku", "medium"), ("the privacy text", "opus", "medium"), ("the crash reporter", "sonnet", "high"),
+        // Name, model, effort and the share of the window, from the cast's twenty jobs. A job's request has its percent times 10 000 tokens
+        // of a million, so the percent is the cast's own: three are nearly gone (82, 88 and 91), four are low (55, 60, 64 and 79), and 49 is still plenty.
+        let jobs: [(String, String, String, Int)] = [
+            ("Audit licences", "haiku", "low", 3), ("Trace the double alert sound", "sonnet", "medium", 12),
+            ("Port settings to the new store", "sonnet", "high", 25), ("Profile cold start", "opus", "high", 41),
+            ("Draft release notes for 2.5", "haiku", "medium", 7), ("Find every caller of the old poll loop", "sonnet", "low", 18),
+            ("Fix flaky retry test", "haiku", "low", 49), ("Check Sparkle feed signatures", "opus", "medium", 55),
+            ("Read the keychain migration code", "sonnet", "medium", 64), ("Write tests for the pace function", "opus", "max", 79),
+            ("Bump dependencies", "haiku", "low", 82), ("Compare the two forecast curves", "opus", "high", 91),
+            ("Review PR 212", "sonnet", "low", 5), ("Rename Provider to Source in the docs", "haiku", "medium", 33),
+            ("Summarise last week's crash logs", "sonnet", "high", 22), ("Reproduce the sign-in timeout on slow networks", "opus", "medium", 15),
+            ("Dark mode icon audit", "haiku", "low", 88), ("Map the hub's error paths", "sonnet", "medium", 46),
+            ("Rewrite the README install steps", "sonnet", "low", 9), ("Verify clean build on macOS 13", "haiku", "medium", 60),
         ]
         #expect(cards.count == 20)
-        #expect(cards.map(\.name) == checks.map { "Check " + $0.0 })
-        #expect(cards.map(\.label) == checks.map { Label($0.1, $0.2) })
+        #expect(cards.map(\.name) == jobs.map(\.0))
+        #expect(cards.map(\.label) == jobs.map { Label($0.1, $0.2) })
         #expect(cards.allSatisfy { $0.state == .working })
-        // Request i has 20 000 + 7 000 i tokens of a million, rounded: 2%, 2.7%, ... Five have more: 4, 25, 50, 76 and 88%.
-        let percents = [2, 3, 4, 4, 5, 25, 6, 7, 8, 8, 9, 50, 10, 11, 76, 13, 13, 14, 15, 88]
-        #expect(cards.map { $0.context?.percent } == percents)
-        #expect(cards.map { $0.context?.band } == percents.map { $0 >= 80 ? .nearlyGone : $0 >= 50 ? .low : .plenty })
-        // Each one is on its check, which the card shows once, as the newest action.
-        for (card, check) in zip(cards, checks) {
-            #expect(R.bare(card.transcript).suffix(2) == [R.prose("Starting the check of \(check.0).", newest: true), R.shell("Check \(check.0)", running: true)][...])
+        #expect(cards.map { $0.context?.percent } == jobs.map(\.3))
+        #expect(cards.map { $0.context?.band } == jobs.map { $0.3 >= 80 ? .nearlyGone : $0.3 >= 50 ? .low : .plenty })
+    }
+
+    @Test("cards-20, post 5: at one post the twenty live lines differ: six shell calls, four texts being written, and ten that have just read, edited, written or searched")
+    func twentyLiveLines() throws {
+        let cards = try R.cards("cards-20", after: 5)
+        func newest(_ i: Int) -> [TranscriptUnit] { R.bare(cards[i].transcript) }
+        // Six are in a shell call with a description, which the card shows once, as the newest action, after the sentence before it.
+        let ready = R.prose("I will run it and watch what it prints.", newest: true)
+        for (i, caption) in [(0, "Scan the lockfile for licences"), (3, "Time a cold launch five times"), (7, "Verify the signature of each feed entry"),
+                             (10, "Update the package pins"), (15, "Throttle the network and sign in"), (19, "Run a clean build")] {
+            #expect(newest(i).suffix(2) == [ready, R.shell(caption, running: true)][...], "card \(i)")
         }
+        // Four are writing the answer, with its first 70 characters so far, after the read of the file they looked at first.
+        let first = R.prose("Reading what I have before I write it up.")
+        let glossary = R.action("Read", .path("docs/glossary.txt"))
+        let writing = [
+            (1, ["The alert sound is started in two places.", "The rule that fires it plays"]),
+            (4, ["Version 2.5 adds the weekly summary to the export, a dark mode for the"]),
+            (11, ["The two curves agree until the third day, and then the older one flatt"]),
+            (18, ["The install steps are three lines and every one of them is right, but"]),
+        ]
+        for (i, sentences) in writing {
+            #expect(newest(i).dropFirst() == [first, glossary, .prose(sentences: sentences, newest: true)][...], "card \(i)")
+        }
+        // Ten have done one quick call and wait for the model: the last unit is that call, whole.
+        let done: [(Int, String, TranscriptUnit)] = [
+            (2, "I know the change, so I will make it.", R.action("Edit", .path("docs/settings.txt"))),
+            (5, "Searching the docs first.", R.action("Docs", .text("search callers of the old poll loop"))),
+            (6, "I know the change, so I will make it.", R.action("Edit", .path("src/retry-test.txt"))),
+            (8, "Reading the files that matter.", R.action("Read", .files(["keychain.txt", "migrate-notes.txt"]))),
+            (9, "The cases are clear, so I will write them down.", R.action("Write", .path("tests/pace-cases.txt"))),
+            (12, "Reading the files that matter.", R.action("Read", .path("docs/pr-212.diff"))),
+            (13, "I know the change, so I will make it.", R.action("Edit", .path("docs/glossary.txt"))),
+            (14, "Searching the docs first.", R.action("Docs", .text("search crash logs of last week"))),
+            (16, "Reading the files that matter.", R.action("Read", .path("docs/icons.txt"))),
+            (17, "Searching the docs first.", R.action("Docs", .text("search hub error replies"))),
+        ]
+        for (i, said, action) in done {
+            #expect(newest(i).dropFirst() == [R.prose(said, newest: true), action][...], "card \(i)")
+        }
+        // No two of the twenty end alike.
+        #expect(Set(cards.map { String(describing: $0.transcript.last) }).count == 20)
     }
 
     // MARK: families
@@ -186,8 +227,8 @@ struct DeckBigRecordingsTests {
         #expect(api.agents[0].name == "account")
         // The two with one name are numbered in start order. The first of them has an agent of its own, a third level.
         // "Port" goes. Of "the report endpoints" every word is shared by more than half of the three siblings or is small,
-        // so the words after the verb stay, three at most.
-        #expect(api.agents.map(\.name) == ["account", "the report endpoints 1", "the report endpoints 2"])
+        // so the words after the verb stay, three at most, without the small word "the".
+        #expect(api.agents.map(\.name) == ["account", "report endpoints 1", "report endpoints 2"])
         let third = try #require(api.agents[1].family)
         #expect(third.label == Label("haiku", "low") && third.agents.map(\.name) == ["report paging"] && third.finished == 0)
         #expect(api.agents[0].family == nil && api.agents[2].family == nil && third.agents[0].family == nil)

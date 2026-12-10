@@ -121,6 +121,8 @@ private nonisolated struct Act {
         }
         if ["ok", "done", "launched", "completed", "image", "in the background"].contains(said) { said = "" }
         said = said.replacing(/^new · \d+ lines?$/, with: "new")
+        // A count of nothing says nothing.
+        if said.wholeMatch(of: /0 lines?/) != nil { said = "" }
         action = Action(verb, object, result: said.isEmpty ? nil : said, failed: failed, running: running)
         (self.tool, self.op, self.listed) = (tool, op, listed)
     }

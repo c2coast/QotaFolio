@@ -19,7 +19,9 @@ func shortNames(_ names: [String]) -> [String] {
     if n > 1 { for w in words { for word in Set(w.map(root)) { shared[word, default: 0] += 1 } } }
     let short = zip(words, names).map { w, name in
         let keep = w.filter { !small.contains($0.lowercased()) && !(n > 1 && 2 * shared[root($0), default: 0] > n) }
-        let pick = (keep.isEmpty ? w : keep).prefix(3).joined(separator: " ")
+        // With nothing left, the words after the verb stay, and the small ones go if anything is left without them.
+        let bare = w.filter { !small.contains($0.lowercased()) }
+        let pick = (!keep.isEmpty ? keep : !bare.isEmpty ? bare : w).prefix(3).joined(separator: " ")
             .replacing(/'s\b/.ignoresCase(), with: "").replacing(/[:,.;]+$/, with: "").trimmingCharacters(in: .whitespaces)
         return pick.isEmpty ? name : pick
     }

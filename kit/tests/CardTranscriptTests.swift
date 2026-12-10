@@ -55,12 +55,17 @@ struct CardTranscriptTests {
         let lines = [
             H.ran("Bash", "Start the server", "in the background"), H.ran("Edit", "kit/room/Cards.swift", "done"),
             H.ran("Bash", "make test", "exit 0 · 0 lines"), H.ran("Write", "notes.md", "refused", ok: false),
+            H.ran("Bash", "Run the unit tests", "exit 0 · 0 lines"), H.ran("Bash", "List the logs", "exit 0 · 1 lines"), H.ran("Read", "notes.md", "0 lines"),
         ]
         #expect(H.units(lines) == [
             .action(Action("$", .text("Start the server"))),
             .action(Action("Edit", .path("room/Cards.swift"))),
-            .action(Action("$", .command("make test"), result: "0 lines")),
+            .action(Action("$", .command("make test"))),
             .action(Action("Write", .path("notes.md"), result: "refused", failed: true)),
+            // A count of nothing says nothing and is left out. A count of one or more stays.
+            .action(Action("$", .text("Run the unit tests"))),
+            .action(Action("$", .text("List the logs"), result: "1 lines")),
+            .action(Action("Read", .path("notes.md"))),
         ])
     }
 

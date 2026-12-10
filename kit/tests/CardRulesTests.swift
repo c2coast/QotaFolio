@@ -89,7 +89,9 @@ struct CardRulesTests {
             let kids = descriptions.enumerated().map { H.agent("k\($0)", parent: "p1", description: $1, started: 2 + $0) }
             return try #require(H.room([H.agent("p1", started: 1)] + kids).cards(for: [7], at: H.at(60)).cards.first?.family).agents.map(\.name)
         }
-        #expect(try names("Probe the hub", "Probe the hub") == ["the hub 1", "the hub 2"])
+        #expect(try names("Probe the hub", "Probe the hub") == ["hub 1", "hub 2"])
+        // Only small words are left: they stay, since a name must say something.
+        #expect(try names("Check the", "Check the") == ["the 1", "the 2"])
         #expect(try names("Map the store's five readers and writers") == ["store five readers"])
         #expect(try names("Write: the plan") == ["plan"])
         #expect(try names("Audit checks walls", "Audit checks tokens", "Draft the page") == ["walls", "tokens", "page"])
