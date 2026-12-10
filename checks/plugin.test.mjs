@@ -45,12 +45,13 @@ export const SOCKET = "/Users/someone/Library/Application Support/net.c2coast.Qo
 // app's socket; by default it never answers, as a paused app.
 function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {} }) {
   const calls = { run: [], registered: [], fetch: [], timers: [] };
+  const link = { real }; // where ~/.local/bin/qota leads: a test may change it, as opening QotaFolio does
   const allowed = {
     tool: { register: async (tool) => void calls.registered.push(tool) },
     env: { get: async (name) => (name === "HOME" ? HOME : assert.fail(`${MOD} read the variable ${name}.`)) },
     fs: {
       stat: async (path, options) =>
-        path === LINK && options?.resolve === true ? stat(real) : assert.fail(`${MOD} asked for ${path} ${JSON.stringify(options)}, not ${LINK} resolved.`),
+        path === LINK && options?.resolve === true ? stat(link.real) : assert.fail(`${MOD} asked for ${path} ${JSON.stringify(options)}, not ${LINK} resolved.`),
     },
     process: {
       run: async (argv, init) => {
@@ -79,7 +80,7 @@ function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = 
   const $ = new Proxy({}, {
     get: (_, noun) => allowed[noun] ?? assert.fail(`${MOD} reached $.${String(noun)}. The plugin holds no call but the ones it names.`),
   });
-  return { $, calls };
+  return { $, calls, link };
 }
 const hook = (event, tool) => hooks.find((h) => h.event === event && (tool === undefined || h.matcher?.tool === tool)).hook;
 const answer = async (state) => hook("tool.call", TOOL)(state.$, {}, null);
@@ -308,4 +309,35 @@ test("the room tool says QotaFolio is not installed when the link leads nowhere"
   assert.deepEqual(await hook("tool.call", ROOM_TOOL)(state.$, {}, null), {
     result: "QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.",
   });
+});
+
+test("a session that began before QotaFolio was opened finds it at the next room call, posts itself, then answers from the hub", async () => {
+  const state = mac({
+    real: MISSING,
+    run: async () => assert.fail("no usage asked"),
+    fetch: async (url) => (url.includes("/v1/room") ? { status: 200, text: "room · 1 agent\n" } : { status: 200, text: '{"seat":"new"}' }),
+  });
+  await begin(state);
+  const room = hook("tool.call", ROOM_TOOL);
+  assert.deepEqual(await room(state.$, {}, null), {
+    result: "QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.",
+  });
+  state.link.real = QOTA;
+  assert.deepEqual(await room(state.$, {}, null), { result: "room · 1 agent\n" });
+  // The session posts before the question, so that the hub answers with this session's room.
+  assert.deepEqual(state.calls.fetch.map((f) => f.url), ["http://qotafolio/v1/session", "http://qotafolio/v1/room"]);
+});
+
+test("a session with no QotaFolio asks for the socket again at a change thirty seconds after it last asked, and posts once it is there", async () => {
+  const state = mac({ real: MISSING, run: async () => assert.fail("no usage asked"), fetch: async () => ({ status: 200, text: "{}" }) });
+  await begin(state);
+  state.link.real = QOTA;
+  await spawn(state, "a1");
+  await settle();
+  assert.deepEqual([state.calls.fetch.length, state.calls.run.length], [0, 0], "within the thirty seconds, nothing is asked");
+  clock.offset += 30_000;
+  await spawn(state, "a2");
+  await settle();
+  assert.deepEqual(state.calls.run.map((r) => r.argv[1]), ["socket"]);
+  assert.deepEqual(state.calls.fetch.map((f) => f.body.agents.map((a) => a.id)), [["main", "a1", "a2"]]);
 });

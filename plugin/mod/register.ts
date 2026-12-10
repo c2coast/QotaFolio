@@ -9,7 +9,7 @@
 // app's socket (hub.ts). It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
 // stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
-import { ask, hubOf, kick, retire, socketOf, type Hub, type Session } from './hub.ts'
+import { ask, hubOf, kick, retire, type Hub, type Session } from './hub.ts'
 import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
@@ -73,7 +73,7 @@ function start($: any, cwd: string): void {
     if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
     return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, lead: null, member: null }
   })()
-  hub = hubOf(room, socketOf($), session)
+  hub = hubOf($, room, session)
   kick($, hub)
 }
 
@@ -162,7 +162,7 @@ export function register(on: any) {
 
   on('tool.call', { tool: ROOM_TOOL }, async ($: any, e: any) => {
     const agent = typeof e?.agent === 'string' || typeof e?.agent === 'number' ? String(e.agent).trim() : ''
-    return { result: hub ? await ask($, hub.socket, agent || undefined) : NOT_INSTALLED }
+    return { result: hub ? await ask($, hub, agent || undefined) : NOT_INSTALLED }
   })
 
   // Appended on the way out, so it lands on whatever text the engine and the mods beneath wrote.

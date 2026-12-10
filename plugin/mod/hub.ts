@@ -10,6 +10,9 @@ export const POST_MS = 300 // a post's wait: a paused app holds every exit for i
 export const ASK_MS = 3000 // the room question's wait
 const GAP_MS = 100 // posts at most ten times a second; what changes meanwhile goes in the next
 const AFTER_FAILURE_MS = 1000 // a post that failed is tried again a second later, at the earliest
+// With no socket's path, as in a session that began before QotaFolio was first opened, a change asks
+// `qota socket` again once this long has passed since it last asked. The room tool asks at each call.
+const ASK_AGAIN_MS = 30_000
 
 export const NOT_RUNNING = 'QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again.'
 export const ASK_TOO_SLOW = `QotaFolio did not answer within ${ASK_MS / 1000} seconds.`
@@ -33,24 +36,48 @@ type Socket = { path: string } | { refused: string }
  * loader follows `$` into plain functions only, so the hub is a record and these are functions. */
 export type Hub = {
   readonly room: Room
-  readonly socket: Promise<Socket>
   readonly session: Promise<Session>
-  flying: boolean
+  socket: Promise<Socket> // the last asking of `qota socket`; a path is kept, and a refusal is asked again
+  askedAt: number
+  noSocket: boolean // the last asking was refused: a change posts nothing until ASK_AGAIN_MS have passed
+  flight: Promise<void> | null
   timer: { cancel(): void } | null
   earliest: number // the time the next post may start
   urgent: boolean // an end waits: the next post goes at once, so that the session's exit does not lose it
   off: boolean // no app this plugin can post to
 }
 
-export const hubOf = (room: Room, socket: Promise<Socket>, session: Promise<Session>): Hub =>
-  ({ room, socket, session, flying: false, timer: null, earliest: 0, urgent: false, off: false })
+export function hubOf($: any, room: Room, session: Promise<Session>): Hub {
+  const hub: Hub = {
+    room, session, socket: Promise.resolve({ refused: '' }), askedAt: 0, noSocket: false,
+    flight: null, timer: null, earliest: 0, urgent: false, off: false,
+  }
+  askSocket($, hub) // the socket's first asking, at the session's start
+  return hub
+}
+
+function askSocket($: any, hub: Hub): Promise<Socket> {
+  hub.askedAt = Date.now()
+  hub.noSocket = false
+  return (hub.socket = socketOf($).then(found => {
+    hub.noSocket = 'refused' in found
+    return found
+  }))
+}
+
+/** The socket's path, or why there is none: a refusal older than `again` is asked again. */
+async function reach($: any, hub: Hub, again: number): Promise<Socket> {
+  const found = await hub.socket
+  return 'refused' in found && Date.now() - hub.askedAt >= again ? askSocket($, hub) : found
+}
 
 /** Posts what changed, now or as soon as the post in flight is answered and the gap has passed. An urgent
  * change, an agent's end, goes without the gap: a timer does not hold the session's exit, and a post in
  * flight does. */
 export function kick($: any, hub: Hub, urgent = false): void {
   hub.urgent ||= urgent
-  if (hub.off || hub.flying || !hub.room.changed || (hub.timer && !hub.urgent)) return
+  if (hub.off || hub.flight || !hub.room.changed || (hub.timer && !hub.urgent)) return
+  if (hub.noSocket && Date.now() - hub.askedAt < ASK_AGAIN_MS) return
   const wait = hub.urgent ? 0 : hub.earliest - Date.now()
   if (wait > 0) {
     hub.timer = $.clock.after(wait, () => {
@@ -62,16 +89,15 @@ export function kick($: any, hub: Hub, urgent = false): void {
   hub.timer?.cancel()
   hub.timer = null
   hub.urgent = false
-  hub.flying = true
-  post($, hub).then(
+  hub.flight = post($, hub).then(
     () => {
-      hub.flying = false
+      hub.flight = null
       kick($, hub)
     },
     () => {
       // A fault post did not meet, such as a start whose `$` call rejected: posting again would meet it
       // again at once, so the Room posts no more in this session.
-      hub.flying = false
+      hub.flight = null
       hub.off = true
     },
   )
@@ -86,11 +112,8 @@ export function retire(hub: Hub): void {
 }
 
 async function post($: any, hub: Hub): Promise<void> {
-  const socket = await hub.socket
-  if ('refused' in socket) {
-    hub.off = true
-    return
-  }
+  const socket = await reach($, hub, ASK_AGAIN_MS)
+  if ('refused' in socket) return
   const session = await hub.session
   if (hub.off) return // retired while it waited
   const now = Date.now()
@@ -135,17 +158,23 @@ function seatIsNew(text: string): boolean {
 }
 
 /** The socket's path, from the app's own `qota socket`. */
-export async function socketOf($: any): Promise<Socket> {
+async function socketOf($: any): Promise<Socket> {
   const said = await runQota($, 'socket', WORDS)
   if ('refused' in said) return said
   const path = said.out.trim()
   return path ? { path } : { refused: `${WORDS.failed}: qota socket printed nothing.` }
 }
 
-/** The room tool's answer: the app's text, or the one sentence that says why there is none. */
-export async function ask($: any, socket: Promise<Socket>, agent: string | undefined): Promise<string> {
-  const found = await socket
+/** The room tool's answer: the app's text, or the one sentence that says why there is none. A session that
+ * finds the socket only now posts itself first, so that the hub answers with its room. */
+export async function ask($: any, hub: Hub, agent: string | undefined): Promise<string> {
+  const before = hub.noSocket
+  const found = await reach($, hub, 0)
   if ('refused' in found) return found.refused
+  if (before) {
+    kick($, hub, true)
+    await hub.flight
+  }
   const query = agent ? `?agent=${encodeURIComponent(agent)}` : ''
   let answer: { status: number; text: string }
   try {
