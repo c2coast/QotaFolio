@@ -10,9 +10,9 @@ const PAGE = /^deck\/.*\.(js|css|html)$/;
 const RULES = [
   { pattern: /\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/g, fix: "Build the node with el() from deck/dom.js and set text through textContent, so a name or a sentence cannot become markup." },
   { pattern: /\beval\s*\(/g, fix: "Remove it. The page runs no code it did not ship with." },
-  { pattern: /\bfetch\s*\(/g, fix: "Remove it. The page loads nothing: the app gives it the cards through deck.show(cards)." },
-  { pattern: /\bXMLHttpRequest\b/g, fix: "Remove it. The page loads nothing: the app gives it the cards through deck.show(cards)." },
-  { pattern: /\bWebSocket\b/g, fix: "Remove it. The page has no door back into the app: the app gives it the cards through deck.show(cards)." },
+  { pattern: /\bfetch\s*\(/g, fix: "Remove it. The page loads nothing: the app imports ./deck.js and hands the cards to its export show(cards)." },
+  { pattern: /\bXMLHttpRequest\b/g, fix: "Remove it. The page loads nothing: the app imports ./deck.js and hands the cards to its export show(cards)." },
+  { pattern: /\bWebSocket\b/g, fix: "Remove it. The page has no door back into the app: the app imports ./deck.js and hands the cards to its export show(cards)." },
   {
     pattern: /(?<![&\w])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g,
     fix: "Write var(--name) for a colour of design/tokens.json, which becomes deck/tokens.css. A colour written as a number is a value the design does not know.",
