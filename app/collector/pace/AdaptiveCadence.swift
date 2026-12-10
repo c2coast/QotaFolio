@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 
 public nonisolated struct CadenceInput: Equatable, Sendable {
     public let provider: Provider

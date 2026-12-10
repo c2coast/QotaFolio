@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 public nonisolated enum PollingPolicy {
     public static let hardFloor: Duration = .seconds(180)
@@ -24,11 +23,6 @@ public nonisolated enum PollingPolicy {
         Int128(Int64.max) * attosecondsPerSecond + (attosecondsPerSecond - 1)
     private static let minimumDurationAttoseconds =
         Int128(Int64.min) * attosecondsPerSecond - (attosecondsPerSecond - 1)
-
-    static let maximumInstantValue = Duration(
-        secondsComponent: Int64.max,
-        attosecondsComponent: 999_999_999_999_999_999
-    )
 
     public static func representableDelay(
         _ requested: Duration,
@@ -89,7 +83,7 @@ public nonisolated enum PollingPolicy {
 
     /// The one definition of the consecutive-failure widening curve.
     ///
-    /// The engine writes this into the account's failure backoff, and `AdaptiveCadence` reads the
+    /// The pace writes this into the account's failure wait, and `AdaptiveCadence` reads the
     /// same curve for its scheduled delay. Two layers, one authority: an attention trigger cannot
     /// reach a request that the scheduled cadence would refuse.
     public static func failureBackoff(consecutiveFailures: Int) -> Duration {
@@ -98,22 +92,8 @@ public nonisolated enum PollingPolicy {
         return min(failureBackoffBase * (1 << (streak - 1)), cadenceCeiling)
     }
 
-    public static func isPollable(_ phase: AccountPollPhase) -> Bool {
-        switch phase {
-        case .waitingForFirstSnapshot, .current, .stale:
-            true
-        case .suspendedForReauthentication, .configurationFailure:
-            false
-        }
-    }
 
-    public static func isAttention(_ trigger: PollTrigger) -> Bool {
-        trigger.isAttention
-    }
 
-    public static func priority(for trigger: PollTrigger) -> TaskPriority? {
-        isAttention(trigger) ? .userInitiated : nil
-    }
 }
 
 /// What made the app ask an account.
@@ -127,13 +107,12 @@ public nonisolated enum PollTrigger: Equatable, Sendable {
     case networkRestored
     case manual
     case accountAdded
-    case contextChanged
 
     /// Whether somebody turned to the numbers just now: such an asking does not wait out a fresh reading.
     public var isAttention: Bool {
         switch self {
         case .panelOpened, .wake, .networkRestored, .manual, .accountAdded: true
-        case .scheduled, .work, .contextChanged: false
+        case .scheduled, .work: false
         }
     }
 

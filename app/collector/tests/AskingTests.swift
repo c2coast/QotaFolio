@@ -22,14 +22,14 @@ struct AskingTests {
     @Test("An answer the parser reads is a reading, kept with the answer, the trigger and the time it took")
     func aReading() async throws {
         let servers = Servers([.anthropicUsage: [.init(200, Answers.claude)]])
-        let (engine, desk) = try await Polls.engine(servers)
-        await engine.poll(Polls.claude, trigger: .manual, manualCycle: nil)
+        let desk = try await Polls.desk(servers)
+        await desk.poll(Polls.claude, .manual)
 
         let kept = try #require(try await desk.answered().only)
         #expect(kept.asking == Asking(account: Self.claude, at: Polls.moment, trigger: .manual, took: .seconds(2),
                                       outcome: .reading(Self.claudeReading(at: Polls.moment + 2))))
         #expect(kept.answer == Data(Answers.claude.utf8))
-        #expect(desk.reports.last?.phase == .current)
+        #expect(desk.phase(Polls.claude) == .current)
     }
 
     @Test("A refused token is refreshed once and asked with once more, and the asking is the whole flight")
@@ -39,8 +39,8 @@ struct AskingTests {
             .anthropicUsage: [.init(401, #"{"error":{"type":"authentication_error"}}"#), .init(200, Answers.claude)],
             .anthropicToken: [.init(200, rotation)],
         ])
-        let (engine, desk) = try await Polls.engine(servers)
-        await engine.poll(Polls.claude, trigger: .scheduled, manualCycle: nil)
+        let desk = try await Polls.desk(servers)
+        await desk.poll(Polls.claude, .scheduled)
 
         #expect(servers.sent(to: .anthropicUsage).map { $0.value(forHTTPHeaderField: "Authorization") }
             == ["Bearer claude-access-1", "Bearer claude-access-2"])
@@ -55,18 +55,18 @@ struct AskingTests {
     @Test("A rate limit is no reading, and no request leaves until the time the answer gave has passed")
     func aRateLimit() async throws {
         let servers = Servers([.openAIUsage: [.init(429, headers: ["Retry-After": "600"], #"{"detail":"slow down"}"#)]])
-        let (engine, desk) = try await Polls.engine(servers)
-        await engine.poll(Polls.codex, trigger: .manual, manualCycle: nil)
+        let desk = try await Polls.desk(servers)
+        await desk.poll(Polls.codex, .manual)
         // The answer came two seconds in, and asked for ten minutes from then.
-        #expect(desk.reports.last?.phase == .stale(.rateLimited(retryAt: Polls.moment + 602)))
+        #expect(desk.phase(Polls.codex) == .stale(.rateLimited(retryAt: Polls.moment + 602)))
 
         servers.clock.advance(by: .seconds(599))
-        await engine.poll(Polls.codex, trigger: .manual, manualCycle: nil)
-        await engine.poll(Polls.codex, trigger: .networkRestored, manualCycle: nil)
+        await desk.poll(Polls.codex, .manual)
+        await desk.poll(Polls.codex, .networkRestored)
         #expect(servers.sent.count == 1)
 
         servers.clock.advance(by: .seconds(1))
-        await engine.poll(Polls.codex, trigger: .manual, manualCycle: nil)
+        await desk.poll(Polls.codex, .manual)
         #expect(servers.sent.count == 2)
 
         let kept = try await desk.answered()
@@ -78,13 +78,13 @@ struct AskingTests {
     func anUnreadableAnswer() async throws {
         let unreadable = #"{"five_hour":null,"limits":[]}"#
         let servers = Servers([.anthropicUsage: [.init(200, unreadable)]])
-        let (engine, desk) = try await Polls.engine(servers)
-        await engine.poll(Polls.claude, trigger: .wake, manualCycle: nil)
+        let desk = try await Polls.desk(servers)
+        await desk.poll(Polls.claude, .wake)
 
         let kept = try #require(try await desk.answered().only)
         #expect(kept.asking == Asking(account: Self.claude, at: Polls.moment, trigger: .wake, took: .seconds(2),
                                       outcome: .noReading(.unreadableAnswer)))
         #expect(kept.answer == Data(unreadable.utf8))
-        #expect(desk.reports.last?.phase == .stale(.invalidPayload))
+        #expect(desk.phase(Polls.claude) == .stale(.invalidPayload))
     }
 }

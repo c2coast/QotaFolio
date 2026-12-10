@@ -41,7 +41,7 @@ struct CardsTests {
     /// A setup issue is the one state no recording shows, because the launch's sweep marks an account
     /// whose sign-in is missing as needing a sign-in before the first asking. The app reaches it when a
     /// sign-in vanishes while it runs: the next asking finds none. Worked by hand from `face/says.txt`:
-    /// Personal keeps the rows of its 14:05 reading. Five minutes later, past the three minutes the engine
+    /// Personal keeps the rows of its 14:05 reading. Five minutes later, past the three minutes the Collector
     /// leaves between two requests, its asking says why it brought no reading and how old the numbers
     /// are, as `states`' Attilus does.
     @Test(.timeLimit(.minutes(1)))
@@ -95,7 +95,7 @@ final class Launched {
         await catalog.load()
         let reauthenticated = await LaunchSweep.run(catalog: catalog, vault: vault)
         polling = AccountsStore(
-            clock: clock, engine: UsagePollingEngine(clock: clock, vault: vault, transport: network, appVersion: "1.4.0"),
+            clock: clock, vault: vault, transport: network, appVersion: "1.4.0", subsystem: "net.c2coast.QotaFolio.tests",
             activityLease: Unleased(), pathMonitorFactory: { StillPath() },
             systemConditions: { PollingSystemConditions(isLowPowerModeEnabled: false, thermalPressure: .nominal) },
             displayVisibilityProbe: { DisplayVisibility(areScreensAsleep: false, isSessionLocked: false) },
@@ -146,7 +146,7 @@ final class Launched {
     }
 
     func stop() async {
-        await polling.beginStop().wait()
+        polling.stop()
         await polling.history?.settled()
         await polling.closeHistory()
     }

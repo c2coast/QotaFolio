@@ -38,7 +38,7 @@ struct RequestTests {
     static let cases = [
         Wanted(account: Polls.claude, trigger: .scheduled, url: "https://api.anthropic.com/api/oauth/usage", headers: claude, spends: false),
         Wanted(account: Polls.claude, trigger: .panelOpened, url: "https://api.anthropic.com/api/oauth/usage", headers: claude, spends: true),
-        Wanted(account: Polls.codex, trigger: .contextChanged, url: "https://chatgpt.com/backend-api/wham/usage", headers: codex, spends: false),
+        Wanted(account: Polls.codex, trigger: .scheduled, url: "https://chatgpt.com/backend-api/wham/usage", headers: codex, spends: false),
         Wanted(account: Polls.codex, trigger: .manual, url: "https://chatgpt.com/backend-api/wham/usage", headers: codex, spends: true),
     ]
 
@@ -46,8 +46,8 @@ struct RequestTests {
     @MainActor
     func asks(_ wanted: Wanted) async throws {
         let servers = Servers([.anthropicUsage: [.init(200, Answers.claude)], .openAIUsage: [.init(200, Answers.codex)]])
-        let (engine, desk) = try await Polls.engine(servers)
-        await engine.poll(wanted.account, trigger: wanted.trigger, manualCycle: nil)
+        let desk = try await Polls.desk(servers)
+        await desk.poll(wanted.account, wanted.trigger)
         _ = try await desk.answered()
 
         // The guard admitted it, since it reached the servers, and nothing else was sent.

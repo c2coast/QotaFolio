@@ -84,17 +84,9 @@ public final class UsageRecord {
         onPublish?(readings, askings)
     }
 
-    /// Records the asking a settled poll's report carries, with the provider's answer whole, and
-    /// publishes it as the account's newest asking, with the account's readings read back from the
-    /// store when the asking added one. A report that settles no poll records nothing.
-    func record(_ report: PollReport) {
-        guard let asking = report.asking else { return }
-        let id = report.accountID
-        let reading: SentReading? = if case .replaced(let reading) = report.reading { reading } else { nil }
-        guard let kept = Asking(account: id, at: asking.at, trigger: asking.trigger, took: asking.took, reading: reading, phase: report.phase) else {
-            return
-        }
-        let answer = asking.answer
+    /// Records an account's asking, with the provider's answer whole, and publishes it as the account's
+    /// newest asking, with the account's readings read back from the store when the asking added one.
+    func record(_ id: QotaFolioModel.AccountID, _ kept: Asking, answer: Data?) {
         chain { recorder in
             try await recorder.record(kept, answer: answer)
             guard case .reading = kept.outcome else { return nil }

@@ -1,29 +1,25 @@
 import Foundation
 
-/// What the process tells macOS while a poll is in the air.
+/// What the process tells macOS while a poll is in the air, or a session's work waits for one.
 ///
 /// `NSActivityUserInitiatedAllowingIdleSystemSleep` says the user is waiting: it exempts the
 /// process from App Nap and from timer throttling, and it also carries
 /// `NSActivitySuddenTerminationDisabled` and `NSActivityAutomaticTerminationDisabled`. For the
-/// poll behind an open panel or a pressed Refresh that is exactly true. Asserting it for every
+/// poll behind an open panel or a pressed Refresh that is exactly true, and for the three-minute
+/// timer of an account a session works on, which App Nap would stretch. Asserting it for every
 /// flight — including a thirty-minute-tier refresh of a menu bar nobody is looking at — suppresses
 /// precisely the App Nap that makes an agent like this cheap to run.
 ///
 /// `NSActivityBackground` is what the system wants to hear from a menu-bar agent doing periodic
-/// maintenance, and `PollingPolicy.isAttention(_:)` already draws the line between the two.
+/// maintenance, and `PollTrigger.userIsWaiting` and a session's mark draw the line between the two.
 @MainActor public final class AppNapLease: ProcessActivityLeasing {
     private var token: NSObjectProtocol?
 
     public init() {}
 
-    public var isHeld: Bool {
-        token != nil
-    }
-
     /// What the lease is currently claiming: `true` for the assertion that suppresses App Nap,
-    /// `false` for the background one, `nil` while nothing is held. Readable because a control
-    /// this cheap to get wrong should be able to say what it is doing.
-    public private(set) var heldAsUserInitiated: Bool?
+    /// `false` for the background one, `nil` while nothing is held.
+    private var heldAsUserInitiated: Bool?
 
     public func begin(reason: StaticString, isUserInitiated: Bool) {
         // An attention poll starting behind a scheduled one upgrades the assertion rather than

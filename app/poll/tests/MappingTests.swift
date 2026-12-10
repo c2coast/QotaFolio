@@ -113,7 +113,7 @@ struct MappingTests {
     func eachTrigger() {
         let triggers: [(PollTrigger, String)] = [
             (.scheduled, "scheduled"), (.work, "scheduled"), (.panelOpened, "panelOpened"), (.wake, "wake"), (.networkRestored, "networkRestored"),
-            (.manual, "manual"), (.accountAdded, "accountAdded"), (.contextChanged, "contextChanged"),
+            (.manual, "manual"), (.accountAdded, "accountAdded"),
         ]
         #expect(triggers.map { Asking.Trigger($0.0).rawValue } == triggers.map(\.1))
     }

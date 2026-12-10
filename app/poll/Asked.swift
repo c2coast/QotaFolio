@@ -6,7 +6,7 @@ import QotaFolioCore
 /// reading or with the reason it has none.
 
 nonisolated extension Asking {
-    /// The asking a poll of an account was, from what the polling engine reported when it settled:
+    /// The asking a poll of an account was, from how it ended:
     /// the reading it adopted, or the phase its failure left the account in. Absent for a phase
     /// that is no failure with no reading, which no settled poll reports.
     public init?(account: QotaFolioModel.AccountID, at: Date, trigger: PollTrigger, took: Duration,
@@ -59,7 +59,6 @@ nonisolated extension Asking.Trigger {
         case .networkRestored: self = .networkRestored
         case .manual: self = .manual
         case .accountAdded: self = .accountAdded
-        case .contextChanged: self = .contextChanged
         }
     }
 }

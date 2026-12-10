@@ -91,13 +91,14 @@ public nonisolated enum ProviderEndpointPolicy {
 /// system to spare. Here the user has stated a preference to the operating system, and a
 /// request that does not ask would ignore it.
 ///
-/// The line is the line `PollingPolicy.isAttention(_:)` draws, because it is the same
-/// question: is somebody waiting for this number? A poll the user asked for — the panel opened,
-/// Refresh pressed, an account added, a wake, a network coming back — goes out whatever the
-/// path costs, because refusing it would answer a person with a blank. A `.scheduled` or
-/// `.contextChanged` poll of a menu bar nobody is looking at does not, and the refusal arrives
-/// as `URLError.networkUnavailableReason`, which the failure backoff treats as transient. The next attention trigger — including the `.networkRestored` one `NWPathMonitor`
-/// delivers — refills the panel.
+/// The line is the line `PollTrigger.userIsWaiting` draws, because it is the same question: is
+/// somebody waiting for this number? A poll the user asked for — the panel opened, Refresh
+/// pressed, an account added, a wake, a network coming back — goes out whatever the path costs,
+/// because refusing it would answer a person with a blank, and so does the asking of an account a
+/// session works on, whose number the session is about to read. A `.scheduled` poll of a menu bar
+/// nobody is looking at does not, and the refusal arrives as `URLError.networkUnavailableReason`,
+/// which the failure backoff treats as transient. The next attention trigger — including the
+/// `.networkRestored` one `NWPathMonitor` delivers — refills the panel.
 ///
 /// **Set per request, not on the session.** A session-wide setting would refuse the poll the
 /// user is watching for as readily as the one nobody asked for, and those are exactly the two
@@ -109,7 +110,7 @@ public nonisolated enum ProviderEndpointPolicy {
 /// tethered laptop to save roughly one POST an hour.
 public nonisolated enum ProviderNetworkConstraints {
   public static func apply(to request: inout URLRequest, trigger: PollTrigger) {
-    let userIsWaiting = PollingPolicy.isAttention(trigger)
+    let userIsWaiting = trigger.userIsWaiting
     request.allowsConstrainedNetworkAccess = userIsWaiting
     request.allowsExpensiveNetworkAccess = userIsWaiting
   }
