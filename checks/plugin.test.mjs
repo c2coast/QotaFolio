@@ -248,6 +248,7 @@ for (const [what, fetch, said] of [
   ["no socket file", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock failed: ENOENT: ENOENT: Was there a typo?"), "QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again."],
   ["a socket nobody listens at", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock failed: ECONNREFUSED: ECONNREFUSED"), "QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again."],
   ["an app that does not answer", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock aborted: no complete answer within 3000ms"), "QotaFolio did not answer within 3 seconds."],
+  ["an app that does not answer, on a build that ignores the timeout", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock aborted: no complete answer within 30000ms"), "QotaFolio did not answer within 30 seconds."],
 ]) {
   test(`the room tool says so when there is ${what}`, async () => {
     const state = mac({ run: async () => assert.fail("no usage asked"), fetch });

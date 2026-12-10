@@ -141,7 +141,9 @@ export async function ask($: any, socket: Promise<Socket>, agent: string | undef
     // within 3000ms" for an app that does not answer.
     const message = String(err?.message ?? err)
     if (/failed: (ENOENT|ECONNREFUSED)\b/.test(message)) return NOT_RUNNING
-    if (/aborted: no complete answer within/.test(message)) return TOO_SLOW
+    // Claude Code 2.1.332 ignores the timeout and waits its own 30 seconds: say the wait it really took.
+    const waited = /aborted: no complete answer within (\d+)ms/.exec(message)
+    if (waited) return Number(waited[1]) === ASK_MS ? TOO_SLOW : `QotaFolio did not answer within ${Math.round(Number(waited[1]) / 1000)} seconds.`
     return `${WORDS.failed}: ${message.split(/ (?:failed|aborted): /).pop()!.split('\n')[0]}`
   }
   if (answer.status === 200) return answer.text
