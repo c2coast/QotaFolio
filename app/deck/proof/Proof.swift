@@ -69,7 +69,7 @@ struct Asked: Decodable {
 }
 
 /// A question of questions.js. A question that `must` be answered yes decides tools/replay's verdict, and its
-/// budget in the kept flow is zero.
+/// budget in the kept flow is zero unless budget.json names it.
 public struct Question: Decodable, Sendable {
     public let id: String
     public let says: String

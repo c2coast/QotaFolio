@@ -70,9 +70,9 @@ export const motion = {
 };
 
 export const scale = {
-  roomy: { fromHeight: 150, nf: 11.5, nl: 15, mf: 12, pf: 12.5, gh: 15, ht: 6, sf: 12, sl: 16, af: 10.75, kf: 11, kl: 14, ks: 10.5, kc: 13, px: 11, bt: 6, bb: 8 },
-  regular: { fromHeight: 76, nf: 11, nl: 14, mf: 11.5, pf: 12, gh: 14, ht: 5, sf: 11.5, sl: 15, af: 10.5, kf: 10.5, kl: 13, ks: 10, kc: 12, px: 10, bt: 5, bb: 6 },
-  small: { fromHeight: 52, nf: 10.5, nl: 13, mf: 11, pf: 11.5, gh: 12, ht: 3, sf: 11, sl: 14, af: 10, kf: 10, kl: 12.5, ks: 10, kc: 12, px: 9, bt: 3, bb: 4 },
-  tiny: { fromHeight: 0, nf: 10.5, nl: 12.5, mf: 10.5, pf: 11, gh: 11, ht: 2, sf: 10.5, sl: 13, af: 10, kf: 10, kl: 12, ks: 10, kc: 11, px: 8, bt: 2, bb: 2 },
-  micro: { fromHeight: null, nf: 10, nl: 12, mf: 10, pf: 10.5, gh: 10, ht: 1, sf: 10.5, sl: 12, af: 10, kf: 10, kl: 12, ks: 10, kc: 11, px: 6, bt: 1, bb: 1 },
+  roomy: { fromHeight: 150, nf: 11.5, nl: 15, mf: 12, pf: 12.5, gh: 15, ht: 6, sf: 12, sl: 16, af: 10.75, kl: 14, ks: 10.5, px: 11, bt: 6, bb: 8 },
+  regular: { fromHeight: 76, nf: 11, nl: 14, mf: 11.5, pf: 12, gh: 14, ht: 5, sf: 11.5, sl: 15, af: 10.5, kl: 13, ks: 10, px: 10, bt: 5, bb: 6 },
+  small: { fromHeight: 52, nf: 10.5, nl: 13, mf: 11, pf: 11.5, gh: 12, ht: 3, sf: 11, sl: 14, af: 10, kl: 12.5, ks: 10, px: 9, bt: 3, bb: 4 },
+  tiny: { fromHeight: 0, nf: 10.5, nl: 12.5, mf: 10.5, pf: 11, gh: 11, ht: 2, sf: 10.5, sl: 13, af: 10, kl: 12, ks: 10, px: 8, bt: 2, bb: 2 },
+  micro: { fromHeight: null, nf: 10, nl: 12, mf: 10, pf: 10.5, gh: 10, ht: 1, sf: 10.5, sl: 12, af: 10, kl: 12, ks: 10, px: 6, bt: 1, bb: 1 },
 };

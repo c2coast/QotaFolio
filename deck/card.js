@@ -2,8 +2,10 @@
 // The head is Gauge at every size. Row one holds the name, in the smaller face and not bold, and the model and effort in
 // bold beside it. Row two holds the level line with the context percent at its end. Where the name would keep fewer than
 // about ten letters beside the model, the model moves down to start row two (`gauge2`). Where even that leaves the line
-// no room, the percent joins the name on row one, the line runs under them, and the model and effort take row two alone,
-// whole, wrapping at their space if they must (`gauge3`). The body below is the transcript, centred in its space, with
+// no room between the model and the percent, the line runs under the head, the full width, and the model and the percent
+// share row two (`gauge3`). Where the model and the percent do not fit one row, the percent joins the name on row one, the
+// line runs under them, and the model and effort take a row alone, whole, wrapping at their space if they must (`gauge4`).
+// The body below is the transcript, centred in its space, with
 // the card's own agents, Branch, at its foot.
 // The plan is pure: `measureOf(font) -> (text) -> width` comes in, so a test can give every letter one width.
 import { el } from "./dom.js";
@@ -192,7 +194,7 @@ export function drawCard(card, { width, height, rivals, head }, measureOf) {
     ...(family ? [drawFamily(family)] : []),
   ]);
 
-  const vars = { "--nf": px(z.nf), "--nl": px(z.nl), "--mf": px(z.mf), "--pf": px(z.pf), "--gh": px(z.gh), "--ht": px(z.ht), "--sf": px(z.sf), "--sl": px(z.sl), "--af": px(z.af), "--kf": px(z.kf), "--kl": px(z.kl), "--ks": px(z.ks), "--kb": px(z.ks - 0.5), "--kc": px(z.kc), "--px": px(z.px), "--bt": px(z.bt), "--bb": px(z.bb), "--body": px(plan.bodyHeight), "--ns": px(z.sf - 0.5) };
+  const vars = { "--nf": px(z.nf), "--nl": px(z.nl), "--mf": px(z.mf), "--pf": px(z.pf), "--gh": px(z.gh), "--ht": px(z.ht), "--sf": px(z.sf), "--sl": px(z.sl), "--af": px(z.af), "--kl": px(z.kl), "--ks": px(z.ks), "--kb": px(z.ks - 0.5), "--px": px(z.px), "--bt": px(z.bt), "--bb": px(z.bb), "--body": px(plan.bodyHeight), "--ns": px(z.sf - 0.5) };
   const content = el("div", { classes: ["content"], vars }, [el("div", { classes: ["top"] }, top), body]);
   return { content, form: plan.form, scale: plan.scale };
 }
