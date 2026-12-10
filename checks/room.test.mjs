@@ -1,7 +1,7 @@
 // The Room mod turns a stream of events into each agent's statement. The stream here is recorded from a
 // stand-in session (recordings/room/three-levels/events.jsonl): a chain of agents three levels deep, then
 // three at once, one of which fails. Every expected value is worked out by hand from the stand-in's script
-// (mock.py in the run's harness), never read off the mod.
+// (tools/standin-model.py), never read off the mod.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

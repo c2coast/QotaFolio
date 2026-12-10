@@ -37,7 +37,7 @@ private nonisolated struct RoomWords {
         self.calendar = calendar
     }
 
-    /// The lines an agent's view shows before it ends: the last twenty.
+    /// The most lines an agent's view shows: its last twenty.
     static let window = 20
     /// The longest name, caption and quoted sentence a row prints.
     static let nameMax = 40, captionMax = 90, quoteMax = 80
@@ -100,7 +100,6 @@ private nonisolated struct RoomWords {
         return phrase(doing, of: entry, in: block, listed: listed) + " · " + duration(now - doing.since)
     }
 
-    /// The old Room's words for a phase.
     func phrase(_ doing: AgentSaid.Doing, of entry: Entry, in block: Block, listed: Bool) -> String {
         let tool = doing.tool
         switch doing.phase {
@@ -226,7 +225,7 @@ private nonisolated struct RoomWords {
         return s < 60 ? "\(s)s ago" : "\(s / 60)m ago"
     }
 
-    /// "12s", "4m11s", "1h05m": the old Room's ages.
+    /// "12s", "4m11s", "1h05m".
     func duration(_ ms: Int64) -> String {
         let s = max(0, ms / 1000)
         if s < 60 { return "\(s)s" }
@@ -265,12 +264,12 @@ private nonisolated struct RoomWords {
     }
 }
 
-/// Another agent's words, safe to print into a Claude's context: one line, no markup.
+/// Another agent's words, safe to print into a Claude's context: one line, with `<` and `>` turned away.
 private func clean(_ text: String) -> String {
     unmarked(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
 }
 
-/// A whole answer, safe to print: its lines kept, no markup.
+/// A whole answer, safe to print: its lines kept, with `<` and `>` turned away.
 private func cleanBlock(_ text: String) -> String {
     text.split(separator: "\n", omittingEmptySubsequences: false)
         .map { line in

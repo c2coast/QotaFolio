@@ -75,7 +75,6 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
         public var writing: Writing?
     }
 
-    /// The old mod's phases.
     public enum Phase: String, Sendable, LenientWord {
         case calling, thinking, writing, composing, tool, waiting, compacting, idle, ended, unknown
     }
@@ -103,7 +102,7 @@ public nonisolated struct Line: Decodable, Sendable, Equatable {
         case said(String)
         /// A tool that ran: its caption, and a count or a status, never output.
         case ran(tool: String, caption: String?, result: String?, ok: Bool?, ms: Int64?)
-        /// An agent this one launched, by its id, with its description or else its name.
+        /// An agent this one launched, by its id, with its description, else its name, type or id.
         case launched(agent: String, text: String?)
         /// An agent of its own that ended, with the failure's reason or the answer's first sentence.
         case ended(agent: String, status: AgentSaid.Status, text: String?)

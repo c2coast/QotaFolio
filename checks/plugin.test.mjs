@@ -2,8 +2,8 @@
 // tool's description, and watches each agent of the session for the Room. The rule loads the mod with a
 // hand-made `on` and `$`, so it runs with no Claude Code binary. The `$` it hands out holds the calls the
 // mod may make, and any other call, a file written or a request that is not to the app's socket, fails it.
-// It hooks only events every build in use knows, and no tool of Claude Code's: such a hook turns off the
-// tool's move to the background and its live output.
+// It hooks only events every build in use knows, and puts no `tool.call` hook on a tool of Claude Code's:
+// such a hook turns off the tool's move to the background and its live output.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

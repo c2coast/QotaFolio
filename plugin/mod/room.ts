@@ -3,7 +3,7 @@
 // The hooks in register.ts turn what Claude Code hands them into Events and give each to `take`. The Room
 // keeps each agent's phase, its caption, its lines and its answer, and marks the agents that changed, so
 // that a post carries only those. It reads no clock and calls nothing: every event carries its time.
-// The phases and their moves are the old Room's. A tool's start is the end of its block in the stream, and
+// A tool's start is the end of its block in the stream, and
 // its end is the agent's next step, because the mod hooks no tool of Claude Code's.
 
 import { CaptionScanner, LINES, clean, clip, firstSentence, fold, gist, isAgentTool, said } from './lines.ts'

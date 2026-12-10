@@ -40,7 +40,6 @@ public nonisolated struct Room: Sendable {
         return fresh
     }
 
-    /// The process ended: its seat leaves.
     public mutating func end(_ pid: Int32) {
         seats[pid] = nil
         number()
@@ -207,7 +206,6 @@ nonisolated struct Block: Sendable {
     /// A pane's main loop, by its own ref, is the lead's entry for it.
     var alias: [AgentRef: AgentRef] = [:]
     private(set) var children: [AgentRef: [AgentRef]] = [:]
-    /// Each entry's parent in the tree.
     private(set) var parents: [AgentRef: AgentRef] = [:]
 
     init(session: SessionSaid, lastPost: Int64, root: AgentRef) {
@@ -259,7 +257,6 @@ nonisolated struct Block: Sendable {
 }
 
 extension AgentSaid {
-    /// Ended ten minutes ago or more.
     func gone(at now: Int64) -> Bool {
         guard status.ended, let endedAt else { return false }
         return now - endedAt >= Room.keep

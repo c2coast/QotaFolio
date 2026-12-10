@@ -6,8 +6,8 @@ import Kit
 /// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v1/session`, and
 /// `qota room` and the `room` tool ask `GET /v1/room`. The hub frames the HTTP, learns the caller's process
 /// from the kernel, fills a post with what only that process's command line says (`ClaudeFlags`), watches that
-/// process end, and hands Kit's `Room` plain values: the post, the process,
-/// its ancestors and the time on the Mac's clock. The Room's rules and its text are Kit's. Nothing is
+/// process end, and hands Kit's `Room` plain values: the post, the process, its ancestors and the time on
+/// the Mac's clock. The Room's rules and its text are Kit's. Nothing is
 /// written but the socket's file.
 ///
 /// The actor's executor is the serial queue every one of its dispatch sources runs on, so no socket call

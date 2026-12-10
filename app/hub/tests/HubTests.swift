@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 /// The hub on a real socket in a temporary folder, asked at 14:32:05 UTC on 10 December 2026. Every text
-/// below is written out by hand from the post and the Room's words in `room-as-built.md`, section 2.
+/// below is written out by hand from the post.
 @Suite("The hub")
 struct HubTests {
     static let now: Int64 = 1_796_913_125_000

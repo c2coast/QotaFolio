@@ -6,7 +6,7 @@
 // - the sentence that asks Claude to read `usage` before it launches agents.
 //
 // For the Room it watches each agent of this process as it streams (room.ts) and posts what changed to the
-// app's socket (hub.ts). It hooks no tool of Claude Code's: a tool's start and caption come from the
+// app's socket (hub.ts). It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
 // stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
 import { ask, hubOf, kick, socketOf, type Hub, type Session } from './hub.ts'

@@ -207,8 +207,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply([("text", "TEAM-FINAL")], "end_turn")
         return self.reply([("text", "Plain answer from the stand-in.")], "end_turn")
 
-    # --- responses ---------------------------------------------------------------------------------
-
     def start_stream(self):
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")

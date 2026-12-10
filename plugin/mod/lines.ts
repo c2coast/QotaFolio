@@ -1,6 +1,5 @@
 // What an agent's lines are made of, pure: a call's caption read while it is typed, a block's prose as a
-// person reads it, and a tool's result folded to a count or a status. No output is ever kept. Ported from
-// the old Room's feed.ts: its caption keys, its scanner, its sentence rules and its folding.
+// person reads it, and a tool's result folded to a count or a status. No output is ever kept.
 
 export const LINES = 100 // the last lines kept for each agent
 const CAPTION_MAX = 160 // a caption as it is typed, and as it is kept
@@ -66,7 +65,7 @@ export class CaptionScanner {
   private readonly wanted: readonly string[]
   private depth = 0
   private inString = false
-  private escape = 0 // 0 none; 1 after a backslash; 2 to 5 inside \uXXXX
+  private escape = 0 // 0 none; 1 after a backslash; 2 inside \uXXXX
   private hex = ''
   private isKey = false
   private expectKey = true

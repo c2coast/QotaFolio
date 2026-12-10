@@ -2,18 +2,16 @@ import Foundation
 import Kit
 import Testing
 
-/// The worked examples of `room-as-built.md`, section 2: a session three levels deep with ten agents,
-/// asked at 14:32:05 UTC on 10 December 2026. The post is `fixtures/room/three-levels.json`, written by
-/// hand, its agents in no particular order. The texts below are the report's, written out by hand, with
-/// four changes that make its examples agree with one another:
+/// A session three levels deep with ten agents, asked at 14:32:05 UTC on 10 December 2026. The post is
+/// `fixtures/room/three-levels.json`, written by hand, its agents in no particular order. Every text below is
+/// written out by hand from it, and four choices make the examples agree with one another:
 ///
 /// - Agent 9 starts at 14:26:50, between agents 8 and 10, because numbers follow launch order. So it
-///   finished "after 3m12s", not "after 6m40s".
-/// - Agent 8 failed at 14:29:12, the time of its parent's line, so the list says "2m ago", not "40s ago".
-/// - The block agent 6 is writing reads "changed. So a quiet…", not "changed, so a quiet…", so that its
-///   first sentence is the one the list quotes.
-/// - Agent 9's answer reads "asked for. They are…", not "asked for: tools/…", so that its first sentence
-///   is the one the list quotes.
+///   finished "after 3m12s".
+/// - Agent 8 failed at 14:29:12, the time of its parent's line, so the list says "2m ago".
+/// - The block agent 6 is writing reads "changed. So a quiet…", so that its first sentence is the one the
+///   list quotes.
+/// - Agent 9's answer reads "asked for. They are…", for the same reason.
 @Suite("The Room's text, three levels deep")
 struct RoomTextTests {
     static let now: Int64 = 1_796_913_125_000
