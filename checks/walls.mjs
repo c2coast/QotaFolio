@@ -52,8 +52,8 @@ export const walls = [
   },
   {
     folder: "kit/tests/",
-    imports: ["Foundation", "Kit", "Testing"],
-    importFix: "kit's tests use Kit and Swift Testing. A test of the app's code goes beside that code.",
+    imports: ["Foundation", "Kit", "Store", "Testing"],
+    importFix: "kit's tests use Kit and Swift Testing, and read the frozen record through Store's reader of 1.0.0's history. A test of the app's code goes beside that code.",
     calls: [],
   },
   {
@@ -144,6 +144,33 @@ export const walls = [
     ],
   },
   {
+    folder: "app/hub/",
+    imports: ["Darwin", "Dispatch", "Foundation", "Kit"],
+    importFix: "The hub is transport: it frames HTTP on a socket it is handed, learns the caller's process from the kernel, and hands Kit's Room plain values. The Room's rules and its text are Kit's.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The hub answers a socket on this Mac, and asks no server." },
+      { call: "Process", pattern: /\bProcess\b|\bposix_spawn\w*/g, fix: "The hub runs no program. A post never makes the app run one." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The hub takes its socket's path. The app derives it from its identity." },
+      { call: "the store", pattern: /\bRecorder\b|\bsqlite3?_\w+|\bDatabase(Pool|Queue)\b|\bFileManager\b/g, fix: "The Room is kept in memory. Nothing an agent says is written." },
+    ],
+  },
+  {
+    folder: "app/hub/host/",
+    imports: ["Foundation", "Hub", "OSLog"],
+    importFix: "The app's hold on the hub starts it, stops it and logs a start that failed. The hub's work is in app/hub/.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The app hands the hub's socket, which its identity derives." },
+    ],
+  },
+  {
+    folder: "app/hub/tests/",
+    imports: ["Darwin", "Foundation", "Hub", "Kit", "Testing"],
+    importFix: "The hub's tests run it on a socket in a temporary folder and ask it as qota does, and need nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the hub works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
     folder: "app/link/",
     imports: ["Darwin", "Foundation", "QotaFolioModel"],
     importFix: "The link is one path in the home folder it is handed, pointed at the bundle it is handed, and needs nothing else.",
@@ -220,7 +247,7 @@ export const walls = [
   },
   {
     folder: "app/recorder/tests/",
-    imports: ["Foundation", "GRDB", "Kit", "QotaFolioModel", "Testing"],
+    imports: ["Foundation", "GRDB", "Kit", "QotaFolioModel", "Store", "Testing"],
     importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog through QotaFolioModel, a store of an earlier version as that version's migrations left it, through GRDB, and read the store through the Recorder.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
@@ -234,13 +261,13 @@ export const walls = [
   },
   {
     folder: "app/accounts/",
-    imports: ["Foundation", "Kit", "Observation", "QotaFolioCore", "QotaFolioModel"],
+    imports: ["Foundation", "Kit", "Observation", "QotaFolioCore", "QotaFolioModel", "Store"],
     importFix: "The accounts keep the old tree's list in the Recorder's store, and read Kit's accounts back. They need nothing else.",
     calls: pure("The accounts' code"),
   },
   {
     folder: "app/accounts/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Store", "Testing"],
     importFix: "The accounts' tests run the catalog on a store in a temporary folder, and need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the accounts works in a temporary folder, never in the home folder." },
@@ -267,7 +294,7 @@ export const walls = [
   },
   {
     folder: "app/collector/",
-    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "Synchronization"],
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "Store", "Synchronization"],
     importFix: "The Collector polls through the clock, the network and the Mac it is handed. What touches the Mac itself lives in app/collector/system/.",
     calls: [
       { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Collector reads the time from the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
@@ -287,7 +314,7 @@ export const walls = [
   },
   {
     folder: "app/collector/tests/",
-    imports: ["Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
+    imports: ["Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Store", "Synchronization", "Testing"],
     importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and record into a store in a temporary folder through the Collector's own record, which logs. They need nothing else.",
     calls: [
       { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
@@ -305,7 +332,7 @@ export const walls = [
   },
   {
     folder: "app/stage/",
-    imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioCore", "Synchronization"],
+    imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioCore", "Store", "Synchronization"],
     importFix: "The stage reads a recording and plays it to the real wiring. What it stands in for of the Mac lives in app/stage/mac/.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The stage answers from the recording, and nothing it holds reaches the network." },
@@ -325,7 +352,7 @@ export const walls = [
   },
   {
     folder: "app/stage/tests/",
-    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "QotaFolioModel", "Synchronization", "Testing"],
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "QotaFolioModel", "Store", "Synchronization", "Testing"],
     importFix: "The stage's tests read recordings and play them to the launch the app runs, whose store logs and is observed, and need nothing else.",
     calls: [
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the stage seeds a store in a temporary folder, never a lane's." },
@@ -341,7 +368,7 @@ export const walls = [
   },
   {
     folder: "app/poll/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Testing"],
+    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Store", "Testing"],
     importFix: "The mapping's tests run it on values worked by hand and through a store in a temporary folder, and need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the mapping works in a temporary folder, never in the home folder." },

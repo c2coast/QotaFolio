@@ -1,6 +1,6 @@
 {
   "name": "qotafolio",
-  "version": "1.0.0",
-  "description": "Gives Claude the usage tool: how much each of your AI accounts has left, read by the QotaFolio app.",
+  "version": "1.1.0",
+  "description": "Gives Claude two tools read from the QotaFolio app: usage, how much each of your AI accounts has left, and room, every agent of the session and what it is doing.",
   "author": { "name": "c2coast" }
 }

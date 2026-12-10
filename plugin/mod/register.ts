@@ -1,6 +1,20 @@
-// QotaFolio's plugin. It does two things and nothing else: it registers one tool, `usage`, whose
-// answer is what the app's `qota usage` prints, and it adds one fixed sentence to the end of the
-// Agent tool's description. It holds no other hook, writes no file and sends no request.
+// QotaFolio's plugin. It gives Claude two tools and adds one sentence to the Agent tool's description:
+//
+// - `usage`, whose answer is what the app's `qota usage` prints;
+// - `room`, whose answer is the app's Room: every agent of this session, with its model, its effort, its
+//   context and what it is doing now;
+// - the sentence that asks Claude to read `usage` before it launches agents.
+//
+// For the Room it watches each agent of this process as it streams (room.ts) and posts what changed to the
+// app's socket (hub.ts). It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
+// stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
+
+import { ask, hubOf, kick, retire, type Hub, type Session } from './hub.ts'
+import { NOT_INSTALLED, runQota } from './qota.ts'
+import { Room } from './room.ts'
+import type { Chunk, Event } from './statement.ts'
+
+export const VERSION = '1.1.0' // the plugin's version, as .claude-plugin/plugin.json says it
 
 export const SENTENCE =
   "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit."
@@ -10,56 +24,146 @@ export const DESCRIPTION =
   'percent used, when it resets, the forecast, and how old the reading is. Read it before work that ' +
   'will spend a lot, such as launching several agents, and when the user asks which account has room.'
 
+export const ROOM_DESCRIPTION =
+  'Shows every agent of this session, its own agents and theirs too, with each one’s model, effort, how full ' +
+  'its context is and what it is doing now; give an agent’s number or name to read its latest lines, or its ' +
+  'final answer or why it failed. Read it before you ask the user what your agents are doing, and before ' +
+  'you wait on one, because the agents you launched cannot tell you while they work and this can.'
+
 export const TOOL = 'mcp__qotafolio__usage'
-export const WAIT_MS = 4000
+export const ROOM_TOOL = 'mcp__qotafolio__room'
 
-export const NOT_INSTALLED =
-  'QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.'
-export const NOT_OURS = "~/.local/bin/qota is not QotaFolio's command, so the usage cannot be read."
-export const TOO_SLOW = `QotaFolio did not answer within ${WAIT_MS / 1000} seconds.`
-
-/** The tool's text: what `qota usage` printed, or the one sentence that says why there is none. */
+/** The usage tool's text: what `qota usage` printed, or the one sentence that says why there is none. */
 export async function usageText($: any): Promise<string> {
-  const home = await $.env.get('HOME')
-  if (!home) return NOT_INSTALLED
-  // The app's own rule: a `qota` inside an app's bundle is QotaFolio's, and nothing else is run. A missing
-  // path rejects, and a dangling link answers with no realPath.
-  const found = await $.fs.stat(`${home}/.local/bin/qota`, { resolve: true }).catch(() => undefined)
-  const qota: string | undefined = found?.realPath
-  if (qota === undefined) return NOT_INSTALLED
-  if (!qota.endsWith('.app/Contents/MacOS/qota')) return NOT_OURS
-  let answer: { exitCode: number; stdout: string; stderr: string }
-  try {
-    answer = await $.process.run([qota, 'usage'], { timeoutMs: WAIT_MS })
-  } catch (err: any) {
-    // Claude Code 2.1.334 rejects both with a HooksError and no code; only its message tells them apart:
-    // "... aborted: still running after 4000ms" and "... failed to start: EACCES: permission denied, ...".
-    const message = String(err?.message ?? err)
-    if (/aborted: still running after/.test(message)) return TOO_SLOW
-    const reason = message.split('failed to start: ').pop()!.split('\n')[0]
-    return `QotaFolio could not read the usage: ${reason}`
-  }
-  if (answer.exitCode !== 0) {
-    const said = answer.stderr.split('\n')[0].trim()
-    return `QotaFolio could not read the usage: ${said || `qota ended with exit code ${answer.exitCode}.`}`
-  }
-  return answer.stdout
+  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage' })
+  return 'refused' in said ? said.refused : said.out
 }
+
+/** This process's Room and its way to the app. A cleared session starts both again. */
+let hub: Hub | undefined
+
+/** Takes one event into the Room and posts what changed. A fault in the Room never reaches the session.
+ * Returns the calls of the agent's last step that ended with the event. */
+function take($: any, e: Event): string[] {
+  if (!hub) return []
+  try {
+    const ended = hub.room.take(e)
+    kick($, hub, e.ev === 'complete' || e.ev === 'report' || e.ev === 'failure')
+    return ended
+  } catch {
+    return []
+  }
+}
+
+/** Starts the Room for a session: the socket's path from the app, and what the session says of itself. The
+ * Room of the session before it, in this process, posts no more. */
+function start($: any, cwd: string): void {
+  if (hub) retire(hub)
+  const room = new Room(Date.now())
+  room.cwd = cwd
+  const session = (async (): Promise<Session> => {
+    const [id, version, home, usage] = await Promise.all([
+      $.session.id(),
+      $.session.version(),
+      $.env.get('HOME'),
+      $.session.usage().catch(() => undefined),
+    ])
+    room.home = home ?? ''
+    const window = usage?.context?.window
+    if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
+    return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, lead: null, member: null }
+  })()
+  hub = hubOf($, room, session)
+  kick($, hub)
+}
+
+/** The results of an agent's calls that just ended, from its transcript, folded into their lines. */
+async function results($: any, agent: string, ids: string[]): Promise<void> {
+  const last = 2 + 2 * ids.length
+  const rows = await $.session.messages(agent === 'main' ? { last } : { agentId: agent, last })
+  if (!Array.isArray(rows)) return
+  const found = new Map<string, { id: string; text: string; isError: boolean }>()
+  for (const row of rows) {
+    for (const r of [...(row?.toolUses ?? []), ...(row?.toolResults ?? [])]) {
+      const id = r?.tool_use_id
+      if (ids.includes(id) && typeof r.text === 'string') found.set(id, { id, text: r.text, isError: r.isError === true })
+    }
+  }
+  if (found.size > 0) take($, { t: Date.now(), ev: 'results', agent, results: [...found.values()] })
+}
+
+/** Why an agent failed or stopped: no event says it, and its own last transcript row does. */
+async function failure($: any, agent: string): Promise<void> {
+  const rows = await $.session.messages({ agentId: agent, last: 1 })
+  const row = Array.isArray(rows) ? rows.at(-1) : undefined
+  if (row?.role === 'assistant' && typeof row.text === 'string' && row.text.trim())
+    take($, { t: Date.now(), ev: 'failure', agent, text: row.text })
+}
+
+/** The context window of each agent that streamed without one: Claude Code lists it beside the agent. */
+async function windows($: any): Promise<void> {
+  for (const a of await $.agent.list()) {
+    if (typeof a?.contextWindowSize === 'number') take($, { t: Date.now(), ev: 'window', agent: a.id, window: a.contextWindowSize })
+  }
+}
+
+/** A chunk of the stream as the Room reads it, or undefined for a kind it does not read. */
+function chunkOf(c: any): Chunk | undefined {
+  switch (c?.kind) {
+    case 'text':
+    case 'thinking':
+      return { kind: c.kind, index: c.index, text: String(c.text ?? '') }
+    case 'tool':
+      return { kind: 'tool', index: c.index, id: c.id, name: c.name }
+    case 'input':
+      return { kind: 'input', index: c.index, json: String(c.json ?? '') }
+    case 'stop':
+      return { kind: 'stop', usage: c.usage ?? null }
+    default:
+      return undefined
+  }
+}
+
+const effortOf = (effort: unknown): string | null =>
+  typeof effort === 'string' ? effort : typeof effort === 'number' ? String(effort) : null
+const STATUS = { completed: 'finished', failed: 'failed' } as const
 
 export function register(on: any) {
   on('session.start', async ($: any, e: any, next: any) => {
-    await $.tool.register({
-      name: 'usage',
-      description: DESCRIPTION,
-      inputSchema: { type: 'object', properties: {} },
-      isReadOnly: true,
-      isConcurrencySafe: true,
-      searchHint: 'usage limits accounts plan quota left resets forecast',
-    })
+    // Both at once: the session's start waits for its hooks.
+    await Promise.all([
+      $.tool.register({
+        name: 'usage',
+        description: DESCRIPTION,
+        inputSchema: { type: 'object', properties: {} },
+        isReadOnly: true,
+        isConcurrencySafe: true,
+        searchHint: 'usage limits accounts plan quota left resets forecast',
+      }),
+      $.tool.register({
+        name: 'room',
+        description: ROOM_DESCRIPTION,
+        inputSchema: {
+          type: 'object',
+          properties: {
+            agent: { type: 'string', description: "One agent's number or name, from the list. Leave it out for the whole room." },
+          },
+        },
+        isReadOnly: true,
+        isConcurrencySafe: true,
+        searchHint: 'room agents subagents teammates doing status progress context model effort',
+      }),
+    ])
+    start($, String(e?.cwd ?? ''))
     return next(e)
   })
 
   on('tool.call', { tool: TOOL }, async ($: any) => ({ result: await usageText($) }))
+
+  on('tool.call', { tool: ROOM_TOOL }, async ($: any, e: any) => {
+    const agent = typeof e?.agent === 'string' || typeof e?.agent === 'number' ? String(e.agent).trim() : ''
+    return { result: hub ? await ask($, hub, agent || undefined) : NOT_INSTALLED }
+  })
 
   // Appended on the way out, so it lands on whatever text the engine and the mods beneath wrote.
   on('tool.describe', { tool: 'Agent' }, async ($: any, e: any, next: any) => {
@@ -67,4 +171,98 @@ export function register(on: any) {
     const before = described.description ? `${described.description}\n\n` : ''
     return { ...described, description: before + SENTENCE }
   })
+
+  // An agent's place in the Room, beside its parent. Its brief passes as it was written.
+  on('agent.spawn', async ($: any, e: any, next: any) => {
+    const started = await next(e)
+    const id = started?.agentId
+    if (typeof id !== 'string') return started
+    const t = Date.now()
+    if (e.resume?.agentId) take($, { t, ev: 'resume', agent: e.resume.agentId, text: String(e.prompt ?? '') })
+    else {
+      const kind = !started.teammateId ? 'subagent' : started.teammateId === id ? 'pane' : 'teammate'
+      take($, {
+        t,
+        ev: 'spawn',
+        agent: id,
+        parent: e.parentAgentId ?? 'main',
+        kind,
+        name: e.name ?? null,
+        description: e.description ?? null,
+        type: e.subagentType ?? null,
+        model: started.model ?? null,
+        call: e.tool_use_id || null,
+        brief: String(e.prompt ?? ''),
+      })
+    }
+    return started
+  })
+
+  // What the main loop is asked. An agent's brief comes with its spawn. A teammate's message comes in its
+  // envelope: to a lead after session.receive told it, which the Room takes once, and to a pane as its brief.
+  on('turn.start', async ($: any, e: any, next: any) => {
+    const text = String(e.text ?? '')
+    const mate = /<teammate-message\b[^>]*\bteammate_id="([^"]+)"[^>]*>([\s\S]*?)<\/teammate-message>/.exec(text)
+    if (e.agentId !== undefined) return next(e)
+    if (mate) take($, { t: Date.now(), ev: 'receive', agent: 'main', from: mate[1]!, text: mate[2]!.trim() })
+    else take($, { t: Date.now(), ev: 'turn', agent: 'main', text })
+    return next(e)
+  })
+
+  // The stream: each chunk to the Room, then on unchanged. The work per chunk is small and in memory.
+  on('turn.step', async function* ($: any, e: any, next: any) {
+    const agent: string = e.agentId ?? 'main'
+    const ended = take($, { t: Date.now(), ev: 'step', agent, model: String(e.model ?? ''), effort: effortOf(e.effort) })
+    if (ended.length > 0) results($, agent, ended).catch(() => {})
+    const stream = next(e)
+    let item = await stream.next()
+    let stopped = false
+    while (!item.done) {
+      const chunk = chunkOf(item.value)
+      if (chunk) take($, { t: Date.now(), ev: 'chunk', agent, chunk })
+      stopped ||= chunk?.kind === 'stop'
+      yield item.value
+      item = await stream.next()
+    }
+    if (stopped && hub?.room.lacksWindow(agent)) windows($).catch(() => {})
+    return item.value
+  })
+
+  on('turn.complete', async ($: any, e: any, next: any) => {
+    const agent: string = e.agentId ?? 'main'
+    const ended = take($, { t: Date.now(), ev: 'complete', agent, answer: String(e.answer ?? '') })
+    if (ended.length > 0) results($, agent, ended).catch(() => {})
+    return next(e)
+  })
+
+  on('agent.report', async ($: any, e: any, next: any) => {
+    const status = STATUS[e.status as keyof typeof STATUS] ?? 'stopped'
+    take($, { t: Date.now(), ev: 'report', agent: e.agentId, status, text: String(e.text ?? '') })
+    if (status !== 'finished') failure($, e.agentId).catch(() => {})
+    return next(e)
+  })
+
+  on('session.receive', async ($: any, e: any, next: any) => {
+    const from = e.origin?.teammate ?? e.origin?.plugin ?? e.origin?.kind ?? 'unknown'
+    take($, { t: Date.now(), ev: 'receive', agent: e.agentId ?? 'main', from: String(from), text: String(e.text ?? '') })
+    return next(e)
+  })
+
+  on('session.compact', async ($: any, e: any, next: any) => {
+    const agent: string = e.agentId ?? 'main'
+    if (e.trigger === 'precompute') return next(e)
+    take($, { t: Date.now(), ev: 'compacting', agent })
+    const done = await next(e)
+    take($, {
+      t: Date.now(),
+      ev: 'compacted',
+      agent,
+      skipped: done?.skip !== undefined,
+      ...numbers({ before: done?.tokensBefore, after: done?.tokensAfter }),
+    })
+    return done
+  })
 }
+
+const numbers = (o: Record<string, unknown>): Record<string, number> =>
+  Object.fromEntries(Object.entries(o).filter((kv): kv is [string, number] => typeof kv[1] === 'number'))

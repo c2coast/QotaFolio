@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+import Store
 
 /// `tools/forecast`: what the forecast said at every recorded poll, in each limit's verdict and in
 /// the sentences a person reads, what then happened, and how often it was right. Reads a history

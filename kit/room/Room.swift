@@ -1,0 +1,286 @@
+import Foundation
+
+/// The Room: every Claude Code session that posts to the app, and every agent each one holds. The hub
+/// hands it each post with the peer's process id and the time, tells it when a process ends, and asks
+/// it for the text of `room`. It holds nothing on disk and reads no clock.
+///
+/// - One seat for each process. A new session id on the same process replaces the seat, which covers
+///   `/clear` and a resume. A session lives in one seat.
+/// - An agent's statement replaces its earlier one whole, except that `lines` left out keeps the lines.
+/// - An ended agent leaves ten minutes after it ended. A seat leaves when its process ends.
+/// - Each agent gets a number in launch order, never reused in the room. The main loop is `lead`.
+/// - A teammate in a pane of its own posts from its own seat, which names its lead's session and its own
+///   name. Its room is its lead's: its main loop fills the lead's entry for the teammate of that name,
+///   and its agents print under that entry and draw their numbers from the lead's room.
+public nonisolated struct Room: Sendable {
+    private var seats: [Int32: Seat] = [:]
+    /// The numbers given in each room, by the session id of the room's lead seat.
+    private var numbers: [String: Numbers] = [:]
+
+    /// How long an ended agent stays: ten minutes.
+    static let keep: Int64 = 600_000
+
+    public init() {}
+
+    /// Keeps what a session said. True when no seat was held for this post's session before it, so the
+    /// session posts every agent it holds, lines included.
+    public mutating func take(_ post: SessionPost, from pid: Int32, at now: Int64) -> Bool {
+        let fresh = seats[pid]?.session.id != post.session.id
+        if fresh {
+            seats = seats.filter { $0.value.session.id != post.session.id }
+            seats[pid] = Seat(session: post.session, lastPost: now)
+        }
+        seats[pid]?.take(post, at: now)
+        seats = seats.mapValues { seat in
+            var seat = seat
+            seat.agents = seat.agents.filter { !$0.value.gone(at: now) }
+            return seat
+        }
+        number()
+        return fresh
+    }
+
+    public mutating func end(_ pid: Int32) {
+        seats[pid] = nil
+        number()
+    }
+
+    /// The rooms there are: each seat that leads one, with its panes, the most recently active first.
+    func rooms(at now: Int64) -> [Block] {
+        roots.map { block($0, at: now) }.sorted { ($0.lastPost, $0.session.id) > ($1.lastPost, $1.session.id) }
+    }
+
+    /// The room of the asker whose process and its ancestors are `ancestors`, nearest first: the room of
+    /// the first seat among them. Nil when no seat is among them.
+    func room(for ancestors: [Int32], at now: Int64) -> Block? {
+        ancestors.lazy.compactMap { self.seats[$0] }.first.map { block(root(of: $0), at: now) }
+    }
+
+    // MARK: - Rooms and their numbers
+
+    /// The seats that lead a room: those that name no lead, and panes whose lead has no seat.
+    private var roots: [Seat] {
+        seats.values.filter { root(of: $0).session.id == $0.session.id }
+    }
+
+    private func root(of seat: Seat) -> Seat {
+        guard let lead = seat.session.lead, let held = seats.values.first(where: { $0.session.id == lead }) else { return seat }
+        return held
+    }
+
+    private func panes(of root: Seat) -> [Seat] {
+        seats.values.filter { $0.session.lead == root.session.id && $0.session.id != root.session.id }
+            .sorted { $0.session.id < $1.session.id }
+    }
+
+    /// The lead's entry for the teammate a pane is.
+    private func entry(in root: Seat, for pane: Seat) -> AgentSaid? {
+        root.agents.values.filter { $0.kind == .pane && $0.name != nil && $0.name == pane.session.member }
+            .min { $0.startedAt < $1.startedAt }
+    }
+
+    /// Every agent of a room that takes a number, by where it was said: the lead seat's agents, each
+    /// pane's agents, and the main loop of a pane its lead holds no entry for.
+    private func numbered(_ root: Seat) -> [(ref: AgentRef, startedAt: Int64)] {
+        var out: [(ref: AgentRef, startedAt: Int64)] = root.agents.values.filter { $0.id != "main" }
+            .map { (AgentRef(root.session.id, $0.id), $0.startedAt) }
+        for pane in panes(of: root) {
+            for agent in pane.agents.values where agent.id != "main" || entry(in: root, for: pane) == nil {
+                out.append((AgentRef(pane.session.id, agent.id), agent.startedAt))
+            }
+        }
+        return out.sorted { ($0.startedAt, $0.ref.session, $0.ref.agent) < ($1.startedAt, $1.ref.session, $1.ref.agent) }
+    }
+
+    /// Gives each new agent the room's next number, in launch order, and forgets the numbers of agents
+    /// that left. A number is never given twice in one room.
+    private mutating func number() {
+        var kept: [String: Numbers] = [:]
+        for root in roots {
+            var given = numbers[root.session.id] ?? Numbers()
+            let here = numbered(root)
+            let refs = Set(here.map(\.ref))
+            given.byAgent = given.byAgent.filter { refs.contains($0.key) }
+            for (ref, _) in here where given.byAgent[ref] == nil {
+                given.byAgent[ref] = given.next
+                given.next += 1
+            }
+            kept[root.session.id] = given
+        }
+        numbers = kept
+    }
+
+    // MARK: - The block a room prints as
+
+    private func block(_ root: Seat, at now: Int64) -> Block {
+        let given = numbers[root.session.id]?.byAgent ?? [:]
+        var block = Block(session: root.session, lastPost: root.lastPost, root: AgentRef(root.session.id, "main"))
+        let main = root.agents["main"] ?? .unheard(nil)
+        block.add(Entry(key: block.root, number: nil, agent: main, home: root.session.id, parent: nil))
+        for agent in root.agents.values where agent.id != "main" && !agent.gone(at: now) {
+            let key = AgentRef(root.session.id, agent.id)
+            block.add(Entry(key: key, number: given[key], agent: agent, home: root.session.id, parent: parent(agent, in: root)))
+        }
+        for pane in panes(of: root) {
+            block.lastPost = max(block.lastPost, pane.lastPost)
+            let own = pane.agents["main"]
+            let joined: AgentRef
+            if let lead = entry(in: root, for: pane) {
+                joined = AgentRef(root.session.id, lead.id)
+                if var entry = block.entries[joined], let own {
+                    entry.agent.fill(from: own)
+                    entry.home = pane.session.id
+                    block.entries[joined] = entry
+                }
+            } else {
+                joined = AgentRef(pane.session.id, "main")
+                var agent = own ?? .unheard(pane.session.member)
+                agent.name = pane.session.member ?? agent.name
+                block.add(Entry(key: joined, number: given[joined], agent: agent, home: pane.session.id, parent: block.root))
+            }
+            block.alias[AgentRef(pane.session.id, "main")] = joined
+            for agent in pane.agents.values where agent.id != "main" && !agent.gone(at: now) {
+                let key = AgentRef(pane.session.id, agent.id)
+                block.add(Entry(key: key, number: given[key], agent: agent, home: pane.session.id, parent: parent(agent, in: pane)))
+            }
+        }
+        block.link()
+        return block
+    }
+
+    /// The agent's parent as said in its seat. The main loop's own agents hang under it.
+    private func parent(_ agent: AgentSaid, in seat: Seat) -> AgentRef {
+        AgentRef(seat.session.id, agent.parent ?? "main")
+    }
+}
+
+/// What one process said: its session, and its agents by id.
+private nonisolated struct Seat: Sendable {
+    var session: SessionSaid
+    var agents: [String: AgentSaid] = [:]
+    var lastPost: Int64
+
+    mutating func take(_ post: SessionPost, at now: Int64) {
+        session = post.session
+        lastPost = now
+        for var agent in post.agents {
+            if agent.lines == nil { agent.lines = agents[agent.id]?.lines }
+            agents[agent.id] = agent
+        }
+    }
+}
+
+private nonisolated struct Numbers: Sendable {
+    var next = 1
+    var byAgent: [AgentRef: Int] = [:]
+}
+
+/// An agent, by the session that said it and its id there.
+nonisolated struct AgentRef: Hashable, Sendable {
+    let session: String
+    let agent: String
+    init(_ session: String, _ agent: String) {
+        self.session = session
+        self.agent = agent
+    }
+}
+
+/// One agent of a room, as it prints.
+nonisolated struct Entry: Sendable {
+    let key: AgentRef
+    /// Nil for the lead.
+    let number: Int?
+    var agent: AgentSaid
+    /// The session whose ids its lines name.
+    var home: String
+    /// Its parent as said, before a pane's main loop is read as the lead's entry for it.
+    var parent: AgentRef?
+}
+
+/// One room as it prints: its lead seat's session, and its agents as a tree.
+nonisolated struct Block: Sendable {
+    let session: SessionSaid
+    var lastPost: Int64
+    let root: AgentRef
+    var entries: [AgentRef: Entry] = [:]
+    /// A pane's main loop, by its own ref, is the lead's entry for it.
+    var alias: [AgentRef: AgentRef] = [:]
+    private(set) var children: [AgentRef: [AgentRef]] = [:]
+    private(set) var parents: [AgentRef: AgentRef] = [:]
+
+    init(session: SessionSaid, lastPost: Int64, root: AgentRef) {
+        self.session = session
+        self.lastPost = lastPost
+        self.root = root
+    }
+
+    mutating func add(_ entry: Entry) { entries[entry.key] = entry }
+
+    /// Hangs each entry under its parent, the lead when its parent is not in the room, in launch order.
+    mutating func link() {
+        children = [:]
+        parents = [:]
+        for entry in entries.values where entry.key != root {
+            let up = entry.parent.map { alias[$0] ?? $0 }.flatMap { entries[$0] == nil ? nil : $0 } ?? root
+            children[up, default: []].append(entry.key)
+            parents[entry.key] = up
+        }
+        for (key, kids) in children {
+            children[key] = kids.sorted {
+                let a = entries[$0]!, b = entries[$1]!
+                return (a.agent.startedAt, a.number ?? 0) < (b.agent.startedAt, b.number ?? 0)
+            }
+        }
+    }
+
+    /// The entry an id names in a session of this room.
+    func entry(_ id: String, in session: String) -> Entry? {
+        let ref = AgentRef(session, id)
+        return entries[alias[ref] ?? ref]
+    }
+
+    /// The entries in print order, each with its depth: the lead first at depth 0.
+    var tree: [(entry: Entry, depth: Int)] {
+        var out: [(Entry, Int)] = []
+        func walk(_ key: AgentRef, _ depth: Int) {
+            guard let entry = entries[key] else { return }
+            out.append((entry, depth))
+            for kid in children[key] ?? [] { walk(kid, depth + 1) }
+        }
+        walk(root, 0)
+        return out
+    }
+
+    func kids(of entry: Entry) -> [Entry] { (children[entry.key] ?? []).compactMap { entries[$0] } }
+
+    func parent(of entry: Entry) -> Entry? { parents[entry.key].flatMap { entries[$0] } }
+}
+
+extension AgentSaid {
+    func gone(at now: Int64) -> Bool {
+        guard status.ended, let endedAt else { return false }
+        return now - endedAt >= Room.keep
+    }
+
+    /// A main loop that has not posted yet.
+    static func unheard(_ name: String?) -> AgentSaid {
+        AgentSaid(id: "main", kind: .main, name: name, status: .unknown, startedAt: 0)
+    }
+
+    /// A pane's main loop fills the lead's entry for it with what only the pane knows. Until the pane's first
+    /// request has come back, it knows no model, effort or context, and the entry keeps what the lead launched it with.
+    mutating func fill(from own: AgentSaid) {
+        model = own.model ?? model
+        effort = own.effort ?? effort
+        context = own.context ?? context
+        doing = own.doing
+        lines = own.lines
+    }
+
+    init(id: String, kind: Kind, name: String?, status: Status, startedAt: Int64) {
+        self.init(
+            id: id, kind: kind, parent: nil, name: name, description: nil, type: nil, model: nil, effort: nil,
+            context: nil, status: status, doing: nil, startedAt: startedAt, endedAt: nil, failure: nil,
+            answer: nil, lines: nil)
+    }
+}

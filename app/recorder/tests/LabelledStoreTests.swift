@@ -1,6 +1,7 @@
 import Foundation
 internal import GRDB
 import Kit
+@testable import Store
 import Testing
 
 /// The store's second migration: a labelled limit goes in and comes back the same, a reading the

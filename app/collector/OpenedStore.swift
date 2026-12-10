@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 import QotaFolioCore
+import Store
 
 public extension UsageRecord {
     /// Opens the store at `file` as a launch does and, until a migration from version 1.0.0 has

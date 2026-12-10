@@ -11,14 +11,14 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 | Path | What it holds |
 |---|---|
 | `Sources/` | The old tree: version 1.0.0's app, the `qota` command and their libraries. |
-| `kit/` | Pure Swift, the target `Kit`: the values, the Engine, and what the app says of an account at a moment. It uses Foundation only, and reads no clock and no file. |
+| `kit/` | Pure Swift, the target `Kit`: the values, the Engine, what the app says of an account at a moment, and the Room, in `kit/room/`. It uses Foundation only, and reads no clock and no file. |
 | `providers/` | One folder for each provider. |
-| `plugin/` | The Claude Code plugin, in TypeScript: one tool, `usage`, whose answer is what `qota usage` prints, and one fixed sentence at the end of the Agent tool's description. It holds no other hook. `checks/plugin.test.mjs` holds that. |
-| `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `signin/`, `stage/` and `views/`. |
+| `plugin/` | The Claude Code plugin, in TypeScript, whose code is the mod, `plugin/mod/`: the tool `usage`, whose answer is what `qota usage` prints; the tool `room`, whose answer is the app's Room; one fixed sentence at the end of the Agent tool's description; and the Room's watch on each agent, which posts each agent's statement to the app's socket. |
+| `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `hub/`, `signin/`, `stage/` and `views/`. |
 | `design/` | `tokens.json`: every design value, with its why. `tools/gen` writes the values into Kit's `Tokens`. |
 | `checks/` | The rules, as node tests. |
-| `tools/` | `forecast`, `migrate`, `capture` and `gen`, and the release lane in `release/`. Each tool says what it does at its head. |
-| `recordings/` | `usage/<name>/`: the recordings the stage runs. |
+| `tools/` | `forecast`, `migrate`, `capture`, `gen`, `standin` and `hub`, and the release lane in `release/`. `standin` runs a Claude Code session against a stand-in model, and `hub` runs the app's real hub on a socket it is given, with no app. Each tool says what it does at its head. |
+| `recordings/` | `usage/<name>/`: the recordings the stage runs. `room/<name>/`: a stand-in session's events, as the mod took them, and its posts. |
 | `Assets/`, `docs/` | The app icon. The release documents and the pictures in `README.md`. |
 | `project.yml` | The XcodeGen spec. It includes the generated `project-providers.yml`. `Package.swift` builds the old tree's libraries, `QotaFolioModel` and `QotaFolioCore`. |
 | `.claude/skills/verify-qotafolio/` | The verify skill, which proves the app on the stage with its script `bin/qfv`. |
@@ -29,9 +29,10 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 - **A provider** is a folder `providers/<name>/`. It holds exactly `provider.json`, what the provider is as data, `request.swift`, its usage request, `parse.swift`, its parser, `fixtures/`, `signin/`, its sign-in flow, and `mark.xcassets/`, its mark. `tools/gen` writes the catalog of providers from the folders, so no list outside a folder names a provider. Every sign-in compiles into one framework, so the files and types in `signin/` carry the provider's name, such as `ClaudeSignIn`.
 - **A reading** is what one poll of an account said: each limit, how much of it is used, and when it resets. **A limit** is the week, a model's week, a session, or another length that a provider sends.
 - **The Engine** forecasts an account's week from its readings. It is in `kit/engine/forecast/`.
-- **The Recorder** is the one writer of the store, `history.sqlite`. **The vault** is the one keeper of the sign-ins. **The Collector** asks each provider for each account's usage. Each is a folder of `app/`.
+- **The Recorder** is the one writer of the store, `history.sqlite`. It is the library `Store`. **The vault** is the one keeper of the sign-ins. **The Collector** asks each provider for each account's usage. **The hub** is the app's one socket, `hub.sock` in the support folder: a Claude Code session posts to the Room through it, and `qota room` asks through it. The app starts it while it holds its single-instance lease, through `app/hub/host/`, and runs on without the Room when it cannot. Each is a folder of `app/`.
+- **The Room** is every agent of every Claude Code session that posts to the app, with its model, its effort, its context and what it is doing. **A statement** is what a session says of its agents, **a post** is a statement sent to the hub, and **a seat** is the place in the Room of one Claude Code process. Kit keeps the Room in memory, in `kit/room/`, and writes its text once: `qota room` and the `room` tool print that text. The mod learns the socket's path by running `qota socket` through the link, and posts to it.
 - **The identity** is the app's bundle identifier: `net.c2coast.QotaFolio`, with `.dev` added for a development build. `AppIdentity` derives every name the app owns from it.
-- **The link** is `~/.local/bin/qota`, which points at the `qota` inside the running app. The plugin runs `qota usage` through it. The release identity remakes it at every launch, and a development build or a lane keeps none. `app/link/` holds it.
+- **The link** is `~/.local/bin/qota`, which points at the `qota` inside the running app. The plugin runs `qota usage` and `qota socket` through it. The release identity remakes it at every launch, and a development build or a lane keeps none. `app/link/` holds it.
 - **The stage** is the real app on a recording instead of the Mac. It reaches no network and no login Keychain. A Debug build runs it under **a lane**, an identity of its own such as `net.c2coast.QotaFolio.dev.verify`.
 - **A fixture** is data in a `fixtures/` folder. **A fixture pair** is a provider's answer as it came, `<name>.raw.json`, beside what it must give, `<name>.reading.json`, which is worked out by hand. The header of `app/providers/tests/Expected.swift` says what a `.reading.json` holds.
 - **A recording** is the app's world at one moment, in `recordings/usage/<name>/`. It holds the accounts, their history, the answer each request gets, and `says.txt`, what the panel says, which is worked out by hand.
@@ -44,6 +45,10 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 `make check` runs every rule in `checks/`. Each line names the file that holds the rule.
 
 - The Swift of each folder keeps to its wall. `walls.mjs` lists the walls, and `walls.test.mjs` checks them. For example, Kit reads no clock, a provider sends no request, the Collector reaches the Mac only through `app/collector/system/`, and the stage reaches no network.
+- The hub is transport: `app/hub/` imports only Darwin, Dispatch, Foundation and Kit, runs no program, sends no request to a server, reads no home folder and writes no store. The Room's rules and its text are Kit's. It is a wall in `walls.mjs`.
+- The plugin gives Claude two tools, `usage` and `room`, and one sentence at the end of Agent's description, which a `tool.describe` hook on Agent adds. It puts a `tool.call` hook only on its own two tools, hooks no event that Claude Code 2.1.332 does not know, writes no file, runs only a `qota` inside an app's bundle, and sends a request only to the app's socket, with a wait of 300 ms for a post: `plugin.test.mjs`.
+- The mod replays a recorded stand-in session, three levels of agents, and gives each recorded post back. Kit's tests read the same posts into texts worked out by hand, so the recording is held from both sides. The mod's other expected values are worked out by hand from the stand-in's script: `room.test.mjs`.
+- A target imports only a module that it depends on. The compiler refuses any other import, because `project.yml` sets `DIAGNOSE_MISSING_TARGET_DEPENDENCIES` to an error. A new folder that others import is a library with its own target, as `Store` and `Hub` are.
 - Only `app/vault/` touches the Keychain: `keychain.test.mjs`.
 - The app opens a page or another app only through the browser edge, `BrowserOpening`: `browser.test.mjs`, which reads the old tree too.
 - A fixture or a recording holds no email address, account id or home path, because the repository is public: `privacy.test.mjs`. It finds only addresses, ids in the shape of a UUID and home paths, and its breach says what to write instead.
@@ -70,10 +75,10 @@ No check holds these rules, so keep them yourself:
 
 ## Proving a change
 
-`make test`, the verify skill's `qfv build` and the tools all write `QotaFolio.xcodeproj`. Run only one of them at a time in a worktree.
+`make test`, the verify skill's `qfv build` and `qfv room`, and the tools all write `QotaFolio.xcodeproj`. Run only one of them at a time in a worktree.
 
 1. Run `make check`. It takes about a second. Its last line starts with `check: pass` or `check: fail`.
-2. If you changed Swift, run `make test`. It builds the app unsigned with its tools, and runs `KitTests`, `GraphTests` and `AppTests`. It also runs every fixture pair, and holds every card to its recording's `says.txt`. It takes minutes. Its last line starts with `test: pass` or `test: fail`.
+2. If you changed Swift, run `make test`. It builds the app unsigned with its tools, and runs `KitTests`, `GraphTests`, `AppTests` and `HubTests`. It also runs every fixture pair, and holds every card to its recording's `says.txt`. It takes minutes. Its last line starts with `test: pass` or `test: fail`.
 3. If you changed the forecast or its sentences, run `tools/forecast`. It prints every poll's verdict on the frozen record, and the score. `--at after-banked-reset` prints one moment as the app says it.
 4. If you changed the graph, run `tools/forecast --draw after-banked-reset`. It writes a PNG and prints its path. Read the file. `--dark` and the other flags set the look.
 5. If you changed a parser or a fixture, run `make test`. Then run `tools/capture <store> --replay` on a store that holds real answers, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`. The tool opens it to read only. Each line is `same`, or a difference that your change explains.
@@ -81,5 +86,6 @@ No check holds these rules, so keep them yourself:
 7. If you changed a design value, edit `design/tokens.json`, run `tools/gen`, and commit both files.
 8. If you added a provider, copy the folder of a provider with the same kind of sign-in under the new name. Rename the provider in its files and types, and write its `provider.json`. Run `tools/gen`, which says what is wrong in a `provider.json`. Then run `make check` and `make test`, and add a recording.
 9. If you changed what a person sees or does, prove it on the stage. Read `.claude/skills/verify-qotafolio/SKILL.md`, run its `bin/qfv launch <recording>`, and follow the recipe in the skill's `features/` for what you changed. A launch puts an item in the owner's menu bar, so ask him first. If what a card says changes, change the `says.txt` of each recording that shows it, by hand.
+10. If you changed the Room, the hub or the mod, run `make check`, and `make test` for the Swift. Then run the verify skill's `bin/qfv room`, and `bin/qfv room --build 2.1.332` for the oldest build in use. It launches no app, so it needs nobody's word. It takes about a minute, and its last line starts with `room: pass` or `room: fail`. Its recipe, and what it holds, are the skill's `features/room.md`.
 
 To build without tests, follow "Build from source" in `README.md`. The build needs no signing.

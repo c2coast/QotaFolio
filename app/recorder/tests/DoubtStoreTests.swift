@@ -1,6 +1,7 @@
 import Foundation
 internal import GRDB
 import Kit
+@testable import Store
 import Testing
 
 /// The store's third migration: an account's identity in doubt goes in and comes back, a store of an

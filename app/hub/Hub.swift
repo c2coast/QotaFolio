@@ -1,0 +1,243 @@
+import Darwin
+import Dispatch
+import Foundation
+import Kit
+
+/// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v1/session`, and
+/// `qota room` and the `room` tool ask `GET /v1/room`. The hub frames the HTTP, learns the caller's process
+/// from the kernel, fills a post with what only that process's command line says (`ClaudeFlags`), watches that
+/// process end, and hands Kit's `Room` plain values: the post, the process, its ancestors and the time on
+/// the Mac's clock. The Room's rules and its text are Kit's. Nothing is
+/// written but the socket's file.
+///
+/// The actor's executor is the serial queue every one of its dispatch sources runs on, so no socket call
+/// runs on the main thread, and each handler enters the actor with `assumeIsolated`.
+public actor Hub {
+    public let socket: URL
+    nonisolated let queue = DispatchSerialQueue(label: "net.c2coast.QotaFolio.hub")
+    public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    /// The Mac's clock in milliseconds since 1970, the clock the mod's times are on.
+    private let clock: @Sendable () -> Int64
+    private let zone: TimeZone
+    private var room = Room()
+    private var listener: (any DispatchSourceRead)?
+    private var connections: [Int32: Connection] = [:]
+    /// The watch on each process that holds a seat.
+    private var watches: [Int32: any DispatchSourceProcess] = [:]
+    /// What each process that holds a seat said on its command line, read at its first post.
+    private var flags: [Int32: ClaudeFlags] = [:]
+    /// What one read takes from a socket, made once.
+    private var chunk = [UInt8](repeating: 0, count: 64 << 10)
+
+    /// `clock` and `zone` are the Mac's, except in a test.
+    public init(
+        socket: URL,
+        clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
+        zone: TimeZone = .current
+    ) {
+        self.socket = socket
+        self.clock = clock
+        self.zone = zone
+    }
+
+    /// Binds the socket and answers on it until `stop()`. A file at the path is removed first, so the caller
+    /// holds the right to the path: the app's single-instance lease, or a tool's own folder. The socket is
+    /// readable and writable by this user alone.
+    public func start() throws(HubError) {
+        guard listener == nil else { return }
+        let path = socket.path
+        var address = sockaddr_un()
+        let bytes = Array(path.utf8)
+        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { throw .tooLong(path: path, bytes: bytes.count) }
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes + [0]) }
+        address.sun_family = sa_family_t(AF_UNIX)
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+
+        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw .failed(call: "socket", errno: errno) }
+        unlink(path)
+        /// Closes what was made and says the call that failed, with its own `errno`.
+        func failed(_ call: String) -> HubError {
+            let error = errno
+            close(fd)
+            if call != "bind" { unlink(path) }
+            return .failed(call: call, errno: error)
+        }
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        guard bound == 0 else { throw failed("bind") }
+        guard chmod(path, 0o600) == 0 else { throw failed("chmod") }
+        guard listen(fd, 64) == 0 else { throw failed("listen") }
+        guard fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK) == 0 else { throw failed("fcntl") }
+        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        source.setEventHandler { @Sendable [weak self] in self?.assumeIsolated { $0.accept(from: fd) } }
+        source.setCancelHandler { @Sendable in close(fd) }
+        listener = source
+        source.resume()
+    }
+
+    /// Closes every connection, forgets the Room and removes the socket's file.
+    public func stop() {
+        guard let listener else { return }
+        listener.cancel()
+        self.listener = nil
+        connections.values.forEach(drop)
+        watches.values.forEach { $0.cancel() }
+        watches = [:]
+        flags = [:]
+        room = Room()
+        unlink(socket.path)
+    }
+
+    // MARK: - Connections
+
+    private func accept(from listening: Int32) {
+        while true {
+            let fd = Darwin.accept(listening, nil, nil)
+            guard fd >= 0 else { return }
+            // A peer that closed before this accept: macOS refuses SO_NOSIGPIPE on its socket and names no peer
+            // process, and a write to it would end the whole app with SIGPIPE. So it is closed unwritten.
+            var one: Int32 = 1
+            guard setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size)) == 0,
+                  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK) == 0,
+                  let pid = ProcessTable.peer(of: fd)
+            else {
+                close(fd)
+                continue
+            }
+            let reader = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            reader.setEventHandler { @Sendable [weak self] in self?.assumeIsolated { $0.read(fd) } }
+            reader.setCancelHandler { @Sendable in close(fd) }
+            connections[fd] = Connection(fd: fd, pid: pid, reader: reader)
+            reader.resume()
+        }
+    }
+
+    private func read(_ fd: Int32) {
+        guard let connection = connections[fd] else { return }
+        while connections[fd] === connection {
+            let n = chunk.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
+            if n > 0 {
+                guard !connection.closing else { continue }
+                do throws(Wire.Refusal) {
+                    for request in try connection.wire.read(chunk[..<n]) {
+                        send(answer(request, from: connection.pid), on: connection)
+                    }
+                } catch {
+                    connection.closing = true
+                    send(.refused(error), on: connection)
+                }
+            } else if n < 0, errno == EINTR {
+                continue
+            } else {
+                if n == 0 || errno != EAGAIN { drop(connection) }
+                return
+            }
+        }
+    }
+
+    private func answer(_ request: Request, from pid: Int32) -> Response {
+        switch Question(request) {
+        case .session(let body):
+            var post: SessionPost
+            do {
+                post = try JSONDecoder().decode(SessionPost.self, from: body)
+            } catch {
+                return .text("The post does not read as a session: \(Self.reason(error))\n", status: 400)
+            }
+            let said = flags[pid] ?? ClaudeFlags(ProcessTable.arguments(of: pid) ?? [])
+            flags[pid] = said
+            post.session = said.fill(post.session)
+            let fresh = room.take(post, from: pid, at: clock())
+            watch(pid)
+            return Response(status: 200, body: fresh ? #"{"seat":"new"}"# : "{}", json: true)
+        case .room(let agent, let width):
+            return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
+        case .otherVersion:
+            return .text("QotaFolio reads protocol 1.\n", status: 410)
+        case .unknown:
+            return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)
+        }
+    }
+
+    /// What in a post did not decode, in one line.
+    private static func reason(_ error: any Error) -> String {
+        guard let error = error as? DecodingError else { return "it is not JSON." }
+        let context: DecodingError.Context? = switch error {
+        case .typeMismatch(_, let c), .valueNotFound(_, let c), .keyNotFound(_, let c), .dataCorrupted(let c): c
+        @unknown default: nil
+        }
+        guard let context else { return "it is not a session." }
+        let at = context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
+        return (at.isEmpty ? "" : "at \(at), ") + context.debugDescription
+    }
+
+    // MARK: - Writing
+
+    private func send(_ response: Response, on connection: Connection) {
+        connection.outbox += response.bytes
+        flush(connection)
+    }
+
+    /// Writes what the socket takes now, and watches for room to write the rest.
+    private func flush(_ connection: Connection) {
+        while !connection.outbox.isEmpty {
+            let n = connection.outbox.withUnsafeBytes { write(connection.fd, $0.baseAddress, $0.count) }
+            if n > 0 {
+                connection.outbox.removeFirst(n)
+            } else if n < 0, errno == EINTR {
+                continue
+            } else if n < 0, errno == EAGAIN {
+                return connection.writing(true, queue: queue) { [weak self, fd = connection.fd] in self?.assumeIsolated { $0.writable(fd) } }
+            } else {
+                return drop(connection)
+            }
+        }
+        connection.writing(false, queue: queue) {}
+        if connection.closing { drop(connection) }
+    }
+
+    private func writable(_ fd: Int32) {
+        if let connection = connections[fd] { flush(connection) }
+    }
+
+    private func drop(_ connection: Connection) {
+        guard connections.removeValue(forKey: connection.fd) != nil else { return }
+        connection.cancel()
+    }
+
+    // MARK: - Processes
+
+    /// Watches a process that holds a seat, so its seat leaves when it ends.
+    private func watch(_ pid: Int32) {
+        guard watches[pid] == nil else { return }
+        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: queue)
+        source.setEventHandler { @Sendable [weak self] in self?.assumeIsolated { $0.ended(pid) } }
+        watches[pid] = source
+        source.resume()
+        // A process that ended before the watch began is never reported by it.
+        if !ProcessTable.alive(pid) { ended(pid) }
+    }
+
+    private func ended(_ pid: Int32) {
+        watches.removeValue(forKey: pid)?.cancel()
+        flags[pid] = nil
+        room.end(pid)
+    }
+}
+
+/// Why the hub did not start.
+public nonisolated enum HubError: Error, Equatable, CustomStringConvertible {
+    /// A socket's path holds at most 103 bytes.
+    case tooLong(path: String, bytes: Int)
+    case failed(call: String, errno: Int32)
+
+    public var description: String {
+        switch self {
+        case .tooLong(let path, let bytes): "The socket's path is \(bytes) bytes, and a socket's path holds at most 103: \(path)"
+        case .failed(let call, let errno): "\(call) failed: \(String(cString: strerror(errno)))"
+        }
+    }
+}

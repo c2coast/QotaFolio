@@ -2,6 +2,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+import Store
 
 /// The stage: the real wiring of the app, run on a recording in place of the Mac. The runtime takes
 /// its parts where it would take the Mac's: the player as the one transport under the endpoint guard,

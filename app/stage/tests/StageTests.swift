@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+import Store
 import Testing
 
 /// The stage on a store in a temporary folder: what it seeds, what a later launch keeps, and what it

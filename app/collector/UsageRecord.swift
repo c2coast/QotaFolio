@@ -2,6 +2,7 @@ import Foundation
 import Kit
 import OSLog
 import QotaFolioCore
+import Store
 
 /// Each account's readings, as Kit reads them, in time order, the newest poll last. Keyed by the
 /// app's account.

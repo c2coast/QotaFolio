@@ -34,14 +34,17 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.6.0"
-    CURRENT_PROJECT_VERSION: "160"
+    MARKETING_VERSION: "1.7.0"
+    CURRENT_PROJECT_VERSION: "170"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: "YES"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: "YES"
+    # A target that imports a module of this project, or of a package, that it does not depend on fails to
+    # build. Without it the import compiles whenever that module happens to be built first.
+    DIAGNOSE_MISSING_TARGET_DEPENDENCIES: YES_ERROR
   configs:
     Debug:
       # A development build is a different app to macOS, and that is the whole point. One
@@ -77,10 +80,6 @@ targets:
     platform: macOS
     sources:
       - Sources/QotaFolioKit
-      - path: app/recorder
-        excludes: ["legacy/**", "tests/**"]
-      - path: app/recorder/legacy
-        excludes: ["tests/**"]
       - path: app/poll
         excludes: ["tests/**"]
       - path: app/accounts
@@ -111,10 +110,15 @@ targets:
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
+      # The app's hold on the hub. Compiled here, it makes this framework link the library Hub, so the app holds
+      # one copy of Hub and of Kit.
+      - app/hub/host
     dependencies:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: Kit, link: true }
       - { target: Graph, link: true }
+      - { target: Store, link: true }
+      - { target: Hub, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB }
@@ -129,15 +133,14 @@ targets:
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
   # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
   # binary, and GRDB as the framework the app embeds, which it finds at @executable_path/../Frameworks.
-  # It ships inside the app at Contents/MacOS/qota. No daemon, no socket, no network, never a token.
+  # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room`, which asks the running app's hub
+  # over its socket. No daemon, no network, never a token.
   qota:
     type: tool
     platform: macOS
     sources:
       - Sources/Qota
       - path: app/settings/hidden
-        excludes: ["tests/**"]
-      - path: app/recorder
         excludes: ["tests/**"]
       - app/poll/Sent.swift
       - app/accounts/StoredAccounts.swift
@@ -148,6 +151,8 @@ targets:
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioModel }
       - { target: Kit }
+      - { target: Store }
+      - { target: Hub }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -515,8 +520,59 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # The Recorder, the one writer of the store, with its reader of version 1.0.0's files: the module Store.
+  # QotaFolioKit links it into the app, once; qota, the tools and the tests link their own. A library ships
+  # nonisolated API and lets its caller choose where it runs.
+  Store:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/recorder
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: Kit }
+      # A static library is linked into nothing, but without link Xcode hands its compile no module map of
+      # GRDB's own SQLite module.
+      - { package: GRDB, product: GRDB, link: true }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The hub: the app's one socket, on which a Claude Code session posts to the Room and qota asks it, and the
+  # asking that qota does. It hands Kit's Room plain values. A library ships nonisolated API and lets its caller
+  # choose where it runs.
+  Hub:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/hub
+        excludes: ["tests/**", "host/**"]
+    dependencies:
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The hub's tests, with no host application, on sockets in a temporary folder. They compile the app's hold on
+  # the hub from source, as the app's framework does.
+  HubTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/hub/tests
+      - app/hub/host
+    dependencies:
+      - { target: Hub }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
   # Kit's tests, with no host application: they run in the test runner, so nothing appears on
-  # screen. The reader of version 1.0.0's history is compiled in, because the tests read the
+  # screen. They link Store for the reader of version 1.0.0's history, because the tests read the
   # recorded week through it. The fixtures are read from the source tree, not copied in.
   KitTests:
     type: bundle.unit-test
@@ -524,10 +580,11 @@ targets:
     sources:
       - path: kit/tests
         excludes: ["fixtures/**"]
-      - path: app/recorder/legacy
-        excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
+      - { target: Store }
+      # XcodeGen links a test bundle with -ObjC, which loads every object of Store, the Recorder's with it.
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -557,11 +614,11 @@ targets:
     sources:
       - app/views/panel/graph/tests
       - kit/tests/Record.swift
-      - path: app/recorder/legacy
-        excludes: ["tests/**"]
     dependencies:
       - { target: Graph }
       - { target: Kit }
+      - { target: Store }
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -578,7 +635,7 @@ targets:
       - app/settings/legacy
       - app/settings/hidden
       - app/main/tests
-      - app/recorder
+      - app/recorder/tests
       - app/poll
       - app/accounts
       - app/vault
@@ -600,6 +657,7 @@ targets:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
+      - { target: Store }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -613,11 +671,10 @@ targets:
     sources:
       - tools/forecast.swift
       - tools/forecast-draw.swift
-      - path: app/recorder
-        excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
       - { target: Graph }
+      - { target: Store }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -632,10 +689,9 @@ targets:
     platform: macOS
     sources:
       - tools/migrate.swift
-      - path: app/recorder
-        excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
+      - { target: Store }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -653,11 +709,26 @@ targets:
       - app/providers/Differences.swift
       - app/providers/Parts.swift
       - app/providers/Catalog.swift
-      - path: app/recorder
-        excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
+      - { target: Store }
       - { package: GRDB, product: GRDB }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # tools/hub: the real hub on a socket it is given, until it is stopped, so a session, the mod and qota room
+  # can be proved with no app. The app scheme builds it, and the script tools/hub builds it through the scheme
+  # of the same name. Not `hub`: Xcode takes a target's name without its case, and the library is Hub.
+  hub-tool:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/hub.swift
+    dependencies:
+      - { target: Hub }
+      - { target: Kit }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -665,11 +736,13 @@ targets:
 
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all } }
-    test: { targets: [KitTests, GraphTests, AppTests] }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all } }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:
     build: { targets: { migrate: all } }
   capture:
     build: { targets: { capture: all } }
+  hub-tool:
+    build: { targets: { hub-tool: all } }

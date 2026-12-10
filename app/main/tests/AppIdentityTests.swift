@@ -29,6 +29,22 @@ struct AppIdentityTests {
             == "/home-of-a-test/Library/Group Containers/NCCKY76LD4.group.net.c2coast.QotaFolio/Library/Application Support/QotaFolio")
     }
 
+    @Test("The hub's socket is in the support folder, and a lane's has its own")
+    func theHubsSocketIsInTheSupportFolder() {
+        #expect(release.hubSocket(home: home).path
+            == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio/hub.sock")
+        #expect(AppIdentity(bundleID: "net.c2coast.QotaFolio.dev.verify").hubSocket(home: home).path
+            == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio.dev.verify/hub.sock")
+    }
+
+    /// A socket's path holds at most 103 bytes. Under /Users/, the lane verify's is 77 bytes and the
+    /// user's name, so it fits every name of up to 26 characters.
+    @Test("The lane verify's socket fits in 103 bytes for a user name of 26 characters")
+    func theLaneVerifysSocketFits() {
+        let home = URL(filePath: "/Users/" + String(repeating: "n", count: 26), directoryHint: .isDirectory)
+        #expect(AppIdentity(bundleID: "net.c2coast.QotaFolio.dev.verify").hubSocket(home: home).path.utf8.count == 103)
+    }
+
     @Test("Remove My Data takes these places of the release, and never 1.0.0's container itself")
     func removeMyDataTakesTheReleasesPlaces() {
         let container = "Library/Containers/net.c2coast.QotaFolio/Data/"
@@ -58,6 +74,7 @@ struct AppIdentityTests {
         #expect(development.statusItemAutosaveName != release.statusItemAutosaveName)
         #expect(development.leaseFile(home: home) != release.leaseFile(home: home))
         #expect(development.historyStore(home: home) != release.historyStore(home: home))
+        #expect(development.hubSocket(home: home) != release.hubSocket(home: home))
         #expect(development.legacyPreferencesFile(home: home) != release.legacyPreferencesFile(home: home))
         #expect(development.legacyFilesFolder(home: home) != release.legacyFilesFolder(home: home))
     }
