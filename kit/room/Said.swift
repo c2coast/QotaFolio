@@ -12,6 +12,10 @@ import Foundation
 /// Its numbers are held strictly, because any process of this user can post: a time is from 1970 to the
 /// year 2100 and a count from 0 to a thousand million, or the post does not decode. So no arithmetic the
 /// Room does on them overflows, which would end the app.
+///
+/// The session may carry `limits`: the plan's limits as Claude Code last read them from an answer's headers,
+/// each a kind and its reset as an ISO time. Left out, the session's limits are not known. `SessionWeek` says
+/// what the app takes from them, and a reset that is not a time from 1970 to the year 2100 fails the post.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
     /// The agents that changed since the session's last post that the app answered, each whole.
@@ -29,6 +33,31 @@ public nonisolated struct SessionSaid: Decodable, Sendable, Equatable {
     public var lead: String?
     /// Set only by a teammate in a pane of its own: its own name in the team.
     public var member: String?
+    /// The plan's limits as Claude Code last read them, once an answer carried them.
+    public var limits: [LimitSaid]?
+}
+
+/// One limit of the plan a session runs on, as Claude Code names it: its kind, such as `five_hour` or
+/// `seven_day`, and when it resets. A kind this reader does not know is carried and not used.
+public nonisolated struct LimitSaid: Decodable, Sendable, Equatable {
+    public var kind: String
+    public var resetsAt: Date
+
+    public init(kind: String, resetsAt: Date) {
+        (self.kind, self.resetsAt) = (kind, resetsAt)
+    }
+
+    private enum Key: String, CodingKey { case kind, resetsAt }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        kind = try c.decode(String.self, forKey: .kind)
+        let sent = try c.decode(String.self, forKey: .resetsAt)
+        guard let time = SessionWeek.time(sent) else {
+            throw DecodingError.dataCorruptedError(forKey: .resetsAt, in: c, debugDescription: "\(sent) is not an ISO time from 1970 to the year 2100.")
+        }
+        resetsAt = time
+    }
 }
 
 /// One agent's statement, whole. `lines` left out means the lines are as they were.
