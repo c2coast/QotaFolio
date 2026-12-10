@@ -54,7 +54,8 @@ struct UninstallSurroundings {
 ///   2. Delete the app's own Keychain service, and end the grants those credentials held.
 ///      **This is the point of no return.**
 ///   3. Remove the app's files and the preferences domain: what this build writes outside the
-///      sandbox, what version 1.0.0 left in its container, and the group's files.
+///      sandbox, what version 1.0.0 left in its container, the group's files, and the command link
+///      `~/.local/bin/qota` when it is QotaFolio's.
 ///   4. Unregister the login item.
 ///   5. Show the app in Finder, say what is left to do in one sentence, quit.
 ///
@@ -72,9 +73,10 @@ struct UninstallSurroundings {
 /// delete follows one level down — nothing the user can see is ever behind a provider that may
 /// not answer — applied to the whole removal rather than to one step of it.
 ///
-/// Every byte the user cares about is gone after step 3. What is left is version 1.0.0's
-/// container stub, whose `Data` folder links to the user's own Desktop, Documents and Downloads
-/// and is never walked, and an app bundle the user drags to the Trash.
+/// Every byte the user cares about is gone after step 3, and so is the command link. What is left
+/// is version 1.0.0's container stub, whose `Data` folder links to the user's own Desktop, Documents
+/// and Downloads and is never walked, the folders `~/.local` and `~/.local/bin`, where other programs
+/// live, a `qota` there that is not QotaFolio's, and an app bundle the user drags to the Trash.
 ///
 /// **Every step is bounded, because a quit is refused while this runs.**
 /// `applicationShouldTerminate` answers `.terminateCancel` for the whole of `run()`, which is
@@ -258,7 +260,7 @@ final class Uninstall: UninstallPresenting {
         return problems
     }
 
-    /// Removes every place this app owns, and its preferences.
+    /// Removes every place this app owns, its preferences, and the command link when it is QotaFolio's.
     ///
     /// The places come from the identity, so a test pins the list. Each is attempted whatever the
     /// ones before it did, because a folder that refuses to go is no reason to leave the next one
@@ -284,7 +286,7 @@ final class Uninstall: UninstallPresenting {
                 everythingWent = false
             }
         }
-        return everythingWent
+        return CommandLink.remove(identity: identity, home: home) && everythingWent
     }
 
     /// One step's wait, capped, with the work left running when the cap wins.

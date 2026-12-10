@@ -106,4 +106,56 @@ struct CommandLinkTests {
         #expect(try destination() == qota(of: app).path)
         #expect(try binHoldsOnlyTheLink())
     }
+
+    @Test func `two first launches at once make the one link, and neither overwrites the other`() async throws {
+        let (app, home, release) = (app, home, release)
+        let kept = await withTaskGroup(of: CommandLink.Kept.self) { group in
+            for _ in 0..<16 {
+                group.addTask { CommandLink.keep(app: app, identity: release, home: home) }
+            }
+            return await group.reduce(into: [CommandLink.Kept]()) { $0.append($1) }
+        }
+        #expect(kept.filter { $0 == .made }.count == 1)
+        #expect(kept.allSatisfy { [.made, .alreadyRight].contains($0) })
+        #expect(try destination() == qota(of: app).path)
+        #expect(try binHoldsOnlyTheLink())
+    }
+
+    @Test(arguments: ["/Applications/QotaFolio.app/Contents/MacOS/qota", "../../Gone/QotaFolio 2.app/Contents/MacOS/qota"])
+    func `Remove My Data removes a link of ours, and leaves its folders`(ours: String) throws {
+        try ourLink(to: ours)
+        #expect(CommandLink.remove(identity: release, home: home))
+        #expect((try? destination()) == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: link.deletingLastPathComponent().path).isEmpty)
+    }
+
+    @Test func `Remove My Data with no link there has nothing to do, and makes no folder`() {
+        #expect(CommandLink.remove(identity: release, home: home))
+        #expect(!FileManager.default.fileExists(atPath: link.deletingLastPathComponent().path))
+    }
+
+    @Test(arguments: ["/opt/homebrew/bin/qota", "/Applications/Other.app/Contents/MacOS/other", "../lib/qota"])
+    func `Remove My Data leaves a link that is not ours`(stranger: String) throws {
+        try ourLink(to: stranger)
+        #expect(CommandLink.remove(identity: release, home: home))
+        #expect(try destination() == stranger)
+    }
+
+    @Test func `Remove My Data leaves a file or a folder in the place`() throws {
+        try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\necho mine\n".utf8).write(to: link)
+        #expect(CommandLink.remove(identity: release, home: home))
+        #expect(try Data(contentsOf: link) == Data("#!/bin/sh\necho mine\n".utf8))
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createDirectory(at: link, withIntermediateDirectories: false)
+        #expect(CommandLink.remove(identity: release, home: home))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: link.deletingLastPathComponent().path) == ["qota"])
+    }
+
+    @Test(arguments: ["net.c2coast.QotaFolio.dev", "net.c2coast.QotaFolio.dev.verify"])
+    func `Remove My Data of an identity that is not the release leaves the release's link`(bundleID: String) throws {
+        try ourLink(to: "/Applications/QotaFolio.app/Contents/MacOS/qota")
+        #expect(CommandLink.remove(identity: AppIdentity(bundleID: bundleID), home: home))
+        #expect(try destination() == "/Applications/QotaFolio.app/Contents/MacOS/qota")
+    }
 }

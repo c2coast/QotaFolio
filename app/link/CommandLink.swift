@@ -9,6 +9,7 @@ import QotaFolioModel
 /// time it starts. A development build and a lane keep none. The link never takes the place of what is not
 /// QotaFolio's: a file, a folder, or a link to anything but a `qota` inside an app's bundle stays as it is.
 /// A bundle on a read-only volume keeps no link: Gatekeeper's translocated mount and a disk image both go away.
+/// Remove My Data removes the link by the same rule, and leaves what is not QotaFolio's.
 nonisolated enum CommandLink {
     nonisolated enum Kept: Equatable, Sendable {
         case made
@@ -35,13 +36,36 @@ nonisolated enum CommandLink {
 
         let link = link(home: home)
         let qota = app.standardizedFileURL.appending(path: "Contents/MacOS/qota").path
+        let kept = settle(link, at: qota)
+        // A first link that met something made since the look decides again on what is there now.
+        return kept == .failed(errno: EEXIST) ? settle(link, at: qota) : kept
+    }
+
+    /// Removes the link when it is the release's and QotaFolio's, for Remove My Data. What is not QotaFolio's
+    /// stays, and so do `~/.local` and `~/.local/bin`, where other programs live.
+    ///
+    /// - Returns: false only when a link of ours, or what is at the path, could not be read or would not go.
+    static func remove(identity: AppIdentity, home: URL) -> Bool {
+        guard identity.bundleID == AppIdentity.productionBundleID else { return true }
+        let link = link(home: home)
+        switch found(at: link) {
+        case .ours:
+            return unlink(link.path) == 0 || errno == ENOENT
+        case .unreadable:
+            return false
+        case .nothing, .notOurs:
+            return true
+        }
+    }
+
+    private static func settle(_ link: URL, at qota: String) -> Kept {
         switch found(at: link) {
         case .nothing:
-            return attempt(link, at: qota, .made)
+            return attempt(.made) { () throws(Failure) in try make(link, at: qota) }
         case .ours(let destination) where destination == qota:
             return .alreadyRight
         case .ours:
-            return attempt(link, at: qota, .repointed)
+            return attempt(.repointed) { () throws(Failure) in try repoint(link, at: qota) }
         case .notOurs:
             return .notOurs
         case .unreadable(let code):
@@ -68,26 +92,29 @@ nonisolated enum CommandLink {
         return .ours(resolved.path)
     }
 
-    private static func attempt(_ link: URL, at qota: String, _ done: Kept) -> Kept {
-        do {
-            try point(link, at: qota)
+    private static func attempt(_ done: Kept, _ step: () throws(Failure) -> Void) -> Kept {
+        do throws(Failure) {
+            try step()
             return done
-        } catch let failure as Failure {
-            return .failed(errno: failure.code)
         } catch {
-            return .failed(errno: EIO)
+            return .failed(errno: error.code)
         }
     }
 
     private struct Failure: Error { let code: Int32 }
 
-    /// Atomic: a new link beside the old, renamed over it.
-    private static func point(_ link: URL, at qota: String) throws {
+    /// The first link, made at the path itself: `symlink` fails when anything has appeared there since the look.
+    private static func make(_ link: URL, at qota: String) throws(Failure) {
         let folder = link.deletingLastPathComponent()
         for made in [folder.deletingLastPathComponent(), folder] {
             guard mkdir(made.path, 0o755) == 0 || errno == EEXIST else { throw Failure(code: errno) }
         }
-        let fresh = folder.appending(path: ".qota.\(UUID().uuidString)").path
+        guard symlink(qota, link.path) == 0 else { throw Failure(code: errno) }
+    }
+
+    /// A link of ours pointed at this app, atomically: a new link beside the old, renamed over it.
+    private static func repoint(_ link: URL, at qota: String) throws(Failure) {
+        let fresh = link.deletingLastPathComponent().appending(path: ".qota.\(UUID().uuidString)").path
         guard symlink(qota, fresh) == 0 else { throw Failure(code: errno) }
         guard rename(fresh, link.path) == 0 else {
             let code = errno
