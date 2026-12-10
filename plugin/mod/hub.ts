@@ -63,12 +63,18 @@ export function kick($: any, hub: Hub, urgent = false): void {
   hub.timer = null
   hub.urgent = false
   hub.flying = true
-  post($, hub)
-    .catch(() => {})
-    .finally(() => {
+  post($, hub).then(
+    () => {
       hub.flying = false
       kick($, hub)
-    })
+    },
+    () => {
+      // A fault post did not meet, such as a start whose `$` call rejected: posting again would meet it
+      // again at once, so the Room posts no more in this session.
+      hub.flying = false
+      hub.off = true
+    },
+  )
 }
 
 async function post($: any, hub: Hub): Promise<void> {

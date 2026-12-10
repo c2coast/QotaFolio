@@ -30,16 +30,20 @@ const stat = (real) =>
     ? Promise.reject(new Error(`qotafolio: $.fs.stat(${LINK}) failed: ENOENT`))
     : Promise.resolve({ kind: "file", size: 1, mtimeMs: 1, isLink: true, ...(real === DANGLING ? {} : { realPath: real }) });
 
-// The mod reads Date.now(); a timer the test runs moves it on by the timer's wait.
-const clock = { offset: 0 };
+// The mod reads Date.now(); a timer the test runs moves it on by the timer's wait. A mod that posts in a
+// loop with no wait never lets a timer of the test run, so the clock stops it at its fuse with an error.
+const clock = { offset: 0, reads: 0, fuse: Infinity };
 const now = Date.now;
-Date.now = () => now() + clock.offset;
+Date.now = () => {
+  if (++clock.reads > clock.fuse) throw new Error("the mod posts in a loop that never waits");
+  return now() + clock.offset;
+};
 
 export const SOCKET = "/Users/someone/Library/Application Support/net.c2coast.QotaFolio/hub.sock";
 
 // The Mac as the mod sees it. `run` answers `qota usage`; `qota socket` prints SOCKET. `fetch` answers the
 // app's socket; by default it never answers, as a paused app.
-function mac({ real = QOTA, run, fetch = () => new Promise(() => {}) }) {
+function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {} }) {
   const calls = { run: [], registered: [], fetch: [], timers: [] };
   const allowed = {
     tool: { register: async (tool) => void calls.registered.push(tool) },
@@ -67,6 +71,7 @@ function mac({ real = QOTA, run, fetch = () => new Promise(() => {}) }) {
       version: async () => ({ version: "2.1.334" }),
       usage: async () => ({ context: { window: 1000000 } }),
       messages: async () => [],
+      ...session,
     },
     agent: { list: async () => [] },
     clock: { after: (ms, fn) => (calls.timers.push(() => ((clock.offset += ms), fn())), { cancel() {} }) },
@@ -229,6 +234,25 @@ test("with no QotaFolio, the session runs as if the mod were not there: nothing 
   for (const id of ["a1", "a2"]) await spawn(state, id);
   await settle();
   assert.deepEqual([state.calls.fetch.length, state.calls.timers.length, state.calls.run.length], [0, 0, 0]);
+});
+
+test("a start that fails ends the posting: the session goes on, a timer that fires posts nothing, and nothing loops", async () => {
+  const state = mac({
+    run: async () => assert.fail("no usage asked"),
+    fetch: async () => ({ status: 200, text: "{}" }),
+    session: { version: async () => Promise.reject(new Error("$.session.version is not on this build")) },
+  });
+  clock.fuse = clock.reads + 10_000;
+  try {
+    await begin(state);
+    assert.ok(await spawn(state, "a1"), "the session goes on");
+    await settle();
+    for (const fire of state.calls.timers.splice(0)) fire();
+    await settle();
+    assert.equal(state.calls.fetch.length, 0);
+  } finally {
+    clock.fuse = Infinity;
+  }
 });
 
 test("the room tool answers with the app's text, for the whole room or one agent, with a three second wait", async () => {
