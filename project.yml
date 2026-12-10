@@ -110,11 +110,15 @@ targets:
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
+      # The app's hold on the hub. Compiled here, it makes this framework link the library Hub, so the app holds
+      # one copy of Hub and of Kit.
+      - app/hub/host
     dependencies:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: Kit, link: true }
       - { target: Graph, link: true }
       - { target: Store, link: true }
+      - { target: Hub, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB }
@@ -543,7 +547,7 @@ targets:
     platform: macOS
     sources:
       - path: app/hub
-        excludes: ["tests/**"]
+        excludes: ["tests/**", "host/**"]
     dependencies:
       - { target: Kit }
     settings:
@@ -551,12 +555,14 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
-  # The hub's tests, with no host application, on sockets in a temporary folder.
+  # The hub's tests, with no host application, on sockets in a temporary folder. They compile the app's hold on
+  # the hub from source, as the app's framework does.
   HubTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - app/hub/tests
+      - app/hub/host
     dependencies:
       - { target: Hub }
       - { target: Kit }

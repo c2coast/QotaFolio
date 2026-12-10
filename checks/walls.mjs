@@ -155,6 +155,14 @@ export const walls = [
     ],
   },
   {
+    folder: "app/hub/host/",
+    imports: ["Foundation", "Hub", "OSLog"],
+    importFix: "The app's hold on the hub starts it, stops it and logs a start that failed. The hub's work is in app/hub/.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The app hands the hub's socket, which its identity derives." },
+    ],
+  },
+  {
     folder: "app/hub/tests/",
     imports: ["Darwin", "Foundation", "Hub", "Kit", "Testing"],
     importFix: "The hub's tests run it on a socket in a temporary folder and ask it as qota does, and need nothing else.",

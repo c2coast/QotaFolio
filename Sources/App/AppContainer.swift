@@ -7,6 +7,9 @@ import QotaFolioKit
 @MainActor
 final class AppContainer {
     private let runtime: ProductionAppRuntime
+    /// The Room's socket. The app holds it while it holds the single-instance lease, which the delegate took
+    /// before it made this container and lets go only after `beginOrdinaryTermination`.
+    private let hub = AppHub(socket: AppIdentity.current.hubSocket(home: .homeDirectory), subsystem: AppIdentity.current.bundleID)
 
     private init(runtime: ProductionAppRuntime) {
         self.runtime = runtime
@@ -55,6 +58,7 @@ final class AppContainer {
 
     func start() {
         runtime.start()
+        hub.start()
     }
 
     /// Puts the panel in front of a user who just asked for an app that is already running.
@@ -66,6 +70,7 @@ final class AppContainer {
     }
 
     func beginOrdinaryTermination() async {
+        await hub.stop()
         await runtime.beginOrdinaryTermination()
     }
 }

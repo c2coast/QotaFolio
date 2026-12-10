@@ -1,0 +1,46 @@
+import Foundation
+import Hub
+import OSLog
+
+/// The app's hub. The app holds it while it holds its single-instance lease: it starts beside the runtime and
+/// stops at an ordinary termination, which removes the socket's file. A crash leaves the file, and the next
+/// start removes it. A lane holds one too, on its own identity's socket.
+///
+/// A hub that cannot start is logged, and the app runs on without the Room: a person's usage never depends
+/// on it. The app's framework compiles this file, so the framework links the library Hub, and with it the
+/// one copy of Kit the app holds.
+@MainActor
+public final class AppHub {
+    private let hub: Hub
+    private let log: Logger
+    private var starting: Task<Void, Never>?
+
+    public init(socket: URL, subsystem: String) {
+        hub = Hub(socket: socket)
+        log = Logger(subsystem: subsystem, category: "hub")
+    }
+
+    /// Starts the hub on its own queue, and returns at once.
+    public func start() {
+        guard starting == nil else { return }
+        starting = Task { [hub, log] in
+            do throws(HubError) {
+                try await hub.start()
+                log.notice("The hub answers on its socket.")
+            } catch {
+                // The path holds the user's name, so the log says only its length.
+                let why = switch error {
+                case .tooLong(_, let bytes): "its socket's path is \(bytes) bytes, and a socket's path holds at most 103"
+                case .failed(let call, let errno): "\(call) failed: \(String(cString: strerror(errno)))"
+                }
+                log.error("The hub did not start, and the app runs without the Room: \(why, privacy: .public).")
+            }
+        }
+    }
+
+    /// Stops the hub once its start has ended.
+    public func stop() async {
+        await starting?.value
+        await hub.stop()
+    }
+}
