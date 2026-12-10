@@ -77,6 +77,14 @@ export function kick($: any, hub: Hub, urgent = false): void {
   )
 }
 
+/** Ends a hub's posting for good, its timer with it: its session has ended, as at `/clear`. A post in
+ * flight is answered and posts nothing after it. */
+export function retire(hub: Hub): void {
+  hub.off = true
+  hub.timer?.cancel()
+  hub.timer = null
+}
+
 async function post($: any, hub: Hub): Promise<void> {
   const socket = await hub.socket
   if ('refused' in socket) {
@@ -84,6 +92,7 @@ async function post($: any, hub: Hub): Promise<void> {
     return
   }
   const session = await hub.session
+  if (hub.off) return // retired while it waited
   const now = Date.now()
   hub.earliest = now + GAP_MS
   const { statements, failed } = hub.room.statements(now)

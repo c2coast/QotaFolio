@@ -255,6 +255,27 @@ test("a start that fails ends the posting: the session goes on, a timer that fir
   }
 });
 
+test("a session started again, as after /clear, retires the Room it had: only the new session posts", async () => {
+  let started = 0;
+  const state = mac({
+    run: async () => assert.fail("no usage asked"),
+    fetch: async () => ({ status: 200, text: "{}" }),
+    session: { id: async () => `session-${++started}` },
+  });
+  await begin(state);
+  await spawn(state, "a1");
+  await settle();
+  assert.equal(state.calls.timers.length, 1, "a1 waits for the gap after the first post");
+  const before = state.calls.fetch.length;
+  await begin(state);
+  for (let i = 0; i < 5 && state.calls.timers.length > 0; i++) {
+    for (const fire of state.calls.timers.splice(0)) fire();
+    await settle();
+  }
+  const after = state.calls.fetch.slice(before).map((f) => f.body.session.id);
+  assert.deepEqual(after, ["session-2"]);
+});
+
 test("the room tool answers with the app's text, for the whole room or one agent, with a three second wait", async () => {
   const state = mac({ run: async () => assert.fail("no usage asked"), fetch: async (url) => (url.includes("/v1/room") ? { status: 200, text: "room · 2 agents\n" } : new Promise(() => {})) });
   await begin(state);

@@ -9,7 +9,7 @@
 // app's socket (hub.ts). It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
 // stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
-import { ask, hubOf, kick, socketOf, type Hub, type Session } from './hub.ts'
+import { ask, hubOf, kick, retire, socketOf, type Hub, type Session } from './hub.ts'
 import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
@@ -55,8 +55,10 @@ function take($: any, e: Event): string[] {
   }
 }
 
-/** Starts the Room for a session: the socket's path from the app, and what the session says of itself. */
+/** Starts the Room for a session: the socket's path from the app, and what the session says of itself. The
+ * Room of the session before it, in this process, posts no more. */
 function start($: any, cwd: string): void {
+  if (hub) retire(hub)
   const room = new Room(Date.now())
   room.cwd = cwd
   const session = (async (): Promise<Session> => {
