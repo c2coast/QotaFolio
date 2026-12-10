@@ -70,6 +70,12 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
         home.appending(path: supportFolderPath + "/history.sqlite", directoryHint: .notDirectory)
     }
 
+    /// The hub's socket, `hub.sock`, in the support folder: a Claude Code session posts to it, and `qota`
+    /// asks the Room through it. A socket's path holds at most 103 bytes, which a lane's name must leave room for.
+    public func hubSocket(home: URL) -> URL {
+        home.appending(path: supportFolderPath + "/hub.sock", directoryHint: .notDirectory)
+    }
+
     /// The folder of version 1.0.0's files in the App Group's container: its catalog and its two books
     /// of history, which the migration reads into the store. The app writes none of them and leaves
     /// them where they are, so 1.0.0 put back reads them as it left them. Only Remove My Data deletes
