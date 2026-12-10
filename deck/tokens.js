@@ -12,9 +12,11 @@ export const levelLine = {
   radius: 1,
   smallestWidth: 12,
   smallestWidthShort: 6,
+  smallestWidthBetween: 24,
   smallestFill: 3,
   gap: 7,
   gapShort: 5,
+  gapUnder: 1,
 };
 
 export const grid = {

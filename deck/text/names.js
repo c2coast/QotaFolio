@@ -1,5 +1,6 @@
-// The cut of a card's name. A name is cut in the middle at word edges. When two names on the Deck would cut to the same
-// letters, the cut keeps a word that only this name has, so the cards stay apart.
+// The cut of a card's name. A name that must be cut first drops the words at its head that most names on the Deck start
+// with, such as "Check the", since they tell no card from another. What is left is cut in the middle at word edges. When
+// two names on the Deck would cut to the same letters, the cut keeps a word that only this name has, so the cards stay apart.
 // Pure: `measure(text) -> width` comes in, with the font already bound.
 import { fitMiddle } from "./fit.js";
 
@@ -26,11 +27,31 @@ function joinKept(all, keep) {
   return cut.replace(/[\s,;:·–-]+…/g, "…").replace(/…[\s,;:·–-]+/g, "…");
 }
 
+// How many words at the head of a name more than half of the other names start with too, when two or more do.
+// A name keeps one word at least.
+export function sharedHead(all, others) {
+  const starts = others.map((other) => words(other).map(norm));
+  for (let length = all.length - 1; length >= 1; length--) {
+    const head = all.slice(0, length).map(norm);
+    const sharing = starts.filter((start) => head.every((word, i) => start[i] === word)).length;
+    if (sharing >= 2 && sharing * 2 > others.length) return length;
+  }
+  return 0;
+}
+
+// The cut a name takes before the Deck is looked at again: its shared head dropped, then cut in the middle.
+function plainCut(text, others, width, measure) {
+  const all = words(text);
+  const head = sharedHead(all, others);
+  const base = head ? `…${all.slice(head).join(" ")}` : text;
+  return { head, cut: measure(base) <= width ? base : fitMiddle(base, width, measure) };
+}
+
 // The name `text` at this width. `rivals` are the other names on the Deck.
 export function cutName({ text, rivals = [] }, width, measure) {
   if (measure(text) <= width) return text;
-  const plain = fitMiddle(text, width, measure);
-  const colliders = rivals.filter((rival) => fitMiddle(rival, width, measure) === plain);
+  const { head, cut: plain } = plainCut(text, rivals, width, measure);
+  const colliders = rivals.filter((rival, i) => plainCut(rival, [text, ...rivals.filter((_, j) => j !== i)], width, measure).cut === plain);
   if (colliders.length === 0) return plain;
 
   const all = words(text);
@@ -41,15 +62,16 @@ export function cutName({ text, rivals = [] }, width, measure) {
   const everyone = new Set(rivals.flatMap((rival) => words(rival).map(norm)));
 
   let best = null;
-  for (const mark of own.slice(0, 3)) {
-    for (let head = 0; head <= Math.min(2, mark); head++) {
+  // The shared head stays dropped: the kept words start after it.
+  for (const mark of own.filter((index) => index >= head).slice(0, 3)) {
+    for (let lead = 0; lead <= Math.min(2, mark - head); lead++) {
       for (let tail = 0; tail <= Math.min(2, count - 1 - mark); tail++) {
         const keep = new Set([mark]);
-        for (let i = 0; i < head; i++) keep.add(i);
+        for (let i = head; i < head + lead; i++) keep.add(i);
         for (let i = count - tail; i < count; i++) keep.add(i);
         const cut = joinKept(all, keep);
         if (measure(cut) > width) continue;
-        const score = cut.length + (keep.has(0) ? 4 : 0) + (keep.has(count - 1) ? 2 : 0) + (everyone.has(norm(all[mark])) ? 0 : 8);
+        const score = cut.length + (keep.has(head) ? 4 : 0) + (keep.has(count - 1) ? 2 : 0) + (everyone.has(norm(all[mark])) ? 0 : 8);
         if (!best || score > best.score) best = { cut, score };
       }
     }

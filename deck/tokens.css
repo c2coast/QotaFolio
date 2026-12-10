@@ -23,9 +23,11 @@
   --qf-deck-level-radius: 1px;
   --qf-deck-level-smallest-width: 12px;
   --qf-deck-level-smallest-width-short: 6px;
+  --qf-deck-level-smallest-width-between: 24px;
   --qf-deck-level-smallest-fill: 3px;
   --qf-deck-level-gap: 7px;
   --qf-deck-level-gap-short: 5px;
+  --qf-deck-level-gap-under: 1px;
 
   /* deck-grid */
   --qf-deck-grid-padding: 8px;

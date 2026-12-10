@@ -11,3 +11,11 @@ export function el(tag, { classes = [], attrs = {}, vars = {}, text } = {}, chil
   for (const child of children) node.append(typeof child === "string" ? document.createTextNode(child) : child);
   return node;
 }
+
+// An SVG element with its attributes and children, for the few marks the page draws as shapes.
+export function shape(tag, attrs = {}, children = []) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
+  node.append(...children);
+  return node;
+}
