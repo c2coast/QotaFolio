@@ -42,8 +42,21 @@ export function clean(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
+/** A text's first `max` units, never half of a pair: an emoji is two units, and half of one is a string the
+ * app's JSON decoder refuses. Every cut of a text in the mod is this or `last`. */
+export function first(text: string, max: number): string {
+  const end = /[\ud800-\udbff]/.test(text[max - 1] ?? '') && max < text.length ? max - 1 : max
+  return text.slice(0, end)
+}
+
+/** A text's last `max` units, never half of a pair. */
+export function last(text: string, max: number): string {
+  const start = Math.max(text.length - max, 0)
+  return text.slice(/[\udc00-\udfff]/.test(text[start] ?? '') && start > 0 ? start + 1 : start)
+}
+
 export function clip(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
+  return text.length > max ? `${first(text, max - 1).trimEnd()}…` : text
 }
 
 /** A path as a person reads it: inside the session's folder relative to it, under the home folder with ~. */
@@ -198,7 +211,7 @@ export function unmark(text: string): string {
 }
 
 /** A text's start as one clean line, its marks gone. */
-const flat = (text: string): string => clean(unmark(text.replace(FENCE, ' ').trimStart().slice(0, READ)))
+const flat = (text: string): string => clean(unmark(first(text.replace(FENCE, ' ').trimStart(), READ)))
 
 /** The first sentence of a text, as one clean line: what an `ended` line says of an answer. */
 export function firstSentence(text: string, max = SENTENCE_MAX): string {
@@ -211,7 +224,7 @@ export function firstSentence(text: string, max = SENTENCE_MAX): string {
 export function said(text: string): string {
   const line = flat(text)
   if (line.length <= SAID_MAX) return line
-  const head = line.slice(0, SAID_MAX)
+  const head = first(line, SAID_MAX)
   let cut = -1
   for (const m of head.matchAll(SENTENCE_END)) cut = m.index
   return cut === -1 ? clip(line, SAID_MAX) : head.slice(0, cut + 1)

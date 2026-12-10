@@ -6,7 +6,7 @@
 // A tool's start is the end of its block in the stream, and
 // its end is the agent's next step, because the mod hooks no tool of Claude Code's.
 
-import { CaptionScanner, LINES, clean, clip, firstSentence, fold, gist, isAgentTool, said } from './lines.ts'
+import { CaptionScanner, LINES, clean, clip, first, firstSentence, fold, gist, isAgentTool, last, said } from './lines.ts'
 
 import type { Chunk, Event, Kind, Line, Phase, Statement, Status } from './statement.ts'
 
@@ -162,9 +162,9 @@ export class Room {
           a.headAt = t
           a.shown = { head: '', tail: '' }
         }
-        if (a.head.length < SAID_READ) a.head += c.text.slice(0, SAID_READ - a.head.length)
-        if (a.shown.head.length < HEAD * 2) a.shown.head += c.text.slice(0, HEAD * 2 - a.shown.head.length)
-        a.shown.tail = (a.shown.tail + c.text).slice(-TAIL)
+        if (a.head.length < SAID_READ) a.head = first(a.head + c.text, SAID_READ)
+        if (a.shown.head.length < HEAD * 2) a.shown.head = first(a.shown.head + c.text, HEAD * 2)
+        a.shown.tail = last(a.shown.tail + c.text, TAIL)
         this.phase(a, 'writing', t)
         return
       }
@@ -362,7 +362,7 @@ function statement(a: Agent, cwd: string, home: string): Statement {
       phase: a.doing.phase,
       since: a.doing.since,
       tool: shown ? { name: shown.name, caption: shown.scan.caption(cwd, home), others: calls.length - 1 } : null,
-      writing: a.doing.phase === 'writing' ? { head: clean(a.shown.head).slice(0, HEAD), tail: a.shown.tail } : null,
+      writing: a.doing.phase === 'writing' ? { head: first(clean(a.shown.head), HEAD), tail: a.shown.tail } : null,
     },
     startedAt: a.startedAt, endedAt: a.endedAt, failure: a.failure, answer: a.answer && cut(a.answer),
     ...(a.linesDirty ? { lines: a.lines.map(l => ({ ...l })) } : {}),
@@ -372,6 +372,5 @@ function statement(a: Agent, cwd: string, home: string): Statement {
 /** An answer as it is sent: its first ANSWER_MAX characters, never half of one, and the sentence that says it was cut. */
 function cut(answer: string): string {
   if (answer.length <= ANSWER_MAX) return answer
-  const end = /[\ud800-\udbff]/.test(answer[ANSWER_MAX - 1]!) ? ANSWER_MAX - 1 : ANSWER_MAX
-  return `${answer.slice(0, end)}\n\n[The Room keeps the first ${ANSWER_MAX} characters of an answer, and this one has ${answer.length}.]`
+  return `${first(answer, ANSWER_MAX)}\n\n[The Room keeps the first ${ANSWER_MAX} characters of an answer, and this one has ${answer.length}.]`
 }

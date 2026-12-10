@@ -229,6 +229,19 @@ test("a post that failed leaves its agents changed, and an app with no seat for 
   assert.deepEqual(sent, [["main 0 lines"], ["main 1 lines", "a1 1 lines"], ["main 1 lines", "a1 1 lines"]]);
 });
 
+test("a statement that holds half an emoji is posted as a body that holds none", async () => {
+  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: async () => ({ status: 200, text: "{}" }) });
+  await begin(state);
+  // Half of 🤖, however it got into the text: Swift's JSONDecoder refuses the whole post for it.
+  await hook("agent.spawn")(state.$, { description: "half \ud83e of one", prompt: "Go.", tool_use_id: "toolu_1" }, async () => ({ agentId: "a1", model: "claude-haiku-5-5" }));
+  state.calls.timers.shift()();
+  await settle();
+  const raw = state.calls.fetch.map((f) => f.init.body).join("");
+  assert.ok(state.calls.fetch.length >= 1 && raw.includes("half"), "the post went out");
+  assert.ok(!/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])/i.test(raw), `the body holds half an emoji as an escape: ${raw.slice(0, 300)}`);
+  assert.ok(state.calls.fetch.some((f) => f.body.agents.some((a) => a.description === "half \ufffd of one")), "the half is replaced by the replacement character");
+});
+
 test("with no QotaFolio, the session runs as if the mod were not there: nothing is posted", async () => {
   const state = mac({ real: MISSING, run: async () => assert.fail("nothing runs") });
   await begin(state);

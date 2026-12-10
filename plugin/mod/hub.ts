@@ -126,7 +126,7 @@ async function post($: any, hub: Hub): Promise<void> {
       method: 'POST',
       socketPath: socket.path,
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ session, agents: statements } satisfies { session: Session; agents: Statement[] }),
+      body: bodyOf({ session, agents: statements }),
       timeoutMs: POST_MS,
     })
   } catch {
@@ -147,6 +147,13 @@ async function post($: any, hub: Hub): Promise<void> {
   }
   // The app held no seat for this session, as after its own restart: it is told everything again.
   if (seatIsNew(answer.text)) hub.room.all()
+}
+
+/** The post's body, the one place it is made. Every string in it is made well formed first, each half of a
+ * pair of units becoming U+FFFD, because the app's decoder refuses a whole post for one half emoji, and the
+ * text can come from Claude Code already broken. Claude Code 2.1.332 and 2.1.334 both have toWellFormed. */
+function bodyOf(post: { session: Session; agents: Statement[] }): string {
+  return JSON.stringify(post, (_, value) => (typeof value === 'string' ? value.toWellFormed() : value))
 }
 
 function seatIsNew(text: string): boolean {

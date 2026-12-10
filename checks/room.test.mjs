@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { Room, KEEP_ENDED } from "../plugin/mod/room.ts";
-import { CaptionScanner, fold, said } from "../plugin/mod/lines.ts";
+import { CaptionScanner, clip, firstSentence, fold, said } from "../plugin/mod/lines.ts";
 
 const events = readFileSync(new URL("../recordings/room/three-levels/events.jsonl", import.meta.url), "utf8")
   .trim()
@@ -306,4 +306,43 @@ test("an answer over 20 000 characters is cut there, never inside a character, a
   const same = (actual, expected) => assert.ok(actual === expected, `the answer ends …${actual.slice(-120)}, ${actual.length} characters`);
   same(answers.a1, `${"Word. ".repeat(3333)}Wo\n\n[The Room keeps the first 20000 characters of an answer, and this one has 30000.]`);
   same(answers.a2, `${"x".repeat(19_999)}\n\n[The Room keeps the first 20000 characters of an answer, and this one has 20010.]`);
+});
+
+// A string is made of 16-bit units, and an emoji is a pair of them. A cut inside a pair leaves half an emoji,
+// which JSON.stringify writes as an escape and the app's decoder refuses, so the whole post is lost.
+const strings = (value) =>
+  typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
+const wellFormed = (value) => strings(value).every((s) => s === s.toWellFormed());
+
+test("a text with an emoji across each cut gives statements whose every string is well formed", () => {
+  const room = new Room(0);
+  const e = "🤖";
+  // One block of 560 units whose emoji spans unit 159-160, the end of the first 160 and, 400 from the end, the start of the last 400.
+  room.take({ t: 1, ev: "chunk", agent: "main", chunk: { kind: "text", index: 0, text: `${"x".repeat(159)}${e}${"y".repeat(399)}` } });
+  let main = room.statements(2).statements.find((s) => s.id === "main");
+  assert.ok(wellFormed(main), "the block in progress is cut inside an emoji");
+  assert.equal(main.doing.writing.head, "x".repeat(159));
+  assert.equal(main.doing.writing.tail, "y".repeat(399));
+  // The shown head holds 320 units, and the said head 1200: both end inside an emoji.
+  room.take({ t: 3, ev: "chunk", agent: "main", chunk: { kind: "text", index: 1, text: `${"x".repeat(319)}${e}z` } });
+  main = room.statements(4).statements.find((s) => s.id === "main");
+  assert.ok(wellFormed(main), "the shown head is cut inside an emoji");
+  room.take({ t: 5, ev: "chunk", agent: "main", chunk: { kind: "text", index: 2, text: `${"x".repeat(1199)}${e}z` } });
+  room.take({ t: 6, ev: "chunk", agent: "main", chunk: { kind: "text", index: 3, text: "next" } });
+  // A launch's caption is cut to 160, a failure to 400, an answer's first sentence to 240.
+  room.take({ t: 7, ev: "spawn", agent: "a1", parent: "main", kind: "subagent", name: null, description: `${"x".repeat(158)}${e}z`, type: null, model: "m", call: null, brief: "Go." });
+  room.take({ t: 8, ev: "failure", agent: "a1", text: `${"x".repeat(398)}${e}z` });
+  room.take({ t: 9, ev: "report", agent: "a1", status: "finished", text: `${"x".repeat(238)}${e}z` });
+  const sent = room.statements(10).statements;
+  assert.ok(wellFormed(sent), "a line or a field is cut inside an emoji");
+  assert.ok(sent.some((s) => s.lines?.some((l) => l.kind === "said")), "the said lines are in the statements");
+});
+
+test("said, clip and the first sentence keep an emoji whole at each cut", () => {
+  const e = "🤖";
+  assert.equal(said(`${"x".repeat(398)}${e}${"z".repeat(50)}`), `${"x".repeat(398)}…`);
+  assert.equal(said(`${"x".repeat(1999)}${e}`), `${"x".repeat(399)}…`);
+  assert.equal(firstSentence(`${"x".repeat(238)}${e} more`), `${"x".repeat(238)}…`);
+  assert.equal(clip(`${e}${"x".repeat(5)}`, 2), "…");
+  assert.equal(clip(`ab${e}`, 4), `ab${e}`);
 });
