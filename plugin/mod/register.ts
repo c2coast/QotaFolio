@@ -73,12 +73,13 @@ function start($: any, cwd: string): void {
     room.home = home ?? ''
     const window = usage?.context?.window
     if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
+    // What an answer before the session's start already said, such as the interactive start's quota check. The
+    // hub exists by now: this runs after the first await.
+    noteLimits($, started, usage?.rateLimits)
     return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, lead: null, member: null }
   })()
   const started = (hub = hubOf($, room, session))
   kick($, started)
-  // What an answer before the session's start already said, such as the interactive start's quota check.
-  $.session.usage().then((u: any) => noteLimits($, started, u?.rateLimits), () => {})
 }
 
 /** The results of an agent's calls that just ended, from its transcript, folded into their lines. */

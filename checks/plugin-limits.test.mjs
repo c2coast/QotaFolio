@@ -69,16 +69,27 @@ test("a reset time that moves alone is posted, and a list with no seven_day wind
   assert.deepEqual(state.calls.run.at(-1).init.env, {}, "a list with no week gives no week");
 });
 
-test("a limits-only post carries agents [] and the session, and the limits that the start's usage call already held", async () => {
+test("the start asks for the session's usage once, and its first post carries the session and the limits that usage held", async () => {
+  let asked = 0;
   const state = mac({
     run: async () => assert.fail("no usage asked"),
     fetch: async () => ({ status: 200, text: "{}" }),
-    session: { usage: async () => ({ context: { window: 1000000 }, rateLimits: rate(WEEK) }) },
+    session: { usage: async () => (asked++, { context: { window: 1000000 }, rateLimits: rate(WEEK) }) },
   });
   await begin(state);
+  assert.equal(asked, 1, "one call at the start reads both the window and the limits");
   const first = state.calls.fetch[0].body;
   assert.deepEqual(first.session.limits, [{ kind: "five_hour", resetsAt: FIVE }, { kind: "seven_day", resetsAt: WEEK }]);
   assert.equal(first.session.id, "session-1");
+});
+
+test("a usage that throws at once leaves the session's start whole", async () => {
+  const state = mac({
+    run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }),
+    session: { usage: () => { throw new Error("no usage in this build") } },
+  });
+  await begin(state);
+  assert.deepEqual(state.calls.registered.map((t) => t.name), ["usage", "room"]);
 });
 
 test("a reset is sent as Claude Code's time written in UTC, and a limit whose reset is not a time is dropped while the others go", async () => {
