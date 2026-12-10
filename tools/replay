@@ -1,0 +1,56 @@
+#!/bin/bash
+# A recording of the Room, played through Kit: the cards the Deck's page draws, as Kit says them, the page drawn with
+# them, and the time of a push.
+#
+#   tools/replay <recording> [--post <n|busy|failed|last>] --json
+#   tools/replay <recording> [--post <n|busy|failed|last>] --draw <width>x<height> [--look <light|dark>[,contrast][,transparency]] [--picture <file.png>]
+#   tools/replay <recording> [--post <n|busy|failed|last>] --perf [<width>x<height>]
+#
+# The recording is a folder of recordings/room/, by its path or its name, such as cards-5: its posts.jsonl holds the
+# posts the hub took, in order, each with the time it took it and the poster's process. The tool takes the posts into
+# a Room up to the post --post names: a number from 1; busy, the latest with the most cards at work; failed, the same
+# among those where a card has failed with its reason; or last.
+#
+# --json prints the cards of the poster's room at the time of that post, as the JSON the page reads, its keys sorted.
+# With no --post it takes the last post.
+#
+# --draw shows the cards to the page in deck/, in a web view that no window holds, at the size in points and the
+# look, with motion reduced. It writes a picture on the stand-in's grey, by default in .build/replay/, prints each
+# card's answers to the questions of app/deck/proof/questions.js, with why for each no, and ends with a line that
+# starts replay: pass or replay: fail. It passes when every card answers yes, or has nothing to show, on each question
+# that must be yes, and the host refused no request. With no --post it draws the busy post.
+#
+# --perf times one push on both sides. Kit makes the busy post's cards and their JSON 300 times, on the Room as it stands
+# after that post. Then the page takes those cards 600 times, each push changing every card, as app/deck/proof/perf.js
+# says, at 1251 by 280 unless a size is given. Each side prints its own verdict line, kit: and page:, and the tool passes
+# when each takes 8 ms or less at the 95th percentile.
+#
+# Nothing appears on screen: the tool fails if a window of its own is on screen at its end.
+#
+# The tool is the project's target `replay`, which the app scheme builds too. This script builds it through the
+# scheme of the same name, in Release, as the app ships, so Kit's time is the time the app pays, into .build/DerivedData
+# beside make test's products, and only when a source of it is newer than the tool. The page and the two scripts are read from the source tree at each run.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tool="$root/.build/DerivedData/Build/Products/Release/replay"
+
+newer() {
+  find "$root/kit" "$root/app/deck" "$root/tools/replay.swift" "$root/project.yml" \
+    -path "$root/kit/tests" -prune -o -path "$root/app/deck/tests" -prune -o -path "$root/app/deck/proof/tests" -prune -o \
+    \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
+}
+
+if [[ ! -x "$tool" || -n "$(newer)" ]]; then
+  cd "$root"
+  mkdir -p .build
+  xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
+  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme replay -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
+      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/replay.log 2>&1; then
+    grep -E 'error:' .build/replay.log >&2 || true
+    echo "tools/replay did not build. The whole log is .build/replay.log." >&2
+    exit 1
+  fi
+  touch "$tool"
+fi
+
+exec "$tool" "$@"

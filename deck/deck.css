@@ -1,0 +1,128 @@
+/* The Deck's look. Every colour and size is a custom property of tokens.css, or one the card sets from tokens.js
+   for its scale: --nf the name's size, --nl its row, --mf the model's, --pf the percent's, --gh the gauge row, --ht the
+   head's top, --sf and --sl the sentences, --ns a notice, --af an action, --ks and --kb an own agent's, --kl its row,
+   --px the side padding, --bt and --bb the body's top and foot. */
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { font-family: var(--qf-deck-type-sans); -webkit-font-smoothing: antialiased; cursor: default; user-select: none; -webkit-user-select: none; }
+.deck { position: fixed; inset: 0; }
+
+/* ---------------------------------------------------------------- a card and an empty place */
+.card, .place { position: absolute; left: 0; top: 0; }
+.plate { position: absolute; inset: 0; transform-origin: 0 0; border-radius: var(--qf-deck-radius); background: var(--qf-deck-plate); box-shadow: inset 0 0 0 1px var(--qf-deck-edge); }
+.place > .plate { opacity: 0.5; }
+.content { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border-radius: var(--qf-deck-radius); color: var(--qf-deck-ink); }
+
+/* ---------------------------------------------------------------- motion: a value that changes moves nothing */
+.deck[data-live] .card { transition: opacity var(--qf-deck-motion-enter-duration) var(--qf-deck-motion-enter-curve); }
+@starting-style { .deck[data-live] .card { opacity: 0; } }
+.deck .card[data-leaving] { opacity: 0; pointer-events: none; transition: opacity var(--qf-deck-motion-leave-duration) var(--qf-deck-motion-leave-curve); }
+:root[data-motion="reduce"] .deck .card { transition: none; }
+
+/* ---------------------------------------------------------------- the head, Gauge */
+.top { flex: none; background: var(--qf-deck-head-band); padding: var(--ht) var(--px) 0; min-width: 0; }
+.row { display: flex; align-items: baseline; gap: 8px; height: var(--nl); min-width: 0; }
+.name { flex: 1 1 0; min-width: 0; font: var(--qf-deck-type-regular) var(--nf)/var(--nl) var(--qf-deck-type-sans); white-space: nowrap; overflow: hidden; text-align: left; unicode-bidi: isolate; }
+.model { flex: none; font: var(--qf-deck-type-semibold) var(--mf)/var(--nl) var(--qf-deck-type-sans); white-space: nowrap; }
+.gauge { display: flex; align-items: center; gap: var(--qf-deck-level-gap); height: var(--gh); min-width: 0; }
+.gauge .model { line-height: 1; }
+.card[data-form="gauge2"] .gauge { gap: var(--qf-deck-level-gap-short); }
+
+/* the level: the thin line, filled to the context used, in its band's tone */
+.level { position: relative; flex: 1 1 0; min-width: var(--qf-deck-level-smallest-width); height: var(--qf-deck-level-height); border-radius: var(--qf-deck-level-radius); background: var(--qf-deck-track); }
+.card[data-form="gauge2"] .level { min-width: var(--qf-deck-level-smallest-width-short); }
+.level > i { position: absolute; inset: 0; border-radius: inherit; background: var(--band, var(--qf-deck-ink3)); clip-path: inset(0 calc(100% - var(--fill)) 0 0); }
+.level.none { background: repeating-linear-gradient(90deg, var(--qf-deck-ink3) 0 2px, transparent 2px 4px); opacity: 0.5; }
+[data-band="plenty"] { --band: var(--qf-level-plenty); }
+[data-band="low"] { --band: var(--qf-level-low); }
+[data-band="nearlyGone"] { --band: var(--qf-level-nearly-gone); }
+.percent { flex: none; font: var(--qf-deck-type-semibold) var(--pf)/1 var(--qf-deck-type-sans); font-variant-numeric: var(--qf-deck-type-digits); white-space: nowrap; }
+.percent.none { color: var(--qf-deck-ink3); font-weight: var(--qf-deck-type-medium); }
+
+/* an agent that ended says so in words where its line starts; the line it no longer uses goes grey */
+.word { flex: none; font: var(--qf-deck-type-semibold) var(--mf)/1 var(--qf-deck-type-sans); white-space: nowrap; }
+.word[data-word="failed"] { color: var(--qf-level-nearly-gone); }
+.word[data-word="stopped"] { color: var(--qf-deck-ink2); }
+.word[data-word="finished"] { color: var(--qf-deck-ink3); font-weight: var(--qf-deck-type-regular); }
+.card[data-state="failed"] .level > i, .card[data-state="stopped"] .level > i { opacity: var(--qf-deck-failed-fade); }
+.card[data-state="failed"] .percent, .card[data-state="stopped"] .percent { color: var(--qf-deck-ink2); }
+
+/* Gauge with no room for the line between the model and the percent: the line runs under the head, its full width */
+.card[data-form="gauge3"] .gauge { gap: var(--qf-deck-level-gap-short); }
+.gauge .spacer { flex: 1 1 0; }
+.top > .level { flex: none; margin-block: var(--qf-deck-level-gap-under); }
+/* Gauge at its narrowest: the percent beside the name, the line under them, the model and effort on a row of their own */
+.card[data-form="gauge4"] .row { gap: 6px; }
+.card[data-form="gauge4"] .row .word, .card[data-form="gauge4"] .row .percent { line-height: var(--nl); }
+.label { height: calc(var(--label-lines) * var(--nl)); overflow: hidden; font: var(--qf-deck-type-semibold) var(--mf)/var(--nl) var(--qf-deck-type-sans); }
+.label .model { white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- the body: the transcript, centred in its space */
+.body { position: relative; flex: none; height: var(--body); margin: var(--bt) var(--px) 0; display: flex; flex-direction: column; min-width: 0; }
+.transcript { flex: none; height: var(--tx-height); max-width: var(--tx-width); min-width: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.transcript.low { justify-content: flex-end; }
+.unit { flex: none; min-width: 0; overflow: hidden; }
+/* each unit is held to the lines it was planned: a wrap the plan did not foresee ends in an ellipsis inside the unit */
+.prose, .notice, .failure, .action.wrap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow-wrap: anywhere; }
+/* the agent's own sentences: the readable face, full ink; older sentences step back */
+.prose { font: var(--qf-deck-type-regular) var(--sf)/var(--sl) var(--qf-deck-type-sans); }
+.prose.old { color: var(--qf-deck-ink2); }
+/* its actions: one line each, set back; the weight goes to what was acted on, not to the tool */
+.action { font: var(--qf-deck-type-regular) var(--af)/var(--sl) var(--qf-deck-type-mono); white-space: nowrap; color: var(--qf-deck-ink2); }
+.action .verb { color: var(--qf-deck-ink3); margin-right: 0.6em; }
+.action .result { color: var(--qf-deck-ink3); margin-left: 0.7em; }
+.action .result.bad { color: var(--qf-deck-ink); font-weight: var(--qf-deck-type-semibold); }
+.action .count { color: var(--qf-deck-ink3); margin-left: 0.5em; }
+.action[data-running] .object { color: var(--qf-deck-ink); }
+.action.wrap { white-space: normal; padding-left: var(--hang); text-indent: calc(-1 * var(--hang)); }
+.notice, .failure { font: var(--qf-deck-type-regular) var(--ns)/var(--sl) var(--qf-deck-type-sans); color: var(--qf-deck-ink2); }
+.failure { color: var(--qf-deck-ink); }
+.card[data-state="failed"] .prose, .card[data-state="failed"] .action, .card[data-state="failed"] .action .object,
+.card[data-state="stopped"] .prose, .card[data-state="stopped"] .action, .card[data-state="stopped"] .action .object { color: var(--qf-deck-ink3); }
+
+/* ---------------------------------------------------------------- Branch: the card's own agents, as a terminal draws a tree */
+.family { flex: none; position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; height: var(--family-height); margin-top: var(--family-gap); font: var(--qf-deck-type-regular) var(--kb)/var(--kl) var(--qf-deck-type-mono); }
+.family.XS { flex-direction: row; justify-content: flex-end; align-items: center; }
+.family.inline { position: absolute; right: 0; bottom: 0; width: var(--family-width); height: var(--sl); margin: 0; flex-direction: row; justify-content: flex-end; align-items: center; overflow: visible; }
+.family.XS.inline { width: auto; }
+.br { position: relative; display: flex; align-items: center; gap: 7px; height: var(--kl); padding-left: var(--qf-deck-branch-indent); white-space: nowrap; overflow: hidden; min-width: 0; flex: none; }
+.br::before { content: ""; position: absolute; left: var(--qf-deck-branch-rail-x); top: 0; bottom: 0; border-left: var(--qf-deck-branch-rail-stroke) solid var(--qf-deck-rail); }
+.br::after { content: ""; position: absolute; left: var(--qf-deck-branch-rail-x); top: calc(50% - var(--qf-deck-branch-rail-stroke) / 2); width: var(--qf-deck-branch-tick); border-top: var(--qf-deck-branch-rail-stroke) solid var(--qf-deck-rail); }
+.br[data-band]::after { border-top: var(--qf-deck-branch-stroke) solid var(--band); top: calc(50% - var(--qf-deck-branch-stroke) / 2); }
+.br.last::before { bottom: 50%; }
+.br.root { padding-left: var(--qf-deck-branch-root-indent); color: var(--qf-deck-ink3); font: var(--qf-deck-type-regular) var(--ks)/var(--kl) var(--qf-deck-type-sans); }
+.br.root::before { left: calc(var(--qf-deck-branch-rail-x) - var(--qf-deck-branch-root-dot) / 2 + var(--qf-deck-branch-rail-stroke) / 2); top: calc(50% - var(--qf-deck-branch-root-dot) / 2); bottom: auto; width: var(--qf-deck-branch-root-dot); height: var(--qf-deck-branch-root-dot); border: 0; border-radius: 50%; background: var(--qf-deck-ink3); }
+.br.root::after { top: calc(50% + var(--qf-deck-branch-root-dot) / 2); bottom: 0; width: 0; border-top: 0; border-left: var(--qf-deck-branch-rail-stroke) solid var(--qf-deck-rail); }
+.br.root b { font-weight: var(--qf-deck-type-semibold); color: var(--qf-deck-ink2); white-space: pre; }
+.br.cont::after { display: none; }
+.br.cont.end::before, .br.d1.end::before { display: none; }
+.br.d1 { padding-left: var(--qf-deck-branch-indent-deep); background: linear-gradient(var(--qf-deck-rail), var(--qf-deck-rail)) no-repeat var(--qf-deck-branch-rail-x-deep) 0 / var(--qf-deck-branch-rail-stroke) 100%; }
+.br.d1.last { background-size: var(--qf-deck-branch-rail-stroke) 50%; }
+.br.d1::after { left: var(--qf-deck-branch-rail-x-deep); width: var(--qf-deck-branch-tick-deep); }
+.br .reading { flex: none; white-space: pre; font-variant-numeric: var(--qf-deck-type-digits); color: var(--qf-deck-ink2); }
+.br .reading.bad, .live .bad { color: var(--qf-level-nearly-gone); font-weight: var(--qf-deck-type-semibold); }
+.br .who { min-width: 0; overflow: hidden; unicode-bidi: isolate; }
+.br .own { flex: none; font-weight: var(--qf-deck-type-semibold); }
+.br .kids { flex: none; color: var(--qf-deck-ink3); }
+.br.done, .br .more, .br .finished { color: var(--qf-deck-ink3); }
+.br .sep { margin: 0 6px; }
+.live { min-width: 0; overflow: hidden; color: var(--qf-deck-ink2); font: var(--qf-deck-type-regular) var(--ks)/var(--kl) var(--qf-deck-type-sans); }
+.live.inline { flex: 1 1 0; margin-left: 4px; color: var(--qf-deck-ink3); }
+.live.act { font: var(--qf-deck-type-regular) var(--kb)/var(--kl) var(--qf-deck-type-mono); color: var(--qf-deck-ink3); }
+.live .verb { margin-right: 0.6em; }
+.live .object { color: var(--qf-deck-ink2); }
+.live .result { margin-left: 0.7em; }
+.live .result.bad { color: var(--qf-deck-ink); font-weight: var(--qf-deck-type-semibold); }
+.live .count { margin-left: 0.5em; }
+
+/* one line: the mark, then each agent its reading before its name */
+.br.one { padding-left: 0; gap: 0; }
+.br.one::before, .br.one::after { display: none; }
+.br.one .icon { margin-right: 8px; }
+.br .item { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; flex: none; }
+.br .finished { flex: none; margin-right: 8px; }
+.br .shared { flex: none; font-weight: var(--qf-deck-type-semibold); color: var(--qf-deck-ink2); }
+.icon { display: block; flex: none; overflow: visible; }
+.icon path { fill: none; stroke: var(--qf-deck-ink3); stroke-width: 1; }
+.icon circle { fill: var(--qf-deck-ink3); }
+.mark { display: inline-flex; align-items: center; gap: 4px; font: var(--qf-deck-type-semibold) var(--kb)/1 var(--qf-deck-type-mono); font-variant-numeric: var(--qf-deck-type-digits); color: var(--qf-deck-ink3); }

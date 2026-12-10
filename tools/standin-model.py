@@ -26,11 +26,13 @@ The first user text of a loop that holds `QF-` picks the script:
                         answer with its result.
   QF-USAGETOOL          one Bash call, then the plugin's usage tool, then an answer with its result.
   QF-TEAM               launch one teammate (name + team_name) with QF-LEAF, then answer.
+  QF-DECK, QF-PARENT, QF-KIDS, QF-LIST, QF-CTX, QF-LIMIT, QF-PROSE, QF-HOLD, QF-BG, QF-REPEAT, QF-LONG
+                        and the casts (QF_CAST): standin-play.py says what each does.
 Anything else gets a one-line answer.
 
 Usage figures grow with the request (input = bytes / 4), so a context share means something.
 """
-import json, os, sys, threading, time
+import itertools, json, os, runpy, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1])
@@ -125,8 +127,18 @@ def final(word):
         f.write(word + "\n")
 
 
+serial = itertools.count(1)
+
+
 def tid(k=0):
-    return f"toolu_qf_{int(time.time()*1000)}_{k}"
+    return f"toolu_qf_{int(time.time()*1000)}_{k}_{next(serial)}"
+
+
+# The verbs beyond these, and the casts: standin-play.py. A cast comes from QF_CAST, the file that tools/standin names.
+HERE = os.path.dirname(os.path.realpath(__file__))
+PLAY = runpy.run_path(f"{HERE}/standin-play.py", init_globals={"final": final, "tid": tid, "find_tool": find_tool, "agent_input": agent_input})
+if os.environ.get("QF_CAST"):
+    PLAY["load_cast"](os.environ["QF_CAST"], runpy.run_path(f"{HERE}/standin-cast.py"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -240,6 +252,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply([("tool", agent["name"], agent_input(agent, "QF-LEAF", "team leaf",
                                                                        extra={"name": "leafmate", "team_name": "qfteam"}))], "tool_use")
             return self.reply([("text", "TEAM-FINAL")], "end_turn")
+        if PLAY["play"](self, line, body, turns, tools, agent):
+            return
         return self.reply([("text", "Plain answer from the stand-in.")], "end_turn")
 
     def start_stream(self):
@@ -278,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.event("content_block_delta", {"type": "content_block_delta", "index": i, "delta": {"type": "text_delta", "text": b[1]}})
                 else:
                     self.event("content_block_start", {"type": "content_block_start", "index": i,
-                                                       "content_block": {"type": "tool_use", "id": tid(i), "name": b[1], "input": {}}})
+                                                       "content_block": {"type": "tool_use", "id": b[3] if len(b) > 3 else tid(i), "name": b[1], "input": {}}})
                     self.event("content_block_delta", {"type": "content_block_delta", "index": i,
                                                        "delta": {"type": "input_json_delta", "partial_json": json.dumps(b[2])}})
                 self.event("content_block_stop", {"type": "content_block_stop", "index": i})

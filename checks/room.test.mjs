@@ -5,77 +5,23 @@
 // When the mod's posts change on purpose, run the stand-in session again (tools/standin room), write its
 // events and posts over the two files, and run `QF_RECORD_CUTS=1 node --test checks/room.test.mjs`, which
 // finds each post's cut again and writes it into posts.jsonl.
+// The other recordings of recordings/room/ are the Deck's, made by `tools/standin cast <name> --record`, whose head says
+// how. checks/room-recordings.test.mjs holds them, and QF_RECORD_CUTS=1 there finds their cuts. checks/room-replay.mjs
+// holds what both files share.
 // Every other expected value is worked out by hand from the stand-in's script (tools/standin-model.py),
 // never read off the mod.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { Room, KEEP_ENDED } from "../plugin/mod/room.ts";
+import { holdsPosts, load, recordCuts, replay } from "./room-replay.mjs";
 import { CaptionScanner, clip, firstSentence, fold, said } from "../plugin/mod/lines.ts";
 
-const events = readFileSync(new URL("../recordings/room/three-levels/events.jsonl", import.meta.url), "utf8")
-  .trim()
-  .split("\n")
-  .map((l) => JSON.parse(l));
+const rec = load("three-levels");
+const { events } = rec;
 
-/** Replays events into a Room, as the app would hear them: each post's statements merged into what it
- * holds, a statement without lines keeping the lines it had. `at` sees the view after each event. */
-function replay(stream, at = () => {}) {
-  const room = new Room(stream[0].t);
-  const view = new Map();
-  for (const e of stream) {
-    room.take(e);
-    for (const s of room.statements(e.t).statements) view.set(s.id, { ...s, lines: s.lines ?? view.get(s.id)?.lines });
-    at(e, view);
-  }
-  return { room, view };
-}
+if (process.env.QF_RECORD_CUTS) recordCuts(rec);
 
-const postsUrl = new URL("../recordings/room/three-levels/posts.jsonl", import.meta.url);
-const posts = readFileSync(postsUrl, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-
-/** The Room as the mod had it when it made post `n` of `cuts`: it was born when the main loop started, took
- * the events up to the cut, and had the post before it failed first, which marks its agents changed again. */
-function postAt(cuts, n) {
-  const room = new Room(posts[0].body.agents[0].startedAt);
-  let taken = 0;
-  let failed = null;
-  let agents;
-  for (let i = 0; i <= n; i++) {
-    while (taken < cuts[i].events) room.take(events[taken++]);
-    if (cuts[i].retried) failed?.();
-    ({ statements: agents, failed } = room.statements(posts[i].at));
-  }
-  return agents;
-}
-
-if (process.env.QF_RECORD_CUTS) {
-  // Finds, for each post in turn, the first cut that gives its body, and writes the cuts into posts.jsonl.
-  const cuts = [];
-  for (let n = 0; n < posts.length; n++) {
-    let found = null;
-    for (let upto = cuts.at(-1)?.events ?? 0; upto <= events.length && !found; upto++) {
-      for (const retried of [false, true]) {
-        cuts[n] = { events: upto, retried };
-        try {
-          assert.deepEqual(JSON.parse(JSON.stringify(postAt(cuts, n))), posts[n].body.agents);
-          found = cuts[n];
-          break;
-        } catch {}
-      }
-    }
-    assert.ok(found, `no cut of the events gives post ${n + 1}`);
-  }
-  writeFileSync(postsUrl, posts.map((p, n) => JSON.stringify({ ...p, cut: cuts[n] })).join("\n") + "\n");
-}
-
-test("replaying the events through the mod's Room gives each recorded post, body for body", () => {
-  const cuts = posts.map((p) => p.cut);
-  assert.ok(cuts.every((c) => Number.isInteger(c?.events)), "posts.jsonl has no cut: see the head of this file");
-  for (let n = 0; n < posts.length; n++) {
-    assert.deepEqual(JSON.parse(JSON.stringify(postAt(cuts, n))), posts[n].body.agents, `post ${n + 1}`);
-  }
-});
+test("replaying the events through the mod's Room gives each recorded post, body for body", () => holdsPosts(rec));
 
 const { view } = replay(events);
 const by = (description) => [...view.values()].find((a) => a.description === description);

@@ -1,6 +1,6 @@
 # QotaFolio verification map
 
-This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows.
+This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. The one exception is [The Deck's page](./deck.md): its recipe runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch.
 
 ## Baseline preconditions
 
@@ -44,6 +44,7 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 | [Settings](./settings.md) | Opening Settings, the tabs, strip and appearance choices, account visibility, hidden names |
 | [Alerts](./alerts.md) | "A spent limit is back": one alert when a poll finds a spent limit back, shown once |
 | [The Room](./room.md) | `qota room` on real stand-in sessions three levels deep and a teammate, through the real hub, with no app on screen: `qfv room` |
+| [The Deck's page](./deck.md) | Every card of every recording asked its questions off screen, the failed card's reason, the time of a push: `make test` and `tools/replay` |
 
 ## Not covered by this map yet
 
