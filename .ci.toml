@@ -22,5 +22,4 @@
 ".ci.toml" = []
 ".gitignore" = []
 ".mcp.json" = []
-".xcodebuildmcp/" = []
 ".claude/" = []
