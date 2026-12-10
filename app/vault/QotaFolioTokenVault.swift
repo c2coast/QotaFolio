@@ -18,7 +18,7 @@ import QotaFolioCore
 ///     is shared with every provider request.
 ///  2. **A blocked actor is not a suspended actor.** An `await` releases an actor; a blocking
 ///     syscall does not. While `securityd` is slow, every vault caller queues behind it with no
-///     bound — the polling engine's `getValidToken`, the add flow's `performStore`, and the quit's
+///     bound — the Collector's `getValidToken`, the add flow's `performStore`, and the quit's
 ///     `deleteTokens` and `endEveryGrant`. That is the mechanism that spends a termination budget,
 ///     and it is why every shutdown wait in this app needs a deadline that does not depend on
 ///     cancellation.

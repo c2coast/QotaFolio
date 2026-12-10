@@ -37,9 +37,10 @@ extension SMAppService: LoginItemRegistration {
 /// itself, below.
 @MainActor
 struct UninstallSurroundings {
-    /// Stops the poller and waits, bounded, for its tasks to end. Bounded because
-    /// `AccountsStore` awaits its supervisors without a deadline of its own, and a removal
-    /// that hangs is worse than a removal that reports one unfinished step.
+    /// Stops the Collector, which cancels every asking at once, and waits, bounded, for the
+    /// accounts' last write and the store to close. Bounded because those wait on a disk with no
+    /// deadline of their own, and a removal that hangs is worse than a removal that reports one
+    /// unfinished step.
     let stopPolling: @MainActor () async -> Void
     /// Clears the status item's saved position and takes it out of the menu bar. This runs
     /// before the preferences domain goes, or AppKit writes the position back on teardown.

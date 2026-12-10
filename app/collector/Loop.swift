@@ -147,12 +147,9 @@ nonisolated struct AccountLoop: Sendable {
         if snapshots[id] != snapshot { snapshots[id] = snapshot }
     }
 
-    /// The account's status on the panel: its phase, which is all the panel reads of it. The old tree's status
-    /// carries four more fields that nothing reads, and they are left empty.
+    /// The account's status on the panel: its phase.
     func publish(_ id: AccountID) {
-        let status = loops[id].map {
-            AccountPollStatus(phase: $0.phase, isRefreshing: false, lastAttemptAt: nil, lastSuccessAt: nil, nextAttemptAt: nil)
-        }
+        let status = loops[id].map { AccountPollStatus(phase: $0.phase) }
         if pollStatus[id] != status { pollStatus[id] = status }
     }
 
