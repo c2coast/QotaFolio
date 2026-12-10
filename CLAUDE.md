@@ -17,7 +17,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 | `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `signin/`, `stage/` and `views/`. |
 | `design/` | `tokens.json`: every design value, with its why. `tools/gen` writes the values into Kit's `Tokens`. |
 | `checks/` | The rules, as node tests. |
-| `tools/` | `forecast`, `migrate`, `capture` and `gen`, and the release lane in `release/`. Each tool says what it does at its head. |
+| `tools/` | `forecast`, `migrate`, `capture`, `gen` and `standin`, which runs a Claude Code session against a stand-in model, and the release lane in `release/`. Each tool says what it does at its head. |
 | `recordings/` | `usage/<name>/`: the recordings the stage runs. |
 | `Assets/`, `docs/` | The app icon. The release documents and the pictures in `README.md`. |
 | `project.yml` | The XcodeGen spec. It includes the generated `project-providers.yml`. `Package.swift` builds the old tree's libraries, `QotaFolioModel` and `QotaFolioCore`. |

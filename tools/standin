@@ -1,0 +1,327 @@
+#!/usr/bin/python3 -I
+"""Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
+
+  tools/standin <room|six|team> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
+                [--seconds <n>]
+
+Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
+DISABLE_AUTOUPDATER=1, from a Claude Code build called by its full path, and every request it makes goes to
+the stand-in model (standin-model.py) on 127.0.0.1.
+
+  room   three levels of agents, then three at once, one of which fails.
+  six    six Bash calls and an answer.
+  team   a teammate in a pane. It needs --interactive. The pane is a background process: the stand-in it2
+         (standin-it2) comes first on the PATH, so no pane opens on a screen.
+
+  --build        The pinned build by default, tested.claudeCodeMechanics in ~/.claude/config/provider-lanes.json.
+                 A version is downloaded into /tmp/qf-standin-builds/<version>/, checked against Anthropic's
+                 manifest, and never put into ~/.local/share/claude/versions/.
+  --interactive  Runs in a pseudo-terminal that no window shows. Agents go to the background there, and a
+                 teammate needs it. Headless is the default.
+  --plugin       A plugin's folder. The session loads a copy of it, because an interactive session writes
+                 into a plugin folder it loads.
+  --qota         The qota that the scratch HOME's .local/bin/qota points at, so a plugin finds an app.
+                 With none, the scratch HOME has no link.
+  --seconds      How long an interactive session may take before it fails (default 90).
+
+It prints the folder of its logs: dump/ holds every request and finals.log what the model said at each end,
+it2.log the calls the stand-in it2 got, tty.raw an interactive screen, stdout.json a headless answer.
+It exits 0 only when the session ended as its script says: every final answer came, and a headless
+claude exited 0. It stops everything it started, by pid, also when it is interrupted.
+"""
+import collections, fcntl, hashlib, json, os, pty, re, select, shutil, signal, socket, struct
+import subprocess, sys, tempfile, termios, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+RELEASES = "https://downloads.claude.ai/claude-code-releases"
+BUILDS = "/tmp/qf-standin-builds"
+
+# What the model says at each end, as dump/finals.log counts it, for each script.
+ENDS = {
+    "room": {"ROOM-FINAL": 1, "LEVEL-1-FINAL": 1, "LEVEL-2-FINAL": 1, "LEAF-FINAL-ANSWER": 2, "SLOW-FINAL": 1, "REFUSED": 1},
+    "six": {"SIX-FINAL": 1},
+    "team": {"TEAM-FINAL": 1, "LEAF-FINAL-ANSWER": 1},
+}
+PROMPT = {"room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM"}
+
+started = []  # the pids this run started
+
+
+def die(text, code=2):
+    sys.stderr.write(f"standin: {text}\n")
+    sys.exit(code)
+
+
+def curl(*args):
+    return subprocess.run(["/usr/bin/curl", "-fsS", *args], capture_output=True, text=True)
+
+
+def pinned_build():
+    path = os.path.expanduser("~/.claude/config/provider-lanes.json")
+    try:
+        version = json.load(open(path))["tested"]["claudeCodeMechanics"]
+    except (OSError, KeyError, ValueError):
+        die("no pinned build: ~/.claude/config/provider-lanes.json has no tested.claudeCodeMechanics. Pass --build.")
+    binary = os.path.expanduser(f"~/.local/share/claude/versions/{version}")
+    if not os.access(binary, os.X_OK):
+        die(f"the pinned build {version} is not installed. Pass --build {version} to download it.")
+    return version, binary
+
+
+def download(version):
+    """The build, in /tmp/qf-standin-builds/<version>/claude, checked against Anthropic's manifest."""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        die(f"{version!r} is not a version such as 2.1.334.")
+    folder = f"{BUILDS}/{version}"
+    os.makedirs(folder, exist_ok=True)
+    platform = "darwin-" + ("arm64" if os.uname().machine == "arm64" else "x64")
+    manifest = curl(f"{RELEASES}/{version}/manifest.json")
+    if manifest.returncode != 0:
+        die(f"Anthropic has no build {version}: {manifest.stderr.strip()}")
+    want = json.loads(manifest.stdout)["platforms"][platform]["checksum"]
+    binary = f"{folder}/claude"
+
+    def sha(path):
+        return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+    if not (os.access(binary, os.X_OK) and sha(binary) == want):
+        part = binary + ".part"
+        got = curl(f"{RELEASES}/{version}/{platform}/claude", "-o", part)
+        if got.returncode != 0:
+            die(f"the download of {version} failed: {got.stderr.strip()}")
+        if sha(part) != want:
+            os.remove(part)
+            die(f"the checksum of {version} is not the manifest's {want}.")
+        os.chmod(part, 0o755)
+        os.replace(part, binary)
+    return binary
+
+
+def descendants(pid):
+    table = collections.defaultdict(list)
+    for line in subprocess.run(["/bin/ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines():
+        child, parent = map(int, line.split())
+        table[parent].append(child)
+    found, todo = [], [pid]
+    while todo:
+        for child in table.get(todo.pop(), []):
+            found.append(child)
+            todo.append(child)
+    return found
+
+
+def stop_all(extra=()):
+    """Stops every pid this run started, and what they started, by pid."""
+    pids = list(dict.fromkeys(started + list(extra)))
+    for pid in list(pids):
+        pids += descendants(pid)
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        alive = []
+        for pid in dict.fromkeys(pids):
+            try:
+                os.kill(pid, sig)
+                alive.append(pid)
+            except ProcessLookupError:
+                pass
+        deadline = time.time() + 3
+        while alive and time.time() < deadline:
+            for pid in list(alive):
+                try:
+                    os.waitpid(pid, os.WNOHANG)
+                    os.kill(pid, 0)
+                except (ChildProcessError, ProcessLookupError):
+                    alive.remove(pid)
+                except PermissionError:
+                    alive.remove(pid)
+            time.sleep(0.1)
+        if not alive:
+            break
+
+
+def start(args, **kw):
+    proc = subprocess.Popen(args, start_new_session=True, **kw)
+    started.append(proc.pid)
+    return proc
+
+
+def finals(logs):
+    try:
+        return collections.Counter(open(f"{logs}/dump/finals.log").read().split())
+    except OSError:
+        return collections.Counter()
+
+
+def complete(logs, script):
+    have = finals(logs)
+    return all(have[word] >= n for word, n in ENDS[script].items())
+
+
+def environment(logs, port, script, interactive):
+    home = f"{logs}/home"
+    env = {"HOME": home, "USER": os.environ.get("USER", "standin"), "SHELL": "/bin/zsh", "LANG": "en_GB.UTF-8",
+           "TMPDIR": "/tmp", "TERM": "xterm-256color", "CLAUDE_CONFIG_DIR": f"{logs}/cfg",
+           "PATH": f"{home}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+           "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{port}", "ANTHROPIC_AUTH_TOKEN": "qf-standin",
+           "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1", "DISABLE_AUTOUPDATER": "1"}
+    if script == "team":
+        # The stand-in it2 first on the PATH, and a terminal that says it is iTerm2.
+        os.makedirs(f"{logs}/fakebin")
+        os.symlink(f"{HERE}/standin-it2", f"{logs}/fakebin/it2")
+        env["PATH"] = f"{logs}/fakebin:{env['PATH']}"
+        env.update({"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1", "TERM_PROGRAM": "iTerm.app", "LC_TERMINAL": "iTerm2",
+                    "ITERM_SESSION_ID": "w0t0p0:QF-LEAD-PANE", "QF_IT2_LOG": f"{logs}/it2.log", "QF_IT2_DIR": f"{logs}/panes"})
+    return env
+
+
+def settings(script):
+    # "default" mode: a fresh interactive config starts in auto mode, whose safety check cannot reach the stand-in.
+    value = {"permissions": {"allow": ["Agent", "Bash"], "defaultMode": "default"}}
+    if script == "team":
+        value["teammateMode"] = "iterm2"
+    return json.dumps(value)
+
+
+def run_headless(command, env, work, logs, script):
+    out = open(f"{logs}/stdout.json", "w")
+    proc = start(command + ["-p", PROMPT[script], "--output-format", "json"], cwd=work, env=env, stdin=subprocess.DEVNULL,
+                 stdout=out, stderr=open(f"{logs}/stderr.txt", "w"))
+    code = proc.wait()
+    try:
+        answer = json.load(open(f"{logs}/stdout.json"))
+    except ValueError:
+        answer = {}
+    return code == 0 and not answer.get("is_error"), f"claude exited {code}"
+
+
+def run_interactive(command, env, work, logs, script, seconds):
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(work)
+        os.execve(command[0], command, env)
+    started.append(pid)
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 160, 0, 0))
+    raw = open(f"{logs}/tty.raw", "wb")
+    begin = last_output = time.time()
+    typed = done = None
+    reason = f"the answers did not all come in {seconds:.0f} s"
+    while time.time() - begin < seconds:
+        ready, _, _ = select.select([fd], [], [], 0.1)
+        if ready:
+            try:
+                data = os.read(fd, 65536)
+            except OSError:
+                reason = "claude ended before its script did"
+                break
+            raw.write(data)
+            raw.flush()
+            last_output = time.time()
+            if b"\x1b[6n" in data:
+                os.write(fd, b"\x1b[1;1R")
+            if b"\x1b[c" in data:
+                os.write(fd, b"\x1b[?62;c")
+        now = time.time()
+        # Type the script when the screen has drawn and been quiet for a second.
+        if typed is None and (now - last_output > 1.0 and now - begin > 2 or now - begin > 15):
+            os.write(fd, PROMPT[script].encode())
+            time.sleep(0.3)
+            os.write(fd, b"\r")
+            typed = now
+        if typed and done is None and complete(logs, script):
+            done = now
+        if done and now - done > 1.5:  # a moment for what the session still writes
+            reason = "every answer came"
+            break
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    return complete(logs, script), reason
+
+
+def main():
+    argv = sys.argv[1:]
+    options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90"}
+    interactive = False
+    script = None
+    while argv:
+        arg = argv.pop(0)
+        if arg == "--interactive":
+            interactive = True
+        elif arg in options and argv:
+            options[arg] = argv.pop(0)
+        elif arg in ENDS and script is None:
+            script = arg
+        else:
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n]")
+    if script is None:
+        die("name a script: room, six or team.")
+    if script == "team" and not interactive:
+        die("the team script needs --interactive: in a headless session the Agent tool's name makes a named subagent, not a teammate.")
+
+    if options["--build"]:
+        version, binary = options["--build"], download(options["--build"])
+    else:
+        version, binary = pinned_build()
+    for key in ("--plugin", "--qota"):
+        if options[key] and not os.path.exists(options[key]):
+            die(f"{options[key]} does not exist.")
+
+    logs = tempfile.mkdtemp(prefix=f"qf-standin-{script}-{version}-", dir="/tmp")
+    work = f"{logs}/work"
+    for sub in ("home/.local/bin", "cfg", "work", "dump"):
+        os.makedirs(f"{logs}/{sub}")
+    if options["--qota"]:
+        os.symlink(os.path.abspath(options["--qota"]), f"{logs}/home/.local/bin/qota")
+    json.dump({"hasCompletedOnboarding": True, "theme": "dark", "numStartups": 5,
+               "projects": {os.path.realpath(work): {"hasTrustDialogAccepted": True, "hasCompletedProjectOnboarding": True}}},
+              open(f"{logs}/cfg/.claude.json", "w"))
+    command = [binary, "--settings", settings(script), "--strict-mcp-config"]
+    if options["--plugin"]:
+        shutil.copytree(options["--plugin"], f"{logs}/plugin", symlinks=True)
+        command += ["--plugin-dir", f"{logs}/plugin"]
+
+    def interrupted(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGINT, interrupted)
+    print(f"logs {logs}", flush=True)
+    ok = False
+    try:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        start(["/usr/bin/python3", "-I", f"{HERE}/standin-model.py", str(port), f"{logs}/dump"], stderr=open(f"{logs}/model.err", "w"))
+        for _ in range(50):
+            try:
+                socket.create_connection(("127.0.0.1", port), 0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        env = environment(logs, port, script, interactive)
+        t0 = time.time()
+        if interactive:
+            ok, reason = run_interactive(command, env, work, logs, script, float(options["--seconds"]))
+        else:
+            ok, reason = run_headless(command, env, work, logs, script)
+            ok = ok and complete(logs, script)
+        have = finals(logs)
+        print(f"build {version}, script {script}, {'interactive' if interactive else 'headless'}, {time.time() - t0:.1f} s: {reason}")
+        print("ends " + ", ".join(f"{w} {have[w]} (at least {n})" for w, n in ENDS[script].items()))
+        print("pass" if ok else "fail")
+    except KeyboardInterrupt:
+        print("interrupted")
+    finally:
+        panes = []
+        if os.path.isdir(f"{logs}/panes"):
+            for name in os.listdir(f"{logs}/panes"):
+                if name.endswith(".pid"):
+                    try:
+                        panes.append(int(open(f"{logs}/panes/{name}").read()))
+                    except ValueError:
+                        pass
+        stop_all(panes)
+    sys.exit(0 if ok else 1)
+
+
+main()
