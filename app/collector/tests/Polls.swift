@@ -95,8 +95,6 @@ final class StandingClock: PollClock {
     func now() -> PollInstant { PollInstant(rawValue: state.withLock { $0.elapsed }) }
     func wallNow() -> Date { wallDate(for: now()) }
     func wallDate(for instant: PollInstant) -> Date { start.addingTimeInterval(instant.rawValue.timeIntervalValue) }
-    func duration(from start: PollInstant, to end: PollInstant) -> Duration { start.duration(to: end) }
-    func adding(_ duration: Duration, to instant: PollInstant) -> PollInstant { instant.adding(duration) }
 
     func sleep(until deadline: PollInstant, tolerance: Duration?) async throws {
         let wait = state.withLock { state in

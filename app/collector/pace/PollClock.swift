@@ -27,8 +27,6 @@ public nonisolated protocol PollClock: Sendable {
     func wallNow() -> Date
     func wallDate(for instant: PollInstant) -> Date
     func sleep(until deadline: PollInstant, tolerance: Duration?) async throws
-    func duration(from start: PollInstant, to end: PollInstant) -> Duration
-    func adding(_ duration: Duration, to instant: PollInstant) -> PollInstant
 }
 
 public nonisolated extension Duration {
