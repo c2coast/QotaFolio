@@ -109,7 +109,7 @@ public actor Hub {
 
     private func read(_ fd: Int32) {
         guard let connection = connections[fd] else { return }
-        while true {
+        while connections[fd] === connection {
             let n = chunk.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
             if n > 0 {
                 guard !connection.closing else { continue }
