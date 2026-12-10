@@ -80,3 +80,16 @@ test("a limits-only post carries agents [] and the session, and the limits that 
   assert.deepEqual(first.session.limits, [{ kind: "five_hour", resetsAt: FIVE }, { kind: "seven_day", resetsAt: WEEK }]);
   assert.equal(first.session.id, "session-1");
 });
+
+test("a reset is sent as Claude Code's time written in UTC, and a limit whose reset is not a time is dropped while the others go", async () => {
+  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: "{}" }) });
+  await begin(state);
+  await measure(state, [
+    { kind: "seven_day", percentUsed: 1, resetsAt: "2026-12-13T10:00:00+00:00" },
+    { kind: "five_hour", percentUsed: 1, resetsAt: "soon" },
+    { kind: "seven_day_opus", percentUsed: 1, resetsAt: "1969-12-31T23:59:59.000Z" },
+    { kind: "seven_day_sonnet", percentUsed: 1, resetsAt: "2100-01-01T00:00:01.000Z" },
+  ]);
+  await flush(state);
+  assert.deepEqual(state.calls.fetch.at(-1).body.session.limits, [{ kind: "seven_day", resetsAt: "2026-12-13T10:00:00.000Z" }]);
+});

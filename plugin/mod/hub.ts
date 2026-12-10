@@ -39,8 +39,14 @@ export type Limit = { kind: string; resetsAt: string }
 export function limitsOf(rateLimits: unknown): Limit[] {
   if (!Array.isArray(rateLimits)) return []
   return rateLimits
-    .filter(r => typeof r?.kind === 'string' && typeof r?.resetsAt === 'string')
-    .map(r => ({ kind: r.kind, resetsAt: r.resetsAt }))
+    .filter(r => typeof r?.kind === 'string' && typeof r?.resetsAt === 'string' && inTheApp(r.resetsAt))
+    .map(r => ({ kind: r.kind, resetsAt: new Date(r.resetsAt).toISOString() }))
+}
+
+/** The app refuses a whole post for a reset it cannot read: only a time from 1970 to the year 2100 goes. */
+function inTheApp(resetsAt: string): boolean {
+  const ms = new Date(resetsAt).getTime()
+  return ms >= 0 && ms <= 4_102_444_800_000
 }
 
 /** Holds the session's limits and posts them when they change. An answer that carries none, such as an
