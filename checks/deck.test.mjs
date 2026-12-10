@@ -9,7 +9,11 @@ const PAGE = /^deck\/.*\.(js|css|html)$/;
 // Each pattern, and what to write instead.
 const RULES = [
   { pattern: /\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/g, fix: "Build the node with el() from deck/dom.js and set text through textContent, so a name or a sentence cannot become markup." },
-  { pattern: /\beval\s*\(/g, fix: "Remove it. The page runs no code it did not ship with." },
+  {
+    pattern: /\b(?:document\.write(?:ln)?|DOMParser|createContextualFragment|setHTMLUnsafe|parseHTMLUnsafe|srcdoc)\b/g,
+    fix: "Build the node with el() from deck/dom.js and set text through textContent, so a name or a sentence cannot become markup.",
+  },
+  { pattern: /\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(/g, fix: "Remove it. The page runs no code it did not ship with." },
   { pattern: /\bfetch\s*\(/g, fix: "Remove it. The page loads nothing: the app imports ./deck.js and hands the cards to its export show(cards)." },
   { pattern: /\bXMLHttpRequest\b/g, fix: "Remove it. The page loads nothing: the app imports ./deck.js and hands the cards to its export show(cards)." },
   { pattern: /\bWebSocket\b/g, fix: "Remove it. The page has no door back into the app: the app imports ./deck.js and hands the cards to its export show(cards)." },

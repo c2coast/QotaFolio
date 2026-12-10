@@ -11,7 +11,7 @@ final class Folder: NSObject {
     /// The page's policy. It is a header, so the page cannot loosen it: a `<meta>` policy can only add limits.
     /// `default-src 'none'` covers `connect-src`, so no `fetch`, `XMLHttpRequest`, `WebSocket` or beacon leaves
     /// the page, and an image, a font or a frame from another origin is blocked the same way.
-    static let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'"
+    static let policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
 
     private static let types = [
         "html": "text/html; charset=utf-8",
