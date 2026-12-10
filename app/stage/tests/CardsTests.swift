@@ -145,7 +145,6 @@ final class Launched {
         return Says(cards: cards, list: list, advisory: advisory, back: back)
     }
 
-    /// Stops the polling and closes the store once every asking in flight is kept.
     func stop() async {
         await polling.beginStop().wait()
         await polling.history?.settled()

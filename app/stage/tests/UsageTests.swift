@@ -9,7 +9,13 @@ import Testing
 /// beside this file, which was worked by hand from each recording's numbers and its `says.txt`.
 @MainActor
 struct UsageTests {
-    nonisolated static let expected = (try? UsageExpected.read()) ?? []
+    nonisolated static let expected: [UsageExpected] = {
+        do {
+            let read = try UsageExpected.read()
+            precondition(!read.isEmpty, "usage.txt holds no section")
+            return read
+        } catch { fatalError("usage.txt does not read: \(error)") }
+    }()
 
     @Test(.timeLimit(.minutes(1)), arguments: expected)
     func `qota usage says what usage.txt says, once the launch has asked`(_ expected: UsageExpected) async throws {
@@ -31,14 +37,8 @@ struct UsageTests {
         }
         #expect(said == expected.text)
     }
-
-    /// The arguments above read the file without a word when it does not read; this says why.
-    @Test func `usage.txt reads`() throws {
-        #expect(try !UsageExpected.read().isEmpty)
-    }
 }
 
-/// One section of `usage.txt`: the recording, whether every account of it is hidden, and the text.
 struct UsageExpected: Sendable, CustomTestStringConvertible {
     let recording: String
     let everyAccountHidden: Bool

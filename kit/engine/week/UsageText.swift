@@ -8,8 +8,6 @@ import Foundation
 /// panel in front of it cannot guess: the moment, its date and its zone, how many accounts there
 /// are, what a percent counts, how old each account's reading is, and that a verdict is a forecast.
 public enum UsageText {
-    /// The text at `words.now`, from the accounts in their order, each account's readings in time
-    /// order, and each one's newest asking.
     public static func text(_ accounts: [Account], readings: [[SentReading]], askings: [Asking], words: TimeWords) -> String {
         let made = "QotaFolio usage at \(words.date(words.now)) (\(words.calendar.timeZone.identifier))."
         guard !accounts.isEmpty else {
@@ -25,7 +23,6 @@ public enum UsageText {
         return lines.joined(separator: "\n")
     }
 
-    /// The account's heading, then its rows, then why the numbers are not new, when they are not.
     static func said(_ account: Account, _ readings: [SentReading], _ asked: Asking?, words: TimeWords) -> [String] {
         let newest = readings.last { $0.at <= words.now }
         let now = AccountNow(readings: readings.map(\.reading), asked: asked, words: words)
@@ -57,9 +54,7 @@ public enum UsageText {
         }
     }
 
-    /// How to read a verdict, the one thing on a row that is not what the provider sent, and what a row
-    /// named for a model and a session count, which a reader with no panel in front of it was unsure of.
-    /// A labelled limit named for a model is the provider's limit on that model, as a model's week is.
+    /// What a reader with no panel cannot guess: that a verdict is a forecast, and what a model's row and a session count.
     static let howToRead = "\"Runs out around\" and \"lasts with about N% left\" are forecasts at the account's present pace:"
         + " when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does."
         + " A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short"

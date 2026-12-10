@@ -8,19 +8,14 @@ import QotaFolioModel
 /// The release app keeps it at every launch, so an app that was moved or replaced puts it right the next
 /// time it starts. A development build and a lane keep none. The link never takes the place of what is not
 /// QotaFolio's: a file, a folder, or a link to anything but a `qota` inside an app's bundle stays as it is.
-/// A bundle on a read-only volume keeps no link and changes nothing: Gatekeeper runs a quarantined download
-/// that was never moved from a randomized read-only mount, which goes away, and so does a disk image.
+/// A bundle on a read-only volume keeps no link: Gatekeeper's translocated mount and a disk image both go away.
 nonisolated enum CommandLink {
     nonisolated enum Kept: Equatable, Sendable {
         case made
-        /// A link of QotaFolio's pointed at another place, or at nothing.
         case repointed
         case alreadyRight
-        /// Something that is not QotaFolio's holds the place, and stays.
         case notOurs
-        /// Only the release identity keeps the link.
         case notRelease
-        /// The bundle sits on a read-only volume: translocated, or on a disk image.
         case readOnlyVolume
         case failed(errno: Int32)
     }
@@ -29,8 +24,9 @@ nonisolated enum CommandLink {
         home.appending(path: ".local/bin/qota", directoryHint: .notDirectory)
     }
 
-    /// Makes the link point at `app`'s `qota`, when `identity` is the release's. Running it twice, or twice
-    /// at once, ends in the same link.
+    /// Makes the link point at `app`'s `qota`, when `identity` is the release's.
+    ///
+    /// Idempotent, also when run twice at once.
     static func keep(app: URL, identity: AppIdentity, home: URL) -> Kept {
         guard identity.bundleID == AppIdentity.productionBundleID else { return .notRelease }
         var volume = statfs()
@@ -41,11 +37,11 @@ nonisolated enum CommandLink {
         let qota = app.standardizedFileURL.appending(path: "Contents/MacOS/qota").path
         switch found(at: link) {
         case .nothing:
-            return point(link, at: qota) ?? .made
+            return attempt(link, at: qota, .made)
         case .ours(let destination) where destination == qota:
             return .alreadyRight
         case .ours:
-            return point(link, at: qota) ?? .repointed
+            return attempt(link, at: qota, .repointed)
         case .notOurs:
             return .notOurs
         case .unreadable(let code):
@@ -72,20 +68,31 @@ nonisolated enum CommandLink {
         return .ours(resolved.path)
     }
 
-    /// A new link beside the old, renamed over it, so the place never holds anything but a whole link. Nil
-    /// when it is done.
-    private static func point(_ link: URL, at qota: String) -> Kept? {
+    private static func attempt(_ link: URL, at qota: String, _ done: Kept) -> Kept {
+        do {
+            try point(link, at: qota)
+            return done
+        } catch let failure as Failure {
+            return .failed(errno: failure.code)
+        } catch {
+            return .failed(errno: EIO)
+        }
+    }
+
+    private struct Failure: Error { let code: Int32 }
+
+    /// Atomic: a new link beside the old, renamed over it.
+    private static func point(_ link: URL, at qota: String) throws {
         let folder = link.deletingLastPathComponent()
         for made in [folder.deletingLastPathComponent(), folder] {
-            guard mkdir(made.path, 0o755) == 0 || errno == EEXIST else { return .failed(errno: errno) }
+            guard mkdir(made.path, 0o755) == 0 || errno == EEXIST else { throw Failure(code: errno) }
         }
         let fresh = folder.appending(path: ".qota.\(UUID().uuidString)").path
-        guard symlink(qota, fresh) == 0 else { return .failed(errno: errno) }
+        guard symlink(qota, fresh) == 0 else { throw Failure(code: errno) }
         guard rename(fresh, link.path) == 0 else {
             let code = errno
             unlink(fresh)
-            return .failed(errno: code)
+            throw Failure(code: code)
         }
-        return nil
     }
 }

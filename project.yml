@@ -83,7 +83,6 @@ targets:
         excludes: ["tests/**"]
       - path: app/poll
         excludes: ["tests/**"]
-      # The store as qota reads it is qota's alone.
       - path: app/accounts
         excludes: ["tests/**", "StoredUsage.swift"]
       # The vault: the one code that touches the Keychain. Only this framework and AppTests compile it;
@@ -165,7 +164,6 @@ targets:
       - Sources/App
       - path: app/lease
         excludes: ["tests/**"]
-      # The link to the app's own qota, ~/.local/bin/qota, which the launch keeps.
       - path: app/link
         excludes: ["tests/**"]
       - path: app/settings/legacy

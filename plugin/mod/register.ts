@@ -1,7 +1,6 @@
 // QotaFolio's plugin. It does two things and nothing else: it registers one tool, `usage`, whose
 // answer is what the app's `qota usage` prints, and it adds one fixed sentence to the end of the
 // Agent tool's description. It holds no other hook, writes no file and sends no request.
-// checks/plugin.test.mjs holds that promise.
 
 export const SENTENCE =
   "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit."
@@ -18,8 +17,7 @@ export const NOT_INSTALLED =
   'QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.'
 export const TOO_SLOW = `QotaFolio did not answer within ${WAIT_MS / 1000} seconds.`
 
-/** The tool's text: what `qota usage` printed, or the one sentence that says why there is none.
- * The app keeps `~/.local/bin/qota` pointed at its own `qota`; this is the only path tried. */
+/** The tool's text: what `qota usage` printed, or the one sentence that says why there is none. */
 export async function usageText($: any): Promise<string> {
   const home = await $.env.get('HOME')
   const qota = `${home}/.local/bin/qota`

@@ -6,8 +6,9 @@ import QotaFolioModel
 //
 // Reads the app's store, `history.sqlite`, opened to read only: the accounts and their readings. It
 // prints the current usage of every account the person has not hidden: `status` for a person, `usage`
-// for an agent. No daemon, no socket, no network, never a token. It ships inside the app at Contents/MacOS/qota and takes its identity from
-// that app, so a development build's `qota` reads the development build's store and nobody else's.
+// for an agent. No daemon, no socket, no network, never a token. It ships inside the app at
+// Contents/MacOS/qota and takes its identity from that app, so a development build's `qota` reads the
+// development build's store and nobody else's.
 
 nonisolated enum QotaExit: Int32 {
     case ok = 0

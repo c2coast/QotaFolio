@@ -18,7 +18,6 @@ register((event, matcher, hook) => {
   return { catch() {} };
 });
 
-// What the mod may reach: the tool table, HOME, an existence check and one process run.
 function mac({ link = true, run }) {
   const calls = { run: [], registered: [] };
   const allowed = {
