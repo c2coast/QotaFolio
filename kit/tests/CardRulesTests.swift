@@ -120,6 +120,11 @@ struct CardRulesTests {
             .notice(text: "from lead: Go on.", count: 1),
         ])
         #expect(card.family?.agents.map(\.newest) == [nil])
+        // A card that is not of its family is named as its own card says its name: plain text.
+        let sibling = H.cards(
+            H.agent("p1", started: 1, lines: [H.message(from: "p2", "Ready.")]),
+            H.agent("p2", description: "Fix `parse` in **Said**", started: 2))
+        #expect(sibling.first?.transcript == [.notice(text: "from Fix parse in Said: Ready.", count: 1)])
     }
 
     @Test("A name written right to left is marked so, and a name mostly in Latin letters is not")

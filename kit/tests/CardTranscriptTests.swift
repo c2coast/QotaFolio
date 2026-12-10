@@ -94,6 +94,10 @@ struct CardTranscriptTests {
             .action(Action("Read", .path("kit/x.swift"), result: "error", failed: true)),
             .action(Action("Read", .path("kit/y.swift"), result: "3 lines")),
         ])
+        // A file read twice in a row, then another: one unit that lists both, with no count, since a count says how many
+        // times one action ran and a list is not one action.
+        let chunks = [H.ran("Read", "kit/big.swift", "400 lines"), H.ran("Read", "kit/big.swift", "400 lines"), H.ran("Read", "kit/other.swift", "9 lines")]
+        #expect(H.units(chunks) == [.action(Action("Read", .files(["big.swift", "other.swift"])))])
     }
 
     @Test("Every launch folds into one unit at the newest launch's place")

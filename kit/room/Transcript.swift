@@ -24,7 +24,7 @@ extension Entry {
     private func piece(_ what: Line.What, in block: Block, kids: [AgentRef: String]) -> Draft? {
         let who = { (id: String) -> String in
             guard let other = block.entry(id, in: home) else { return oneLine(id) }
-            return other.key == block.root ? "lead" : kids[other.key] ?? other.agent.title ?? "agent"
+            return other.key == block.root ? "lead" : kids[other.key] ?? other.agent.title.map(plain) ?? "agent"
         }
         switch what {
         case .said(let text):
@@ -184,6 +184,8 @@ private func merge(_ prev: inout Act, _ act: Act) -> Bool {
         if !names.contains(name) { names.append(name) }
         prev.action.object = .files(names)
         prev.action.result = nil
+        // A list is not one action run again, so it says no count.
+        prev.action.count = 1
         prev.action.running = act.action.running
         return true
     }
@@ -214,7 +216,8 @@ private func units(_ drafts: [Draft]) -> [TranscriptUnit] {
 
 // MARK: - Text
 
-/// A path as a card says it: a worktree's own folder and the home folder go, and two segments stay.
+/// A path as a card says it: a worktree's own folder and the home folder go, and two segments stay. A path with a space
+/// stays whole past those, since its segments cannot be told from its words.
 func shortPath(_ path: String) -> String {
     var p = path
     if let r = p.firstRange(of: /^.*?\/worktrees\/[^\/]+\//) { p.removeSubrange(r) }
