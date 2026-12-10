@@ -1,0 +1,115 @@
+{"t":1796865938802,"ev":"window","agent":"main","window":1000000}
+{"t":1796865938866,"ev":"turn","agent":"main","text":"QF-ROOM"}
+{"t":1796865938909,"ev":"step","agent":"main","model":"claude-opus-5-5","effort":"medium"}
+{"t":1796865938965,"ev":"chunk","agent":"main","chunk":{"kind":"text","index":0,"text":"Main launches a chain three levels deep. "}}
+{"t":1796865938973,"ev":"chunk","agent":"main","chunk":{"kind":"tool","index":1,"id":"toolu_qf_1796865938955_1","name":"Agent"}}
+{"t":1796865938975,"ev":"chunk","agent":"main","chunk":{"kind":"input","index":1,"json":"{\"description\": \"chain level one\", \"prompt\": \"QF-DEPTH 2\", \"subagent_type\": \"general-purpose\", \"run_in_background\": false}"}}
+{"t":1796865939010,"ev":"spawn","agent":"a15b824402cdeb244","parent":"main","kind":"subagent","name":null,"description":"chain level one","type":"general-purpose","model":"claude-opus-5-5","call":"toolu_qf_1796865938955_1","brief":"QF-DEPTH 2"}
+{"t":1796865939013,"ev":"chunk","agent":"main","chunk":{"kind":"stop","usage":{"input_tokens":12491,"output_tokens":20,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-opus-5-5"}}}
+{"t":1796865939017,"ev":"step","agent":"a15b824402cdeb244","model":"claude-opus-5-5","effort":"medium"}
+{"t":1796865939031,"ev":"chunk","agent":"a15b824402cdeb244","chunk":{"kind":"text","index":0,"text":"Level 1 speaking before it launches. "}}
+{"t":1796865939034,"ev":"chunk","agent":"a15b824402cdeb244","chunk":{"kind":"tool","index":1,"id":"toolu_qf_1796865939027_1","name":"Agent"}}
+{"t":1796865939035,"ev":"chunk","agent":"a15b824402cdeb244","chunk":{"kind":"input","index":1,"json":"{\"description\": \"chain level two\", \"prompt\": \"QF-DEPTH 1\", \"subagent_type\": \"general-purpose\", \"run_in_background\": false, \"model\": \"sonnet\", \"effort\": \"low\"}"}}
+{"t":1796865939045,"ev":"spawn","agent":"ad7efd2430334ebc7","parent":"a15b824402cdeb244","kind":"subagent","name":null,"description":"chain level two","type":"general-purpose","model":"claude-sonnet-5-5","call":"toolu_qf_1796865939027_1","brief":"QF-DEPTH 1"}
+{"t":1796865939050,"ev":"chunk","agent":"a15b824402cdeb244","chunk":{"kind":"stop","usage":{"input_tokens":8374,"output_tokens":20,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-opus-5-5"}}}
+{"t":1796865939051,"ev":"step","agent":"ad7efd2430334ebc7","model":"claude-sonnet-5-5","effort":"low"}
+{"t":1796865939059,"ev":"window","agent":"a15b824402cdeb244","window":1000000}
+{"t":1796865939059,"ev":"window","agent":"ad7efd2430334ebc7","window":1000000}
+{"t":1796865939060,"ev":"chunk","agent":"ad7efd2430334ebc7","chunk":{"kind":"text","index":0,"text":"Level 2 speaking before it launches. "}}
+{"t":1796865939062,"ev":"chunk","agent":"ad7efd2430334ebc7","chunk":{"kind":"tool","index":1,"id":"toolu_qf_1796865939057_1","name":"Agent"}}
+{"t":1796865939062,"ev":"chunk","agent":"ad7efd2430334ebc7","chunk":{"kind":"input","index":1,"json":"{\"description\": \"chain level three\", \"prompt\": \"QF-DEPTH 0\", \"subagent_type\": \"general-purpose\", \"run_in_background\": false, \"model\": \"haiku\"}"}}
+{"t":1796865939073,"ev":"spawn","agent":"a6b2935556fbafeac","parent":"ad7efd2430334ebc7","kind":"subagent","name":null,"description":"chain level three","type":"general-purpose","model":"claude-haiku-5-5","call":"toolu_qf_1796865939057_1","brief":"QF-DEPTH 0"}
+{"t":1796865939077,"ev":"chunk","agent":"ad7efd2430334ebc7","chunk":{"kind":"stop","usage":{"input_tokens":8374,"output_tokens":20,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-sonnet-5-5"}}}
+{"t":1796865939086,"ev":"step","agent":"a6b2935556fbafeac","model":"claude-haiku-5-5","effort":"low"}
+{"t":1796865939101,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"thinking","index":0,"text":"leaf thought 0. "}}
+{"t":1796865939412,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"thinking","index":0,"text":"leaf thought 1. "}}
+{"t":1796865939703,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"thinking","index":0,"text":"leaf thought 2. "}}
+{"t":1796865940006,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 0. "}}
+{"t":1796865940510,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 1. "}}
+{"t":1796865941013,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 2. "}}
+{"t":1796865941522,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 3. "}}
+{"t":1796865942024,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 4. "}}
+{"t":1796865942528,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 5. "}}
+{"t":1796865943034,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 6. "}}
+{"t":1796865943536,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":1,"text":"Leaf line 7. "}}
+{"t":1796865944060,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"tool","index":2,"id":"toolu_qf_1796865944048_0","name":"Bash"}}
+{"t":1796865944064,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"input","index":2,"json":"{\"command\": \"sleep 1; echo "}}
+{"t":1796865944250,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"input","index":2,"json":"leaf-tool-ran"}}
+{"t":1796865944461,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"input","index":2,"json":"\", \"description\": \"leaf echo after a second\"}"}}
+{"t":1796865944674,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"stop","usage":{"input_tokens":7024,"output_tokens":20,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-haiku-5-5"}}}
+{"t":1796865944685,"ev":"window","agent":"a15b824402cdeb244","window":1000000}
+{"t":1796865944686,"ev":"window","agent":"ad7efd2430334ebc7","window":1000000}
+{"t":1796865944686,"ev":"window","agent":"a6b2935556fbafeac","window":1000000}
+{"t":1796865945747,"ev":"step","agent":"a6b2935556fbafeac","model":"claude-haiku-5-5","effort":"low"}
+{"t":1796865945757,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"text","index":0,"text":"LEAF-FINAL-ANSWER the leaf finished its tool call."}}
+{"t":1796865945759,"ev":"chunk","agent":"a6b2935556fbafeac","chunk":{"kind":"stop","usage":{"input_tokens":7238,"output_tokens":27,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-haiku-5-5"}}}
+{"t":1796865945764,"ev":"complete","agent":"a6b2935556fbafeac","answer":"LEAF-FINAL-ANSWER the leaf finished its tool call."}
+{"t":1796865945791,"ev":"report","agent":"a6b2935556fbafeac","status":"finished","text":"LEAF-FINAL-ANSWER the leaf finished its tool call."}
+{"t":1796865945793,"ev":"results","agent":"a6b2935556fbafeac","results":[{"id":"toolu_qf_1796865944048_0","text":"leaf-tool-ran","isError":false}]}
+{"t":1796865945801,"ev":"step","agent":"ad7efd2430334ebc7","model":"claude-sonnet-5-5","effort":"low"}
+{"t":1796865945808,"ev":"chunk","agent":"ad7efd2430334ebc7","chunk":{"kind":"text","index":0,"text":"LEVEL-2-FINAL child said: "}}
+{"t":1796865945809,"ev":"chunk","agent":"ad7efd2430334ebc7","chunk":{"kind":"stop","usage":{"input_tokens":9154,"output_tokens":27,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-sonnet-5-5"}}}
+{"t":1796865945812,"ev":"complete","agent":"ad7efd2430334ebc7","answer":"LEVEL-2-FINAL child said:"}
+{"t":1796865945814,"ev":"report","agent":"ad7efd2430334ebc7","status":"finished","text":"LEVEL-2-FINAL child said: "}
+{"t":1796865945820,"ev":"step","agent":"a15b824402cdeb244","model":"claude-opus-5-5","effort":"medium"}
+{"t":1796865946194,"ev":"chunk","agent":"a15b824402cdeb244","chunk":{"kind":"text","index":0,"text":"LEVEL-1-FINAL child said: "}}
+{"t":1796865946197,"ev":"chunk","agent":"a15b824402cdeb244","chunk":{"kind":"stop","usage":{"input_tokens":9153,"output_tokens":27,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-opus-5-5"}}}
+{"t":1796865946217,"ev":"complete","agent":"a15b824402cdeb244","answer":"LEVEL-1-FINAL child said:"}
+{"t":1796865946218,"ev":"report","agent":"a15b824402cdeb244","status":"finished","text":"LEVEL-1-FINAL child said: "}
+{"t":1796865946234,"ev":"step","agent":"main","model":"claude-opus-5-5","effort":"medium"}
+{"t":1796865946249,"ev":"chunk","agent":"main","chunk":{"kind":"text","index":0,"text":"Main launches three at once. "}}
+{"t":1796865946253,"ev":"chunk","agent":"main","chunk":{"kind":"tool","index":1,"id":"toolu_qf_1796865946244_1","name":"Agent"}}
+{"t":1796865946254,"ev":"chunk","agent":"main","chunk":{"kind":"input","index":1,"json":"{\"description\": \"fan quick leaf\", \"prompt\": \"QF-LEAF\", \"subagent_type\": \"general-purpose\", \"run_in_background\": false, \"model\": \"haiku\", \"effort\": \"high\"}"}}
+{"t":1796865946264,"ev":"spawn","agent":"a864a1ac89dd91cdf","parent":"main","kind":"subagent","name":null,"description":"fan quick leaf","type":"general-purpose","model":"claude-haiku-5-5","call":"toolu_qf_1796865946244_1","brief":"QF-LEAF"}
+{"t":1796865946268,"ev":"chunk","agent":"main","chunk":{"kind":"tool","index":2,"id":"toolu_qf_1796865946244_2","name":"Agent"}}
+{"t":1796865946272,"ev":"step","agent":"a864a1ac89dd91cdf","model":"claude-haiku-5-5","effort":"high"}
+{"t":1796865946277,"ev":"chunk","agent":"main","chunk":{"kind":"input","index":2,"json":"{\"description\": \"fan slow sleeper\", \"prompt\": \"QF-SLOW 3\", \"subagent_type\": \"general-purpose\", \"run_in_background\": false, \"model\": \"sonnet\"}"}}
+{"t":1796865946291,"ev":"spawn","agent":"a4479e0d968e57520","parent":"main","kind":"subagent","name":null,"description":"fan slow sleeper","type":"general-purpose","model":"claude-sonnet-5-5","call":"toolu_qf_1796865946244_2","brief":"QF-SLOW 3"}
+{"t":1796865946293,"ev":"chunk","agent":"main","chunk":{"kind":"tool","index":3,"id":"toolu_qf_1796865946244_3","name":"Agent"}}
+{"t":1796865946297,"ev":"step","agent":"a4479e0d968e57520","model":"claude-sonnet-5-5","effort":"medium"}
+{"t":1796865946297,"ev":"chunk","agent":"main","chunk":{"kind":"input","index":3,"json":"{\"description\": \"fan failing one\", \"prompt\": \"QF-FAIL\", \"subagent_type\": \"general-purpose\", \"run_in_background\": false}"}}
+{"t":1796865946297,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"thinking","index":0,"text":"leaf thought 0. "}}
+{"t":1796865946314,"ev":"spawn","agent":"aad52dbc17abdfc2e","parent":"main","kind":"subagent","name":null,"description":"fan failing one","type":"general-purpose","model":"claude-opus-5-5","call":"toolu_qf_1796865946244_3","brief":"QF-FAIL"}
+{"t":1796865946316,"ev":"chunk","agent":"main","chunk":{"kind":"stop","usage":{"input_tokens":12784,"output_tokens":27,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-opus-5-5"}}}
+{"t":1796865946319,"ev":"chunk","agent":"a4479e0d968e57520","chunk":{"kind":"text","index":0,"text":"Sleeping. "}}
+{"t":1796865946321,"ev":"step","agent":"aad52dbc17abdfc2e","model":"claude-opus-5-5","effort":"medium"}
+{"t":1796865946332,"ev":"chunk","agent":"a4479e0d968e57520","chunk":{"kind":"tool","index":1,"id":"toolu_qf_1796865946302_1","name":"Bash"}}
+{"t":1796865946332,"ev":"chunk","agent":"a4479e0d968e57520","chunk":{"kind":"input","index":1,"json":"{\"command\": \"sleep 3\", \"description\": \"slow sleep 3 seconds\"}"}}
+{"t":1796865946343,"ev":"chunk","agent":"a4479e0d968e57520","chunk":{"kind":"stop","usage":{"input_tokens":8375,"output_tokens":20,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-sonnet-5-5"}}}
+{"t":1796865946349,"ev":"window","agent":"a864a1ac89dd91cdf","window":1000000}
+{"t":1796865946349,"ev":"window","agent":"a4479e0d968e57520","window":1000000}
+{"t":1796865946349,"ev":"window","agent":"aad52dbc17abdfc2e","window":1000000}
+{"t":1796865946504,"ev":"complete","agent":"aad52dbc17abdfc2e","answer":""}
+{"t":1796865946506,"ev":"report","agent":"aad52dbc17abdfc2e","status":"failed","text":""}
+{"t":1796865946519,"ev":"failure","agent":"aad52dbc17abdfc2e","text":"API Error: 400 QF stand-in refuses this request on purpose"}
+{"t":1796865946585,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"thinking","index":0,"text":"leaf thought 1. "}}
+{"t":1796865946887,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"thinking","index":0,"text":"leaf thought 2. "}}
+{"t":1796865947192,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 0. "}}
+{"t":1796865947694,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 1. "}}
+{"t":1796865948199,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 2. "}}
+{"t":1796865948704,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 3. "}}
+{"t":1796865949215,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 4. "}}
+{"t":1796865949384,"ev":"step","agent":"a4479e0d968e57520","model":"claude-sonnet-5-5","effort":"medium"}
+{"t":1796865949396,"ev":"results","agent":"a4479e0d968e57520","results":[{"id":"toolu_qf_1796865946302_1","text":"(Bash completed with no output)","isError":false}]}
+{"t":1796865949401,"ev":"chunk","agent":"a4479e0d968e57520","chunk":{"kind":"text","index":0,"text":"SLOW-FINAL slept."}}
+{"t":1796865949403,"ev":"chunk","agent":"a4479e0d968e57520","chunk":{"kind":"stop","usage":{"input_tokens":8937,"output_tokens":27,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-sonnet-5-5"}}}
+{"t":1796865949406,"ev":"complete","agent":"a4479e0d968e57520","answer":"SLOW-FINAL slept."}
+{"t":1796865949408,"ev":"report","agent":"a4479e0d968e57520","status":"finished","text":"SLOW-FINAL slept."}
+{"t":1796865949710,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 5. "}}
+{"t":1796865950213,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 6. "}}
+{"t":1796865950715,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":1,"text":"Leaf line 7. "}}
+{"t":1796865951220,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"tool","index":2,"id":"toolu_qf_1796865951215_0","name":"Bash"}}
+{"t":1796865951221,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"input","index":2,"json":"{\"command\": \"sleep 1; echo "}}
+{"t":1796865951420,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"input","index":2,"json":"leaf-tool-ran"}}
+{"t":1796865951621,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"input","index":2,"json":"\", \"description\": \"leaf echo after a second\"}"}}
+{"t":1796865951841,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"stop","usage":{"input_tokens":8386,"output_tokens":20,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-haiku-5-5"}}}
+{"t":1796865952911,"ev":"step","agent":"a864a1ac89dd91cdf","model":"claude-haiku-5-5","effort":"high"}
+{"t":1796865952922,"ev":"results","agent":"a864a1ac89dd91cdf","results":[{"id":"toolu_qf_1796865951215_0","text":"leaf-tool-ran","isError":false}]}
+{"t":1796865952924,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"text","index":0,"text":"LEAF-FINAL-ANSWER the leaf finished its tool call."}}
+{"t":1796865952926,"ev":"chunk","agent":"a864a1ac89dd91cdf","chunk":{"kind":"stop","usage":{"input_tokens":9013,"output_tokens":27,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-haiku-5-5"}}}
+{"t":1796865952929,"ev":"complete","agent":"a864a1ac89dd91cdf","answer":"LEAF-FINAL-ANSWER the leaf finished its tool call."}
+{"t":1796865952930,"ev":"report","agent":"a864a1ac89dd91cdf","status":"finished","text":"LEAF-FINAL-ANSWER the leaf finished its tool call."}
+{"t":1796865952935,"ev":"step","agent":"main","model":"claude-opus-5-5","effort":"medium"}
+{"t":1796865952945,"ev":"chunk","agent":"main","chunk":{"kind":"text","index":0,"text":"ROOM-FINAL main is done."}}
+{"t":1796865952947,"ev":"chunk","agent":"main","chunk":{"kind":"stop","usage":{"input_tokens":13440,"output_tokens":34,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"model":"claude-opus-5-5"}}}
+{"t":1796865952960,"ev":"complete","agent":"main","answer":"ROOM-FINAL main is done."}

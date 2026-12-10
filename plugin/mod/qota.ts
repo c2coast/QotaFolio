@@ -1,0 +1,45 @@
+// Finding QotaFolio's own `qota`, the one door the plugin has into the app. The app's rule: the link at
+// ~/.local/bin/qota leads to a `qota` inside an app's bundle, and nothing else is run.
+
+export const WAIT_MS = 4000
+
+export const NOT_INSTALLED =
+  'QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.'
+export const notOurs = (what: string): string => `~/.local/bin/qota is not QotaFolio's command, so ${what} cannot be read.`
+
+/** The words a caller says when `qota` cannot answer: what it asks for, and what it says of a failure and
+ * of a wait that ran out. */
+export type Words = { what: string; failed: string; slow: string }
+
+/** The `qota` the link leads to, or the sentence that says why there is none. */
+async function findQota($: any, words: Words): Promise<{ qota: string } | { refused: string }> {
+  const home = await $.env.get('HOME')
+  if (!home) return { refused: NOT_INSTALLED }
+  // A missing path rejects, and a dangling link answers with no realPath.
+  const found = await $.fs.stat(`${home}/.local/bin/qota`, { resolve: true }).catch(() => undefined)
+  const qota: string | undefined = found?.realPath
+  if (qota === undefined) return { refused: NOT_INSTALLED }
+  if (!qota.endsWith('.app/Contents/MacOS/qota')) return { refused: notOurs(words.what) }
+  return { qota }
+}
+
+/** What one `qota <verb>` printed, or the one sentence that says why it printed nothing. */
+export async function runQota($: any, verb: string, words: Words): Promise<{ out: string } | { refused: string }> {
+  const found = await findQota($, words)
+  if ('refused' in found) return found
+  let answer: { exitCode: number; stdout: string; stderr: string }
+  try {
+    answer = await $.process.run([found.qota, verb], { timeoutMs: WAIT_MS })
+  } catch (err: any) {
+    // Claude Code 2.1.334 rejects both with a HooksError and no code; only its message tells them apart:
+    // "... aborted: still running after 4000ms" and "... failed to start: EACCES: permission denied, ...".
+    const message = String(err?.message ?? err)
+    if (/aborted: still running after/.test(message)) return { refused: words.slow }
+    return { refused: `${words.failed}: ${message.split('failed to start: ').pop()!.split('\n')[0]}` }
+  }
+  if (answer.exitCode !== 0) {
+    const said = answer.stderr.split('\n')[0]!.trim()
+    return { refused: `${words.failed}: ${said || `qota ended with exit code ${answer.exitCode}.`}` }
+  }
+  return { out: answer.stdout }
+}

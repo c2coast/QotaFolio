@@ -1,11 +1,13 @@
-// The plugin does two things and nothing else: one tool, `usage`, whose answer is what `qota usage`
-// prints, and one fixed sentence at the end of the Agent tool's description. The rule loads the mod
-// with a hand-made `on` and `$`, so it runs with no Claude Code binary. The `$` it hands out holds the
-// four calls the mod may make, and any other call, a write or a request, fails the rule.
+// The plugin gives Claude two tools, `usage` and `room`, adds one fixed sentence at the end of the Agent
+// tool's description, and watches each agent of the session for the Room. The rule loads the mod with a
+// hand-made `on` and `$`, so it runs with no Claude Code binary. The `$` it hands out holds the calls the
+// mod may make, and any other call, a file written or a request that is not to the app's socket, fails it.
+// It hooks only events every build in use knows, and no tool of Claude Code's: such a hook turns off the
+// tool's move to the background and its live output.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { register, SENTENCE, TOOL } from "../plugin/mod/register.ts";
+import { register, SENTENCE, TOOL, ROOM_TOOL, VERSION } from "../plugin/mod/register.ts";
 
 const MOD = "plugin/mod/register.ts";
 const HOME = "/Users/someone";
@@ -28,46 +30,95 @@ const stat = (real) =>
     ? Promise.reject(new Error(`qotafolio: $.fs.stat(${LINK}) failed: ENOENT`))
     : Promise.resolve({ kind: "file", size: 1, mtimeMs: 1, isLink: true, ...(real === DANGLING ? {} : { realPath: real }) });
 
-function mac({ real = QOTA, run }) {
-  const calls = { run: [], registered: [] };
+// The mod reads Date.now(); a timer the test runs moves it on by the timer's wait.
+const clock = { offset: 0 };
+const now = Date.now;
+Date.now = () => now() + clock.offset;
+
+export const SOCKET = "/Users/someone/Library/Application Support/net.c2coast.QotaFolio/hub.sock";
+
+// The Mac as the mod sees it. `run` answers `qota usage`; `qota socket` prints SOCKET. `fetch` answers the
+// app's socket; by default it never answers, as a paused app.
+function mac({ real = QOTA, run, fetch = () => new Promise(() => {}) }) {
+  const calls = { run: [], registered: [], fetch: [], timers: [] };
   const allowed = {
     tool: { register: async (tool) => void calls.registered.push(tool) },
-    env: { get: async (name) => (name === "HOME" ? HOME : undefined) },
+    env: { get: async (name) => (name === "HOME" ? HOME : assert.fail(`${MOD} read the variable ${name}.`)) },
     fs: {
       stat: async (path, options) =>
         path === LINK && options?.resolve === true ? stat(real) : assert.fail(`${MOD} asked for ${path} ${JSON.stringify(options)}, not ${LINK} resolved.`),
     },
-    process: { run: async (argv, init) => (calls.run.push({ argv, init }), run()) },
+    process: {
+      run: async (argv, init) => {
+        calls.run.push({ argv, init });
+        return argv[1] === "socket" ? { exitCode: 0, stdout: `${SOCKET}\n`, stderr: "" } : run();
+      },
+    },
+    http: {
+      fetch: async (url, init) => {
+        assert.equal(init?.socketPath, SOCKET, `${MOD} sent a request that is not to the app's socket: ${url}`);
+        assert.ok(init.timeoutMs > 0 && init.timeoutMs <= 3000, `${MOD} sent a request with no short timeout: ${url}`);
+        calls.fetch.push({ url, init, body: init.body ? JSON.parse(init.body) : undefined });
+        return fetch(url, init);
+      },
+    },
+    session: {
+      id: async () => "session-1",
+      version: async () => ({ version: "2.1.334" }),
+      usage: async () => ({ context: { window: 1000000 } }),
+      messages: async () => [],
+    },
+    agent: { list: async () => [] },
+    clock: { after: (ms, fn) => (calls.timers.push(() => ((clock.offset += ms), fn())), { cancel() {} }) },
   };
   const $ = new Proxy({}, {
-    get: (_, noun) => allowed[noun] ?? assert.fail(`${MOD} reached $.${String(noun)}. The plugin holds no call but the four it names.`),
+    get: (_, noun) => allowed[noun] ?? assert.fail(`${MOD} reached $.${String(noun)}. The plugin holds no call but the ones it names.`),
   });
   return { $, calls };
 }
-const answer = async (state) => hooks.find((h) => h.event === "tool.call").hook(state.$, {}, null);
+const hook = (event, tool) => hooks.find((h) => h.event === event && (tool === undefined || h.matcher?.tool === tool)).hook;
+const answer = async (state) => hook("tool.call", TOOL)(state.$, {}, null);
 
-test("the module registers exactly three hooks: the tool at the session's start, its call, and Agent's description", () => {
+// Every event the mod hooks is known to Claude Code 2.1.332, the oldest build in use: one hook on an event a
+// build does not know takes the whole plugin away on that build, the usage tool with it, and says nothing.
+// `claude plugin validate`, run with that build, is the authority: it refuses session.state, session.load
+// and ui.key there. The public types file at the tag v2.1.332 names events the binary refuses.
+const KNOWN_ON_OLDEST = new Set(["session.start", "session.end", "agent.spawn", "agent.report", "turn.start", "turn.step",
+  "turn.complete", "tool.call", "tool.describe", "session.measure", "session.receive", "session.compact"]);
+
+test("the module's hooks: its two tools, Agent's description, and the Room's watch on every agent", () => {
   const shape = hooks.map((h) => `${h.event} ${JSON.stringify(h.matcher ?? null)}`);
   assert.deepEqual(shape, [
     "session.start null",
     `tool.call ${JSON.stringify({ tool: TOOL })}`,
+    `tool.call ${JSON.stringify({ tool: ROOM_TOOL })}`,
     `tool.describe ${JSON.stringify({ tool: "Agent" })}`,
+    "agent.spawn null",
+    "turn.start null",
+    "turn.step null",
+    "turn.complete null",
+    "agent.report null",
+    "session.receive null",
+    "session.compact null",
   ]);
+  for (const h of hooks) assert.ok(KNOWN_ON_OLDEST.has(h.event), `${h.event} is not known to Claude Code 2.1.332.`);
 });
 
-test("the plugin's files name that one module and the name qotafolio", () => {
+test("the plugin's files name that one module, the name qotafolio and the version the posts carry", () => {
   const json = (p) => JSON.parse(readFileSync(new URL(`../plugin/${p}`, import.meta.url), "utf8"));
   assert.deepEqual(json("hooks/hooks.json").modules, ["../mod/register.ts"]);
   assert.equal(json(".claude-plugin/plugin.json").name, "qotafolio");
+  assert.equal(json(".claude-plugin/plugin.json").version, VERSION);
 });
 
-test("the tool is registered once, with no input", async () => {
-  const state = mac({ run: async () => assert.fail("nothing runs at the session's start") });
-  await hooks[0].hook(state.$, {}, async (e) => e);
-  assert.equal(state.calls.registered.length, 1);
-  const [tool] = state.calls.registered;
-  assert.equal(tool.name, "usage");
-  assert.deepEqual(tool.inputSchema, { type: "object", properties: {} });
+test("the tools are registered once each: usage with no input, room with one optional agent", async () => {
+  const state = mac({ run: async () => assert.fail("only qota socket runs at the session's start") });
+  await hooks[0].hook(state.$, { cwd: "/work" }, async (e) => e);
+  assert.deepEqual(state.calls.registered.map((t) => t.name), ["usage", "room"]);
+  const [usage, room] = state.calls.registered;
+  assert.deepEqual(usage.inputSchema, { type: "object", properties: {} });
+  assert.deepEqual(Object.keys(room.inputSchema.properties), ["agent"]);
+  assert.equal(room.inputSchema.required, undefined);
 });
 
 test("the tool's answer is qota's output byte for byte, from the app the link leads to, with a four second wait", async () => {
@@ -131,4 +182,84 @@ test("Agent's description ends with the sentence, after whatever was there", asy
     SENTENCE,
     "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit.",
   );
+});
+
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+};
+const begin = async (state) => {
+  await hook("session.start")(state.$, { cwd: "/work" }, async (e) => e);
+  await settle();
+};
+const spawn = (state, agentId) =>
+  hook("agent.spawn")(state.$, { description: `agent ${agentId}`, prompt: "Go.", tool_use_id: "toolu_1" }, async () => ({ agentId, model: "claude-haiku-5-5" }));
+const refused = (message) => () => Promise.reject(Object.assign(new Error(message), { name: "HooksError" }));
+
+test("the Room posts each change to the app's socket with a 300 ms wait, and one post at most is in flight", async () => {
+  const state = mac({ run: async () => assert.fail("no usage asked") });
+  await begin(state);
+  for (const id of ["a1", "a2", "a3"]) await spawn(state, id);
+  await settle();
+  assert.equal(state.calls.fetch.length, 1, "a paused app holds one post, and the session goes on");
+  const [{ url, init, body }] = state.calls.fetch;
+  assert.deepEqual([url, init.method, init.timeoutMs], ["http://qotafolio/v1/session", "POST", 300]);
+  assert.deepEqual(body.session, { id: "session-1", name: null, cwd: "/work", claudeCode: "2.1.334", plugin: VERSION, lead: null, member: null });
+  assert.deepEqual(body.agents.map((a) => a.id), ["main"]);
+});
+
+test("a post that failed leaves its agents changed, and an app with no seat for the session hears everything again", async () => {
+  const replies = [refused("$.http.fetch(...) over hub.sock failed: ENOENT: ENOENT"), async () => ({ status: 200, text: '{"seat":"new"}' }), async () => ({ status: 200, text: "{}" })];
+  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: () => replies.shift()() });
+  await begin(state);
+  await spawn(state, "a1");
+  await settle();
+  state.calls.timers.shift()();
+  await settle();
+  state.calls.timers.shift()();
+  await settle();
+  const sent = state.calls.fetch.map((f) => f.body.agents.map((a) => `${a.id}${a.lines ? ` ${a.lines.length} lines` : ""}`));
+  // The first post fails. The second carries the main loop again, with the line that launched a1, and a1
+  // with its brief. Its answer says the app held no seat, so the third carries both again, lines and all.
+  assert.deepEqual(sent, [["main 0 lines"], ["main 1 lines", "a1 1 lines"], ["main 1 lines", "a1 1 lines"]]);
+});
+
+test("with no QotaFolio, the session runs as if the mod were not there: nothing is posted", async () => {
+  const state = mac({ real: MISSING, run: async () => assert.fail("nothing runs") });
+  await begin(state);
+  for (const id of ["a1", "a2"]) await spawn(state, id);
+  await settle();
+  assert.deepEqual([state.calls.fetch.length, state.calls.timers.length, state.calls.run.length], [0, 0, 0]);
+});
+
+test("the room tool answers with the app's text, for the whole room or one agent, with a three second wait", async () => {
+  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: async (url) => (url.includes("/v1/room") ? { status: 200, text: "room · 2 agents\n" } : new Promise(() => {})) });
+  await begin(state);
+  const room = hook("tool.call", ROOM_TOOL);
+  assert.deepEqual(await room(state.$, {}, null), { result: "room · 2 agents\n" });
+  assert.deepEqual(await room(state.$, { agent: "fan quick leaf" }, null), { result: "room · 2 agents\n" });
+  const asks = state.calls.fetch.filter((f) => f.url.includes("/v1/room"));
+  assert.deepEqual(asks.map((f) => [f.url, f.init.timeoutMs]), [
+    ["http://qotafolio/v1/room", 3000],
+    ["http://qotafolio/v1/room?agent=fan%20quick%20leaf", 3000],
+  ]);
+});
+
+for (const [what, fetch, said] of [
+  ["no socket file", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock failed: ENOENT: ENOENT: Was there a typo?"), "QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again."],
+  ["a socket nobody listens at", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock failed: ECONNREFUSED: ECONNREFUSED"), "QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again."],
+  ["an app that does not answer", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock aborted: no complete answer within 3000ms"), "QotaFolio did not answer within 3 seconds."],
+]) {
+  test(`the room tool says so when there is ${what}`, async () => {
+    const state = mac({ run: async () => assert.fail("no usage asked"), fetch });
+    await begin(state);
+    assert.deepEqual(await hook("tool.call", ROOM_TOOL)(state.$, {}, null), { result: said });
+  });
+}
+
+test("the room tool says QotaFolio is not installed when the link leads nowhere", async () => {
+  const state = mac({ real: MISSING, run: async () => assert.fail("nothing runs") });
+  await begin(state);
+  assert.deepEqual(await hook("tool.call", ROOM_TOOL)(state.$, {}, null), {
+    result: "QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.",
+  });
 });

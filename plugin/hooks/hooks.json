@@ -1,4 +1,4 @@
 {
-  "description": "QotaFolio: the usage tool and one sentence on the Agent tool",
+  "description": "QotaFolio: the usage tool, the room tool and the Room's watch on each agent, and one sentence on the Agent tool",
   "modules": ["../mod/register.ts"]
 }

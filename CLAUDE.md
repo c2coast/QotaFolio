@@ -13,12 +13,12 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 | `Sources/` | The old tree: version 1.0.0's app, the `qota` command and their libraries. |
 | `kit/` | Pure Swift, the target `Kit`: the values, the Engine, and what the app says of an account at a moment. It uses Foundation only, and reads no clock and no file. |
 | `providers/` | One folder for each provider. |
-| `plugin/` | The Claude Code plugin, in TypeScript: one tool, `usage`, whose answer is what `qota usage` prints, and one fixed sentence at the end of the Agent tool's description. It holds no other hook. `checks/plugin.test.mjs` holds that. |
+| `plugin/` | The Claude Code plugin, in TypeScript: the tool `usage`, whose answer is what `qota usage` prints; the tool `room`, whose answer is the app's Room; one fixed sentence at the end of the Agent tool's description; and the Room's watch on each agent, which posts each agent's statement to the app's socket. It hooks no tool of Claude Code's and no event that Claude Code 2.1.332 does not know. `checks/plugin.test.mjs` holds that, and `checks/room.test.mjs` holds the statements. |
 | `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `signin/`, `stage/` and `views/`. |
 | `design/` | `tokens.json`: every design value, with its why. `tools/gen` writes the values into Kit's `Tokens`. |
 | `checks/` | The rules, as node tests. |
 | `tools/` | `forecast`, `migrate`, `capture`, `gen` and `standin`, which runs a Claude Code session against a stand-in model, and the release lane in `release/`. Each tool says what it does at its head. |
-| `recordings/` | `usage/<name>/`: the recordings the stage runs. |
+| `recordings/` | `usage/<name>/`: the recordings the stage runs. `room/<name>/`: a stand-in session's events, as the mod took them, and its posts. |
 | `Assets/`, `docs/` | The app icon. The release documents and the pictures in `README.md`. |
 | `project.yml` | The XcodeGen spec. It includes the generated `project-providers.yml`. `Package.swift` builds the old tree's libraries, `QotaFolioModel` and `QotaFolioCore`. |
 | `.claude/skills/verify-qotafolio/` | The verify skill, which proves the app on the stage with its script `bin/qfv`. |
