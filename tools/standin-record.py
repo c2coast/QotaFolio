@@ -1,6 +1,6 @@
 """What tools/standin does with --record: it makes a recording of a stand-in session, in the form the Room's tests read.
 
-  A copy of the plugin, with ten lines added to its `take()`, hands each event the mod takes to a stand-in app
+  A copy of the plugin, with a function `tee` and a call of it in its `take()`, hands each event the mod takes to a stand-in app
   (this file's server) at /v1/tee, one line for each event, in order: events.jsonl. The mod's own posts to
   /v1/session are the other file, posts.jsonl, one line for each post: when it was made, a pid, and its body.
   The tracked plugin does not change, and the copy is made new for every recording.
@@ -10,7 +10,7 @@
   When the session has ended, the recording is made fit to keep: the session's id becomes `session-1`, and the
   working folder becomes /private/tmp/qf-room-mod/work, as in the recordings that exist. The recording is
   refused if a path of this Mac is left in it.
-  `cut` is not written here. checks/room.test.mjs finds each post's cut when it is run with QF_RECORD_CUTS=1.
+  `cut` is not written here. checks/room.test.mjs and checks/room-recordings.test.mjs find each post's cut when they run with QF_RECORD_CUTS=1.
 """
 import http.client, json, os, re, shutil, socket, socketserver, threading, time
 from http.server import BaseHTTPRequestHandler

@@ -1,6 +1,6 @@
 # Twenty cards, all at work at once: a lead fans out twenty different jobs before a release. They differ in name, in model and effort,
-# in how full their context is (3 to 91 %), and in what each one is doing at the moment all twenty are at work. Five are shell calls
-# that take 8 to 12 seconds, five are writing an answer that takes about ten, and ten have done a quick tool call (a read, an edit, a write,
+# in how full their context is (3 to 91 %), and in what each one is doing at the moment all twenty are at work. Six are shell calls
+# that take 8 seconds, four are writing an answer that takes about ten, and ten have done a quick tool call (a read, an edit, a write,
 # a search) and wait for the model for 8 to 11 seconds.
 FILES = {
     "src/keychain.txt": "migrate(old, new):\n  copy each item\n  verify each copy\n  delete the old item\n",

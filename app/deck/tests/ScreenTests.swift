@@ -1,7 +1,7 @@
 // The host draws in a view that no window holds: a whole round of its calls puts no window of this process on
-// screen, and this process cannot become the active app, so the owner's frontmost app keeps his keys. The test
-// asks this process, not which app is frontmost: the owner works while the tests run, and his own switch of app
-// would fail a test that compared the frontmost app before and after.
+// screen, and this process cannot become the active app, so the frontmost app keeps its keys. The test asks this
+// process, not which app is frontmost: a person at the Mac may switch app while the tests run, and that would
+// fail a test that compared the frontmost app before and after.
 import AppKit
 import CoreGraphics
 import DeckHost
@@ -30,7 +30,7 @@ struct ScreenTests {
         try await host.setLook(Look(.dark, lessMotion: true))
         _ = try await host.picture()
         #expect(Self.onScreen() == [])
-        // The test runner may never become active, so no call of the host can take the owner's keys.
+        // The test runner may never become active, so no call of the host can take the keys.
         #expect(me.activationPolicy == .prohibited)
         #expect(!me.isActive)
     }

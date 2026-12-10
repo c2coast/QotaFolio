@@ -11,7 +11,7 @@ func numbered(_ names: [String]) -> [String] {
 
 /// Each sibling's short name: its words without a leading verb, without the words that more than half of its
 /// siblings share, and without small words, three at most. When nothing is left, its words without the verb
-/// stay. Siblings with one name are numbered in start order: `cart 1`, `cart 2`.
+/// stay. Siblings launched under one name are numbered in start order: `cart 1`, `cart 2`.
 func shortNames(_ names: [String]) -> [String] {
     let words = names.map { $0.replacing("’", with: "'").replacing(leadingVerb, with: "").split(separator: " ").map(String.init) }
     let n = words.count

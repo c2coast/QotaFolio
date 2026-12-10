@@ -1,8 +1,8 @@
 # The Deck's recordings
 
-Each file here is a cast: agents with their own scripts, in plain words (`tools/standin-cast.py` says how a cast is written). `tools/standin cast <name> --record recordings/room/<name> --hub <socket of tools/hub>` plays one on a real Claude Code session and records it (the head of `tools/standin` says how, and `QF_RECORD_CUTS=1 node --test checks/room-recordings.test.mjs` finds each post's cut). Making a recording again gives the same agents, texts and cases. Only ids, times and the lengths of waits differ. `checks/room-recordings.test.mjs` holds each recording from the mod's side, with values worked out by hand from the cast. Kit's tests should do the same from the other side: read `posts.jsonl`, and expect values worked out from the cast.
+Each file here is a cast: agents with their own scripts, in plain words (`tools/standin-cast.py` says how a cast is written). `tools/standin cast <name> --record recordings/room/<name> --hub <socket of tools/hub>` plays one on a real Claude Code session and records it (the head of `tools/standin` says how, and `QF_RECORD_CUTS=1 node --test checks/room-recordings.test.mjs` finds each post's cut). Making a recording again gives the same agents, texts and cases. Only ids, times and the lengths of waits differ. `checks/room-recordings.test.mjs` holds each recording from the mod's side, with values worked out by hand from the cast. Kit's tests do the same from the other side: they read `posts.jsonl`, and expect values worked out from the cast.
 
-Numbers are the rules of `.claude/trail/p14/decided.md`. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
+Each row of the table below names a rule of what a card says, by a number and a few words. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
 
 | Recording | Cards | Agents | Posts | Bytes | The agents, by name |
 |---|---|---|---|---|---|

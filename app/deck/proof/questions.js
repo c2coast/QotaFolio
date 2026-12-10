@@ -115,7 +115,6 @@ function ask(value, card) {
   const percent = part("percent");
   const name = part("name");
 
-  // model
   const label = [value.model, value.effort].filter(Boolean).join(" ");
   if (!model) answer("model", "there is no model");
   else if (norm(model.textContent) !== label) answer("model", `it says "${norm(model.textContent)}", not "${label}"`);
@@ -124,7 +123,6 @@ function ask(value, card) {
     answer("model", notWhole(model, card) ?? (into ? `it runs into ${into}` : null));
   }
 
-  // percent
   if (!value.context) answer("percent");
   else if (!percent) answer("percent", "there is no percent");
   else if (norm(percent.textContent) !== `${value.context.percent}%`) answer("percent", `it says "${norm(percent.textContent)}", not "${value.context.percent}%"`);
@@ -133,14 +131,12 @@ function ask(value, card) {
     answer("percent", notWhole(percent, card) ?? (into ? `it runs into ${into}` : null));
   }
 
-  // name
   const shown = name ? norm(name.textContent) : null;
   if (!name) answer("name", "there is no name");
   else if (!cutOf(shown, value.name)) answer("name", `"${shown}" is not "${value.name}" or a cut of it`);
   else if (letters(shown) < Math.min(3, letters(value.name))) answer("name", `"${shown}" keeps fewer than three letters`);
   else answer("name", notWhole(name, card));
 
-  // live
   const units = [...card.querySelectorAll('[data-part="unit"]')];
   const reason = reasons[value.key];
   if ((value.transcript ?? []).length === 0 && !value.failure?.reason && !reason) answer("live");
@@ -153,7 +149,6 @@ function ask(value, card) {
     answer("live", problems.includes(null) ? null : `of its ${units.length} units, ${cutCount} ${cutCount === 1 ? "is" : "are"} cut${clipped ? `, and one is not drawn whole: ${clipped}` : ""}`);
   }
 
-  // Branch
   const family = part("family");
   if (!value.family) {
     answer("branchSeen");
@@ -176,7 +171,6 @@ function ask(value, card) {
     answer("branchClear", over ? `a transcript line at ${say(over.box)} is under Branch, ${say(hidden)}` : null);
   }
 
-  // failed
   if (value.state !== "failed") answer("failed");
   else {
     const failures = [...card.querySelectorAll('[data-part="failure"]')];

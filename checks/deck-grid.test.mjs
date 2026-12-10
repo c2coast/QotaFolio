@@ -1,4 +1,4 @@
-// The Deck's grid: exact for every count, never a card under the smallest, and the shapes the prototype chose.
+// The Deck's grid: exact for every count, never a card under the smallest, and the shapes it takes at the Deck's rectangles.
 // Every expected value is worked out by hand: the padding is 8, the gap is 8, the smallest card is 60 by 30.
 import assert from "node:assert/strict";
 import { test } from "node:test";

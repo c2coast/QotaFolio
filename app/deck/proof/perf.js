@@ -24,7 +24,7 @@ const push = (text) => {
   void document.body.offsetHeight;
 };
 // Between batches the page yields a task, through a message, which a page off screen does not hold back as it holds
-// back a timer: with a timer each batch waited about a second, and after half a minute the page ran four times slower.
+// back a timer.
 const channel = new MessageChannel();
 const pause = () => new Promise((resolve) => {
   channel.port1.onmessage = resolve;

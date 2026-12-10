@@ -41,7 +41,7 @@ function agentRow(member, depth, { form, width, inline }, ctx) {
   const reading = readingOf(member);
   const own = member.model ? labelOf(member) : null;
   const kin = member.family ? member.family.agents.length + member.family.finished : 0;
-  // Its own agents are counted where they are not drawn: in M and S, below the second level, and when all have finished.
+  // Its own agents are counted where they are not drawn: in M, below the second level, and when all have finished.
   const kids = kin > 0 && (form !== "L" || depth > 0 || member.family.agents.length === 0) ? `+${kin}` : null;
   const fixed = indent + bold(member.failure ? reading : "100%") + PAIR_GAP + (own ? bold(own) + PAIR_GAP : 0) + (kids ? plain(kids) + PAIR_GAP : 0);
   const room = width - fixed;
@@ -97,7 +97,7 @@ function planTree(form, family, width, cap, ctx) {
 }
 
 // S: one line, each agent its reading and its name, then the rest as `+n`, the finished, and the shared label.
-// One line always shows at least one agent: the finished count gives way first, then the label.
+// When the line is too long, the finished count gives way first, then the label, to keep an agent on it.
 function planLine(family, width, ctx) {
   const plain = ctx.measureOf(ctx.fonts.branch);
   const bold = ctx.measureOf(ctx.fonts.branchBold);

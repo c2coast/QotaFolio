@@ -37,7 +37,6 @@ private extension Entry {
         let kids = block.kids(of: self)
         guard !kids.isEmpty else { return nil }
         let names = shortNames(kids.map(\.agent.cardName))
-        // The label most of the family runs on. A tie goes to the one that started first.
         let labels = kids.map(\.agent.label)
         let counts = labels.reduce(into: [Label: Int]()) { $0[$1, default: 0] += 1 }
         let most = counts.values.max() ?? 0

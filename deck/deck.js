@@ -108,7 +108,7 @@ function draw(list) {
   places.forEach((node, j) => place(node, Math.round(layout.cells[list.length + j].x), Math.round(layout.cells[list.length + j].y), width, height));
   shapeKey = key;
 
-  // From the second push on, a new card fades in. The first push draws the Deck as it is: the window brings it.
+  // From the second push on, a new card fades in. The first push draws the Deck as it is, with no fade.
   if (!root.hasAttribute("data-live")) {
     void root.offsetHeight;
     root.setAttribute("data-live", "");

@@ -49,8 +49,8 @@ public struct Recording: Sendable {
         case .last:
             return posts.count
         case .busy, .failed:
-            // The post with the most cards at work, and of those the latest, whose cards have said the most. For
-            // `failed`, only a post where a card has failed with its reason.
+            // The latest post with the most cards at work. For `failed`, only a post where a card has failed with its
+            // reason.
             var best: (post: Int, working: Int)?
             var room = Room()
             for (index, post) in posts.enumerated() {

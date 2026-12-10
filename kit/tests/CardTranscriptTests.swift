@@ -3,7 +3,7 @@ import Kit
 import Testing
 
 /// What a card's transcript says, rule by rule, on lines written by hand. Each expected unit is worked out by hand
-/// from the rule in `Cards.swift` and the prototype the owner chose from.
+/// from the rule in `Cards.swift`.
 @Suite("A card's transcript")
 struct CardTranscriptTests {
     typealias H = Hand

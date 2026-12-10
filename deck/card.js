@@ -156,7 +156,7 @@ function level(context, failed) {
   return el("div", { classes: ["level"], attrs: failed ? {} : { "data-band": context.band }, vars: { "--fill": fill } }, [el("i")]);
 }
 
-// The nodes of one card, for its plan. `name` is the name as the Deck numbers it; `rivals` the other cards' names.
+// The nodes of one card, for its plan. `rivals` are the other cards' names, and `head` is what `headOf` says of the Deck.
 export function drawCard(card, { width, height, rivals, head }, measureOf) {
   const label = labelOf(card);
   const word = wordOf(card);

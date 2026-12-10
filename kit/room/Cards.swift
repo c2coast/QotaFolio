@@ -30,15 +30,15 @@ import Foundation
 ///
 /// A family, the bottom part of a card:
 /// - `model`, `effort`: the label most of the family runs on, said once. A tie goes to the one that started first.
-/// - `agents`: each of its agents that has not finished, in start order: at work, failed and stopped alike.
+/// - `agents`: each of its agents that has not finished, in start order, in whatever state: at work, idle, failed or stopped.
 /// - `finished`: how many of its agents finished. They take no place of their own.
 ///
 /// An agent of a family:
 /// - `key`, `rightToLeft`, `context`, `state`, `failure`, `family`: as a card's.
 /// - `name`: a short name, the same at every height: the launch's words without a leading verb, the words
 ///   that more than half of its siblings share and the small words, three words at most. When that leaves
-///   nothing, the words after the verb stay, without their small words. Equal names among
-///   siblings are numbered, `cart 1` and `cart 2`.
+///   nothing, the words after the verb stay, without their small words. Siblings launched under one name are
+///   numbered, `cart 1` and `cart 2`.
 /// - `model`, `effort`: only when its label is not the family's.
 /// - `newest`: its newest unit, as its card would end with. Left out when it has none.
 ///
@@ -47,9 +47,9 @@ import Foundation
 ///   cells are joined by ` · `. `newest` is true only on the newest block of prose. A block still being written
 ///   is its last sentences, from the first whole one.
 /// - `action`: a tool it ran, or runs. `verb`: `$` for a shell command, `Launched` for its launches, the
-///   server's name for an MCP tool, else the tool's name. `object`, left out when none, is one of `{path}`, cut in
-///   the middle; `{command}`, a raw command on one line, cut at the end; `{text}`, cut at the end; or `{files}`,
-///   the names a run of one tool touched. `result`, left out when it says nothing: a count such as `12 lines`, or
+///   server's name for an MCP tool, else the tool's name. `object`, left out when none, is one of `{path}`, which the
+///   page cuts in the middle; `{command}`, a raw command on one line; `{text}`; or `{files}`, the names a run of
+///   one tool touched. The page cuts a command and a text at the end. `result`, left out when it says nothing: a count such as `12 lines`, or
 ///   a failure such as `exit 1`. `failed` marks a failure. `count` is how many times it ran in a row, shown as
 ///   `×n` above 1. `running` is true while it runs.
 /// - `notice`: something that came to the agent: a message, an agent of its own that ended, a command that

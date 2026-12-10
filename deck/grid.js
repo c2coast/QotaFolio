@@ -18,7 +18,7 @@ const rectOf = (columns, rows, { pad, gap, minCard }) => ({
 });
 
 // The smallest rectangle a step fits in: of every exact shape of the step, the one of least area.
-// The window holds the Deck to it, so no step is ever drawn below the smallest card.
+// A rectangle that size or larger gives every card of the step at least the smallest size.
 export function smallestRect(step, { pad, gap, minCard }) {
   const shapes = columnsOf(step).map((columns) => rectOf(columns, step / columns, { pad, gap, minCard }));
   return shapes.reduce((best, shape) => (shape.width * shape.height < best.width * best.height ? shape : best));

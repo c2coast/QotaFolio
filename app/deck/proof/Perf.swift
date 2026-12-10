@@ -13,7 +13,7 @@ public struct Timing: Sendable {
     public let shown: Int
     public let nodes: Int
 
-    /// The phase's budget for one push, at the 95th percentile.
+    /// The budget for one push, in milliseconds, at the 95th percentile.
     public static let budget = 8.0
 
     public func percentile(_ p: Double) -> Double {

@@ -39,7 +39,8 @@ export function sharedHead(all, others) {
   return 0;
 }
 
-// The cut a name takes before the Deck is looked at again: its shared head dropped, then cut in the middle.
+// The cut a name takes by its own words and the Deck's: its shared head dropped, then cut in the middle. `head` is how
+// many words went.
 function plainCut(text, others, width, measure) {
   const all = words(text);
   const head = sharedHead(all, others);

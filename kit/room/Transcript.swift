@@ -121,7 +121,6 @@ private nonisolated struct Act {
         }
         if ["ok", "done", "launched", "completed", "image", "in the background"].contains(said) { said = "" }
         said = said.replacing(/^new · \d+ lines?$/, with: "new")
-        // A count of nothing says nothing.
         if said.wholeMatch(of: /0 lines?/) != nil { said = "" }
         action = Action(verb, object, result: said.isEmpty ? nil : said, failed: failed, running: running)
         (self.tool, self.op, self.listed) = (tool, op, listed)
@@ -144,11 +143,9 @@ private func fold(_ pieces: [Draft]) -> [TranscriptUnit] {
     for piece in pieces {
         switch piece {
         case .prose(let said):
-            // The same prose twice in a row is one unit.
             if case .prose(let last) = out.last, last == said { continue }
             out.append(.prose(said))
         case .notice(let text, _):
-            // A notice seen before moves to its newest place, with a count.
             var count = 1
             if let j = out.firstIndex(where: { if case .notice(text, _) = $0 { true } else { false } }), case .notice(_, let n) = out[j] {
                 count = n + 1
