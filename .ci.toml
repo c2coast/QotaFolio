@@ -13,6 +13,7 @@
 "Package.swift" = ["swift", "node"]
 "checks/" = ["node"]
 "design/" = ["node"]
+"deck/" = ["swift", "node"]
 "tools/" = ["swift", "node"]
 "recordings/" = ["swift", "node"]
 "Makefile" = []
