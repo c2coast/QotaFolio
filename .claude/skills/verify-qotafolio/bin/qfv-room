@@ -4,16 +4,17 @@
   qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
-path the lane's `qota socket` prints, with a work log, and runs four stand-in sessions with the worktree's plugin and the lane's
-qota: the room script headless, the room script interactive, and the team script interactive. While each runs,
-it asks `qota room` four times a second, and `qota room <number>` for the agent three levels deep. A fourth
-session, the roomtool script, has the model call the plugin's `room` tool, and holds its result to the hub's
-text with the session's agents in it. None of the four has limits, so each line the hub logs for it says `unknown`.
-Then the room script runs headless again with --limits, and the hub must log its week, as below.
+path the lane's `qota socket` prints, with a work log, and runs eight stand-in sessions with the worktree's plugin and the lane's
+qota. Four have no limits: the room script headless, the room script interactive, the team script interactive and the
+roomtool script. While each runs, it asks `qota room` four times a second, and `qota room <number>` for the agent
+three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
+text with the session's agents in it. Each line the hub logs for these four says `unknown`.
+A fifth session runs the room script headless again with --limits, and the hub must log its week, as below.
 
-Then it seeds the lane's store, and runs the usagetool script three times with --limits, so the stand-in sends the
-limits of an account: the week of one account in the store, a week that two accounts share, and a week no account
-has. The hub's work log must say each session's week from its first answer on, and the `usage` tool's text must
+Then it seeds the lane's store, and runs the usagetool script three times with --limits, the sixth to the eighth session, so the
+stand-in sends the limits of an account: the week of one account in the store, a week that two accounts share, and a week no
+account has. The hub's work log must say each session's week from the first line that says it, within 1 s of its first
+answer, and may say `unknown` before that line. The `usage` tool's text must
 mark the one account, and no account in the other two, as the lane's own `qota usage` says it with the week set.
 Then it asks through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 2.
 

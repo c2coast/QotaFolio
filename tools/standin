@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
-  tools/standin <room|six|team|roomtool> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
+  tools/standin <room|six|team|roomtool|usagetool> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
                 [--seconds <n>] [--limits <epoch>]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
@@ -10,7 +10,8 @@ the stand-in model (standin-model.py) on 127.0.0.1.
 
   room   three levels of agents, then three at once, one of which fails.
   six    six Bash calls and an answer.
-  usagetool  one Bash call, then the plugin's usage tool: with --limits its call of qota carries the week.
+  usagetool  one Bash call, then the plugin's usage tool. It needs --plugin and --qota, as roomtool does. With
+         --limits its call of qota carries the week. Without, the session has no week, and the text names no account.
   roomtool  the main loop launches one agent, then calls the plugin's room tool: the tool's result is in the
          request that follows its call, in dump/.
   team   a teammate in a pane. It needs --interactive. The pane is a background process: the stand-in it2

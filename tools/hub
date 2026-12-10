@@ -6,10 +6,11 @@
 #   tools/hub <socket path> [--work-log <file>]
 #
 # --work-log writes one line for each post the hub accepts: epoch milliseconds, a space, and the session's week
-# as `unknown`, `none` or an ISO time. The file is made new at the start.
+# as a word. The words are Kit's `SessionWeek.word`: `unknown` before the session's limits are read, `none` when
+# they hold no week, and an ISO time when they hold one. The file is made new at the start.
 #
 # A socket's path holds at most 103 bytes, so give a short one, such as /tmp/qf-hub/hub.sock. A file at the path
-# is removed first. The hub keeps the Room in memory and writes nothing else.
+# is removed first. Without --work-log, the hub keeps the Room in memory and writes nothing.
 #
 # The tool is the project's target `hub-tool`, which the app scheme builds too. This script builds it through the
 # scheme of the same name, optimized as the app ships, into .build/DerivedData beside make test's products, and

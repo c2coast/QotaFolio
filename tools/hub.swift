@@ -8,7 +8,8 @@ import Kit
 /// removes the socket's file. The shell script `tools/hub` builds this.
 ///
 /// `--work-log <file>` writes one line for each post the hub accepts: the Mac's time in epoch
-/// milliseconds, a space, and the session's week as `unknown`, `none` or an ISO time.
+/// milliseconds, a space, and the session's week as a word. The words are Kit's `SessionWeek.word`: `unknown`
+/// before the session's limits are read, `none` when they hold no week, and an ISO time when they hold one.
 @main
 enum HubTool {
     static func main() async {
