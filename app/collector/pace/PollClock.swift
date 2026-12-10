@@ -10,6 +10,16 @@ public nonisolated struct PollInstant: Comparable, Hashable, Sendable {
     public static func < (lhs: PollInstant, rhs: PollInstant) -> Bool {
         lhs.rawValue < rhs.rawValue
     }
+
+    /// The instant `duration` later, at most the last instant the clock can hold.
+    public func adding(_ duration: Duration) -> PollInstant {
+        PollingPolicy.saturatingAdding(duration, to: self)
+    }
+
+    /// The time from this instant to `later`.
+    public func duration(to later: PollInstant) -> Duration {
+        PollingPolicy.saturatingDuration(from: self, to: later)
+    }
 }
 
 public nonisolated protocol PollClock: Sendable {

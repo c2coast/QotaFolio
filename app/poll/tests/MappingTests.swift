@@ -112,7 +112,7 @@ struct MappingTests {
     @Test("Each trigger is the word the store keeps")
     func eachTrigger() {
         let triggers: [(PollTrigger, String)] = [
-            (.scheduled, "scheduled"), (.panelOpened, "panelOpened"), (.wake, "wake"), (.networkRestored, "networkRestored"),
+            (.scheduled, "scheduled"), (.work, "scheduled"), (.panelOpened, "panelOpened"), (.wake, "wake"), (.networkRestored, "networkRestored"),
             (.manual, "manual"), (.accountAdded, "accountAdded"), (.contextChanged, "contextChanged"),
         ]
         #expect(triggers.map { Asking.Trigger($0.0).rawValue } == triggers.map(\.1))
