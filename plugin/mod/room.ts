@@ -138,6 +138,7 @@ export class Room {
     const ended = this.toolsEnd(a, t)
     a.model = model
     a.effort = effort ?? a.effort
+    a.answer = null // a new step closes the turn that answer ended: an agent that ended takes none, and keeps it
     if (a.status !== 'running') {
       a.status = 'running'
       a.endedAt = null

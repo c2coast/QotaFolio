@@ -64,6 +64,29 @@ test("at its end each agent holds its answer, or why it failed", () => {
   for (const a of view.values()) assert.equal(a.endedAt !== null, ["finished", "failed", "stopped"].includes(a.status), a.id);
 });
 
+test("an agent's answer goes with its next step, and an agent that ended keeps it", () => {
+  // The script ends with the main loop's turn: it answers "ROOM-FINAL main is done." and waits, its answer in
+  // its statement. In an interactive session the person asks again, which is a turn and a step of the main
+  // loop. That step closes the turn the answer ended, so the next statement carries none and the loop runs.
+  // The six agents that ended take no step, so each keeps the answer it ended with.
+  const t = events.at(-1).t;
+  const again = [
+    ...events,
+    { t: t + 1000, ev: "turn", agent: "main", text: "QF-ROOM again" },
+    { t: t + 1100, ev: "step", agent: "main", model: "claude-opus-5-5", effort: "medium" },
+  ];
+  const before = replay(events).view.get("main");
+  assert.deepEqual([before.status, before.answer], ["idle", "ROOM-FINAL main is done."]);
+  const { room, view: after } = replay(again);
+  assert.deepEqual([after.get("main").status, after.get("main").answer], ["running", null]);
+  for (const d of ["chain level one", "chain level two", "chain level three", "fan quick leaf", "fan slow sleeper"]) {
+    assert.equal(by(d).answer, [...after.values()].find((a) => a.description === d).answer, d);
+  }
+  // A step posts the agent whole, so what is sent while the loop streams holds no answer.
+  room.take({ t: t + 1200, ev: "chunk", agent: "main", chunk: { kind: "text", index: 0, text: "Working." } });
+  assert.equal(room.statements(t + 1300).statements.find((s) => s.id === "main").answer, null);
+});
+
 test("the main loop's lines: what it was asked, what it said, each launch and each end", () => {
   assert.deepEqual(texts(view.get("main")), [
     "message from user: QF-ROOM",
