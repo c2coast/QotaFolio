@@ -67,8 +67,10 @@ public nonisolated enum SessionAccounts {
         }
     }
 
-    /// The session's account: the one that matches, when exactly one does.
+    /// The session's account: the one that matches, when the week is a reset time and exactly one account has it.
+    /// An unknown week names no account, though one is signed in: nobody knows whose session it is.
     public static func account(on week: SessionWeek, among accounts: [Account], newest: [Reading]) -> Account? {
+        guard case .resets = week else { return nil }
         let falling = falling(on: week, among: accounts, newest: newest)
         return falling.count == 1 ? falling[0] : nil
     }

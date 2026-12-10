@@ -90,11 +90,11 @@ struct SessionWeekTests {
         #expect(SessionAccounts.account(on: .noWeek, among: accounts, newest: newest) == nil)
     }
 
-    @Test func `an unknown week falls on every account of Claude, even one with no reading, and is no account when there are two`() {
+    @Test func `an unknown week falls on every account of Claude, even one with no reading, and is no session's account, even when there is one`() {
         let accounts = [Self.account("A"), Self.account("B")]
         #expect(Self.ids(.unknown, accounts, [Self.reading("A", weekAfter: 0)]) == ["A", "B"])
         #expect(SessionAccounts.account(on: .unknown, among: accounts, newest: []) == nil)
-        #expect(SessionAccounts.account(on: .unknown, among: [Self.account("A")], newest: [])?.name == "A")
+        #expect(SessionAccounts.account(on: .unknown, among: [Self.account("A")], newest: []) == nil)
     }
 
     @Test func `two times a second apart are one time`() {
