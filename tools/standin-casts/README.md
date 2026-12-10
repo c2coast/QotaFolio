@@ -1,0 +1,49 @@
+# The Deck's recordings
+
+Each file here is a cast: agents with their own scripts, in plain words (`tools/standin-cast.py` says how a cast is written). `tools/standin cast <name> --record recordings/room/<name> --hub <socket of tools/hub>` plays one on a real Claude Code session and records it (the head of `tools/standin` says how, and `QF_RECORD_CUTS=1 node --test checks/room-recordings.test.mjs` finds each post's cut). Making a recording again gives the same agents, texts and cases. Only ids, times and the lengths of waits differ. `checks/room-recordings.test.mjs` holds each recording from the mod's side, with values worked out by hand from the cast. Kit's tests should do the same from the other side: read `posts.jsonl`, and expect values worked out from the cast.
+
+Numbers are the rules of `.claude/trail/p14/decided.md`. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
+
+| Recording | Cards | Agents | Posts | Bytes | The agents, by name |
+|---|---|---|---|---|---|
+| `cards-3` | 3 | 3 | 20 | 47 640 | Time each step of the export (sonnet medium, ctx 49) · Read the exporter code (haiku low, ctx 0) · Check what the docs say about batching (opus medium, ctx 79) |
+| `cards-5` | 5 | 6 | 28 | 87 342 | Draft the 2.4 changelog (haiku low, ctx 50) · Run the unit tests (sonnet medium, ctx 80) · Run the style check (opus high, failed) · Update the install guide (opus medium) with an agent of its own with no description, named by its type, `general-purpose` (haiku medium) · Watch the staging build (haiku low, stopped) |
+| `cards-8` | 8 | 8 | 41 | 114 697 | Port the queue client (sonnet high, ctx 30) · Review the queue client tests (haiku low, ctx 0) · Review the queue client benchmarks (haiku low, ctx 49) · Summarise the open queue tickets (opus medium, ctx 100, then compacted) · Check the message schema (sonnet medium, ctx 60) · Plan the rollout order (opus max, ctx 15) · Check the canary health (haiku medium) · Find the owner of each topic (sonnet low) |
+| `cards-10` | 10 | 10 | 30 | 95 027 | Check the account screen · Check the alert rules · Check the build ×2 · Check the sign-in flow · Check the history graph · Check the export · Check the about page · Check the keyboard shortcuts · Check the menu bar strip (opus medium, ctx 49) |
+| `cards-20` | 20 | 20 | 51 | 223 758 | Check the account list · … · Check the crash reporter: twenty checks in `tools/standin-casts/cards-20.py`, 6 to 13 seconds each, all at work at once, on haiku, sonnet and opus, ctx from 2 to 88 |
+| `families` | 3 | 16 | 37 | 148 294 | Migrate the database layer (1 own agent: Write the rollback script) · Migrate the API layer (3: Port the account endpoints · Port the report endpoints ×2, and the first of those has Check the report paging, a third level) · Migrate the web client (8: Update the sign-in / settings / history / alerts / account / export / about / help page) |
+
+## Which rule each case is for
+
+| Rule | Where |
+|---|---|
+| 1 markdown, and a table | `cards-3` Time each step: the answer holds a table. `cards-8` the main loop's answer has a list. `cards-5` Draft the changelog writes a markdown file. The mod flattens a `said` line to one line, so the table arrives as one line of cells. |
+| 2 sentences | every said line. `cards-8` Check the message schema is a paragraph of eight sentences. |
+| 4 the same prose twice | `cards-3` Read the exporter code says "Let me read the three files." in three steps. `cards-10` Check the menu bar strip says "Looking at the menu bar strip again." in three steps. |
+| 5 a notice seen before | `cards-5`, the main loop: two notices of one finished command, `Background command "Run the smoke test" completed (exit code 0)`. A notice lands only in the main loop's lines. |
+| 6 the same action again | `cards-3` Time each step: "Time the render step" three times in a row. `cards-5` Run the unit tests: three runs in a row. |
+| 7 a run of one MCP operation | `cards-3` Check what the docs say: `mcp__docs__search` three times. `cards-8` Find the owner of each topic: two searches, then a fetch. |
+| 8 a run of Read, Edit, Write | `cards-3` Read the exporter code: Read ×5. `cards-8` Port the queue client: Read ×3, Edit ×2. `cards-5` Draft the changelog: Read ×2, Write. Grep and Glob are not in the tools of this Claude Code build, so no recording holds one. |
+| 9 several launches | the main loop of every recording launches 3 to 20 agents at once. |
+| 10 Bash with a description, and a raw command | a description: most Bash calls. Raw: `cards-8` `cd src/queue && ls`, `echo https://example.com/health/queue`. `cards-5` `cat docs/integration.log`. |
+| 11 a path | `cards-3`, `cards-5`, `cards-8` Read, Edit and Write paths are written from the working folder, `/private/tmp/qf-room-mod/work`, in the events. The home path `~` cannot be made: `privacy.test.mjs` refuses every home path, and the stand-in's home is a scratch folder. |
+| 12 a failed exit | `cards-5` Run the unit tests ends with `cat docs/integration.log`, which gives `exit 1` and `ok: false`. |
+| 14 notices | a message from a task: `cards-5`, the main loop (above) (a finished agent notice, `Agent "…" finished`, is not in these recordings: the stopped agent of `cards-5` gives none). A compaction: `cards-8` Summarise the open queue tickets, `before` over 1 000 000 and `after` under 3 000. A message from one agent to another: the brief of every agent is a message from its parent. A message between two named agents is not made: the Agent tool of a headless session takes no name. |
+| 17 context bands | 0: `cards-3`, `cards-8`. 49: `cards-3`, `cards-8`, `cards-10`. 50: `cards-5` Draft the changelog. 79: `cards-3` Check what the docs say. 80: `cards-5` Run the unit tests. 100: `cards-8` Summarise the tickets, at the request before its compaction. Others between: 2 to 88 in `cards-20`. |
+| 18 Failed, and Stopped | `cards-5`: Run the style check fails on a plan's usage limit, with `API Error: Request rejected (429) · You have hit your usage limit for this plan.`, and Watch the staging build is stopped by hand (`status: stopped`, no failure). |
+| 19a models in a family | `families`: the layers run on opus, opus, sonnet, and the agents under them on sonnet and haiku. Every card has its own model and effort in `cards-8` and `cards-10`. A card with no model of its own takes its parent's: Check what the docs say about batching (`cards-3`) shows opus. |
+| 20 a tail that starts mid-sentence | `cards-8` Check the message schema writes a text of 990 characters over several seconds: a post shows its last 400, which starts inside a sentence. |
+| 21 the name | the name is the description in every recording but one. In `cards-5` the agent of Update the install guide has no description, so it goes by its type, `general-purpose`. No agent has a name: the Agent tool of a headless session takes none. |
+| 22 MCP and path words | `mcp__docs__search` and `mcp__docs__fetch` (server `docs`). `cd src/queue && ls` in `cards-8`. `select:WebFetch,WebSearch` is a ToolSearch call in Check the message schema. `https://example.com/...` is in the echo of Check the canary health and the fetch of Check the message schema. |
+| 23 a tool still running | every recording: a Bash call with a description runs for 2 to 13 seconds, so posts show `doing.tool` with its caption. `cards-20`: all twenty cards at once. |
+| 26 own agents' short names | `families`: Update the … page ×8 (the verb goes, "the" and "page" are shared), Port the account endpoints, Port the report endpoints ×2 (equal names, to be numbered). |
+| 27 right to left | `cards-5` the agent of Update the install guide says `لا توجد بيانات لهذا الأسبوع بعد.` (Arabic) as its answer, and in its last said line. |
+| 15a two cards with one name | `cards-10` Check the build ×2. |
+| 15b two names that start alike | `cards-8` Review the queue client tests, Review the queue client benchmarks. `cards-10`: nine names start with "Check the". |
+
+## What is not made
+
+- The home path as `~` (rule 11), for the reason above.
+- No model: every agent gets a model from its own first request.
+- Grep and Glob: this Claude Code build (2.1.334) has neither tool.
+- A message from one agent to another, with names (rule 14), and a card with a name (rule 21): a session with a teammate in a pane can do both (`tools/standin team`), and is not recorded here.

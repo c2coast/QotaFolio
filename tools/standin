@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -I
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
-  tools/standin <room|six|team|roomtool|usagetool> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
-                [--seconds <n>] [--limits <epoch>]
+  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive] [--plugin <folder>]
+                [--qota <path>] [--seconds <n>] [--limits <epoch>] [--record <folder> [--hub <socket>]]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
 DISABLE_AUTOUPDATER=1, from a Claude Code build called by its full path, and every request it makes goes to
@@ -14,6 +14,8 @@ the stand-in model (standin-model.py) on 127.0.0.1.
          --limits its call of qota carries the week. Without, the session has no week, and the text names no account.
   roomtool  the main loop launches one agent, then calls the plugin's room tool: the tool's result is in the
          request that follows its call, in dump/.
+  cast <name>  the cast tools/standin-casts/<name>.py: agents with their own scripts, in plain words. The stand-in
+         model plays it (tools/standin-play.py), and tools/standin-cast.py says what a cast is.
   team   a teammate in a pane. It needs --interactive. The pane is a background process: the stand-in it2
          (standin-it2) comes first on the PATH, so no pane opens on a screen.
 
@@ -32,13 +34,26 @@ the stand-in model (standin-model.py) on 127.0.0.1.
                  nothing changes: no limits, and the token the Room's proof has always used.
   --seconds      How long an interactive session may take before it fails (default 90).
 
+  --record       Makes a recording, headless, with the tracked plugin copied and fitted with a tee, and a stand-in app in
+                 this process in place of the app: <folder>/events.jsonl, what the mod took, and <folder>/posts.jsonl,
+                 what it posted. tools/standin-record.py says what is done to make them fit to keep. --plugin and --qota are
+                 not used with it. With --hub <socket> of a tools/hub, the hub takes every post and answers it.
+  Making the recordings of recordings/room/ (each is a cast of the same name). Start the hub first, in another
+  terminal: tools/hub /tmp/qf-rec/hub.sock. Then, from the repository's folder:
+
+    for n in cards-3 cards-5 cards-8 cards-10 cards-20 families; do
+      tools/standin cast $n --record recordings/room/$n --hub /tmp/qf-rec/hub.sock; done
+    QF_RECORD_CUTS=1 node --test checks/room-recordings.test.mjs    # finds each post's cut, and writes it into posts.jsonl
+
+  What each recording holds, and which rule of the Deck's meaning each case is for, is in tools/standin-casts/README.md.
+
 It prints the folder of its logs: dump/ holds every request and finals.log what the model said at each end,
 it2.log the calls the stand-in it2 got, tty.raw an interactive screen, stdout.json a headless answer.
 It exits 0 only when the session ended as its script says: every final answer came, and a headless
 claude exited 0. It stops everything it started, by pid, also when it is interrupted.
 """
 import collections, fcntl, hashlib, json, os, pty, re, select, shutil, signal, socket, struct
-import base64, subprocess, sys, tempfile, termios, time
+import base64, runpy, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 RELEASES = "https://downloads.claude.ai/claude-code-releases"
@@ -48,13 +63,14 @@ GATEWAY_TOKEN = ".".join(["standin", base64.urlsafe_b64encode(json.dumps({"aud":
 
 # What the model says at each end, as dump/finals.log counts it, for each script.
 ENDS = {
+    "cast": {},  # made from the cast that is run
     "room": {"ROOM-FINAL": 1, "LEVEL-1-FINAL": 1, "LEVEL-2-FINAL": 1, "LEAF-FINAL-ANSWER": 2, "SLOW-FINAL": 1, "REFUSED": 1},
     "six": {"SIX-FINAL": 1},
     "team": {"TEAM-FINAL": 1, "LEAF-FINAL-ANSWER": 1},
     "roomtool": {"ROOMTOOL-FINAL": 1},
     "usagetool": {"USAGETOOL-FINAL": 1},
 }
-PROMPT = {"room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM", "roomtool": "QF-ROOMTOOL", "usagetool": "QF-USAGETOOL"}
+PROMPT = {"cast": "", "room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM", "roomtool": "QF-ROOMTOOL", "usagetool": "QF-USAGETOOL"}
 
 started = []  # the pids this run started
 
@@ -187,7 +203,8 @@ def environment(logs, port, script, interactive, limits):
 
 def settings(script):
     # "default" mode: a fresh interactive config starts in auto mode, whose safety check cannot reach the stand-in.
-    value = {"permissions": {"allow": ["Agent", "Bash", "mcp__qotafolio__room", "mcp__qotafolio__usage"], "defaultMode": "default"}}
+    allow = ["Agent", "Bash", "Read", "Edit", "Write", "TaskStop", "SendMessage", "mcp__docs", "mcp__qotafolio__room", "mcp__qotafolio__usage"]
+    value = {"permissions": {"allow": allow, "defaultMode": "default"}}
     if script == "team":
         value["teammateMode"] = "iterm2"
     return json.dumps(value)
@@ -252,9 +269,9 @@ def run_interactive(command, env, work, logs, script, seconds):
 
 def main():
     argv = sys.argv[1:]
-    options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90", "--limits": None}
+    options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90", "--limits": None, "--record": None, "--hub": None}
     interactive = False
-    script = None
+    script = cast_name = None
     while argv:
         arg = argv.pop(0)
         if arg == "--interactive":
@@ -263,8 +280,10 @@ def main():
             options[arg] = argv.pop(0)
         elif arg in ENDS and script is None:
             script = arg
+            if arg == "cast":
+                cast_name = argv.pop(0) if argv else die("name a cast: tools/standin cast <name>.")
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n] [--limits epoch]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder [--hub socket]]")
     if options["--limits"] and not options["--limits"].isdigit():
         die("--limits takes the week's reset in epoch seconds.")
     if script is None:
@@ -272,6 +291,17 @@ def main():
     if script == "team" and not interactive:
         die("the team script needs --interactive: in a headless session the Agent tool's name makes a named subagent, not a teammate.")
 
+    cast = None
+    if script == "cast":
+        lib = runpy.run_path(f"{HERE}/standin-cast.py")
+        cast_file = f"{HERE}/standin-casts/{cast_name}.py"
+        if not os.path.exists(cast_file):
+            die(f"there is no cast {cast_file}.")
+        cast = runpy.run_path(cast_file, init_globals=lib)["CAST"]
+        lib["check"](cast)
+        ENDS["cast"], PROMPT["cast"] = lib["ends"](cast), cast["agents"][cast["main"]]["prompt"]
+    if options["--record"] and (interactive or script == "team"):
+        die("--record runs headless.")
     if options["--build"]:
         version, binary = options["--build"], download(options["--build"])
     else:
@@ -284,12 +314,29 @@ def main():
     work = f"{logs}/work"
     for sub in ("home/.local/bin", "cfg", "work", "dump"):
         os.makedirs(f"{logs}/{sub}")
-    if options["--qota"]:
-        os.symlink(os.path.abspath(options["--qota"]), f"{logs}/home/.local/bin/qota")
     json.dump({"hasCompletedOnboarding": True, "theme": "dark", "numStartups": 5,
                "projects": {os.path.realpath(work): {"hasTrustDialogAccepted": True, "hasCompletedProjectOnboarding": True}}},
               open(f"{logs}/cfg/.claude.json", "w"))
+    for path, text in (cast or {}).get("files", {}).items():
+        os.makedirs(os.path.dirname(f"{work}/{path}"), exist_ok=True)
+        open(f"{work}/{path}", "w").write(text)
     command = [binary, "--settings", settings(script), "--strict-mcp-config"]
+    if cast:
+        mcp = {"mcpServers": {"docs": {"command": "/usr/bin/python3", "args": ["-I", f"{HERE}/standin-mcp.py"]}}}
+        command += ["--mcp-config", json.dumps(mcp)]
+    stop_app = None
+    if options["--record"]:
+        rec = runpy.run_path(f"{HERE}/standin-record.py")
+        sock = f"{logs}/rec.sock"
+        os.makedirs(f"{logs}/rec/Fake.app/Contents/MacOS")
+        fake = f"{logs}/rec/Fake.app/Contents/MacOS/qota"
+        open(fake, "w").write(f"#!/bin/sh\ncase \"$1\" in socket) echo {sock};; *) exit 1;; esac\n")
+        os.chmod(fake, 0o755)
+        rec["plugin_copy"](f"{HERE}/../plugin", f"{logs}/rec/plugin")
+        options["--plugin"], options["--qota"] = f"{logs}/rec/plugin", fake
+        stop_app = rec["serve"](options["--record"], sock, options["--hub"])
+    if options["--qota"]:
+        os.symlink(os.path.abspath(options["--qota"]), f"{logs}/home/.local/bin/qota")
     if options["--plugin"]:
         shutil.copytree(options["--plugin"], f"{logs}/plugin", symlinks=True)
         command += ["--plugin-dir", f"{logs}/plugin"]
@@ -305,7 +352,8 @@ def main():
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
-        start(["/usr/bin/python3", "-I", f"{HERE}/standin-model.py", str(port), f"{logs}/dump", *([options["--limits"]] if options["--limits"] else [])], stderr=open(f"{logs}/model.err", "w"))
+        start(["/usr/bin/python3", "-I", f"{HERE}/standin-model.py", str(port), f"{logs}/dump", *([options["--limits"]] if options["--limits"] else [])],
+              stderr=open(f"{logs}/model.err", "w"), env={**os.environ, **({"QF_CAST": cast_file} if cast else {})})
         for _ in range(50):
             try:
                 socket.create_connection(("127.0.0.1", port), 0.2).close()
@@ -323,6 +371,11 @@ def main():
         print(f"build {version}, script {script}, {'interactive' if interactive else 'headless'}, {time.time() - t0:.1f} s: {reason}")
         print("ends " + ", ".join(f"{w} {have[w]} (at least {n})" for w, n in ENDS[script].items()))
         print("pass" if ok else "fail")
+        if stop_app:
+            time.sleep(1.5)  # the mod's last posts leave as the session ends
+            stop_app()
+            rec["fit_to_keep"](options["--record"], work)
+            print(f"recorded in {options['--record']}")
     except KeyboardInterrupt:
         print("interrupted")
     finally:
