@@ -57,16 +57,20 @@ public actor Hub {
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw .failed(call: "socket", errno: errno) }
         unlink(path)
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        for (call, result) in [("bind", bound), ("chmod", chmod(path, 0o600)), ("listen", listen(fd, 64)),
-                               ("fcntl", fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK))] where result != 0 {
+        /// Closes what was made and says the call that failed, with its own `errno`.
+        func failed(_ call: String) -> HubError {
             let error = errno
             close(fd)
             if call != "bind" { unlink(path) }
-            throw .failed(call: call, errno: error)
+            return .failed(call: call, errno: error)
         }
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        guard bound == 0 else { throw failed("bind") }
+        guard chmod(path, 0o600) == 0 else { throw failed("chmod") }
+        guard listen(fd, 64) == 0 else { throw failed("listen") }
+        guard fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK) == 0 else { throw failed("fcntl") }
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         source.setEventHandler { @Sendable [weak self] in self?.assumeIsolated { $0.accept(from: fd) } }
         source.setCancelHandler { @Sendable in close(fd) }

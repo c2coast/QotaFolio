@@ -138,6 +138,13 @@ struct HubTests {
         }
     }
 
+    /// In a folder that does not exist, bind fails with ENOENT, and the calls after it would fail with errors of their own.
+    @Test("A hub that cannot bind says that bind failed, and why")
+    func bindFails() async {
+        let socket = URL(filePath: NSTemporaryDirectory()).appending(path: "no-folder-\(getpid())/h.sock")
+        await #expect(throws: HubError.failed(call: "bind", errno: ENOENT)) { try await Hub(socket: socket).start() }
+    }
+
     @Test("A question to a socket nobody listens on hears that the app is not running")
     func notRunning() {
         #expect(Hub.askRoom(URL(filePath: NSTemporaryDirectory()).appending(path: "no-hub-\(getpid()).sock")) == .notRunning)
