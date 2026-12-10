@@ -6,10 +6,12 @@ The Room lists every agent of a Claude Code session, three levels deep, with its
 
 - `room-levels` lists an agent three levels deep under its parents.
 - `room-row` shows each agent's model and effort, a context share, and what it is doing.
+- `room-waiting` says that a parent whose agent still works waits on it, and never that it is idle.
 - `room-failure` says why an agent failed.
 - `room-agent` prints one agent's lines for `qota room <number>`.
 - `room-team` lists a teammate in its own pane under its lead, with the pane's own model and effort.
 - `room-ends` drops a session's room within 1 s of its process ending.
+- `room-tool` answers Claude's `room` tool with the hub's text, with the session's agents in it.
 - `room-cases` answers a hub that does not answer (exit 4), no hub (exit 2), and a request of another protocol (410).
 
 ## How to get to it (user POV)
@@ -23,15 +25,14 @@ Preconditions:
 
 - No instance of the lane runs. `qfv room` refuses while one does, because the lane's app holds the same socket. Run `"$Q" clean` first if `"$Q" doctor` shows a `pid`.
 
-- **The whole Room.** Run `"$Q" room`. It builds the lane when the build is stale, then prints one line for each check, `ok` or `FAIL` with what was not so, and the answers it judged by. The last line starts with `room: pass` or `room: fail`. Exit 0 on a pass. It takes about a minute.
+- **The whole Room.** Run `"$Q" room`. The Claude Code build is the pinned one, as `tools/standin` says. It builds the lane when the build is stale, then prints one line for each check, `ok` or `FAIL` with what was not so, and the answers it judged by. The last line starts with `room: pass` or `room: fail`. Exit 0 on a pass. It takes about a minute.
 - **The oldest build in use.** Run `"$Q" room --build 2.1.332`. The build is downloaded once into `/tmp/qf-standin-builds/`, as `tools/standin` says.
 - **What it runs.** `tools/hub` at the path the lane's `qota socket` prints. Then four sessions of `tools/standin` with the worktree's `plugin/` and the lane's `qota`: the room script headless, the room script interactive, and the team script interactive, which `qota room` is asked about four times a second while each runs, and the roomtool script headless, in which the model calls the plugin's `room` tool and its result must be the hub's text with the session's agents in it.
-- **What it holds.** Each `room-*` sub-feature above, from what `qota room` printed. An agent's expected model and effort are what its own requests carried to the stand-in model. The failing agent's reason is the sentence the stand-in refuses it with.
+- **What it holds.** Each `room-*` sub-feature above, from what `qota room` printed, and for `room-tool` from the tool's own result. An agent's expected model and effort are what its own requests carried to the stand-in model. The failing agent's reason is the sentence the stand-in refuses it with.
 - **Proof.** The evidence folder is the second line of the output, in `.artifacts/verify/`. `answers.jsonl` holds every answer with its time and exit code. `verdict.txt` holds the output. Each session's folder holds the stand-in's index of requests.
 
 ## Gotchas
 
 - `qfv room` launches no app and shows nothing on screen, so it needs nobody's word.
 - A stand-in session needs the lane's `qota`, the one inside its build's app bundle. The plugin runs only a `qota` whose real path ends in `.app/Contents/MacOS/qota`. With any other file, such as a script that prints the socket's path, the plugin posts nothing, and the room stays empty while the session passes.
-- In an interactive session, a parent whose agent runs in the background reads `idle` until that agent reports, not `waiting on its agent`. The check holds that a row says what the agent is doing, not which phrase.
 - It stops the hub and every session it started, by pid. It removes each stand-in's folder under `/tmp`, and the lane's support folder when it made it. It keeps the lane's build and the evidence.
