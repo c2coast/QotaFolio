@@ -103,7 +103,7 @@ struct RoomRulesTests {
                                 Self.agent("a2", "Write the hub", started: Self.at(2))), from: 100, at: Self.at(3))
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(12, 59), zone: Self.utc) == """
             room · alpha · 14:12:59 · 2 agents: 1 at work, 1 finished
-            lead · opus-5-5 high · 10% · idle · 12m59s
+            lead · opus-5-5 high · 10% · waiting on its agent · 12m59s
               1 Read the plan · sonnet-5-5 medium · 10% · finished 9m ago: "Done."
               2 Write the hub · sonnet-5-5 medium · 10% · thinking · 10m59s
 
@@ -111,9 +111,50 @@ struct RoomRulesTests {
         _ = room.take(Self.post(Self.alpha, Self.agent("a3", "Probe the socket", started: Self.at(13))), from: 100, at: Self.at(13))
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(13), zone: Self.utc) == """
             room · alpha · 14:13:00 · 2 agents: 2 at work
-            lead · opus-5-5 high · 10% · idle · 13m00s
+            lead · opus-5-5 high · 10% · waiting on 2 of its agents · 13m00s
               2 Write the hub · sonnet-5-5 medium · 10% · thinking · 11m00s
               3 Probe the socket · sonnet-5-5 medium · 10% · thinking · 0s
+
+            """)
+    }
+
+    @Test("An agent whose turn ended, with agents of its own at work, waits on them, and is idle once they ended")
+    func waitingOnOwn() {
+        var room = Room()
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0), phase: "idle"), Self.agent("a1", "Read the plan", started: Self.at(1)),
+                                Self.agent("a2", "Write the hub", started: Self.at(2))), from: 100, at: Self.at(2))
+        #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(5), zone: Self.utc) == """
+            room · alpha · 14:05:00 · 2 agents: 2 at work
+            lead · opus-5-5 high · 10% · waiting on 2 of its agents · 5m00s
+              1 Read the plan · sonnet-5-5 medium · 10% · thinking · 4m00s
+              2 Write the hub · sonnet-5-5 medium · 10% · thinking · 3m00s
+
+            """)
+        let done = { (id: String, name: String, started: Int) in
+            String(Self.agent(id, name, started: Self.at(started)).replacingOccurrences(of: "\"running\"", with: "\"finished\"").dropLast())
+                + #", "endedAt": \#(Self.at(6)), "answer": "Done."}"#
+        }
+        _ = room.take(Self.post(Self.alpha, done("a1", "Read the plan", 1), done("a2", "Write the hub", 2)), from: 100, at: Self.at(6))
+        #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(7), zone: Self.utc) == """
+            room · alpha · 14:07:00 · 2 agents: 2 finished
+            lead · opus-5-5 high · 10% · idle · 7m00s
+              1 Read the plan · sonnet-5-5 medium · 10% · finished 1m ago: "Done."
+              2 Write the hub · sonnet-5-5 medium · 10% · finished 1m ago: "Done."
+
+            """)
+    }
+
+    @Test("An agent that is not the lead and whose turn ended counts at work while its own agent works")
+    func nestedWaiting() {
+        var room = Room()
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0), phase: "idle"),
+                                Self.agent("a1", "Read the plan", started: Self.at(1), phase: "idle").replacingOccurrences(of: "\"running\"", with: "\"idle\""),
+                                Self.agent("a2", "Write the hub", started: Self.at(2), parent: "a1")), from: 100, at: Self.at(2))
+        #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(3), zone: Self.utc) == """
+            room · alpha · 14:03:00 · 2 agents: 2 at work
+            lead · opus-5-5 high · 10% · waiting on its agent · 3m00s
+              1 Read the plan · sonnet-5-5 medium · 10% · waiting on its agent · 2m00s
+                2 Write the hub · sonnet-5-5 medium · 10% · thinking · 1m00s
 
             """)
     }

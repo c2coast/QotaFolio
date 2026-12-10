@@ -224,6 +224,20 @@ def judge_room(name, s):
         show(lines["out"])
     check(f"{name}: qota room <number> prints that agent's lines", lines is not None,
           f"of {len(s['one'])} asks, none printed the agent, who launched it and a line with its time")
+    # A parent whose turn ended while an agent of its own works says it waits: it never reads idle then.
+    idle = []
+    for a in answers:
+        rs = rows(a["out"])
+        for i, r in enumerate(rs):
+            if len(r["fields"]) > 2 and r["fields"][2].startswith("idle"):
+                kids = []
+                for k in rs[i + 1:]:
+                    if k["indent"] <= r["indent"]:
+                        break
+                    kids.append(k)
+                if any(len(k["fields"]) > 2 and not k["fields"][2].startswith(ENDED) for k in kids):
+                    idle.append(r["line"])
+    check(f"{name}: a parent with an agent at work never reads idle", not idle, f"{idle[:2]}")
     gone = s["gone"]
     check(f"{name}: the room is gone within 1 s of the session's process ending", gone is not None and gone <= 1.0,
           "the end was not seen" if s["ended"] is None else f"it was still there {'10 s' if gone is None else f'{gone:.2f} s'} after")

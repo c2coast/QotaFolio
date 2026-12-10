@@ -54,10 +54,15 @@ private nonisolated struct RoomWords {
     func header(_ block: Block) -> String {
         let session = block.session
         let name = session.name ?? session.cwd.map { URL(filePath: $0).lastPathComponent } ?? String(session.id.prefix(8))
-        let agents = block.tree.dropFirst().map(\.entry.agent.status)
+        let agents = block.tree.dropFirst().map(\.entry)
         var counts: [String] = []
-        for (word, says) in [("at work", { (s: AgentSaid.Status) in !s.ended && s != .idle }), ("idle", { $0 == .idle }),
-                             ("finished", { $0 == .finished }), ("failed", { $0 == .failed }), ("stopped", { $0 == .stopped })] {
+        let kinds: [(String, (Entry) -> Bool)] = [
+            ("at work", { !$0.agent.status.ended && ($0.agent.status != .idle || self.waitingOnOwn($0, in: block) > 0) }),
+            ("idle", { $0.agent.status == .idle && self.waitingOnOwn($0, in: block) == 0 }),
+            ("finished", { $0.agent.status == .finished }), ("failed", { $0.agent.status == .failed }),
+            ("stopped", { $0.agent.status == .stopped }),
+        ]
+        for (word, says) in kinds {
             let n = agents.filter(says).count
             if n > 0 { counts.append("\(n) \(word)") }
         }
@@ -120,9 +125,18 @@ private nonisolated struct RoomWords {
             let working = block.kids(of: entry).filter { !$0.agent.status.ended }.count
             return working > 1 ? "waiting on \(working) of its agents" : working == 1 ? "waiting on its agent" : "waiting"
         case .compacting: return "compacting its context"
-        case .idle: return "idle"
+        case .idle:
+            let working = waitingOnOwn(entry, in: block)
+            return working > 1 ? "waiting on \(working) of its agents" : working == 1 ? "waiting on its agent" : "idle"
         case .ended, .unknown: return entry.agent.status.rawValue
         }
+    }
+
+    /// How many of an agent's own agents are at work, when its own turn has ended and it is not ended: it waits on them.
+    func waitingOnOwn(_ entry: Entry, in block: Block) -> Int {
+        let a = entry.agent
+        guard !a.status.ended, a.doing?.phase == .idle else { return 0 }
+        return block.kids(of: entry).filter { !$0.agent.status.ended }.count
     }
 
     /// `Bash "Run the plugin rule"`, or `Write plugin/mod/room.ts` for a tool whose caption is a path.
