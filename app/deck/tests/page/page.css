@@ -1,0 +1,7 @@
+/* The host's tests' page. The text colour says which scheme the page is drawn in. Nothing is painted outside
+   a card, so a picture is clear there. */
+:root { color-scheme: light dark; color: rgb(10, 20, 30); }
+@media (prefers-color-scheme: dark) { :root { color: rgb(240, 230, 220); } }
+html, body { margin: 0; background: transparent; }
+main { position: fixed; inset: 0; display: grid; grid-auto-flow: column; gap: 8px; padding: 8px; }
+.card { background: rgb(200, 40, 40); overflow: hidden; }

@@ -571,6 +571,35 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         GENERATE_INFOPLIST_FILE: "YES"
 
+  # The Deck's host: the page in deck/, drawn in a WKWebView that it loads through the scheme deck:, sizes, gives
+  # a look, shows a value, asks scripts and pictures. The app puts its view in a window; a test and a tool use one
+  # that no window holds. It is main-actor code, as WebKit is.
+  DeckHost:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/deck
+        excludes: ["tests/**"]
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The host's tests, with no host application, on their own small page in app/deck/tests/page/, which is read
+  # from the source tree, not copied in.
+  DeckHostTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: app/deck/tests
+        excludes: ["page/**"]
+    dependencies:
+      - { target: DeckHost }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
   # Kit's tests, with no host application: they run in the test runner, so nothing appears on
   # screen. They link Store for the reader of version 1.0.0's history, because the tests read the
   # recorded week through it. The fixtures are read from the source tree, not copied in.
@@ -754,7 +783,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

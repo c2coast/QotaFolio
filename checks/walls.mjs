@@ -139,6 +139,29 @@ export const walls = [
     ],
   },
   {
+    folder: "app/deck/",
+    imports: ["AppKit", "Foundation", "WebKit"],
+    importFix: "The Deck's host draws the page in deck/ in a WKWebView, and hands the app a view and a picture. Kit's values come to it as any Encodable, so it needs nothing of the app's.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The host serves the page's own files through the scheme deck:, and asks no server." },
+      { call: "Process", pattern: /\bProcess\b|\bposix_spawn\w*/g, fix: "The host draws a page, and runs no program." },
+      { call: "a script message handler", pattern: /\bWKScriptMessageHandler\w*|\baddScriptMessageHandler\w*|\.add\s*\([^)]*\bname\s*:/g, fix: "The page has no door back into the app. The host asks it scripts and reads their answers." },
+      { call: "evaluateJavaScript", pattern: /\bevaluateJavaScript\b/g, fix: "Run the script through callAsyncJavaScript in evaluate(), which hands the arguments as values and never splices them into source." },
+      { call: "a load that is not deck:", pattern: /\bloadFileURL\b|\bloadHTMLString\b|\bloadSimulatedRequest\w*|\bmimeType\s*:/g, fix: "The page loads only through the scheme deck:, from the folder the host is handed, so every file carries the policy header." },
+      { call: "a window", pattern: /\b(NSWindow\w*|NSPanel|NSApp|NSApplication)\b/g, fix: "The host draws into a view that no window holds. The window that puts it on screen is the app's, outside app/deck/." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The host serves the folder it is handed." },
+    ],
+  },
+  {
+    folder: "app/deck/tests/",
+    imports: ["AppKit", "CoreGraphics", "DeckHost", "Foundation", "Testing"],
+    importFix: "The host's tests run it on their own page, read its pictures through AppKit and the window list through CoreGraphics, and need nothing else.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of the host reaches no server. The page's own request to one is the thing it tests." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the host works in its own page's folder or a temporary one, never in the home folder." },
+    ],
+  },
+  {
     folder: "app/link/",
     imports: ["Darwin", "Foundation", "QotaFolioModel"],
     importFix: "The link is one path in the home folder it is handed, pointed at the bundle it is handed, and needs nothing else.",
