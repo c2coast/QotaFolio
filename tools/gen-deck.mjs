@@ -91,18 +91,24 @@ function properties(json) {
   return props;
 }
 
-const DARK = "(prefers-color-scheme: dark)";
-const LIGHT = "(not (prefers-color-scheme: dark))";
-const MORE = "(prefers-contrast: more)";
-const LESS = "(not (prefers-contrast: more))";
-const REDUCE = "(prefers-reduced-transparency: reduce)";
-// The four looks in the order of FOUR, each as the media query that holds it and no other.
-const LOOKS = [[LIGHT, LESS], [LIGHT, MORE], [DARK, LESS], [DARK, MORE]];
+const MORE = ':root[data-contrast="more"]';
+const REDUCE = '[data-transparency="reduce"]';
+// The looks, in the order of FOUR. Dark follows the view's appearance, through prefers-color-scheme. More contrast and
+// less transparency are attributes on the page's root, which the app sets from the Mac's settings, so a test and the
+// screen run one path. The light, plain look is the root itself. Each block comes after every block it must beat: a
+// dark block after the light one of its kind, and a block with more attributes has a higher specificity, so an
+// opaque form beats a plain one, and the dark opaque form that follows the light one wins in a dark view.
+const LOOKS = [
+  { dark: false, root: ":root" },
+  { dark: false, root: MORE },
+  { dark: true, root: ":root" },
+  { dark: true, root: MORE },
+];
 
 function tokensCss(json) {
   const props = properties(json);
   const varying = props.filter((p) => p.plain.length === 4);
-  const block = (indent, lines) => lines.map((l) => `${indent}${l}`);
+  const opaque = props.filter((p) => p.opaque);
   const out = [`/* ${HEADER} */`, "", ":root {"];
   let at = "";
   for (const p of props) {
@@ -114,11 +120,16 @@ function tokensCss(json) {
     out.push(`  ${p.prop}: ${p.plain[0]};`);
   }
   out.push("}", "");
-  const media = (conditions, lines) => {
-    if (lines.length) out.push(`@media ${conditions.join(" and ")} {`, "  :root {", ...block("    ", lines), "  }", "}", "");
+  const rule = (i, reduce, lines) => {
+    if (!lines.length) return;
+    const { dark, root } = LOOKS[i];
+    const selector = reduce ? `${root}${REDUCE}` : root;
+    const pad = dark ? "  " : "";
+    const body = [`${pad}${selector} {`, ...lines.map((l) => `${pad}  ${l}`), `${pad}}`];
+    out.push(...(dark ? ["@media (prefers-color-scheme: dark) {", ...body, "}"] : body), "");
   };
-  for (let i = 1; i < 4; i++) media(LOOKS[i], varying.map((p) => `${p.prop}: ${p.plain[i]};`));
-  for (let i = 0; i < 4; i++) media([REDUCE, ...LOOKS[i]], props.filter((p) => p.opaque).map((p) => `${p.prop}: ${p.opaque[i]};`));
+  for (const i of [1, 2, 3]) rule(i, false, varying.map((p) => `${p.prop}: ${p.plain[i]};`));
+  for (const i of [0, 1, 2, 3]) rule(i, true, opaque.map((p) => `${p.prop}: ${p.opaque[i]};`));
   return out.join("\n").replace(/\n+$/, "\n");
 }
 

@@ -67,24 +67,22 @@
   --qf-deck-motion-travel-curve: linear(0, 0.062 5%, 0.191 10%, 0.337 15%, 0.475 20%, 0.594 25%, 0.692 30%, 0.769 35%, 0.829 40%, 0.874 45%, 0.908 50%, 0.934 55%, 0.952 60%, 0.966 65%, 0.976 70%, 0.983 75%, 0.988 80%, 0.991 85%, 0.994 90%, 0.996 95%, 1);
 }
 
-@media (not (prefers-color-scheme: dark)) and (prefers-contrast: more) {
-  :root {
-    --qf-level-plenty: #1E7C48;
-    --qf-level-low: #8B6000;
-    --qf-level-nearly-gone: #93142B;
-    --qf-deck-plate: rgb(255 255 255 / 0.86);
-    --qf-deck-head-band: rgb(0 0 0 / 0.06);
-    --qf-deck-edge: rgb(0 0 0 / 0.26);
-    --qf-deck-track: rgb(0 0 0 / 0.18);
-    --qf-deck-ink: rgb(0 0 0 / 0.96);
-    --qf-deck-ink2: rgb(0 0 0 / 0.82);
-    --qf-deck-ink3: rgb(0 0 0 / 0.74);
-    --qf-deck-rail: rgb(0 0 0 / 0.46);
-    --qf-deck-failed-fade: 0.75;
-  }
+:root[data-contrast="more"] {
+  --qf-level-plenty: #1E7C48;
+  --qf-level-low: #8B6000;
+  --qf-level-nearly-gone: #93142B;
+  --qf-deck-plate: rgb(255 255 255 / 0.86);
+  --qf-deck-head-band: rgb(0 0 0 / 0.06);
+  --qf-deck-edge: rgb(0 0 0 / 0.26);
+  --qf-deck-track: rgb(0 0 0 / 0.18);
+  --qf-deck-ink: rgb(0 0 0 / 0.96);
+  --qf-deck-ink2: rgb(0 0 0 / 0.82);
+  --qf-deck-ink3: rgb(0 0 0 / 0.74);
+  --qf-deck-rail: rgb(0 0 0 / 0.46);
+  --qf-deck-failed-fade: 0.75;
 }
 
-@media (prefers-color-scheme: dark) and (not (prefers-contrast: more)) {
+@media (prefers-color-scheme: dark) {
   :root {
     --qf-level-plenty: #59D389;
     --qf-level-low: #EBAA2E;
@@ -101,8 +99,8 @@
   }
 }
 
-@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  :root {
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast="more"] {
     --qf-level-plenty: #52EC93;
     --qf-level-low: #FDBE54;
     --qf-level-nearly-gone: #FB8085;
@@ -118,32 +116,28 @@
   }
 }
 
-@media (prefers-reduced-transparency: reduce) and (not (prefers-color-scheme: dark)) and (not (prefers-contrast: more)) {
-  :root {
-    --qf-deck-plate: #F7F7F7;
-    --qf-deck-head-band: #EBEBEB;
-    --qf-deck-edge: #CCCCCC;
-  }
+:root[data-transparency="reduce"] {
+  --qf-deck-plate: #F7F7F7;
+  --qf-deck-head-band: #EBEBEB;
+  --qf-deck-edge: #CCCCCC;
 }
 
-@media (prefers-reduced-transparency: reduce) and (not (prefers-color-scheme: dark)) and (prefers-contrast: more) {
-  :root {
-    --qf-deck-plate: #FFFFFF;
-    --qf-deck-head-band: #EEEEEE;
-    --qf-deck-edge: #8C8C8C;
-  }
+:root[data-contrast="more"][data-transparency="reduce"] {
+  --qf-deck-plate: #FFFFFF;
+  --qf-deck-head-band: #EEEEEE;
+  --qf-deck-edge: #8C8C8C;
 }
 
-@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) and (not (prefers-contrast: more)) {
-  :root {
+@media (prefers-color-scheme: dark) {
+  :root[data-transparency="reduce"] {
     --qf-deck-plate: #1E1E1E;
     --qf-deck-head-band: #292929;
     --qf-deck-edge: #4D4D4D;
   }
 }
 
-@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  :root {
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast="more"][data-transparency="reduce"] {
     --qf-deck-plate: #0A0A0A;
     --qf-deck-head-band: #161616;
     --qf-deck-edge: #8C8C8C;
