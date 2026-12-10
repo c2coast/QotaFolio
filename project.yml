@@ -533,6 +533,36 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # The hub: the app's one socket, on which a Claude Code session posts to the Room and qota asks it, and the
+  # asking that qota does. It hands Kit's Room plain values. A library ships nonisolated API and lets its caller
+  # choose where it runs.
+  Hub:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/hub
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The hub's tests, with no host application, on sockets in a temporary folder.
+  HubTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/hub/tests
+    dependencies:
+      - { target: Hub }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
   # Kit's tests, with no host application: they run in the test runner, so nothing appears on
   # screen. They link Store for the reader of version 1.0.0's history, because the tests read the
   # recorded week through it. The fixtures are read from the source tree, not copied in.
@@ -683,7 +713,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all } }
-    test: { targets: [KitTests, GraphTests, AppTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

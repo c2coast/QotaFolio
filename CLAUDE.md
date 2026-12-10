@@ -14,7 +14,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 | `kit/` | Pure Swift, the target `Kit`: the values, the Engine, and what the app says of an account at a moment. It uses Foundation only, and reads no clock and no file. |
 | `providers/` | One folder for each provider. |
 | `plugin/` | The Claude Code plugin, in TypeScript: the tool `usage`, whose answer is what `qota usage` prints; the tool `room`, whose answer is the app's Room; one fixed sentence at the end of the Agent tool's description; and the Room's watch on each agent, which posts each agent's statement to the app's socket. It hooks no tool of Claude Code's and no event that Claude Code 2.1.332 does not know. `checks/plugin.test.mjs` holds that, and `checks/room.test.mjs` holds the statements. |
-| `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `signin/`, `stage/` and `views/`. |
+| `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `hub/`, `signin/`, `stage/` and `views/`. |
 | `design/` | `tokens.json`: every design value, with its why. `tools/gen` writes the values into Kit's `Tokens`. |
 | `checks/` | The rules, as node tests. |
 | `tools/` | `forecast`, `migrate`, `capture`, `gen` and `standin`, which runs a Claude Code session against a stand-in model, and the release lane in `release/`. Each tool says what it does at its head. |
@@ -29,7 +29,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 - **A provider** is a folder `providers/<name>/`. It holds exactly `provider.json`, what the provider is as data, `request.swift`, its usage request, `parse.swift`, its parser, `fixtures/`, `signin/`, its sign-in flow, and `mark.xcassets/`, its mark. `tools/gen` writes the catalog of providers from the folders, so no list outside a folder names a provider. Every sign-in compiles into one framework, so the files and types in `signin/` carry the provider's name, such as `ClaudeSignIn`.
 - **A reading** is what one poll of an account said: each limit, how much of it is used, and when it resets. **A limit** is the week, a model's week, a session, or another length that a provider sends.
 - **The Engine** forecasts an account's week from its readings. It is in `kit/engine/forecast/`.
-- **The Recorder** is the one writer of the store, `history.sqlite`. **The vault** is the one keeper of the sign-ins. **The Collector** asks each provider for each account's usage. Each is a folder of `app/`.
+- **The Recorder** is the one writer of the store, `history.sqlite`. **The vault** is the one keeper of the sign-ins. **The Collector** asks each provider for each account's usage. **The hub** is the app's one socket, `hub.sock` in the support folder: a Claude Code session posts to the Room through it, and `qota room` asks through it. Each is a folder of `app/`.
 - **The identity** is the app's bundle identifier: `net.c2coast.QotaFolio`, with `.dev` added for a development build. `AppIdentity` derives every name the app owns from it.
 - **The link** is `~/.local/bin/qota`, which points at the `qota` inside the running app. The plugin runs `qota usage` through it. The release identity remakes it at every launch, and a development build or a lane keeps none. `app/link/` holds it.
 - **The stage** is the real app on a recording instead of the Mac. It reaches no network and no login Keychain. A Debug build runs it under **a lane**, an identity of its own such as `net.c2coast.QotaFolio.dev.verify`.
@@ -73,7 +73,7 @@ No check holds these rules, so keep them yourself:
 `make test`, the verify skill's `qfv build` and the tools all write `QotaFolio.xcodeproj`. Run only one of them at a time in a worktree.
 
 1. Run `make check`. It takes about a second. Its last line starts with `check: pass` or `check: fail`.
-2. If you changed Swift, run `make test`. It builds the app unsigned with its tools, and runs `KitTests`, `GraphTests` and `AppTests`. It also runs every fixture pair, and holds every card to its recording's `says.txt`. It takes minutes. Its last line starts with `test: pass` or `test: fail`.
+2. If you changed Swift, run `make test`. It builds the app unsigned with its tools, and runs `KitTests`, `GraphTests`, `AppTests` and `HubTests`. It also runs every fixture pair, and holds every card to its recording's `says.txt`. It takes minutes. Its last line starts with `test: pass` or `test: fail`.
 3. If you changed the forecast or its sentences, run `tools/forecast`. It prints every poll's verdict on the frozen record, and the score. `--at after-banked-reset` prints one moment as the app says it.
 4. If you changed the graph, run `tools/forecast --draw after-banked-reset`. It writes a PNG and prints its path. Read the file. `--dark` and the other flags set the look.
 5. If you changed a parser or a fixture, run `make test`. Then run `tools/capture <store> --replay` on a store that holds real answers, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`. The tool opens it to read only. Each line is `same`, or a difference that your change explains.

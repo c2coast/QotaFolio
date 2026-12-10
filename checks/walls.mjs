@@ -144,6 +144,25 @@ export const walls = [
     ],
   },
   {
+    folder: "app/hub/",
+    imports: ["Darwin", "Dispatch", "Foundation", "Kit"],
+    importFix: "The hub is transport: it frames HTTP on a socket it is handed, learns the caller's process from the kernel, and hands Kit's Room plain values. The Room's rules and its text are Kit's.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The hub answers a socket on this Mac, and asks no server." },
+      { call: "Process", pattern: /\bProcess\b|\bposix_spawn\w*/g, fix: "The hub runs no program. A post never makes the app run one." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The hub takes its socket's path. The app derives it from its identity." },
+      { call: "the store", pattern: /\bRecorder\b|\bsqlite3?_\w+|\bDatabase(Pool|Queue)\b|\bFileManager\b/g, fix: "The Room is kept in memory. Nothing an agent says is written." },
+    ],
+  },
+  {
+    folder: "app/hub/tests/",
+    imports: ["Darwin", "Foundation", "Hub", "Kit", "Testing"],
+    importFix: "The hub's tests run it on a socket in a temporary folder and ask it as qota does, and need nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the hub works in a temporary folder, never in the home folder." },
+    ],
+  },
+  {
     folder: "app/link/",
     imports: ["Darwin", "Foundation", "QotaFolioModel"],
     importFix: "The link is one path in the home folder it is handed, pointed at the bundle it is handed, and needs nothing else.",
