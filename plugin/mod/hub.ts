@@ -31,6 +31,28 @@ export type Session = {
 
 type Socket = { path: string } | { refused: string }
 
+/** One of the account's limits as Claude Code last read it from an answer's headers: its kind, such as
+ * `five_hour` or `seven_day`, and when it resets, as Claude Code writes it (ISO 8601). */
+export type Limit = { kind: string; resetsAt: string }
+
+/** The limits in what `$.session.usage()` or `session.measure` gives, or none. */
+export function limitsOf(rateLimits: unknown): Limit[] {
+  if (!Array.isArray(rateLimits)) return []
+  return rateLimits
+    .filter(r => typeof r?.kind === 'string' && typeof r?.resetsAt === 'string')
+    .map(r => ({ kind: r.kind, resetsAt: r.resetsAt }))
+}
+
+/** Holds the session's limits and posts them when they change. An answer that carries none, such as an
+ * error's, keeps the last ones. */
+export function noteLimits($: any, hub: Hub, rateLimits: unknown): void {
+  const limits = limitsOf(rateLimits)
+  if (limits.length === 0 || JSON.stringify(limits) === JSON.stringify(hub.limits)) return
+  hub.limits = limits
+  hub.limitsNew = true
+  kick($, hub)
+}
+
 /** This session's way to the app: its Room, the socket's path as `qota socket` printed it or the sentence
  * that says why there is none, what the session says of itself, and the one post in flight. Claude Code's
  * loader follows `$` into plain functions only, so the hub is a record and these are functions. */
@@ -45,12 +67,14 @@ export type Hub = {
   earliest: number // the time the next post may start
   urgent: boolean // an end waits: the next post goes at once, so that the session's exit does not lose it
   off: boolean // no app this plugin can post to
+  limits: Limit[] | null // the account's limits, once an answer carried them
+  limitsNew: boolean // they changed since the last post the app answered
 }
 
 export function hubOf($: any, room: Room, session: Promise<Session>): Hub {
   const hub: Hub = {
     room, session, socket: Promise.resolve({ refused: '' }), askedAt: 0, noSocket: false,
-    flight: null, timer: null, earliest: 0, urgent: false, off: false,
+    flight: null, timer: null, earliest: 0, urgent: false, off: false, limits: null, limitsNew: false,
   }
   askSocket($, hub) // the socket's first asking, at the session's start
   return hub
@@ -76,7 +100,7 @@ async function reach($: any, hub: Hub, again: number): Promise<Socket> {
  * flight does. */
 export function kick($: any, hub: Hub, urgent = false): void {
   hub.urgent ||= urgent
-  if (hub.off || hub.flight || !hub.room.changed || (hub.timer && !hub.urgent)) return
+  if (hub.off || hub.flight || !(hub.room.changed || hub.limitsNew) || (hub.timer && !hub.urgent)) return
   if (hub.noSocket && Date.now() - hub.askedAt < ASK_AGAIN_MS) return
   const wait = hub.urgent ? 0 : hub.earliest - Date.now()
   if (wait > 0) {
@@ -119,19 +143,23 @@ async function post($: any, hub: Hub): Promise<void> {
   const now = Date.now()
   hub.earliest = now + GAP_MS
   const { statements, failed } = hub.room.statements(now)
-  if (statements.length === 0) return
+  if (statements.length === 0 && !hub.limitsNew) return
+  const limitsNew = hub.limitsNew
+  hub.limitsNew = false
+  const said = hub.limits ? { ...session, limits: hub.limits } : session
   let answer: { status: number; text: string }
   try {
     answer = await $.http.fetch('http://qotafolio/v1/session', {
       method: 'POST',
       socketPath: socket.path,
       headers: { 'content-type': 'application/json' },
-      body: bodyOf({ session, agents: statements }),
+      body: bodyOf({ session: said, agents: statements }),
       timeoutMs: POST_MS,
     })
   } catch {
     // No app at the socket, or one that did not answer in time: the agents stay changed.
     failed()
+    hub.limitsNew ||= limitsNew
     hub.earliest = Date.now() + AFTER_FAILURE_MS
     return
   }
@@ -147,6 +175,7 @@ async function post($: any, hub: Hub): Promise<void> {
   }
   if (answer.status !== 200) {
     failed()
+    hub.limitsNew ||= limitsNew
     hub.earliest = Date.now() + AFTER_FAILURE_MS
     return
   }
@@ -157,7 +186,7 @@ async function post($: any, hub: Hub): Promise<void> {
 /** The post's body, the one place it is made. Every string in it is made well formed first, each half of a
  * pair of units becoming U+FFFD, because the app's decoder refuses a whole post for one half emoji, and the
  * text can come from Claude Code already broken. Claude Code 2.1.332 and 2.1.334 both have toWellFormed. */
-function bodyOf(post: { session: Session; agents: Statement[] }): string {
+function bodyOf(post: { session: Session & { limits?: Limit[] }; agents: Statement[] }): string {
   return JSON.stringify(post, (_, value) => (typeof value === 'string' ? value.toWellFormed() : value))
 }
 
