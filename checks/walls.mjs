@@ -267,8 +267,8 @@ export const walls = [
   },
   {
     folder: "app/accounts/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Store", "Testing"],
-    importFix: "The accounts' tests run the catalog on a store in a temporary folder, and need nothing else.",
+    imports: ["Darwin", "Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Store", "Synchronization", "Testing"],
+    importFix: "The accounts' tests run the catalog on a store in a temporary folder, and post a session's work to the app's hub on a socket there, joined to the Collector on servers the test scripts. They need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the accounts works in a temporary folder, never in the home folder." },
     ],

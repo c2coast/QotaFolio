@@ -11,10 +11,11 @@ final class ProductionAppRuntime {
     private let network: any CancellableHTTPTransport
     private let endpointGuard: ProviderEndpointGuard
 
-    private let catalog: AccountCatalog
+    /// `AppContainer` reads this and `store` to join each session's post to the Collector, through `SessionWork`.
+    let catalog: AccountCatalog
     private let vault: QotaFolioTokenVault
 
-    private let store: AccountsStore
+    let store: AccountsStore
     private let accountLifecycle: AccountLifecycleCoordinator
 
     private let visibility: PersistedAccountVisibilityController

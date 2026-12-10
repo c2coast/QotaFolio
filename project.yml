@@ -653,11 +653,14 @@ targets:
       - app/views/menubar/tests
       # What a card says, which the stage's test reads for every recording.
       - app/views/panel/CardWords.swift
+      # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
+      - app/hub/host
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
       - { target: Store }
+      - { target: Hub }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
