@@ -32,8 +32,9 @@ nonisolated func usage() -> String {
     """
 }
 
-/// The app bundle this command ships inside: three directories up from the executable.
-nonisolated func hostIdentity() -> AppIdentity? {
+/// The app bundle this command ships inside: three directories up from the executable, with every link on
+/// the way resolved, so `~/.local/bin/qota` finds the app too. `Bundle.main` is the link's folder then.
+nonisolated func hostBundle() -> Bundle? {
     guard let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() else { return nil }
     let appURL = executable
         .deletingLastPathComponent()   // MacOS
@@ -44,7 +45,7 @@ nonisolated func hostIdentity() -> AppIdentity? {
           let identifier = host.bundleIdentifier,
           !identifier.isEmpty
     else { return nil }
-    return AppIdentity(bundle: host)
+    return host
 }
 
 nonisolated func fail(_ message: String, _ code: QotaExit) -> Never {
@@ -62,7 +63,7 @@ nonisolated func run(arguments: [String]) async -> Never {
             print(usage())
             exit(QotaExit.ok.rawValue)
         case "--version", "version":
-            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            let version = hostBundle()?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             print("qota \(version ?? "development")")
             exit(QotaExit.ok.rawValue)
         case "status", "usage": command = argument
@@ -72,7 +73,7 @@ nonisolated func run(arguments: [String]) async -> Never {
     }
     if command == "usage", wantsJSON { fail("qota: usage has no --json\n" + usage(), .usage) }
 
-    guard let identity = hostIdentity() else {
+    guard let identity = hostBundle().map(AppIdentity.init(bundle:)) else {
         fail(
             "qota: run it from inside the app it ships in — for example\n" +
             "  /Applications/QotaFolio.app/Contents/MacOS/qota \(command)",
