@@ -1,7 +1,9 @@
 import Foundation
 
 /// What a Claude Code session says to the Room: `POST /v1/session`. The mod sends it, the hub decodes
-/// it, and `Room.take` keeps it. The contract is `.claude/trail/room/contract.md`.
+/// it, and `Room.take` keeps it. The mod's side of the same shape is `Statement` in `plugin/mod/statement.ts`.
+/// `RoomContractTests` holds the two together: it takes the posts the mod recorded, in
+/// `recordings/room/three-levels/posts.jsonl`, and reads the Room's text after them.
 ///
 /// It is read leniently, because the mod and the app need not be one build. A field the reader does not
 /// know is ignored. A word it does not know reads as `unknown`. A missing optional field is nil. Every
