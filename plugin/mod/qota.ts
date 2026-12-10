@@ -2,14 +2,15 @@
 // ~/.local/bin/qota leads to a `qota` inside an app's bundle, and nothing else is run.
 
 export const WAIT_MS = 4000
+/** What any `qota` verb says when the app's command did not answer within its wait. */
+export const TOO_SLOW = `QotaFolio did not answer within ${WAIT_MS / 1000} seconds.`
 
 export const NOT_INSTALLED =
   'QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.'
 export const notOurs = (what: string): string => `~/.local/bin/qota is not QotaFolio's command, so ${what} cannot be read.`
 
-/** The words a caller says when `qota` cannot answer: what it asks for, and what it says of a failure and
- * of a wait that ran out. */
-export type Words = { what: string; failed: string; slow: string }
+/** The words a caller says when `qota` cannot answer: what it asks for, and what it says of a failure. */
+export type Words = { what: string; failed: string }
 
 /** The `qota` the link leads to, or the sentence that says why there is none. */
 async function findQota($: any, words: Words): Promise<{ qota: string } | { refused: string }> {
@@ -34,7 +35,7 @@ export async function runQota($: any, verb: string, words: Words): Promise<{ out
     // Claude Code 2.1.334 rejects both with a HooksError and no code; only its message tells them apart:
     // "... aborted: still running after 4000ms" and "... failed to start: EACCES: permission denied, ...".
     const message = String(err?.message ?? err)
-    if (/aborted: still running after/.test(message)) return { refused: words.slow }
+    if (/aborted: still running after/.test(message)) return { refused: TOO_SLOW }
     return { refused: `${words.failed}: ${message.split('failed to start: ').pop()!.split('\n')[0]}` }
   }
   if (answer.exitCode !== 0) {

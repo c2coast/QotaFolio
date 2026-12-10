@@ -32,11 +32,10 @@ export const ROOM_DESCRIPTION =
 
 export const TOOL = 'mcp__qotafolio__usage'
 export const ROOM_TOOL = 'mcp__qotafolio__room'
-export const TOO_SLOW = 'QotaFolio did not answer within 4 seconds.'
 
 /** The usage tool's text: what `qota usage` printed, or the one sentence that says why there is none. */
 export async function usageText($: any): Promise<string> {
-  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage', slow: TOO_SLOW })
+  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage' })
   return 'refused' in said ? said.refused : said.out
 }
 

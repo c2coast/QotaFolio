@@ -12,8 +12,8 @@ const GAP_MS = 100 // posts at most ten times a second; what changes meanwhile g
 const AFTER_FAILURE_MS = 1000 // a post that failed is tried again a second later, at the earliest
 
 export const NOT_RUNNING = 'QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again.'
-export const TOO_SLOW = `QotaFolio did not answer within ${ASK_MS / 1000} seconds.`
-const WORDS: Words = { what: 'the room', failed: 'QotaFolio could not read the room', slow: 'QotaFolio did not answer within 4 seconds.' }
+export const ASK_TOO_SLOW = `QotaFolio did not answer within ${ASK_MS / 1000} seconds.`
+const WORDS: Words = { what: 'the room', failed: 'QotaFolio could not read the room' }
 
 /** What a session says of itself in each post. */
 export type Session = {
@@ -143,7 +143,7 @@ export async function ask($: any, socket: Promise<Socket>, agent: string | undef
     if (/failed: (ENOENT|ECONNREFUSED)\b/.test(message)) return NOT_RUNNING
     // Claude Code 2.1.332 ignores the timeout and waits its own 30 seconds: say the wait it really took.
     const waited = /aborted: no complete answer within (\d+)ms/.exec(message)
-    if (waited) return Number(waited[1]) === ASK_MS ? TOO_SLOW : `QotaFolio did not answer within ${Math.round(Number(waited[1]) / 1000)} seconds.`
+    if (waited) return Number(waited[1]) === ASK_MS ? ASK_TOO_SLOW : `QotaFolio did not answer within ${Math.round(Number(waited[1]) / 1000)} seconds.`
     return `${WORDS.failed}: ${message.split(/ (?:failed|aborted): /).pop()!.split('\n')[0]}`
   }
   if (answer.status === 200) return answer.text
