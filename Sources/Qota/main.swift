@@ -1,26 +1,35 @@
+import Darwin
 import Foundation
+import Hub
 import Kit
 import QotaFolioModel
 
 // `qota` — QotaFolio's terminal command.
 //
-// Reads the app's store, `history.sqlite`, opened to read only: the accounts and their readings. It
-// prints the current usage of every account the person has not hidden: `status` for a person, `usage`
-// for an agent. No daemon, no socket, no network, never a token. It ships inside the app at
+// `status` and `usage` read the app's store, `history.sqlite`, opened to read only: the accounts and their
+// readings. They print the current usage of every account the person has not hidden: `status` for a person,
+// `usage` for an agent. `room` asks the running app's hub, over its socket, for the Room's text, and `socket`
+// prints that socket's path. No daemon, no network, never a token. It ships inside the app at
 // Contents/MacOS/qota and takes its identity from that app, so a development build's `qota` reads the
-// development build's store and nobody else's.
+// development build's store and asks its hub, and nobody else's.
 
 nonisolated enum QotaExit: Int32 {
     case ok = 0
     case usage = 64
     case noApp = 2
     case unreadable = 3
+    /// The app is running and did not answer within the deadline.
+    case silent = 4
+    /// The app that is running does not know the question: it is older than this `qota`.
+    case older = 5
 }
 
 nonisolated func usage() -> String {
     """
     usage: qota status [--json]
            qota usage
+           qota room [agent]
+           qota socket
            qota --version
            qota --help
 
@@ -29,6 +38,10 @@ nonisolated func usage() -> String {
     model's week whether it lasts. --json prints the same as one document (schema \(StatusReport.schemaVersion)).
     usage prints the same rows for an agent to read cold: the moment with its date and zone, how old
     each account's reading is, and how to read a forecast.
+    room prints every agent of the Claude Code session it runs in, from QotaFolio's Room: each one's model,
+    effort, context and what it is doing. Outside a session it prints every session. room <agent> prints
+    one agent, named by its number, lead, or its name, with its latest lines or its final answer.
+    socket prints the path of the app's socket, which the plugin posts to and room asks through.
     """
 }
 
@@ -53,7 +66,58 @@ nonisolated func fail(_ message: String, _ code: QotaExit) -> Never {
     exit(code.rawValue)
 }
 
+/// The app this command ships in, or the exit that says to run it from there.
+nonisolated func hostIdentity(_ command: String) -> AppIdentity {
+    guard let identity = hostBundle().map(AppIdentity.init(bundle:)) else {
+        fail(
+            "qota: run it from inside the app it ships in — for example\n" +
+            "  /Applications/QotaFolio.app/Contents/MacOS/qota \(command)",
+            .usage
+        )
+    }
+    return identity
+}
+
+/// The terminal's columns when the output is a terminal, so a row fits on one line. Nil for a pipe or a file.
+nonisolated func terminalWidth() -> Int? {
+    guard isatty(STDOUT_FILENO) == 1 else { return nil }
+    var size = winsize()
+    return ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col > 0 ? Int(size.ws_col) : nil
+}
+
+/// `qota room [agent]`: the hub's text, or one sentence that says why there is none.
+nonisolated func room(_ identity: AppIdentity, agent: String?) -> Never {
+    switch Hub.askRoom(identity.hubSocket(home: .homeDirectory), agent: agent, width: terminalWidth()) {
+    case .answer(200, let text):
+        FileHandle.standardOutput.write(Data(text.utf8))
+        exit(QotaExit.ok.rawValue)
+    case .answer(404, _), .answer(410, _):
+        fail("The QotaFolio that is running is older than this qota. Quit it and open it again.", .older)
+    case .answer(let status, let text):
+        let said = text.split(separator: "\n").first.map(String.init) ?? "it answered \(status)."
+        fail("qota: QotaFolio could not read the room: \(said)", .unreadable)
+    case .notRunning:
+        fail("QotaFolio is not running. Open it, and the room fills as agents report.", .noApp)
+    case .silent:
+        fail("QotaFolio did not answer within 3 seconds.", .silent)
+    case .failed(let errno):
+        fail("qota: QotaFolio could not be asked for the room: \(String(cString: strerror(errno)))", .unreadable)
+    }
+}
+
 nonisolated func run(arguments: [String]) async -> Never {
+    // room and socket ask the running app, not the store. Every word after room names the agent.
+    switch arguments.dropFirst().first {
+    case "socket" where arguments.count == 2:
+        print(hostIdentity("socket").hubSocket(home: .homeDirectory).path)
+        exit(QotaExit.ok.rawValue)
+    case "room":
+        let agent = arguments.dropFirst(2).joined(separator: " ")
+        room(hostIdentity("room"), agent: agent.isEmpty ? nil : agent)
+    default:
+        break
+    }
+
     var wantsJSON = false
     var command = "status"
     for argument in arguments.dropFirst() {
@@ -73,14 +137,7 @@ nonisolated func run(arguments: [String]) async -> Never {
     }
     if command == "usage", wantsJSON { fail("qota: usage has no --json\n" + usage(), .usage) }
 
-    guard let identity = hostBundle().map(AppIdentity.init(bundle:)) else {
-        fail(
-            "qota: run it from inside the app it ships in — for example\n" +
-            "  /Applications/QotaFolio.app/Contents/MacOS/qota \(command)",
-            .usage
-        )
-    }
-
+    let identity = hostIdentity(command)
     let store = identity.historyStore(home: .homeDirectory)
     let now = clock(besideStore: store).now()
     guard FileManager.default.fileExists(atPath: store.path) else {

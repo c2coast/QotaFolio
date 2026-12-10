@@ -129,7 +129,8 @@ targets:
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
   # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
   # binary, and GRDB as the framework the app embeds, which it finds at @executable_path/../Frameworks.
-  # It ships inside the app at Contents/MacOS/qota. No daemon, no socket, no network, never a token.
+  # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room`, which asks the running app's hub
+  # over its socket. No daemon, no network, never a token.
   qota:
     type: tool
     platform: macOS
@@ -147,6 +148,7 @@ targets:
       - { package: QotaFolioCore, product: QotaFolioModel }
       - { target: Kit }
       - { target: Store }
+      - { target: Hub }
       - { package: GRDB, product: GRDB }
     settings:
       base:
