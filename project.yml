@@ -710,9 +710,25 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # tools/hub: the real hub on a socket it is given, until it is stopped, so a session, the mod and qota room
+  # can be proved with no app. The app scheme builds it, and the script tools/hub builds it through the scheme
+  # of the same name. Not `hub`: Xcode takes a target's name without its case, and the library is Hub.
+  hub-tool:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/hub.swift
+    dependencies:
+      - { target: Hub }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all } }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all } }
     test: { targets: [KitTests, GraphTests, AppTests, HubTests] }
   forecast:
     build: { targets: { forecast: all } }
@@ -720,3 +736,5 @@ schemes:
     build: { targets: { migrate: all } }
   capture:
     build: { targets: { capture: all } }
+  hub-tool:
+    build: { targets: { hub-tool: all } }
