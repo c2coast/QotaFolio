@@ -73,6 +73,23 @@ struct FlowTests {
         }
     }
 
+    @Test("show takes any count of cards without throwing, and draws at most twenty")
+    func anyCount() async throws {
+        let recording = try Recording(folder: Proof.recording("cards-20"))
+        let host = DeckHost(folder: Proof.page, size: CGSize(width: 1251, height: 280), look: Look(lessMotion: true))
+        try await host.load()
+        // Each count is cards-20's cards, repeated under keys of their own: past twenty, the Deck must choose.
+        let drawn: [Int] = try await host.ask("""
+            const deck = await import("./deck.js");
+            const base = JSON.parse(json).cards;
+            return [0, 1, 20, 21, 40, 3, 64, 0].map((n) => {
+              deck.show({ cards: Array.from({ length: n }, (_, i) => ({ ...base[i % base.length], key: `k${i}` })) });
+              return document.querySelectorAll("[data-card]").length;
+            });
+            """, ["json": recording.cards(after: try recording.post(.busy)).json()])
+        #expect(drawn == [0, 1, 20, 20, 20, 3, 20, 0])
+    }
+
     @Test("Each capture budget.json names is one the flow draws")
     func budgetNamesCaptures() throws {
         let names = Set(Capture.all.map(\.name))

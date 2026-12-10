@@ -5,7 +5,7 @@
 // places. A value that changes moves nothing. Under `data-motion="reduce"` on the root nothing moves at all.
 import { drawCard, penaltyOf, headOf } from "./card.js";
 import { el } from "./dom.js";
-import { createGrid } from "./grid.js";
+import { createGrid, shownCards } from "./grid.js";
 import { measureOf } from "./text/measure.js";
 import { grid, motion } from "./tokens.js";
 
@@ -115,10 +115,11 @@ function draw(list) {
   }
 }
 
-// The one way in. `value` is Kit's cards: `{ cards: [...] }`, or its JSON.
+// The one way in. `value` is Kit's cards: `{ cards: [...] }`, or its JSON. The Deck draws at most its largest step of them,
+// as `shownCards` in grid.js chooses.
 export function show(value) {
   const parsed = typeof value === "string" ? JSON.parse(value) : value;
-  shown = parsed?.cards ?? [];
+  shown = shownCards(parsed?.cards ?? [], grid.steps[grid.steps.length - 1]);
   draw(shown);
 }
 

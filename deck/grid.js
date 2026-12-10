@@ -2,6 +2,18 @@
 // The grid is always exact: columns times rows is the step, so a card never moves to a half-empty row.
 // Pure: the padding, the gap, the smallest card and the steps come in as arguments.
 
+// The cards the Deck shows: all of them while they fit the largest step, `most`. Past it, cards leave in this order:
+// finished, then stopped, then failed, each from the earliest started, and last the working cards that started latest.
+// Kit gives the cards in start order, and the cards shown keep it.
+const LEAVE = ["finished", "stopped", "failed"];
+export function shownCards(cards, most) {
+  if (cards.length <= most) return cards;
+  const ended = LEAVE.flatMap((state) => cards.filter((card) => card.state === state));
+  const working = cards.filter((card) => !LEAVE.includes(card.state)).reverse();
+  const leaving = new Set([...ended, ...working].slice(0, cards.length - most));
+  return cards.filter((card) => !leaving.has(card));
+}
+
 // The smallest step that holds `count` cards. More cards than the largest step get the largest.
 export function stepFor(count, steps) {
   return steps.find((step) => step >= count) ?? steps[steps.length - 1];

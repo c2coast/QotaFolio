@@ -2,7 +2,7 @@
 // Every expected value is worked out by hand: the padding is 8, the gap is 8, the smallest card is 60 by 30.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createGrid, smallestRect, stepFor } from "../deck/grid.js";
+import { createGrid, shownCards, smallestRect, stepFor } from "../deck/grid.js";
 
 const STEPS = [3, 5, 8, 10, 12, 15, 18, 20];
 const options = { pad: 8, gap: 8, minCard: { width: 60, height: 30 }, steps: STEPS };
@@ -86,5 +86,34 @@ test("the smallest rectangle a step fits in is the exact shape of least area", (
     const { width, height } = smallestRect(step, options);
     const g = grid().layout(step, width, height);
     assert.ok(g.fits, `step ${step} fits its smallest rectangle`);
+  }
+});
+
+test("more cards than the largest step: finished leave first, then stopped, then failed, each earliest started first, and last the latest working", () => {
+  // Kit gives the cards in start order. 24 cards for 20 places: 4 leave.
+  const states = { 1: "failed", 3: "finished", 5: "stopped", 7: "failed", 10: "finished", 12: "idle" };
+  const cards = Array.from({ length: 24 }, (_, i) => ({ key: `c${i}`, state: states[i] ?? "working" }));
+  // The two finished (c3, c10), the stopped (c5), then the earlier failed (c1). Start order is kept.
+  const keys = (list) => list.map((card) => card.key);
+  assert.deepEqual(keys(shownCards(cards, 20)), keys(cards).filter((k) => !["c1", "c3", "c5", "c10"].includes(k)));
+  // 22 at work: the two started last leave. An idle card is at work: its turn ended, and it has not.
+  const working = Array.from({ length: 22 }, (_, i) => ({ key: `w${i}`, state: i === 21 ? "idle" : "working" }));
+  assert.deepEqual(keys(shownCards(working, 20)), keys(working).slice(0, 20));
+  // 21 cards with one failed and one finished: the finished one leaves.
+  const one = cards.slice(0, 21);
+  assert.equal(shownCards(one, 20).length, 20);
+  assert.deepEqual(keys(one).filter((k) => !keys(shownCards(one, 20)).includes(k)), ["c3"]);
+  // As many as the places, or fewer, all stay.
+  assert.equal(shownCards(cards.slice(0, 20), 20).length, 20);
+  assert.deepEqual(shownCards([], 20), []);
+});
+
+test("every count, past the largest step too, lays out with a cell for each card shown", () => {
+  const deck = grid();
+  for (let count = 0; count <= 60; count++) {
+    const shown = shownCards(Array.from({ length: count }, (_, i) => ({ key: `k${i}`, state: "working" })), STEPS[STEPS.length - 1]);
+    if (shown.length === 0) continue;
+    const g = deck.layout(shown.length, 1251, 280);
+    assert.ok(g.cells.length >= shown.length, `${count} cards: ${g.cells.length} cells for ${shown.length} shown`);
   }
 });
