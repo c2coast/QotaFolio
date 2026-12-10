@@ -178,11 +178,14 @@ export function register(on: any) {
     return started
   })
 
-  // What the main loop is asked. An agent's brief comes with its spawn, and a teammate's message to the lead
-  // with session.receive, which has already told it.
+  // What the main loop is asked. An agent's brief comes with its spawn. A teammate's message comes in its
+  // envelope: to a lead after session.receive told it, which the Room takes once, and to a pane as its brief.
   on('turn.start', async ($: any, e: any, next: any) => {
     const text = String(e.text ?? '')
-    if (e.agentId === undefined && !text.trimStart().startsWith('<teammate-message')) take($, { t: Date.now(), ev: 'turn', agent: 'main', text })
+    const mate = /<teammate-message\b[^>]*\bteammate_id="([^"]+)"[^>]*>([\s\S]*?)<\/teammate-message>/.exec(text)
+    if (e.agentId !== undefined) return next(e)
+    if (mate) take($, { t: Date.now(), ev: 'receive', agent: 'main', from: mate[1]!, text: mate[2]!.trim() })
+    else take($, { t: Date.now(), ev: 'turn', agent: 'main', text })
     return next(e)
   })
 

@@ -259,7 +259,11 @@ export class Room {
         }
       }
     } catch {}
-    this.line(a, { t, kind: 'message', from, text: firstSentence(gist(body)) })
+    const said = firstSentence(gist(body))
+    const last = a.lines.at(-1)
+    // One message, delivered to the hook and then into the turn, is one line.
+    if (last?.kind === 'message' && last.from === from && last.text === said) return
+    this.line(a, { t, kind: 'message', from, text: said })
   }
 
   /** What a loop was asked: its brief, a task's notice, or the person's prompt to the main loop. */

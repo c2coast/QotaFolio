@@ -177,9 +177,11 @@ test("a post carries only the agents that changed, and lines only when they chan
   assert.deepEqual(room.statements(8 + KEEP_ENDED).statements.map((s) => s.id), ["main"], "an agent ended ten minutes ago leaves");
 });
 
-test("a teammate's word that it is idle carries its answer, and a compaction is a line", () => {
+test("a teammate's word that it is idle carries its answer, one message is one line, and a compaction is a line", () => {
   const room = new Room(0);
   room.take({ t: 1, ev: "spawn", agent: "mate@team", parent: "main", kind: "pane", name: "mate", description: "team leaf", type: null, model: "claude-haiku-5-5", call: null, brief: "Do it." });
+  room.take({ t: 2, ev: "receive", agent: "main", from: "mate", text: JSON.stringify({ type: "idle_notification", from: "mate", result: "All done. More." }) });
+  // Claude Code 2.1.334 hands the lead the same message twice: to session.receive, then in its turn's envelope.
   room.take({ t: 2, ev: "receive", agent: "main", from: "mate", text: JSON.stringify({ type: "idle_notification", from: "mate", result: "All done. More." }) });
   room.take({ t: 3, ev: "compacting", agent: "main" });
   room.take({ t: 4, ev: "compacted", agent: "main", before: 900, after: 100, skipped: false });
