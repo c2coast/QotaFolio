@@ -10,6 +10,12 @@ func plain(_ text: String) -> String { tables(unmark(text)) }
 /// A table's cells joined by ` · `: a row of dashes goes, and each bar between two cells is a dot.
 func tables(_ text: String) -> String {
     guard text.contains("|") else { return oneLine(text) }
+    var text = text
+    // The mod flattens a table to one line, and its first bar follows the words before it. When those words end a
+    // sentence or a heading's colon, the bar is the table's left edge and joins nothing, so no dot may lead the cells.
+    if let edge = text.firstMatch(of: /[.!?:。！？][”’)\]"]?\s+(\|)/), !text[..<edge.range.lowerBound].contains("|") {
+        text.removeSubrange(edge.1.startIndex..<edge.1.endIndex)
+    }
     let joined = text.replacing(/\|[\s:|\-]*\|/, with: " · ").replacing(/\s*\|\s*/, with: " · ").replacing(/(\s·)+/, with: " ·")
     return oneLine(joined).trimmingCharacters(in: CharacterSet(charactersIn: "· "))
 }
