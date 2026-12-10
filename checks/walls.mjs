@@ -307,6 +307,15 @@ export const walls = [
     ],
   },
   {
+    folder: "app/collector/pace/",
+    imports: ["Foundation", "Kit"],
+    importFix: "The pace is pure: it says when an account is next asked from the values it is handed, and the replay compiles it by path beside Kit alone. What reaches the Mac is in app/collector/system/.",
+    calls: [
+      ...pure("The pace"),
+      { call: "ContinuousClock", pattern: /\bContinuousClock\b|\bSuspendingClock\b/g, fix: "The pace is pure. Take now as a parameter." },
+    ],
+  },
+  {
     folder: "app/collector/system/",
     imports: ["AppKit", "CoreGraphics", "Foundation", "Network", "QotaFolioCore", "Synchronization"],
     importFix: "The Collector's edges reach the Mac's clock, network, power and screens, and hand the rest of the Collector plain values. They need nothing else.",
