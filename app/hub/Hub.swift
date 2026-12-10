@@ -24,6 +24,8 @@ public actor Hub {
     private var connections: [Int32: Connection] = [:]
     /// The watch on each process that holds a seat.
     private var watches: [Int32: any DispatchSourceProcess] = [:]
+    /// What one read takes from a socket, made once.
+    private var chunk = [UInt8](repeating: 0, count: 64 << 10)
 
     /// `clock` and `zone` are the Mac's, except in a test.
     public init(
@@ -107,9 +109,8 @@ public actor Hub {
 
     private func read(_ fd: Int32) {
         guard let connection = connections[fd] else { return }
-        var chunk = [UInt8](repeating: 0, count: 64 << 10)
         while true {
-            let n = Darwin.read(fd, &chunk, chunk.count)
+            let n = chunk.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
             if n > 0 {
                 guard !connection.closing else { continue }
                 do throws(Wire.Refusal) {
