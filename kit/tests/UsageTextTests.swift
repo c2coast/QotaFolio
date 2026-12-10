@@ -91,6 +91,19 @@ struct UsageTextTests {
         #expect(heads == ["Attilus (Claude), this session's account, read 19 min ago", "Other (Claude), read 19 min ago"])
     }
 
+    @Test func `a hidden account counts in the match and is never marked`() {
+        let hidden = Self.account("Hidden", signIn: .connected)
+        let week = SessionWeek.resets(ResetTime(Self.now.addingTimeInterval(86_400)))
+        // A shown and a hidden account share the week: nothing is marked.
+        let shared = UsageText.text([Self.a], readings: [[Self.weekly("Attilus", resetting: 86_400)], [Self.weekly("Hidden", resetting: 86_400)]],
+                                    askings: [], words: Self.words, sessionWeek: week, hidden: [hidden])
+        #expect(!shared.contains("this session's account"))
+        // A hidden account alone matches: nothing shown is marked.
+        let alone = UsageText.text([Self.a], readings: [[Self.weekly("Attilus", resetting: 2 * 86_400)], [Self.weekly("Hidden", resetting: 86_400)]],
+                                   askings: [], words: Self.words, sessionWeek: week, hidden: [hidden])
+        #expect(!alone.contains("this session's account"))
+    }
+
     @Test func `the text is as it was when no week is given, when none matches, and when two do`() {
         let plain = text(nil)
         #expect(!plain.contains("this session's account"))

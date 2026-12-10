@@ -10,10 +10,13 @@ import Foundation
 ///
 /// Given the week of the session that asks, it says which account the session runs on: the heading of the one
 /// account that week matches reads "this session's account". With no week, or with none or two accounts
-/// matching, the text is the same as without it.
+/// matching, the text is the same as without it. The match runs among the hidden accounts too, which are not
+/// listed: a hidden account that shares the week makes the session's account unknown, and a hidden account that
+/// alone matches is no account that is shown.
 public enum UsageText {
     public static func text(
-        _ accounts: [Account], readings: [[SentReading]], askings: [Asking], words: TimeWords, sessionWeek: SessionWeek? = nil
+        _ accounts: [Account], readings: [[SentReading]], askings: [Asking], words: TimeWords, sessionWeek: SessionWeek? = nil,
+        hidden: [Account] = []
     ) -> String {
         let made = "QotaFolio usage at \(words.date(words.now)) (\(words.calendar.timeZone.identifier))."
         guard !accounts.isEmpty else {
@@ -22,7 +25,7 @@ public enum UsageText {
         var lines = [made + " \(accounts.count) \(accounts.count == 1 ? "account" : "accounts")."
                      + " Each percent is the share of that limit already used.", ""]
         let theirs = sessionWeek.flatMap { week in
-            SessionAccounts.account(on: week, among: accounts, newest: readings.compactMap { $0.last { $0.at <= words.now }?.reading })
+            SessionAccounts.account(on: week, among: accounts + hidden, newest: readings.compactMap { $0.last { $0.at <= words.now }?.reading })
         }
         for account in accounts {
             let own = readings.first { $0.first?.account == account.id } ?? []

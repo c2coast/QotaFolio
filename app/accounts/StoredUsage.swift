@@ -27,6 +27,12 @@ public nonisolated struct StoredUsage: Sendable {
         try recorder.close()
     }
 
+    /// The accounts the person hid: not listed, but still real when a session's account is worked out.
+    public func hidden(_ hidden: Set<QotaFolioModel.AccountID>) -> [Kit.Account] {
+        guard case .loaded(let listed) = accounts else { return [] }
+        return listed.filter { hidden.contains($0.id) }.map { Kit.Account($0) }
+    }
+
     public func visible(hiding hidden: Set<QotaFolioModel.AccountID>) -> [Kit.Account] {
         guard case .loaded(let listed) = accounts else { return [] }
         return listed.filter { !hidden.contains($0.id) }.map { Kit.Account($0) }

@@ -175,7 +175,7 @@ nonisolated func run(arguments: [String]) async -> Never {
         // The session's week comes in the environment, not as an argument: a `qota` from before it knows
         // neither, and an older one ignores a variable. A value that is not a time is ignored.
         let week = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
-        print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week))
+        print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week, hidden: kept.hidden(hidden)))
         exit(QotaExit.ok.rawValue)
     }
 
