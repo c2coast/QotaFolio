@@ -8,6 +8,10 @@ import Foundation
 /// It is read leniently, because the mod and the app need not be one build. A field the reader does not
 /// know is ignored. A word it does not know reads as `unknown`. A missing optional field is nil. Every
 /// time is milliseconds since 1970 on the Mac's clock.
+///
+/// Its numbers are held strictly, because any process of this user can post: a time is from 1970 to the
+/// year 2100 and a count from 0 to a thousand million, or the post does not decode. So no arithmetic the
+/// Room does on them overflows, which would end the app.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
     /// The agents that changed since the session's last post that the app answered, each whole.
@@ -63,6 +67,14 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
     public struct Context: Decodable, Sendable, Equatable {
         public var tokens: Int?
         public var window: Int?
+
+        private enum Key: String, CodingKey { case tokens, window }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: Key.self)
+            tokens = try c.countIfPresent(.tokens)
+            window = try c.countIfPresent(.window)
+        }
     }
 
     public struct Doing: Decodable, Sendable, Equatable {
@@ -73,6 +85,16 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
         public var tool: Tool?
         /// Set in `writing`: the first 160 characters of the block in progress, and its last 400.
         public var writing: Writing?
+
+        private enum Key: String, CodingKey { case phase, since, tool, writing }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: Key.self)
+            phase = try c.decode(Phase.self, forKey: .phase)
+            since = try c.time(.since)
+            tool = try c.decodeIfPresent(Tool.self, forKey: .tool)
+            writing = try c.decodeIfPresent(Writing.self, forKey: .writing)
+        }
     }
 
     public enum Phase: String, Sendable, LenientWord {
@@ -84,11 +106,38 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
         public var caption: String?
         /// How many other tools run beside it.
         public var others: Int?
+
+        private enum Key: String, CodingKey { case name, caption, others }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: Key.self)
+            name = try c.decode(String.self, forKey: .name)
+            caption = try c.decodeIfPresent(String.self, forKey: .caption)
+            others = try c.countIfPresent(.others)
+        }
     }
 
     public struct Writing: Decodable, Sendable, Equatable {
         public var head: String?
         public var tail: String?
+    }
+}
+
+extension AgentSaid {
+    private enum Key: String, CodingKey {
+        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, answer, lines
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        let text = { (key: Key) in try c.decodeIfPresent(String.self, forKey: key) }
+        self.init(
+            id: try c.decode(String.self, forKey: .id), kind: try c.decode(Kind.self, forKey: .kind), parent: try text(.parent),
+            name: try text(.name), description: try text(.description), type: try text(.type), model: try text(.model),
+            effort: try text(.effort), context: try c.decodeIfPresent(Context.self, forKey: .context),
+            status: try c.decode(Status.self, forKey: .status), doing: try c.decodeIfPresent(Doing.self, forKey: .doing),
+            startedAt: try c.time(.startedAt), endedAt: try c.timeIfPresent(.endedAt), failure: try text(.failure),
+            answer: try text(.answer), lines: try c.decodeIfPresent([Line].self, forKey: .lines))
     }
 }
 
@@ -117,7 +166,7 @@ public nonisolated struct Line: Decodable, Sendable, Equatable {
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
-        t = try c.decode(Int64.self, forKey: .t)
+        t = try c.time(.t)
         let text = try c.decodeIfPresent(String.self, forKey: .text)
         let agent = try c.decodeIfPresent(String.self, forKey: .agent)
         switch try c.decode(String.self, forKey: .kind) {
@@ -129,7 +178,7 @@ public nonisolated struct Line: Decodable, Sendable, Equatable {
                 caption: text,
                 result: try c.decodeIfPresent(String.self, forKey: .result),
                 ok: try c.decodeIfPresent(Bool.self, forKey: .ok),
-                ms: try c.decodeIfPresent(Double.self, forKey: .ms).map { Int64($0) })
+                ms: try c.timeIfPresent(.ms))
         case "launched" where agent != nil:
             what = .launched(agent: agent ?? "", text: text)
         case "ended" where agent != nil:
@@ -140,9 +189,7 @@ public nonisolated struct Line: Decodable, Sendable, Equatable {
         case "message":
             what = .message(from: try c.decodeIfPresent(String.self, forKey: .from), text: text)
         case "compacted":
-            what = .compacted(
-                before: try c.decodeIfPresent(Int.self, forKey: .before),
-                after: try c.decodeIfPresent(Int.self, forKey: .after))
+            what = .compacted(before: try c.countIfPresent(.before), after: try c.countIfPresent(.after))
         default:
             what = .other(text)
         }
@@ -157,5 +204,29 @@ public protocol LenientWord: RawRepresentable, Decodable where RawValue == Strin
 extension LenientWord {
     public init(from decoder: any Decoder) throws {
         self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
+}
+
+private extension KeyedDecodingContainer {
+    /// A time in milliseconds since 1970, or a length of time: from 0 to 1 January 2100. A fraction is dropped.
+    func time(_ key: Key) throws -> Int64 {
+        let n = try decode(Double.self, forKey: key)
+        guard n >= 0, n <= 4_102_444_800_000 else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "\(n) is not a time from 1970 to the year 2100 in milliseconds.")
+        }
+        return Int64(n)
+    }
+
+    func timeIfPresent(_ key: Key) throws -> Int64? {
+        try contains(key) && !decodeNil(forKey: key) ? time(key) : nil
+    }
+
+    /// A count of tokens or of tools: from 0 to a thousand million.
+    func countIfPresent(_ key: Key) throws -> Int? {
+        guard let n = try decodeIfPresent(Int.self, forKey: key) else { return nil }
+        guard n >= 0, n <= 1_000_000_000 else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "\(n) is not a count from 0 to a thousand million.")
+        }
+        return n
     }
 }

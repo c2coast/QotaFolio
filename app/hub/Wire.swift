@@ -67,7 +67,7 @@ nonisolated struct Wire {
 nonisolated enum Question: Equatable {
     /// `POST /v1/session`: a session's statement, still to be decoded.
     case session(Data)
-    /// `GET /v1/room`, with `agent=<number or name>` and `width=<columns>`.
+    /// `GET /v1/room`, with `agent=<number or name>` and `width=<columns>`, a width below 1 read as 1.
     case room(agent: String?, width: Int?)
     /// A path in a version this app does not read.
     case otherVersion
@@ -80,7 +80,7 @@ nonisolated enum Question: Equatable {
         func value(_ name: String) -> String? { query.last { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 } }
         switch (request.method, segments.first, segments.dropFirst().joined(separator: "/")) {
         case ("POST", "v1", "session"): self = .session(request.body)
-        case ("GET", "v1", "room"): self = .room(agent: value("agent"), width: value("width").flatMap { Int($0) })
+        case ("GET", "v1", "room"): self = .room(agent: value("agent"), width: value("width").flatMap { Int($0) }.map { max(1, $0) })
         case (_, let version?, _) where version != "v1" && version.wholeMatch(of: /v[0-9]+/) != nil: self = .otherVersion
         default: self = .unknown
         }

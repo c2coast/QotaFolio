@@ -52,6 +52,8 @@ struct WireTests {
         #expect(asked("GET", "/v1/room") == .room(agent: nil, width: nil))
         #expect(asked("GET", "/v1/room?agent=Probe%20the%20socket&width=80") == .room(agent: "Probe the socket", width: 80))
         #expect(asked("GET", "/v1/room?agent=&width=wide") == .room(agent: nil, width: nil))
+        #expect(asked("GET", "/v1/room?width=0") == .room(agent: nil, width: 1))
+        #expect(asked("GET", "/v1/room?width=-9223372036854775808") == .room(agent: nil, width: 1))
         #expect(asked("GET", "/v2/room") == .otherVersion)
         #expect(asked("POST", "/v17/session") == .otherVersion)
         #expect(asked("GET", "/v1/doctor") == .unknown)

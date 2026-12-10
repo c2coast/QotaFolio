@@ -73,6 +73,31 @@ struct HubTests {
         }
     }
 
+    /// Each number would overflow the Room's arithmetic, and so end the app, if the post were taken.
+    @Test("A post with a time or a count that cannot be true gets 400, and the room still answers, at any width")
+    func impossibleNumbers() async throws {
+        let agents = [
+            #"{"id": "a1", "kind": "subagent", "status": "finished", "startedAt": 0, "endedAt": -9223372036854775808}"#,
+            #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "doing": {"phase": "thinking", "since": -9223372036854775808}}"#,
+            #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "lines": [{"t": 0, "kind": "ran", "ms": 1e300}]}"#,
+            #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "context": {"tokens": 9223372036854775807, "window": 1}}"#,
+        ]
+        try await withHub(at: Self.now) { _, socket in
+            let poster = Caller(socket)
+            for agent in agents {
+                poster.send(Caller.post(#"{"session": {"id": "s1", "name": "one"}, "agents": [\#(agent)]}"#))
+                let heard = poster.answers(1)
+                guard case .answer(400, let reason)? = heard.first else {
+                    Issue.record("\(agent) heard \(heard)")
+                    continue
+                }
+                #expect(reason.hasPrefix("The post does not read as a session: at agents.0."))
+            }
+            #expect(Hub.askRoom(socket) == .answer(status: 200, text: Self.empty))
+            #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: .seconds(3)) == .answer(status: 200, text: "…\n"))
+        }
+    }
+
     @Test("A request in another version gets 410, an unknown question 404, and a chunked body 400 and the end of the connection")
     func refusals() async throws {
         try await withHub(at: Self.now) { _, socket in
