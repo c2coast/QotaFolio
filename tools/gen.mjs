@@ -1,44 +1,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { providerFiles } from "./gen-providers.mjs";
+import { deckFiles } from "./gen-deck.mjs";
+import { FOUR, TOKENS, fail, looks, number, weight } from "./gen-shapes.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 
-const TOKENS = "design/tokens.json";
-
 export const generated = [
   { path: "kit/design/Tokens.swift", source: TOKENS, make: () => tokensSwift(JSON.parse(read(TOKENS))) },
+  ...deckFiles,
   ...providerFiles,
 ];
-
-const fail = (path, message) => {
-  throw new Error(`${TOKENS}: ${path.join(".")} ${message}`);
-};
-
-const FOUR = ["light", "lightIncreased", "dark", "darkIncreased"];
-const SHAPES = [
-  { keys: ["value"], four: () => null },
-  { keys: ["plain", "increased"], four: (v) => [v.plain, v.increased, v.plain, v.increased] },
-  { keys: ["light", "dark"], four: (v) => [v.light, v.light, v.dark, v.dark] },
-  { keys: FOUR, four: (v) => FOUR.map((k) => v[k]) },
-];
-
-function looks(token, path) {
-  const keys = Object.keys(token).filter((k) => !["why", "unit", "reduceTransparency"].includes(k));
-  const shape = SHAPES.find((s) => s.keys.length === keys.length && s.keys.every((k) => keys.includes(k)));
-  if (!shape) fail(path, `varies over ${keys.join(", ") || "nothing"}. A token is a value, plain and increased, light and dark, or ${FOUR.join(", ")}.`);
-  return shape.four(token) ?? token.value;
-}
-
-const number = (n, path) => {
-  if (typeof n !== "number" || !Number.isFinite(n)) fail(path, `is ${JSON.stringify(n)}, which is not a number.`);
-  return String(n);
-};
-
-const weight = (n, path) => {
-  if (typeof n !== "number" || n < 0 || n > 1) fail(path, `has the weight ${JSON.stringify(n)}. A weight runs from 0 to 1.`);
-  return String(n);
-};
 
 function colour(c, path) {
   if (typeof c === "string") {
@@ -103,11 +75,11 @@ function tokensSwift(json) {
     "public enum Tokens {",
   ];
   for (const [group, tokens] of Object.entries(json)) {
-    if (group === "about") continue;
+    if (group === "about" || tokens.target === "page") continue;
     out.push(...doc(tokens.why ?? fail([group], "has no why."), "    "));
     out.push(`    public enum ${group[0].toUpperCase()}${group.slice(1)} {`);
     for (const [name, token] of Object.entries(tokens)) {
-      if (name === "why") continue;
+      if (name === "why" || name === "target") continue;
       const { type, value } = swiftToken(token, [group, name]);
       const declared = type in SCALARS ? `${name}: ${type}` : name;
       out.push(...doc(token.why, "        "), `        public static let ${declared} = ${value}`);
