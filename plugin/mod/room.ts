@@ -14,6 +14,10 @@ export const KEEP_ENDED = 600_000 // an ended agent is kept ten minutes, as the 
 const HEAD = 160 // the block in progress: its first characters, which the text shows
 const TAIL = 400 // and its last, which a card shows
 const SAID_READ = 1_200 // a block's start, kept for its said line
+// An answer is sent whole up to this many characters, then cut with a sentence that says so. Thirty agents,
+// each with its hundred lines and an answer this long, post 8 MB at the very most, and the hub takes a body
+// of 32 MB: `Wire.bodyMost` in app/hub/Wire.swift.
+export const ANSWER_MAX = 20_000
 
 type Call = { id: string; name: string; scan: CaptionScanner; startedAt: number | null }
 
@@ -360,7 +364,14 @@ function statement(a: Agent, cwd: string, home: string): Statement {
       tool: shown ? { name: shown.name, caption: shown.scan.caption(cwd, home), others: calls.length - 1 } : null,
       writing: a.doing.phase === 'writing' ? { head: clean(a.shown.head).slice(0, HEAD), tail: a.shown.tail } : null,
     },
-    startedAt: a.startedAt, endedAt: a.endedAt, failure: a.failure, answer: a.answer,
+    startedAt: a.startedAt, endedAt: a.endedAt, failure: a.failure, answer: a.answer && cut(a.answer),
     ...(a.linesDirty ? { lines: a.lines.map(l => ({ ...l })) } : {}),
   }
+}
+
+/** An answer as it is sent: its first ANSWER_MAX characters, never half of one, and the sentence that says it was cut. */
+function cut(answer: string): string {
+  if (answer.length <= ANSWER_MAX) return answer
+  const end = /[\ud800-\udbff]/.test(answer[ANSWER_MAX - 1]!) ? ANSWER_MAX - 1 : ANSWER_MAX
+  return `${answer.slice(0, end)}\n\n[The Room keeps the first ${ANSWER_MAX} characters of an answer, and this one has ${answer.length}.]`
 }

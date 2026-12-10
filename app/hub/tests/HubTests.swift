@@ -138,6 +138,31 @@ struct HubTests {
         }
     }
 
+    /// The most the mod sends in one post, as `plugin/mod/room.ts` and `lines.ts` bound it: thirty agents, each
+    /// with a hundred said lines of 400 characters and an answer cut at 20 000 characters with its closing
+    /// sentence. Each character of a line is one of three bytes, and each of the answer a control character,
+    /// which JSON writes in six. The post is about 7.5 MB.
+    @Test("A post of the most the mod sends is taken")
+    func largestPost() async throws {
+        let line = #"{"t": \#(Self.now), "kind": "said", "text": "\#(String(repeating: "語", count: 400))"}"#
+        let lines = Array(repeating: line, count: 100).joined(separator: ",")
+        let answer = String(repeating: #"\u0001"#, count: 20_000)
+            + #"\n\n[The Room keeps the first 20000 characters of an answer, and this one has 99999.]"#
+        let agents = (1 ... 30).map { n in
+            #"{"id": "a\#(n)", "kind": "subagent", "parent": "main", "description": "\#(String(repeating: "d", count: 160))","#
+                + #" "status": "finished", "startedAt": \#(Self.now - 60_000), "endedAt": \#(Self.now - 1_000),"#
+                + #" "answer": "\#(answer)", "lines": [\#(lines)]}"#
+        }
+        let json = #"{"session": {"id": "largest", "name": "largest"}, "agents": [\#(agents.joined(separator: ","))]}"#
+        #expect(json.utf8.count > 7_000_000)
+        try await withHub(at: Self.now) { _, socket in
+            let poster = Caller(socket)
+            poster.send(Caller.post(json))
+            #expect(poster.answers(1) == [.answer(status: 200, text: #"{"seat":"new"}"#)])
+            #expect(Hub.askRoom(socket).text.hasPrefix("room · largest · 14:32:05 · 30 agents: 30 finished\n"))
+        }
+    }
+
     /// In a folder that does not exist, bind fails with ENOENT, and the calls after it would fail with errors of their own.
     @Test("A hub that cannot bind says that bind failed, and why")
     func bindFails() async {

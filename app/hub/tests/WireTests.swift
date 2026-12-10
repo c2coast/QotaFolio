@@ -30,7 +30,7 @@ struct WireTests {
         }
     }
 
-    @Test("A chunked body, a head over 16 KB, a body over 1 MB and a line that is not HTTP are refused")
+    @Test("A chunked body, a head over 16 KB, a body over 32 MB and a line that is not HTTP are refused")
     func refusals() {
         var wire = Wire()
         #expect(throws: Wire.Refusal.chunked) { try wire.read(Array("POST /v1/session HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n".utf8)) }
@@ -40,7 +40,7 @@ struct WireTests {
         wire = Wire()
         #expect(throws: Wire.Refusal.headTooLarge) { try wire.read(Array("GET /v1/room HTTP/1.1\r\n\(header)\r\n\r\n".utf8)) }
         wire = Wire()
-        #expect(throws: Wire.Refusal.bodyTooLarge) { try wire.read(Array("POST /v1/session HTTP/1.1\r\ncontent-length: 1048577\r\n\r\n".utf8)) }
+        #expect(throws: Wire.Refusal.bodyTooLarge) { try wire.read(Array("POST /v1/session HTTP/1.1\r\ncontent-length: 33554433\r\n\r\n".utf8)) }
         wire = Wire()
         #expect(throws: Wire.Refusal.malformed) { try wire.read(Array("hello\r\n\r\n".utf8)) }
     }

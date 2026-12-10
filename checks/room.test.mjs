@@ -294,3 +294,16 @@ test("a call's caption is read while it is typed, a path from the session's fold
   scan.feed('.ts", "limit": 5}');
   assert.equal(scan.caption("/work/proj", "/home/x"), "src/a.ts");
 });
+
+test("an answer over 20 000 characters is cut there, never inside a character, and ends with a sentence that says so", () => {
+  const room = new Room(0);
+  for (const agent of ["a1", "a2"]) {
+    room.take({ t: 1, ev: "spawn", agent, parent: "main", kind: "subagent", name: null, description: agent, type: null, model: "m", call: null, brief: "Go." });
+  }
+  room.take({ t: 2, ev: "report", agent: "a1", status: "finished", text: "Word. ".repeat(5000) });
+  room.take({ t: 2, ev: "report", agent: "a2", status: "finished", text: `${"x".repeat(19_999)}😀 and more` });
+  const answers = Object.fromEntries(room.statements(3).statements.map((s) => [s.id, s.answer]));
+  const same = (actual, expected) => assert.ok(actual === expected, `the answer ends …${actual.slice(-120)}, ${actual.length} characters`);
+  same(answers.a1, `${"Word. ".repeat(3333)}Wo\n\n[The Room keeps the first 20000 characters of an answer, and this one has 30000.]`);
+  same(answers.a2, `${"x".repeat(19_999)}\n\n[The Room keeps the first 20000 characters of an answer, and this one has 20010.]`);
+});

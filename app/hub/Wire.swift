@@ -13,8 +13,10 @@ nonisolated struct Request: Equatable {
 nonisolated struct Wire {
     /// The most a request's head may hold, its blank line included.
     static let headMost = 16 << 10
-    /// The most a body may hold. A session's statement of one agent with its hundred lines is about 40 KB.
-    static let bodyMost = 1 << 20
+    /// The most a body may hold. The mod's post after the app's restart carries every agent, each with its
+    /// hundred lines and its answer, which `ANSWER_MAX` in plugin/mod/room.ts cuts at 20 000 characters: thirty
+    /// agents make 8 MB at the very most, and about 2 MB in English.
+    static let bodyMost = 32 << 20
 
     enum Refusal: Error, Equatable { case malformed, chunked, headTooLarge, bodyTooLarge }
 
@@ -97,7 +99,7 @@ nonisolated struct Response: Equatable {
         switch refusal {
         case .malformed, .chunked: .text("QotaFolio reads HTTP/1.1 with each body sized by Content-Length.\n", status: 400)
         case .headTooLarge: .text("A request's head holds at most 16 KB.\n", status: 400)
-        case .bodyTooLarge: .text("A request's body holds at most 1 MB.\n", status: 400)
+        case .bodyTooLarge: .text("A request's body holds at most 32 MB.\n", status: 400)
         }
     }
 
