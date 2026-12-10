@@ -35,9 +35,11 @@ enum Polls {
 
     /// The store on the servers given, with their clock, knowing the accounts given and recording into a store of
     /// its own, which the desk removes once it has read it. It is not started: a test asks through the desk, or
-    /// starts it. Its displays are dark when the test says so.
+    /// starts it. Its displays are dark when the test says so, and it takes its activity lease from the test when
+    /// the test gives one.
     @MainActor
-    static func desk(_ servers: Servers, accounts: [QotaFolioModel.AccountID] = [claude, codex], dark: Bool = false) async throws -> Desk {
+    static func desk(_ servers: Servers, accounts: [QotaFolioModel.AccountID] = [claude, codex], dark: Bool = false,
+                     lease: any ProcessActivityLeasing = Unleased()) async throws -> Desk {
         let folder = FileManager.default.temporaryDirectory.appending(path: "collector-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: "history.sqlite")
@@ -48,7 +50,7 @@ enum Polls {
                                         now: { servers.clock.wallNow() }, sink: Uncatalogued(), log: nil, revokers: [:])
         let store = AccountsStore(
             clock: servers.clock, vault: vault, transport: network, appVersion: "1.4.0", subsystem: "net.c2coast.QotaFolio.tests",
-            activityLease: Unleased(), pathMonitorFactory: { StillPath() },
+            activityLease: lease, pathMonitorFactory: { StillPath() },
             systemConditions: { PollingSystemConditions(isLowPowerModeEnabled: false, thermalPressure: .nominal) },
             displayVisibilityProbe: { DisplayVisibility(areScreensAsleep: dark, isSessionLocked: false) },
             history: record)

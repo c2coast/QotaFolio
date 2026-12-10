@@ -34,6 +34,28 @@ struct MarkTests {
         #expect(kept.last?.asking.took == .seconds(2))
     }
 
+    /// The start's asking ends at 2 s, and the lease with it. The mark at 62 s finds nothing in the air and the
+    /// asking 120 s away, and takes a user-initiated lease, so that App Nap does not stretch the wait. The asking at
+    /// 182 s spends the mark and ends at 184 s with no new one, and the lease ends with it.
+    @Test(.timeLimit(.minutes(1)))
+    func `a mark holds a user-initiated lease until the asking it waits for ends`() async throws {
+        let servers = Servers([.anthropicUsage: [.init(200, Answers.claude)]])
+        let lease = KeptLease()
+        let desk = try await Polls.desk(servers, accounts: [Polls.claude], lease: lease)
+        desk.store.start()
+        await desk.settled()
+        #expect(lease.calls.last == .end)
+
+        servers.clock.advance(by: .seconds(60))
+        desk.store.reportWork(on: [Polls.claude])
+        #expect(lease.calls.last == .begin(userInitiated: true))
+
+        servers.clock.advance(by: .seconds(120))
+        try await Self.until { servers.sent.count == 2 && desk.store.loops[Polls.claude]?.asking == nil }
+        #expect(lease.calls.last == .end)
+        #expect(try await desk.answered().map(\.asking.at) == [Polls.moment, Polls.moment + 182])
+    }
+
     /// At 402 s the reading of 2 s is 400 s old, so a mark on the known account would ask at once.
     @Test(.timeLimit(.minutes(1)))
     func `a mark on an account the store does not know does nothing`() async throws {
@@ -141,4 +163,18 @@ struct MarkTests {
             try await Task.sleep(for: .milliseconds(2))
         }
     }
+}
+
+/// An activity lease that keeps every call made to it, in order, and takes nothing of the Mac.
+@MainActor
+final class KeptLease: ProcessActivityLeasing {
+    enum Call: Equatable {
+        case begin(userInitiated: Bool)
+        case end
+    }
+
+    private(set) var calls: [Call] = []
+
+    func begin(reason: StaticString, isUserInitiated: Bool) { calls.append(.begin(userInitiated: isUserInitiated)) }
+    func end() { calls.append(.end) }
 }
