@@ -5,7 +5,7 @@ import Testing
 /// The pace of an account that sessions report work on. Every expected time is worked by hand from the rule: a
 /// marked account is due at the latest of the mark, its newest reading plus 180 seconds (its provider's fresh time
 /// when that is longer), its last asking plus 180 seconds, and the end of any wait; the asking is the pace's own,
-/// and the mark is spent when an asking begins. An unmarked account keeps 1.4.0's pace, and asks nothing while the
+/// and the mark is spent when an asking begins. An unmarked account keeps the cadence of `AdaptiveCadence`, and asks nothing while the
 /// displays are dark.
 @Suite("The pace of an account at work")
 struct WorkTests {
@@ -98,9 +98,9 @@ struct WorkTests {
         #expect(account.askings == [.init(at: 302, trigger: .work)])
     }
 
-    /// The panel never opened, so 1.4.0 asks half an hour after the last asking: at 1,800 s, 1,798 s after the
+    /// The panel never opened, so the cadence asks half an hour after the last asking: at 1,800 s, 1,798 s after the
     /// reading came, with a tenth of that as leeway.
-    @Test func `an unmarked account keeps 1.4.0's pace`() {
+    @Test func `an unmarked account keeps the cadence`() {
         let account = Rehearsal(pace: Self.asked(read: 2), at: 2)
         #expect(account.due == Due(at: Rehearsal.instant(1_800), trigger: .scheduled, tolerance: .milliseconds(179_800)))
     }

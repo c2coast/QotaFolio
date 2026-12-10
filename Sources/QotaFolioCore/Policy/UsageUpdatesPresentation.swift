@@ -2,9 +2,9 @@ import Foundation
 
 /// What QotaFolio can still say about quota updates for the rest of this run.
 ///
-/// Nothing stops quota updates today: the Collector asks an account that failed again later, so its
-/// `usageUpdates` is `.running` for the life of the process. `.halted`, and the words below for it, say
-/// what the card and the Refresh controls would say of a store that had stopped for good.
+/// Nothing stops quota updates: the Collector asks an account that failed again later, so `usageUpdates` is
+/// `.running` for the life of the process. `.halted` and its words are what the card and the Refresh controls
+/// would say of a store that had stopped for good.
 public nonisolated enum UsageUpdatesState: Equatable, Sendable, CaseIterable {
     /// Quota updates are running. Refresh does what its label says.
     case running

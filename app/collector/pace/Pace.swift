@@ -9,8 +9,9 @@ import Kit
 // asking does to the account is folded back in here too, so a tool can play report times through the code the
 // app runs. Nothing here reads a clock or the Mac; this folder compiles with Foundation and Kit alone.
 //
-// Three things make an account due. 1.4.0's pace, `AdaptiveCadence`, while a display is lit. An asking somebody
-// asked for, such as an opened panel or a pressed Refresh, at once when the gates let it through. And a
+// Three things make an account due. The cadence, `AdaptiveCadence`, while a display is lit: every 3 minutes with
+// the panel open, and as seldom as every 30 minutes when it has stayed shut. An asking somebody asked for,
+// such as an opened panel or a pressed Refresh, at once when the gates let it through. And a
 // session's report of work: a marked account is due once its newest reading is 180 seconds old, lit or dark.
 
 /// What the pace knows of one account.
@@ -81,9 +82,8 @@ nonisolated enum Answer: Equatable, Sendable {
 nonisolated extension AccountPace {
     /// When the account is next due, and why. Nil while nothing is due until something changes.
     ///
-    /// A pending asking is due now when the gates let it through, and is dropped otherwise, as 1.4.0 dropped
-    /// it: a Refresh pressed during a refusal's wait is not kept for the wait's end. While the Mac sleeps
-    /// nothing is due; while the displays are dark only a marked account is.
+    /// A pending asking is due now when the gates let it through, and is dropped otherwise: a Refresh
+    /// pressed during a refusal's wait is not kept for the wait's end. While the Mac sleeps nothing is due; while the displays are dark only a marked account is.
     mutating func next(in world: World, at now: PollInstant, wall: Date) -> Due? {
         let asked = pending
         pending = nil
@@ -157,7 +157,7 @@ nonisolated extension AccountPace {
         trigger == .networkRestored && !restoreSpent && refusedUntil.map { now >= $0 } ?? true
     }
 
-    /// 1.4.0's pace, as `AdaptiveCadence` decides it from the account and the world.
+    /// The cadence, as `AdaptiveCadence` decides it from the account and the world.
     private func paced(in world: World, at now: PollInstant, wall: Date) -> Due {
         let since = { (then: PollInstant) in then.duration(to: now) }
         let waitLeft = backoffUntil.map { max(.zero, now.duration(to: $0)) } ?? .zero

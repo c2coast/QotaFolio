@@ -49,7 +49,7 @@ ROOM = {"lead": "QF-ROOM", "chain level one": "QF-DEPTH 2", "chain level two": "
         "fan failing one": "QF-FAIL"}
 TEAM = {"lead": "QF-TEAM", "leafmate": "QF-LEAF"}
 CHAIN = ["lead", "chain level one", "chain level two", "chain level three"]
-MARK = "this session's account"  # what the usage text's heading says of the session's account, as the phase decided it
+MARK = "this session's account"  # what the usage text's heading says of the session's account
 # The frozen record's accounts as the seeded store holds them: each name, and the record's account it holds.
 STORE = {"Alpha": "A", "Beta": "B", "Gamma": "B"}
 ENDED = ("finished", "failed", "stopped", "idle")

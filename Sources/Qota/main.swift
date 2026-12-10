@@ -172,8 +172,8 @@ nonisolated func run(arguments: [String]) async -> Never {
     let words = TimeWords(timeZone: .current, twelveHour: Locale.current.clockIsTwelveHour, now: now)
 
     if command == "usage" {
-        // The session's week comes in the environment, not as an argument: a `qota` from before it knows
-        // neither, and an older one ignores a variable. A value that is not a time is ignored.
+        // The week comes in the environment, not as an argument, so a `qota` that does not know it ignores it
+        // where it would refuse an unknown argument. A value that is not a time is ignored.
         let week = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
         print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week, hidden: kept.hidden(hidden)))
         exit(QotaExit.ok.rawValue)
