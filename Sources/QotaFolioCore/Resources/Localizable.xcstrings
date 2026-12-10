@@ -3434,7 +3434,7 @@
       }
     },
     "updates.halted.detail": {
-      "comment": "Card body when the polling engine has stopped and no quota numbers are available.",
+      "comment": "Card body when quota updates have stopped and no quota numbers are available.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3446,7 +3446,7 @@
       }
     },
     "updates.halted.lastKnown": {
-      "comment": "Card banner over cached quota numbers when the polling engine has stopped.",
+      "comment": "Card banner over cached quota numbers when quota updates have stopped.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3458,7 +3458,7 @@
       }
     },
     "updates.halted.reason": {
-      "comment": "Tooltip and VoiceOver hint on a Refresh control disabled because the polling engine stopped.",
+      "comment": "Tooltip and VoiceOver hint on a Refresh control disabled because quota updates stopped.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3482,7 +3482,7 @@
       }
     },
     "updates.halted.title": {
-      "comment": "Card heading when the polling engine has stopped for this run of the app.",
+      "comment": "Card heading when quota updates have stopped for this run of the app.",
       "extractionState": "manual",
       "localizations": {
         "en": {

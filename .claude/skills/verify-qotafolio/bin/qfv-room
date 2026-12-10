@@ -4,22 +4,36 @@
   qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
-path the lane's `qota socket` prints, and runs four stand-in sessions with the worktree's plugin and the lane's
-qota: the room script headless, the room script interactive, and the team script interactive. While each runs,
-it asks `qota room` four times a second, and `qota room <number>` for the agent three levels deep. A fourth
-session, the roomtool script, has the model call the plugin's `room` tool, and holds its result to the hub's
-text with the session's agents in it. Then it asks through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 2.
+path the lane's `qota socket` prints, with a work log, and runs eight stand-in sessions with the worktree's plugin and the lane's
+qota. Four have no limits: the room script headless, the room script interactive, the team script interactive and the
+roomtool script. While each runs, it asks `qota room` four times a second, and `qota room <number>` for the agent
+three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
+text with the session's agents in it. Each line the hub logs for these four says `unknown`.
+A fifth session runs the room script headless again with --limits, and the hub must log its week, as below.
 
-Each check prints `ok` or `FAIL` and what was not so. Its expected values come from the stand-in, never from the
-Room: the agents its scripts launch, the model and effort of each agent's own requests in its dump, and the
-sentence it refuses QF-FAIL with. The sentences of qota's exits are the contract's. The last line starts with
-`room: pass` or `room: fail`.
+Then it seeds the lane's store, and runs the usagetool script three times with --limits, the sixth to the eighth session, so the
+stand-in sends the limits of an account: the week of one account in the store, a week that two accounts share, and a week no
+account has. The hub's work log must say each session's week from the first line that says it, within 1 s of its first
+answer, and may say `unknown` before that line. The `usage` tool's text must
+mark the one account, and no account in the other two, as the lane's own `qota usage` says it with the week set.
+Then it asks through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 2.
 
-Every answer goes to <evidence root>/<time>-<lane>-room-<build>/answers.jsonl, with each session's index of
-requests and output beside it. It stops what it started, by pid, removes each stand-in's folder under /tmp, and
-removes the lane's support folder when it made it.
+Each check prints `ok` or `FAIL` and what was not so. Its expected values come from the stand-in and the seeded store,
+never from the Room or the usage text: the agents its scripts launch, the model and effort of each agent's own requests
+in its dump, the sentence it refuses QF-FAIL with, the reset that --limits gives, and the store's account whose week
+that is. The sentences of qota's exits are the contract's. The last line starts with `room: pass` or `room: fail`.
+
+The store is the frozen record, kit/tests/fixtures/usage-history.json, as version 1.0.0's files with a catalog of
+three accounts: Alpha holds the record's account A, and Beta and Gamma each hold its account B, so they share a week.
+Every time in it moves on by whole days, so its newest reading is less than a day old and every week resets after now,
+because Claude Code drops a limit whose reset has passed. The lane's own `migrate` writes it into the lane's support
+folder, and it is removed when the three sessions end.
+
+Every answer goes to <evidence root>/<time>-<lane>-room-<build>/answers.jsonl, with the hub's work.log, migrate's store.txt,
+qota's usage-*.txt and each session's index of requests and output beside it. It stops what it started, by pid, removes
+each stand-in's folder under /tmp, and removes the lane's support folder when it made it.
 """
-import json, os, re, select, shutil, signal, subprocess, sys, threading, time
+import json, os, re, select, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
 
 ROOT, QOTA, EVIDENCE_ROOT, LANE = sys.argv[1:5]
 BUILD = sys.argv[6] if sys.argv[5:6] == ["--build"] and len(sys.argv) == 7 else None
@@ -36,6 +50,9 @@ ROOM = {"lead": "QF-ROOM", "chain level one": "QF-DEPTH 2", "chain level two": "
         "fan failing one": "QF-FAIL"}
 TEAM = {"lead": "QF-TEAM", "leafmate": "QF-LEAF"}
 CHAIN = ["lead", "chain level one", "chain level two", "chain level three"]
+MARK = "this session's account"  # what the usage text's heading says of the session's account
+# The frozen record's accounts as the seeded store holds them: each name, and the record's account it holds.
+STORE = {"Alpha": "A", "Beta": "B", "Gamma": "B"}
 ENDED = ("finished", "failed", "stopped", "idle")
 ROW = re.compile(r"^( *)(?:(\d+) )?(.+?) · (.+)$")
 
@@ -100,8 +117,16 @@ def dials(folder):
     return seen
 
 
-def tool_answer(folder):
-    """What the model was told the room tool answered: the tool_result that follows its call, in the stand-in's
+def first_answer(folder):
+    """When the stand-in model first answered the session: the time of the first request in its index."""
+    try:
+        return json.loads(open(f"{folder}/dump/index.jsonl").readline())["t"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def tool_answer(folder, tool):
+    """What the model was told the plugin's tool answered: the tool_result that follows its call, in the stand-in's
     saved requests, as (text, is_error), or None when the model never called it."""
     found = None
     for name in sorted(os.listdir(f"{folder}/dump")):
@@ -109,7 +134,7 @@ def tool_answer(folder):
             continue
         messages = json.load(open(f"{folder}/dump/{name}")).get("messages", [])
         calls = {b["id"] for m in messages if m["role"] == "assistant" and isinstance(m["content"], list)
-                 for b in m["content"] if b.get("type") == "tool_use" and b["name"].endswith("__room")}
+                 for b in m["content"] if b.get("type") == "tool_use" and b["name"].endswith(f"__{tool}")}
         for m in messages if calls else []:
             for b in m["content"] if m["role"] == "user" and isinstance(m["content"], list) else []:
                 if b.get("type") == "tool_result" and b["tool_use_id"] in calls:
@@ -128,12 +153,14 @@ def claude_of(standin, folder):
     return None
 
 
-def session(script, interactive):
+def session(script, interactive, limits=None, label=None):
     """One stand-in session while qota room is asked; every answer, and when the session's process ended."""
     mode = "interactive" if interactive else "headless"
-    name = f"{script}-{mode}"
+    name = f"{script}-{label or mode}"
     command = [f"{ROOT}/tools/standin", script, "--plugin", f"{ROOT}/plugin", "--qota", QOTA]
     command += (["--interactive"] if interactive else []) + (["--build", BUILD] if BUILD else [])
+    command += ["--limits", str(limits)] if limits else []
+    begun = time.time()
     proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     first = proc.stdout.readline()
     folder = first.split(" ", 1)[1].strip() if first.startswith("logs ") else None
@@ -178,13 +205,15 @@ def session(script, interactive):
         t.start()
     told = first + proc.stdout.read()
     proc.wait()
+    found["span"] = (begun, time.time())  # every post of the session reached the hub in this span
     stop.set()
     for t in threads:
         t.join()
     open(f"{evidence}/{name}.standin.txt", "w").write(told)
     found["dials"] = dials(folder) if folder else {}
-    if folder and script == "roomtool":
-        found["tool"] = tool_answer(folder)
+    found["first"] = first_answer(folder) if folder else None
+    if folder and script in ("roomtool", "usagetool"):
+        found["tool"] = tool_answer(folder, script.removesuffix("tool"))
     if folder:
         os.makedirs(f"{evidence}/{name}")
         for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log"):
@@ -279,6 +308,132 @@ def judge_tool(s):
           "the model never called the tool" if s["tool"] is None else f"it was {'an error' if error else 'text'} with the agents {sorted(names)}: {text.strip()[:200]!r}")
 
 
+def logged(s):
+    """The hub's work log for the session's span: each accepted post's time in seconds, and the week it said."""
+    try:
+        lines = [line.split() for line in open(f"{evidence}/work.log")]
+    except OSError:
+        return []
+    return [(int(ms) / 1000, word) for ms, word in lines if s["span"][0] <= int(ms) / 1000 <= s["span"][1]]
+
+
+def iso(epoch):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+
+
+def judge_unknown(name, s):
+    """A session whose answers carry no limits says no week: every line the hub logs for it says unknown."""
+    lines = logged(s)
+    other = sorted({word for _, word in lines if word != "unknown"})
+    check(f"{name}: each of the {len(lines)} posts the hub logged says the week is unknown", lines and not other,
+          "the hub logged no post in the session's span" if not lines else f"lines say {other}")
+
+
+def judge_week(name, s, reset):
+    """A session whose answers carry the limits: the hub logs its week within a second of the first answer, and from
+    then on every line says that week. A post that left before Claude Code read the first answer's headers says
+    unknown, so a line before the first that says the week may say unknown; no line says another week."""
+    want = iso(round(reset / 60) * 60)  # the hub says a reset to the nearest minute; no reset here is at :30
+    lines, first = logged(s), s["first"]
+    said = [t for t, word in lines if word == want]
+    other = sorted({word for _, word in lines if word not in (want, "unknown")})
+    late = [f"{iso(t)} {word}" for t, word in lines if said and t > said[0] and word != want]
+    if said:
+        say(f"    the first line that says {want} came {(said[0] - first) * 1000:.0f} ms after the first answer;"
+            f" {len(said)} of the {len(lines)} lines say it, and {sum(first <= t < said[0] for t, w in lines)} between the two say unknown")
+    check(f"{name}: the hub logs the week {want} within 1 s of the stand-in's first answer", said and first is not None and first <= said[0] <= first + 1,
+          "the model never answered" if first is None else f"no line says it" if not said else f"the first came {said[0] - first:.2f} s after the first answer")
+    check(f"{name}: from then on every line says {want}, and none says another week", not other and not late,
+          f"{len(lines)} lines; other weeks {other}; after the first: {late[:3]}")
+
+
+def seed_store(store):
+    """Writes the frozen record into the lane's store through the lane's own migration, as three accounts, and
+    gives each account's week as the record says it, in epoch seconds, moved on with the record."""
+    record = json.load(open(f"{ROOT}/kit/tests/fixtures/usage-history.json"))
+    books = {book["account"]["rawValue"]: book for book in record["accounts"]}
+    newest = max(book["lastRecordedAt"] for book in books.values())
+    shift = (time.time() - newest) // 86400 * 86400  # whole days: the newest reading falls within the last day
+
+    def moved(value, key=None):
+        if isinstance(value, dict):
+            return {k: moved(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [moved(v, key) for v in value]
+        return int(value + shift) if key in ("lastRecordedAt", "openedAt", "closedAt", "currentOpenedAt", "currentResetsAt",
+                                             "lastObservedAt", "sampleTimes") else value
+
+    folder = tempfile.mkdtemp(prefix="qf-room-store-", dir="/tmp")
+    try:
+        catalog, history, weeks = [], [], {}
+        for order, (name, source) in enumerate(STORE.items()):
+            id = str(uuid.uuid4()).upper()
+            catalog.append({"id": {"rawValue": id}, "name": name, "provider": "anthropic", "credentialReference": f"account/{id}",
+                            "displayOrder": order, "status": "connected"})
+            book = moved(books[source])
+            book["account"]["rawValue"] = id
+            history.append(book)
+            weeks[name] = next(w["currentResetsAt"] for w in book["windows"] if w["key"] == "weekly")
+        json.dump({"schemaVersion": 1, "accounts": catalog}, open(f"{folder}/catalog.json", "w"))
+        json.dump({"schemaVersion": record["schemaVersion"], "accounts": history}, open(f"{folder}/usage-history.json", "w"))
+        migrate = f"{QOTA.split('/QotaFolio.app/')[0]}/migrate"  # the lane's own, built beside its app
+        p = subprocess.run([migrate, "--from", folder, "--into", store], capture_output=True, text=True)
+        open(f"{evidence}/store.txt", "w").write(p.stdout + p.stderr)
+        return weeks if p.returncode == 0 else None
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def usage_text(week, label):
+    """The lane's own `qota usage` with the session's week set, as the tool runs it, kept as evidence."""
+    p = subprocess.run([QOTA, "usage"], capture_output=True, text=True, env={**os.environ, "QOTA_SESSION_WEEK": iso(week)})
+    open(f"{evidence}/usage-{label}.txt", "w").write(p.stdout + p.stderr)
+    return p.stdout
+
+
+def judge_usage(name, s, marked, said):
+    """The usage tool's result marks the session's account's heading, and no other, and is what qota usage prints
+    with the week set: `said` holds qota's text just before the session and just after it, a minute apart at most."""
+    check(f"{name}: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
+    text, error = s["tool"] or ("", True)
+    headings = [line for line in text.splitlines() if re.match(r"\S.* \(Claude[ )]", line)]
+    found = [h.split(" (")[0] for h in headings if MARK in h]
+    for h in headings:
+        say(f"      {h}")
+    check(f"{name}: the usage tool's text marks {marked or 'no account'} as this session's account",
+          s["tool"] is not None and not error and len(headings) == len(STORE) and found == ([marked] if marked else []),
+          "the model never called the tool" if s["tool"] is None else f"it was {'an error' if error else 'text'} with the headings {headings}")
+    check(f"{name}: the tool's text is what the lane's qota usage prints with the week set", s["tool"] is not None and text in said,
+          f"it differs from qota's: see {evidence}/usage-{name.split()[-1]}-*.txt")
+
+
+def usage_sessions(store):
+    """The usagetool script three times, each with the limits of a week the seeded store holds or does not."""
+    say("--- the session's week and account, with the limits of an account in the lane's store")
+    if os.path.exists(store):
+        check("the lane holds no store", False, f"{store} is there: a launch of the lane left it. Run qfv clean.")
+        return
+    try:
+        weeks = seed_store(store)
+        check("the lane's migrate seeds the store with the frozen record", weeks is not None, f"see {evidence}/store.txt")
+        if weeks is None:
+            return
+        say("    " + ", ".join(f"{name}'s week resets {iso(week)}" for name, week in weeks.items()))
+        # The week of one account; the week two accounts share; and a week no account has, an hour after the first.
+        for label, week, marked in (("one", weeks["Alpha"], "Alpha"), ("two", weeks["Beta"], None), ("none", weeks["Alpha"] + 3600, None)):
+            name = f"usagetool {label}"
+            before = usage_text(week, f"{label}-before")
+            s = session("usagetool", False, limits=week, label=label)
+            after = usage_text(week, f"{label}-after")
+            say(f"--- {name}: --limits {week}, {iso(week)}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+            judge_usage(name, s, marked, (before, after))
+            judge_week(name, s, week)
+    finally:
+        for end in ("", "-wal", "-shm"):
+            if os.path.exists(store + end):
+                os.remove(store + end)
+
+
 def judge_team(name, s):
     say(f"--- the team script, {name}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
     check(f"{name}: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
@@ -302,7 +457,7 @@ def judge_team(name, s):
 def start_hub(sock):
     global hub
     log = open(f"{evidence}/hub.log", "w")
-    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/work.log"], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     begin = time.time()
     while not os.path.exists(sock) and hub.poll() is None and time.time() - begin < 600:
         time.sleep(0.2)
@@ -344,10 +499,25 @@ def main():
     a = ask(script="before")
     check("with the hub and no session, qota room says so", a["exit"] == 0 and a["out"].strip() == NO_SESSION,
           f"exit {a['exit']}: {a['out'].strip() or a['err']}")
-    judge_room("headless", session("room", False))
-    judge_room("interactive", session("room", True))
-    judge_team("interactive", session("team", True))
-    judge_tool(session("roomtool", False))
+    plain = {"room headless": session("room", False), "room interactive": session("room", True),
+             "team interactive": session("team", True), "roomtool headless": session("roomtool", False)}
+    judge_room("headless", plain["room headless"])
+    judge_room("interactive", plain["room interactive"])
+    judge_team("interactive", plain["team interactive"])
+    judge_tool(plain["roomtool headless"])
+
+    say("--- the session's week, with no limits")
+    for name, s in plain.items():
+        judge_unknown(name, s)
+    # The room script again, with the limits of an account whose week resets three days on, at a whole minute: its
+    # agents post all through the session, so every line after the first answer has a week to say.
+    week = (int(time.time()) // 60 + 3 * 1440) * 60
+    s = session("room", False, limits=week, label="limits")
+    say(f"--- the room script, headless, --limits {week}, {iso(week)}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check("room limits: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
+    judge_week("room limits", s, week)
+
+    usage_sessions(f"{folder}/history.sqlite")
 
     say("--- the cases")
     status, body = raw(sock, "/v2/room")

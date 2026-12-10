@@ -9,10 +9,18 @@ final class AppContainer {
     private let runtime: ProductionAppRuntime
     /// The Room's socket. The app holds it while it holds the single-instance lease, which the delegate took
     /// before it made this container and lets go only after `beginOrdinaryTermination`.
-    private let hub = AppHub(socket: AppIdentity.current.hubSocket(home: .homeDirectory), subsystem: AppIdentity.current.bundleID)
+    private let hub: AppHub
 
+    /// Each post the hub takes reports its session's work: the accounts its week falls on are asked as soon as
+    /// their newest reading is 180 seconds old. A lane joins its hub the same way, as the stage is the real
+    /// wiring on a recording: the lane's socket is its own and no link names it, and its store asks the
+    /// recording's player, never the network.
     private init(runtime: ProductionAppRuntime) {
         self.runtime = runtime
+        hub = AppHub(socket: AppIdentity.current.hubSocket(home: .homeDirectory), subsystem: AppIdentity.current.bundleID,
+                     posted: { [catalog = runtime.catalog, store = runtime.store] week in
+                         SessionWork.report(week, among: catalog.accounts, to: store)
+                     })
     }
 
     static func make() async throws -> AppContainer {

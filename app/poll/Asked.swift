@@ -6,7 +6,7 @@ import QotaFolioCore
 /// reading or with the reason it has none.
 
 nonisolated extension Asking {
-    /// The asking a poll of an account was, from what the polling engine reported when it settled:
+    /// The asking a poll of an account was, from how it ended:
     /// the reading it adopted, or the phase its failure left the account in. Absent for a phase
     /// that is no failure with no reading, which no settled poll reports.
     public init?(account: QotaFolioModel.AccountID, at: Date, trigger: PollTrigger, took: Duration,
@@ -48,15 +48,17 @@ nonisolated extension NoReading {
 }
 
 nonisolated extension Asking.Trigger {
+    /// The word the store keeps for what made the app ask. An asking for work is the pace's own, and is kept as
+    /// `scheduled`: version 1.4.0 and every build since read the word strictly, and a word they do not know
+    /// would stop them from opening the store.
     public init(_ trigger: PollTrigger) {
         switch trigger {
-        case .scheduled: self = .scheduled
+        case .scheduled, .work: self = .scheduled
         case .panelOpened: self = .panelOpened
         case .wake: self = .wake
         case .networkRestored: self = .networkRestored
         case .manual: self = .manual
         case .accountAdded: self = .accountAdded
-        case .contextChanged: self = .contextChanged
         }
     }
 }

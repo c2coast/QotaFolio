@@ -34,8 +34,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.7.0"
-    CURRENT_PROJECT_VERSION: "170"
+    MARKETING_VERSION: "1.8.0"
+    CURRENT_PROJECT_VERSION: "180"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -88,7 +88,7 @@ targets:
       # qota holds no token.
       - path: app/vault
         excludes: ["tests/**"]
-      # The Collector: the polling engine, the accounts store, the pace and the transport. Its edges are
+      # The Collector: one loop for each account, the accounts store, the pace and the transport. Its edges are
       # in app/collector/system, which this entry compiles too; a second entry would compile it twice.
       # Only this framework and AppTests compile it.
       - path: app/collector
@@ -653,11 +653,14 @@ targets:
       - app/views/menubar/tests
       # What a card says, which the stage's test reads for every recording.
       - app/views/panel/CardWords.swift
+      # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
+      - app/hub/host
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
       - { target: Store }
+      - { target: Hub }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated

@@ -40,6 +40,11 @@ public nonisolated struct Room: Sendable {
         return fresh
     }
 
+    /// The week of the plan that the session in this process's seat last said, or unknown when it holds no seat.
+    public func week(of pid: Int32) -> SessionWeek {
+        SessionWeek(seats[pid]?.session.limits)
+    }
+
     public mutating func end(_ pid: Int32) {
         seats[pid] = nil
         number()

@@ -26,7 +26,7 @@ import QotaFolioCore
   var askings: AccountAskings { get }
   func start()
   func stop()
-  /// A reconnect resets an account's polling lineage and keeps its history. Only the reconnect rule
+  /// A reconnect starts the account's asking afresh and keeps its history. Only the reconnect rule
   /// forgets the history, through `forgetHistory`, and a removal does.
   func reconcile(accounts: [AccountConfig], reauthenticated: [AccountID: CredentialRevision])
   /// Removes an account's history, its readings, its askings and their answers, from the store and
@@ -35,5 +35,8 @@ import QotaFolioCore
   /// forgetting is kept; a forgetting the store did not keep never runs `then`.
   func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void)
   func setPanelVisible(_ visible: Bool)
+  /// Sessions report work on these accounts: each one the store asks is asked as soon as its newest
+  /// reading is 180 seconds old, until an asking begins. An account the store does not ask is left alone.
+  func reportWork(on accounts: Set<AccountID>)
   func requestRefreshAll()                 // the panel footer's Refresh — the manual cohort
   func requestRefresh(_ id: AccountID) }

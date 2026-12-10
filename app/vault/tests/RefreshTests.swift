@@ -2,7 +2,7 @@ import Foundation
 import QotaFolioCore
 import Testing
 
-/// A refresh as the polling engine sees it, on the item store in memory and a token endpoint made for
+/// A refresh as the Collector sees it, on the item store in memory and a token endpoint made for
 /// the test. Each expected value is worked by hand: a sign-in whose access token ran out a minute ago
 /// is past its deadline, five minutes before the expiry, and Anthropic's answer of 28,800 seconds puts
 /// the new expiry eight hours after the moment the answer came.

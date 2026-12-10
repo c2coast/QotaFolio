@@ -9,7 +9,7 @@
 // app's socket (hub.ts). It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
 // stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
-import { ask, hubOf, kick, retire, type Hub, type Session } from './hub.ts'
+import { ask, hubOf, kick, noteLimits, retire, type Hub, type Session } from './hub.ts'
 import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
@@ -35,7 +35,9 @@ export const ROOM_TOOL = 'mcp__qotafolio__room'
 
 /** The usage tool's text: what `qota usage` printed, or the one sentence that says why there is none. */
 export async function usageText($: any): Promise<string> {
-  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage' })
+  // The week this session's account resets, so that the app can say which account the session runs on.
+  const week = hub?.limits?.find(l => l.kind === 'seven_day')?.resetsAt
+  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage' }, week ? { QOTA_SESSION_WEEK: week } : {})
   return 'refused' in said ? said.refused : said.out
 }
 
@@ -61,6 +63,8 @@ function start($: any, cwd: string): void {
   if (hub) retire(hub)
   const room = new Room(Date.now())
   room.cwd = cwd
+  // What an answer before the session's start already said, such as the interactive start's quota check.
+  let early: unknown
   const session = (async (): Promise<Session> => {
     const [id, version, home, usage] = await Promise.all([
       $.session.id(),
@@ -71,10 +75,13 @@ function start($: any, cwd: string): void {
     room.home = home ?? ''
     const window = usage?.context?.window
     if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
+    early = usage?.rateLimits
     return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, lead: null, member: null }
   })()
-  hub = hubOf($, room, session)
-  kick($, hub)
+  const started = (hub = hubOf($, room, session))
+  // Before the first post is made, so that it carries them.
+  session.then(() => noteLimits($, started, early), () => {})
+  kick($, started)
 }
 
 /** The results of an agent's calls that just ended, from its transcript, folded into their lines. */
@@ -155,6 +162,12 @@ export function register(on: any) {
       }),
     ])
     start($, String(e?.cwd ?? ''))
+    return next(e)
+  })
+
+  // The account's limits, from each answer's headers: one hook, no request of the plugin's own.
+  on('session.measure', async ($: any, e: any, next: any) => {
+    if (hub) noteLimits($, hub, e.rateLimits)
     return next(e)
   })
 

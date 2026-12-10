@@ -60,7 +60,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 "$Q" room --build 2.1.332    # the same on another Claude Code build
 ```
 
-`room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
+`room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered, the week each post told the hub, and the account the `usage` tool marks. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
 
 ## Doctor
 

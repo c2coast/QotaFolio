@@ -2,16 +2,9 @@ import Foundation
 
 /// What QotaFolio can still say about quota updates for the rest of this run.
 ///
-/// The polling engine can close itself. It does that when one of its own invariants fails — a
-/// cancelled flight that never acknowledged, a timer that would not stop — and the closure is
-/// permanent for the process: `UsagePollingEngine.start()` refuses to restart a failed-closed
-/// engine, and `AccountsStore.start()` refuses in turn. Nothing the user can press reopens it.
-///
-/// The engine reports that closure by writing `configurationFailure` on every account, which is
-/// the truthful phase — the account is not pollable and no retry will change that — but it is not
-/// a truthful cause. The user's configuration is fine; the engine terminated. This state carries
-/// the cause the phase cannot, so the card can name the right one and the Refresh controls can
-/// stop pretending they still do something.
+/// Nothing stops quota updates: the Collector asks an account that failed again later, so `usageUpdates` is
+/// `.running` for the life of the process. `.halted` and its words are what the card and the Refresh controls
+/// would say of a store that had stopped for good.
 public nonisolated enum UsageUpdatesState: Equatable, Sendable, CaseIterable {
     /// Quota updates are running. Refresh does what its label says.
     case running
@@ -89,22 +82,22 @@ public nonisolated struct UsageUpdatesPresentation: Equatable, Sendable {
                 title: qfLocalized(
                     "updates.halted.title",
                     defaultValue: "Updates stopped",
-                    comment: "Card heading when the polling engine has stopped for this run of the app."
+                    comment: "Card heading when quota updates have stopped for this run of the app."
                 ),
                 detail: qfLocalized(
                     "updates.halted.detail",
                     defaultValue: "QotaFolio stopped checking your accounts. Your accounts and sign-ins are unchanged. Quit and reopen QotaFolio to start checking again.",
-                    comment: "Card body when the polling engine has stopped and no quota numbers are available."
+                    comment: "Card body when quota updates have stopped and no quota numbers are available."
                 ),
                 lastKnownDetail: qfLocalized(
                     "updates.halted.lastKnown",
                     defaultValue: "Showing last known remaining quota. Quit and reopen QotaFolio to start checking again.",
-                    comment: "Card banner over cached quota numbers when the polling engine has stopped."
+                    comment: "Card banner over cached quota numbers when quota updates have stopped."
                 ),
                 reason: qfLocalized(
                     "updates.halted.reason",
                     defaultValue: "QotaFolio stopped checking your accounts. Quit and reopen QotaFolio to start checking again.",
-                    comment: "Tooltip and VoiceOver hint on a Refresh control disabled because the polling engine stopped."
+                    comment: "Tooltip and VoiceOver hint on a Refresh control disabled because quota updates stopped."
                 ),
                 spokenSentence: qfLocalized(
                     "updates.halted.sentence",

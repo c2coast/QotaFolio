@@ -37,7 +37,8 @@ nonisolated func usage() -> String {
     each limit the provider reports, the percentage used, when it resets, and for the week and the
     model's week whether it lasts. --json prints the same as one document (schema \(StatusReport.schemaVersion)).
     usage prints the same rows for an agent to read cold: the moment with its date and zone, how old
-    each account's reading is, and how to read a forecast.
+    each account's reading is, and how to read a forecast. With QOTA_SESSION_WEEK set to the ISO time at which
+    the session's week resets, it also says which account the session runs on, when exactly one matches.
     room prints every agent of the Claude Code session it runs in, from QotaFolio's Room: each one's model,
     effort, context and what it is doing. Outside a session it prints every session. room <agent> prints
     one agent, named by its number, lead, or its name, with its latest lines or its final answer.
@@ -171,7 +172,10 @@ nonisolated func run(arguments: [String]) async -> Never {
     let words = TimeWords(timeZone: .current, twelveHour: Locale.current.clockIsTwelveHour, now: now)
 
     if command == "usage" {
-        print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words))
+        // The week comes in the environment, not as an argument, so a `qota` that does not know it ignores it
+        // where it would refuse an unknown argument. A value that is not a time is ignored.
+        let week = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
+        print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week, hidden: kept.hidden(hidden)))
         exit(QotaExit.ok.rawValue)
     }
 

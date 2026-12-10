@@ -6,7 +6,7 @@ import Store
 import Testing
 
 /// The reconnect rule on the paths the app runs: the catalog and the polling store over one store in a
-/// temporary folder, the engine and the vault on the item store in memory. A reconnect is what the add
+/// temporary folder, the vault on the item store in memory. A reconnect is what the add
 /// flow's coordinator does once the provider has answered or not: it marks the row connected on the new
 /// sign-in, settles the rule, and resets the polling's lineage. The launch repair is the vault's sweep
 /// with the catalog as its sink, then the rule with no identity, then the first reconcile of the store.
@@ -71,17 +71,17 @@ struct ReconnectTests {
             let record = try await UsageRecord.open(recorder, now: { Polls.moment },
                                                     log: Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "reconnect"))
             store = AccountsStore(
-                clock: clock, engine: UsagePollingEngine(clock: clock, vault: vault, transport: network, appVersion: "1.4.0"),
+                clock: clock, vault: vault, transport: network, appVersion: "1.4.0", subsystem: "net.c2coast.QotaFolio.tests",
                 activityLease: Unleased(), pathMonitorFactory: { StillPath() },
                 systemConditions: { PollingSystemConditions(isLowPowerModeEnabled: false, thermalPressure: .nominal) },
                 displayVisibilityProbe: { DisplayVisibility(areScreensAsleep: false, isSessionLocked: false) },
                 history: record)
         }
 
-        /// Stops the polling once the engine has heard every change, and closes the store once every
+        /// Stops the polling, and closes the store once every
         /// write is kept: the history's, then the list's, which a kept forgetting writes last.
         func quit() async {
-            await store.beginStop().wait()
+            store.stop()
             await store.history?.settled()
             await catalog.drainPendingCommits()
             await store.closeHistory()
@@ -105,7 +105,7 @@ struct ReconnectTests {
             Reconnect.settle(Polls.claude, signedIn: answer, catalog: catalog, store: store)
         }
 
-        /// The store once every write is in and the engine has heard every change, read again as a
+        /// The store once every write is in and the polling has stopped, read again as a
         /// relaunch reads it: the account's readings, and the account.
         func kept() async throws -> (readings: [SentReading], account: AccountConfig) {
             await quit()
@@ -224,9 +224,8 @@ struct ReconnectTests {
 /// An activity lease that takes nothing of the Mac.
 @MainActor
 final class Unleased: ProcessActivityLeasing {
-    private(set) var isHeld = false
-    func begin(reason: StaticString, isUserInitiated: Bool) { isHeld = true }
-    func end() { isHeld = false }
+    func begin(reason: StaticString, isUserInitiated: Bool) {}
+    func end() {}
 }
 
 /// A network path that never says anything.

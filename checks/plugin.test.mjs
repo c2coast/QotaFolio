@@ -7,83 +7,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { register, SENTENCE, TOOL, ROOM_TOOL, VERSION } from "../plugin/mod/register.ts";
-
-const MOD = "plugin/mod/register.ts";
-const HOME = "/Users/someone";
-const LINK = `${HOME}/.local/bin/qota`;
-const QOTA = "/Applications/QotaFolio.app/Contents/MacOS/qota";
-
-const hooks = [];
-register((event, matcher, hook) => {
-  if (typeof matcher === "function") hook = matcher, matcher = undefined;
-  hooks.push({ event, matcher, hook });
-  return { catch() {} };
-});
-
-// What `$.fs.stat(LINK, { resolve: true })` answers on Claude Code 2.1.334: a missing path rejects with
-// ENOENT last, and a dangling link is the link's own stat with no realPath.
-const MISSING = Symbol("missing");
-const DANGLING = Symbol("dangling");
-const stat = (real) =>
-  real === MISSING
-    ? Promise.reject(new Error(`qotafolio: $.fs.stat(${LINK}) failed: ENOENT`))
-    : Promise.resolve({ kind: "file", size: 1, mtimeMs: 1, isLink: true, ...(real === DANGLING ? {} : { realPath: real }) });
-
-// The mod reads Date.now(); a timer the test runs moves it on by the timer's wait. A mod that posts in a
-// loop with no wait never lets a timer of the test run, so the clock stops it at its fuse with an error.
-const clock = { offset: 0, reads: 0, fuse: Infinity };
-const now = Date.now;
-Date.now = () => {
-  if (++clock.reads > clock.fuse) throw new Error("the mod posts in a loop that never waits");
-  return now() + clock.offset;
-};
-
-export const SOCKET = "/Users/someone/Library/Application Support/net.c2coast.QotaFolio/hub.sock";
-
-// The Mac as the mod sees it. `run` answers `qota usage`; `qota socket` prints SOCKET. `fetch` answers the
-// app's socket; by default it never answers, as a paused app.
-function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {} }) {
-  const calls = { run: [], registered: [], fetch: [], timers: [] };
-  const link = { real }; // where ~/.local/bin/qota leads: a test may change it, as opening QotaFolio does
-  const allowed = {
-    tool: { register: async (tool) => void calls.registered.push(tool) },
-    env: { get: async (name) => (name === "HOME" ? HOME : assert.fail(`${MOD} read the variable ${name}.`)) },
-    fs: {
-      stat: async (path, options) =>
-        path === LINK && options?.resolve === true ? stat(link.real) : assert.fail(`${MOD} asked for ${path} ${JSON.stringify(options)}, not ${LINK} resolved.`),
-    },
-    process: {
-      run: async (argv, init) => {
-        calls.run.push({ argv, init });
-        return argv[1] === "socket" ? { exitCode: 0, stdout: `${SOCKET}\n`, stderr: "" } : run();
-      },
-    },
-    http: {
-      fetch: async (url, init) => {
-        assert.equal(init?.socketPath, SOCKET, `${MOD} sent a request that is not to the app's socket: ${url}`);
-        assert.ok(init.timeoutMs > 0 && init.timeoutMs <= 3000, `${MOD} sent a request with no short timeout: ${url}`);
-        calls.fetch.push({ url, init, body: init.body ? JSON.parse(init.body) : undefined });
-        return fetch(url, init);
-      },
-    },
-    session: {
-      id: async () => "session-1",
-      version: async () => ({ version: "2.1.334" }),
-      usage: async () => ({ context: { window: 1000000 } }),
-      messages: async () => [],
-      ...session,
-    },
-    agent: { list: async () => [] },
-    clock: { after: (ms, fn) => (calls.timers.push(() => ((clock.offset += ms), fn())), { cancel() {} }) },
-  };
-  const $ = new Proxy({}, {
-    get: (_, noun) => allowed[noun] ?? assert.fail(`${MOD} reached $.${String(noun)}. The plugin holds no call but the ones it names.`),
-  });
-  return { $, calls, link };
-}
-const hook = (event, tool) => hooks.find((h) => h.event === event && (tool === undefined || h.matcher?.tool === tool)).hook;
-const answer = async (state) => hook("tool.call", TOOL)(state.$, {}, null);
+import { SENTENCE, TOOL, ROOM_TOOL, VERSION } from "../plugin/mod/register.ts";
+import { MISSING, DANGLING, LINK, QOTA, SOCKET, hooks, hook, mac, answer, settle, begin, spawn, refused, clock } from "./plugin-harness.mjs";
 
 // Every event the mod hooks is known to Claude Code 2.1.332, the oldest build in use: one hook on an event a
 // build does not know takes the whole plugin away on that build, the usage tool with it, and says nothing.
@@ -96,6 +21,7 @@ test("the module's hooks: its two tools, Agent's description, and the Room's wat
   const shape = hooks.map((h) => `${h.event} ${JSON.stringify(h.matcher ?? null)}`);
   assert.deepEqual(shape, [
     "session.start null",
+    "session.measure null",
     `tool.call ${JSON.stringify({ tool: TOOL })}`,
     `tool.call ${JSON.stringify({ tool: ROOM_TOOL })}`,
     `tool.describe ${JSON.stringify({ tool: "Agent" })}`,
@@ -131,7 +57,7 @@ test("the tool's answer is qota's output byte for byte, from the app the link le
   const text = "A  week 42% used\n  resets Fri 13:00\n\n   é trailing   \n\n";
   const state = mac({ run: async () => ({ exitCode: 0, stdout: text, stderr: "noise\n" }) });
   assert.deepEqual(await answer(state), { result: text });
-  assert.deepEqual(state.calls.run, [{ argv: [QOTA, "usage"], init: { timeoutMs: 4000 } }]);
+  assert.deepEqual(state.calls.run, [{ argv: [QOTA, "usage"], init: { timeoutMs: 4000, env: {} } }]);
 });
 
 for (const [what, real] of [["a missing link", MISSING], ["a dangling link", DANGLING]]) {
@@ -190,16 +116,6 @@ test("Agent's description ends with the sentence, after whatever was there", asy
   );
 });
 
-const settle = async () => {
-  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
-};
-const begin = async (state) => {
-  await hook("session.start")(state.$, { cwd: "/work" }, async (e) => e);
-  await settle();
-};
-const spawn = (state, agentId) =>
-  hook("agent.spawn")(state.$, { description: `agent ${agentId}`, prompt: "Go.", tool_use_id: "toolu_1" }, async () => ({ agentId, model: "claude-haiku-5-5" }));
-const refused = (message) => () => Promise.reject(Object.assign(new Error(message), { name: "HooksError" }));
 
 test("the Room posts each change to the app's socket with a 300 ms wait, and one post at most is in flight", async () => {
   const state = mac({ run: async () => assert.fail("no usage asked") });

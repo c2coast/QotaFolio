@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -I
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
-  tools/standin <room|six|team|roomtool> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
-                [--seconds <n>]
+  tools/standin <room|six|team|roomtool|usagetool> [--build <version>] [--interactive] [--plugin <folder>] [--qota <path>]
+                [--seconds <n>] [--limits <epoch>]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
 DISABLE_AUTOUPDATER=1, from a Claude Code build called by its full path, and every request it makes goes to
@@ -10,6 +10,8 @@ the stand-in model (standin-model.py) on 127.0.0.1.
 
   room   three levels of agents, then three at once, one of which fails.
   six    six Bash calls and an answer.
+  usagetool  one Bash call, then the plugin's usage tool. It needs --plugin and --qota, as roomtool does. With
+         --limits its call of qota carries the week. Without, the session has no week, and the text names no account.
   roomtool  the main loop launches one agent, then calls the plugin's room tool: the tool's result is in the
          request that follows its call, in dump/.
   team   a teammate in a pane. It needs --interactive. The pane is a background process: the stand-in it2
@@ -24,6 +26,10 @@ the stand-in model (standin-model.py) on 127.0.0.1.
                  into a plugin folder it loads.
   --qota         The qota that the scratch HOME's .local/bin/qota points at, so a plugin finds an app.
                  With none, the scratch HOME has no link.
+  --limits       The week's reset, in epoch seconds. The stand-in model then sends every answer with the limits
+                 of an account (tools/standin-model.py says which), and the session's token is shaped as
+                 a gateway's, because Claude Code reads the limits only from a gateway's answers. With none,
+                 nothing changes: no limits, and the token the Room's proof has always used.
   --seconds      How long an interactive session may take before it fails (default 90).
 
 It prints the folder of its logs: dump/ holds every request and finals.log what the model said at each end,
@@ -32,11 +38,13 @@ It exits 0 only when the session ended as its script says: every final answer ca
 claude exited 0. It stops everything it started, by pid, also when it is interrupted.
 """
 import collections, fcntl, hashlib, json, os, pty, re, select, shutil, signal, socket, struct
-import subprocess, sys, tempfile, termios, time
+import base64, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 RELEASES = "https://downloads.claude.ai/claude-code-releases"
 BUILDS = "/tmp/qf-standin-builds"
+# A token with the shape of a gateway's key: its payload says {"aud": "claude-gateway"}.
+GATEWAY_TOKEN = ".".join(["standin", base64.urlsafe_b64encode(json.dumps({"aud": "claude-gateway"}).encode()).decode().rstrip("="), "sig"])
 
 # What the model says at each end, as dump/finals.log counts it, for each script.
 ENDS = {
@@ -44,8 +52,9 @@ ENDS = {
     "six": {"SIX-FINAL": 1},
     "team": {"TEAM-FINAL": 1, "LEAF-FINAL-ANSWER": 1},
     "roomtool": {"ROOMTOOL-FINAL": 1},
+    "usagetool": {"USAGETOOL-FINAL": 1},
 }
-PROMPT = {"room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM", "roomtool": "QF-ROOMTOOL"}
+PROMPT = {"room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM", "roomtool": "QF-ROOMTOOL", "usagetool": "QF-USAGETOOL"}
 
 started = []  # the pids this run started
 
@@ -159,12 +168,12 @@ def complete(logs, script):
     return all(have[word] >= n for word, n in ENDS[script].items())
 
 
-def environment(logs, port, script, interactive):
+def environment(logs, port, script, interactive, limits):
     home = f"{logs}/home"
     env = {"HOME": home, "USER": os.environ.get("USER", "standin"), "SHELL": "/bin/zsh", "LANG": "en_GB.UTF-8",
            "TMPDIR": "/tmp", "TERM": "xterm-256color", "CLAUDE_CONFIG_DIR": f"{logs}/cfg",
            "PATH": f"{home}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-           "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{port}", "ANTHROPIC_AUTH_TOKEN": "qf-standin",
+           "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{port}", "ANTHROPIC_AUTH_TOKEN": GATEWAY_TOKEN if limits else "qf-standin",
            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1", "DISABLE_AUTOUPDATER": "1"}
     if script == "team":
         # The stand-in it2 first on the PATH, and a terminal that says it is iTerm2.
@@ -178,7 +187,7 @@ def environment(logs, port, script, interactive):
 
 def settings(script):
     # "default" mode: a fresh interactive config starts in auto mode, whose safety check cannot reach the stand-in.
-    value = {"permissions": {"allow": ["Agent", "Bash", "mcp__qotafolio__room"], "defaultMode": "default"}}
+    value = {"permissions": {"allow": ["Agent", "Bash", "mcp__qotafolio__room", "mcp__qotafolio__usage"], "defaultMode": "default"}}
     if script == "team":
         value["teammateMode"] = "iterm2"
     return json.dumps(value)
@@ -243,7 +252,7 @@ def run_interactive(command, env, work, logs, script, seconds):
 
 def main():
     argv = sys.argv[1:]
-    options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90"}
+    options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90", "--limits": None}
     interactive = False
     script = None
     while argv:
@@ -255,9 +264,11 @@ def main():
         elif arg in ENDS and script is None:
             script = arg
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n] [--limits epoch]")
+    if options["--limits"] and not options["--limits"].isdigit():
+        die("--limits takes the week's reset in epoch seconds.")
     if script is None:
-        die("name a script: room, six, team or roomtool.")
+        die("name a script: room, six, team, roomtool or usagetool.")
     if script == "team" and not interactive:
         die("the team script needs --interactive: in a headless session the Agent tool's name makes a named subagent, not a teammate.")
 
@@ -294,14 +305,14 @@ def main():
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
-        start(["/usr/bin/python3", "-I", f"{HERE}/standin-model.py", str(port), f"{logs}/dump"], stderr=open(f"{logs}/model.err", "w"))
+        start(["/usr/bin/python3", "-I", f"{HERE}/standin-model.py", str(port), f"{logs}/dump", *([options["--limits"]] if options["--limits"] else [])], stderr=open(f"{logs}/model.err", "w"))
         for _ in range(50):
             try:
                 socket.create_connection(("127.0.0.1", port), 0.2).close()
                 break
             except OSError:
                 time.sleep(0.1)
-        env = environment(logs, port, script, interactive)
+        env = environment(logs, port, script, interactive, options["--limits"])
         t0 = time.time()
         if interactive:
             ok, reason = run_interactive(command, env, work, logs, script, float(options["--seconds"]))

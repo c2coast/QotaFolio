@@ -30,147 +30,43 @@ nonisolated extension DisplayVisibility {
 }
 
 @MainActor extension AccountsStore {
-    func installObservers(runEpoch: UInt64) {
-        guard isActiveRun(runEpoch) else { return }
+    /// Hears the Mac's sleep and wake, its screens, its session lock, its heat and power, its clock and its network
+    /// path, until `tearDownObservers()`.
+    func installObservers() {
         guard observerTasks.isEmpty, pathMonitor == nil else {
             assertionFailure("polling observers installed twice")
             return
         }
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NSWorkspace.shared.notificationCenter.notifications(
-                named: NSWorkspace.willSleepNotification
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleSleep(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NSWorkspace.shared.notificationCenter.notifications(
-                named: NSWorkspace.didWakeNotification
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleWake(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NSWorkspace.shared.notificationCenter.notifications(
-                named: NSWorkspace.screensDidSleepNotification
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleScreensDidSleep(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NSWorkspace.shared.notificationCenter.notifications(
-                named: NSWorkspace.screensDidWakeNotification
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleScreensDidWake(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in DistributedNotificationCenter.default().notifications(
-                named: SessionLockNotification.locked
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleSessionDidLock(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in DistributedNotificationCenter.default().notifications(
-                named: SessionLockNotification.unlocked
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleSessionDidUnlock(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NotificationCenter.default.notifications(
-                named: ProcessInfo.thermalStateDidChangeNotification
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleThermalStateChange(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NotificationCenter.default.notifications(
-                named: .NSProcessInfoPowerStateDidChange
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handlePowerStateChange(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NotificationCenter.default.notifications(
-                named: .NSSystemClockDidChange
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleSystemClockChange(runEpoch: runEpoch)
-            }
-        })
-
-        observerTasks.append(Task { @MainActor [weak self] in
-            for await _ in NotificationCenter.default.notifications(
-                named: .NSCalendarDayChanged
-            ) {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch)
-                else { return }
-                self.handleCalendarDayChange(runEpoch: runEpoch)
-            }
-        })
+        let workspace = NSWorkspace.shared.notificationCenter
+        observe(workspace, NSWorkspace.willSleepNotification) { $0.handleSleep() }
+        observe(workspace, NSWorkspace.didWakeNotification) { $0.handleWake() }
+        observe(workspace, NSWorkspace.screensDidSleepNotification) { $0.handleScreensDidSleep() }
+        observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.handleScreensDidWake() }
+        observe(DistributedNotificationCenter.default(), SessionLockNotification.locked) { $0.handleSessionDidLock() }
+        observe(DistributedNotificationCenter.default(), SessionLockNotification.unlocked) { $0.handleSessionDidUnlock() }
+        observe(.default, ProcessInfo.thermalStateDidChangeNotification) { $0.handleConditionsChange() }
+        observe(.default, .NSProcessInfoPowerStateDidChange) { $0.handleConditionsChange() }
+        observe(.default, .NSSystemClockDidChange) { $0.handleSystemClockChange() }
 
         let monitor = pathMonitorFactory()
         pathMonitor = monitor
-        observerTasks.append(Task { @MainActor [weak self, weak monitor] in
+        observerTasks.append(Task { [weak self, weak monitor] in
             guard let monitor else { return }
             for await satisfied in monitor.statusUpdates {
-                guard !Task.isCancelled,
-                      let self,
-                      self.isActiveRun(runEpoch),
-                      self.pathMonitor === monitor
-                else { return }
-                self.handleNetworkPath(satisfied: satisfied, runEpoch: runEpoch)
+                guard !Task.isCancelled, let self, self.pathMonitor === monitor else { return }
+                self.handleNetworkPath(satisfied: satisfied)
             }
         })
         monitor.start()
+    }
+
+    private func observe(_ center: NotificationCenter, _ name: Notification.Name, _ handle: @escaping @MainActor (AccountsStore) -> Void) {
+        observerTasks.append(Task { [weak self] in
+            for await _ in center.notifications(named: name) {
+                guard !Task.isCancelled, let self else { return }
+                handle(self)
+            }
+        })
     }
 }
 

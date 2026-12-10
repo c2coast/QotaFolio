@@ -1,7 +1,12 @@
 """The stand-in model that tools/standin runs: a Claude Messages API on 127.0.0.1 that answers from a
 script. Nothing reaches Anthropic.
 
-  standin-model.py <port> <folder>
+  standin-model.py <port> <folder> [<week reset, epoch seconds>]
+
+With a week reset, every answer carries the account's limits as Anthropic's headers do: one weekly window
+(21 % used) that resets at that time. It sends no five-hour window, because one that resets within hours
+is a time that moves with the clock, and a recording holds none. Claude Code reads the headers into the
+session's rate limits, so a plugin learns them. With none, no answer carries them.
 
 Every request body is saved whole as <folder>/<k>.json, and one line per request goes to
 <folder>/index.jsonl with its time, model, effort and script. Each final answer, and each refusal, adds
@@ -19,6 +24,7 @@ The first user text of a loop that holds `QF-` picks the script:
   QF-SIX                six Bash calls one after another, then an answer.
   QF-ROOMTOOL           launch one agent in the background, wait a second, call the plugin's room tool, then
                         answer with its result.
+  QF-USAGETOOL          one Bash call, then the plugin's usage tool, then an answer with its result.
   QF-TEAM               launch one teammate (name + team_name) with QF-LEAF, then answer.
 Anything else gets a one-line answer.
 
@@ -29,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1])
 DUMP = sys.argv[2]
+WEEK = int(sys.argv[3]) if len(sys.argv) > 3 else None
 os.makedirs(DUMP, exist_ok=True)
 lock = threading.Lock()
 counter = 0
@@ -103,6 +110,16 @@ def agent_input(tool, prompt, description, bg=False, extra=None):
     return out
 
 
+def limit_headers():
+    """The headers of an answer from an account with a weekly window, or none."""
+    if WEEK is None:
+        return {}
+    return {"anthropic-ratelimit-unified-7d-reset": str(WEEK), "anthropic-ratelimit-unified-7d-status": "allowed",
+            "anthropic-ratelimit-unified-7d-utilization": "0.21",
+            "anthropic-ratelimit-unified-status": "allowed", "anthropic-ratelimit-unified-reset": str(WEEK),
+            "anthropic-ratelimit-unified-representative-claim": "seven_day"}
+
+
 def final(word):
     with lock, open(os.path.join(DUMP, "finals.log"), "a") as f:
         f.write(word + "\n")
@@ -123,6 +140,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("content-type", "application/json")
         self.send_header("content-length", str(len(data)))
+        for name, value in limit_headers().items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -210,6 +229,12 @@ class Handler(BaseHTTPRequestHandler):
             if turns == 2:
                 return self.reply([("tool", "mcp__qotafolio__room", {})], "tool_use")
             return self.reply([("text", "ROOMTOOL-FINAL the room tool answered.")], "end_turn")
+        if verb == "QF-USAGETOOL":
+            if turns == 0:
+                return self.reply([("tool", "Bash", {"command": "true", "description": "an answer first"})], "tool_use")
+            if turns == 1:
+                return self.reply([("tool", "mcp__qotafolio__usage", {})], "tool_use")
+            return self.reply([("text", "USAGETOOL-FINAL " + last_tool_result(body)[:200])], "end_turn")
         if verb == "QF-TEAM":
             if turns == 0:
                 return self.reply([("tool", agent["name"], agent_input(agent, "QF-LEAF", "team leaf",
@@ -222,6 +247,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("content-type", "text/event-stream")
         self.send_header("cache-control", "no-cache")
         self.send_header("connection", "close")
+        for name, value in limit_headers().items():
+            self.send_header(name, value)
         self.end_headers()
         self.close_connection = True
 

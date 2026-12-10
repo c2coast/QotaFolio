@@ -156,8 +156,8 @@ export const walls = [
   },
   {
     folder: "app/hub/host/",
-    imports: ["Foundation", "Hub", "OSLog"],
-    importFix: "The app's hold on the hub starts it, stops it and logs a start that failed. The hub's work is in app/hub/.",
+    imports: ["Foundation", "Hub", "Kit", "OSLog"],
+    importFix: "The app's hold on the hub starts it, stops it, logs a start that failed, and hands the host Kit's session week of each post. The hub's work is in app/hub/.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The app hands the hub's socket, which its identity derives." },
     ],
@@ -267,8 +267,8 @@ export const walls = [
   },
   {
     folder: "app/accounts/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel", "Store", "Testing"],
-    importFix: "The accounts' tests run the catalog on a store in a temporary folder, and need nothing else.",
+    imports: ["Darwin", "Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Store", "Synchronization", "Testing"],
+    importFix: "The accounts' tests run the catalog on a store in a temporary folder, and post a session's work to the app's hub on a socket there, joined to the Collector on servers the test scripts. They need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the accounts works in a temporary folder, never in the home folder." },
     ],
@@ -304,6 +304,15 @@ export const walls = [
       { call: "ContinuousClock", pattern: /\bContinuousClock\b/g, fix: "The Collector waits on the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
       { call: "ProcessInfo", pattern: /\bProcessInfo\b/g, fix: "The Collector reads the Mac's power, heat and App Nap through what app/collector/system/ hands it." },
       { call: "NotificationCenter", pattern: /\b\w*NotificationCenter\b/g, fix: "The Collector hears the Mac's sleep, screens and clock through app/collector/system/, which observes them." },
+    ],
+  },
+  {
+    folder: "app/collector/pace/",
+    imports: ["Foundation", "Kit"],
+    importFix: "The pace is pure: it says when an account is next asked from the values it is handed, and the replay compiles it by path beside Kit alone. What reaches the Mac is in app/collector/system/.",
+    calls: [
+      ...pure("The pace"),
+      { call: "ContinuousClock", pattern: /\bContinuousClock\b|\bSuspendingClock\b/g, fix: "The pace is pure. Take now as a parameter." },
     ],
   },
   {

@@ -11,11 +11,11 @@ final class ProductionAppRuntime {
     private let network: any CancellableHTTPTransport
     private let endpointGuard: ProviderEndpointGuard
 
-    private let catalog: AccountCatalog
+    /// `AppContainer` reads this and `store` to join each session's post to the Collector, through `SessionWork`.
+    let catalog: AccountCatalog
     private let vault: QotaFolioTokenVault
 
-    private let pollingSystem: ProductionUsagePollingSystem
-    private let store: AccountsStore
+    let store: AccountsStore
     private let accountLifecycle: AccountLifecycleCoordinator
 
     private let visibility: PersistedAccountVisibilityController
@@ -93,15 +93,14 @@ final class ProductionAppRuntime {
         let startupReauthenticated = await LaunchSweep.run(catalog: catalog, vault: vault)
 
         // Each provider's usage request leaves through the same guard as every other request.
-        let pollingSystem = ProductionUsagePollingSystem(
+        let store = AccountsStore.onTheMac(
             clock: ContinuousPollClock(wall: clock),
             vault: vault,
             transport: endpointGuard,
             appVersion: version,
-            activityLease: AppNapLease(),
+            subsystem: identity.bundleID,
             history: record?.history
         )
-        let store = pollingSystem.store
         // A sign-in the sweep found landed and not recorded has no identity of its own yet, so the
         // reconnect rule keeps the account's history and puts its identity in doubt. The launch asks
         // the provider again once it starts.
@@ -229,9 +228,9 @@ final class ProductionAppRuntime {
                 // The store closes with the polling, after the accounts' last write, so its files can go
                 // with the support folder.
                 stopPolling: {
-                    _ = await pollingSystem.stopAndDrain()
+                    store.stop()
                     await catalog.drainPendingCommits()
-                    await pollingSystem.closeHistory()
+                    await store.closeHistory()
                 },
                 removeStatusItem: { statusItem.clearSavedStateAndRemove() },
                 quit: { requestApplicationTermination() }
@@ -266,7 +265,6 @@ final class ProductionAppRuntime {
             endpointGuard: endpointGuard,
             catalog: catalog,
             vault: vault,
-            pollingSystem: pollingSystem,
             store: store,
             accountLifecycle: accountLifecycle,
             visibility: visibility,
@@ -302,7 +300,6 @@ final class ProductionAppRuntime {
         endpointGuard: ProviderEndpointGuard,
         catalog: AccountCatalog,
         vault: QotaFolioTokenVault,
-        pollingSystem: ProductionUsagePollingSystem,
         store: AccountsStore,
         accountLifecycle: AccountLifecycleCoordinator,
         visibility: PersistedAccountVisibilityController,
@@ -325,7 +322,6 @@ final class ProductionAppRuntime {
         self.endpointGuard = endpointGuard
         self.catalog = catalog
         self.vault = vault
-        self.pollingSystem = pollingSystem
         self.store = store
         self.accountLifecycle = accountLifecycle
         self.visibility = visibility
@@ -413,12 +409,12 @@ final class ProductionAppRuntime {
         let writers = Task { @MainActor [self] in
             await accountLifecycle.beginOrdinaryShutdown()
             panelController.hide(reason: .termination)
-            _ = await pollingSystem.stopAndDrain()
+            store.stop()
             // The accounts' last write, then the store closes: after the stop, so nothing is still
             // arriving, and inside the same budget as every other drain. A quit that waits on a disk
             // is still a quit that waits.
             await catalog.drainPendingCommits()
-            await pollingSystem.closeHistory()
+            await store.closeHistory()
         }
         if await awaitWithinTerminationDeadline(
             Self.terminationBudget,

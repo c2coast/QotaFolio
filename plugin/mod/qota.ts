@@ -25,12 +25,12 @@ async function findQota($: any, words: Words): Promise<{ qota: string } | { refu
 }
 
 /** What one `qota <verb>` printed, or the one sentence that says why it printed nothing. */
-export async function runQota($: any, verb: string, words: Words): Promise<{ out: string } | { refused: string }> {
+export async function runQota($: any, verb: string, words: Words, env: Record<string, string> = {}): Promise<{ out: string } | { refused: string }> {
   const found = await findQota($, words)
   if ('refused' in found) return found
   let answer: { exitCode: number; stdout: string; stderr: string }
   try {
-    answer = await $.process.run([found.qota, verb], { timeoutMs: WAIT_MS })
+    answer = await $.process.run([found.qota, verb], { timeoutMs: WAIT_MS, env })
   } catch (err: any) {
     // Claude Code 2.1.334 rejects both with a HooksError and no code; only its message tells them apart:
     // "... aborted: still running after 4000ms" and "... failed to start: EACCES: permission denied, ...".

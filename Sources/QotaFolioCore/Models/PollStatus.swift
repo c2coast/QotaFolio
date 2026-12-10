@@ -17,15 +17,9 @@ public nonisolated enum AccountPollPhase: Equatable, Sendable {
   case configurationFailure
 }
 
+/// An account's status on the panel: how its last asking left it.
 public nonisolated struct AccountPollStatus: Equatable, Sendable {
   public let phase: AccountPollPhase
-  public let isRefreshing: Bool
-  public let lastAttemptAt: Date?
-  public let lastSuccessAt: Date?
-  public let nextAttemptAt: Date?
-  // COMPILER-PROVEN: with no declared init this struct could not be constructed by its SOLE WRITER, the polling engine in QotaFolioKit —
-  // the synthesized memberwise init of a public struct is internal. Publish by whole-value replacement built with this init
-  // (`pollStatus[id] = AccountPollStatus(...)`), never in-place field mutation of `let` members.
-  public init(phase: AccountPollPhase, isRefreshing: Bool, lastAttemptAt: Date?, lastSuccessAt: Date?, nextAttemptAt: Date?) {
-    self.phase = phase; self.isRefreshing = isRefreshing; self.lastAttemptAt = lastAttemptAt; self.lastSuccessAt = lastSuccessAt; self.nextAttemptAt = nextAttemptAt }
+  // The synthesized memberwise init of a public struct is internal, and the Collector, which writes it, is in another module.
+  public init(phase: AccountPollPhase) { self.phase = phase }
 }

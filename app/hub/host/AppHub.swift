@@ -1,5 +1,6 @@
 import Foundation
 import Hub
+import Kit
 import OSLog
 
 /// The app's hub. The app holds it while it holds its single-instance lease: it starts beside the runtime and
@@ -15,8 +16,10 @@ public final class AppHub {
     private let log: Logger
     private var starting: Task<Void, Never>?
 
-    public init(socket: URL, subsystem: String) {
-        hub = Hub(socket: socket)
+    /// `posted` is called on the main actor for each post the hub accepted, with the week of the session
+    /// that posted.
+    public init(socket: URL, subsystem: String, posted: @escaping @MainActor @Sendable (SessionWeek) -> Void = { _ in }) {
+        hub = Hub(socket: socket, posted: { week in Task { @MainActor in posted(week) } })
         log = Logger(subsystem: subsystem, category: "hub")
     }
 

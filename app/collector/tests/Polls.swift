@@ -7,9 +7,9 @@ import Synchronization
 import Testing
 
 /// What every test of the Collector's asking stands on: one moment, an account of each provider with
-/// its sign-in, and the engine on its real edges but the network and the clock. The vault is the real
+/// its sign-in, and the store on its real edges but the network, the clock and the Mac. The vault is the real
 /// one, on the item store in memory; the transport is the endpoint guard over servers the test scripts;
-/// every settled poll goes into a store in a temporary folder through the Collector's own record.
+/// every settled asking goes into a store in a temporary folder through the Collector's own record.
 /// Nothing here reaches the login Keychain, the network or the home folder.
 enum Polls {
     /// Mon 30 Nov 2026 12:00 UTC: 1,796,040,000 seconds after 1970 began.
@@ -33,38 +33,50 @@ enum Polls {
                       authorizationState: .connected)
     }
 
-    /// The engine on the servers given, with the test's clock, for the two accounts and their sign-ins,
-    /// recording into a store of its own, which the desk removes once it has read it.
+    /// The store on the servers given, with their clock, knowing the accounts given and recording into a store of
+    /// its own, which the desk removes once it has read it. It is not started: a test asks through the desk, or
+    /// starts it. Its displays are dark when the test says so, and it takes its activity lease from the test when
+    /// the test gives one.
     @MainActor
-    static func engine(_ servers: Servers) async throws -> (engine: UsagePollingEngine, desk: Desk) {
+    static func desk(_ servers: Servers, accounts: [QotaFolioModel.AccountID] = [claude, codex], dark: Bool = false,
+                     lease: any ProcessActivityLeasing = Unleased()) async throws -> Desk {
         let folder = FileManager.default.temporaryDirectory.appending(path: "collector-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return try await engine(on: servers, clock: servers.clock, itemStore: InMemoryItemStore(seeding: signIns),
-                                accounts: [config(claude), config(codex)], store: folder.appending(path: "history.sqlite"), owned: true)
-    }
-
-    /// The engine as the app builds it, for the app at 1.4.0: the vault on the item store given, both under
-    /// the endpoint guard over the transport given, and each poll's reports to a desk that records them in
-    /// the store given. A store the desk owns, it removes with its folder once it has read it.
-    @MainActor
-    static func engine(on transport: any CancellableHTTPTransport, clock: StandingClock, itemStore: InMemoryItemStore,
-                       accounts: [AccountConfig], store: URL, owned: Bool = false) async throws -> (engine: UsagePollingEngine, desk: Desk) {
-        let desk = try await Desk(store: store, owned: owned, now: { clock.wallNow() })
-        let network = ProviderEndpointGuard(underlying: transport, log: Unheard())
-        let vault = QotaFolioTokenVault(
-            itemStore: itemStore,
-            transport: network, now: { clock.wallNow() }, sink: desk, log: nil, revokers: [:])
-        let engine = UsagePollingEngine(clock: clock, vault: vault, transport: network, appVersion: "1.4.0")
-        await engine.attach(desk)
-        await engine.upsert(accounts, epochs: Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, 1) }))
-        return (engine, desk)
+        let file = folder.appending(path: "history.sqlite")
+        let record = try await UsageRecord.open(Recorder(file: file), now: { servers.clock.wallNow() },
+                                                log: Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "collector"))
+        let network = ProviderEndpointGuard(underlying: servers, log: Unheard())
+        let vault = QotaFolioTokenVault(itemStore: try InMemoryItemStore(seeding: signIns), transport: network,
+                                        now: { servers.clock.wallNow() }, sink: Uncatalogued(), log: nil, revokers: [:])
+        let store = AccountsStore(
+            clock: servers.clock, vault: vault, transport: network, appVersion: "1.4.0", subsystem: "net.c2coast.QotaFolio.tests",
+            activityLease: lease, pathMonitorFactory: { StillPath() },
+            systemConditions: { PollingSystemConditions(isLowPowerModeEnabled: false, thermalPressure: .nominal) },
+            displayVisibilityProbe: { DisplayVisibility(areScreensAsleep: dark, isSessionLocked: false) },
+            history: record)
+        store.reconcile(accounts: accounts.map(config), reauthenticated: [:])
+        return Desk(store: store, file: file)
     }
 }
 
-/// A poll clock that stands where the test puts it, so every time a test reads is the moment and what
-/// the servers moved it by. A wait on it, such as a flight's ceiling, ends only when it is cancelled.
+/// A poll clock that stands where the test puts it, so every time a test reads is the moment and what the servers
+/// and the test moved it by. A wait on it ends when the clock is moved to its deadline or past it, or when the wait
+/// is cancelled.
 final class StandingClock: PollClock {
-    private let elapsed = Mutex(Duration.zero)
+    private struct Sleeper {
+        let deadline: PollInstant
+        let wake: CheckedContinuation<Void, any Error>
+    }
+
+    private struct State {
+        var elapsed = Duration.zero
+        var sleepers: [UInt64: Sleeper] = [:]
+        /// The waits cancelled before they began to wait.
+        var cancelled: Set<UInt64> = []
+        var waits: UInt64 = 0
+    }
+
+    private let state = Mutex(State())
     let start: Date
 
     init(at start: Date) {
@@ -72,34 +84,70 @@ final class StandingClock: PollClock {
     }
 
     func advance(by duration: Duration) {
-        elapsed.withLock { $0 += duration }
+        let woken = state.withLock { state -> [Sleeper] in
+            state.elapsed += duration
+            let now = PollInstant(rawValue: state.elapsed)
+            let due = state.sleepers.filter { $0.value.deadline <= now }
+            for wait in due.keys { state.sleepers[wait] = nil }
+            return Array(due.values)
+        }
+        for sleeper in woken { sleeper.wake.resume() }
     }
 
-    func now() -> PollInstant { PollInstant(rawValue: elapsed.withLock { $0 }) }
+    func now() -> PollInstant { PollInstant(rawValue: state.withLock { $0.elapsed }) }
     func wallNow() -> Date { wallDate(for: now()) }
     func wallDate(for instant: PollInstant) -> Date { start.addingTimeInterval(instant.rawValue.timeIntervalValue) }
-    func duration(from start: PollInstant, to end: PollInstant) -> Duration { PollingPolicy.saturatingDuration(from: start, to: end) }
-    func adding(_ duration: Duration, to instant: PollInstant) -> PollInstant { PollingPolicy.saturatingAdding(duration, to: instant) }
 
     func sleep(until deadline: PollInstant, tolerance: Duration?) async throws {
-        guard deadline > now() else { return }
-        try await Task.sleep(for: .seconds(31_536_000))
+        let wait = state.withLock { state in
+            state.waits += 1
+            return state.waits
+        }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (wake: CheckedContinuation<Void, any Error>) in
+                let ended: Result<Void, any Error>? = state.withLock { state in
+                    if state.cancelled.remove(wait) != nil { return .failure(CancellationError()) }
+                    if deadline <= PollInstant(rawValue: state.elapsed) { return .success(()) }
+                    state.sleepers[wait] = Sleeper(deadline: deadline, wake: wake)
+                    return nil
+                }
+                if let ended { wake.resume(with: ended) }
+            }
+        } onCancel: {
+            let sleeper = state.withLock { state -> Sleeper? in
+                guard let sleeper = state.sleepers.removeValue(forKey: wait) else {
+                    state.cancelled.insert(wait)
+                    return nil
+                }
+                return sleeper
+            }
+            sleeper?.wake.resume(throwing: CancellationError())
+        }
     }
 }
 
 /// The providers' servers as a test scripts them. Each endpoint answers its requests with its answers in
 /// order, and with its last answer again for every request after them; an endpoint with no answer
-/// cannot be reached. Each request is kept as it came, with the most bytes it would take, and each
-/// answer takes two seconds of the clock.
+/// cannot be reached, and one that holds never answers. Each request is kept as it came, with the most
+/// bytes it would take, and each answer takes two seconds of the clock.
 final class Servers: CancellableHTTPTransport {
     struct Answer: Sendable {
         let status: Int
         var headers: [String: String] = [:]
         let body: Data
+        /// Whether the server never answers, and the request waits until it is cancelled.
+        var holds = false
 
         init(_ status: Int, headers: [String: String] = [:], _ body: String) {
             (self.status, self.headers, self.body) = (status, headers, Data(body.utf8))
         }
+
+        /// A server that takes the request and never answers it.
+        static let hold = {
+            var answer = Answer(0, "")
+            answer.holds = true
+            return answer
+        }()
     }
 
     struct Sent: Sendable {
@@ -131,6 +179,12 @@ final class Servers: CancellableHTTPTransport {
             if answers.count > 1 { state.answers[endpoint] = Array(answers.dropFirst()) }
             return first
         }
+        if answer?.holds == true {
+            return CancellableHTTPRequest {
+                try? await Task.sleep(for: .seconds(31_536_000))
+                return .cancelled
+            }
+        }
         clock.advance(by: Self.takes)
         guard let answer, let url = request.url,
               let response = HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: answer.headers)
@@ -141,45 +195,59 @@ final class Servers: CancellableHTTPTransport {
     }
 }
 
-/// The store's side of the engine, as a test needs it: every report in the order it came, and each
-/// settled poll recorded through the Collector's own record, into a store in a folder of the desk's own.
-/// It is the vault's catalog too, which hears what the vault tells it and keeps none of it.
+/// The store as a test drives it: an asking for a reason, the account's phase as the panel reads it, and the
+/// askings the store kept, read back once every write is in.
 @MainActor
-final class Desk: PollReporting, AccountAuthorizationStateSink {
-    private(set) var reports: [PollReport] = []
-    private let store: URL
-    private let owned: Bool
-    private let record: UsageRecord
+final class Desk {
+    let store: AccountsStore
+    private let file: URL
 
-    init(store: URL, owned: Bool, now: @escaping @Sendable () -> Date) async throws {
-        (self.store, self.owned) = (store, owned)
-        record = try await UsageRecord.open(Recorder(file: store), now: now, log: Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "collector"))
+    init(store: AccountsStore, file: URL) {
+        (self.store, self.file) = (store, file)
     }
 
-    func receive(_ report: PollReport) {
-        reports.append(report)
-        record.record(report)
+    /// Asks for the account now, for `trigger`, as an event of the app asks the store, and returns once the asking
+    /// it made, if its pace let one begin, has ended.
+    func poll(_ id: QotaFolioModel.AccountID, _ trigger: PollTrigger) async {
+        store.attend(id, trigger)
+        await settled()
     }
 
-    func manualParticipantSettled(_ id: QotaFolioModel.AccountID, cycle: UInt64) {}
-    func recordConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) async {}
-    func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) async {}
+    /// Returns once no asking is in the air.
+    func settled() async {
+        for loop in store.loops.values {
+            await loop.asking?.task.value
+        }
+    }
 
-    /// The store once every write so far is in, opened to read only. Nothing is recorded after it.
+    /// How the account's last asking left it, as the panel reads it.
+    func phase(_ id: QotaFolioModel.AccountID) -> AccountPollPhase? {
+        store.pollStatus[id]?.phase
+    }
+
+    /// The store once the run is stopped and every write so far is in, opened to read only.
     func kept() async throws -> Recorder {
-        await record.close()
-        return try Recorder(readingOnly: store)
+        store.stop()
+        await store.closeHistory()
+        return try Recorder(readingOnly: file)
     }
 
-    /// Every asking the store kept, with its answer, once every write so far is in.
+    /// Every asking the store kept, with its answer, once every write so far is in. The store's folder goes after.
     func answered() async throws -> [(asking: Asking, answer: Data)] {
         let recorder = try await kept()
         defer {
             try? recorder.close()
-            if owned { try? FileManager.default.removeItem(at: store.deletingLastPathComponent()) }
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
         }
         return try await recorder.answered()
     }
+}
+
+/// The vault's catalog, which hears what the vault tells it and keeps none of it.
+@MainActor
+final class Uncatalogued: AccountAuthorizationStateSink {
+    func recordConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) async {}
+    func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) async {}
 }
 
 /// A log that hears what the endpoint guard tells it, and keeps none of it.

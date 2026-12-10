@@ -23,10 +23,11 @@ struct RoomContractTests {
         var body: SessionPost
     }
 
-    /// The posts in order. A post that does not decode fails the test with its line and its path in the post.
-    static func recorded() throws -> [Recorded] {
+    /// The posts of a recording of `recordings/room/`, in order. A post that does not decode fails the test with its
+    /// line and its path in the post.
+    static func recorded(_ name: String = "three-levels") throws -> [Recorded] {
         let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "recordings/room/three-levels/posts.jsonl")
+            .appending(path: "recordings/room/\(name)/posts.jsonl")
         return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").enumerated().map { index, line in
             do {
                 return try JSONDecoder().decode(Recorded.self, from: Data(line.utf8))
@@ -102,5 +103,25 @@ struct RoomContractTests {
 
             """)
         #expect(fresh == [true] + Array(repeating: false, count: 50))
+    }
+
+    /// `recordings/room/limits/` holds the stand-in session `tools/standin six --limits 1797156000`, on Claude Code
+    /// 2.1.334: three posts. The first left before Claude Code had an answer, so it carries no limits. The other two
+    /// carry the stand-in's one window, the week, which resets 1,797,156,000 seconds after 1970: 10:00:00 UTC on
+    /// Sunday 13 December 2026. The mod's own test, `checks/room-limits.test.mjs`, makes the same posts.
+    @Test("A session's posts with its limits decode, and say the stand-in's week from Claude Code's first answer on")
+    func limits() throws {
+        let posts = try Self.recorded("limits")
+        let stand = Date(timeIntervalSince1970: 1_797_156_000)
+        let said = [LimitSaid(kind: "seven_day", resetsAt: stand)]
+        #expect(posts.map(\.body.session.limits) == [nil, said, said])
+        let week = SessionWeek.resets(ResetTime(stand))
+        var room = Room()
+        var weeks: [SessionWeek] = []
+        for post in posts {
+            _ = room.take(post.body, from: post.pid, at: post.at)
+            weeks.append(room.week(of: post.pid))
+        }
+        #expect(weeks == [.unknown, week, week])
     }
 }

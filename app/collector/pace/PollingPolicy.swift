@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 public nonisolated enum PollingPolicy {
     public static let hardFloor: Duration = .seconds(180)
@@ -14,17 +13,16 @@ public nonisolated enum PollingPolicy {
     public static let manualCompletionLinger: Duration = .seconds(5)
     public static let wakeCoalesce: Duration = .seconds(3)
     public static let usageFlightTimeout: Duration = .seconds(300)
+    /// How old an account's newest reading grows while sessions report work on it, and how late its timer may
+    /// fire. One wake in three minutes costs nothing, so the timer is held to the second.
+    public static let workAge: Duration = .seconds(180)
+    public static let workTolerance: Duration = .seconds(1)
 
     private static let attosecondsPerSecond = Int128(1_000_000_000_000_000_000)
     private static let maximumDurationAttoseconds =
         Int128(Int64.max) * attosecondsPerSecond + (attosecondsPerSecond - 1)
     private static let minimumDurationAttoseconds =
         Int128(Int64.min) * attosecondsPerSecond - (attosecondsPerSecond - 1)
-
-    static let maximumInstantValue = Duration(
-        secondsComponent: Int64.max,
-        attosecondsComponent: 999_999_999_999_999_999
-    )
 
     public static func representableDelay(
         _ requested: Duration,
@@ -85,7 +83,7 @@ public nonisolated enum PollingPolicy {
 
     /// The one definition of the consecutive-failure widening curve.
     ///
-    /// The engine writes this into the account's failure backoff, and `AdaptiveCadence` reads the
+    /// The pace writes this into the account's failure wait, and `AdaptiveCadence` reads the
     /// same curve for its scheduled delay. Two layers, one authority: an attention trigger cannot
     /// reach a request that the scheduled cadence would refuse.
     public static func failureBackoff(consecutiveFailures: Int) -> Duration {
@@ -94,35 +92,33 @@ public nonisolated enum PollingPolicy {
         return min(failureBackoffBase * (1 << (streak - 1)), cadenceCeiling)
     }
 
-    public static func isPollable(_ phase: AccountPollPhase) -> Bool {
-        switch phase {
-        case .waitingForFirstSnapshot, .current, .stale:
-            true
-        case .suspendedForReauthentication, .configurationFailure:
-            false
-        }
-    }
 
-    public static func isAttention(_ trigger: PollTrigger) -> Bool {
-        switch trigger {
-        case .panelOpened, .wake, .networkRestored, .manual, .accountAdded:
-            true
-        case .scheduled, .contextChanged:
-            false
-        }
-    }
 
-    public static func priority(for trigger: PollTrigger) -> TaskPriority? {
-        isAttention(trigger) ? .userInitiated : nil
-    }
 }
 
+/// What made the app ask an account.
 public nonisolated enum PollTrigger: Equatable, Sendable {
+    /// The pace's own time.
     case scheduled
+    /// The pace's time for an account a session reported work on. The store keeps it as `scheduled`.
+    case work
     case panelOpened
     case wake
     case networkRestored
     case manual
     case accountAdded
-    case contextChanged
+
+    /// Whether somebody turned to the numbers just now: such an asking does not wait out a fresh reading.
+    public var isAttention: Bool {
+        switch self {
+        case .panelOpened, .wake, .networkRestored, .manual, .accountAdded: true
+        case .scheduled, .work: false
+        }
+    }
+
+    /// Whether somebody waits for this asking: an attention, or a session at work. Such an asking may spend an
+    /// expensive or constrained network, and keeps the process out of App Nap.
+    public var userIsWaiting: Bool {
+        isAttention || self == .work
+    }
 }
