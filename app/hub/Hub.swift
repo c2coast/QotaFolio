@@ -5,7 +5,8 @@ import Kit
 
 /// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v1/session`, and
 /// `qota room` and the `room` tool ask `GET /v1/room`. The hub frames the HTTP, learns the caller's process
-/// from the kernel, watches that process end, and hands Kit's `Room` plain values: the post, the process,
+/// from the kernel, fills a post with what only that process's command line says (`ClaudeFlags`), watches that
+/// process end, and hands Kit's `Room` plain values: the post, the process,
 /// its ancestors and the time on the Mac's clock. The Room's rules and its text are Kit's. Nothing is
 /// written but the socket's file.
 ///
@@ -24,6 +25,8 @@ public actor Hub {
     private var connections: [Int32: Connection] = [:]
     /// The watch on each process that holds a seat.
     private var watches: [Int32: any DispatchSourceProcess] = [:]
+    /// What each process that holds a seat said on its command line, read at its first post.
+    private var flags: [Int32: ClaudeFlags] = [:]
     /// What one read takes from a socket, made once.
     private var chunk = [UInt8](repeating: 0, count: 64 << 10)
 
@@ -79,6 +82,7 @@ public actor Hub {
         connections.values.forEach(drop)
         watches.values.forEach { $0.cancel() }
         watches = [:]
+        flags = [:]
         room = Room()
         unlink(socket.path)
     }
@@ -133,12 +137,15 @@ public actor Hub {
     private func answer(_ request: Request, from pid: Int32) -> Response {
         switch Question(request) {
         case .session(let body):
-            let post: SessionPost
+            var post: SessionPost
             do {
                 post = try JSONDecoder().decode(SessionPost.self, from: body)
             } catch {
                 return .text("The post does not read as a session: \(Self.reason(error))\n", status: 400)
             }
+            let said = flags[pid] ?? ClaudeFlags(ProcessTable.arguments(of: pid) ?? [])
+            flags[pid] = said
+            post.session = said.fill(post.session)
             let fresh = room.take(post, from: pid, at: clock())
             watch(pid)
             return Response(status: 200, body: fresh ? #"{"seat":"new"}"# : "{}", json: true)
@@ -212,6 +219,7 @@ public actor Hub {
 
     private func ended(_ pid: Int32) {
         watches.removeValue(forKey: pid)?.cancel()
+        flags[pid] = nil
         room.end(pid)
     }
 }
