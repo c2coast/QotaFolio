@@ -68,4 +68,37 @@ struct UsageTextTests {
             "  The account needs a new sign-in.",
         ])
     }
+
+    // MARK: - The session's account
+
+    /// The accounts' sessions reset at 14:00 on Wed 3 Dec 2025, and their weeks at the times below.
+    static func weekly(_ name: String, resetting resets: TimeInterval) -> SentReading {
+        SentReading(account: AccountID(name), at: now.addingTimeInterval(-19 * 60), limits: [
+            .init(kind: .week, used: 38, resets: now.addingTimeInterval(resets)),
+        ])
+    }
+
+    static let a = account("Attilus", signIn: .connected)
+    static let b = account("Other", signIn: .connected)
+
+    func text(_ week: SessionWeek?) -> String {
+        UsageText.text([Self.a, Self.b], readings: [[Self.weekly("Attilus", resetting: 86_400)], [Self.weekly("Other", resetting: 2 * 86_400)]],
+                       askings: [], words: Self.words, sessionWeek: week)
+    }
+
+    @Test func `the account whose week matches is marked, and no other`() {
+        let heads = text(.resets(ResetTime(Self.now.addingTimeInterval(86_400)))).components(separatedBy: "\n").filter { $0.contains("(Claude)") }
+        #expect(heads == ["Attilus (Claude), this session's account, read 19 min ago", "Other (Claude), read 19 min ago"])
+    }
+
+    @Test func `the text is as it was when no week is given, when none matches, and when two do`() {
+        let plain = text(nil)
+        #expect(!plain.contains("this session's account"))
+        #expect(text(.noWeek) == plain)
+        #expect(text(.unknown) == plain)
+        #expect(text(.resets(ResetTime(Self.now))) == plain)
+        let twins = UsageText.text([Self.a, Self.b], readings: [[Self.weekly("Attilus", resetting: 86_400)], [Self.weekly("Other", resetting: 86_401)]],
+                                   askings: [], words: Self.words, sessionWeek: .resets(ResetTime(Self.now.addingTimeInterval(86_400))))
+        #expect(!twins.contains("this session's account"))
+    }
 }

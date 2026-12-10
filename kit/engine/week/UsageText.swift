@@ -7,28 +7,37 @@ import Foundation
 /// sentence, as the panel and `qota status` say them. What this adds is what a reader with no
 /// panel in front of it cannot guess: the moment, its date and its zone, how many accounts there
 /// are, what a percent counts, how old each account's reading is, and that a verdict is a forecast.
+///
+/// Given the week of the session that asks, it says which account the session runs on: the heading of the one
+/// account that week matches reads "this session's account". With no week, or with none or two accounts
+/// matching, the text is the same as without it.
 public enum UsageText {
-    public static func text(_ accounts: [Account], readings: [[SentReading]], askings: [Asking], words: TimeWords) -> String {
+    public static func text(
+        _ accounts: [Account], readings: [[SentReading]], askings: [Asking], words: TimeWords, sessionWeek: SessionWeek? = nil
+    ) -> String {
         let made = "QotaFolio usage at \(words.date(words.now)) (\(words.calendar.timeZone.identifier))."
         guard !accounts.isEmpty else {
             return made + " No accounts to show: none has been added, or every one is hidden in QotaFolio's Settings."
         }
         var lines = [made + " \(accounts.count) \(accounts.count == 1 ? "account" : "accounts")."
                      + " Each percent is the share of that limit already used.", ""]
+        let theirs = sessionWeek.flatMap { week in
+            SessionAccounts.account(on: week, among: accounts, newest: readings.compactMap { $0.last { $0.at <= words.now }?.reading })
+        }
         for account in accounts {
             let own = readings.first { $0.first?.account == account.id } ?? []
-            lines += said(account, own, askings.first { $0.account == account.id }, words: words) + [""]
+            lines += said(account, own, askings.first { $0.account == account.id }, words: words, isSessions: account == theirs) + [""]
         }
         lines.append(howToRead)
         return lines.joined(separator: "\n")
     }
 
-    static func said(_ account: Account, _ readings: [SentReading], _ asked: Asking?, words: TimeWords) -> [String] {
+    static func said(_ account: Account, _ readings: [SentReading], _ asked: Asking?, words: TimeWords, isSessions: Bool = false) -> [String] {
         let newest = readings.last { $0.at <= words.now }
         let now = AccountNow(readings: readings.map(\.reading), asked: asked, words: words)
         var heading = account.name + " (" + account.provider.product
         if let plan = newest?.plan, !plan.isEmpty { heading += " · " + plan }
-        heading += "), " + (newest.map { "read " + age(words.now.timeIntervalSince($0.at)) } ?? "never read")
+        heading += ")" + (isSessions ? ", this session's account" : "") + ", " + (newest.map { "read " + age(words.now.timeIntervalSince($0.at)) } ?? "never read")
 
         var notes = now?.failed.map { [$0.sentence] } ?? []
         // A sign-in lost after an asking that failed for another reason is said too: it does not come back by itself.
