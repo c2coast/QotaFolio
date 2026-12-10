@@ -263,7 +263,7 @@ def main():
         elif arg in ENDS and script is None:
             script = arg
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n] [--limits epoch]")
     if options["--limits"] and not options["--limits"].isdigit():
         die("--limits takes the week's reset in epoch seconds.")
     if script is None:
