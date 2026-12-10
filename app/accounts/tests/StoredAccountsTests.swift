@@ -2,6 +2,7 @@ import Foundation
 import Kit
 import QotaFolioCore
 import QotaFolioModel
+@testable import Store
 import Testing
 
 /// The store's answer about the accounts, as the app's load state, on stores in a temporary folder.

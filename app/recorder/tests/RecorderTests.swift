@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+@testable import Store
 import Testing
 
 /// The Recorder on its own: what an asking leaves, what the store says of its accounts, the watch

@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioModel
+import Store
 
 /// The store as `qota` reads it, opened to read only: the accounts by the app's own rule, and while
 /// they are loaded, each account's recent readings, its newest reading and its newest asking. The

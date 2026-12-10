@@ -2,6 +2,7 @@ import Foundation
 import Kit
 import QotaFolioCore
 import QotaFolioModel
+import Store
 import Testing
 
 /// The reconnect rule as a table, and the mark it leaves on the list. Each verdict is worked by hand

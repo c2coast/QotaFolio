@@ -1,6 +1,7 @@
 import Foundation
 internal import GRDB
 import Kit
+@testable import Store
 import Testing
 
 /// What a launch, a poll and `qota status` cost: the readings they need, and never the whole store.

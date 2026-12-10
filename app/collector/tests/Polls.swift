@@ -2,6 +2,7 @@ import Foundation
 import Kit
 import OSLog
 import QotaFolioCore
+import Store
 import Synchronization
 import Testing
 

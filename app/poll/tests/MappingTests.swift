@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+import Store
 import Testing
 
 /// A poll's reading through the store and back to the old tree's snapshot, and its failure in Kit's

@@ -80,10 +80,6 @@ targets:
     platform: macOS
     sources:
       - Sources/QotaFolioKit
-      - path: app/recorder
-        excludes: ["legacy/**", "tests/**"]
-      - path: app/recorder/legacy
-        excludes: ["tests/**"]
       - path: app/poll
         excludes: ["tests/**"]
       - path: app/accounts
@@ -118,6 +114,7 @@ targets:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: Kit, link: true }
       - { target: Graph, link: true }
+      - { target: Store, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB }
@@ -140,8 +137,6 @@ targets:
       - Sources/Qota
       - path: app/settings/hidden
         excludes: ["tests/**"]
-      - path: app/recorder
-        excludes: ["tests/**"]
       - app/poll/Sent.swift
       - app/accounts/StoredAccounts.swift
       - app/accounts/StoredUsage.swift
@@ -151,6 +146,7 @@ targets:
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioModel }
       - { target: Kit }
+      - { target: Store }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -600,7 +596,7 @@ targets:
       - app/settings/legacy
       - app/settings/hidden
       - app/main/tests
-      - app/recorder
+      - app/recorder/tests
       - app/poll
       - app/accounts
       - app/vault
@@ -622,6 +618,7 @@ targets:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
+      - { target: Store }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated

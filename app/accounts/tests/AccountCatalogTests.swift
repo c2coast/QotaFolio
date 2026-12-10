@@ -2,6 +2,7 @@ import Foundation
 import Kit
 import QotaFolioCore
 import QotaFolioModel
+import Store
 import Testing
 
 /// The rules of the list, and what a write leaves, on a store in a temporary folder. Each expected

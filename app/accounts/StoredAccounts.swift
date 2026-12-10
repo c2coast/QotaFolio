@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioModel
+import Store
 
 /// What the store says of the accounts, in the three states the app acts on, and only those.
 ///

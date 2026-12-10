@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioModel
+@testable import Store
 import Testing
 
 /// The one migration from version 1.0.0, on files its own encoders wrote. Each expected value is worked

@@ -2,6 +2,7 @@ import Foundation
 import Kit
 import OSLog
 import QotaFolioCore
+import Store
 import Testing
 
 /// The reconnect rule on the paths the app runs: the catalog and the polling store over one store in a
