@@ -90,6 +90,8 @@ struct CardRulesTests {
             return try #require(H.room([H.agent("p1", started: 1)] + kids).cards(for: [7], at: H.at(60)).cards.first?.family).agents.map(\.name)
         }
         #expect(try names("Probe the hub", "Probe the hub") == ["hub 1", "hub 2"])
+        // Launched under different names, both come out "cart": their verbs go, and "cart" is shared by more than half.
+        #expect(try names("Check the cart", "Review the cart", "Draft the page") == ["cart 1", "cart 2", "page"])
         // Only small words are left: they stay, since a name must say something.
         #expect(try names("Check the", "Check the") == ["the 1", "the 2"])
         #expect(try names("Map the store's five readers and writers") == ["store five readers"])

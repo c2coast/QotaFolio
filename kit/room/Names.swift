@@ -11,7 +11,8 @@ func numbered(_ names: [String]) -> [String] {
 
 /// Each sibling's short name: its words without a leading verb, without the words that more than half of its
 /// siblings share, and without small words, three at most. When nothing is left, its words without the verb
-/// stay. Siblings launched under one name are numbered in start order: `cart 1`, `cart 2`.
+/// stay. Siblings whose short names come out equal are numbered in start order, `cart 1` and `cart 2`, whatever
+/// their launches said: "Check the cart" and "Review the cart" are both `cart`.
 func shortNames(_ names: [String]) -> [String] {
     let words = names.map { $0.replacing("’", with: "'").replacing(leadingVerb, with: "").split(separator: " ").map(String.init) }
     let n = words.count
@@ -25,7 +26,7 @@ func shortNames(_ names: [String]) -> [String] {
             .replacing(/'s\b/.ignoresCase(), with: "").replacing(/[:,.;]+$/, with: "").trimmingCharacters(in: .whitespaces)
         return pick.isEmpty ? name : pick
     }
-    return zip(short, numbers(names)).map { name, k in k.map { "\(name) \($0)" } ?? name }
+    return zip(short, numbers(short)).map { name, k in k.map { "\(name) \($0)" } ?? name }
 }
 
 /// For each name, its number among the equal names before it and itself, from 1. Nil for a name said once.

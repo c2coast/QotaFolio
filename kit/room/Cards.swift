@@ -37,8 +37,8 @@ import Foundation
 /// - `key`, `rightToLeft`, `context`, `state`, `failure`, `family`: as a card's.
 /// - `name`: a short name, the same at every height: the launch's words without a leading verb, the words
 ///   that more than half of its siblings share and the small words, three words at most. When that leaves
-///   nothing, the words after the verb stay, without their small words. Siblings launched under one name are
-///   numbered, `cart 1` and `cart 2`.
+///   nothing, the words after the verb stay, without their small words. Siblings whose short names come out
+///   equal are numbered in start order, `cart 1` and `cart 2`, whatever their launches said.
 /// - `model`, `effort`: only when its label is not the family's.
 /// - `newest`: its newest unit, as its card would end with. Left out when it has none.
 ///
