@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+import Store
 import Testing
 
 @Suite("The reader of version 1.0.0's history")

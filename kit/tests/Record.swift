@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+import Store
 import Testing
 
 /// The frozen record: version 1.0.0's history file of the owner's two accounts, A and B, from

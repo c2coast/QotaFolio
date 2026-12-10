@@ -52,8 +52,8 @@ export const walls = [
   },
   {
     folder: "kit/tests/",
-    imports: ["Foundation", "Kit", "Testing"],
-    importFix: "kit's tests use Kit and Swift Testing. A test of the app's code goes beside that code.",
+    imports: ["Foundation", "Kit", "Store", "Testing"],
+    importFix: "kit's tests use Kit and Swift Testing, and read the frozen record through Store's reader of 1.0.0's history. A test of the app's code goes beside that code.",
     calls: [],
   },
   {
