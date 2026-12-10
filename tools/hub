@@ -3,7 +3,10 @@
 # file. A Claude Code session, the mod and qota room can then be proved with no app on screen: the mod posts to
 # the path, and `curl --unix-socket <path> http://qotafolio/v1/room` asks the room as qota does.
 #
-#   tools/hub <socket path>
+#   tools/hub <socket path> [--work-log <file>]
+#
+# --work-log writes one line for each post the hub accepts: epoch milliseconds, a space, and the session's week
+# as `unknown`, `none` or an ISO time. The file is made new at the start.
 #
 # A socket's path holds at most 103 bytes, so give a short one, such as /tmp/qf-hub/hub.sock. A file at the path
 # is removed first. The hub keeps the Room in memory and writes nothing else.

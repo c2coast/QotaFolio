@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 @testable import Hub
+import Kit
 import Testing
 
 /// The hub on a real socket in a temporary folder, asked at 14:32:05 UTC on 10 December 2026. Every text
@@ -45,6 +46,30 @@ struct HubTests {
                 launched by lead at 14:31:35
 
                 """))
+        }
+    }
+
+    /// 2026-12-13T10:00:00Z is 1 797 156 000 s since 1970: 14:32:05 on 10 December is 1 796 913 125, three days
+    /// on is 259 200 s more, and 14:32:05 to 10:00:00 is 4 h 32 min 5 s, 16 325 s, back.
+    static let week = ResetTime(Date(timeIntervalSince1970: 1_797_156_000))
+
+    static func limits(_ json: String) -> String {
+        #"{"session": {"id": "s1", "limits": \#(json)}, "agents": []}"#
+    }
+
+    @Test("The closure is called once for each accepted post, with the week of the seat that posted, and not for a post that got 400")
+    func hostIsTold() async throws {
+        let told = Told()
+        try await withHub(at: Self.now, posted: { told.add($0) }) { _, socket in
+            let poster = Caller(socket)
+            poster.send(Caller.post(Self.session("s1", named: "one")))
+            poster.send(Caller.post(Self.limits(#"[{"kind": "five_hour", "resetsAt": "2026-12-10T16:00:00.000Z"}, {"kind": "seven_day", "resetsAt": "2026-12-13T10:00:00.000Z"}]"#)))
+            poster.send(Caller.post(Self.limits(#"[{"kind": "five_hour", "resetsAt": "2026-12-10T16:00:00.000Z"}]"#)))
+            poster.send(Caller.post(Self.limits(#"[{"kind": "seven_day", "resetsAt": "2101-01-01T00:00:00.000Z"}]"#)))
+            poster.send(Caller.post(#"{"session": {"name": "no id"}, "agents": []}"#))
+            let heard = poster.answers(5)
+            #expect(heard.map { if case .answer(let status, _) = $0 { status } else { 0 } } == [200, 200, 200, 400, 400])
+            #expect(told.all == [.unknown, .resets(Self.week), .noWeek])
         }
     }
 

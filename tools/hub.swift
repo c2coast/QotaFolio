@@ -2,16 +2,26 @@ import Darwin
 import Dispatch
 import Foundation
 import Hub
+import Kit
 
 /// `tools/hub`: the app's real hub on a socket path it is given, until Ctrl-C or SIGTERM stops it and
 /// removes the socket's file. The shell script `tools/hub` builds this.
+///
+/// `--work-log <file>` writes one line for each post the hub accepts: the Mac's time in epoch
+/// milliseconds, a space, and the session's week as `unknown`, `none` or an ISO time.
 @main
 enum HubTool {
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
-        guard arguments.count == 1, !arguments[0].hasPrefix("-") else { say("usage: tools/hub <socket path>"); exit(64) }
+        let log = arguments.count == 3 && arguments[1] == "--work-log" ? arguments[2] : nil
+        guard arguments.count == 1 || log != nil, !arguments[0].hasPrefix("-") else {
+            say("usage: tools/hub <socket path> [--work-log <file>]")
+            exit(64)
+        }
         let socket = URL(filePath: arguments[0])
-        let hub = Hub(socket: socket)
+        let workLog = log.map { WorkLog(path: $0) }
+        let posted: (@Sendable (SessionWeek) -> Void)? = workLog.map { workLog in { @Sendable week in workLog.add(week) } }
+        let hub = Hub(socket: socket, posted: posted)
         do {
             try await hub.start()
         } catch {
@@ -36,5 +46,22 @@ enum HubTool {
 
     static func say(_ line: String) {
         FileHandle.standardError.write(Data((line + "\n").utf8))
+    }
+}
+
+/// The work log: a line for each accepted post, written as it comes so a reader sees it at once.
+final class WorkLog: @unchecked Sendable {
+    private let handle: FileHandle?
+    private let lock = NSLock()
+
+    init(path: String) {
+        FileManager.default.createFile(atPath: path, contents: nil)
+        handle = FileHandle(forWritingAtPath: path)
+        if handle == nil { HubTool.say("tools/hub: cannot write \(path).") }
+    }
+
+    func add(_ week: SessionWeek) {
+        let line = "\(Int64((Date().timeIntervalSince1970 * 1000).rounded())) \(week.word)\n"
+        lock.withLock { _ = try? handle?.write(contentsOf: Data(line.utf8)) }
     }
 }

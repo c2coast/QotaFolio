@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 @testable import Hub
+import Kit
 
 /// A caller of the hub that writes the bytes it is given and reads the answers that come back.
 final class Caller {
@@ -57,11 +58,11 @@ final class Caller {
 }
 
 /// A hub on a socket in a new temporary folder, at the moment `now` in UTC, stopped and removed after `body`.
-func withHub(at now: Int64, _ body: (Hub, URL) async throws -> Void) async throws {
+func withHub(at now: Int64, posted: (@Sendable (SessionWeek) -> Void)? = nil, _ body: (Hub, URL) async throws -> Void) async throws {
     let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "hub-\(UUID().uuidString.prefix(8))")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let socket = folder.appending(path: "h.sock")
-    let hub = Hub(socket: socket, clock: { now }, zone: TimeZone(identifier: "UTC")!)
+    let hub = Hub(socket: socket, clock: { now }, zone: TimeZone(identifier: "UTC")!, posted: posted)
     do {
         try await hub.start()
         try await body(hub, socket)
@@ -89,4 +90,12 @@ extension Heard {
         if case .answer(_, let text) = self { return text }
         return "\(self)"
     }
+}
+
+/// What a hub's `posted` closure was called with, in order.
+final class Told: @unchecked Sendable {
+    private let lock = NSLock()
+    private var weeks: [SessionWeek] = []
+    var all: [SessionWeek] { lock.withLock { weeks } }
+    func add(_ week: SessionWeek) { lock.withLock { weeks.append(week) } }
 }

@@ -20,6 +20,8 @@ public actor Hub {
     /// The Mac's clock in milliseconds since 1970, the clock the mod's times are on.
     private let clock: @Sendable () -> Int64
     private let zone: TimeZone
+    /// Told of each accepted post, after the Room took it, with the week of the session that posted.
+    private let posted: (@Sendable (SessionWeek) -> Void)?
     private var room = Room()
     private var listener: (any DispatchSourceRead)?
     private var connections: [Int32: Connection] = [:]
@@ -30,12 +32,15 @@ public actor Hub {
     /// What one read takes from a socket, made once.
     private var chunk = [UInt8](repeating: 0, count: 64 << 10)
 
-    /// `clock` and `zone` are the Mac's, except in a test.
+    /// `clock` and `zone` are the Mac's, except in a test. `posted` is called on the hub's queue, once for each
+    /// accepted post and for no post that got 400.
     public init(
         socket: URL,
         clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
-        zone: TimeZone = .current
+        zone: TimeZone = .current,
+        posted: (@Sendable (SessionWeek) -> Void)? = nil
     ) {
+        self.posted = posted
         self.socket = socket
         self.clock = clock
         self.zone = zone
@@ -152,6 +157,7 @@ public actor Hub {
             post.session = said.fill(post.session)
             let fresh = room.take(post, from: pid, at: clock())
             watch(pid)
+            posted?(room.week(of: pid))
             return Response(status: 200, body: fresh ? #"{"seat":"new"}"# : "{}", json: true)
         case .room(let agent, let width):
             return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))

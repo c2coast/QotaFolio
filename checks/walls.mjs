@@ -156,8 +156,8 @@ export const walls = [
   },
   {
     folder: "app/hub/host/",
-    imports: ["Foundation", "Hub", "OSLog"],
-    importFix: "The app's hold on the hub starts it, stops it and logs a start that failed. The hub's work is in app/hub/.",
+    imports: ["Foundation", "Hub", "Kit", "OSLog"],
+    importFix: "The app's hold on the hub starts it, stops it, logs a start that failed, and hands the host Kit's session week of each post. The hub's work is in app/hub/.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The app hands the hub's socket, which its identity derives." },
     ],
