@@ -579,7 +579,7 @@ targets:
     platform: macOS
     sources:
       - path: app/deck
-        excludes: ["tests/**"]
+        excludes: ["tests/**", "proof/**"]
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -595,6 +595,39 @@ targets:
         excludes: ["page/**"]
     dependencies:
       - { target: DeckHost }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The proof of the Deck's page: a recording of the Room played through Kit into the page in deck/, in the host,
+  # and the questions asked of every card, from app/deck/proof/questions.js. tools/replay and the kept flow use it.
+  DeckProof:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/deck/proof
+        excludes: ["tests/**", "*.js"]
+    dependencies:
+      - { target: DeckHost }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The kept flow, with no host application: every recording drawn in the page at the four rectangles, in light
+  # and dark, and the questions of every card held to the budget in app/deck/proof/tests/budget.json.
+  DeckProofTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: app/deck/proof/tests
+        excludes: ["*.json"]
+    dependencies:
+      - { target: DeckProof }
+      - { target: DeckHost }
+      - { target: Kit }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -750,14 +783,17 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
-  # tools/replay: a recording of the Room played through Kit, which prints the Deck's cards. The app scheme builds
-  # it, and the script tools/replay builds it through the scheme of the same name.
+  # tools/replay: a recording of the Room played through Kit: the Deck's cards, the page drawn with them and the
+  # questions of each card, and the time of a push. The app scheme builds it, and the script tools/replay builds
+  # it through the scheme of the same name.
   replay:
     type: tool
     platform: macOS
     sources:
       - tools/replay.swift
     dependencies:
+      - { target: DeckProof }
+      - { target: DeckHost }
       - { target: Kit }
     settings:
       base:
@@ -783,7 +819,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

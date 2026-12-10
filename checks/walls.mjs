@@ -162,6 +162,18 @@ export const walls = [
     ],
   },
   {
+    folder: "app/deck/proof/",
+    imports: ["AppKit", "CoreGraphics", "DeckHost", "Foundation", "Kit"],
+    importFix: "The proof plays a recording through Kit into the page, in the host, and asks the page its questions. It is not the app's, so it needs nothing of the app's.",
+    calls: [{ call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The proof reads a recording from the source tree and reaches no server." }],
+  },
+  {
+    folder: "app/deck/proof/tests/",
+    imports: ["DeckHost", "DeckProof", "Foundation", "Kit", "Testing"],
+    importFix: "The kept flow draws the recordings through the proof and holds its answers to the budget beside it.",
+    calls: [{ call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The kept flow reaches no server. The page's own requests are what it holds to none." }],
+  },
+  {
     folder: "app/link/",
     imports: ["Darwin", "Foundation", "QotaFolioModel"],
     importFix: "The link is one path in the home folder it is handed, pointed at the bundle it is handed, and needs nothing else.",

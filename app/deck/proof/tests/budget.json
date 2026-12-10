@@ -1,0 +1,29 @@
+{
+  "about": "The kept flow's budget: for each capture, how many cards may answer no to each question of app/deck/proof/questions.js. A question left out may have none, and so may a capture left out. A count may only fall: when the flow says a capture has fewer, lower it here. model, percent, name and failed must be yes, so a count of them stands here only where the lead of the phase agreed to it.",
+  "captures": {
+    "cards-3 busy 320x260 light": {"live": 1},
+    "cards-3 busy 320x260 dark": {"live": 1},
+    "cards-5 failed 1180x112 light": {"live": 1},
+    "cards-5 failed 1180x112 dark": {"live": 1},
+    "cards-5 failed 320x260 light": {"failed": 1, "live": 3},
+    "cards-5 failed 320x260 dark": {"failed": 1, "live": 3},
+    "cards-8 busy 1180x112 light": {"live": 3},
+    "cards-8 busy 1180x112 dark": {"live": 3},
+    "cards-8 busy 320x260 light": {"live": 6},
+    "cards-8 busy 320x260 dark": {"live": 6},
+    "cards-10 busy 1180x112 light": {"live": 1},
+    "cards-10 busy 1180x112 dark": {"live": 1},
+    "cards-10 busy 320x260 light": {"live": 7},
+    "cards-10 busy 320x260 dark": {"live": 7},
+    "cards-20 busy 1251x280 light": {"live": 2},
+    "cards-20 busy 1251x280 dark": {"live": 2},
+    "cards-20 busy 1180x112 light": {"live": 19},
+    "cards-20 busy 1180x112 dark": {"live": 19},
+    "cards-20 busy 320x260 light": {"live": 20, "name": 10},
+    "cards-20 busy 320x260 dark": {"live": 20, "name": 10},
+    "cards-20 busy 760x540 light": {"live": 2},
+    "cards-20 busy 760x540 dark": {"live": 2},
+    "families busy 320x260 light": {"live": 1},
+    "families busy 320x260 dark": {"live": 1}
+  }
+}
