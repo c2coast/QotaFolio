@@ -15,13 +15,19 @@ export const WAIT_MS = 4000
 
 export const NOT_INSTALLED =
   'QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.'
+export const NOT_OURS = "~/.local/bin/qota is not QotaFolio's command, so the usage cannot be read."
 export const TOO_SLOW = `QotaFolio did not answer within ${WAIT_MS / 1000} seconds.`
 
 /** The tool's text: what `qota usage` printed, or the one sentence that says why there is none. */
 export async function usageText($: any): Promise<string> {
   const home = await $.env.get('HOME')
-  const qota = `${home}/.local/bin/qota`
-  if (!home || !(await $.fs.exists(qota))) return NOT_INSTALLED
+  if (!home) return NOT_INSTALLED
+  // The app's own rule: a `qota` inside an app's bundle is QotaFolio's, and nothing else is run. A missing
+  // path rejects, and a dangling link answers with no realPath.
+  const found = await $.fs.stat(`${home}/.local/bin/qota`, { resolve: true }).catch(() => undefined)
+  const qota: string | undefined = found?.realPath
+  if (qota === undefined) return NOT_INSTALLED
+  if (!qota.endsWith('.app/Contents/MacOS/qota')) return NOT_OURS
   let answer: { exitCode: number; stdout: string; stderr: string }
   try {
     answer = await $.process.run([qota, 'usage'], { timeoutMs: WAIT_MS })
@@ -34,7 +40,8 @@ export async function usageText($: any): Promise<string> {
     return `QotaFolio could not read the usage: ${reason}`
   }
   if (answer.exitCode !== 0) {
-    return `QotaFolio could not read the usage: ${answer.stderr.split('\n')[0]}`
+    const said = answer.stderr.split('\n')[0].trim()
+    return `QotaFolio could not read the usage: ${said || `qota ended with exit code ${answer.exitCode}.`}`
   }
   return answer.stdout
 }
@@ -57,6 +64,7 @@ export function register(on: any) {
   // Appended on the way out, so it lands on whatever text the engine and the mods beneath wrote.
   on('tool.describe', { tool: 'Agent' }, async ($: any, e: any, next: any) => {
     const described = await next(e)
-    return { ...described, description: `${described.description}\n\n${SENTENCE}` }
+    const before = described.description ? `${described.description}\n\n` : ''
+    return { ...described, description: before + SENTENCE }
   })
 }
