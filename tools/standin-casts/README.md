@@ -2,7 +2,7 @@
 
 Each file here is a cast: agents with their own scripts, in plain words (`tools/standin-cast.py` says how a cast is written). `tools/standin cast <name> --record recordings/room/<name> --hub <socket of tools/hub>` plays one on a real Claude Code session and records it (the head of `tools/standin` says how, and `QF_RECORD_CUTS=1 node --test checks/room-recordings.test.mjs` finds each post's cut). Making a recording again gives the same agents, texts and cases. Only ids, times and the lengths of waits differ. `checks/room-recordings.test.mjs` holds each recording from the mod's side, with values worked out by hand from the cast. Kit's tests do the same from the other side: they read `posts.jsonl`, and expect values worked out from the cast.
 
-Each row of the table below names a rule of what a card says, by a number and a few words. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
+Each row of the second table, "Which rule each case is for", names a rule of what a card says, in a few words. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
 
 | Recording | Cards | Agents | The agents, by name |
 |---|---|---|---|
@@ -17,33 +17,33 @@ Each row of the table below names a rule of what a card says, by a number and a 
 
 | Rule | Where |
 |---|---|
-| 1 markdown, and a table | `cards-3` Time each step: the answer holds a table. `cards-8` the main loop's answer has a list. `cards-5` Draft the changelog writes a markdown file. The mod flattens a `said` line to one line, so the table arrives as one line of cells. |
-| 2 sentences | every said line. `cards-8` Check the message schema is a paragraph of eight sentences. |
-| 4 the same prose twice | none: an action stands between each pair, so they are not in a row and rule 4 folds nothing. Kit's hand-written posts hold it, in `kit/tests/CardTranscriptTests.swift`. What the casts hold is the same sentence said in three steps with an action between: `cards-3` Read the exporter code says "Let me read the three files.", and `cards-10` Check the menu bar strip says "Looking at the menu bar strip again.", each three units. |
-| 5 a notice seen before | `cards-5`, the main loop: two notices of one finished command, `Background command "Run the smoke test" completed (exit code 0)`. A notice lands only in the main loop's lines. |
-| 6 the same action again | `cards-3` Time each step: "Time the render step" three times in a row. `cards-5` Run the unit tests: the same run, then a sentence, then the same run twice, so the card shows it once and then ×2. |
-| 7 a run of one MCP operation | `cards-3` Check what the docs say: `mcp__docs__search` three times. `cards-8` Find the owner of each topic: two searches, then a fetch. |
-| 8 a run of Read, Edit, Write | `cards-3` Read the exporter code: Read ×5. `cards-8` Port the queue client: Read ×3, Edit ×2. `cards-5` Draft the changelog: Read ×2, Write. Grep and Glob are not in the tools of this Claude Code build, so no recording holds one. |
-| 9 several launches | the main loop of every recording launches 3 to 20 agents at once. |
-| 10 Bash with a description, and a raw command | a description: most Bash calls. Raw: `cards-8` `cd src/queue && ls`, `echo https://example.com/health/queue`. `cards-5` `cat docs/integration.log`. |
-| 11 a path | `cards-3`, `cards-5`, `cards-8` Read, Edit and Write paths are written from the working folder, `/private/tmp/qf-room-mod/work`, in the events. The home path `~` cannot be made: `privacy.test.mjs` refuses every home path, and the stand-in's home is a scratch folder. |
-| 12 a failed exit | `cards-5` Run the unit tests ends with `cat docs/integration.log`, which gives `exit 1` and `ok: false`. |
-| 14 notices | a message from a task: `cards-5`, the main loop (above) (a finished agent notice, `Agent "…" finished`, is not in these recordings: the stopped agent of `cards-5` gives none). A compaction: `cards-8` Summarise the open queue tickets, `before` over 1 000 000 and `after` under 3 000. A message from one agent to another: the brief of every agent is a message from its parent. A message between two named agents is not made: the Agent tool of a headless session takes no name. |
-| 17 context bands | 0: `cards-3`, `cards-8`. 49: `cards-3`, `cards-8`, `cards-10`. 50: `cards-5` Draft the changelog. 79: `cards-3` Check what the docs say. 80: `cards-5` Run the unit tests. 100: `cards-8` Summarise the tickets, at the request before its compaction. `cards-20` holds 3 to 91, four in the low band (55, 60, 64, 79), three nearly gone (82, 88, 91) and 49. |
-| 18 Failed, and Stopped | `cards-5`: Run the style check fails on a plan's usage limit, with `API Error: Request rejected (429) · You have hit your usage limit for this plan.`, and Watch the staging build is stopped by hand (`status: stopped`, no failure). |
-| 19a models in a family | `families`: the layers run on opus, opus, sonnet, and the agents under them on sonnet and haiku. Every card has its own model and effort in `cards-10`, and in `cards-8` but one. A card with no model of its own takes its parent's: Check what the docs say about batching (`cards-3`) and Summarise the open queue tickets (`cards-8`) show opus. |
-| 20 a tail that starts mid-sentence | `cards-8` Check the message schema writes a text of 990 characters over several seconds: a post shows its last 400, which starts inside a sentence. |
-| 21 the name | the name is the description in every recording but one. In `cards-5` the agent of Update the install guide has no description, so it goes by its type, `general-purpose`. No agent has a name: the Agent tool of a headless session takes none. |
-| 22 MCP and path words | `mcp__docs__search` and `mcp__docs__fetch` (server `docs`). `cd src/queue && ls` in `cards-8`. `select:WebFetch,WebSearch` is a ToolSearch call in Check the message schema. `https://example.com/...` is in the echo of Check the canary health and the fetch of Check the message schema. |
-| 23 a tool still running | every recording: a Bash call with a description runs for 2 to 13 seconds, so posts show `doing.tool` with its caption. `cards-20`: six cards at once at post 5, and the other fourteen show their last quick call. |
-| 26 own agents' short names | `families`: Update the … page ×8 (the verb goes, "the" and "page" are shared), Port the account endpoints, Port the report endpoints ×2 (equal names, to be numbered). |
-| 27 right to left | `cards-5` the agent of Update the install guide says `لا توجد بيانات لهذا الأسبوع بعد.` (Arabic) as its answer, and in its last said line. |
-| 15a two cards with one name | `cards-10` Check the build ×2. |
-| 15b two names that start alike | `cards-8` Review the queue client tests, Review the queue client benchmarks. `cards-10`: nine names start with "Check the". |
+| markdown, and a table | `cards-3` Time each step: the answer holds a table. `cards-8` the main loop's answer has a list. `cards-5` Draft the changelog writes a markdown file. The mod flattens a `said` line to one line, so the table arrives as one line of cells. |
+| sentences | every said line. `cards-8` Check the message schema is a paragraph of eight sentences. |
+| the same prose twice | No recording folds two equal prose units in a row: an action stands between each pair, so they are never in a row. Kit's hand-written posts hold the fold, in `kit/tests/CardTranscriptTests.swift`. The recordings hold the same sentence said in three steps with an action between: `cards-3` Read the exporter code says "Let me read the three files.", and `cards-10` Check the menu bar strip says "Looking at the menu bar strip again.", each three units. |
+| a notice seen before | `cards-5`, the main loop: two notices of one finished command, `Background command "Run the smoke test" completed (exit code 0)`. A notice lands only in the main loop's lines. |
+| the same action again | `cards-3` Time each step: "Time the render step" three times in a row. `cards-5` Run the unit tests: the same run, then a sentence, then the same run twice, so the card shows it once and then ×2. |
+| a run of one MCP operation | `cards-3` Check what the docs say: `mcp__docs__search` three times. `cards-8` Find the owner of each topic: two searches, then a fetch. |
+| a run of Read, Edit, Write | `cards-3` Read the exporter code: Read ×5. `cards-8` Port the queue client: Read ×3, Edit ×2. `cards-5` Draft the changelog: Read ×2, Write. Grep and Glob are not in the tools of this Claude Code build, so no recording holds one. |
+| several launches | the main loop of every recording launches 3 to 20 agents at once. |
+| Bash with a description, and a raw command | a description: most Bash calls. Raw: `cards-8` `cd src/queue && ls`, `echo https://example.com/health/queue`. `cards-5` `cat docs/integration.log`. |
+| a path | `cards-3`, `cards-5`, `cards-8` Read, Edit and Write paths are written from the working folder, `/private/tmp/qf-room-mod/work`, in the events. The home path `~` cannot be made: `privacy.test.mjs` refuses every home path, and the stand-in's home is a scratch folder. |
+| a failed exit | `cards-5` Run the unit tests ends with `cat docs/integration.log`, which gives `exit 1` and `ok: false`. |
+| notices | a message from a task: `cards-5`, the main loop (above) (a finished agent notice, `Agent "…" finished`, is not in these recordings: the stopped agent of `cards-5` gives none). A compaction: `cards-8` Summarise the open queue tickets, `before` over 1 000 000 and `after` under 3 000. A message from one agent to another: the brief of every agent is a message from its parent. A message between two named agents is not made: the Agent tool of a headless session takes no name. |
+| context bands | 0: `cards-3`, `cards-8`. 49: `cards-3`, `cards-8`, `cards-10`. 50: `cards-5` Draft the changelog. 79: `cards-3` Check what the docs say. 80: `cards-5` Run the unit tests. 100: `cards-8` Summarise the tickets, at the request before its compaction. `cards-20` holds 3 to 91, four in the low band (55, 60, 64, 79), three nearly gone (82, 88, 91) and 49. |
+| Failed, and Stopped | `cards-5`: Run the style check fails on a plan's usage limit, with `API Error: Request rejected (429) · You have hit your usage limit for this plan.`, and Watch the staging build is stopped by hand (`status: stopped`, no failure). |
+| models in a family | `families`: the layers run on opus, opus, sonnet, and the agents under them on sonnet and haiku. Every card has its own model and effort in `cards-10`, and in `cards-8` but one. A card with no model of its own takes its parent's: Check what the docs say about batching (`cards-3`) and Summarise the open queue tickets (`cards-8`) show opus. |
+| a tail that starts mid-sentence | `cards-8` Check the message schema writes a text of 990 characters over several seconds: a post shows its last 400, which starts inside a sentence. |
+| the name | the name is the description in every recording but one. In `cards-5` the agent of Update the install guide has no description, so it goes by its type, `general-purpose`. No agent has a name: the Agent tool of a headless session takes none. |
+| MCP and path words | `mcp__docs__search` and `mcp__docs__fetch` (server `docs`). `cd src/queue && ls` in `cards-8`. `select:WebFetch,WebSearch` is a ToolSearch call in Check the message schema. `https://example.com/...` is in the echo of Check the canary health and the fetch of Check the message schema. |
+| a tool still running | every recording: a Bash call with a description runs for 2 to 13 seconds, so posts show `doing.tool` with its caption. `cards-20`: six cards at once at post 5, and the other fourteen show their last quick call. |
+| own agents' short names | `families`: Update the … page ×8 (the verb goes, "the" and "page" are shared), Port the account endpoints, Port the report endpoints ×2 (equal names, to be numbered). |
+| right to left | `cards-5` the agent of Update the install guide says `لا توجد بيانات لهذا الأسبوع بعد.` (Arabic) as its answer, and in its last said line. |
+| two cards with one name | `cards-10` Check the build ×2. |
+| two names that start alike | `cards-8` Review the queue client tests, Review the queue client benchmarks. `cards-10`: nine names start with "Check the". |
 
 ## What is not made
 
-- The home path as `~` (rule 11), for the reason above.
+- The home path as `~`, for the reason in the row "a path".
 - No model: every agent gets a model from its own first request.
 - Grep and Glob: this Claude Code build (2.1.334) has neither tool.
-- A message from one agent to another, with names (rule 14), and a card with a name (rule 21): a session with a teammate in a pane can do both (`tools/standin team`), and is not recorded here.
+- A message from one agent to another, with names, and a card with a name: a session with a teammate in a pane can do both (`tools/standin team`), and is not recorded here.

@@ -1,6 +1,6 @@
 # QotaFolio verification map
 
-This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows.
+This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. The one exception is [The Deck's page](./deck.md): its recipe runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch.
 
 ## Baseline preconditions
 

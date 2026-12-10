@@ -12,7 +12,7 @@
 # among those where a card has failed with its reason; or last.
 #
 # --json prints the cards of the poster's room at the time of that post, as the JSON the page reads, its keys sorted.
-# With no --post it takes every post.
+# With no --post it takes the last post.
 #
 # --draw shows the cards to the page in deck/, in a web view that no window holds, at the size in points and the
 # look, with motion reduced. It writes a picture on the stand-in's grey, by default in .build/replay/, prints each

@@ -76,10 +76,10 @@ Other checks hold these rules:
 - A release holds none of the stage. `tools/release/no-stage.sh` reads every export.
 - Version 1.4.0 still opens a store and reads a Keychain item that a later build writes, so a person can go back to 1.4.0. The tests of `app/recorder/` and `app/vault/` hold the bytes.
 - No capture of the kept flow answers "no" more often than the budget allows, and the Deck's page makes no request that the Deck's host refuses: `DeckProofTests`, in `make test`.
-- One push of twenty cards takes the Deck's page 8 ms or less at the 95th percentile: `tools/replay cards-20 --perf`.
 
 No check holds these rules, so keep them yourself:
 
+- When the Deck's page changes how it draws, one push of twenty cards must take the page 8 ms or less at the 95th percentile. Run `tools/replay cards-20 --perf` and see `replay: pass`.
 - A new rule arrives with the code that it fences. Show it red once: run `make check` on code that breaks the rule, and see the breach.
 - Read an answer you copy from a provider before it becomes a fixture. A name, a token or an organization in it passes `privacy.test.mjs`.
 - A test's expected value comes from the owner's data, a case worked out by hand, or the prototype. It never comes from the code that it tests.
