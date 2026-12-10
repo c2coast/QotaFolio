@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+import Store
 
 /// `tools/migrate`: the app's one migration from version 1.0.0, run on any list of folders of its
 /// files into any store, and the counts of a store. The shell script `tools/migrate` builds this.

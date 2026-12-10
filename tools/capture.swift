@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Kit
+import Store
 
 /// `tools/capture`: the providers' answers a store kept, written into a folder as they came, or read
 /// again by today's parsers. It opens the store to read only, sends no request and needs no sign-in.

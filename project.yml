@@ -518,6 +518,25 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # The Recorder, the one writer of the store, with its reader of version 1.0.0's files: the module Store.
+  # QotaFolioKit links it into the app, once; qota, the tools and the tests link their own. A library ships
+  # nonisolated API and lets its caller choose where it runs.
+  Store:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/recorder
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: Kit }
+      # A static library is linked into nothing, but without link Xcode hands its compile no module map of
+      # GRDB's own SQLite module.
+      - { package: GRDB, product: GRDB, link: true }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
   # Kit's tests, with no host application: they run in the test runner, so nothing appears on
   # screen. The reader of version 1.0.0's history is compiled in, because the tests read the
   # recorded week through it. The fixtures are read from the source tree, not copied in.
@@ -616,11 +635,10 @@ targets:
     sources:
       - tools/forecast.swift
       - tools/forecast-draw.swift
-      - path: app/recorder
-        excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
       - { target: Graph }
+      - { target: Store }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -635,10 +653,9 @@ targets:
     platform: macOS
     sources:
       - tools/migrate.swift
-      - path: app/recorder
-        excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
+      - { target: Store }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -656,10 +673,9 @@ targets:
       - app/providers/Differences.swift
       - app/providers/Parts.swift
       - app/providers/Catalog.swift
-      - path: app/recorder
-        excludes: ["tests/**"]
     dependencies:
       - { target: Kit }
+      - { target: Store }
       - { package: GRDB, product: GRDB }
     settings:
       base:
