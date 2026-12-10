@@ -140,6 +140,11 @@ async function post($: any, hub: Hub): Promise<void> {
     hub.off = true
     return
   }
+  if (answer.status === 400) {
+    // The app read the post and will not take it, so the same bytes would be refused again: the agents are
+    // not marked changed by it, and each goes out at its own next change.
+    return
+  }
   if (answer.status !== 200) {
     failed()
     hub.earliest = Date.now() + AFTER_FAILURE_MS

@@ -242,6 +242,20 @@ test("a statement that holds half an emoji is posted as a body that holds none",
   assert.ok(state.calls.fetch.some((f) => f.body.agents.some((a) => a.description === "half \ufffd of one")), "the half is replaced by the replacement character");
 });
 
+test("a post the app answers with 400 is not sent again: each agent goes out at its own next change", async () => {
+  const replies = [async () => ({ status: 400, text: "Missing low code point in surrogate pair" }), async () => ({ status: 200, text: "{}" })];
+  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: () => replies.shift()() });
+  await begin(state);
+  await settle();
+  assert.equal(state.calls.fetch.length, 1, "the first post went out and was refused");
+  assert.equal(state.calls.timers.length, 0, "a refused post is not tried again after a second");
+  await spawn(state, "a1");
+  state.calls.timers.shift()();
+  await settle();
+  assert.deepEqual(state.calls.fetch.map((f) => f.body.agents.map((a) => a.id)), [["main"], ["main", "a1"]]);
+  assert.equal(state.calls.timers.length, 0);
+});
+
 test("with no QotaFolio, the session runs as if the mod were not there: nothing is posted", async () => {
   const state = mac({ real: MISSING, run: async () => assert.fail("nothing runs") });
   await begin(state);
