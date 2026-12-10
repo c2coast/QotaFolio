@@ -223,8 +223,9 @@ export function register(on: any) {
   })
 
   // The stream: each chunk to the Room, then on unchanged. The work per chunk is small and in memory.
-  // The step's model and effort are as the mods listed before this plugin left them: a mod that sets a
-  // request's effort shows in the Room only when it is listed before the plugin.
+  // The step's model and effort are as the mods loaded before this plugin left them: a mod that sets a
+  // request's effort shows in the Room only when it loads first, as when `CLAUDE_CODE_PLUGIN_DIRS`
+  // lists it before this plugin.
   on('turn.step', async function* ($: any, e: any, next: any) {
     const agent: string = e.agentId ?? 'main'
     const ended = take($, { t: Date.now(), ev: 'step', agent, model: String(e.model ?? ''), effort: effortOf(e.effort) })
