@@ -270,11 +270,12 @@ extension AgentSaid {
         AgentSaid(id: "main", kind: .main, name: name, status: .unknown, startedAt: 0)
     }
 
-    /// A pane's main loop fills the lead's entry for it with what only the pane knows.
+    /// A pane's main loop fills the lead's entry for it with what only the pane knows. Until the pane's first
+    /// request has come back, it knows no model, effort or context, and the entry keeps what the lead launched it with.
     mutating func fill(from own: AgentSaid) {
-        model = own.model
-        effort = own.effort
-        context = own.context
+        model = own.model ?? model
+        effort = own.effort ?? effort
+        context = own.context ?? context
         doing = own.doing
         lines = own.lines
     }

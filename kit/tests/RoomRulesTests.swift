@@ -151,6 +151,25 @@ struct RoomRulesTests {
             """)
     }
 
+    /// Measured with tools/standin team on Claude Code 2.1.334: the pane posts its thinking and writing before its
+    /// first request comes back, with no model, effort or context, while the lead's post already holds the model and
+    /// effort it launched the teammate with.
+    @Test("A pane that has not yet said its model shows the model and effort its lead launched it with")
+    func paneBeforeItsFirstAnswer() {
+        var room = Room()
+        let entry = #"{"id": "alice@team", "kind": "pane", "name": "alice", "model": "claude-haiku-5-5", "effort": "high", "status": "running", "startedAt": \#(Self.at(1))}"#
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(1)), entry), from: 100, at: Self.at(1))
+        let paneSession = #"{"id": "session-alice", "lead": "session-alpha", "member": "alice"}"#
+        let own = #"{"id": "main", "kind": "main", "status": "running", "doing": {"phase": "thinking", "since": \#(Self.at(1, 2))}, "startedAt": \#(Self.at(1))}"#
+        _ = room.take(Self.post(paneSession, own), from: 200, at: Self.at(1, 2))
+        #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(1, 5), zone: Self.utc) == """
+            room · alpha · 14:01:05 · 1 agent: 1 at work
+            lead · opus-5-5 high · 10% · waiting on its agent · 5s
+              1 alice · haiku-5-5 high · ctx – · thinking · 3s
+
+            """)
+    }
+
     @Test("An asker under no seat gets every room, the most recently active first")
     func everyRoom() {
         var room = Room()
