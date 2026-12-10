@@ -73,7 +73,7 @@ private nonisolated struct RoomWords {
     /// One agent in a line: its label, model and effort, context, and what it is doing.
     func row(_ entry: Entry, in block: Block, depth: Int, listed: Bool) -> String {
         let a = entry.agent
-        let model = (a.model.map(shortModel) ?? "?") + (a.effort.map { " \(clean($0))" } ?? "")
+        let model = (a.modelName.map { clean($0.short) } ?? "?") + (a.effort.map { " \(clean($0))" } ?? "")
         return String(repeating: "  ", count: depth) + [label(entry), model, fullness(a.context), doing(entry, in: block, listed: listed)]
             .joined(separator: " · ")
     }
@@ -84,13 +84,12 @@ private nonisolated struct RoomWords {
     }
 
     func name(_ a: AgentSaid) -> String {
-        clip(clean(a.name ?? a.description ?? a.type ?? String(a.id.prefix(8))), Self.nameMax)
+        clip(clean(a.title ?? String(a.id.prefix(8))), Self.nameMax)
     }
 
     func fullness(_ context: AgentSaid.Context?) -> String {
-        guard let tokens = context?.tokens else { return "ctx –" }
-        guard let window = context?.window, window > 0 else { return "\(Int((Double(tokens) / 1000).rounded()))k" }
-        return "\(Int((100 * Double(tokens) / Double(window)).rounded()))%"
+        guard let context, let tokens = context.tokens else { return "ctx –" }
+        return context.percent.map { "\($0)%" } ?? thousands(tokens)
     }
 
     func doing(_ entry: Entry, in block: Block, listed: Bool) -> String {
@@ -250,31 +249,9 @@ private nonisolated struct RoomWords {
 
     func thousands(_ tokens: Int) -> String { "\(Int((Double(tokens) / 1000).rounded()))k" }
 
-    /// "opus-5-5" for "claude-opus-5-5-20261001" or "claude-opus-5-5[1m]".
-    func shortModel(_ model: String) -> String {
-        var m = clean(model)
-        if m.hasPrefix("claude-") { m.removeFirst(7) }
-        if m.hasSuffix("[1m]") { m.removeLast(4) }
-        if let dash = m.lastIndex(of: "-"), m[m.index(after: dash)...].count == 8, m[m.index(after: dash)...].allSatisfy(\.isNumber) {
-            m = String(m[..<dash])
-        }
-        return m
-    }
-
     /// The text's first sentence, at most `quoteMax` characters.
     func firstSentence(_ text: String) -> String {
-        let text = clean(text)
-        var end = text.endIndex
-        var i = text.startIndex
-        while i < text.endIndex {
-            let next = text.index(after: i)
-            if ".!?".contains(text[i]), next == text.endIndex || text[next] == " " {
-                end = next
-                break
-            }
-            i = next
-        }
-        return clip(String(text[..<end]), Self.quoteMax)
+        clip(sentences(clean(text)).first ?? "", Self.quoteMax)
     }
 }
 
