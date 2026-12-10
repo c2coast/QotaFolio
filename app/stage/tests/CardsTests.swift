@@ -141,10 +141,14 @@ final class Launched {
         let back = visible.flatMap { account in
             SpentLimitBack.newest(in: polling.readings[account.id] ?? []).map { $0.sentence(account: account.name, words: words) }
         }
+        await stop()
+        return Says(cards: cards, list: list, advisory: advisory, back: back)
+    }
+
+    func stop() async {
         await polling.beginStop().wait()
         await polling.history?.settled()
         await polling.closeHistory()
-        return Says(cards: cards, list: list, advisory: advisory, back: back)
     }
 
     func remove() {

@@ -47,7 +47,12 @@ public struct TimeWords: Sendable {
     public func day(_ t: Date) -> String {
         let t = Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded(.down))
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: t)).day!
-        guard abs(days) >= 7 else { return "\(weekday(t)) \(clock(t))" }
+        return abs(days) >= 7 ? date(t) : "\(weekday(t)) \(clock(t))"
+    }
+
+    /// "Wed 3 Dec 21:00": the day, its date and the time to the minute, however near today.
+    public func date(_ t: Date) -> String {
+        let t = Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded(.down))
         let date = calendar.dateComponents([.day, .month], from: t)
         return "\(weekday(t)) \(date.day!) \(months[date.month! - 1]) \(clock(t))"
     }

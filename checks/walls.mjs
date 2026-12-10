@@ -144,6 +144,25 @@ export const walls = [
     ],
   },
   {
+    folder: "app/link/",
+    imports: ["Darwin", "Foundation", "QotaFolioModel"],
+    importFix: "The link is one path in the home folder it is handed, pointed at the bundle it is handed, and needs nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The link takes its home folder. The launch hands it the real one." },
+      { call: "Bundle.main", pattern: /\bBundle\.main\b/g, fix: "The link takes the bundle it points at. The launch hands it the running one." },
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The link takes the identity. The launch hands it the running one." },
+    ],
+  },
+  {
+    folder: "app/link/tests/",
+    imports: ["Foundation", "QotaFolioModel", "Testing"],
+    importFix: "The link's tests keep it on a home folder of their own, and need nothing else.",
+    calls: [
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the link works in a temporary folder, never in the home folder." },
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test names the identity it keeps the link for, never the running one." },
+    ],
+  },
+  {
     folder: "app/main/tests/",
     imports: ["Foundation", "QotaFolioModel", "Testing"],
     importFix: "The tests of the app's identity read its names through QotaFolioModel, and need nothing else.",

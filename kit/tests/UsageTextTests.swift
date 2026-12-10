@@ -1,0 +1,71 @@
+import Foundation
+import Kit
+import Testing
+
+/// `qota usage` on made-up accounts, read Wed 3 Dec 2025 at 12:00 UTC: a session at 38 percent,
+/// resetting Wed 14:00, which has no verdict, so each line is worked by hand.
+struct UsageTextTests {
+    static let zone = TimeZone(identifier: "UTC")!
+    static let now = Date(timeIntervalSince1970: 1_764_763_200) // Wed 3 Dec 2025 12:00 UTC
+    static let words = TimeWords(timeZone: zone, now: now)
+    static let session = Limit.Kind(model: nil, period: .session)
+
+    static func account(_ name: String, signIn: Account.Status) -> Account {
+        Account(id: AccountID(name), provider: .anthropic, name: name, order: 0, status: signIn, identity: nil)
+    }
+
+    static func reading(_ name: String, secondsAgo: TimeInterval) -> SentReading {
+        SentReading(account: AccountID(name), at: now.addingTimeInterval(-secondsAgo), limits: [
+            .init(kind: session, used: 38, resets: now.addingTimeInterval(2 * 3600)),
+        ])
+    }
+
+    static func failed(_ name: String, _ why: NoReading) -> Asking {
+        Asking(account: AccountID(name), at: now, trigger: .scheduled, took: .seconds(1), outcome: .noReading(why))
+    }
+
+    /// The lines of the one account's block, the text's second paragraph.
+    static func said(_ account: Account, secondsAgo: TimeInterval = 3600, asked: Asking? = nil) -> [String] {
+        let text = UsageText.text([account], readings: [[reading(account.name, secondsAgo: secondsAgo)]],
+                                  askings: asked.map { [$0] } ?? [], words: words)
+        return text.components(separatedBy: "\n\n")[1].components(separatedBy: "\n")
+    }
+
+    @Test(arguments: [
+        (59.0, "just now"),
+        (3600, "1 h ago"),
+        (7500, "2 h 5 min ago"),
+        (90000, "1 d ago"),
+    ])
+    func `a reading's age is said in minutes, hours and days`(seconds: TimeInterval, age: String) {
+        #expect(Self.said(Self.account("A", signIn: .connected), secondsAgo: seconds)[0] == "A (Claude), read " + age)
+    }
+
+    @Test func `a sign-in lost after an asking that failed for another reason is said with the failure`() {
+        let lost = Self.account("A", signIn: .needsSignIn(failedRevision: nil))
+        #expect(Self.said(lost, asked: Self.failed("A", .rateLimited)) == [
+            "A (Claude), read 1 h ago",
+            "  Session, 38% used, resets Wed 14:00.",
+            "  No reading at Wed 12:00. The provider asked the app to slow down.",
+            "  The account needs a new sign-in.",
+        ])
+        #expect(Self.said(lost, asked: Self.failed("A", .signInRefused)).suffix(2) == [
+            "  No reading at Wed 12:00. The provider refused the sign-in.",
+            "  The account needs a new sign-in.",
+        ])
+    }
+
+    @Test func `a failure that is the lost sign-in says it once`() {
+        let lost = Self.account("A", signIn: .needsSignIn(failedRevision: nil))
+        #expect(Self.said(lost, asked: Self.failed("A", .needsSignIn)) == [
+            "A (Claude), read 1 h ago",
+            "  Session, 38% used, resets Wed 14:00.",
+            "  No reading at Wed 12:00. The account needs a new sign-in.",
+        ])
+        #expect(Self.said(lost) == [
+            "A (Claude), read 1 h ago",
+            "  Session, 38% used, resets Wed 14:00.",
+            "  The account needs a new sign-in.",
+        ])
+    }
+}

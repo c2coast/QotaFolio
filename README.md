@@ -12,7 +12,7 @@ Click, and a panel drops from the batteries: your accounts as cards, in your ord
 |---|---|
 | ![The panel over a light desktop](docs/images/panel-light.png) | ![The panel over a dark desktop](docs/images/panel-dark.png) |
 
-**In Terminal too:** `qota status` prints the numbers the panel shows, read from the same place.
+**In Terminal too:** `qota status` prints the numbers the panel shows, read from the same place. Each time QotaFolio starts, it keeps `~/.local/bin/qota` pointed at its own `qota`, so the command is there in any terminal that looks in that folder. A file of your own at that path is never touched.
 
 **Alerts** inform and never instruct.
 
@@ -34,7 +34,7 @@ A routine `codex login` elsewhere can invalidate QotaFolio's own ChatGPT grant; 
 
 ## Removing your data
 
-Use **Settings → General → Remove My Data…** before moving the app to the Trash, especially on a shared Mac. It deletes the sign-ins QotaFolio holds, your account list, your settings and its update files — for the current macOS user only. Your provider accounts are untouched: nothing is cancelled or deleted at Anthropic or OpenAI. QotaFolio then shows itself in Finder and quits, so you can drag it to the Trash.
+Use **Settings → General → Remove My Data…** before moving the app to the Trash, especially on a shared Mac. It deletes the sign-ins QotaFolio holds, your account list, your settings, its update files and its `~/.local/bin/qota` link — for the current macOS user only. Your provider accounts are untouched: nothing is cancelled or deleted at Anthropic or OpenAI. QotaFolio then shows itself in Finder and quits, so you can drag it to the Trash.
 
 ## Trust
 

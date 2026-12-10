@@ -1,0 +1,136 @@
+# What `qota usage` prints on each recording, once the launch has asked each account, read from the
+# store as the command reads it, worked by hand. `UsageTests` holds the text to it.
+#
+# Each section is `== <recording>` and then the text, every line as printed. `== <recording>, every
+# account hidden` is the same store with each of its accounts hidden in Settings. `exit: missing` is
+# a store that never held an account, where the command prints nothing and exits 2, and `exit:
+# unreadable` one that cannot say its accounts, where it exits 3. A line that starts with # is a comment.
+#
+# The first line is the recording's moment with its date and zone, and how many accounts are shown.
+# Each heading is the account's name, its provider's product, the plan of its newest reading when it
+# names one, and how long before the moment that reading was read, in whole minutes: "never read"
+# before the first. Each row is the row's sentence in the recording's says.txt, word for word. Then
+# comes the newest asking's sentence when it failed after the newest reading; else, for an account
+# that needs a sign-in, "The account needs a new sign-in."; else, for one never read, "Waiting for the
+# first reading." The card's "Numbers as of" and "Spent, back at" are not here: the heading's age
+# says the first, and the row at 100% the second. The last line says how to read a forecast.
+#
+# failing: Personal was read by the launch at 14:05, just now. Attilus was last read at 13:27, 38
+# minutes before, and its launch's asking was refused for rate. Work was never read, and its asking
+# found no server.
+
+== failing
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 3 accounts. Each percent is the share of that limit already used.
+
+Personal (Claude), read just now
+  Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
+  Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
+  Session, 38% used, resets Thu 16:45.
+
+Attilus (Claude), read 38 min ago
+  Weekly, 55% used, resets Sun 18:00, runs out around Sun 16:15.
+  Session, 71% used, resets Thu 15:43.
+  No reading at Thu 14:05. The provider asked the app to slow down.
+
+Work (ChatGPT), never read
+  No reading at Thu 14:05. The provider could not be reached.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
+# mixed: Personal Claude's session is spent, at 100% until 16:00. Work ChatGPT was last read at
+# 14:00, five minutes before, with OpenAI's plan Plus, and the launch's answer could not be read.
+# Family ChatGPT has no sign-in, so the sweep marked it as needing one and nothing asked it: its
+# numbers are those of 14:00. Archive Claude carries Lumen, a limit of a kind the app does not know,
+# under its label.
+
+== mixed
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 5 accounts. Each percent is the share of that limit already used.
+
+Personal Claude (Claude), read just now
+  Weekly, 30% used, resets Mon 10:00, lasts with about 34% left.
+  Fable, 56% used, resets Mon 10:00, runs out around Sun 01:45.
+  Session, 100% used, resets Thu 16:00.
+
+Work ChatGPT (ChatGPT · Plus), read 5 min ago
+  Weekly, 37% used, resets Mon 08:00, lasts with about 21% left.
+  Session, 18% used, resets Thu 17:00.
+  No reading at Thu 14:05. The provider’s answer could not be read.
+
+Research Claude (Claude), read just now
+  Weekly, 22% used, resets Tue 09:00, lasts with about 31% left.
+  Session, 5% used, resets Thu 18:30.
+
+Family ChatGPT (ChatGPT · Plus), read 5 min ago
+  Weekly, 74% used, resets Mon 08:00, runs out around Fri 17:15.
+  The account needs a new sign-in.
+
+Archive Claude (Claude), read just now
+  Weekly, 53% used, resets Fri 13:00, lasts with about 39% left.
+  Session, 48% used, resets Thu 19:00.
+  Lumen, 45% used, resets Fri 13:00.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
+# states: Attilus was last read at 13:13, 52 minutes before, and its launch's asking found the
+# provider unavailable. Work's request is never answered, so it was never read and no asking ended.
+# Spare's sign-in was refused for good, and the asking says so.
+
+== states
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 4 accounts. Each percent is the share of that limit already used.
+
+Personal (Claude), read just now
+  Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
+  Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
+  Session, 38% used, resets Thu 16:45.
+
+Attilus (Claude), read 52 min ago
+  Weekly, 62% used.
+  Session, 71% used, resets Thu 15:43.
+  No reading at Thu 14:05. The provider could not be reached.
+
+Work (ChatGPT), never read
+  Waiting for the first reading.
+
+Spare (ChatGPT), never read
+  No reading at Thu 14:05. The account needs a new sign-in.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
+# two-accounts: New York, whose zone the first line names. Both were read by the launch.
+
+== two-accounts
+QotaFolio usage at Thu 26 Nov 14:05 (America/New_York). 2 accounts. Each percent is the share of that limit already used.
+
+work (Claude), read just now
+  Weekly, 58% used, resets Fri 13:00, lasts with about 33% left.
+  Fable, 31% used, resets Fri 13:00, lasts with about 65% left.
+  Session, 12% used, resets Thu 16:00.
+
+home (Claude), read just now
+  Weekly, 72% used, resets Sat 09:00, runs out around Thu 21:15.
+  Session, 40% used, resets Thu 17:00.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
+# hidden: Kept apart is hidden in Settings, so only Shown is said, and the count is one. With both
+# hidden there is no account to show, and the text is one line.
+
+== hidden
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 1 account. Each percent is the share of that limit already used.
+
+Shown (Claude), read just now
+  Session, 20% used, resets Thu 18:00.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
+== hidden, every account hidden
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). No accounts to show: none has been added, or every one is hidden in QotaFolio's Settings.
+
+# empty: the store never held an account. unreadable: the migration from 1.0.0 failed, so the store
+# cannot say which accounts there are.
+
+== empty
+exit: missing
+
+== unreadable
+exit: unreadable

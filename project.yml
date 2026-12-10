@@ -34,8 +34,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.5.0"
-    CURRENT_PROJECT_VERSION: "150"
+    MARKETING_VERSION: "1.6.0"
+    CURRENT_PROJECT_VERSION: "160"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -84,7 +84,7 @@ targets:
       - path: app/poll
         excludes: ["tests/**"]
       - path: app/accounts
-        excludes: ["tests/**"]
+        excludes: ["tests/**", "StoredUsage.swift"]
       # The vault: the one code that touches the Keychain. Only this framework and AppTests compile it;
       # qota holds no token.
       - path: app/vault
@@ -141,6 +141,7 @@ targets:
         excludes: ["tests/**"]
       - app/poll/Sent.swift
       - app/accounts/StoredAccounts.swift
+      - app/accounts/StoredUsage.swift
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
       - app/clock
       - app/stage/StageClock.swift
@@ -162,6 +163,8 @@ targets:
     sources:
       - Sources/App
       - path: app/lease
+        excludes: ["tests/**"]
+      - path: app/link
         excludes: ["tests/**"]
       - path: app/settings/legacy
         excludes: ["tests/**"]
@@ -571,6 +574,7 @@ targets:
     platform: macOS
     sources:
       - app/lease
+      - app/link
       - app/settings/legacy
       - app/settings/hidden
       - app/main/tests
@@ -580,8 +584,9 @@ targets:
       - app/vault
       - app/collector
       - app/clock
+      # usage.txt is read from the source tree, not copied in.
       - path: app/stage
-        excludes: ["mac/**"]
+        excludes: ["mac/**", "tests/usage.txt"]
       - app/providers
       # What every sign-in is handed, without the Mac's edges. Each provider's sign-in, its tests with it, is
       # in project-providers.yml, so the vault's tests run each provider's own refresh.
