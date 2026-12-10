@@ -12,6 +12,13 @@ test("a text that fits takes one line, and a space that does not fit starts the 
   assert.equal(lineCount("aaa bbb ccc", 4, measure), 3);
 });
 
+test("a text at no width fits on no number of lines, so a card with no room yet never hangs the page", () => {
+  // A Deck of 0 by 0, before its window has a size, plans cards of no width.
+  assert.equal(lineCount("sonnet medium", 0, measure), Infinity);
+  assert.equal(lineCount("sonnet medium", -12, measure), Infinity);
+  assert.equal(lineCount("", 0, measure), Infinity);
+});
+
 test("a word wider than a line breaks inside the word", () => {
   assert.equal(lineCount("abcdefghij", 4, measure), 3); // 4 + 4 + 2
   assert.equal(lineCount("ab abcdefghij", 4, measure), 4); // "ab", then 4 + 4 + 2 from the second line

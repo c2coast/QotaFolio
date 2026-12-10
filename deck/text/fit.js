@@ -14,7 +14,9 @@ const LEADING = /^[\s,;:·–-]+/;
 export const joinCut = (start, end) => `${start.replace(TRAILING, "")}…${end.replace(LEADING, "")}`;
 
 // How many lines a paragraph takes at this width, as the browser wraps it: at spaces, then anywhere in a word that is wider than a line.
+// At no width no number of lines holds it: Infinity, which every caller reads as "does not fit".
 export function lineCount(text, width, measure) {
+  if (!(width > 0)) return Infinity;
   const space = measure(" ");
   let lines = 1;
   let used = 0;
