@@ -136,6 +136,20 @@ function unitsOf(card) {
 
 const px = (value) => `${value}px`;
 
+// A name's cut depends only on the names on the Deck and the width, which seldom change between pushes, while finding
+// it measures every rival's cut. So the cuts are remembered, and forgotten when they pass a few hundred.
+const cuts = new Map();
+function nameAt(text, rivals, width, font, measureOf) {
+  const key = `${width}\n${font}\n${text}\n${rivals.join("\n")}`;
+  let cut = cuts.get(key);
+  if (cut === undefined) {
+    if (cuts.size >= 500) cuts.clear();
+    cut = cutName({ text, rivals }, width, measureOf(font));
+    cuts.set(key, cut);
+  }
+  return cut;
+}
+
 function level(context, failed) {
   if (!context) return el("div", { classes: ["level", "none"] });
   const fill = context.percent <= 0 ? "0px" : `max(${px(levelLine.smallestFill)}, ${Math.min(100, context.percent)}%)`;
@@ -151,7 +165,7 @@ export function drawCard(card, { width, height, rivals, head }, measureOf) {
   const f = fontsOf(z);
   const ended = card.state === "failed" || card.state === "stopped";
 
-  const shownName = cutName({ text: card.name, rivals }, plan.nameWidth, measureOf(f.name));
+  const shownName = nameAt(card.name, rivals, plan.nameWidth, f.name, measureOf);
   const name = el("span", { classes: ["name"], attrs: { "data-part": "name", dir: card.rightToLeft ? "rtl" : "ltr", ...(shownName !== card.name ? { title: card.name } : {}) }, text: shownName });
   const model = el("span", { classes: ["model"], attrs: { "data-part": "model" }, text: label });
   const percent = el("span", { classes: ["percent", ...(card.context ? [] : ["none"])], attrs: { "data-part": "percent" }, text: percentOf(card.context) });
