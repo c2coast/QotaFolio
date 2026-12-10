@@ -128,17 +128,26 @@ final class StandingClock: PollClock {
 
 /// The providers' servers as a test scripts them. Each endpoint answers its requests with its answers in
 /// order, and with its last answer again for every request after them; an endpoint with no answer
-/// cannot be reached. Each request is kept as it came, with the most bytes it would take, and each
-/// answer takes two seconds of the clock.
+/// cannot be reached, and one that holds never answers. Each request is kept as it came, with the most
+/// bytes it would take, and each answer takes two seconds of the clock.
 final class Servers: CancellableHTTPTransport {
     struct Answer: Sendable {
         let status: Int
         var headers: [String: String] = [:]
         let body: Data
+        /// Whether the server never answers, and the request waits until it is cancelled.
+        var holds = false
 
         init(_ status: Int, headers: [String: String] = [:], _ body: String) {
             (self.status, self.headers, self.body) = (status, headers, Data(body.utf8))
         }
+
+        /// A server that takes the request and never answers it.
+        static let hold = {
+            var answer = Answer(0, "")
+            answer.holds = true
+            return answer
+        }()
     }
 
     struct Sent: Sendable {
@@ -169,6 +178,12 @@ final class Servers: CancellableHTTPTransport {
                   let answers = state.answers[endpoint], let first = answers.first else { return nil }
             if answers.count > 1 { state.answers[endpoint] = Array(answers.dropFirst()) }
             return first
+        }
+        if answer?.holds == true {
+            return CancellableHTTPRequest {
+                try? await Task.sleep(for: .seconds(31_536_000))
+                return .cancelled
+            }
         }
         clock.advance(by: Self.takes)
         guard let answer, let url = request.url,

@@ -116,6 +116,25 @@ struct MarkTests {
         #expect(kept.map(\.asking.trigger) == [.accountAdded, .accountAdded, .manual, .manual])
     }
 
+    /// The server takes the start's request and never answers. Five minutes in, the asking meets its ceiling and
+    /// ends as an answer that did not come, and the loop goes on.
+    @Test(.timeLimit(.minutes(1)))
+    func `a request that never answers ends at its ceiling, five minutes in`() async throws {
+        let servers = Servers([.anthropicUsage: [.hold]])
+        let desk = try await Polls.desk(servers, accounts: [Polls.claude])
+        desk.store.start()
+        servers.clock.advance(by: .seconds(299))
+        #expect(desk.store.loops[Polls.claude]?.asking != nil)
+
+        servers.clock.advance(by: .seconds(1))
+        try await Self.until { desk.store.askings[Polls.claude] != nil }
+        #expect(desk.phase(Polls.claude) == .stale(.temporarilyUnavailable))
+        #expect(desk.store.loops[Polls.claude]?.asking == nil)
+        #expect(desk.store.askings[Polls.claude] == Asking(account: AskingTests.claude, at: Polls.moment, trigger: .accountAdded,
+                                                           took: .seconds(300), outcome: .noReading(.unavailable)))
+        #expect(try await desk.answered().isEmpty)
+    }
+
     /// Returns once `done` holds, looking again every few milliseconds; the test's time limit bounds it.
     static func until(_ done: () -> Bool) async throws {
         while !done() {
