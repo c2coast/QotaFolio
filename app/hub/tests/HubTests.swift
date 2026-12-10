@@ -163,6 +163,39 @@ struct HubTests {
         }
     }
 
+    /// The socket takes about 8 KB of an answer at a time, so an answer of 100 KB to a slow reader is written in
+    /// parts, each when the socket has room again.
+    @Test("A long answer reaches a slow reader whole, and the same connection asks again")
+    func longAnswerSlowly() async throws {
+        let answer = (1 ... 1000).map { "line \($0): " + String(repeating: "x", count: 90) }
+        let post = """
+            {"session": {"id": "s1", "name": "one"}, "agents": [
+             {"id": "a1", "kind": "subagent", "parent": "main", "description": "Write the long answer",
+              "model": "claude-sonnet-5-5", "effort": "medium", "context": {"tokens": 12000, "window": 200000},
+              "status": "finished", "startedAt": \(Self.now - 60_000), "endedAt": \(Self.now - 10_000),
+              "answer": "\(answer.joined(separator: "\\n"))"}]}
+            """
+        let expected = """
+            1 Write the long answer · sonnet-5-5 medium · 6% · finished at 14:31:55, after 50s
+            launched by lead at 14:31:05
+            Its answer:
+            \(answer.joined(separator: "\n"))
+
+            """
+        #expect(expected.utf8.count > 100_000)
+        try await withHub(at: Self.now) { _, socket in
+            let poster = Caller(socket)
+            poster.send(Caller.post(post))
+            #expect(poster.answers(1) == [.answer(status: 200, text: #"{"seat":"new"}"#)])
+            let asker = Caller(socket)
+            for _ in 1 ... 2 {
+                asker.send("GET /v1/room?agent=1 HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
+                let heard = asker.answers(1, slowly: true)
+                #expect(heard == [.answer(status: 200, text: expected)], "heard \(heard.first?.text.utf8.count ?? 0) bytes")
+            }
+        }
+    }
+
     /// The most the mod sends in one post, as `plugin/mod/room.ts` and `lines.ts` bound it: thirty agents, each
     /// with a hundred said lines of 400 characters and an answer cut at 20 000 characters with its closing
     /// sentence. Each character of a line is one of three bytes, and each of the answer a control character,

@@ -33,7 +33,8 @@ final class Caller {
     }
 
     /// The next `count` answers, or as many as came within three seconds. A closed connection reads as `.notRunning`.
-    func answers(_ count: Int) -> [Heard] {
+    /// `slowly` reads a kilobyte at a time, a millisecond apart, so the hub's socket fills and it writes in parts.
+    func answers(_ count: Int, slowly: Bool = false) -> [Heard] {
         var heard: [Heard] = []
         let end = ContinuousClock.now + .seconds(3)
         var chunk = [UInt8](repeating: 0, count: 64 << 10)
@@ -46,8 +47,9 @@ final class Caller {
             var ready = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             guard ContinuousClock.now < end, poll(&ready, 1, 100) >= 0 else { break }
             guard ready.revents != 0 else { continue }
-            let n = read(fd, &chunk, chunk.count)
+            let n = read(fd, &chunk, slowly ? 1024 : chunk.count)
             guard n > 0 else { return heard + [.notRunning] }
+            if slowly { usleep(1000) }
             received += chunk[..<n]
         }
         return heard
