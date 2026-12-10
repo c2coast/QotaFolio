@@ -44,8 +44,8 @@ nonisolated struct ModelName: Sendable {
 
     /// `opus`: the family word a card shows, as a launch names a model. An id that is not Claude's stays as it is.
     var family: String {
-        let bare = id.lowercased().replacing(/\[.*\]$/, with: "")
-        return bare.firstMatch(of: /^claude-([a-z]+)-\d/).map { String($0.1) } ?? id
+        let bare = id.lowercased().replacing(bracketSuffix, with: "")
+        return bare.firstMatch(of: claudeFamily).map { String($0.1) } ?? id
     }
 }
 
@@ -86,3 +86,9 @@ func oneLine(_ text: String) -> String {
     text.split { $0.isWhitespace || $0.unicodeScalars.allSatisfy { $0.properties.generalCategory == .control } }
         .joined(separator: " ")
 }
+
+// The patterns, each made once. A pattern written inside a function is made again at every call, and compiles its
+// program again at its first match. A Regex compiles its program once and publishes it atomically, and these are
+// never changed, so sharing them is safe; Regex is not Sendable, so Swift 6 needs nonisolated(unsafe) to share one.
+nonisolated(unsafe) private let bracketSuffix = /\[.*\]$/
+nonisolated(unsafe) private let claudeFamily = /^claude-([a-z]+)-\d/

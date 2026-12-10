@@ -40,7 +40,7 @@ extension Entry {
             return .notice("\(who(id)) \(word)" + (said.map { ": \($0)" } ?? ""), count: 1)
         case .message(let from, let text):
             var said = oneLine(text ?? "")
-            if let m = said.wholeMatch(of: /Background command "(.*)" completed \(exit code 0\)\.?/) { said = "“\(m.1)” finished" }
+            if let m = said.wholeMatch(of: finishedCommand) { said = "“\(m.1)” finished" }
             let sender: String? = switch from {
             case nil, "task": nil
             case "user": "you"
@@ -83,8 +83,8 @@ private nonisolated struct Act {
     init(_ tool: String, _ caption: String?, result: String?, ok: Bool?, running: Bool) {
         let caption = oneLine(caption ?? "")
         var verb = tool, op = ""
-        if let m = tool.wholeMatch(of: /mcp__(?:plugin_[^_]+_)?([^_]+(?:[-_][^_]+)*?)__(.+)/) {
-            let server = String(m.1).replacing(/[-_]+/, with: " ")
+        if let m = tool.wholeMatch(of: mcpTool) {
+            let server = String(m.1).replacing(dashes, with: " ")
             verb = server.prefix(1).uppercased() + server.dropFirst()
             op = String(m.2).replacing("_", with: " ")
         }
@@ -97,21 +97,21 @@ private nonisolated struct Act {
             listed = path.contains(" ") ? path : path.split(separator: "/").last.map(String.init) ?? path
         case "Bash":
             verb = "$"
-            let command = caption.replacing(/^cd\s+\S+\s*&&\s*/, with: "")
+            let command = caption.replacing(leadingCd, with: "")
             // A raw command, not a description of one: it does not start in capitals, or it chains or nests.
-            let raw = command.first.map { !$0.isUppercase } ?? false || command.contains(/&&|\|\||<<|\$\(|;\s/)
+            let raw = command.first.map { !$0.isUppercase } ?? false || command.contains(chained)
             object = command.isEmpty ? nil : raw ? .command(command) : .text(command)
         case "ToolSearch":
-            object = caption.isEmpty ? nil : .text(caption.replacing(/^select:/, with: ""))
+            object = caption.isEmpty ? nil : .text(caption.replacing(selectPrefix, with: ""))
         case "WebFetch":
-            object = caption.isEmpty ? nil : .text(caption.replacing(/^https?:\/\//, with: ""))
+            object = caption.isEmpty ? nil : .text(caption.replacing(scheme, with: ""))
         default:
             break
         }
         if !op.isEmpty { object = .text(caption.isEmpty ? op : "\(op) \(caption)") }
         var said = oneLine(result ?? "")
         var failed = ok == false || ["error", "failed", "interrupted"].contains(said)
-        if let exit = said.wholeMatch(of: /exit (\d+)(?: · (.*))?/) {
+        if let exit = said.wholeMatch(of: exitCode) {
             if exit.1 != "0" {
                 failed = true
                 said = "exit \(exit.1)"
@@ -120,8 +120,8 @@ private nonisolated struct Act {
             }
         }
         if ["ok", "done", "launched", "completed", "image", "in the background"].contains(said) { said = "" }
-        said = said.replacing(/^new · \d+ lines?$/, with: "new")
-        if said.wholeMatch(of: /0 lines?/) != nil { said = "" }
+        said = said.replacing(newFile, with: "new")
+        if said.wholeMatch(of: noLines) != nil { said = "" }
         action = Action(verb, object, result: said.isEmpty ? nil : said, failed: failed, running: running)
         (self.tool, self.op, self.listed) = (tool, op, listed)
     }
@@ -220,11 +220,27 @@ private func units(_ drafts: [Draft]) -> [TranscriptUnit] {
 /// stays whole past those, since its segments cannot be told from its words.
 func shortPath(_ path: String) -> String {
     var p = path
-    if let r = p.firstRange(of: /^.*?\/worktrees\/[^\/]+\//) { p.removeSubrange(r) }
-    p = p.replacing(/^\/Users\/[^\/]+\//, with: "~/")
+    if let r = p.firstRange(of: worktree) { p.removeSubrange(r) }
+    p = p.replacing(homePrefix, with: "~/")
     guard !p.contains(" ") else { return p }
     let parts = p.split(separator: "/")
     return parts.suffix(2).joined(separator: "/")
 }
 
 private func thousands(_ tokens: Int) -> String { "\(Int((Double(tokens) / 1000).rounded()))k" }
+
+// The patterns, each made once. A pattern written inside a function is made again at every call, and compiles its
+// program again at its first match. A Regex compiles its program once and publishes it atomically, and these are
+// never changed, so sharing them is safe; Regex is not Sendable, so Swift 6 needs nonisolated(unsafe) to share one.
+nonisolated(unsafe) private let finishedCommand = /Background command "(.*)" completed \(exit code 0\)\.?/
+nonisolated(unsafe) private let mcpTool = /mcp__(?:plugin_[^_]+_)?([^_]+(?:[-_][^_]+)*?)__(.+)/
+nonisolated(unsafe) private let dashes = /[-_]+/
+nonisolated(unsafe) private let leadingCd = /^cd\s+\S+\s*&&\s*/
+nonisolated(unsafe) private let chained = /&&|\|\||<<|\$\(|;\s/
+nonisolated(unsafe) private let selectPrefix = /^select:/
+nonisolated(unsafe) private let scheme = /^https?:\/\//
+nonisolated(unsafe) private let exitCode = /exit (\d+)(?: · (.*))?/
+nonisolated(unsafe) private let newFile = /^new · \d+ lines?$/
+nonisolated(unsafe) private let noLines = /0 lines?/
+nonisolated(unsafe) private let worktree = /^.*?\/worktrees\/[^\/]+\//
+nonisolated(unsafe) private let homePrefix = /^\/Users\/[^\/]+\//

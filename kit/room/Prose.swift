@@ -13,10 +13,10 @@ func tables(_ text: String) -> String {
     var text = text
     // The mod flattens a table to one line, and its first bar follows the words before it. When those words end a
     // sentence or a heading's colon, the bar is the table's left edge and joins nothing, so no dot may lead the cells.
-    if let edge = text.firstMatch(of: /[.!?:。！？][”’)\]"]?\s+(\|)/), !text[..<edge.range.lowerBound].contains("|") {
+    if let edge = text.firstMatch(of: tableEdge), !text[..<edge.range.lowerBound].contains("|") {
         text.removeSubrange(edge.1.startIndex..<edge.1.endIndex)
     }
-    let joined = text.replacing(/\|[\s:|\-]*\|/, with: " · ").replacing(/\s*\|\s*/, with: " · ").replacing(/(\s·)+/, with: " ·")
+    let joined = text.replacing(dashRow, with: " · ").replacing(bar, with: " · ").replacing(dots, with: " ·")
     return oneLine(joined).trimmingCharacters(in: CharacterSet(charactersIn: "· "))
 }
 
@@ -43,14 +43,14 @@ func writingProse(_ writing: AgentSaid.Writing) -> [String]? {
 /// goes, being code and no sentence. Identifiers, paths, numbers and lone signs stay as written.
 func unmark(_ text: String) -> String {
     var spans: [String] = []
-    var out = text.replacing(/```[\s\S]*?(?:```|$)/, with: " ")
-    out = out.replacing(/^[ \t]*(?:#{1,6}[ \t]+|(?:>[ \t]+)+|[-*+][ \t]+)/.anchorsMatchLineEndings(), with: "")
-    out = out.replacing(/`([^`\n]+)`/) { match in
+    var out = text.replacing(fence, with: " ")
+    out = out.replacing(lineMark, with: "")
+    out = out.replacing(codeSpan) { match in
         spans.append(String(match.1))
         return "\u{E000}\(spans.count - 1)\u{E001}"
     }
-    out = out.replacing(/\[([^\]\n]+)\]\([^)\s]+\)/) { String($0.1) }
-    let pair = /(^|[\s(\[{"'“‘])(\*\*|__|~~|\*|_)(\S(?:[^\n]*?\S)?)\2(?=$|[\s)\]}"'”’,;:!?]|[.…](?:\s|$))/
+    out = out.replacing(link) { String($0.1) }
+    let pair = emphasis
     for _ in 0..<3 {
         let next = out.replacing(pair) { "\($0.1)\($0.3)" }
         if next == out { break }
@@ -59,3 +59,16 @@ func unmark(_ text: String) -> String {
     for (i, span) in spans.enumerated() { out = out.replacing("\u{E000}\(i)\u{E001}", with: span) }
     return out
 }
+
+// The patterns, each made once. A pattern written inside a function is made again at every call, and compiles its
+// program again at its first match. A Regex compiles its program once and publishes it atomically, and these are
+// never changed, so sharing them is safe; Regex is not Sendable, so Swift 6 needs nonisolated(unsafe) to share one.
+nonisolated(unsafe) private let tableEdge = /[.!?:。！？][”’)\]"]?\s+(\|)/
+nonisolated(unsafe) private let dashRow = /\|[\s:|\-]*\|/
+nonisolated(unsafe) private let bar = /\s*\|\s*/
+nonisolated(unsafe) private let dots = /(\s·)+/
+nonisolated(unsafe) private let fence = /```[\s\S]*?(?:```|$)/
+nonisolated(unsafe) private let lineMark = /^[ \t]*(?:#{1,6}[ \t]+|(?:>[ \t]+)+|[-*+][ \t]+)/.anchorsMatchLineEndings()
+nonisolated(unsafe) private let codeSpan = /`([^`\n]+)`/
+nonisolated(unsafe) private let link = /\[([^\]\n]+)\]\([^)\s]+\)/
+nonisolated(unsafe) private let emphasis = /(^|[\s(\[{"'“‘])(\*\*|__|~~|\*|_)(\S(?:[^\n]*?\S)?)\2(?=$|[\s)\]}"'”’,;:!?]|[.…](?:\s|$))/
