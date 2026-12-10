@@ -42,6 +42,9 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: "YES"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: "YES"
+    # A target that imports a module of this project, or of a package, that it does not depend on fails to
+    # build. Without it the import compiles whenever that module happens to be built first.
+    DIAGNOSE_MISSING_TARGET_DEPENDENCIES: YES_ERROR
   configs:
     Debug:
       # A development build is a different app to macOS, and that is the whole point. One
