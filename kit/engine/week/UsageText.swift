@@ -30,17 +30,17 @@ public enum UsageText {
         if let plan = newest?.plan, !plan.isEmpty { heading += " · " + plan }
         heading += "), " + (newest.map { "read " + age(words.now.timeIntervalSince($0.at)) } ?? "never read")
 
-        var lines = [heading] + (now?.rows ?? []).map { "  " + $0.spoken }
-        if let failed = now?.failed {
-            lines.append("  " + failed.sentence)
-        } else if case .needsSignIn = account.status {
-            lines.append("  The account needs a new sign-in.")
-        } else if newest == nil {
-            lines.append("  Waiting for the first reading.")
-        } else if now == nil {
-            lines.append("  The newest reading holds no limit.")
+        var notes = now?.failed.map { [$0.sentence] } ?? []
+        // A sign-in lost after an asking that failed for another reason is said too: it does not come back by itself.
+        if case .needsSignIn = account.status, now?.failed?.reason != .needsSignIn {
+            notes.append("The account needs a new sign-in.")
         }
-        return lines
+        if notes.isEmpty, newest == nil {
+            notes.append("Waiting for the first reading.")
+        } else if notes.isEmpty, now == nil {
+            notes.append("The newest reading holds no limit.")
+        }
+        return [heading] + ((now?.rows ?? []).map(\.spoken) + notes).map { "  " + $0 }
     }
 
     /// How long ago a reading was read: "just now", "38 min ago", "2 h 5 min ago", "3 d ago".
