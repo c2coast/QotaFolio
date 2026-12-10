@@ -1,9 +1,14 @@
-// The Room mod turns a stream of events into each agent's statement. The stream here is recorded from a
-// stand-in session (recordings/room/three-levels/events.jsonl): a chain of agents three levels deep, then
-// three at once, one of which fails. Every expected value is worked out by hand from the stand-in's script
-// (tools/standin-model.py), never read off the mod.
+// The Room mod turns a stream of events into each agent's statement. Two files in recordings/room/three-levels/
+// hold one stand-in session: events.jsonl, what Claude Code handed the mod, and posts.jsonl, what the mod posted,
+// which Kit's RoomContractTests reads too. Each post's line says after how many events the mod made it, and
+// whether the post before it failed, so that the replay of the events gives the posts body for body.
+// When the mod's posts change on purpose, run the stand-in session again (tools/standin room), write its
+// events and posts over the two files, and run `QF_RECORD_CUTS=1 node --test checks/room.test.mjs`, which
+// finds each post's cut again and writes it into posts.jsonl.
+// Every other expected value is worked out by hand from the stand-in's script (tools/standin-model.py),
+// never read off the mod.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { Room, KEEP_ENDED } from "../plugin/mod/room.ts";
 import { CaptionScanner, fold, said } from "../plugin/mod/lines.ts";
@@ -25,6 +30,52 @@ function replay(stream, at = () => {}) {
   }
   return { room, view };
 }
+
+const postsUrl = new URL("../recordings/room/three-levels/posts.jsonl", import.meta.url);
+const posts = readFileSync(postsUrl, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+
+/** The Room as the mod had it when it made post `n` of `cuts`: it was born when the main loop started, took
+ * the events up to the cut, and had the post before it failed first, which marks its agents changed again. */
+function postAt(cuts, n) {
+  const room = new Room(posts[0].body.agents[0].startedAt);
+  let taken = 0;
+  let failed = null;
+  let agents;
+  for (let i = 0; i <= n; i++) {
+    while (taken < cuts[i].events) room.take(events[taken++]);
+    if (cuts[i].retried) failed?.();
+    ({ statements: agents, failed } = room.statements(posts[i].at));
+  }
+  return agents;
+}
+
+if (process.env.QF_RECORD_CUTS) {
+  // Finds, for each post in turn, the first cut that gives its body, and writes the cuts into posts.jsonl.
+  const cuts = [];
+  for (let n = 0; n < posts.length; n++) {
+    let found = null;
+    for (let upto = cuts.at(-1)?.events ?? 0; upto <= events.length && !found; upto++) {
+      for (const retried of [false, true]) {
+        cuts[n] = { events: upto, retried };
+        try {
+          assert.deepEqual(JSON.parse(JSON.stringify(postAt(cuts, n))), posts[n].body.agents);
+          found = cuts[n];
+          break;
+        } catch {}
+      }
+    }
+    assert.ok(found, `no cut of the events gives post ${n + 1}`);
+  }
+  writeFileSync(postsUrl, posts.map((p, n) => JSON.stringify({ ...p, cut: cuts[n] })).join("\n") + "\n");
+}
+
+test("replaying the events through the mod's Room gives each recorded post, body for body", () => {
+  const cuts = posts.map((p) => p.cut);
+  assert.ok(cuts.every((c) => Number.isInteger(c?.events)), "posts.jsonl has no cut: see the head of this file");
+  for (let n = 0; n < posts.length; n++) {
+    assert.deepEqual(JSON.parse(JSON.stringify(postAt(cuts, n))), posts[n].body.agents, `post ${n + 1}`);
+  }
+});
 
 const { view } = replay(events);
 const by = (description) => [...view.values()].find((a) => a.description === description);
