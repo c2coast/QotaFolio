@@ -1,5 +1,5 @@
-// The time of one push of the Deck in the page's main thread, from perf.js: Kit's cards of a recording, pushed as the
-// app pushes them, every card changed in each push.
+// The time of one push of the Deck, on both sides: Kit making the cards of a recording and their JSON, and the page's main
+// thread drawing them, from perf.js, pushed as the app pushes them, every card changed in each push.
 import DeckHost
 import Foundation
 import Kit
@@ -16,15 +16,48 @@ public struct Timing: Sendable {
     /// The budget for one push, in milliseconds, at the 95th percentile.
     public static let budget = 8.0
 
-    public func percentile(_ p: Double) -> Double {
-        let sorted = samples.sorted()
-        return sorted[min(sorted.count - 1, Int((p * Double(sorted.count)).rounded(.up)) - 1)]
-    }
+    public func percentile(_ p: Double) -> Double { Proof.percentile(samples, p) }
 
     public var passes: Bool { shown == cards && percentile(0.95) <= Self.budget }
 }
 
+/// The time Kit takes to make one push: `Room.cards(for:at:)` and the JSON the page reads, on a room already built.
+public struct KitTiming: Sendable {
+    /// The time of each run, in milliseconds, in the order they ran.
+    public let samples: [Double]
+    public let cards: Int
+    /// The bytes of the JSON of one push.
+    public let bytes: Int
+
+    public func percentile(_ p: Double) -> Double { Proof.percentile(samples, p) }
+
+    public var passes: Bool { percentile(0.95) <= Timing.budget }
+}
+
 extension Proof {
+    /// The value under which a share `p` of the samples lie, from the nearest rank.
+    static func percentile(_ samples: [Double], _ p: Double) -> Double {
+        let sorted = samples.sorted()
+        return sorted[min(sorted.count - 1, Int((p * Double(sorted.count)).rounded(.up)) - 1)]
+    }
+
+    /// Makes the cards of the recording after the post, and their JSON, `runs` times after ten untimed, on the Room as it
+    /// stands after that post. Taking the posts into the Room is not timed: the app has done it before a push.
+    public static func timeKit(_ recording: Recording, after post: Int, runs: Int = 300) -> KitTiming {
+        let (room, asker, at) = recording.room(after: post)
+        let clock = ContinuousClock()
+        var bytes = 0
+        var samples: [Double] = []
+        for run in 0..<(10 + runs) {
+            let start = clock.now
+            let json = room.cards(for: asker, at: at).json()
+            let took = start.duration(to: clock.now)
+            bytes = json.utf8.count
+            if run >= 10 { samples.append(Double(took.components.attoseconds) / 1e15 + Double(took.components.seconds) * 1000) }
+        }
+        return KitTiming(samples: samples, cards: recording.cards(after: post).cards.count, bytes: bytes)
+    }
+
     /// Pushes the recording's cards after the post `pushes` times, each changed, after ten untimed, in batches of
     /// `batch`, in a page of the size, light, with motion reduced.
     @MainActor

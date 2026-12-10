@@ -35,9 +35,15 @@ public struct Recording: Sendable {
 
     /// The cards of the poster's room after the nth post, from 1, at the time of that post.
     public func cards(after n: Int) -> Cards {
+        let (room, asker, at) = room(after: n)
+        return room.cards(for: asker, at: at)
+    }
+
+    /// The Room after the nth post, from 1, with the poster that asks for its cards and the time of that post.
+    public func room(after n: Int) -> (room: Room, asker: [Int32], at: Int64) {
         var room = Room()
         for post in posts[..<n] { _ = room.take(post.body, from: post.pid, at: post.at) }
-        return room.cards(for: [posts[n - 1].pid], at: posts[n - 1].at)
+        return (room, [posts[n - 1].pid], posts[n - 1].at)
     }
 
     /// The post a moment names, from 1.

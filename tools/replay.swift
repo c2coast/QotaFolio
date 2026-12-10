@@ -143,12 +143,18 @@ enum ReplayTool {
 
     @MainActor
     static func perf(_ recording: Recording, post: Int, size: CGSize) async throws -> Bool {
-        let timing = try await Proof.time(recording, after: post, size: size)
         let ms = { (value: Double) in String(format: "%.2f ms", value) }
+        let kit = Proof.timeKit(recording, after: post)
+        print("\(recording.name), after post \(post), \(kit.cards) cards: Kit makes the cards and their JSON, \(kit.bytes) bytes, \(kit.samples.count) times on the Room as it stands.")
+        print("One push in Kit: median \(ms(kit.percentile(0.5))), 95th percentile \(ms(kit.percentile(0.95))), from \(ms(kit.samples.min() ?? 0)) to \(ms(kit.samples.max() ?? 0)).")
+        print(kit.passes ? "kit: pass: \(ms(kit.percentile(0.95))) is within \(ms(Timing.budget))" : "kit: fail: \(ms(kit.percentile(0.95))) is over \(ms(Timing.budget))")
+        let timing = try await Proof.time(recording, after: post, size: size)
         print("\(recording.name), after post \(post), \(timing.cards) cards, at \(Int(size.width)) by \(Int(size.height)): \(timing.samples.count * timing.batch) pushes, each changing every card, timed in batches of \(timing.batch), layout forced.")
         print("One push in the page's main thread: median \(ms(timing.percentile(0.5))), 95th percentile \(ms(timing.percentile(0.95))), batches from \(ms(timing.samples.min() ?? 0)) to \(ms(timing.samples.max() ?? 0)). The page holds \(timing.nodes) nodes.")
         if timing.shown != timing.cards { print("Only \(timing.shown) of \(timing.cards) cards show the last push, so the pushes did not all happen.") }
-        print(timing.passes ? "replay: pass: \(ms(timing.percentile(0.95))) is within \(ms(Timing.budget))" : "replay: fail: \(ms(timing.percentile(0.95))) is over \(ms(Timing.budget)), or the pushes did not happen")
-        return timing.passes
+        print(timing.passes ? "page: pass: \(ms(timing.percentile(0.95))) is within \(ms(Timing.budget))" : "page: fail: \(ms(timing.percentile(0.95))) is over \(ms(Timing.budget)), or the pushes did not happen")
+        let passed = kit.passes && timing.passes
+        print(passed ? "replay: pass: Kit and the page each keep within \(ms(Timing.budget))" : "replay: fail: \([kit.passes ? nil : "Kit", timing.passes ? nil : "the page"].compactMap { $0 }.joined(separator: " and ")) over \(ms(Timing.budget))")
+        return passed
     }
 }

@@ -20,17 +20,19 @@
 # starts replay: pass or replay: fail. It passes when every card answers yes, or has nothing to show, on each question
 # that must be yes, and the host refused no request. With no --post it draws the busy post.
 #
-# --perf pushes the busy post's cards to the page 600 times, each push changing every card, as app/deck/proof/perf.js
-# says, at 1251 by 280 unless a size is given, and passes when one push takes 8 ms or less at the 95th percentile.
+# --perf times one push on both sides. Kit makes the busy post's cards and their JSON 300 times, on the Room as it stands
+# after that post. Then the page takes those cards 600 times, each push changing every card, as app/deck/proof/perf.js
+# says, at 1251 by 280 unless a size is given. Each side prints its own verdict line, kit: and page:, and the tool passes
+# when each takes 8 ms or less at the 95th percentile.
 #
 # Nothing appears on screen: the tool fails if a window of its own is on screen at its end.
 #
 # The tool is the project's target `replay`, which the app scheme builds too. This script builds it through the
-# scheme of the same name, into .build/DerivedData beside make test's products, and only when a source of it is
-# newer than the tool. The page and the two scripts are read from the source tree at each run.
+# scheme of the same name, in Release, as the app ships, so Kit's time is the time the app pays, into .build/DerivedData
+# beside make test's products, and only when a source of it is newer than the tool. The page and the two scripts are read from the source tree at each run.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-tool="$root/.build/DerivedData/Build/Products/Debug/replay"
+tool="$root/.build/DerivedData/Build/Products/Release/replay"
 
 newer() {
   find "$root/kit" "$root/app/deck" "$root/tools/replay.swift" "$root/project.yml" \
@@ -42,7 +44,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   cd "$root"
   mkdir -p .build
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
-  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme replay -destination "platform=macOS,arch=$(uname -m)" \
+  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme replay -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
       -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/replay.log 2>&1; then
     grep -E 'error:' .build/replay.log >&2 || true
     echo "tools/replay did not build. The whole log is .build/replay.log." >&2
