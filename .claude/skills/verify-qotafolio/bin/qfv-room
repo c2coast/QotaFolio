@@ -1,0 +1,367 @@
+#!/usr/bin/python3 -I
+"""qfv room: the Room end to end, under the lane's identity, with no app on screen and no plan spent.
+
+  qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>]
+
+`qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
+path the lane's `qota socket` prints, and runs three stand-in sessions with the worktree's plugin and the lane's
+qota: the room script headless, the room script interactive, and the team script interactive. While each runs,
+it asks `qota room` four times a second, and `qota room <number>` for the agent three levels deep. Then it asks
+through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 2.
+
+Each check prints `ok` or `FAIL` and what was not so. Its expected values come from the stand-in, never from the
+Room: the agents its scripts launch, the model and effort of each agent's own requests in its dump, and the
+sentence it refuses QF-FAIL with. The sentences of qota's exits are the contract's. The last line starts with
+`room: pass` or `room: fail`.
+
+Every answer goes to <evidence root>/<time>-<lane>-room-<build>/answers.jsonl, with each session's index of
+requests and output beside it. It stops what it started, by pid, removes each stand-in's folder under /tmp, and
+removes the lane's support folder when it made it.
+"""
+import json, os, re, select, shutil, signal, subprocess, sys, threading, time
+
+ROOT, QOTA, EVIDENCE_ROOT, LANE = sys.argv[1:5]
+BUILD = sys.argv[6] if sys.argv[5:6] == ["--build"] and len(sys.argv) == 7 else None
+if len(sys.argv) not in (5, 7) or (len(sys.argv) == 7 and BUILD is None):
+    sys.exit("usage: qfv room [--build <version>]")
+
+NO_SESSION = "room: no Claude Code session is in the Room."
+NOT_RUNNING = "QotaFolio is not running. Open it, and the room fills as agents report."
+SILENT = "QotaFolio did not answer within 3 seconds."
+REFUSAL = "QF stand-in refuses this request on purpose"  # what tools/standin-model.py answers QF-FAIL with
+# Each agent the stand-in's scripts launch, by the description it gives, and the script its requests carry.
+ROOM = {"lead": "QF-ROOM", "chain level one": "QF-DEPTH 2", "chain level two": "QF-DEPTH 1",
+        "chain level three": "QF-DEPTH 0", "fan quick leaf": "QF-LEAF", "fan slow sleeper": "QF-SLOW 3",
+        "fan failing one": "QF-FAIL"}
+TEAM = {"lead": "QF-TEAM", "leafmate": "QF-LEAF"}
+CHAIN = ["lead", "chain level one", "chain level two", "chain level three"]
+ENDED = ("finished", "failed", "stopped", "idle")
+ROW = re.compile(r"^( *)(?:(\d+) )?(.+?) · (.+)$")
+
+evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-room-{BUILD or 'pinned'}"
+os.makedirs(evidence)
+answers_file = open(f"{evidence}/answers.jsonl", "w")
+lock = threading.Lock()
+checks = []
+hub = None
+sessions = []  # each stand-in's Popen and its folder under /tmp
+ran = set()  # the Claude Code builds the sessions ran, as tools/standin says them
+made_support = None
+
+
+def say(line=""):
+    print(line, flush=True)
+    with open(f"{evidence}/verdict.txt", "a") as f:
+        f.write(line + "\n")
+
+
+def check(name, ok, why=""):
+    checks.append((name, ok, why))
+    say(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {why}"))
+
+
+def ask(*words, script=""):
+    """One `qota room [words]`, kept as evidence."""
+    t = time.time()
+    p = subprocess.run([QOTA, "room", *words], capture_output=True, text=True, timeout=20)
+    a = {"t": t, "end": time.time(), "script": script, "args": list(words), "exit": p.returncode,
+         "out": p.stdout, "err": p.stderr.strip()}
+    with lock:
+        answers_file.write(json.dumps(a) + "\n")
+        answers_file.flush()
+    return a
+
+
+def rows(text):
+    """The agent rows of a room's answer: indent, number, name, and the fields after the name."""
+    found = []
+    for line in text.splitlines()[1:]:
+        m = ROW.match(line)
+        if m:
+            found.append({"indent": len(m[1]), "n": m[2], "name": m[3], "fields": m[4].split(" · "), "line": line})
+    return found
+
+
+def show(text):
+    for line in text.rstrip("\n").splitlines():
+        say(f"      {line}")
+
+
+def dials(folder):
+    """Each script's model and effort, as its own requests carried them to the stand-in model."""
+    seen = {}
+    try:
+        for line in open(f"{folder}/dump/index.jsonl"):
+            r = json.loads(line)
+            seen.setdefault(r["script"], set()).add(f"{str(r['model']).removeprefix('claude-')} {r['effort']}")
+    except OSError:
+        pass
+    return seen
+
+
+def claude_of(standin, folder):
+    """The Claude Code process tools/standin started for the session."""
+    table = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout
+    for line in table.splitlines():
+        pid, ppid, command = line.split(None, 2)
+        if int(ppid) == standin and f"--plugin-dir {folder}/plugin" in command:
+            return int(pid)
+    return None
+
+
+def session(script, interactive):
+    """One stand-in session while qota room is asked; every answer, and when the session's process ended."""
+    mode = "interactive" if interactive else "headless"
+    name = f"{script}-{mode}"
+    command = [f"{ROOT}/tools/standin", script, "--plugin", f"{ROOT}/plugin", "--qota", QOTA]
+    command += (["--interactive"] if interactive else []) + (["--build", BUILD] if BUILD else [])
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    first = proc.stdout.readline()
+    folder = first.split(" ", 1)[1].strip() if first.startswith("logs ") else None
+    sessions.append((proc, folder))
+    found = {"all": [], "one": [], "ended": None, "gone": None}
+    stop = threading.Event()
+
+    def poll():
+        while not stop.is_set():
+            a = ask(script=name)
+            found["all"].append(a)
+            deep = [r["n"] for r in rows(a["out"]) if r["name"] == "chain level three" and r["n"]]
+            if deep:
+                found["one"].append(ask(deep[0], script=name))
+            stop.wait(0.25)
+
+    def watch():
+        # The session's process, and the moment it ends, from the kernel, as the hub learns it.
+        pid = None
+        while pid is None and proc.poll() is None and folder:
+            pid = claude_of(proc.pid, folder)
+            time.sleep(0.05)
+        if pid is None:
+            return
+        kq = select.kqueue()
+        try:
+            kq.control([select.kevent(pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                                      select.KQ_NOTE_EXIT)], 0)
+        except OSError:
+            return
+        kq.control(None, 1, 600)
+        found["ended"] = time.time()
+        while time.time() - found["ended"] < 10:
+            a = ask(script=f"{name}-after")
+            if a["out"].strip() == NO_SESSION:
+                found["gone"] = a["end"] - found["ended"]
+                return
+            time.sleep(0.05)
+
+    threads = [threading.Thread(target=poll), threading.Thread(target=watch)]
+    for t in threads:
+        t.start()
+    told = first + proc.stdout.read()
+    proc.wait()
+    stop.set()
+    for t in threads:
+        t.join()
+    open(f"{evidence}/{name}.standin.txt", "w").write(told)
+    found["dials"] = dials(folder) if folder else {}
+    if folder:
+        os.makedirs(f"{evidence}/{name}")
+        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log"):
+            if os.path.exists(f"{folder}/{part}"):
+                shutil.copy(f"{folder}/{part}", f"{evidence}/{name}/{os.path.basename(part)}")
+        shutil.rmtree(folder, ignore_errors=True)
+    found["passed"] = proc.returncode == 0
+    found["told"] = told.strip().splitlines()
+    ran.update(re.findall(r"^build (\S+?),", told, re.M))
+    return found
+
+
+def judge_room(name, s):
+    say(f"--- the room script, {name}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check(f"{name}: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
+    answers = [a for a in s["all"] if a["exit"] == 0]
+
+    def whole(agent, r):
+        """The row says the model and effort of the agent's own requests, a context share, and what it is doing."""
+        share = r"\d+%|ctx –" if agent == "fan failing one" else r"\d+%"  # no request of it was ever answered
+        return (len(r["fields"]) >= 3 and r["fields"][0] in s["dials"].get(ROOM[agent], set())
+                and re.fullmatch(share, r["fields"][1]) is not None and r["fields"][2] != "")
+
+    # Three levels in one answer, each two spaces under its parent. Shown: the one with the most of them at work.
+    chains = []
+    for a in answers:
+        rs = {r["name"]: r for r in rows(a["out"])}
+        if all(n in rs for n in CHAIN):
+            ordered = [rs[n] for n in CHAIN]
+            if all(ordered[i + 1]["indent"] == ordered[i]["indent"] + 2 for i in range(3)):
+                chains.append((sum(len(r["fields"]) > 2 and not r["fields"][2].startswith(ENDED) for r in ordered), a))
+    chain = max(chains, key=lambda c: c[0])[1] if chains else None
+    if chain:
+        show(chain["out"])
+    check(f"{name}: an agent three levels deep is listed under its parents", chain is not None,
+          f"no answer of {len(answers)} lists lead, chain level one, two and three, each two spaces under the one before")
+    # Each agent, in some answer: the model and effort of its own requests, a context share, and what it is doing.
+    for agent, script in ROOM.items():
+        seen = [r for a in answers for r in rows(a["out"]) if r["name"] == agent]
+        want = " or ".join(sorted(s["dials"].get(script, set()))) or "?"
+        check(f"{name}: {agent} shows {want}, a context share and what it is doing", any(whole(agent, r) for r in seen),
+              f"its rows were {sorted({' · '.join(r['fields']) for r in seen})[:3] or 'none'}")
+    failed = [r for a in answers for r in rows(a["out"])
+              if r["name"] == "fan failing one" and len(r["fields"]) > 2 and r["fields"][2].startswith("failed")]
+    if failed:
+        show(failed[-1]["line"])
+    check(f"{name}: the agent that fails says why", any(REFUSAL in r["fields"][2] for r in failed),
+          f"no row of fan failing one says \"{REFUSAL}\"; its last was {failed[-1]['line'] if failed else 'never failed'}")
+    one = [a for a in s["one"] if a["exit"] == 0 and len(a["out"].splitlines()) >= 3]
+    lines = None
+    for a in one:
+        text = a["out"].splitlines()
+        if (text[0].startswith(f"{a['args'][0]} chain level three · ") and text[1].startswith("launched by ")
+                and any(re.match(r"\d\d:\d\d:\d\d  ", t) for t in text[2:])):
+            lines = a
+    if lines:
+        say(f"    qota room {lines['args'][0]}:")
+        show(lines["out"])
+    check(f"{name}: qota room <number> prints that agent's lines", lines is not None,
+          f"of {len(s['one'])} asks, none printed the agent, who launched it and a line with its time")
+    gone = s["gone"]
+    check(f"{name}: the room is gone within 1 s of the session's process ending", gone is not None and gone <= 1.0,
+          "the end was not seen" if s["ended"] is None else f"it was still there {'10 s' if gone is None else f'{gone:.2f} s'} after")
+    if gone is not None:
+        say(f"    gone {gone * 1000:.0f} ms after the process ended")
+
+
+def judge_team(name, s):
+    say(f"--- the team script, {name}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check(f"{name}: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
+    want = s["dials"].get(TEAM["leafmate"], set())
+    found = []  # each answer that lists the teammate so; shown: the first in which it is at work
+    for a in (a for a in s["all"] if a["exit"] == 0):
+        rs = rows(a["out"])
+        for i, r in enumerate(rs):
+            if (r["name"] == "leafmate" and i > 0 and rs[i - 1]["name"] == "lead" and r["indent"] == rs[i - 1]["indent"] + 2
+                    and len(r["fields"]) >= 3 and r["fields"][0] in want and re.fullmatch(r"\d+%", r["fields"][1])
+                    and r["fields"][2] != ""):
+                found.append((not r["fields"][2].startswith(ENDED), -a["t"], a))
+    shown = max(found, key=lambda f: f[:2])[2] if found else None
+    if shown:
+        show(shown["out"])
+    seen = sorted({r["line"].strip() for a in s["all"] for r in rows(a["out"]) if r["name"] == "leafmate"})
+    check(f"{name}: the teammate is under its lead, with the pane's own {' or '.join(sorted(want)) or '?'}, a context share and what it is doing",
+          shown is not None, f"its rows were {seen[:3] or 'none'}")
+
+
+def start_hub(sock):
+    global hub
+    log = open(f"{evidence}/hub.log", "w")
+    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    begin = time.time()
+    while not os.path.exists(sock) and hub.poll() is None and time.time() - begin < 600:
+        time.sleep(0.2)
+    return os.path.exists(sock)
+
+
+def raw(sock, path):
+    """One request over the socket, as the mod frames it, and the answer's status and body."""
+    import socket
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(5)
+        s.connect(sock)
+        s.sendall(f"GET {path} HTTP/1.1\r\nHost: qotafolio\r\n\r\n".encode())
+        got = b""
+        while b"\r\n\r\n" not in got:
+            got += s.recv(65536)
+        head, _, body = got.partition(b"\r\n\r\n")
+        length = int(re.search(rb"(?im)^content-length: *(\d+)", head)[1])
+        while len(body) < length:
+            body += s.recv(65536)
+    return int(head.split()[1]), body.decode().strip()
+
+
+def main():
+    global made_support
+    sock = subprocess.run([QOTA, "socket"], capture_output=True, text=True).stdout.strip()
+    folder = os.path.dirname(sock)
+    say(f"qfv room: lane {LANE}, build {BUILD or 'pinned'}, socket {sock}")
+    say(f"evidence {evidence}")
+    if os.path.exists(sock):
+        check("nothing else answers at the lane's socket", False, f"{sock} is there: the lane's app or another hub runs. Run qfv clean.")
+        return
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+        made_support = folder
+    if not start_hub(sock):
+        check("tools/hub answers at the lane's socket", False, f"no socket after its start; see {evidence}/hub.log")
+        return
+    a = ask(script="before")
+    check("with the hub and no session, qota room says so", a["exit"] == 0 and a["out"].strip() == NO_SESSION,
+          f"exit {a['exit']}: {a['out'].strip() or a['err']}")
+    judge_room("headless", session("room", False))
+    judge_room("interactive", session("room", True))
+    judge_team("interactive", session("team", True))
+
+    say("--- the cases")
+    status, body = raw(sock, "/v2/room")
+    check("a request of protocol 2 gets 410", status == 410, f"it got {status}: {body}")
+    say(f"    GET /v2/room: {status} {body}")
+    os.kill(hub.pid, signal.SIGSTOP)
+    a = ask(script="stopped")
+    os.kill(hub.pid, signal.SIGCONT)
+    took = a["end"] - a["t"]
+    say(f"    kill -STOP: exit {a['exit']} after {took:.1f} s: {a['err']}")
+    check("a hub held by kill -STOP: exit 4 within about 3 s, with its sentence",
+          a["exit"] == 4 and a["err"] == SILENT and took < 4, f"exit {a['exit']} after {took:.1f} s: {a['err'] or a['out'].strip()}")
+    a = ask(script="continued")
+    check("after kill -CONT it answers again", a["exit"] == 0 and a["out"].strip() == NO_SESSION, f"exit {a['exit']}: {a['err'] or a['out'].strip()}")
+    stop_hub()
+    a = ask(script="no hub")
+    say(f"    no hub: exit {a['exit']}: {a['err']}")
+    check("no hub: exit 2, with its sentence", a["exit"] == 2 and a["err"] == NOT_RUNNING, f"exit {a['exit']}: {a['err'] or a['out'].strip()}")
+
+
+def stop_hub():
+    global hub
+    if hub is None or hub.poll() is not None:
+        return
+    for sig in (signal.SIGCONT, signal.SIGTERM):
+        try:
+            os.killpg(hub.pid, sig)
+        except ProcessLookupError:
+            pass
+    try:
+        hub.wait(5)
+    except subprocess.TimeoutExpired:
+        os.killpg(hub.pid, signal.SIGKILL)
+        hub.wait()
+
+
+def interrupted(signum, frame):
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGTERM, interrupted)
+signal.signal(signal.SIGINT, interrupted)
+try:
+    main()
+except KeyboardInterrupt:
+    check("the run was not interrupted", False, "it was")
+except Exception as err:
+    import traceback
+    open(f"{evidence}/error.txt", "w").write(traceback.format_exc())
+    check("the run ended as written", False, f"{type(err).__name__}: {err}; see {evidence}/error.txt")
+finally:
+    for proc, folder in sessions:  # tools/standin stops what it started when it gets SIGTERM
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait()
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+    stop_hub()
+    if made_support:
+        shutil.rmtree(made_support, ignore_errors=True)
+    failed = [c for c in checks if not c[1]]
+    if failed:
+        say(f"room: fail, {len(failed)} of {len(checks)} checks: {failed[0][0]}: {failed[0][2]}")
+    else:
+        say(f"room: pass, {len(checks)} checks, Claude Code {' '.join(sorted(ran))}, evidence {evidence}")
+    sys.exit(1 if failed else 0)

@@ -7,7 +7,7 @@ description: Drive the real QotaFolio macOS menu-bar app and its `qota` command 
 
 QotaFolio is a menu-bar app. A user touches it in three places: the batteries in the menu bar, the panel that opens under them, and the Settings window. A fourth surface is `qota`, the command-line tool inside the app bundle. This skill builds a Debug copy of the app, starts it on the stage over a recording of invented accounts, drives it through the accessibility API, and keeps the evidence.
 
-One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read. Start every session with:
+One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, which prints its checks. Start every session with:
 
 ```bash
 Q="$(git rev-parse --show-toplevel)/.claude/skills/verify-qotafolio/bin/qfv"
@@ -25,7 +25,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - On the stage the open panel never takes the keyboard, as a person's does, so nothing the owner types lands in it. Nothing in `qfv` needs it: `qfv ax` presses, types and scrolls through accessibility.
 - Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`.
 
-`build`, `list`, `doctor`, `help` and `log` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
+`build`, `list`, `doctor`, `help`, `log` and `room` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
 
 ## How lanes keep apart
 
@@ -52,6 +52,15 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - **Ready means usable.** `launch` waits until the status item exists in the accessibility tree with its spoken sentence. It fails with the stage's own reason if the app exits, or with the log path if the item does not appear within 20 s.
 - The `launch` JSON says `"store":"seeded"` on the lane's first launch and `"kept"` on a later one, and `accounts` maps each account's name to the id the stage gave it. The stage prints each id as `QF_ACCOUNT <name> <id>`, and each answer the player gives as `QF_PLAYED`.
 - `build` prints `{"ok":…,"exit":…,"source":"<stamp>"}`. The stamp is a hash of every file the build reads, committed or not: each path that `.ci.toml` gives the `swift` stack. On failure, read the axbuild report it names, per the `axiom-build` skill.
+
+## The Room
+
+```bash
+"$Q" room                    # the Room end to end on stand-in sessions; last line room: pass or room: fail
+"$Q" room --build 2.1.332    # the same on another Claude Code build
+```
+
+`room` launches no app. It runs the app's real hub at the lane's socket and three Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` printed. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
 
 ## Doctor
 
