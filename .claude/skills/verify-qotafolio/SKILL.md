@@ -7,7 +7,7 @@ description: Drive the real QotaFolio macOS menu-bar app and its `qota` command 
 
 QotaFolio is a menu-bar app. A user touches it in three places: the batteries in the menu bar, the panel that opens under them, and the Settings window. A fourth surface is `qota`, the command-line tool inside the app bundle. This skill builds a Debug copy of the app, starts it on the stage over a recording of invented accounts, drives it through the accessibility API, and keeps the evidence.
 
-One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, which prints its checks. Start every session with:
+One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room` and `deck`, which print their checks. Start every session with:
 
 ```bash
 Q="$(git rev-parse --show-toplevel)/.claude/skills/verify-qotafolio/bin/qfv"
@@ -24,6 +24,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - While it runs, the lane holds the panel shortcut ⌃⌥Q, the same keys the installed app uses. Its log shows `QF_HOTKEY register … status=0` from the launch on.
 - On the stage the open panel never takes the keyboard, as a person's does, so nothing the owner types lands in it. Nothing in `qfv` needs it: `qfv ax` presses, types and scrolls through accessibility.
 - Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`.
+- `qfv deck` opens a new iTerm2 window with the Deck over it, moves it, covers it, minimizes it and restores it, and the new window takes iTerm2's keyboard for about a minute. Run it only at the owner's word, and with nobody typing.
 
 `build`, `list`, `doctor`, `help`, `log` and `room` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
 
@@ -61,6 +62,14 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 ```
 
 `room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered, the week each post told the hub, and the account the `usage` tool marks. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
+
+## The Deck over a window
+
+```bash
+"$Q" deck [recording]        # ON SCREEN: the Deck over a real iTerm2 window; last line deck: pass or deck: fail
+```
+
+`deck` needs the owner's word and a Mac with nobody typing. It refuses a locked screen, a running lane and a Mac with no iTerm2. It opens one iTerm2 window, runs a stand-in session of the cast `deck-hold` in it, and holds from outside the app, by the system's window list, where the Deck stands as the window moves, is covered, is minimized and is restored. It prints a line for each check, not JSON. [features/deck-window.md](features/deck-window.md) is its recipe.
 
 ## Doctor
 
