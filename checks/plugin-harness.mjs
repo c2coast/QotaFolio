@@ -35,10 +35,13 @@ Date.now = () => {
 
 export const SOCKET = "/Users/someone/Library/Application Support/net.c2coast.QotaFolio/hub.sock";
 
+// What `$.state.get` answers for the engine's focus: Claude Code 2.1.332 holds no such value, and answers so.
+export const NO_FOCUS = { version: 0 };
+
 // The Mac as the mod sees it. `run` answers `qota usage`; `qota socket` prints SOCKET. `fetch` answers the
-// app's socket; by default it never answers, as a paused app.
-export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {} }) {
-  const calls = { run: [], registered: [], fetch: [], timers: [] };
+// app's socket; by default it never answers, as a paused app. `focus` answers the read of the engine's focus.
+export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {}, focus = async () => NO_FOCUS }) {
+  const calls = { run: [], registered: [], fetch: [], timers: [], state: [] };
   const link = { real }; // where ~/.local/bin/qota leads: a test may change it, as opening QotaFolio does
   const allowed = {
     tool: { register: async (tool) => void calls.registered.push(tool) },
@@ -69,6 +72,15 @@ export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), ses
       ...session,
     },
     agent: { list: async () => [] },
+    state: {
+      // The mod reads it with a catch, so a test asserts on `calls.state` too.
+      get: async (ref) => {
+        calls.state.push(ref);
+        return ref?.plugin === "engine" && ref?.key === "focus" && Object.keys(ref).length === 2
+          ? focus()
+          : assert.fail(`${MOD} read the state ${JSON.stringify(ref)}. The plugin reads only the engine's focus.`);
+      },
+    },
     clock: { after: (ms, fn) => (calls.timers.push(() => ((clock.offset += ms), fn())), { cancel() {} }) },
   };
   const $ = new Proxy({}, {

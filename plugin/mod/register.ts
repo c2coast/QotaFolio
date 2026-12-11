@@ -6,10 +6,11 @@
 // - the sentence that asks Claude to read `usage` before it launches agents.
 //
 // For the Room it watches each agent of this process as it streams (room.ts) and posts what changed to the
-// app's socket (hub.ts). It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
-// stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
+// app's socket (hub.ts), with the session's limits and whether its terminal pane has the focus. It puts no
+// `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the stream, and its end is
+// the agent's next step. No hook waits for the app, and it writes no file.
 
-import { ask, hubOf, kick, noteLimits, retire, type Hub, type Session } from './hub.ts'
+import { ask, hubOf, kick, noteFocus, noteLimits, retire, type Hub, type Session } from './hub.ts'
 import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
@@ -44,6 +45,14 @@ export async function usageText($: any): Promise<string> {
 /** This process's Room and its way to the app. A cleared session starts both again. */
 let hub: Hub | undefined
 
+/** The engine's state that says whether the terminal pane has the focus. Claude Code 2.1.333 and later say it, and
+ * an older build leaves it undefined and raises no change of it. */
+const FOCUS = { plugin: 'engine', key: 'focus' } as const
+
+/** The focus as the engine last said it, and how many changes of it the mod has heard, so that a session's start
+ * keeps what it reads only when no change came while it read. It outlives a cleared session: the pane is the same. */
+const pane: { focus: unknown; heard: number } = { focus: undefined, heard: 0 }
+
 /** Takes one event into the Room and posts what changed. A fault in the Room never reaches the session.
  * Returns the calls of the agent's last step that ended with the event. */
 function take($: any, e: Event): string[] {
@@ -65,13 +74,16 @@ function start($: any, cwd: string): void {
   room.cwd = cwd
   // What an answer before the session's start already said, such as the interactive start's quota check.
   let early: unknown
+  const heard = pane.heard
   const session = (async (): Promise<Session> => {
-    const [id, version, home, usage] = await Promise.all([
+    const [id, version, home, usage, focus] = await Promise.all([
       $.session.id(),
       $.session.version(),
       $.env.get('HOME'),
       $.session.usage().catch(() => undefined),
+      $.state.get(FOCUS).catch(() => undefined),
     ])
+    if (pane.heard === heard) pane.focus = focus?.value
     room.home = home ?? ''
     const window = usage?.context?.window
     if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
@@ -80,7 +92,10 @@ function start($: any, cwd: string): void {
   })()
   const started = (hub = hubOf($, room, session))
   // Before the first post is made, so that it carries them.
-  session.then(() => noteLimits($, started, early), () => {})
+  session.then(() => {
+    noteLimits($, started, early)
+    noteFocus($, started, pane.focus)
+  }, () => {})
   kick($, started)
 }
 
@@ -168,6 +183,14 @@ export function register(on: any) {
   // The account's limits, from each answer's headers: one hook, no request of the plugin's own.
   on('session.measure', async ($: any, e: any, next: any) => {
     if (hub) noteLimits($, hub, e.rateLimits)
+    return next(e)
+  })
+
+  // The pane takes or leaves the focus. The engine raises this once the change has landed, to each mod apart.
+  on('state.set', { plugin: 'engine', key: 'focus' }, async ($: any, e: any, next: any) => {
+    pane.focus = e?.value
+    pane.heard++
+    if (hub) noteFocus($, hub, pane.focus)
     return next(e)
   })
 

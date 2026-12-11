@@ -1,0 +1,54 @@
+import Foundation
+
+/// What the Deck's window needs of one session: its room's cards, and whether its terminal pane has the focus. The
+/// window shows, over each iTerm2 window, the deck of the session that last had the focus there.
+///
+/// - `session`: the session id of the room's lead seat, the session the person runs. It stays the same while that
+///   session lives, and each of its cards' keys starts with it. A `/clear` or a resume starts a new session, so a
+///   new deck, and the old one leaves.
+/// - `focus`: `focused` when the pane of the lead or of one of its teammates in a pane of its own has the focus,
+///   else `blurred` when one of them says it has not, else `unknown`: no seat of the room says, as on a build of
+///   Claude Code that does not tell a mod.
+/// - `cards`: as `Room.cards(for:at:)` makes them for the lead's seat. A room whose agents have all left has none.
+public nonisolated struct Deck: Equatable, Sendable {
+    public let session: String
+    public let focus: Focus
+    public let cards: Cards
+
+    public init(session: String, focus: Focus, cards: Cards) {
+        (self.session, self.focus, self.cards) = (session, focus, cards)
+    }
+}
+
+/// The newest deck of every room in the Room, each kept with the revisions of the seats it was made from, so that
+/// the next making makes again only the decks of the rooms that changed.
+public nonisolated struct Decks: Sendable {
+    /// One deck for each room, in the order of their session ids. A session that holds no seat has none.
+    public fileprivate(set) var all: [Deck] = []
+    fileprivate var made: [String: (revisions: [Int], deck: Deck)] = [:]
+
+    public init() {}
+}
+
+extension Room {
+    /// The deck of every room at `now`. A deck of `last` whose room's seats have not changed since it was made is
+    /// kept as it is, and only the others are made again: a post changes one room, and a seat that ends one or two.
+    public func decks(after last: Decks, at now: Int64) -> Decks {
+        var next = Decks()
+        for root in roots.sorted(by: { $0.session.id < $1.session.id }) {
+            let seats = [root] + panes(of: root)
+            let revisions = seats.map(\.revision)
+            let deck: Deck
+            if let kept = last.made[root.session.id], kept.revisions == revisions {
+                deck = kept.deck
+            } else {
+                let said = seats.map { $0.session.focus ?? .unknown }
+                let focus: Focus = said.contains(.focused) ? .focused : said.contains(.blurred) ? .blurred : .unknown
+                deck = Deck(session: root.session.id, focus: focus, cards: cards(of: block(root, at: now)))
+            }
+            next.all.append(deck)
+            next.made[root.session.id] = (revisions, deck)
+        }
+        return next
+    }
+}

@@ -34,7 +34,41 @@ public struct KitTiming: Sendable {
     public var passes: Bool { percentile(0.95) <= Timing.budget }
 }
 
+/// The time of one `DeckHost.show` across the bridge, from the app's call to its return: the value encoded, handed to
+/// the page, parsed, shown, and the answer back. The cards are the same in each, so the page redraws nothing and the
+/// time is the bridge's and the page's bookkeeping.
+public struct BridgeTiming: Sendable {
+    /// The time of each show, in milliseconds, in the order they ran.
+    public let samples: [Double]
+    public let cards: Int
+
+    public func percentile(_ p: Double) -> Double { Proof.percentile(samples, p) }
+}
+
 extension Proof {
+    /// Calls `DeckHost.show` with the recording's cards after the post `shows` times, after ten untimed, in a page of the
+    /// size, light, with motion reduced, each call awaited before the next.
+    @MainActor
+    public static func timeBridge(_ recording: Recording, after post: Int, size: CGSize, shows: Int = 300) async throws -> BridgeTiming {
+        let host = DeckHost(folder: page, size: size, look: Look(lessMotion: true))
+        host.patience = .seconds(120)
+        try await host.load()
+        let cards = recording.cards(after: post)
+        let clock = ContinuousClock()
+        var samples: [Double] = []
+        for run in 0..<(10 + shows) {
+            let start = clock.now
+            try await host.show(cards)
+            let took = start.duration(to: clock.now)
+            if run >= 10 { samples.append(milliseconds(took)) }
+        }
+        return BridgeTiming(samples: samples, cards: cards.cards.count)
+    }
+
+    static func milliseconds(_ duration: Duration) -> Double {
+        Double(duration.components.attoseconds) / 1e15 + Double(duration.components.seconds) * 1000
+    }
+
     /// The value under which a share `p` of the samples lie, from the nearest rank.
     static func percentile(_ samples: [Double], _ p: Double) -> Double {
         let sorted = samples.sorted()
@@ -53,7 +87,7 @@ extension Proof {
             let json = room.cards(for: asker, at: at).json()
             let took = start.duration(to: clock.now)
             bytes = json.utf8.count
-            if run >= 10 { samples.append(Double(took.components.attoseconds) / 1e15 + Double(took.components.seconds) * 1000) }
+            if run >= 10 { samples.append(milliseconds(took)) }
         }
         return KitTiming(samples: samples, cards: recording.cards(after: post).cards.count, bytes: bytes)
     }

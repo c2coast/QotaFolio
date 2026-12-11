@@ -59,7 +59,7 @@ struct HubTests {
 
     @Test("The closure is called once for each accepted post, with the week of the seat that posted, and not for a post that got 400")
     func hostIsTold() async throws {
-        let told = Told()
+        let told = Told<SessionWeek>()
         try await withHub(at: Self.now, posted: { told.add($0) }) { _, socket in
             let poster = Caller(socket)
             poster.send(Caller.post(Self.session("s1", named: "one")))
@@ -148,8 +148,7 @@ struct HubTests {
             try child.run()
             input.fileHandleForWriting.write(Data(Caller.post(Self.session("child-1", named: "child")).utf8))
             #expect(try await within(.seconds(2)) { Hub.askRoom(socket).text.hasPrefix("room · child · ") })
-            child.terminate()
-            child.waitUntilExit()
+            await end(child)
             let ended = ContinuousClock.now
             #expect(try await within(.seconds(1)) { Hub.askRoom(socket).text == Self.empty })
             #expect(ended.duration(to: .now) < .seconds(1))

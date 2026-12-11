@@ -164,6 +164,12 @@ public enum Tokens {
         /// account has a plan line.
         public static let headerHeight: Double = 30
     }
+    /// The Deck's window over the iTerm2 window: the glass the page lies on.
+    public enum DeckWindow {
+        /// The glass's corner, concentric with the cards: the card's corner of 10 plus the grid's padding of
+        /// 8, so glass and padding make one shape.
+        public static let corner: Double = 18
+    }
     /// Always the system font, with no tracking of its own, so the font's own optical size and tracking
     /// apply. Four sizes, 10 to 13 points, for words, and three for symbols. Every number that changes has
     /// digits of one width, so it does not shift as it counts.

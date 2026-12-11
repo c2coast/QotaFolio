@@ -7,8 +7,11 @@ import Kit
 /// `qota room` and the `room` tool ask `GET /v1/room`. The hub frames the HTTP, learns the caller's process
 /// from the kernel, fills a post with what only that process's command line says (`ClaudeFlags`), watches that
 /// process end, and hands Kit's `Room` plain values: the post, the process, its ancestors and the time on
-/// the Mac's clock. The Room's rules and its text are Kit's. Nothing is
-/// written but the socket's file.
+/// the Mac's clock. The Room's rules, its text and its decks are Kit's. Nothing is written but the socket's file.
+///
+/// It tells its host of every change of the Room, with the newest deck of every session: a post it takes, a
+/// process that ends, its own stop, and an ended agent that leaves ten minutes after it ended, for which it keeps
+/// one timer, because Kit reads no clock.
 ///
 /// The actor's executor is the serial queue every one of its dispatch sources runs on, so no socket call
 /// runs on the main thread, and each handler enters the actor with `assumeIsolated`.
@@ -22,7 +25,13 @@ public actor Hub {
     private let zone: TimeZone
     /// Told of each accepted post, after the Room took it, with the week of the session that posted.
     private let posted: (@Sendable (SessionWeek) -> Void)?
+    /// Told of each change of the Room, with the newest deck of every session.
+    private let changed: (@Sendable ([Deck]) -> Void)?
     private var room = Room()
+    /// The decks the host was last told of.
+    private var decks = Decks()
+    /// The timer for the next ended agent's leaving, and the time it is set for.
+    private var leaving: (timer: any DispatchSourceTimer, at: Int64)?
     private var listener: (any DispatchSourceRead)?
     private var connections: [Int32: Connection] = [:]
     /// The watch on each process that holds a seat.
@@ -33,14 +42,18 @@ public actor Hub {
     private var chunk = [UInt8](repeating: 0, count: 64 << 10)
 
     /// `clock` and `zone` are the Mac's, except in a test. `posted` is called on the hub's queue, once for each
-    /// accepted post and for no post that got 400.
+    /// accepted post and for no post that got 400. `changed` is called on the hub's queue, in order, after each
+    /// change of the Room that changes a deck: a deck made again, one that comes, and one that leaves. Each call
+    /// holds every session's deck, so a reader that misses one loses nothing. Without it the hub makes no deck.
     public init(
         socket: URL,
         clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
         zone: TimeZone = .current,
-        posted: (@Sendable (SessionWeek) -> Void)? = nil
+        posted: (@Sendable (SessionWeek) -> Void)? = nil,
+        changed: (@Sendable ([Deck]) -> Void)? = nil
     ) {
         self.posted = posted
+        self.changed = changed
         self.socket = socket
         self.clock = clock
         self.zone = zone
@@ -83,7 +96,8 @@ public actor Hub {
         source.resume()
     }
 
-    /// Closes every connection, forgets the Room and removes the socket's file.
+    /// Closes every connection, forgets the Room, tells the host that no session has a deck, and removes the
+    /// socket's file.
     public func stop() {
         guard let listener else { return }
         listener.cancel()
@@ -93,6 +107,7 @@ public actor Hub {
         watches = [:]
         flags = [:]
         room = Room()
+        roomChanged()
         unlink(socket.path)
     }
 
@@ -158,6 +173,7 @@ public actor Hub {
             let fresh = room.take(post, from: pid, at: clock())
             watch(pid)
             posted?(room.week(of: pid))
+            roomChanged()
             return Response(status: 200, body: fresh ? #"{"seat":"new"}"# : "{}", json: true)
         case .room(let agent, let width):
             return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
@@ -231,6 +247,36 @@ public actor Hub {
         watches.removeValue(forKey: pid)?.cancel()
         flags[pid] = nil
         room.end(pid)
+        roomChanged()
+    }
+
+    // MARK: - Decks
+
+    /// Makes the decks of the rooms that changed, tells the host when one differs, and sets the timer for the next
+    /// ended agent's leaving.
+    private func roomChanged() {
+        guard let changed else { return }
+        let next = room.decks(after: decks, at: clock())
+        if next.all != decks.all { changed(next.all) }
+        decks = next
+        let at = listener == nil ? nil : room.nextLeave
+        guard at != leaving?.at else { return }
+        leaving?.timer.cancel()
+        leaving = nil
+        guard let at else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        // On the wall clock, which the Room's times are on and which runs on while the Mac sleeps.
+        timer.schedule(wallDeadline: .now() + .milliseconds(Int(clamping: max(0, at - clock()))), leeway: .milliseconds(50))
+        timer.setEventHandler { @Sendable [weak self] in self?.assumeIsolated { $0.timeToLeave() } }
+        leaving = (timer, at)
+        timer.resume()
+    }
+
+    private func timeToLeave() {
+        leaving?.timer.cancel()
+        leaving = nil
+        room.leave(at: clock())
+        roomChanged()
     }
 }
 

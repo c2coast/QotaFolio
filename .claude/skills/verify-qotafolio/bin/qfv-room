@@ -11,6 +11,11 @@ three levels deep. In the roomtool session the model calls the plugin's `room` t
 text with the session's agents in it. Each line the hub logs for these four says `unknown`.
 A fifth session runs the room script headless again with --limits, and the hub must log its week, as below.
 
+The hub logs each change it tells the app of, with each session's deck, in deck.log. The room script's interactive session
+runs with --focus, so its terminal reports the focus in, out and in again. On a build that tells a mod its focus, 2.1.333 or
+later, the deck must say each, focused or blurred, within 1 s of the report; on an older one, every line says unknown. For
+each of the four sessions, the deck must leave within 1 s of the session's process ending.
+
 Then it seeds the lane's store, and runs the usagetool script three times with --limits, the sixth to the eighth session, so the
 stand-in sends the limits of an account: the week of one account in the store, a week that two accounts share, and a week no
 account has. The hub's work log must say each session's week from the first line that says it, within 1 s of its first
@@ -54,6 +59,7 @@ MARK = "this session's account"  # what the usage text's heading says of the ses
 # The frozen record's accounts as the seeded store holds them: each name, and the record's account it holds.
 STORE = {"Alpha": "A", "Beta": "B", "Gamma": "B"}
 ENDED = ("finished", "failed", "stopped", "idle")
+FOCUS_SINCE = (2, 1, 333)  # the first build that tells a mod its focus: 2.1.332 says nothing, 2.1.333 does (tools/standin --focus)
 ROW = re.compile(r"^( *)(?:(\d+) )?(.+?) · (.+)$")
 
 evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-room-{BUILD or 'pinned'}"
@@ -153,12 +159,12 @@ def claude_of(standin, folder):
     return None
 
 
-def session(script, interactive, limits=None, label=None):
+def session(script, interactive, limits=None, label=None, focus=False):
     """One stand-in session while qota room is asked; every answer, and when the session's process ended."""
     mode = "interactive" if interactive else "headless"
     name = f"{script}-{label or mode}"
     command = [f"{ROOT}/tools/standin", script, "--plugin", f"{ROOT}/plugin", "--qota", QOTA]
-    command += (["--interactive"] if interactive else []) + (["--build", BUILD] if BUILD else [])
+    command += (["--interactive"] if interactive else []) + (["--focus"] if focus else []) + (["--build", BUILD] if BUILD else [])
     command += ["--limits", str(limits)] if limits else []
     begun = time.time()
     proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -216,12 +222,13 @@ def session(script, interactive, limits=None, label=None):
         found["tool"] = tool_answer(folder, script.removesuffix("tool"))
     if folder:
         os.makedirs(f"{evidence}/{name}")
-        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log"):
+        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log"):
             if os.path.exists(f"{folder}/{part}"):
                 shutil.copy(f"{folder}/{part}", f"{evidence}/{name}/{os.path.basename(part)}")
         shutil.rmtree(folder, ignore_errors=True)
     found["passed"] = proc.returncode == 0
     found["told"] = told.strip().splitlines()
+    found["build"] = next(iter(re.findall(r"^build (\S+?),", told, re.M)), None)
     ran.update(re.findall(r"^build (\S+?),", told, re.M))
     return found
 
@@ -319,6 +326,57 @@ def logged(s):
 
 def iso(epoch):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+
+
+def decks(s, past=0.0):
+    """The hub's deck log for the session's span and `past` seconds after it: each change's time in seconds, and each deck
+    as (session, focus, cards)."""
+    try:
+        lines = [line.split() for line in open(f"{evidence}/deck.log")]
+    except OSError:
+        return []
+    return [(int(ms) / 1000, [tuple(d.split(":")) for d in ds]) for ms, *ds in lines if s["span"][0] <= int(ms) / 1000 <= s["span"][1] + past]
+
+
+def judge_focus(name, s):
+    """The terminal's focus reports, as the stand-in wrote them, reach the session's deck within 1 s on a build that tells
+    a mod its focus; on an older build every deck says unknown."""
+    try:
+        reports = [(int(ms) / 1000, word) for ms, word in (line.split() for line in open(f"{evidence}/{name}/focus.log"))]
+    except OSError:
+        reports = []
+    lines = decks(s)
+    focus = [(t, ds[0][1]) for t, ds in lines if ds]
+    tells = s["build"] is not None and tuple(map(int, s["build"].split("."))) >= FOCUS_SINCE
+    runs = [f for i, (_, f) in enumerate(focus) if i == 0 or focus[i - 1][1] != f]
+    say(f"    the terminal reported {' '.join(w for _, w in reports) or 'nothing'}; the deck said {' then '.join(runs) or 'nothing'}")
+    if not tells:
+        check(f"{name}: on {s['build']}, which tells a mod no focus, each of the {len(focus)} decks says unknown",
+              focus and all(f == "unknown" for _, f in focus), f"they say {sorted({f for _, f in focus})}")
+        return
+    late = []
+    for i, (t, word) in enumerate(reports):
+        want = "focused" if word == "in" else "blurred"
+        until = reports[i + 1][0] if i + 1 < len(reports) else float("inf")
+        said = [ft for ft, f in focus if t <= ft < until and f == want]
+        if said:
+            say(f"    {word} reached the deck as {want} {(said[0] - t) * 1000:.0f} ms after the report")
+        if not said or said[0] > t + 1:
+            late.append(f"{word} at {iso(t)}: {'never' if not said else f'{said[0] - t:.2f} s'}")
+    check(f"{name}: each of the {len(reports)} focus reports reaches the deck within 1 s, as focused or blurred", len(reports) == 3 and not late,
+          f"{len(reports)} reports; late: {late}")
+
+
+def judge_gone(name, s):
+    """The session's deck leaves within 1 s of its process ending: the first change after its first deck that holds none of
+    it. A teammate in a pane may outlive its lead for a moment, and leads a room of its own then: that is another deck."""
+    lines, ended = decks(s, past=2), s["ended"]
+    held = next((i for i, (_, ds) in enumerate(lines) if ds), None)
+    session = lines[held][1][0][0] if held is not None else None
+    gone = next((t for t, ds in lines[held:] if session not in (d[0] for d in ds)), None) if held is not None else None
+    check(f"{name}: the hub tells that the session has no deck within 1 s of its process ending",
+          ended is not None and gone is not None and abs(gone - ended) <= 1.0,
+          "the end was not seen" if ended is None else "the deck never left" if gone is None else f"it left {gone - ended:.2f} s after the end")
 
 
 def judge_unknown(name, s):
@@ -457,7 +515,8 @@ def judge_team(name, s):
 def start_hub(sock):
     global hub
     log = open(f"{evidence}/hub.log", "w")
-    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/work.log"], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/work.log", "--deck-log", f"{evidence}/deck.log"],
+                           stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     begin = time.time()
     while not os.path.exists(sock) and hub.poll() is None and time.time() - begin < 600:
         time.sleep(0.2)
@@ -499,7 +558,7 @@ def main():
     a = ask(script="before")
     check("with the hub and no session, qota room says so", a["exit"] == 0 and a["out"].strip() == NO_SESSION,
           f"exit {a['exit']}: {a['out'].strip() or a['err']}")
-    plain = {"room headless": session("room", False), "room interactive": session("room", True),
+    plain = {"room headless": session("room", False), "room interactive": session("room", True, focus=True),
              "team interactive": session("team", True), "roomtool headless": session("roomtool", False)}
     judge_room("headless", plain["room headless"])
     judge_room("interactive", plain["room interactive"])
@@ -509,6 +568,10 @@ def main():
     say("--- the session's week, with no limits")
     for name, s in plain.items():
         judge_unknown(name, s)
+    say("--- the decks the hub tells the app of")
+    judge_focus("room-interactive", plain["room interactive"])
+    for name, s in plain.items():
+        judge_gone(name, s)
     # The room script again, with the limits of an account whose week resets three days on, at a whole minute: its
     # agents post all through the session, so every line after the first answer has a week to say.
     week = (int(time.time()) // 60 + 3 * 1440) * 60

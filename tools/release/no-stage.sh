@@ -2,7 +2,7 @@
 # Refuses a build of QotaFolio that carries the stage, the player or the photographer, which are a Debug
 # build's alone. Each leaves its names in a binary that holds it: a type's name in its metadata, a word in
 # a string. Every knob of the Debug build's views starts QOTAFOLIO_UI_, so one prefix finds them all; the
-# recording's knob and the stage's printed lines are named one by one.
+# recording's knob, the stage's printed lines and the Deck's report to qfv deck are named one by one.
 #
 #   tools/release/no-stage.sh <QotaFolio.app>
 #
@@ -14,7 +14,7 @@ for binary in "$app/Contents/MacOS/QotaFolio" "$app/Contents/MacOS/qota" \
     "$app/Contents/Frameworks/QotaFolioKit.framework/QotaFolioKit"; do
     [ -f "$binary" ] || { echo "no-stage: $binary is not in the build" >&2; exit 1; }
     found=$(strings -a "$binary" \
-        | grep -E 'QOTAFOLIO_RECORDING|QOTAFOLIO_UI_|QF_STAGE|QF_PLAYED|StageClock|InMemoryItemStore|SeededSignIn|PrintingAlertCenter|Photographer' \
+        | grep -E 'QOTAFOLIO_RECORDING|QOTAFOLIO_UI_|QF_STAGE|QF_PLAYED|StageClock|InMemoryItemStore|SeededSignIn|PrintingAlertCenter|Photographer|DeckReport' \
         | sort -u | head -3 | tr '\n' ' ' || true)
     [ -z "$found" ] || { echo "no-stage: $(basename "$binary") carries the stage, the player or the photographer: $found" >&2; exit 1; }
 done

@@ -14,14 +14,17 @@ import { MISSING, DANGLING, LINK, QOTA, SOCKET, hooks, hook, mac, answer, settle
 // build does not know takes the whole plugin away on that build, the usage tool with it, and says nothing.
 // `claude plugin validate`, run with that build, is the authority: it refuses session.state, session.load
 // and ui.key there. The public types file at the tag v2.1.332 names events the binary refuses.
+// It takes state.set with the engine's focus as its matcher. A session of 2.1.332 holds no value there and raises
+// no change of it, so the mod posts no focus on that build, as `tools/standin six --interactive --focus` shows.
 const KNOWN_ON_OLDEST = new Set(["session.start", "session.end", "agent.spawn", "agent.report", "turn.start", "turn.step",
-  "turn.complete", "tool.call", "tool.describe", "session.measure", "session.receive", "session.compact"]);
+  "turn.complete", "tool.call", "tool.describe", "session.measure", "session.receive", "session.compact", "state.set"]);
 
-test("the module's hooks: its two tools, Agent's description, and the Room's watch on every agent", () => {
+test("the module's hooks: its two tools, Agent's description, the Room's watch on every agent, and the pane's focus", () => {
   const shape = hooks.map((h) => `${h.event} ${JSON.stringify(h.matcher ?? null)}`);
   assert.deepEqual(shape, [
     "session.start null",
     "session.measure null",
+    `state.set ${JSON.stringify({ plugin: "engine", key: "focus" })}`,
     `tool.call ${JSON.stringify({ tool: TOOL })}`,
     `tool.call ${JSON.stringify({ tool: ROOM_TOOL })}`,
     `tool.describe ${JSON.stringify({ tool: "Agent" })}`,

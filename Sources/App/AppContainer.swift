@@ -10,17 +10,32 @@ final class AppContainer {
     /// The Room's socket. The app holds it while it holds the single-instance lease, which the delegate took
     /// before it made this container and lets go only after `beginOrdinaryTermination`.
     private let hub: AppHub
+    /// The Decks over iTerm2's windows: the one reader of the hub's decks and of the Deck's switch. None when the
+    /// bundle holds no page.
+    private let decks: DeckHolder?
+    #if DEBUG
+    /// What a lane's Decks show, for `qfv deck`, when its launch names a file.
+    private var deckReport: DeckReport?
+    #endif
 
     /// Each post the hub takes reports its session's work: the accounts its week falls on are asked as soon as
     /// their newest reading is 180 seconds old. A lane joins its hub the same way, as the stage is the real
     /// wiring on a recording: the lane's socket is its own and no link names it, and its store asks the
     /// recording's player, never the network.
-    private init(runtime: ProductionAppRuntime) {
+    private init(runtime: ProductionAppRuntime, deckReport: URL? = nil) {
         self.runtime = runtime
-        hub = AppHub(socket: AppIdentity.current.hubSocket(home: .homeDirectory), subsystem: AppIdentity.current.bundleID,
+        let identity = AppIdentity.current
+        hub = AppHub(socket: identity.hubSocket(home: .homeDirectory), subsystem: identity.bundleID,
                      posted: { [catalog = runtime.catalog, store = runtime.store] week in
                          SessionWork.report(week, among: catalog.accounts, to: store)
                      })
+        decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
+        if decks == nil {
+            Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
+        }
+        #if DEBUG
+        if let decks, let deckReport { self.deckReport = DeckReport(holder: decks, file: deckReport) }
+        #endif
     }
 
     static func make() async throws -> AppContainer {
@@ -30,7 +45,8 @@ final class AppContainer {
         if let lane = Lane.name(of: AppIdentity.current.bundleID) {
             let edges = await AppEdges.stage(lane: lane, identity: .current, environment: ProcessInfo.processInfo.environment)
             carryLegacySettings(identity: .current)
-            return AppContainer(runtime: try await ProductionAppRuntime.make(on: edges, log: ProductionRedactingLogger()))
+            return AppContainer(runtime: try await ProductionAppRuntime.make(on: edges, log: ProductionRedactingLogger()),
+                                deckReport: edges.photography?.deckReport)
         }
         #endif
         carryLegacySettings(identity: .current)
@@ -64,9 +80,19 @@ final class AppContainer {
         runtime.ordinaryTerminationIsAllowed
     }
 
+    /// The one place that says whether the Deck may be on screen, and tells when that changes.
+    var deckSwitch: DeckSwitch {
+        runtime.deckSwitch
+    }
+
     func start() {
         runtime.start()
         hub.start()
+        var told = hub.decks
+        #if DEBUG
+        if let deckReport { told = deckReport.tee(told) }
+        #endif
+        decks?.start(decks: told, isOn: deckSwitch.changes())
     }
 
     /// Puts the panel in front of a user who just asked for an app that is already running.
@@ -78,6 +104,10 @@ final class AppContainer {
     }
 
     func beginOrdinaryTermination() async {
+        decks?.stop()
+        #if DEBUG
+        deckReport?.stop()
+        #endif
         await hub.stop()
         await runtime.beginOrdinaryTermination()
     }

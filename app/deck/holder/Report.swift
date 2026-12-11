@@ -1,0 +1,80 @@
+#if DEBUG
+// What a Debug lane tells `qfv deck` of its Decks, which a script outside the app cannot read: the decks the holder
+// takes, and what each held Deck's page shows. A lane writes it only when its launch names a file, and a release
+// holds none of it. It reads the holder and the pages, and changes nothing.
+//
+// Each line is one JSON object, with `t` in milliseconds since 1970:
+// - `{"t":…, "kind":"decks", "decks":[{"session":"…","cards":3}]}`: each value of every session's deck, before the
+//   holder takes it. A session missing from a line has ended.
+// - `{"t":…, "kind":"held", "decks":[{"window":…,"session":"…","frame":[x,y,w,h],"cards":3,"key":false}]}`: ten times a
+//   second, every Deck the holder holds. The frame has its origin at the bottom left of the primary screen. `cards` is
+//   how many cards the page holds, or null before it answers.
+import DeckPanel
+import Foundation
+import Kit
+
+@MainActor
+public final class DeckReport {
+    private let holder: DeckHolder
+    private let file: FileHandle
+    private var timer: Timer?
+    private var asking = false
+
+    /// Writes `file` anew, and then a line for each value and ten each second.
+    public init?(holder: DeckHolder, file: URL) {
+        guard FileManager.default.createFile(atPath: file.path, contents: nil),
+              let handle = try? FileHandle(forWritingTo: file) else { return nil }
+        self.holder = holder
+        self.file = handle
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    /// The hub's decks, each written before it goes on to the holder.
+    public func tee(_ decks: AsyncStream<[Deck]>) -> AsyncStream<[Deck]> {
+        let (teed, next) = AsyncStream.makeStream(of: [Deck].self, bufferingPolicy: .bufferingNewest(1))
+        Task { [weak self] in
+            for await value in decks {
+                self?.write(["kind": "decks", "decks": value.map { ["session": $0.session, "cards": $0.cards.cards.count] }])
+                next.yield(value)
+            }
+            next.finish()
+        }
+        return teed
+    }
+
+    public func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func tick() {
+        guard !asking else { return }
+        asking = true
+        let held = holder.held.sorted { $0.key < $1.key }
+        Task {
+            var decks: [[String: Any]] = []
+            for (window, kept) in held {
+                guard let deck = kept.deck as? WindowDeck else { continue }
+                let count = try? await deck.host.ask("return document.querySelectorAll('[data-card]').length", as: Int.self)
+                let frame = deck.frame
+                decks.append(["window": window.rawValue, "session": kept.session.rawValue,
+                              "frame": [frame.minX, frame.minY, frame.width, frame.height],
+                              "cards": count.map { $0 as Any } ?? NSNull(), "key": deck.isKey])
+            }
+            write(["kind": "held", "decks": decks])
+            asking = false
+        }
+    }
+
+    private func write(_ line: [String: Any]) {
+        var line = line
+        line["t"] = Int((Date().timeIntervalSince1970 * 1000).rounded())
+        guard let data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) else { return }
+        file.write(data + Data("\n".utf8))
+    }
+}
+#endif
