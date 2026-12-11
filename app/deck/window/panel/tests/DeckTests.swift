@@ -4,6 +4,7 @@ import AppKit
 import CoreGraphics
 @testable import DeckPanel
 import DeckHost
+import DeckProof
 import DeckWindow
 import Foundation
 import ITerm2
