@@ -63,13 +63,13 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 
 `room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered, the week each post told the hub, the account the `usage` tool marks, and the decks the hub told the app of, with each session's focus. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
 
-## The Deck over a window
+## The Deck on a pane
 
 ```bash
-"$Q" deck [recording]        # ON SCREEN: the Deck over a real iTerm2 window; last line deck: pass or deck: fail
+"$Q" deck [recording]        # ON SCREEN: the Deck on a real iTerm2 session's agent rows; last line deck: pass or deck: fail
 ```
 
-`deck` needs the owner's word and a Mac with nobody typing. It refuses a locked screen, a running lane and a Mac with no iTerm2. It opens one iTerm2 window, runs a stand-in session of the cast `deck-place` on the window's own terminal, and holds from outside the app, by the system's window list and by a second read of the pane through `tools/panes`, that the Deck lies on the agent rows as the window moves, is resized, splits, changes tab and font and gets six agents, and where it stands as the window is covered, minimized and restored. It also holds the app's CPU over a quiet minute and its reads of the panes. It prints a line for each check, not JSON. [features/deck-window.md](features/deck-window.md) is its recipe.
+`deck` needs the owner's word and a Mac on which nobody may touch the keyboard or the mouse. It refuses a locked screen, a running lane and a Mac with no iTerm2. It opens one iTerm2 window, runs a stand-in session of the cast `deck-place` on the window's own terminal, and holds from outside the app, by the system's window list and by a second read of the pane through `tools/panes`, that the Deck lies on the agent rows as the window moves, is resized, splits, changes tab and font and gets six agents, and where it stands as the window is covered, minimized and restored. It also holds the app's CPU over a quiet minute and its reads of the panes. It prints a line for each check, not JSON. [features/deck-window.md](features/deck-window.md) is its recipe.
 
 ## Doctor
 
