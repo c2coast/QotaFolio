@@ -33,9 +33,11 @@ public struct SettingsGeneralSection: View {
 
     /// The ask to read iTerm2's panes: a button that brings up the system's own question, the word that the app is
     /// allowed once it is, and the pane of System Settings for this macOS, which a second button opens. Nothing here
-    /// asks by itself, and the row looks at the answer once a second while it is on screen.
+    /// asks by itself, and the row looks at the answer once a second while it is on screen. A build that `Asker`
+    /// refuses never asks, so no switch can allow it: its row says so and offers no button.
     private var paneAccessRow: some View {
         let settings = AccessSettings.current
+        let mayAsk = PaneAccess.mayAsk
         return VStack(alignment: .leading, spacing: 6) {
             LabeledContent {
                 if readsPanes {
@@ -44,6 +46,9 @@ public struct SettingsGeneralSection: View {
                         systemImage: "checkmark.circle.fill"
                     )
                     .foregroundStyle(.secondary)
+                } else if !mayAsk {
+                    Text(qfLocalized("settings.deck.panes.never", defaultValue: "Not in this build", comment: "Shown in place of the Allow button in a build that is not the signed release, which never asks to read iTerm2's panes."))
+                        .foregroundStyle(.secondary)
                 } else {
                     Button(qfLocalized("settings.deck.panes.allow", defaultValue: "Allow…", comment: "Brings up the system's question to let the app read iTerm2's panes.")) {
                         PaneAccess.ask()
@@ -60,20 +65,31 @@ public struct SettingsGeneralSection: View {
             }
             .accessibilityIdentifier(SettingsAXIdentifiers.deckPanes)
 
-            HStack(alignment: .firstTextBaseline) {
+            if !mayAsk {
                 Text(qfLocalized(
-                    "settings.deck.panes.where",
-                    defaultValue: "The switch is in System Settings → Privacy & Security → \(settings.paneNames.joined(separator: " or ")).",
-                    comment: "Where the person allows the app to read iTerm2's panes. The argument is the name of the pane of System Settings, or two names joined by 'or'."
+                    "settings.deck.panes.notRelease",
+                    defaultValue: "This build of QotaFolio is not the signed release, so it never asks to read iTerm2's panes. The Deck lies over the window.",
+                    comment: "Under the row that lets the app read iTerm2's panes, in a build that is not the signed release: why there is no button."
                 ))
                 .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button(qfLocalized("settings.deck.panes.open", defaultValue: "Open System Settings…", comment: "Opens System Settings at the pane where the app is allowed to read iTerm2's panes.")) {
-                    openURL(settings.address)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(qfLocalized(
+                        "settings.deck.panes.where",
+                        defaultValue: "The switch is in System Settings → Privacy & Security → \(settings.paneNames.joined(separator: " or ")).",
+                        comment: "Where the person allows the app to read iTerm2's panes. The argument is the name of the pane of System Settings, or two names joined by 'or'."
+                    ))
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(qfLocalized("settings.deck.panes.open", defaultValue: "Open System Settings…", comment: "Opens System Settings at the pane where the app is allowed to read iTerm2's panes.")) {
+                        openURL(settings.address)
+                    }
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
         .task {
             while !Task.isCancelled {

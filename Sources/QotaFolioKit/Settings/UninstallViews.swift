@@ -32,14 +32,17 @@ public struct UninstallConfirmation: View {
             }
             .fixedSize(horizontal: false, vertical: true)
 
+            // What cannot be taken back is read first, at full strength. What stays steps back.
             VStack(alignment: .leading, spacing: 8) {
-                Text(UninstallWords.stays)
                 Text(UninstallWords.noWayBack)
+                Text(UninstallWords.stays)
+                    .foregroundStyle(.secondary)
             }
-            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
             HStack {
+                Spacer()
+
                 // Escape cancels, and Return does nothing: an action that cannot be taken back is never the default.
                 Button(qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation.")) {
                     uninstall.cancelConfirmation()
@@ -47,8 +50,6 @@ public struct UninstallConfirmation: View {
                 .keyboardShortcut(.cancelAction)
                 .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
                 .accessibilityIdentifier(AXIdentifiers.uninstallCancel)
-
-                Spacer()
 
                 Button(UninstallWords.confirm, role: .destructive) {
                     uninstall.confirmRemoval()
