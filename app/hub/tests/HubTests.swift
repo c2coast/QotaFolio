@@ -148,8 +148,7 @@ struct HubTests {
             try child.run()
             input.fileHandleForWriting.write(Data(Caller.post(Self.session("child-1", named: "child")).utf8))
             #expect(try await within(.seconds(2)) { Hub.askRoom(socket).text.hasPrefix("room · child · ") })
-            child.terminate()
-            child.waitUntilExit()
+            await end(child)
             let ended = ContinuousClock.now
             #expect(try await within(.seconds(1)) { Hub.askRoom(socket).text == Self.empty })
             #expect(ended.duration(to: .now) < .seconds(1))

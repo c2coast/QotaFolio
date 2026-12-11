@@ -86,6 +86,16 @@ func withHub(
     try FileManager.default.removeItem(at: folder)
 }
 
+/// Ends a child process and waits for its end. `waitUntilExit` spins a run loop, and on a thread of the test's pool
+/// that loop can wait for ever after the child has gone, as a hub test did.
+func end(_ child: Process) async {
+    guard child.isRunning else { return }
+    await withCheckedContinuation { (ended: CheckedContinuation<Void, Never>) in
+        child.terminationHandler = { _ in ended.resume() }
+        child.terminate()
+    }
+}
+
 /// True once `holds` is true, asked every 10 ms for at most `limit`.
 func within(_ limit: Duration, _ holds: () -> Bool) async throws -> Bool {
     let end = ContinuousClock.now + limit

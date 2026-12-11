@@ -77,8 +77,7 @@ struct AppHubTests {
         let focused = await decks.next()
         #expect(focused?.map { "\($0.session) \($0.focus)" } == ["s1 unknown", "s2 focused", "s3 unknown"])
         for (child, _) in children {
-            child.terminate()
-            child.waitUntilExit()
+            await end(child)
         }
         await hub.stop()
         var last: [Deck]? = nil

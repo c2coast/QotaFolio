@@ -48,8 +48,7 @@ struct HubDecksTests {
             try child.run()
             input.fileHandleForWriting.write(Data(Caller.post(HubTests.session("child-1", named: "child")).utf8))
             #expect(try await within(.seconds(2)) { Self.shown(told) == [["child-1 unknown "]] })
-            child.terminate()
-            child.waitUntilExit()
+            await end(child)
             #expect(try await within(.seconds(1)) { Self.shown(told) == [["child-1 unknown "], []] })
         }
     }
