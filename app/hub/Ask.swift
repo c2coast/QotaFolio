@@ -27,6 +27,12 @@ extension Hub {
         return ask(socket, "GET \(parts.percentEncodedPath)\(parts.percentEncodedQuery.map { "?" + $0 } ?? "")", within: deadline)
     }
 
+    /// Asks the Health list, as `qota doctor` does. The app writes the text, so its permissions are the app's own.
+    /// It blocks, so never call it on the main thread.
+    public nonisolated static func askHealth(_ socket: URL, within deadline: Duration = .seconds(3)) -> Heard {
+        ask(socket, "GET /v1/health", within: deadline)
+    }
+
     /// Sends one request line and reads its answer. `line` is the method and the target, such as `GET /v1/room`.
     nonisolated static func ask(_ socket: URL, _ line: String, within deadline: Duration) -> Heard {
         let end = ContinuousClock.now + deadline

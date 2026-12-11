@@ -1,0 +1,43 @@
+import Foundation
+@testable import Hub
+import Kit
+import Testing
+
+/// `GET /v1/health`: the hub carries the text its host writes, and hands the host the week of each session in the Room.
+@Suite("The hub's health route")
+struct HubHealthTests {
+    /// The weeks the host was handed at each ask.
+    final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var weeks: [[SessionWeek]] = []
+        func add(_ asked: [SessionWeek]) { lock.withLock { weeks.append(asked) } }
+        var all: [[SessionWeek]] { lock.withLock { weeks } }
+    }
+
+    @Test("The host's text is the answer, and the host is handed the week of the session that posted")
+    func textAndWeeks() async throws {
+        let asked = Asked()
+        try await withHub(at: HubTests.now, health: { weeks in asked.add(weeks); return "the list\n" }) { _, socket in
+            #expect(Hub.askHealth(socket) == .answer(status: 200, text: "the list\n"))
+            let poster = Caller(socket)
+            poster.send(Caller.post(HubTests.limits(#"[{"kind": "seven_day", "resetsAt": "2026-12-13T10:00:00Z"}]"#)))
+            #expect(poster.answers(1).count == 1)
+            #expect(Hub.askHealth(socket) == .answer(status: 200, text: "the list\n"))
+        }
+        #expect(asked.all == [[], [.resets(HubTests.week)]])
+    }
+
+    @Test("A hub with no host for it answers 404, as to a question it does not know")
+    func noHost() async throws {
+        try await withHub(at: HubTests.now) { _, socket in
+            #expect(Hub.askHealth(socket) == .answer(status: 404, text: "QotaFolio has no question GET /v1/health.\n"))
+        }
+    }
+
+    @Test("Health is a GET in version 1, and nothing else is the question")
+    func question() {
+        #expect(Question(Request(method: "GET", target: "/v1/health", body: Data())) == .health)
+        #expect(Question(Request(method: "POST", target: "/v1/health", body: Data())) == .unknown)
+        #expect(Question(Request(method: "GET", target: "/v2/health", body: Data())) == .unknown)
+    }
+}

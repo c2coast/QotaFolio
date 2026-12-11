@@ -1,0 +1,95 @@
+import Foundation
+import Health
+import Hub
+import Kit
+import QotaFolioCore
+import Testing
+
+/// The app's side of the Health list: where it reads each fact, and the text that `qota doctor` gets through the app's
+/// hub. Nothing here reads a permission: the host is handed closures, as the app hands it the real ones.
+@MainActor
+@Suite("The app's side of the Health list")
+struct HealthHostTests {
+    nonisolated static let work = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000E1")!)
+    nonisolated static let home = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000E2")!)
+
+    static func config(_ id: QotaFolioModel.AccountID, _ name: String, _ state: AccountAuthorizationState, _ order: Int) -> AccountConfig {
+        AccountConfig(id: id, name: name, provider: .anthropic, credentialReference: CredentialReference(accountID: id), displayOrder: order, authorizationState: state)
+    }
+
+    /// Work signed in and Home refused, the Deck off, the panes not allowed, a login item waiting, and Claude Code not connected.
+    static func host(refusal: @escaping @MainActor (QotaFolioModel.AccountID) -> String? = { _ in nil }) -> HealthHost {
+        HealthHost(
+            version: "1.12.0",
+            accounts: { [config(work, "Work", .connected, 0), config(home, "Home", .needsReauthentication(failedRevision: nil), 1)] },
+            newestReadings: { [] },
+            refusal: refusal,
+            deckIsOn: { false },
+            connection: { .notConnected },
+            login: { .waitingForApproval },
+            panesAreAllowed: { false },
+            paneNames: ["Accessibility"]
+        )
+    }
+
+    @Test("The facts are each account as the app keeps it, the refusal of an account that needs its sign in only, and the sessions' weeks")
+    func facts() {
+        var asked: [QotaFolioModel.AccountID] = []
+        let host = Self.host(refusal: { asked.append($0); return "Refresh token not found or invalid" })
+        let week = SessionWeek.resets(ResetTime(Date(timeIntervalSince1970: 1_797_156_000)))
+        let facts = host.facts(weeks: [week, .noWeek])
+        #expect(facts.accounts == [
+            AccountFact(name: "Work", provider: "Anthropic", signedIn: true),
+            AccountFact(name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid"),
+        ])
+        #expect(asked == [Self.home])
+        #expect(facts.sessions == SessionsFact(count: 2, onUnknownAccount: 1, withoutWeek: 1))
+        #expect(facts.connection == .notConnected)
+        #expect(facts.login == .waitingForApproval)
+        #expect([facts.deckIsOn, facts.panesAreAllowed] == [false, false])
+    }
+
+    @Test("A text that is one list: the app's line, then each part, in the order of the parts")
+    func text() {
+        #expect(Self.host().text(weeks: []) == """
+            ok         QotaFolio: QotaFolio 1.12.0 is running.
+            ok         Account Work: Work is signed in.
+            broken     Account Home: Home needs its sign in.
+                       Step: Sign in to Home again from QotaFolio's panel.
+            needs you  Claude Code: Claude Code is not connected to QotaFolio.
+                       Step: Press Connect Claude Code in QotaFolio's Settings. A Claude Code session that is open then needs /reload-plugins.
+            needs you  The Deck: The Deck is off.
+                       Step: Turn on Show the Deck over iTerm2 in QotaFolio's Settings.
+            needs you  iTerm2's panes: QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows.
+                       Step: Open System Settings and turn QotaFolio on under Accessibility. If it is on already, select it, remove it with the minus button, and allow it again.
+            needs you  Open at login: macOS is waiting for you to approve QotaFolio in Login Items.
+                       Step: Open System Settings, go to Login Items, and turn QotaFolio on.
+            ok         Sessions: No Claude Code session is at work.
+
+            4 steps wait for you. 1 part stopped working.
+
+            """)
+    }
+
+    @Test("qota doctor's ask reaches the host on the main actor, through the app's hub, and the answer is the host's text", .timeLimit(.minutes(1)))
+    func throughTheHub() async throws {
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphealth-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let socket = folder.appending(path: "h.sock")
+        let host = Self.host()
+        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", health: { host.text(weeks: $0) })
+        hub.start()
+        // The ask blocks until the main actor answers, so it runs off the main actor.
+        let heard = await Task.detached {
+            var heard = Hub.askHealth(socket)
+            for _ in 0 ..< 200 where heard == .notRunning {
+                try? await Task.sleep(for: .milliseconds(10))
+                heard = Hub.askHealth(socket)
+            }
+            return heard
+        }.value
+        #expect(heard == .answer(status: 200, text: host.text(weeks: [])))
+        await hub.stop()
+    }
+}

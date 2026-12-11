@@ -4,7 +4,7 @@ import Foundation
 import Kit
 
 /// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v2/session`, the whole
-/// Room, and `qota room` and the `room` tool ask `GET /v1/room`. A post of protocol 1, `POST /v1/session`, is answered
+/// Room, and `qota room` and the `room` tool ask `GET /v1/room`, and `qota doctor` asks `GET /v1/health`. A post of protocol 1, `POST /v1/session`, is answered
 /// 410, as is a path in a version the app does not read.
 /// The hub frames the HTTP, learns the caller's process from the kernel, fills a post with what only that process's
 /// command line says (`ClaudeFlags`), watches that process end, and hands Kit's `Room` plain values: the post, the
@@ -30,6 +30,9 @@ public actor Hub {
     private let refused: (@Sendable (SessionPost.Refused) -> Void)?
     /// Told of each change of the Room, with the newest deck of every session.
     private let changed: (@Sendable ([Deck]) -> Void)?
+    /// Writes the Health list's text, given the week of each session in the Room. The app writes it, because
+    /// macOS judges its permissions for each process, and the hub only carries the text.
+    private let health: (@Sendable ([SessionWeek]) -> String)?
     private var room = Room()
     /// The decks the host was last told of.
     private var decks = Decks()
@@ -48,18 +51,21 @@ public actor Hub {
     /// accepted post and for no post that got 400. `refused` is called on the hub's queue, once for each row an
     /// accepted post skipped. `changed` is called on the hub's queue, in order, after each change of the Room that
     /// changes a deck: a deck made again, one that comes, and one that leaves. Each call holds every session's
-    /// deck, so a reader that misses one loses nothing. Without it the hub makes no deck.
+    /// deck, so a reader that misses one loses nothing. Without it the hub makes no deck. `health` is called on the
+    /// hub's queue for each `GET /v1/health`, and without it the hub answers 404 as to a question it does not know.
     public init(
         socket: URL,
         clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
         zone: TimeZone = .current,
         posted: (@Sendable (SessionWeek) -> Void)? = nil,
         refused: (@Sendable (SessionPost.Refused) -> Void)? = nil,
-        changed: (@Sendable ([Deck]) -> Void)? = nil
+        changed: (@Sendable ([Deck]) -> Void)? = nil,
+        health: (@Sendable ([SessionWeek]) -> String)? = nil
     ) {
         self.posted = posted
         self.refused = refused
         self.changed = changed
+        self.health = health
         self.socket = socket
         self.clock = clock
         self.zone = zone
@@ -184,6 +190,9 @@ public actor Hub {
             return .taken(taken, refused: post.refused)
         case .room(let agent, let width):
             return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
+        case .health:
+            guard let health else { return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404) }
+            return .text(health(room.weeks))
         case .gone:
             return .text("QotaFolio reads POST /v2/session and GET /v1/room.\n", status: 410)
         case .unknown:

@@ -25,10 +25,12 @@ final class AppContainer {
     private init(runtime: ProductionAppRuntime, deckReport: URL? = nil) {
         self.runtime = runtime
         let identity = AppIdentity.current
+        let health = Self.health(runtime: runtime, identity: identity)
         hub = AppHub(socket: identity.hubSocket(home: .homeDirectory), subsystem: identity.bundleID,
                      posted: { [catalog = runtime.catalog, store = runtime.store] week in
                          SessionWork.report(week, among: catalog.accounts, to: store)
-                     })
+                     },
+                     health: { health.text(weeks: $0) })
         decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
         if decks == nil {
             Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
@@ -36,6 +38,30 @@ final class AppContainer {
         #if DEBUG
         if let decks, let deckReport { self.deckReport = DeckReport(holder: decks, file: deckReport) }
         #endif
+    }
+
+    /// The Health list's side of the app: each fact read where the app keeps it. `qota doctor` asks the hub for its text.
+    private static func health(runtime: ProductionAppRuntime, identity: AppIdentity) -> HealthHost {
+        HealthHost(
+            version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
+            accounts: { [catalog = runtime.catalog] in catalog.accounts },
+            newestReadings: { [store = runtime.store] in store.readings.values.compactMap(\.last) },
+            // The reason of a refused refresh arrives with pull request 22: hand the words of its `OAuthRefusal`.
+            refusal: { _ in nil },
+            deckIsOn: { [deck = runtime.deckSwitch] in deck.isOn },
+            // The reading of the link arrives with the connection (piece 1 of P17): until then Claude Code is never connected.
+            connection: { .notConnected },
+            // Only the release identity has a login item.
+            login: { [login = runtime.launchAtLogin] in
+                guard identity.bundleID == AppIdentity.productionBundleID else { return nil }
+                login.refresh()
+                return switch login.status {
+                case .enabled: .on
+                case .disabled: .off
+                case .requiresApproval: .waitingForApproval
+                }
+            }
+        )
     }
 
     static func make() async throws -> AppContainer {

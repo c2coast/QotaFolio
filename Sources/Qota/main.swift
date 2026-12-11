@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Health
 import Hub
 import Kit
 import QotaFolioModel
@@ -30,6 +31,7 @@ nonisolated func usage() -> String {
            qota usage
            qota room [agent]
            qota socket
+           qota doctor
            qota --version
            qota --help
 
@@ -42,6 +44,9 @@ nonisolated func usage() -> String {
     room prints every agent of the Claude Code session it runs in, from QotaFolio's Room: each one's model,
     effort, context and what it is doing. Outside a session it prints every session. room <agent> prints
     one agent, named by its number, lead, or its name, with its latest lines or its final answer.
+    doctor prints what is set up and what has stopped working, one line for each part, with the step to take when
+    there is one. The running app writes it, because macOS judges its permissions for each program. When the app
+    is not running, doctor says so and exits 2.
     socket prints the path of the app's socket, which the plugin posts to and room asks through.
     """
 }
@@ -106,12 +111,37 @@ nonisolated func room(_ identity: AppIdentity, agent: String?) -> Never {
     }
 }
 
+/// `qota doctor`: the Health list's text from the running app. The app is the one that knows its permissions, so
+/// `qota` asks it. When it is not running, the first line says so and what to do, and the exit is 2.
+nonisolated func doctor(_ identity: AppIdentity) -> Never {
+    switch Hub.askHealth(identity.hubSocket(home: .homeDirectory)) {
+    case .answer(200, let text):
+        FileHandle.standardOutput.write(Data(text.utf8))
+        exit(QotaExit.ok.rawValue)
+    case .answer(404, _), .answer(410, _):
+        fail("The QotaFolio that is running is older than this qota. Quit it and open it again.", .older)
+    case .answer(let status, let text):
+        let said = text.split(separator: "\n").first.map(String.init) ?? "it answered \(status)."
+        fail("qota: QotaFolio could not write its health: \(said)", .unreadable)
+    case .notRunning:
+        let version = hostBundle()?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
+        FileHandle.standardOutput.write(Data(Health.textWhenNotRunning(version: version).utf8))
+        exit(QotaExit.noApp.rawValue)
+    case .silent:
+        fail("QotaFolio did not answer within 3 seconds.", .silent)
+    case .failed(let errno):
+        fail("qota: QotaFolio could not be asked for its health: \(String(cString: strerror(errno)))", .unreadable)
+    }
+}
+
 nonisolated func run(arguments: [String]) async -> Never {
     // room and socket ask the running app, not the store. Every word after room names the agent.
     switch arguments.dropFirst().first {
     case "socket" where arguments.count == 2:
         print(hostIdentity("socket").hubSocket(home: .homeDirectory).path)
         exit(QotaExit.ok.rawValue)
+    case "doctor" where arguments.count == 2:
+        doctor(hostIdentity("doctor"))
     case "room":
         let agent = arguments.dropFirst(2).joined(separator: " ")
         room(hostIdentity("room"), agent: agent.isEmpty ? nil : agent)

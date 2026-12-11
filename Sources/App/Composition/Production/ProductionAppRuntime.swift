@@ -22,7 +22,8 @@ final class ProductionAppRuntime {
     private let scheduler: AppCandidacyScheduler
 
     private let updater: any AppUpdater
-    private let launchAtLogin: any LoginAtStartupControlling
+    /// The Health list reads it, for the line about opening at login.
+    let launchAtLogin: any LoginAtStartupControlling
 
     private let privacy: ScreenPrivacy
     private let alertPreferences: AlertPreferences

@@ -113,6 +113,10 @@ targets:
       # The app's hold on the hub. Compiled here, it makes this framework link the library Hub, so the app holds
       # one copy of Hub and of Kit.
       - app/hub/host
+      # The app's side of the Health list: it reads each fact where the app keeps it. Compiled here, it makes this
+      # framework link the library Health, so the app holds one copy of it.
+      - path: app/health/host
+        excludes: ["tests/**"]
       # The Deck's switch: the one place that says whether a Deck may be on screen.
       - path: app/settings/deck
         excludes: ["tests/**"]
@@ -126,6 +130,7 @@ targets:
       - { target: Graph, link: true }
       - { target: Store, link: true }
       - { target: Hub, link: true }
+      - { target: Health, link: true }
       - { target: DeckHost, link: true }
       - { target: DeckPanel, link: true }
       - { target: DeckWindow, link: true }
@@ -145,8 +150,8 @@ targets:
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
   # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
   # binary, and GRDB as the framework the app embeds, which it finds at @executable_path/../Frameworks.
-  # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room`, which asks the running app's hub
-  # over its socket. No daemon, no network, never a token.
+  # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room` and `qota doctor`, which ask the running app's hub
+  # over its socket, and Health for the line that says the app is not running. No daemon, no network, never a token.
   qota:
     type: tool
     platform: macOS
@@ -165,6 +170,7 @@ targets:
       - { target: Kit }
       - { target: Store }
       - { target: Hub }
+      - { target: Health }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -586,6 +592,36 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         GENERATE_INFOPLIST_FILE: "YES"
 
+  # The Health list's lines: one file for each, a pure function from the fact it reads to a line of Kit's
+  # `HealthLine`. The app's side, in host/, reads the facts and is compiled by the app's framework. A library ships
+  # nonisolated API and lets its caller choose where it runs.
+  Health:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/health
+        excludes: ["tests/**", "host/**"]
+    dependencies:
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The lines' tests, with no host application, each against a sentence written by hand.
+  HealthTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/health/tests
+    dependencies:
+      - { target: Health }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
   # The Deck's host: the page in deck/, drawn in a WKWebView that it loads through the scheme deck:, sizes, gives
   # a look, shows a value, asks scripts and pictures. The app puts its view in a window; a test and a tool use one
   # that no window holds. It is main-actor code, as WebKit is.
@@ -881,12 +917,17 @@ targets:
       - app/views/panel/CardWords.swift
       # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
       - app/hub/host
+      # The app's side of the Health list, with its tests.
+      - app/health/host
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
       - { target: Store }
       - { target: Hub }
+      - { target: Health }
+      - { target: Panes }
+      - { target: ITerm2 }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -979,6 +1020,7 @@ targets:
       - tools/hub.swift
     dependencies:
       - { target: Hub }
+      - { target: Health }
       - { target: Kit }
     settings:
       base:
@@ -1006,7 +1048,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

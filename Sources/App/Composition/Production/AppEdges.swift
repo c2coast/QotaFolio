@@ -38,7 +38,9 @@ struct AppEdges {
             browser: WorkspaceBrowserOpener(),
             alertCenter: UserNotificationAlertCenter(),
             screenProbe: SkyLightScreenWatcherProbe(),
-            launchAtLogin: SMAppServiceLoginAtStartupAdapter(),
+            // Only the release identity has a login item: a development build never opens at login.
+            launchAtLogin: SMAppServiceLoginAtStartupAdapter(
+                source: identity.bundleID == AppIdentity.productionBundleID ? MainAppLoginItemServiceSource() : NoLoginItemServiceSource()),
             updater: SparkleUpdater(log: log),
             legacyFiles: identity.legacyFilesFolder(home: .homeDirectory)
         )
