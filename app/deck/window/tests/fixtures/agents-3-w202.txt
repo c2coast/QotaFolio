@@ -1,0 +1,47 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Opus 5.5 · API Usage Billing
+ ▝▝   ▝▝   /private/tmp/qf-standin-cast-2.1.341-_iz_it7l/work
+
+
+❯ Look at the notes three ways.
+
+⏺ Three agents will look.
+
+⏺ 3 background agents launched (↓ to manage)
+   ├ Time each step of the export
+   ├ Read the exporter code
+   └ Check what the docs say about batching
+
+⏺ Done.
+
+✻ Waiting for 3 background agents to finish
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ↓ to manage
+
+  ⏺ main
+  ◯ general-purpose  Time each step of the export                                                                                                                                   28s · ↓ 30.0k tokens
+  ◯ general-purpose  Read the exporter code                                                                                                                                          28s · ↓ 8.0k tokens
+  ◯ general-purpose  Check what the docs say about batching                                                                                                                        28s · ↓ 120.0k tokens

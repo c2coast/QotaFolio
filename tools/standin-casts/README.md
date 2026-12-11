@@ -4,6 +4,8 @@ Each file here is a cast: agents with their own scripts, in plain words (`tools/
 
 `deck-hold` is not a recording. It is the three agents of `cards-3` held for about 40 s (the longest sleeps ten times 4 s), so that `qfv deck` has time to move, cover, minimize and restore the iTerm2 window the Deck stands over (`.claude/skills/verify-qotafolio/features/deck-window.md`).
 
+`rows-1`, `rows-3` and `rows-6` are not recordings either. They launch one agent, three and six, each for 16 to 30 s, so that `tools/screens` can draw the agent rows with one agent, three, and five with "↓ 1 more".
+
 Each row of the second table, "Which rule each case is for", names a rule of what a card says, in a few words. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
 
 | Recording | Cards | Agents | The agents, by name |

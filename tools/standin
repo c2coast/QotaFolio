@@ -50,8 +50,13 @@ the stand-in model (standin-model.py) on 127.0.0.1.
 
   What each recording holds, and which rule of the Deck's meaning each case is for, is in tools/standin-casts/README.md.
 
+  QF_COLS, QF_ROWS  The size of an interactive session's pseudo-terminal in columns and rows (160 by 50 by default).
+  QF_EXTRA_ENV      A JSON object of environment variables that the session gets besides its own.
+  QF_STATUSLINE     The command of a status line that the session's settings hold.
+  tools/screens uses these three to make the screens that the Deck's rules read.
+
 It prints the folder of its logs: dump/ holds every request and finals.log what the model said at each end,
-it2.log the calls the stand-in it2 got, tty.raw an interactive screen, stdout.json a headless answer.
+it2.log the calls the stand-in it2 got, tty.raw an interactive screen with tty.times, when each read of it came, stdout.json a headless answer.
 It exits 0 only when the session ended as its script says: every final answer came, and a headless
 claude exited 0. It stops everything it started, by pid, also when it is interrupted.
 """
@@ -201,6 +206,7 @@ def environment(logs, port, script, interactive, limits):
         env["PATH"] = f"{logs}/fakebin:{env['PATH']}"
         env.update({"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1", "TERM_PROGRAM": "iTerm.app", "LC_TERMINAL": "iTerm2",
                     "ITERM_SESSION_ID": "w0t0p0:QF-LEAD-PANE", "QF_IT2_LOG": f"{logs}/it2.log", "QF_IT2_DIR": f"{logs}/panes"})
+    env.update(json.loads(os.environ.get("QF_EXTRA_ENV", "{}")))
     return env
 
 
@@ -210,6 +216,8 @@ def settings(script):
     value = {"permissions": {"allow": allow, "defaultMode": "default"}}
     if script == "team":
         value["teammateMode"] = "iterm2"
+    if os.environ.get("QF_STATUSLINE"):
+        value["statusLine"] = {"type": "command", "command": os.environ["QF_STATUSLINE"]}
     return json.dumps(value)
 
 
@@ -231,8 +239,9 @@ def run_interactive(command, env, work, logs, script, seconds, focus=False):
         os.chdir(work)
         os.execve(command[0], command, env)
     started.append(pid)
-    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 160, 0, 0))
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", int(os.environ.get("QF_ROWS", "50")), int(os.environ.get("QF_COLS", "160")), 0, 0))
     raw = open(f"{logs}/tty.raw", "wb")
+    stamps = open(f"{logs}/tty.times", "w")  # one line for each read: when it came, in seconds, and the bytes of tty.raw so far
     begin = last_output = time.time()
     typed = done = None
     reason = f"the answers did not all come in {seconds:.0f} s"
@@ -250,6 +259,8 @@ def run_interactive(command, env, work, logs, script, seconds, focus=False):
                 break
             raw.write(data)
             raw.flush()
+            stamps.write(f"{time.time():.3f} {raw.tell()}\n")
+            stamps.flush()
             last_output = time.time()
             if b"\x1b[6n" in data:
                 os.write(fd, b"\x1b[1;1R")
