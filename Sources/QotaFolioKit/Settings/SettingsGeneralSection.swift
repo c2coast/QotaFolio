@@ -68,7 +68,7 @@ public struct SettingsGeneralSection: View {
             if !mayAsk {
                 Text(qfLocalized(
                     "settings.deck.panes.notRelease",
-                    defaultValue: "This build of QotaFolio is not the signed release, so it never asks to read iTerm2's panes. The Deck lies over the window.",
+                    defaultValue: "This build is not the signed release, so it never reads iTerm2's panes. The Deck sits over the window, not on the agents' rows.",
                     comment: "Under the row that lets the app read iTerm2's panes, in a build that is not the signed release: why there is no button."
                 ))
                 .fixedSize(horizontal: false, vertical: true)
