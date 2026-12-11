@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -I
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
-  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive [--focus] | --tty] [--plugin <folder>]
-                [--qota <path>] [--seconds <n>] [--limits <epoch>] [--record <folder> --hub <socket>]
+  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive [--focus] | --tty]
+                [--plugin <folder> --qota <path> | --app <QotaFolio.app>] [--seconds <n>] [--limits <epoch>] [--record <folder> --hub <socket>]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
 DISABLE_AUTOUPDATER=1, from a Claude Code build called by its full path, and every request it makes goes to
@@ -38,6 +38,15 @@ the stand-in model (standin-model.py) on 127.0.0.1.
                  into a plugin folder it loads.
   --qota         The qota that the scratch HOME's .local/bin/qota points at, so a plugin finds an app.
                  With none, the scratch HOME has no link.
+  --app          A lane's built app, in place of --plugin and --qota: the session gets the plugin the app carries, as a
+                 person's Claude Code does once Connect is pressed. The scratch HOME is the session's own, and its config
+                 folder is HOME/.claude. The app's connect errand (Sources/App/Composition/Stage/Errand.swift) makes the
+                 link HOME/.claude/skills/qotafolio to the app's Contents/Resources/Plugin, and Claude Code loads it from
+                 its skills folder as qotafolio@skills-dir, with no --plugin-dir. HOME/.local/bin/qota points at the app's
+                 own Contents/MacOS/qota. connect.txt holds what the errand printed, and plugins.json what
+                 `claude plugin list --json` says in that home before the session. It refuses an app whose identifier is no
+                 lane's, net.c2coast.QotaFolio.dev.<name>, because only a lane runs an errand: any other build would start for real.
+                 The session runs in the app as it lies, so a caller that changes or replaces the bundle uses a copy of it.
   --limits       The week's reset, in epoch seconds. The stand-in model then sends every answer with the limits
                  of an account (tools/standin-model.py says which), and the session's token is shaped as
                  a gateway's, because Claude Code reads the limits only from a gateway's answers. With none,
@@ -73,7 +82,7 @@ It exits 0 only when the session ended as its script says: every final answer ca
 claude exited 0. It stops everything it started, by pid, also when it is interrupted.
 """
 import collections, fcntl, hashlib, json, os, pty, re, select, shutil, signal, socket, struct
-import base64, runpy, subprocess, sys, tempfile, termios, time
+import base64, plistlib, runpy, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 RELEASES = "https://downloads.claude.ai/claude-code-releases"
@@ -204,10 +213,10 @@ def complete(logs, script):
     return all(have[word] >= n for word, n in ENDS[script].items())
 
 
-def environment(logs, port, script, tty, limits):
+def environment(logs, cfg, port, script, tty, limits):
     home = f"{logs}/home"
     env = {"HOME": home, "USER": os.environ.get("USER", "standin"), "SHELL": "/bin/zsh", "LANG": "en_GB.UTF-8",
-           "TMPDIR": "/tmp", "TERM": "xterm-256color", "CLAUDE_CONFIG_DIR": f"{logs}/cfg",
+           "TMPDIR": "/tmp", "TERM": "xterm-256color", "CLAUDE_CONFIG_DIR": cfg,
            "PATH": f"{home}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
            "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{port}", "ANTHROPIC_AUTH_TOKEN": GATEWAY_TOKEN if limits else "qf-standin",
            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1", "DISABLE_AUTOUPDATER": "1"}
@@ -233,6 +242,26 @@ def settings(script):
     if os.environ.get("QF_STATUSLINE"):
         value["statusLine"] = {"type": "command", "command": os.environ["QF_STATUSLINE"]}
     return json.dumps(value)
+
+
+def lane_app(app):
+    """The app, when its identifier is a lane's: the release's identifier, `.dev.`, and lower-case letters and digits."""
+    try:
+        identifier = plistlib.load(open(f"{app}/Contents/Info.plist", "rb")).get("CFBundleIdentifier", "")
+    except (OSError, plistlib.InvalidFileException):
+        die(f"{app} has no Contents/Info.plist: --app takes a QotaFolio.app.")
+    if not re.fullmatch(r"net\.c2coast\.QotaFolio\.dev\.[a-z0-9]+", identifier):
+        die(f"{app} is {identifier or 'no identifier'}, not a lane's app: only a lane runs the connect errand, and any other build would start for real.")
+    return os.path.abspath(app)
+
+
+def connect(app, home, logs):
+    """Connect, as a person's press does: the app's errand links HOME/.claude/skills/qotafolio to its plugin."""
+    p = subprocess.run([f"{app}/Contents/MacOS/QotaFolio"], env={**os.environ, "QOTAFOLIO_ERRAND": "connect", "QOTAFOLIO_CLAUDE_HOME": home},
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    open(f"{logs}/connect.txt", "w").write(p.stdout + p.stderr)
+    if p.returncode != 0 or "QF_ERRAND connect made connected" not in p.stdout:
+        die(f"the connect errand of {app} exited {p.returncode}: {(p.stdout + p.stderr).strip()[-300:]}")
 
 
 def run_headless(command, env, work, logs, script):
@@ -346,7 +375,7 @@ def run_tty(command, env, work, logs, script, seconds):
 
 def main():
     argv = sys.argv[1:]
-    options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90", "--limits": None, "--record": None, "--hub": None}
+    options = {"--build": None, "--plugin": None, "--qota": None, "--app": None, "--seconds": "90", "--limits": None, "--record": None, "--hub": None}
     interactive = focus = tty = False
     script = cast_name = None
     while argv:
@@ -364,7 +393,7 @@ def main():
             if arg == "cast":
                 cast_name = argv.pop(0) if argv else die("name a cast: tools/standin cast <name>.")
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus] | --tty] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder --hub socket]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus] | --tty] [--plugin dir --qota path | --app QotaFolio.app] [--seconds n] [--limits epoch] [--record folder --hub socket]")
     if options["--limits"] and not options["--limits"].isdigit():
         die("--limits takes the week's reset in epoch seconds.")
     if script is None:
@@ -389,6 +418,10 @@ def main():
         die("--record runs headless.")
     if options["--record"] and not options["--hub"]:
         die("--record needs --hub <socket> of a tools/hub: the app's answers say which lines each post carries.")
+    if options["--app"] and (options["--plugin"] or options["--qota"] or options["--record"]):
+        die("--app takes neither --plugin, --qota nor --record: the session gets the app's own plugin and qota.")
+    if options["--app"]:
+        options["--app"] = lane_app(options["--app"])
     if options["--build"]:
         version, binary = options["--build"], download(options["--build"])
     else:
@@ -399,11 +432,14 @@ def main():
 
     logs = tempfile.mkdtemp(prefix=f"qf-standin-{script}-{version}-", dir="/tmp")
     work = f"{logs}/work"
-    for sub in ("home/.local/bin", "cfg", "work", "dump"):
+    # Through the app, the config folder is the home's own .claude, where Claude Code reads its skills folder.
+    cfg = f"{logs}/home/.claude" if options["--app"] else f"{logs}/cfg"
+    for sub in ("home/.local/bin", "work", "dump"):
         os.makedirs(f"{logs}/{sub}")
+    os.makedirs(cfg)
     json.dump({"hasCompletedOnboarding": True, "theme": "dark", "numStartups": 5,
                "projects": {os.path.realpath(work): {"hasTrustDialogAccepted": True, "hasCompletedProjectOnboarding": True}}},
-              open(f"{logs}/cfg/.claude.json", "w"))
+              open(f"{cfg}/.claude.json", "w"))
     for path, text in (cast or {}).get("files", {}).items():
         os.makedirs(os.path.dirname(f"{work}/{path}"), exist_ok=True)
         open(f"{work}/{path}", "w").write(text)
@@ -422,6 +458,8 @@ def main():
         rec["plugin_copy"](f"{HERE}/../plugin", f"{logs}/rec/plugin")
         options["--plugin"], options["--qota"] = f"{logs}/rec/plugin", fake
         stop_app = rec["serve"](options["--record"], sock, options["--hub"])
+    if options["--app"]:
+        options["--qota"] = f"{options['--app']}/Contents/MacOS/qota"
     if options["--qota"]:
         os.symlink(os.path.abspath(options["--qota"]), f"{logs}/home/.local/bin/qota")
     if options["--plugin"]:
@@ -436,6 +474,8 @@ def main():
     print(f"logs {logs}", flush=True)
     ok = False
     try:
+        if options["--app"]:
+            connect(options["--app"], f"{logs}/home", logs)
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
@@ -447,7 +487,11 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        env = environment(logs, port, script, tty, options["--limits"])
+        env = environment(logs, cfg, port, script, tty, options["--limits"])
+        if options["--app"]:
+            listed = subprocess.run([binary, "plugin", "list", "--json"], cwd=work, env=env, stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, timeout=60)
+            open(f"{logs}/plugins.json", "w").write(listed.stdout + listed.stderr)
         t0 = time.time()
         if tty:
             ok, reason = run_tty(command, env, work, logs, script, float(options["--seconds"]))
