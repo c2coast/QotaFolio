@@ -12,7 +12,6 @@ struct ConnectTests {
     var home: URL { root.appending(path: "home") }
     var app: URL { root.appending(path: "Applications/QotaFolio.app") }
     var link: URL { home.appending(path: ".claude/skills/qotafolio") }
-    let domain = "connect-tests-\(UUID().uuidString)"
 
     init() throws {
         try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
@@ -21,7 +20,6 @@ struct ConnectTests {
 
     func clean() {
         try? FileManager.default.removeItem(at: root)
-        UserDefaults().removePersistentDomain(forName: domain)
     }
 
     /// The board with the connection's press and reading attached, as the app attaches them.
@@ -32,7 +30,7 @@ struct ConnectTests {
         )
         let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, openAccessSettings: {},
                                     openAtLogin: {}, openLoginItemsSettings: {})
-        let board = HealthBoard(defaults: UserDefaults(suiteName: domain)!, actions: nothing)
+        let board = HealthBoard(defaults: UserDefaults(suiteName: root.appending(path: "preferences").path)!, actions: nothing)
         board.attach(read: { host.lines(weeks: []) }, connectClaudeCode: { connection?.connect() })
         return board
     }

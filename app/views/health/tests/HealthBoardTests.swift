@@ -18,11 +18,11 @@ struct HealthBoardTests {
         init(_ facts: HealthFacts) { self.facts = facts }
     }
 
-    /// A defaults domain of the test's own, which it removes at its end.
+    /// A preferences file of the test's own, in the temporary folder, which it removes at its end.
     struct Domain {
-        let name = "health-board-tests-\(UUID().uuidString)"
-        var defaults: UserDefaults { UserDefaults(suiteName: name)! }
-        func remove() { UserDefaults().removePersistentDomain(forName: name) }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "health-board-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        var defaults: UserDefaults { UserDefaults(suiteName: folder.appending(path: "preferences").path)! }
+        func remove() { try? FileManager.default.removeItem(at: folder) }
     }
 
     static func actions(_ presses: Presses) -> HealthActions {
