@@ -21,23 +21,26 @@ struct ListTests {
     /// A Mac where everything is set up, in a release build.
     static let allWell = HealthFacts(
         accounts: [AccountFact(id: AccountID("W"), name: "Work", provider: "Anthropic", signedIn: true)], connection: .connected, deckIsOn: true,
-        panesAreAllowed: true, paneNames: ["Accessibility"], login: .on, sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0)
+        panesAreAllowed: true, paneNames: ["Accessibility"], updating: .automatic, login: .on,
+        sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0)
     )
 
     @Test("The list is in the order of the parts, and a view reads it without the app's line")
     func order() {
         let lines = Health.lines(Self.allWell)
-        #expect(lines.map(\.id) == ["accounts.W", "claudeCode", "deck", "panes", "login", "sessions"])
+        #expect(lines.map(\.id) == ["accounts.W", "claudeCode", "deck", "panes", "updates", "login", "sessions"])
         #expect(!lines.contains { $0.part == .app })
         #expect(lines.map(\.part.rawValue) == lines.map(\.part.rawValue).sorted { index($0) < index($1) })
     }
 
     func index(_ part: String) -> Int { HealthLine.Part.allCases.firstIndex { $0.rawValue == part }! }
 
-    @Test("A development build has no line for the login item")
+    @Test("A development build has no line for the login item, and a build with no updater has no line for updates")
     func developmentBuild() {
         var facts = Self.allWell
         facts.login = nil
+        #expect(Health.lines(facts).map(\.id) == ["accounts.W", "claudeCode", "deck", "panes", "updates", "sessions"])
+        facts.updating = nil
         #expect(Health.lines(facts).map(\.id) == ["accounts.W", "claudeCode", "deck", "panes", "sessions"])
     }
 
@@ -49,6 +52,7 @@ struct ListTests {
             ok         Claude Code: Claude Code is connected to QotaFolio.
             ok         The Deck: The Deck shows over iTerm2.
             ok         Reading iTerm2's panes: QotaFolio is allowed to read iTerm2's panes, so the Deck sits on the agents' rows.
+            ok         Updates: QotaFolio looks for a new version every hour and installs it by itself.
             ok         Open at login: QotaFolio opens when you log in.
             ok         Sessions: Every Claude Code session at work runs on an account QotaFolio can see.
 
@@ -79,6 +83,33 @@ struct ListTests {
             3 steps wait for you.
 
             """)
+    }
+
+    @Test("Updates switched off is off and not counted; from a disk image it waits for him; failing, it stopped working")
+    func textUpdates() {
+        func updatesText(_ updating: Updating) -> [String] {
+            var facts = Self.allWell
+            facts.updating = updating
+            let lines = Health.text(facts, version: "1.12.0").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            let at = lines.firstIndex { $0.contains("Updates:") }!
+            let step = lines[at + 1].contains("Step:") ? [lines[at + 1]] : []
+            return [lines[at]] + step + [lines.last { !$0.isEmpty }!]
+        }
+        #expect(updatesText(.off) == [
+            "off        Updates: QotaFolio does not update itself.",
+            "           Step: Turn on Update QotaFolio automatically in QotaFolio's Settings.",
+            "Nothing waits for you.",
+        ])
+        #expect(updatesText(.readOnly) == [
+            "needs you  Updates: QotaFolio is running from a disk image or from its download folder, not from the Applications folder, so it cannot update itself.",
+            "           Step: Quit QotaFolio, move it to the Applications folder, and open it from there.",
+            "1 step waits for you.",
+        ])
+        #expect(updatesText(.failing("The update feed did not answer.")) == [
+            #"broken     Updates: QotaFolio cannot look for a new version. The updater said: "The update feed did not answer."."#,
+            "           Step: If this goes on, download QotaFolio again to get future versions.",
+            "1 part stopped working.",
+        ])
     }
 
     @Test("A sign-in that died is broken and counts apart from the steps that wait, and a Deck switched off is not counted at all")

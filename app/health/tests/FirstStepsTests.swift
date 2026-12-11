@@ -50,6 +50,16 @@ struct FirstStepsTests {
         #expect(Health.firstSteps(lines).isEmpty)
     }
 
+    @Test("Updates is not a part a person sets up: switched off or from a disk image, its line is no first step")
+    func updatesAreNoFirstStep() {
+        var facts = Self.allWell
+        for updating in [Updating.off, .readOnly, .failing("x")] {
+            facts.updating = updating
+            #expect(steps(facts).isEmpty)
+            #expect(Health.lines(facts).contains { $0.part == .updates && $0.state != .ok })
+        }
+    }
+
     @Test("A development build has no login step, and a step with no button is still a step")
     func developmentAndTaken() {
         var facts = Self.allWell

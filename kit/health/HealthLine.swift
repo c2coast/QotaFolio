@@ -16,7 +16,7 @@ import Foundation
 ///   may carry the step that switches the part on, which a view offers and the first steps may skip.
 public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
     public enum Part: String, Sendable, CaseIterable {
-        case app, accounts, claudeCode, deck, panes, login, sessions
+        case app, accounts, claudeCode, deck, panes, updates, login, sessions
     }
 
     public enum State: String, Sendable {
@@ -30,7 +30,7 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
     public struct Step: Equatable, Sendable {
         /// What a button for a step does, with its name on the screen and, for the terminal, where it is.
         public enum Action: String, Sendable, CaseIterable {
-            case addAccount, signIn, connectClaudeCode, turnDeckOn, allowPanes, openAtLogin, openLoginItemsSettings
+            case addAccount, signIn, connectClaudeCode, turnDeckOn, allowPanes, updateAutomatically, openAtLogin, openLoginItemsSettings
 
             /// The button's name: one to three words in Title Case, with "…" when it opens something.
             public var label: String {
@@ -38,7 +38,7 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
                 case .addAccount: "Add Account…"
                 case .signIn: "Sign In…"
                 case .connectClaudeCode: "Connect Claude Code"
-                case .turnDeckOn, .openAtLogin: "Turn On"
+                case .turnDeckOn, .updateAutomatically, .openAtLogin: "Turn On"
                 case .allowPanes: "Allow…"
                 case .openLoginItemsSettings: "Open Login Items…"
                 }
@@ -52,6 +52,7 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
                 case .signIn: "Sign in to \(subject?.name ?? "the account") again from QotaFolio's panel."
                 case .connectClaudeCode: "Press Connect Claude Code in QotaFolio's Settings."
                 case .turnDeckOn: "Turn on Show the Deck over iTerm2 in QotaFolio's Settings."
+                case .updateAutomatically: "Turn on Update QotaFolio automatically in QotaFolio's Settings."
                 case .openAtLogin: "Turn on Open QotaFolio at login in QotaFolio's Settings."
                 case .allowPanes: "Press Allow… beside Reading iTerm2's panes in QotaFolio's Settings."
                 case .openLoginItemsSettings: nil

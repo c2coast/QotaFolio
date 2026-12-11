@@ -50,6 +50,22 @@ struct HealthHostTests {
         #expect([facts.deckIsOn, facts.panesAreAllowed] == [false, false])
     }
 
+    @Test("The host reads whether QotaFolio updates itself where the app keeps it, and a build with no updater has no line for it")
+    func updating() {
+        func host(_ updating: Updating?) -> HealthHost {
+            HealthHost(
+                version: "1.12.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
+                claudeCode: { nil }, updating: { updating }, login: { nil }, panesAreAllowed: { true }, paneNames: ["Accessibility"]
+            )
+        }
+        #expect(host(.off).facts(weeks: []).updating == .off)
+        #expect(host(.off).lines(weeks: []).map(\.id) == ["accounts", "deck", "panes", "updates", "sessions"])
+        #expect(host(nil).facts(weeks: []).updating == nil)
+        #expect(host(nil).lines(weeks: []).map(\.id) == ["accounts", "deck", "panes", "sessions"])
+        // The host the app has today passes no closure for updates, and has no line for it.
+        #expect(Self.host().facts(weeks: []).updating == nil)
+    }
+
     @Test("A text that is one list: the app's line, then each part, in the order of the parts")
     func text() {
         #expect(Self.host().text(weeks: []) == """
