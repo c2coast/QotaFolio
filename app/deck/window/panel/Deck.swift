@@ -164,8 +164,9 @@ public final class WindowDeck {
     /// Reads the Deck's pane again, off the main actor, while the Deck is wanted and its window is on screen. The Deck
     /// reads at its show and at each slow look, and the holder asks for a read when a post says the focus moved or the
     /// count of agents changed. A read finds the pane, or finds it is not on screen: a
-    /// tab that is not selected, or a pane that closed. A read asked for while one is in flight follows it, so a
-    /// change of tab is seen at once. A Deck over its window reads nothing.
+    /// tab that is not selected, or a pane that closed. A read that iTerm2 did not answer changes nothing: the Deck
+    /// stays as it is, where it is, and the next look asks again. A read asked for while one is in flight follows it,
+    /// so a change of tab is seen at once. A Deck over its window reads nothing.
     public func readPane() {
         guard let pane, wanted, let windowFrame else { return }
         guard asking == nil else {
@@ -177,7 +178,11 @@ public final class WindowDeck {
             let found = await Task.detached { pane.reader.read(pane.pane) }.value
             guard let self else { return }
             asking = nil
-            seen(found.map { PaneReading(pane: $0, window: window) })
+            switch found {
+            case let .found(pane): seen(PaneReading(pane: pane, window: window))
+            case .gone: seen(nil)
+            case .unanswered: break
+            }
             if askedAgain {
                 askedAgain = false
                 readPane()

@@ -4,12 +4,19 @@ import ITerm2
 import Kit
 import Testing
 
-/// iTerm2's focused pane as a test sets it. It counts each read of it. It reads no pane, because the holder's Decks
-/// are stand-ins and a Deck reads its own pane.
+/// iTerm2's focused pane as a test sets it: a pane, or gone when the focus is in no pane. The next `silent` reads of
+/// it get no answer. It counts each read of it. It reads no pane, because the holder's Decks are stand-ins and a Deck
+/// reads its own pane.
 final class HandFocus: PaneSource, @unchecked Sendable {
     private let lock = NSLock()
     private var pane: PaneHandle?
+    private var quiet = 0
     private var count = 0
+
+    var silent: Int {
+        get { lock.withLock { quiet } }
+        set { lock.withLock { quiet = newValue } }
+    }
 
     var focused: PaneHandle? {
         get { lock.withLock { pane } }
@@ -18,14 +25,18 @@ final class HandFocus: PaneSource, @unchecked Sendable {
 
     var reads: Int { lock.withLock { count } }
 
-    func focusedPane(processID: pid_t) -> PaneHandle? {
+    func focusedPane(processID: pid_t) -> PaneAnswer<PaneHandle> {
         lock.withLock {
             count += 1
-            return pane
+            if quiet > 0 {
+                quiet -= 1
+                return .unanswered
+            }
+            return pane.map { .found($0) } ?? .gone
         }
     }
 
-    func read(_ pane: PaneHandle) -> Pane? { nil }
+    func read(_ pane: PaneHandle) -> PaneAnswer<Pane> { .gone }
 }
 
 /// The holder with panes: the Mac and the stand-in Decks of `HolderTests`, and iTerm2's focused pane set by hand. A
@@ -55,6 +66,41 @@ struct PaneHolderTests {
         #expect(mac.made.map(\.pane) == [Self.p1])
         holder.take([T.deck("a", .focused, agents: 3)])
         #expect(mac.made[0].said == ["show", "offer 2", "offer 3", "read"])
+    }
+
+    @Test("A focus read that gets no answer keeps the session's pane and is asked again, up to three times")
+    func silentFocusKeepsThePane() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        holder.take([T.deck("a", .focused, agents: 2)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+        #expect(mac.panes.reads == 1)
+        // The focus moves to the other pane, and iTerm2 does not answer three times: a keeps p1, and asked three times.
+        mac.panes.focused = Self.p2
+        mac.panes.silent = 3
+        await Self.take(holder, [T.deck("a", .blurred, agents: 2)])
+        await Self.take(holder, [T.deck("a", .focused, agents: 2)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+        #expect(mac.panes.reads == 4)
+        // The next post that says the focus moved is answered, and a takes p2.
+        await Self.take(holder, [T.deck("a", .blurred, agents: 2)])
+        await Self.take(holder, [T.deck("a", .focused, agents: 2)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p2)])
+        #expect(mac.panes.reads == 5)
+    }
+
+    @Test("A focus read that gets no answer once is asked again, and the second finds the pane")
+    func silentFocusAsksAgain() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.focused = Self.p1
+        mac.panes.silent = 1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        holder.take([T.deck("a", .focused, agents: 2)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+        #expect(mac.panes.reads == 2)
     }
 
     @Test("A change of tab posts a blur, which asks the Deck to read its pane, and the Deck stays held for the return")

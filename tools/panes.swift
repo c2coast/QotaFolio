@@ -63,12 +63,13 @@ enum PanesTool {
             rows(windows, panes, process: iterm.processIdentifier, capture: capture)
             return
         }
-        let focused = panes.focusedPane(processID: iterm.processIdentifier)
+        let focused = panes.focusedPane(processID: iterm.processIdentifier).found
         for (number, window) in windows.enumerated() {
             print("window \(number + 1): \(rect(window.frame))")
             for (index, handle) in window.panes.enumerated() {
-                guard let pane = panes.read(handle) else {
-                    print("  pane \(index + 1): not on screen")
+                let answer = panes.read(handle)
+                guard let pane = answer.found else {
+                    print("  pane \(index + 1): " + (answer == .unanswered ? "no answer" : "not on screen"))
                     continue
                 }
                 let focus = handle == focused ? "focus" : "no focus"
@@ -84,17 +85,17 @@ enum PanesTool {
                 }
             }
         }
-        if let focused, panes.read(focused) == nil { print("the focused pane does not read") }
+        if let focused, panes.read(focused).found == nil { print("the focused pane does not read") }
         if focused == nil { print("no pane has the focus") }
     }
 
     /// The JSON lines of `--rows`, and the capture of `--capture`.
     static func rows(_ windows: [LivePanes.Window], _ panes: LivePanes, process: pid_t, capture: String?) {
-        let focused = panes.focusedPane(processID: process)
+        let focused = panes.focusedPane(processID: process).found
         var withRows: [Pane] = []
         for (number, window) in windows.enumerated() {
             for (index, handle) in window.panes.enumerated() {
-                guard let pane = panes.read(handle) else { continue }
+                guard let pane = panes.read(handle).found else { continue }
                 let found = AgentRows.find(in: pane.lines)
                 if found != nil { withRows.append(pane) }
                 var line: [String: Any] = [

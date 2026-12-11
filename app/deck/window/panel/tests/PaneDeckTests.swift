@@ -9,17 +9,24 @@ import Foundation
 import ITerm2
 import Testing
 
-/// iTerm2's panes as a test sets them: what each pane reads as, or nothing for a pane that is not on screen, and
-/// answers to give first, one for each read, in order. It counts its reads.
+/// iTerm2's panes as a test sets them: what each pane reads as, or gone for a pane that is not on screen, and
+/// answers to give first, one for each read, in order. While `silent` is set iTerm2 gives no answer at all. It
+/// counts its reads.
 final class HandPanes: PaneSource, @unchecked Sendable {
     private let lock = NSLock()
     private var panes: [PaneHandle: Pane] = [:]
-    private var queue: [Pane?] = []
+    private var queue: [PaneAnswer<Pane>] = []
+    private var quiet = false
     private var count = 0
 
-    var answers: [Pane?] {
+    var answers: [PaneAnswer<Pane>] {
         get { lock.withLock { queue } }
         set { lock.withLock { queue = newValue } }
+    }
+
+    var silent: Bool {
+        get { lock.withLock { quiet } }
+        set { lock.withLock { quiet = newValue } }
     }
 
     subscript(pane: PaneHandle) -> Pane? {
@@ -29,12 +36,14 @@ final class HandPanes: PaneSource, @unchecked Sendable {
 
     var reads: Int { lock.withLock { count } }
 
-    func focusedPane(processID: pid_t) -> PaneHandle? { nil }
+    func focusedPane(processID: pid_t) -> PaneAnswer<PaneHandle> { .gone }
 
-    func read(_ pane: PaneHandle) -> Pane? {
+    func read(_ pane: PaneHandle) -> PaneAnswer<Pane> {
         lock.withLock {
             count += 1
-            return queue.isEmpty ? panes[pane] : queue.removeFirst()
+            if quiet { return .unanswered }
+            if !queue.isEmpty { return queue.removeFirst() }
+            return panes[pane].map { .found($0) } ?? .gone
         }
     }
 }
@@ -98,11 +107,46 @@ struct PaneDeckTests {
         world.end()
     }
 
+    @Test("A read that iTerm2 does not answer leaves the Deck where it is, and a read that says the pane is gone makes it leave")
+    func noAnswerKeeps() async {
+        let world = World(), panes = HandPanes()
+        panes[Self.p1] = Self.pane()
+        let deck = Self.deck(world, panes)
+        // No answer to the first read: nothing is known, so the Deck is not out of place, it is not in yet.
+        panes.silent = true
+        deck.show()
+        await deck.asking?.value
+        #expect(world.orders.isEmpty)
+        panes.silent = false
+        deck.tick()
+        await deck.asking?.value
+        #expect(deck.frame == Self.home)
+        #expect(world.orders == [.at(.floating)])
+        // iTerm2 is slow for two looks: the Deck keeps its order and its frame, and each look asks again.
+        panes.silent = true
+        for _ in 0..<2 {
+            deck.tick()
+            await deck.asking?.value
+            #expect(deck.frame == Self.home)
+            #expect(deck.isShown)
+        }
+        #expect(world.orders == [.at(.floating)])
+        #expect(panes.reads == 4)
+        // It answers that the pane is gone, and the Deck leaves.
+        panes.silent = false
+        panes[Self.p1] = nil
+        deck.tick()
+        await deck.asking?.value
+        #expect(world.orders == [.at(.floating), .out])
+        #expect(!deck.isShown)
+        world.end()
+    }
+
     @Test("A read asked for while one is in flight follows it, so a tab that changed during a read is seen at once")
     func readsAgain() async {
         let world = World(), panes = HandPanes()
         // The first read finds the pane, and the tab changes before the second.
-        panes.answers = [Self.pane(), nil]
+        panes.answers = [.found(Self.pane()), .gone]
         let deck = Self.deck(world, panes)
         deck.show()
         deck.readPane()

@@ -9,10 +9,11 @@ import Foundation
 /// reads it at its slow look. Each call is a read and changes nothing. A call may wait on iTerm2, up to a quarter of a
 /// second, so a caller asks from off the main actor.
 public nonisolated protocol PaneSource: Sendable {
-    /// The pane of iTerm2's process that has the focus now, or nothing when the focus is not in a pane, iTerm2 has
-    /// none, or the app may not read iTerm2.
-    func focusedPane(processID: pid_t) -> PaneHandle?
+    /// The pane of iTerm2's process that has the focus now. It is `gone` when the focus is not in a pane, iTerm2 has
+    /// none, or the app may not read iTerm2, and `unanswered` when iTerm2 did not answer in time.
+    func focusedPane(processID: pid_t) -> PaneAnswer<PaneHandle>
 
-    /// The pane as it is now, or nothing when it is gone, is not on screen, or cannot be read now.
-    func read(_ pane: PaneHandle) -> Pane?
+    /// The pane as it is now. It is `gone` when the pane closed or is not on screen, as in a tab that is not selected,
+    /// and `unanswered` when iTerm2 did not answer in time.
+    func read(_ pane: PaneHandle) -> PaneAnswer<Pane>
 }

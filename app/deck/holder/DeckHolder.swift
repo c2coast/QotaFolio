@@ -153,18 +153,34 @@ public final class DeckHolder {
     }
 
     /// Reads iTerm2's focused pane off the main actor, after the reads before it, and gives it to the binding as the
-    /// session's pane. The binding takes it only while the session still says that its pane has the focus.
+    /// session's pane. The binding takes it only while the session still says that its pane has the focus. iTerm2 may
+    /// say that the focus is in no pane, and then the session keeps the pane it had. iTerm2 may give no answer, and
+    /// then the session keeps its pane too, and the read is asked again, up to `attempts` times in all, because the
+    /// post that asked for it does not come again.
     private func readFocusedPane(for session: SessionID) {
         guard let process = outside.iTerm2() else { return }
         let panes = self.panes, before = focusRead
         focusRead = Task { [weak self] in
             await before?.value
-            guard let pane = await Task.detached(operation: { panes.focusedPane(processID: process) }).value,
-                  let self, !Task.isCancelled else { return }
-            binding.apply(.pane(session, pane), in: outside.world())
-            settle()
+            for _ in 0..<Self.attempts {
+                let answer = await Task.detached(operation: { panes.focusedPane(processID: process) }).value
+                guard let self, !Task.isCancelled else { return }
+                switch answer {
+                case let .found(pane):
+                    binding.apply(.pane(session, pane), in: outside.world())
+                    settle()
+                    return
+                case .gone:
+                    return
+                case .unanswered:
+                    continue
+                }
+            }
         }
     }
+
+    /// How many times a read of the focused pane is asked while iTerm2 gives no answer.
+    static let attempts = 3
 
     /// Keeps exactly the Decks the binding names, each offered its session's newest cards. A Deck whose spot moved to
     /// another window is made again there.
@@ -216,12 +232,12 @@ final class CountedPanes: PaneSource, @unchecked Sendable {
 
     var counts: (focused: Int, panes: Int) { lock.withLock { (focused, read) } }
 
-    func focusedPane(processID: pid_t) -> PaneHandle? {
+    func focusedPane(processID: pid_t) -> PaneAnswer<PaneHandle> {
         lock.withLock { focused += 1 }
         return source.focusedPane(processID: processID)
     }
 
-    func read(_ pane: PaneHandle) -> Pane? {
+    func read(_ pane: PaneHandle) -> PaneAnswer<Pane> {
         lock.withLock { read += 1 }
         return source.read(pane)
     }
