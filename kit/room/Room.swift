@@ -4,8 +4,9 @@ import Foundation
 /// hands it each post with the peer's process id and the time, tells it when a process ends, and asks
 /// it for the text of `room`. It holds nothing on disk and reads no clock.
 ///
-/// - One seat for each process. A new session id on the same process replaces the seat, which covers
-///   `/clear` and a resume. A session lives in one seat.
+/// - One seat for each process. A new session id on the same process replaces the seat. A session lives in one
+///   seat. A post names its session's first id for as long as the process lives: Claude Code gives a session a new id
+///   at a `/clear`, and tells the mod nothing.
 /// - A post says every agent its session has, in the one protocol, 2, that the head of `Said.swift` says. Its rows
 ///   become the seat's agents, and a row it does not name leaves at once, unless that agent had ended. A row that
 ///   does not read changes nothing: the agent it names keeps the row held. A row with no `lines` keeps the lines
@@ -16,9 +17,10 @@ import Foundation
 /// - An ended agent leaves ten minutes after it ended: at the next post, or when the hub calls `leave(at:)` at
 ///   `nextLeave`. A seat leaves when its process ends.
 /// - Each agent gets a number in launch order, never reused in the room. The main loop is `lead`.
-/// - A teammate in a pane of its own posts from its own seat, which names its lead's session and its own
-///   name. Its room is its lead's: its main loop fills the lead's entry for the teammate of that name,
-///   and its agents print under that entry and draw their numbers from the lead's room.
+/// - A teammate in a pane of its own posts from its own seat, which names its id in its team. Its lead is the seat
+///   whose post has a row of kind `pane` with that id, and its room is its lead's: its main loop fills the lead's entry for it, and
+///   its agents print under that entry and draw their numbers from the lead's room. A teammate that no seat's post
+///   names leads a room of its own.
 public nonisolated struct Room: Sendable {
     private var seats: [Int32: Seat] = [:]
     /// The numbers given in each room, by the session id of the room's lead seat.
@@ -99,34 +101,32 @@ public nonisolated struct Room: Sendable {
 
     // MARK: - Rooms and their numbers
 
-    /// The seats that lead a room: those that name no lead, and panes whose lead has no seat.
+    /// The seats that lead a room: every seat that is no other seat's pane.
     var roots: [Seat] {
         seats.values.filter { root(of: $0).session.id == $0.session.id }
     }
 
     private func root(of seat: Seat) -> Seat {
-        guard let lead = seat.session.lead, let held = seats.values.first(where: { $0.session.id == lead }) else { return seat }
-        return held
+        seats.values.first { isPane(seat, of: $0) } ?? seat
     }
 
     func panes(of root: Seat) -> [Seat] {
-        seats.values.filter { $0.session.lead == root.session.id && $0.session.id != root.session.id }
-            .sorted { $0.session.id < $1.session.id }
+        seats.values.filter { isPane($0, of: root) }.sorted { $0.session.id < $1.session.id }
     }
 
-    /// The lead's entry for the teammate a pane is.
-    private func entry(in root: Seat, for pane: Seat) -> AgentSaid? {
-        root.agents.values.filter { $0.kind == .pane && $0.name != nil && $0.name == pane.session.member }
-            .min { $0.startedAt < $1.startedAt }
+    /// Whether a seat is a teammate in a pane of its own whose id in its team the lead seat's post names as a pane.
+    private func isPane(_ seat: Seat, of lead: Seat) -> Bool {
+        guard let teammate = seat.session.teammate, seat.session.id != lead.session.id else { return false }
+        return lead.agents[teammate]?.kind == .pane
     }
 
-    /// Every agent of a room that takes a number, by where it was said: the lead seat's agents, each
-    /// pane's agents, and the main loop of a pane its lead holds no entry for.
+    /// Every agent of a room that takes a number, by where it was said: the lead seat's agents, a pane's own main loop
+    /// among them by its lead's entry for it, and each pane's agents.
     private func numbered(_ root: Seat) -> [(ref: AgentRef, startedAt: Int64)] {
         var out: [(ref: AgentRef, startedAt: Int64)] = root.agents.values.filter { $0.id != "main" }
             .map { (AgentRef(root.session.id, $0.id), $0.startedAt) }
         for pane in panes(of: root) {
-            for agent in pane.agents.values where agent.id != "main" || entry(in: root, for: pane) == nil {
+            for agent in pane.agents.values where agent.id != "main" {
                 out.append((AgentRef(pane.session.id, agent.id), agent.startedAt))
             }
         }
@@ -156,28 +156,20 @@ public nonisolated struct Room: Sendable {
     func block(_ root: Seat, at now: Int64) -> Block {
         let given = numbers[root.session.id]?.byAgent ?? [:]
         var block = Block(session: root.session, lastPost: root.lastPost, root: AgentRef(root.session.id, "main"))
-        let main = root.agents["main"] ?? .unheard(nil)
+        let main = root.agents["main"] ?? .unheard
         block.add(Entry(key: block.root, number: nil, agent: main, home: root.session.id, parent: nil))
         for agent in root.agents.values where agent.id != "main" && !agent.gone(at: now) {
             let key = AgentRef(root.session.id, agent.id)
             block.add(Entry(key: key, number: given[key], agent: agent, home: root.session.id, parent: parent(agent, in: root)))
         }
         for pane in panes(of: root) {
+            guard let teammate = pane.session.teammate else { continue }
             block.lastPost = max(block.lastPost, pane.lastPost)
-            let own = pane.agents["main"]
-            let joined: AgentRef
-            if let lead = entry(in: root, for: pane) {
-                joined = AgentRef(root.session.id, lead.id)
-                if var entry = block.entries[joined], let own {
-                    entry.agent.fill(from: own)
-                    entry.home = pane.session.id
-                    block.entries[joined] = entry
-                }
-            } else {
-                joined = AgentRef(pane.session.id, "main")
-                var agent = own ?? .unheard(pane.session.member)
-                agent.name = pane.session.member ?? agent.name
-                block.add(Entry(key: joined, number: given[joined], agent: agent, home: pane.session.id, parent: block.root))
+            let joined = AgentRef(root.session.id, teammate)
+            if var entry = block.entries[joined], let own = pane.agents["main"] {
+                entry.agent.fill(from: own)
+                entry.home = pane.session.id
+                block.entries[joined] = entry
             }
             block.alias[AgentRef(pane.session.id, "main")] = joined
             for agent in pane.agents.values where agent.id != "main" && !agent.gone(at: now) {
@@ -340,9 +332,9 @@ extension AgentSaid {
     }
 
     /// A main loop that has not posted yet.
-    static func unheard(_ name: String?) -> AgentSaid {
-        AgentSaid(id: "main", kind: .main, name: name, status: .unknown, startedAt: 0)
-    }
+    static let unheard = AgentSaid(
+        id: "main", kind: .main, parent: nil, name: nil, description: nil, type: nil, model: nil, effort: nil, context: nil,
+        status: .unknown, doing: nil, startedAt: 0, endedAt: nil, failure: nil, text: nil, lines: nil)
 
     /// A pane's main loop fills the lead's entry for it with what only the pane knows. Until the pane's first
     /// request has come back, it knows no model, effort or context, and the entry keeps what the lead launched it with.
@@ -352,11 +344,5 @@ extension AgentSaid {
         context = own.context ?? context
         doing = own.doing
         lines = own.lines
-    }
-
-    init(id: String, kind: Kind, name: String?, status: Status, startedAt: Int64) {
-        self.init(
-            id: id, kind: kind, parent: nil, name: name, description: nil, type: nil, model: nil, effort: nil,
-            context: nil, status: status, doing: nil, startedAt: startedAt, endedAt: nil, failure: nil, text: nil, lines: nil)
     }
 }

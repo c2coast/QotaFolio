@@ -110,10 +110,10 @@ public nonisolated struct SessionSaid: Sendable, Equatable {
     public var cwd: String?
     public var claudeCode: String?
     public var plugin: String?
-    /// Set only by a teammate in a pane of its own: its lead's session id.
-    public var lead: String?
-    /// Set only by a teammate in a pane of its own: its own name in the team.
-    public var member: String?
+    /// Set only for a teammate in a pane of its own, by the hub from the teammate's command line, `--agent-id`: its id in
+    /// its team, `<name>@<team>`, which is the id its lead's post gives its row. The lead's session id is no key for it:
+    /// Claude Code changes that id at a `/clear` and tells a mod nothing.
+    public var teammate: String?
     /// The plan's limits as Claude Code last read them, once an answer carried them.
     public var limits: [LimitSaid]?
     /// Whether the session's terminal pane has the focus. Nil when the session does not say.
@@ -123,13 +123,13 @@ public nonisolated struct SessionSaid: Sendable, Equatable {
 }
 
 extension SessionSaid: Decodable {
-    private enum Key: String, CodingKey { case id, name, cwd, claudeCode, plugin, lead, member, limits, focus, loaded }
+    private enum Key: String, CodingKey { case id, name, cwd, claudeCode, plugin, teammate, limits, focus, loaded }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         let text = { (key: Key) in try c.decodeIfPresent(String.self, forKey: key) }
         id = try c.decode(String.self, forKey: .id)
-        (name, cwd, claudeCode, plugin, lead, member) = (try text(.name), try text(.cwd), try text(.claudeCode), try text(.plugin), try text(.lead), try text(.member))
+        (name, cwd, claudeCode, plugin, teammate) = (try text(.name), try text(.cwd), try text(.claudeCode), try text(.plugin), try text(.teammate))
         limits = try c.decodeIfPresent([LimitSaid].self, forKey: .limits)
         focus = try c.decodeIfPresent(Focus.self, forKey: .focus)
         loaded = try c.timeIfPresent(.loaded)
