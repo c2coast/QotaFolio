@@ -350,7 +350,7 @@ GO
 # --- triage: reads a crash with the kept dSYMs, or shows the last notary log.
 triage() {
     if [ $# -ge 1 ] && [ -f "$1" ]; then
-        exec xcsym crash --format=summary --dsym-paths "$ARCHIVE/dSYMs" "$1"
+        exec axsym crash --format=summary --dsym-paths "$ARCHIVE/dSYMs" "$1"
     fi
     [ -f "$OUT/notarization-log.json" ] && exec cat "$OUT/notarization-log.json"
     [ -f "$OUT/notarization-app-log.json" ] && exec cat "$OUT/notarization-app-log.json"
