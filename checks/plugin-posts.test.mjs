@@ -61,14 +61,33 @@ test("a count of 0 tokens in the list is a context no request has measured yet, 
   assert.deepEqual(posts(state)[0].body.agents.slice(1).map((a) => a.context), [null, { tokens: 2000, window: 1_000_000 }]);
 });
 
-test("the app's answer names the agents whose lines it lacks, and the next post goes at once with their lines alone", async () => {
-  const state = mac({ run: no, fetch: answers([], ["main"], []) });
+test("a post carries the lines whose change it first says, and the app's answer wants them again after a post that failed", async () => {
+  const replies = [answers(), refused("$.http.fetch(...) over hub.sock aborted: no complete answer within 300ms"), answers(["main"]), answers()];
+  const state = mac({ run: no, fetch: () => (replies.shift() ?? answers())() });
   await begin(state);
   await hook("turn.start")(state.$, { text: "Find where the export spends its time." }, async (e) => e);
   await drain(state);
   const said = posts(state).map((p) => p.body.agents.map((a) => `${a.id} ${a.text}${a.lines ? ` ${a.lines.map((l) => l.text)}` : ""}`).join());
-  // The start's post; the prompt's, which counts one change to the main loop's lines; and at once the post with them.
-  assert.deepEqual(said, ["main 0", "main 1", "main 1 Find where the export spends its time."]);
+  // The start's post. The prompt's, which carries the line it adds and fails. A second later the same Room, whose line
+  // the app lacks, so its answer wants it, and at once the post with it.
+  assert.deepEqual(said, ["main 0", "main 1 Find where the export spends its time.", "main 1", "main 1 Find where the export spends its time."]);
+});
+
+test("the post that names an agent once more after the list let it go is made again, with its lines, until one is answered", async () => {
+  const replies = [answers(), answers(), answers(), refused("$.http.fetch(...) over hub.sock aborted: no complete answer within 300ms"), answers()];
+  const state = mac({ run: no, fetch: () => (replies.shift() ?? answers())() });
+  await begin(state);
+  await spawn(state, "a1");
+  await drain(state, 1);
+  await hook("agent.report")(state.$, { agentId: "a1", status: "completed", text: "Done." }, async (e) => e);
+  await settle();
+  state.list.splice(0); // a headless session's list lets it go, never saying it ended
+  await drain(state, 1); // the second's post, which fails
+  await drain(state, 1); // a second later, answered
+  await hook("turn.start")(state.$, { text: "Go on." }, async (e) => e);
+  await drain(state);
+  const a1 = posts(state).map((p) => row(p, "a1")).map((a) => (a ? `${a.status}${a.lines ? ` ${a.lines.map((l) => l.text)}` : ""}` : "none"));
+  assert.deepEqual(a1, ["none", "running Go.", "finished", "finished Go.", "finished Go.", "none"]);
 });
 
 test("an answer that says a newer copy of the mod has the seat ends this copy's posts", async () => {

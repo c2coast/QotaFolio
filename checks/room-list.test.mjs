@@ -64,6 +64,7 @@ test("an agent resumed at any time is posted at work again, also after the list 
   // more, and the next list lets its notes go.
   room.take(roster(56));
   assert.deepEqual(ids(room), ["main", "a1"]);
+  room.take({ t: 56, ev: "answered", agents: ["main", "a1"] });
   room.take(roster(57));
   assert.deepEqual(ids(room), ["main"]);
   room.take({ t: 62, ev: "resume", agent: "a1", text: "Now the second question." });
@@ -91,19 +92,23 @@ test("a fresh copy among agents at work posts each from the list, and an event f
   assert.deepEqual([after.a1.text, after.a1.lines], [1, [{ t: 1_020, kind: "ended", agent: "a2", status: "finished", text: "The parser." }]]);
 });
 
-test("an agent the list lets go is posted once more with the end the mod heard, and one whose end it did not hear leaves at once", () => {
-  // A headless session's list lets a foreground agent go just after its end, never saying it ended.
+test("an agent the list lets go is named, ended and with its lines, until a post that names it is answered", () => {
+  // A headless session's list lets a foreground agent go just after its end, never saying it ended. a2's end was not
+  // heard, so it leaves at once.
   const room = new Room(0);
   room.take(spawn(10, "a1"));
   room.take(spawn(10, "a2"));
   room.take(roster(11, listed("a1"), listed("a2")));
+  room.statements(NONE); // the post of that list carries both briefs
   room.take({ t: 20, ev: "report", agent: "a1", status: "finished", text: "Done." });
   room.take(roster(21));
-  // No later post names it, so this one carries its lines though the app has not asked for them yet.
   const a1 = rows(room).a1;
   assert.deepEqual([ids(room), a1.status, a1.endedAt, a1.doing.phase, a1.text], [["main", "a1"], "finished", 20, "ended", 1]);
-  assert.deepEqual(a1.lines, [{ t: 10, kind: "message", from: "main", text: "Go." }]);
+  // That post failed: the next list names it no more, and the next post names it again, its lines with it.
   room.take(roster(22));
+  assert.deepEqual(rows(room).a1.lines, [{ t: 10, kind: "message", from: "main", text: "Go." }]);
+  room.take({ t: 23, ev: "answered", agents: ["main", "a1"] });
+  room.take(roster(24));
   assert.deepEqual(ids(room), ["main"]);
 });
 
@@ -121,7 +126,21 @@ test("an end the mod heard is said while the list still says the agent runs, unt
   assert.deepEqual([rows(room).a1.status, rows(room).a1.endedAt, rows(room).a1.doing.phase], ["running", null, "calling"]);
 });
 
-test("a row carries its lines only when the app wants them, and its text counts each change to them", () => {
+test("a row carries its lines in the post that first says their change, and again whenever the app wants them", () => {
+  const room = new Room(0);
+  room.take(roster(1, listed("a1")));
+  room.take(spawn(2, "a1"));
+  const carried = (want = NONE) => room.statements(want).map((s) => `${s.id} ${s.text}${s.lines ? ` ${s.lines.map((l) => l.text).join("|")}` : ""}`);
+  assert.deepEqual(carried(), ["main 1 agent a1", "a1 1 Go."]);
+  assert.deepEqual(carried(), ["main 1", "a1 1"], "nothing changed since");
+  assert.deepEqual(carried(new Set(["a1"])), ["main 1", "a1 1 Go."], "the app lacks them, as after a post that failed");
+  room.take({ t: 3, ev: "step", agent: "a1", model: "claude-opus-5-5", effort: "medium" });
+  room.take({ t: 4, ev: "chunk", agent: "a1", chunk: { kind: "text", index: 0, text: "Done here." } });
+  room.take({ t: 5, ev: "complete", agent: "a1" });
+  assert.deepEqual(carried(), ["main 1", "a1 2 Go.|Done here."]);
+});
+
+test("a row's text counts each change to its lines", () => {
   const room = new Room(0);
   room.take(roster(1, listed("a1")));
   room.take(spawn(2, "a1"));
@@ -131,9 +150,9 @@ test("a row carries its lines only when the app wants them, and its text counts 
   room.take({ t: 6, ev: "chunk", agent: "a1", chunk: { kind: "stop", usage: null } });
   assert.deepEqual(room.take({ t: 9, ev: "step", agent: "a1", model: "claude-opus-5-5", effort: "medium" }), ["toolu_1"]);
   room.take({ t: 10, ev: "results", agent: "a1", results: [{ id: "toolu_1", text: "a\nb", isError: false }] });
-  const [main, a1] = room.statements(new Set(["a1"]));
+  const [main, a1] = room.statements(NONE);
   // The brief, the ran line, and its result folded into it: three changes to two lines. The main loop's launch line.
-  assert.deepEqual([main.text, "lines" in main, a1.text, a1.lines.map((l) => l.text)], [1, false, 3, ["Go.", "List the files"]]);
+  assert.deepEqual([main.text, a1.text, a1.lines.map((l) => l.text)], [1, 3, ["Go.", "List the files"]]);
   assert.deepEqual([a1.lines[1].result, a1.lines[1].ms], ["exit 0 · 2 lines", 3]);
 });
 
@@ -148,6 +167,16 @@ test("the main loop's row is its own: the dials of its last step, its last reque
   assert.deepEqual([main().model, main().effort, main().context, main().status, main().startedAt], ["claude-opus-5-5", "high", { tokens: 8338, window: 200000 }, "running", 5]);
   room.take({ t: 3, ev: "complete", agent: "main" });
   assert.deepEqual([main().status, main().doing.phase], ["idle", "idle"]);
+});
+
+test("a teammate in a pane of its own puts no Room at work: its own process posts its work", () => {
+  // Claude Code says a pane is running by what it last wrote in its team's roster, and a pane that closed or died
+  // leaves that word standing.
+  const room = new Room(0);
+  room.take(roster(1, listed("mate@team", { kind: "pane", name: "mate" })));
+  assert.equal(room.atWork, false);
+  room.take(roster(2, listed("mate@team", { kind: "pane", name: "mate" }), listed("helper@team", { kind: "teammate", name: "helper" })));
+  assert.equal(room.atWork, true, "an in-process teammate's loop runs here");
 });
 
 test("the Room is at work while an agent of the list runs, waits or is pending, and not while each rests or has ended", () => {

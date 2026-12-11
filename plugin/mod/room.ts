@@ -7,9 +7,10 @@
 // end the mod heard while the list still says the agent runs. The Room keeps notes, by agent id, of what only the
 // stream says: each loop's phase, its tool's caption and its lines. An event for an agent it has no notes for starts
 // them, and a list lets go of the notes of every agent that is neither the main loop nor in it, but for an agent whose
-// end the mod heard, which the next post names once more. The main loop is not in the list, so its own row comes from
-// its notes. A tool's start is the end of its block in the stream, and its end is the agent's next step, because the
-// mod hooks no tool of Claude Code's.
+// end the mod heard, which the posts name until the app has answered one. The main loop is not in the list, so its own
+// row comes from its notes. A row carries its lines in the post that first says a change of them, and again when the
+// app's answer wants them. A tool's start is the end of its block in the stream, and its end is the agent's next step,
+// because the mod hooks no tool of Claude Code's.
 
 import { CaptionScanner, LINES, clean, clip, first, firstSentence, fold, gist, isAgentTool, last, said } from './lines.ts'
 
@@ -36,8 +37,9 @@ type Notes = {
   doing: { phase: Phase; since: number }
   lines: Line[]
   text: number // how many times its lines have changed
+  sent: number // that count when a post last carried its lines
   heard: { status: Ended; at: number } | null // its end, as the mod heard it, until it works again
-  parting: Listed | null // its last entry, while the post after the list that let it go says its end
+  parting: Listed | null // its last entry, after the list let it go, until a post that names it is answered
   failure: string | null
   calls: Map<number, Call> // this step's calls by block index, as they are typed and run
   ran: Map<string, Extract<Line, { kind: 'ran' }>> // the ran lines that wait for their result, by call id
@@ -71,10 +73,14 @@ export class Room {
       for (const [id, a] of this.notes) {
         if (id === 'main' || this.listed.has(id)) a.parting = null
         // A headless session's list lets an agent go just after its end, and may never say the end: an agent whose end
-        // the mod heard is posted once more, from its last entry, so that the app learns the end.
-        else if (a.heard && before.has(id)) a.parting = before.get(id)!
+        // the mod heard is posted from its last entry until the app has answered a post that says it.
+        else if (a.heard && (a.parting || before.has(id))) a.parting ??= before.get(id)!
         else this.notes.delete(id)
       }
+      return []
+    }
+    if (e.ev === 'answered') {
+      for (const id of e.agents) if (this.notes.get(id)?.parting) this.notes.delete(id)
       return []
     }
     const a = this.notesOf(e.agent, e.t)
@@ -310,31 +316,33 @@ export class Room {
     a.text++
   }
 
-  /** Whether an agent in the list taken last is at work, so that its end, which only the list says at once, is posted
-   * within a second. */
+  /** Whether an agent in the list taken last, whose loop runs in this process, is at work, so that its end, which
+   * only the list says at once, is posted within a second. A teammate in a pane of its own is not counted: its own
+   * process posts its work, and the list says it runs by what it last wrote, also after its pane closed. */
   get atWork(): boolean {
     for (const l of this.listed.values()) {
       const status = statusOf(l.status)
-      if (status === 'running' || status === 'waiting') return true
+      if (l.kind !== 'pane' && (status === 'running' || status === 'waiting')) return true
     }
     return false
   }
 
-  /** The whole Room: the main loop's row, then a row for each agent in the list taken last, and for each agent that
-   * list let go whose end the mod heard. A row carries its lines when `want` names it, and in that last naming. */
+  /** The rows of a post: the main loop's, then one for each agent in the list taken last, and for each agent that
+   * list let go whose end the mod heard. A row carries its lines when they changed since a post last carried them,
+   * when `want` names it, and while the list has let its agent go. Making the rows counts their lines as sent: a post
+   * that fails is repaired by the app's answer to the next, which wants the lines it lacks. */
   statements(want: ReadonlySet<string>): Statement[] {
     const main = this.notes.get('main')!
     const { model, effort, tokens, window, startedAt } = this.own
     const rows: Statement[] = [{
       id: 'main', kind: 'main', parent: null, name: null, description: null, type: null, model, effort,
       context: contextOf(tokens, window), status: main.status, doing: this.doingOf(main), startedAt, endedAt: null,
-      failure: null, text: main.text, ...(want.has('main') ? { lines: copy(main.lines) } : {}),
+      failure: null, text: main.text, ...(carries(main, want.has('main')) ? { lines: copy(main.lines) } : {}),
     }]
     const parting = [...this.notes.values()].flatMap(a => (a.parting ? [a.parting] : []))
     for (const l of [...this.listed.values(), ...parting]) {
       const a = this.notes.get(l.id)
-      // The last post that names an agent the list let go carries its lines, as no later post can.
-      const lines = want.has(l.id) || a?.parting === l
+      const lines = a ? carries(a, want.has(l.id) || a.parting === l) : want.has(l.id)
       const heard = a?.heard ?? null
       // Inside the agent.report hook the list still says the agent runs, and a headless session's list can let it go
       // just after without saying it ended: the end the mod heard is said then.
@@ -368,7 +376,7 @@ export class Room {
 
 function blank(parent: string | null, t: number): Notes {
   return {
-    parent, status: 'idle', doing: { phase: 'idle', since: t }, lines: [], text: 0, heard: null, parting: null, failure: null,
+    parent, status: 'idle', doing: { phase: 'idle', since: t }, lines: [], text: 0, sent: 0, heard: null, parting: null, failure: null,
     calls: new Map(), ran: new Map(), block: null, head: '', headAt: t, shown: { head: '', tail: '' },
   }
 }
@@ -377,3 +385,11 @@ const contextOf = (tokens: number | null, window: number | null): Statement['con
   tokens !== null && window !== null ? { tokens, window } : null
 
 const copy = (lines: Line[]): Line[] => lines.map(l => ({ ...l }))
+
+/** Whether a row carries its loop's lines: when they changed since a post last carried them, or when `also`. Saying
+ * yes counts them as sent. */
+function carries(a: Notes, also: boolean): boolean {
+  if (!also && a.text === a.sent) return false
+  a.sent = a.text
+  return true
+}

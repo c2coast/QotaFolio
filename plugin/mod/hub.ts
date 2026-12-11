@@ -198,7 +198,8 @@ export function retire(hub: Hub): void {
   hub.timer = hub.tick = null
 }
 
-/** One post: Claude Code's list, then the whole Room, then the app's answer, which says the lines it wants. */
+/** One post: Claude Code's list, then the whole Room, then the app's answer, which says the lines it lacks. An answered
+ * post is told to the Room, which then lets go of an agent the list let go once a post has said its end. */
 async function post($: any, hub: Hub): Promise<void> {
   const socket = await reach($, hub, ASK_AGAIN_MS)
   if ('refused' in socket) return
@@ -242,6 +243,7 @@ async function post($: any, hub: Hub): Promise<void> {
     hub.off = true // a newer copy of the mod posts this session now
     return
   }
+  if (answer.status === 200) hub.room.take({ t: Date.now(), ev: 'answered', agents: agents.map(a => a.id) })
   if (read.want.length > 0) {
     hub.want = new Set(read.want)
     hub.changed = hub.urgent = true

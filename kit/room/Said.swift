@@ -10,10 +10,11 @@ import Foundation
 ///
 /// - A row the post does not name leaves at once, unless that agent had ended: then it stays until ten minutes after
 ///   its `endedAt`, because the Deck's cards show an ended agent that long and Claude Code's list forgets it sooner.
-/// - A row's `text` is how many times its lines have changed. Left out, it is 0. A row may leave `lines` out, and
-///   the app keeps the lines it holds for that agent. When the count those lines came with is not the row's `text`,
-///   the answer names the agent's id in `want`, and the mod's next post carries its `lines` with its `text`. An
-///   agent the seat holds no row for counts 0 with no lines.
+/// - A row's `text` is how many times its lines have changed. Left out, it is 0. The mod sends a row's `lines` in the
+///   post that first says a change of them, and leaves them out otherwise: the app then keeps the lines it holds for
+///   that agent. When the count those lines came with is not the row's `text`, as after a post that failed, the app's
+///   restart or a copy of the mod loaded again, the answer names the agent's id in `want`, and the mod's next post
+///   carries its `lines` with its `text`. An agent the seat holds no row for counts 0 with no lines.
 /// - A row whose status has ended and that says no `endedAt` takes the one the seat held, else the post's time.
 /// - `session.loaded` is when the posting copy of the mod started. After a reload two copies post for a while, and
 ///   the seat has one writer, the newest: a post whose `loaded` is older than the seat's, or says none when the

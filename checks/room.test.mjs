@@ -79,6 +79,11 @@ test("the main loop's lines: what it was asked, what it said, each launch and ea
   ]);
 });
 
+test("the posts carry each change of the main loop's lines as it happens, so the app holds all twelve, the last its final answer", () => {
+  const carried = rec.posts.flatMap((p) => p.body.agents.filter((a) => a.id === "main" && a.lines));
+  assert.deepEqual([carried.at(-1).text, carried.at(-1).lines.length, carried.at(-1).lines.at(-1).text], [12, 12, "ROOM-FINAL main is done."]);
+});
+
 test("a leaf's lines: its brief, its prose, its tool folded to a count with its time, and its answer", () => {
   const leaf = by("fan quick leaf");
   assert.deepEqual(texts(leaf), [

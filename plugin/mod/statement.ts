@@ -23,8 +23,8 @@ export type Doing = {
 }
 
 /** What a post says of one agent: a row of the contract. `doing` is null for an agent the mod has heard nothing of,
- * as after it was loaded again. `text` counts the changes to its lines, and `lines` is there only when the app's last
- * answer wanted them. */
+ * as after it was loaded again. `text` counts the changes to its lines. `lines` is there in the post that first says
+ * a change of them, and again when the app's last answer wanted them. */
 export type Statement = {
   id: string
   kind: Kind
@@ -73,9 +73,10 @@ export type Chunk =
   | { kind: 'stop'; usage?: Usage | null }
 
 /** One thing that happened. `agent` is Claude Code's agent id, `main` for the main loop. `roster` is Claude Code's
- * list as the mod read it just before a post. */
+ * list as the mod read it just before a post, and `answered` names the agents of a post the app answered. */
 export type Event = { t: number } & (
   | { ev: 'roster'; agents: Listed[] }
+  | { ev: 'answered'; agents: string[] }
   | { ev: 'spawn'; agent: string; parent: string; kind: Exclude<Kind, 'main'>; name: string | null; description: string | null; type: string | null; brief: string }
   | { ev: 'resume'; agent: string; text: string }
   | { ev: 'turn'; agent: string; text: string }
