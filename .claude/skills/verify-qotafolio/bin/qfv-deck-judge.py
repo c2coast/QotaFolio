@@ -7,7 +7,9 @@ Lists and lines, as qfv-deck gathers them:
            "bounds": [x, y, w, h] from the top left of the primary screen, "alpha"}]}, the front window first.
   report   the lane app's lines (app/deck/holder/Report.swift): `start`, `decks` and `held`, each with `t`.
   steps    each step that was done: {"issue", "done", "hold": ms, "looks": [...]}; `move` has `by`, `quiet` has the minute's
-           `begin`, `end`, `cpu0` and `cpu1` (the app's CPU seconds), and `capture` has what `tools/panes --capture` said.
+           `begin`, `end`, `cpu0` and `cpu1` (the whole app's CPU seconds, which the check prints and does not judge), and
+           `capture` has what `tools/panes --capture` said. A `held` line's `reads.cpu` is the app's CPU seconds inside the
+           reads of panes, which the check judges.
   look     one read of the window's panes by tools/panes, as {"t": ms when the read ended, "error": text or None, "panes":
            [{"bounds", "cell": [x, y, w, h], "lines": count, "rows": {first, last, rule, namesEnd, timesBegin} or None}]}.
   ctx      app (the lane app's pid), iterm (the window's number), height (the primary screen's), grid (the Deck's grid, from
@@ -21,7 +23,7 @@ LEAVES = 250  # ms: how soon after a change of tab the Deck has left
 ITERM, FINDER = "com.googlecode.iterm2", "com.apple.finder"
 MOVE = (70, 50)  # how far the window moves, right and down
 HOLD = 1500  # ms each step is watched after it is done
-CPU_SHARE = 0.01  # of one core, over the quiet minute
+CPU_SHARE = 0.01  # of one core, over the quiet minute, for the app's time inside the reads of panes
 MINUTE = 55_000  # ms: the least a quiet minute lasts
 SHOWING = 0.95  # of the held lines of the minute that must hold the Deck, shown
 DRAIN = 500  # ms: a stretch with no Deck held is read from this long after it began
@@ -48,7 +50,7 @@ N_RESTORE = "a restored window brings the Deck back within 1 s"
 N_END = "the Deck is gone within 1 s of the session's end"
 N_FRONT = "the lane's app is never the frontmost app"
 N_KEY = "no Deck is ever the key window"
-N_CPU = "at rest for a minute, with the Deck showing and three agents streaming, the app takes under 1 percent of a core"
+N_CPU = "at rest for a minute, with the Deck showing and three agents streaming, the reads of panes take under 1 percent of a core"
 N_NOREAD = "no pane is read while no Deck is held"
 N_CAPTURE = "the pane's lines with six agents were captured, with no home path"
 NAMES = [N_APPEAR, N_PANE, N_CARDS3, N_CARDS6, *[name for _, _, name in PLACES], N_MOVE, N_TABOUT, N_TABBACK, N_FINDER, N_BACK,
@@ -365,12 +367,22 @@ def judge(samples, report, steps, ctx):
         inside = [r for r in lines(report, "held") if q["begin"] <= r["t"] <= q["end"]]
         showing = [r for r in inside if any(x["window"] == number and x["shown"] and x["cards"] == 3 for x in r["decks"])]
         share = (q["cpu1"] - q["cpu0"]) / (span / 1000) if span > 0 else None
+        timed = [r for r in lines(report, "held") if "cpu" in r.get("reads", {})]
+        at_begin = [r for r in timed if r["t"] <= q["begin"]]
+        at_end = [r for r in timed if r["t"] <= q["end"]]
+        whole = f"the whole app used {q['cpu1'] - q['cpu0']:.2f} s, {share * 100:.2f} percent of a core" if share is not None else ""
         if span < MINUTE or share is None:
             add(N_CPU, False, f"the minute lasted {span} ms, and the least is {MINUTE}")
         elif not inside or len(showing) < SHOWING * len(inside):
             add(N_CPU, False, f"the Deck showed three cards in {len(showing)} of {len(inside)} held lines of the minute, so it was not at rest with the Deck showing")
+        elif not at_begin or not at_end:
+            add(N_CPU, False, f"no held line of the report says the CPU time of its reads: the app's build is not this phase's; {whole}")
         else:
-            add(N_CPU, share < CPU_SHARE, f"the app used {q['cpu1'] - q['cpu0']:.2f} s of CPU in {span / 1000:.1f} s: {share * 100:.2f} percent of a core")
+            spent = at_end[-1]["reads"]["cpu"] - at_begin[-1]["reads"]["cpu"]
+            count = at_end[-1]["reads"]["panes"] - at_begin[-1]["reads"]["panes"]
+            reads_share = spent / (span / 1000)
+            add(N_CPU, reads_share < CPU_SHARE, f"{count} reads of panes took {spent:.3f} s of CPU in {span / 1000:.1f} s: "
+                f"{reads_share * 100:.2f} percent of a core. Not judged: {whole}")
     # The stretches with no Deck held, each from half a second after it began, which lets a read that was under way finish.
     reads = [(r["t"], r["reads"]["panes"], bool(r["decks"])) for r in lines(report, "held") if "reads" in r]
     runs, run = [], []

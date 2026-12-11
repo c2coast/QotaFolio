@@ -7,8 +7,10 @@
 `qfv deck` refuses a locked screen, a lane that runs and a Mac with no iTerm2, builds the lane when its build is stale,
 builds tools/panes, and runs this. The run takes about two and a half minutes. Nobody may touch the keyboard or the mouse: a new
 iTerm2 window opens and takes iTerm2's keyboard, and the owner sees it move, change size, split in two, get a second tab and
-come back, change its font, go behind Finder, come forward, and leave and return as it is minimized and restored, with the
-Deck on it throughout. Nothing else of the owner's iTerm2 is touched: no profile, no default, no setting, no other window.
+come back, make its text bigger, go behind Finder, come forward, and leave and return as it is minimized and restored, with the
+Deck on it throughout. Nothing else of the owner's iTerm2 is touched: no profile, no default, no setting, no other window. The
+font step clicks iTerm2's own menu item through System Events, which needs the Accessibility permission that the terminal running
+qfv already gives the lane's app, and it is not done when the item would write the profile.
 
 This starts the lane's Debug app as its own child, so that the app holds the terminal's permission to read iTerm2's panes,
 on the recording, with the Deck allowed and a report file in the evidence folder. It opens one iTerm2 window by AppleScript.
@@ -31,7 +33,7 @@ The steps, each on the window it opened and nothing else:
   six       the signal `go-six`: three agents become six, and `tools/panes --capture` keeps the pane's lines
   split     the session splits vertically, with a plain shell in the new pane, and then its own pane takes the focus back
   tab       a new tab opens in the window, which takes the Deck off the screen, and the first tab is selected again
-  font      the session's font changes, by iTerm2's own escape sequence to that session's terminal
+  font      the session's text gets bigger, by iTerm2's own menu item View > Make Text Bigger on the run's window
   finder    Finder is activated, and the Deck stays just above its window
   back      iTerm2 is activated again
   minimize  the window is minimized, and restore: it is restored
@@ -48,7 +50,7 @@ Window ids: the id of an iTerm2 window in AppleScript is an integer, and iTerm2'
 used with `screencapture -l`, so it is the window server's number. This script checks that against the window list, and when
 the id is not in the list it takes the one new iTerm2 window as the window and says so.
 """
-import base64, importlib.util, json, os, re, shlex, signal, subprocess, sys, threading, time
+import importlib.util, json, os, re, shlex, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
@@ -317,22 +319,26 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         else:
             def on_pane():
                 return any(x.get("over") == "pane" and x.get("shown") and x["cards"] == 3 for r in J.lines(report, "held")[-5:] for x in r["decks"])
+            # The session has had the focus since its window opened, and iTerm2 tells a pane its focus only when it
+            # changes, so the app finds the pane by its guess at the first agent. Nothing here helps it.
             if not wait_for(on_pane, 6):
-                # iTerm2 may tell a pane its focus only when the focus changes, and the window has had it since it opened.
-                say("the Deck is not on its pane yet: the session may not have been told its focus, so Finder and iTerm2 are activated once")
-                osa("warm Finder", f'tell application id "{J.FINDER}" to activate')
-                time.sleep(1.0)
-                osa("warm iTerm2", f'tell application id "{J.ITERM}"\n  activate\n  tell (window id {script_id}) to select\nend tell')
-                wait_for(on_pane, 8)
+                say("the Deck is not on its pane 6 s after the first agent")
             time.sleep(0.6)
             begin, cpu0 = ms(), cpu_seconds(proc.pid)
             first_look = read_panes()
             say(f"the quiet minute begins: {QUIET} s with nothing done")
+            # Where the app's CPU goes in the minute: the system's `sample` of its threads, for 20 s from its start.
+            sampler = subprocess.Popen(["/usr/bin/sample", str(proc.pid), str(SAMPLE), "-mayDie", "-file", f"{evidence}/sample.txt"],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             wait_for(lambda: session_end_seen(), QUIET, 0.5)
             end, cpu1 = ms(), cpu_seconds(proc.pid)
+            sampler.wait(timeout=30)
             steps["quiet"] = {"begin": begin, "end": end, "cpu0": cpu0 or 0, "cpu1": cpu1 or 0}
             steps["rest"] = {"issue": begin, "done": begin, "hold": begin, "looks": [first_look, read_panes()]}
-            say(f"the quiet minute ends: the app used {(cpu1 or 0) - (cpu0 or 0):.2f} s of CPU")
+            spent = (cpu1 or 0) - (cpu0 or 0)
+            say(f"the quiet minute ends: the whole app used {spent:.2f} s of CPU, {spent / ((end - begin) / 1000) * 100:.2f} percent of a core")
+            for line in heaviest(f"{evidence}/sample.txt"):
+                say(f"  sample: {line}")
 
             w = window_now()
             if w and osa_step("move", "move", f'tell application id "{J.ITERM}" to set bounds of (window id {script_id}) to {as_bounds([w[0] + J.MOVE[0], w[1] + J.MOVE[1], w[2], w[3]])}', by=J.MOVE):
@@ -362,15 +368,14 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
                 time.sleep(1.6)
                 if osa_step("tabback", "tab back", f'tell application id "{J.ITERM}" to tell (first tab of (window id {script_id})) to select'):
                     steps["tabback"]["looks"] = looks(steps["tabback"]["done"])
-            seen = (J.pane_of(steps["tabback"]["looks"][-1]) if steps.get("tabback") else None) or J.pane_of(first_look)
-            font = "Menlo-Regular 11" if seen and seen["cell"][3] >= 24 else "Menlo-Regular 18"
             issue = ms()
-            if set_font(tty, font):
-                step("font", issue, ms(), font=font)
-                say(f"step font: the session's terminal was told {font}")
+            done, why = bigger_text(osa, script_id)
+            if done:
+                step("font", issue, ms(), font=f"Make Text Bigger, {BIGGER} times")
+                say(f"step font: {why}")
                 steps["font"]["looks"] = looks(steps["font"]["done"])
             else:
-                say(f"step font: the terminal {tty} could not be written")
+                say(f"step font: not done: {why}")
             for key, label, body in (("finder", "finder", f'tell application id "{J.FINDER}" to activate'),
                                      ("back", "back", f'tell application id "{J.ITERM}"\n  activate\n  tell (window id {script_id}) to select\nend tell'),
                                      ("minimize", "minimize", f'tell application id "{J.ITERM}" to set miniaturized of (window id {script_id}) to true'),
@@ -425,19 +430,44 @@ def capture(panes_tool, frame, evidence):
     return {"ok": True, "lines": n, "home": bool(found), "why": f"{n} lines written to pane-lines.txt" + (f", and they hold what the repository refuses: {found}" if found else ", with no email address, id or home path")}
 
 
-def set_font(tty, font):
-    """Tells the session's own terminal a new font, by iTerm2's escape sequence that sets a property of that session's profile
-    as it runs. It changes the session and no profile of the owner's."""
-    value = base64.b64encode(json.dumps(font).encode()).decode()
+BIGGER = 3
+SAMPLE = 20  # seconds of the quiet minute that `sample` watches
+
+
+def heaviest(path, count=12):
+    """The first lines of the `sample` file's "Sort by top of stack" list: the functions the app's threads were in most
+    often, each with its count of samples. A missing file gives one line that says so."""
     try:
-        fd = os.open(tty, os.O_WRONLY | os.O_NOCTTY)
-        try:
-            os.write(fd, f"\033]1337;SetProfileProperty=Normal Font={value}\a".encode())
-        finally:
-            os.close(fd)
-        return True
+        text = open(path).read()
     except OSError:
-        return False
+        return ["no sample was written"]
+    at = text.find("Sort by top of stack")
+    if at < 0:
+        return ["the sample holds no list by top of stack"]
+    rows = [line.strip() for line in text[at:].split("Binary Images")[0].splitlines()[1:] if line.strip() and not line.startswith("Binary")]
+    return rows[:count]
+
+
+def bigger_text(osa, script_id):
+    """Makes the session's text bigger by iTerm2's own menu item, View > Make Text Bigger, BIGGER times, on the run's window,
+    which is iTerm2's key window. The item changes the font of the window's current session and nothing else, unless the
+    View menu's "Size Changes Update Profile" is on, when it writes the profile: so the step reads that item's mark first,
+    and is not done when it is on. It raises no question in iTerm2, and the window it changed closes at the run's end.
+    Gives whether it was done, and why."""
+    script = (f'tell application id "{J.ITERM}"\n  activate\n  tell (window id {script_id}) to select\n'
+              f'  tell (first session of first tab of (window id {script_id})) to select\nend tell\n'
+              f'tell application "System Events" to tell (first process whose bundle identifier is "{J.ITERM}")\n'
+              f'  set viewMenu to menu "View" of menu bar 1\n'
+              f'  if value of attribute "AXMenuItemMarkChar" of menu item "Size Changes Update Profile" of viewMenu is not missing value then return "profile"\n'
+              f'  repeat {BIGGER} times\n    click menu item "Make Text Bigger" of viewMenu\n    delay 0.15\n  end repeat\n'
+              f'  return "done"\nend tell')
+    _, _, p = osa("bigger text", script)
+    said = p.stdout.strip()
+    if p.returncode != 0:
+        return False, f"AppleScript said {p.stderr.strip()}"
+    if said == "profile":
+        return False, "the View menu's Size Changes Update Profile is on, so Make Text Bigger would change the owner's profile"
+    return True, f"View > Make Text Bigger, {BIGGER} times, on the session of the run's window"
 
 
 def stop_all(started, evidence, skill, lane):

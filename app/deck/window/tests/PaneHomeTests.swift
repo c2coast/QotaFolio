@@ -116,6 +116,17 @@ struct PaneHomeTests {
         #expect(Self.frame(Self.pane("agents-6-w41", columns: 41), Self.page(8)) == CGRect(x: 0, y: 526, width: 408, height: 116))
     }
 
+    @Test("A bigger font makes a bigger cell, and home follows the cell: the same rows in cells of 11 by 24")
+    func biggerCell() {
+        // The 41-column screen in cells of 11 by 24: the pane is 5 + 11 * 41 = 456 wide, right 487, and 24 * 23 + 2 = 554
+        // tall. A line k starts at 214 + 24k, which is 986 - 24k flipped for 1200. The bottom is 986 - 552 = 434, the main
+        // row's top 986 - 456 = 530, so the rows are 96 tall, and the rule's bottom 986 - 408 = 578 allows 144. The room's
+        // left is 36 + 11 * 21 = 267, 220 wide: 108 by 170 is too tall, so 308 by 62 is taken, 308 by 96 at 487 - 308 = 179.
+        let lines = Screen.lines("agents-3-w41")
+        let pane = Pane(bounds: CGRect(x: 31, y: 214, width: 456, height: 554), firstCell: CGRect(x: 36, y: 214, width: 11, height: 24), lines: lines)
+        #expect(Self.frame(pane, Self.page(3)) == CGRect(x: 179, y: 434, width: 308, height: 96))
+    }
+
     @Test("In a pane of 60 columns, a third of the owner's window, six cards lie right of the names when the room holds them")
     func thirdPane() {
         // 5 + 9 * 60 = 545 wide, right 576, 24 rows: main on 18, last on 23, rule on 15, names end at 37. The bottom is

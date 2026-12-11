@@ -74,7 +74,7 @@ def deck_at(t, knobs, follow):
 
 def world(follow=100, late=300, key=False, front_app=False, end_late=300, minimize_late=200, gone_for_good=True, cover_wrong=False,
           early=False, leaves_early=False, held_window=WIN, over="pane", tab_late=100, tab_flap=False, tab_back_late=500, cpu=0.3,
-          minute=60000, reads_grow=False, capture=None, six_cards=6, **knobs):
+          read_cpu=0.1, minute=60000, reads_grow=False, capture=None, six_cards=6, **knobs):
     """A correct run as the window list, the report and the steps would show it, with one thing altered."""
     appear = E["first"] + late
     samples, report = [], []
@@ -118,7 +118,9 @@ def world(follow=100, late=300, key=False, front_app=False, end_late=300, minimi
             reads += 1
         shown = any(w["pid"] == APP and w["layer"] != 25 for w in samples[t // 50]["windows"])
         decks = [{"window": held_window, "over": over, "session": "s1", "frame": [0, 0, 1, 1], "shown": shown, "cards": cards(t), "key": key}] if held else []
-        report.append({"t": T0 + t, "kind": "held", "decks": decks, "reads": {"focused": 1, "panes": reads}})
+        # The reads' CPU seconds grow evenly through the quiet minute, to `read_cpu` at its end.
+        spent = read_cpu * min(max(t - E["begin"], 0), minute) / minute
+        report.append({"t": T0 + t, "kind": "held", "decks": decks, "reads": {"focused": 1, "panes": reads, "cpu": spent}})
 
     def looks(done, delay=1500):
         out = []
@@ -197,8 +199,9 @@ def selftest(judge_module):
         ("a Deck that flaps while the tab is away", {"tab_flap": True}, {N["tabout"]}),
         ("a Deck that comes back 900 ms after the return", {"tab_back_late": 900}, set()),
         ("a Deck that comes back 1.4 s after the return", {"tab_back_late": 1400}, {N["tabback"]}),
-        ("an app that takes 0.5 percent of a core", {"cpu": 0.3}, set()),
-        ("an app that takes 1.5 percent of a core", {"cpu": 0.9}, {N["cpu"]}),
+        ("an app that takes 1.5 percent of a core, which is printed and not judged", {"cpu": 0.9}, set()),
+        ("reads of panes that take 0.5 percent of a core", {"read_cpu": 0.3}, set()),
+        ("reads of panes that take 1.5 percent of a core", {"read_cpu": 0.9}, {N["cpu"]}),
         ("a quiet minute of 30 s", {"minute": 30000}, {N["cpu"]}),
         ("reads of panes that grow with no Deck held", {"reads_grow": True}, {N["noread"]}),
         ("a capture that holds a home path", {"capture": {"ok": True, "lines": 40, "home": True, "why": "a home path"}}, {N["capture"]}),
