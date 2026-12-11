@@ -33,8 +33,6 @@ export type Session = {
   cwd: string
   claudeCode: string
   plugin: string
-  lead: string | null
-  member: string | null
   loaded: number
 }
 
@@ -192,8 +190,8 @@ export function kick($: any, hub: Hub, urgent = false, asked = false): void {
   )
 }
 
-/** Ends a hub's posting for good, its timers with it: its session has ended, as at `/clear`. A post in flight is
- * answered and posts nothing after it. */
+/** Ends a hub's posting for good, its timers with it: its session has started again in this copy of the mod. A post
+ * in flight is answered and posts nothing after it. */
 export function retire(hub: Hub): void {
   hub.off = true
   for (const timer of [hub.timer, hub.tick]) timer?.cancel()

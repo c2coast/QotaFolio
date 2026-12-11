@@ -185,14 +185,14 @@ struct RoomRulesTests {
             """)
     }
 
-    /// A teammate in a pane posts from its own process. Its seat names its lead's session and its own
-    /// name, and it shows in its lead's room on the lead's entry for it, whoever asks.
+    /// A teammate in a pane posts from its own process. Its seat names its id in its team, which the lead's post
+    /// names as a pane, and it shows in its lead's room on the lead's entry for it, whoever asks.
     @Test("A pane's seat fills its lead's entry for it, and its agents print under that entry")
     func pane() {
         var room = Room()
         let entry = #"{"id": "alice@team", "kind": "pane", "name": "alice", "status": "running", "startedAt": \#(Self.at(1))}"#
         _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(1)), entry), from: 100, at: Self.at(1))
-        let paneSession = #"{"id": "session-alice", "name": "alice", "lead": "session-alpha", "member": "alice"}"#
+        let paneSession = #"{"id": "session-alice", "name": "alice", "teammate": "alice@team"}"#
         let own = #"""
             {"id": "main", "kind": "main", "model": "claude-sonnet-5-5", "effort": "low",
              "context": {"tokens": 60000, "window": 200000}, "status": "running",
@@ -226,7 +226,7 @@ struct RoomRulesTests {
         var room = Room()
         let entry = #"{"id": "alice@team", "kind": "pane", "name": "alice", "model": "claude-haiku-5-5", "effort": "high", "status": "running", "startedAt": \#(Self.at(1))}"#
         _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(1)), entry), from: 100, at: Self.at(1))
-        let paneSession = #"{"id": "session-alice", "lead": "session-alpha", "member": "alice"}"#
+        let paneSession = #"{"id": "session-alice", "teammate": "alice@team"}"#
         let own = #"{"id": "main", "kind": "main", "status": "running", "doing": {"phase": "thinking", "since": \#(Self.at(1, 2))}, "startedAt": \#(Self.at(1))}"#
         _ = room.take(Self.post(paneSession, own), from: 200, at: Self.at(1, 2))
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(1, 5), zone: Self.utc) == """

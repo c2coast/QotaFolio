@@ -7,12 +7,14 @@ import Testing
 @Suite("The decks of every session")
 struct DecksTests {
     /// A session's post with no agent of its own beyond those given.
-    static func post(_ id: String, lead: String? = nil, member: String? = nil, focus: String? = nil, _ agents: String...) -> SessionPost {
-        let said = [#""id": "\#(id)""#] + [lead.map { #""lead": "\#($0)""# }, member.map { #""member": "\#($0)""# },
-                                           focus.map { #""focus": "\#($0)""# }].compactMap { $0 }
+    static func post(_ id: String, teammate: String? = nil, focus: String? = nil, _ agents: String...) -> SessionPost {
+        let said = [#""id": "\#(id)""#] + [teammate.map { #""teammate": "\#($0)""# }, focus.map { #""focus": "\#($0)""# }].compactMap { $0 }
         let json = #"{"session": {\#(said.joined(separator: ", "))}, "agents": [\#(agents.joined(separator: ","))]}"#
         return try! JSONDecoder().decode(SessionPost.self, from: Data(json.utf8))
     }
+
+    /// A lead's row for its teammate `mate`, in a pane of its own, as Claude Code's list gives it.
+    static let mate = #"{"id": "mate@team", "kind": "pane", "name": "mate", "status": "running", "startedAt": \#(Hand.at(1))}"#
 
     @Test("Two sessions from recorded posts: one deck each, in the order of their ids, each with its own cards and no focus said")
     func twoRecordedSessions() throws {
@@ -37,15 +39,15 @@ struct DecksTests {
         func focus() -> [String: Focus] {
             Dictionary(uniqueKeysWithValues: room.decks(after: Decks(), at: Hand.at(60)).all.map { ($0.session, $0.focus) })
         }
-        _ = room.take(Self.post("lead", focus: "blurred"), from: 10, at: Hand.at(1))
+        _ = room.take(Self.post("lead", focus: "blurred", Self.mate), from: 10, at: Hand.at(1))
         _ = room.take(Self.post("solo"), from: 20, at: Hand.at(1))
         #expect(focus() == ["lead": .blurred, "solo": .unknown])
-        _ = room.take(Self.post("pane", lead: "lead", member: "mate", focus: "focused"), from: 11, at: Hand.at(2))
+        _ = room.take(Self.post("pane", teammate: "mate@team", focus: "focused"), from: 11, at: Hand.at(2))
         #expect(focus() == ["lead": .focused, "solo": .unknown], "the pane's room is its lead's")
-        _ = room.take(Self.post("pane", lead: "lead", member: "mate"), from: 11, at: Hand.at(3))
+        _ = room.take(Self.post("pane", teammate: "mate@team"), from: 11, at: Hand.at(3))
         _ = room.take(Self.post("solo", focus: "focused"), from: 20, at: Hand.at(3))
         #expect(focus() == ["lead": .blurred, "solo": .focused])
-        _ = room.take(Self.post("lead", focus: "sideways"), from: 10, at: Hand.at(4))
+        _ = room.take(Self.post("lead", focus: "sideways", Self.mate), from: 10, at: Hand.at(4))
         #expect(focus() == ["lead": .unknown, "solo": .focused], "a word the reader does not know is unknown")
         room.end(10)
         #expect(focus() == ["pane": .unknown, "solo": .focused], "a pane whose lead ended leads a room of its own")
@@ -57,14 +59,14 @@ struct DecksTests {
         func focus() -> [String] {
             room.decks(after: Decks(), at: Hand.at(60)).all.map { "\($0.session) \($0.focus) \($0.leadFocus)" }
         }
-        _ = room.take(Self.post("lead", focus: "focused"), from: 10, at: Hand.at(1))
-        _ = room.take(Self.post("pane", lead: "lead", member: "mate", focus: "blurred"), from: 11, at: Hand.at(1))
+        _ = room.take(Self.post("lead", focus: "focused", Self.mate), from: 10, at: Hand.at(1))
+        _ = room.take(Self.post("pane", teammate: "mate@team", focus: "blurred"), from: 11, at: Hand.at(1))
         #expect(focus() == ["lead focused focused"])
         // The person clicks into the teammate's pane: the lead says blurred, the teammate focused.
-        _ = room.take(Self.post("lead", focus: "blurred"), from: 10, at: Hand.at(2))
-        _ = room.take(Self.post("pane", lead: "lead", member: "mate", focus: "focused"), from: 11, at: Hand.at(2))
+        _ = room.take(Self.post("lead", focus: "blurred", Self.mate), from: 10, at: Hand.at(2))
+        _ = room.take(Self.post("pane", teammate: "mate@team", focus: "focused"), from: 11, at: Hand.at(2))
         #expect(focus() == ["lead focused blurred"])
-        _ = room.take(Self.post("lead"), from: 10, at: Hand.at(3))
+        _ = room.take(Self.post("lead", Self.mate), from: 10, at: Hand.at(3))
         #expect(focus() == ["lead focused unknown"], "a lead that says nothing of its focus")
     }
 
@@ -83,14 +85,14 @@ struct DecksTests {
             last = room.decks(after: last, at: Hand.at(60))
             changes += 1
         }
-        _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1")), from: 10, at: Hand.at(1))
+        _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1"), Self.mate), from: 10, at: Hand.at(1))
         _ = room.take(Self.post("s2", Hand.main, Hand.agent("b1", status: "finished", phase: "ended")), from: 20, at: Hand.at(1))
         check("two sessions")
         _ = room.take(Self.post("s2", focus: "focused", Hand.main, Hand.agent("b1", status: "finished", phase: "ended")), from: 20, at: Hand.at(2))
         check("a focus")
-        _ = room.take(Self.post("p1", lead: "s1", member: "mate", Hand.main, Hand.agent("c1")), from: 11, at: Hand.at(3))
+        _ = room.take(Self.post("p1", teammate: "mate@team", Hand.main, Hand.agent("c1")), from: 11, at: Hand.at(3))
         check("a pane that joins")
-        _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1"), Hand.agent("a2", started: 4)), from: 10, at: Hand.at(4))
+        _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1"), Hand.agent("a2", started: 4), Self.mate), from: 10, at: Hand.at(4))
         check("a new agent")
         let left = room.leave(at: Hand.at(31) + 600_000)
         #expect(left)

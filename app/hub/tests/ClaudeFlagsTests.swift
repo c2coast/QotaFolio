@@ -21,11 +21,10 @@ struct ClaudeFlagsTests {
         try JSONDecoder().decode(SessionSaid.self, from: Data(json.utf8))
     }
 
-    @Test("A teammate's pane names its lead's session and its own name in the team, and no session name")
+    @Test("A teammate's pane names its id in its team, and no session name")
     func pane() throws {
-        let filled = ClaudeFlags(Self.pane).fill(try Self.session(#"{"id": "pane-1", "name": null, "lead": null, "member": null}"#))
-        #expect(filled.lead == "0b6c1e2f-lead")
-        #expect(filled.member == "leafmate")
+        let filled = ClaudeFlags(Self.pane).fill(try Self.session(#"{"id": "pane-1", "name": null}"#))
+        #expect(filled.teammate == "leafmate@session-1a2b3c4d")
         #expect(filled.name == nil)
     }
 
@@ -40,7 +39,7 @@ struct ClaudeFlagsTests {
     @Test("A word that only looks like a flag is no flag: a program named -n, a flag with no value, and words after --")
     func notFlags() {
         #expect(ClaudeFlags(["-n", "program"]) == ClaudeFlags([]))
-        #expect(ClaudeFlags(["claude", "--agent-name"]) == ClaudeFlags([]))
+        #expect(ClaudeFlags(["claude", "--agent-id"]) == ClaudeFlags([]))
         #expect(ClaudeFlags(["claude", "--name="]) == ClaudeFlags([]))
         #expect(ClaudeFlags(["claude", "--", "-n", "in the prompt"]) == ClaudeFlags([]))
         #expect(ClaudeFlags(["claude", "-p", "use -n to name it"]) == ClaudeFlags([]))
@@ -48,7 +47,7 @@ struct ClaudeFlagsTests {
 
     @Test("A value in the post wins over an argument")
     func postWins() throws {
-        let posted = try Self.session(#"{"id": "s", "name": "posted", "lead": "posted-lead", "member": "posted-member"}"#)
+        let posted = try Self.session(#"{"id": "s", "name": "posted", "teammate": "posted@team"}"#)
         #expect(ClaudeFlags(Self.pane + ["-n", "argued"]).fill(posted) == posted)
     }
 

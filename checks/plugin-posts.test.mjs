@@ -29,7 +29,7 @@ test("each post goes to /v2/session with a 300 ms wait, says when this copy of t
   const [{ url, init, body }] = state.calls.fetch;
   assert.deepEqual([url, init.method, init.timeoutMs], ["http://qotafolio/v2/session", "POST", 300]);
   const { loaded, ...session } = body.session;
-  assert.deepEqual(session, { id: "session-1", name: null, cwd: "/work", claudeCode: "2.1.334", plugin: VERSION, lead: null, member: null });
+  assert.deepEqual(session, { id: "session-1", name: null, cwd: "/work", claudeCode: "2.1.334", plugin: VERSION });
   assert.ok(Number.isInteger(loaded) && loaded > 1_796_000_000_000 && loaded <= now(), `loaded is ${loaded}`);
   assert.deepEqual(body.agents.map((a) => a.id), ["main"]);
 });
