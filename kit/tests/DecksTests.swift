@@ -21,8 +21,8 @@ struct DecksTests {
         var five = try RoomContractTests.recorded("cards-5")
         for n in five.indices { five[n].body.session.id = "session-2" }
         for post in three[..<8] { _ = room.take(post.body, from: 1000, at: post.at) }
-        for post in five[..<28] { _ = room.take(post.body, from: 2000, at: post.at) }
-        let decks = room.decks(after: Decks(), at: five[27].at).all
+        for post in five[..<31] { _ = room.take(post.body, from: 2000, at: post.at) }
+        let decks = room.decks(after: Decks(), at: five[30].at).all
         #expect(decks.map(\.session) == ["session-1", "session-2"])
         #expect(decks.map(\.focus) == [.unknown, .unknown])
         #expect(decks[0].cards.cards.map(\.name) == ["Time each step of the export", "Read the exporter code", "Check what the docs say about batching"])
