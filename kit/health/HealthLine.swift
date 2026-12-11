@@ -24,7 +24,7 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
     /// somewhere else, as a command typed into Claude Code, so a view shows its words with no button.
     public struct Step: Equatable, Sendable {
         public enum Action: String, Sendable {
-            case addAccount, signIn, connectClaudeCode, turnDeckOn, allowPanes, openAccessSettings, openAtLogin
+            case addAccount, signIn, connectClaudeCode, turnDeckOn, allowPanes, openAccessSettings, openAtLogin, openLoginItemsSettings
         }
 
         public let words: String

@@ -1,0 +1,50 @@
+import Foundation
+
+extension HealthLine {
+    /// The text of the Health list, written once. `qota doctor` prints it, so a person who reads only the terminal
+    /// knows what is true and what to do. Each line is its state, its title, and what is true, and a line that has a
+    /// step is followed by the step's words. A last sentence counts what waits for the person and what stopped.
+    ///
+    ///     ok         Account Work: Work is signed in.
+    ///     needs you  Claude Code: Claude Code is not connected to QotaFolio.
+    ///                Step: Press Connect Claude Code in QotaFolio's Settings.
+    ///
+    ///     1 step waits for you.
+    public static func text(of lines: [HealthLine]) -> String {
+        let width = State.allCases.map { $0.word.count }.max() ?? 0
+        var out: [String] = []
+        for line in lines {
+            let label = line.subject.map { "\(line.title) \($0)" } ?? line.title
+            out.append("\(line.state.word.padding(toLength: width, withPad: " ", startingAt: 0))  \(label): \(line.says)")
+            if let step = line.step {
+                out.append("\(String(repeating: " ", count: width))  Step: \(step.words)")
+            }
+        }
+        if !out.isEmpty { out.append("") }
+        out.append(summary(of: lines))
+        return out.joined(separator: "\n") + "\n"
+    }
+
+    /// "Everything is set up.", or what waits and what stopped, as sentences.
+    static func summary(of lines: [HealthLine]) -> String {
+        let waiting = lines.filter { $0.state == .needsYou }.count
+        let broken = lines.filter { $0.state == .broken }.count
+        var said: [String] = []
+        if waiting > 0 { said.append(waiting == 1 ? "1 step waits for you." : "\(waiting) steps wait for you.") }
+        if broken > 0 { said.append(broken == 1 ? "1 part stopped working." : "\(broken) parts stopped working.") }
+        return said.isEmpty ? "Everything is set up." : said.joined(separator: " ")
+    }
+}
+
+extension HealthLine.State: CaseIterable {
+    public static let allCases: [HealthLine.State] = [.ok, .needsYou, .broken]
+
+    /// The word a text prints for the state.
+    var word: String {
+        switch self {
+        case .ok: "ok"
+        case .needsYou: "needs you"
+        case .broken: "broken"
+        }
+    }
+}
