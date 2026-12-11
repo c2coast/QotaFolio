@@ -116,7 +116,7 @@ archive() {
         xcodebuild -project "$ROOT/QotaFolio.xcodeproj" -scheme QotaFolio -configuration Release \
         -destination 'generic/platform=macOS' -derivedDataPath "$DERIVED" \
         -archivePath "$ARCHIVE" -allowProvisioningUpdates "${AUTH[@]}" archive \
-        > "$(log archive)" 2>&1 || fail "archive did not build; read $OUT/logs/archive.log"
+        > "$(log archive)" 2>&1 || { grep -E 'error:' "$OUT/logs/archive.log" >&2 || true; fail "archive did not build; read $OUT/logs/archive.log"; }
     say "archived: $ARCHIVE"
 }
 
