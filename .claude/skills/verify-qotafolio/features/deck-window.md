@@ -33,18 +33,16 @@ The lead runs these three, in this order, and each at the owner's word.
 2. **`tools/replay cards-3 --over-iterm 60`.** The owner's own hands for 60 s: drag, resize and double-click the Deck. Its last lines print the Deck's frame and kept place, and `replay: pass`.
 3. **`tools/replay cards-20 --over-iterm 10 --perf`.** It prints `paint: pass` when the push's work is within 8 ms at the 95th percentile. Then the owner drags the iTerm2 window for 10 s. It prints the frames, whether it saw live bounds, and `follow: pass` when the Deck is within 2 frames at the 95th percentile. Its last line is `replay: pass`.
 
-`.claude/trail/p15/built-panel.md`, "For the screen", says what the second and the third mean.
-
 What each check holds, and its words:
 
-- **`the Deck appears within 1 s of the first agent`.** The first agent's time is the first `decks` line of the report in which a session has `cards` above 0. The Deck is the window that the lane app's process owns, at layer 0 or the floating layer 3, and that shows (alpha above 0, 50 points or more each way). The menu-bar item is at layer 25, so it is not the Deck.
+- **`the Deck appears within 1 s of the first agent`.** A Deck on the list before the first agent fails it. The first agent's time is the first `decks` line of the report in which a session has `cards` above 0. The Deck is the window that the lane app's process owns, at layer 0 or the floating layer 3, and that shows (alpha above 0, 50 points or more each way). The menu-bar item is at layer 25, so it is not the Deck.
 - **`the Deck is at Home over its window`.** The window's bounds come from the window list, which has its origin at the top left. They are flipped to Cocoa points with the primary screen's height. Then x is the window's right edge minus 16 minus round(0.67 of its width), y is the window's bottom plus 16, the width is round(0.67 of the window's width), and the height is 180.
-- **`the page reports three cards`.** Some `held` line of the report shows the Deck, by its window number, with `cards` 3.
+- **`the page reports three cards`.** Some `held` line of the report shows the Deck over the iTerm2 window, by that window's number, with `cards` 3.
 - **`the Deck moves with the window …`.** The window moved by 70 and 50, and a sample within 1 s has both the window and the Deck moved by that, within 1 point. The time is counted from when AppleScript returned.
 - **`with Finder active …` and `with iTerm2 active again …`.** In the first, a sample within 1 s has Finder frontmost and the Deck directly in front of its window in the window list, and it stays so for 1.5 s. In the second, iTerm2 is frontmost and the Deck floats or is directly in front of its window.
 - **Minimize and restore.** The Deck and the window are both off the list, then both on it, each within 1 s of the AppleScript returning.
-- **`the Deck is gone within 1 s of the session's end`.** The session's end is the first `decks` line after its agents that no longer has the session. The Deck is gone when no later sample has it.
-- **`never the frontmost app` and `never the key window`.** Every sample is held to the first, from before the app starts, and every `held` line to `key` false.
+- **`the Deck is gone within 1 s of the session's end`.** The session's end is the first `decks` line after its agents that no longer has the session. The Deck is gone when no later sample has it, and a Deck that left before the session's end fails it.
+- **`never the frontmost app` and `never the key window`.** Every sample is held to the first, from before the app starts, and every `held` line to `key` false. The steps bring iTerm2 and Finder forward on purpose, so the first holds only that the lane's app never comes forward. At the end the app that was in front at the start is brought back.
 
 ## Gotchas
 
@@ -53,5 +51,6 @@ What each check holds, and its words:
 - **What it closes.** Only the window it opened, by its id, and the session in it, by pid. It quits the lane's app as `qfv stop` does, and a quit from the status item opens the panel for an instant. It does this also when it is interrupted. It keeps the evidence: `verdict.txt`, `samples.jsonl`, `report.jsonl`, `osascript.log`, `steps.json` and `standin.txt`, in `.artifacts/verify/<run>/`.
 - **The cast.** `cards-3` holds its longest agent for about 13 s, which is too short for six steps with a second of watching each. `deck-hold` is the same three agents, held for about 40 s. It has no recording.
 - **A failed run on the window list.** A `FAIL` line says the frames, the frontmost apps and the places it saw. `samples.jsonl` holds every sample, and `report.jsonl` every line of the app.
+- **The change of tab.** The plan's live proof names a change of tab. `qfv deck` has no tab step: its session is headless and says no focus, so a change of tab changes nothing it can see. The owner's hand holds it, with a real session in each tab.
 - **What it cannot hold.** The Deck's look, the cursor, the glass over the terminal, the feel of a drag, and the owner's own hands. The second and third commands above hold those.
 - **The selftest.** `/usr/bin/python3 -I .claude/skills/verify-qotafolio/bin/qfv-deck --selftest` runs the checks on lists written by hand and touches nothing of the Mac. Run it after any change to `qfv-deck`.

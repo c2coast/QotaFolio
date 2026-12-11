@@ -3,8 +3,8 @@ import Foundation
 
 /// How the Deck follows its iTerm2 window, as three states and a clock it is given.
 ///
-/// Nothing tells an app that another app's window moved, so the Deck looks. A look at one window costs 0.07 ms, but
-/// a look at every frame, all the time, costs about 3 percent of a core at 60 Hz. So:
+/// Nothing tells an app that another app's window moved, so the Deck looks. A look on every frame, all the time, is a
+/// steady cost for a window that mostly stays where it is. So:
 ///
 /// - While no Deck shows, nothing looks: `Rate.off`.
 /// - While a Deck shows and nothing moves, a look four times a second: `Rate.slow`.

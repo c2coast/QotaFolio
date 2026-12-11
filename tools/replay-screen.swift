@@ -90,7 +90,9 @@ enum OverITerm {
         });
         """
 
-    /// 200 pushes after 10 untimed, each changing every card's percent, as the app pushes them: `DeckHost.show`.
+    /// 200 pushes after 10 untimed, each changing every card's percent, through `DeckHost.show`, which the Deck's push
+    /// calls. The Deck's own push, newest wins and one in flight on the display link, is not in the time. The paint
+    /// ends where the page's rendering update ends, which is before the system composites the frame on the screen.
     static func paint(_ cards: Kit.Cards, on host: DeckHost) async throws -> Bool {
         let frames = try changed(cards, count: 210)
         var work: [Double] = [], bridge: [Double] = [], wait: [Double] = [], render: [Double] = [], whole: [Double] = []
@@ -115,7 +117,8 @@ enum OverITerm {
         print("From the push to the frame after the painted one: median \(ms(whole, 0.5)), 95th percentile \(ms(whole, 0.95)).")
         let passes = percentile(work, 0.95) <= Timing.budget
         print("One push to painted cards, its work without the wait for the frame: median \(ms(work, 0.5)), 95th percentile \(ms(work, 0.95)).")
-        print(passes ? "paint: pass: \(ms(work, 0.95)) is within 8.00 ms" : "paint: fail: \(ms(work, 0.95)) is over 8.00 ms")
+        let budget = String(format: "%.2f ms", Timing.budget)
+        print(passes ? "paint: pass: \(ms(work, 0.95)) is within \(budget)" : "paint: fail: \(ms(work, 0.95)) is over \(budget)")
         return passes
     }
 
@@ -181,7 +184,7 @@ final class Sampler: NSObject {
 
     /// Prints each frame in which the window or the Deck moved, whether the window list gave the window's frame live
     /// while the mouse was down, and how many frames the Deck lagged each move of the window. It passes when the
-    /// window moved and the Deck lagged 2 frames or less at the 95th percentile.
+    /// window moved, the list gave live bounds, and the Deck lagged 2 frames or less at the 95th percentile.
     static func report(_ samples: [Sample]) -> Bool {
         guard let first = samples.first(where: { $0.window != nil }), let origin = first.window?.origin else {
             print("follow: fail: the window was not on screen.")
@@ -195,14 +198,25 @@ final class Sampler: NSObject {
             print(String(format: "frame %d at %.1f ms%@: window %@, Deck %@", i, sample.ms, sample.mouseDown ? ", mouse down" : "",
                          sample.window.map(OverITerm.describe) ?? "gone", OverITerm.describe(sample.deck)))
             guard let window = sample.window, window.origin != before.window?.origin else { continue }
-            let target = CGPoint(x: window.minX + offset.x, y: window.minY + offset.y)
-            let caught = samples[i...].firstIndex { abs($0.deck.minX - target.x) < 0.5 && abs($0.deck.minY - target.y) < 0.5 }
+            // Caught when the Deck stands at this frame of the window or at a later one, so a frame the Deck skipped
+            // because the window had moved on again counts at the frame it reached.
+            let caught = samples[i...].indices.first { j in
+                samples[i...j].contains { k in
+                    guard let at = k.window else { return false }
+                    return abs(samples[j].deck.minX - at.minX - offset.x) < 0.5 && abs(samples[j].deck.minY - at.minY - offset.y) < 0.5
+                }
+            }
             lags.append(caught.map { Double($0 - i) } ?? .infinity)
         }
         let live = Set(samples.filter(\.mouseDown).compactMap { $0.window.map { "\($0)" } }).count
         print("While the mouse was down the window list gave \(live) different frames of the window: \(live > 2 ? "live bounds" : "no live bounds, or no drag").")
         guard !lags.isEmpty else {
             print("follow: fail: the window did not move. Drag it by its title bar while the frames are read.")
+            return false
+        }
+        // Without live bounds the Deck can only jump at the drop, and the lag says nothing of a drag.
+        guard live > 2 else {
+            print("follow: fail: the window list gave no live bounds during the drag, so the Deck cannot follow it.")
             return false
         }
         let p95 = OverITerm.percentile(lags, 0.95)

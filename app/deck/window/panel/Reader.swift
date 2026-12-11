@@ -7,7 +7,7 @@ import Foundation
 import ITerm2
 
 public enum WindowReader {
-    /// The windows on screen now, from the front. One read costs about 0.09 ms on this Mac.
+    /// The windows on screen now, from the front.
     public static func onScreen() -> [WindowRecord] {
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
         return records(info ?? [])
@@ -38,8 +38,8 @@ public enum WindowReader {
     }
 
     /// Every window iTerm2 has now, on screen or not: a minimized window, one on another Space and one of a hidden
-    /// app are here, and a closed one is not. None when iTerm2 does not run. One read costs about 1.1 ms on this Mac,
-    /// so it is read when a Deck's window leaves the screen, not on a loop.
+    /// app are here, and a closed one is not. None when iTerm2 does not run. It is dearer than `onScreen`, so it is read
+    /// when a Deck's window leaves the screen, not on a loop.
     public static func iTerm2Windows() -> Set<WindowNumber> {
         guard let owner = iTerm2() else { return [] }
         let info = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]

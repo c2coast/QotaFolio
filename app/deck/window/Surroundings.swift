@@ -4,11 +4,11 @@ import Foundation
 // The Deck's window, as rules. What is pure here is all of this folder: the place a person gives the Deck, how a
 // drag and a resize change it, the memory of it, the level, the follower that decides when to look at iTerm2's
 // window, which Deck shows for which session, and which push goes out next. These are values and functions that
-// take the world as parameters. This folder imports Foundation, CoreGraphics for its geometry, ITerm2, and Kit for its decks and focus, and nothing else. It reads no clock,
-// finds no window and opens no panel.
+// take the world as parameters. This folder imports Foundation, CoreGraphics for its geometry, ITerm2, and Kit for its
+// decks and focus, and nothing else. It reads no clock, finds no window and opens no panel.
 //
-// The panel itself is the app's, and goes in a folder below this one with a wall of its own, such as
-// `panel/`. It feeds these rules what it reads, in these values: a window's frame from the window list, the screen's
+// The panel itself is the app's, in `panel/` below this folder, with a wall of its own. It feeds these rules what it
+// reads, in these values: a window's frame from the window list, the screen's
 // visible frame, the mouse, the time as a `Duration` since a start the caller counts from, and the system's notices.
 // It draws what they say and sets nothing they do not say.
 //

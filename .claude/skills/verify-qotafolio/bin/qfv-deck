@@ -54,8 +54,6 @@ N_KEY = "no Deck is ever the key window"
 NAMES = [N_APPEAR, N_FRAME, N_CARDS, N_MOVE, N_FINDER, N_BACK, N_MIN, N_RESTORE, N_END, N_FRONT, N_KEY]
 
 
-# ---- the pure part: what the samples and the report say ----
-
 def whole(x):
     return int(x + 0.5)  # round half up, as a point is counted
 
@@ -160,29 +158,24 @@ def judge(samples, report, steps, ctx):
 
     t0, session = first_agent(report)
     seen = first(samples, lambda s: deck_of(s, app) is not None, 0)
-    # appears
     if t0 is None:
         add(N_APPEAR, False, "no `decks` line of the report has an agent" if lines(report, "decks") else "the report holds no `decks` line")
     elif seen is None:
         add(N_APPEAR, False, f"the first agent was at {t0}, and no Deck was ever on the window list")
     else:
         late = seen["t"] - t0
-        add(N_APPEAR, late <= WITHIN, f"the first agent at {t0 % 1000000} ms, the Deck on the list {late} ms {'after' if late >= 0 else 'before'} it")
+        add(N_APPEAR, 0 <= late <= WITHIN, f"the first agent at {t0 % 1000000} ms, the Deck on the list {late} ms {'after' if late >= 0 else 'before'} it")
     deck = None if seen is None else deck_of(seen, app)
-    # frame
     s = before(samples, steps["frame"]) if steps.get("frame") else None
     if s is None or deck_of(s, app) is None or window_of(s, number) is None:
         add(N_FRAME, False, "the Deck or its window was not on the list when the frame was read")
     else:
         d, want = cocoa(deck_of(s, app)["bounds"], height), home(window_of(s, number)["bounds"], height)
         add(N_FRAME, close(d, want), f"the Deck {d}, Home {want}, in Cocoa points [x, y, width, height]")
-    # cards
-    number_of_deck = None if s is None or deck_of(s, app) is None else deck_of(s, app)["n"]
-    held = [(r["t"], x) for r in lines(report, "held") for x in r["decks"] if x["window"] == number_of_deck]
+    # A held line names the iTerm2 window its Deck is over, as the holder keeps it.
+    held = [(r["t"], x) for r in lines(report, "held") for x in r["decks"] if x["window"] == number]
     counts = sorted({x["cards"] for _, x in held if x["cards"] is not None})
-    add(N_CARDS, number_of_deck is not None and 3 in counts,
-        f"the held lines for window {number_of_deck} said cards {counts or 'never'}" if number_of_deck is not None else "no Deck was on the list")
-    # move
+    add(N_CARDS, 3 in counts, f"the held lines for window {number} said cards {counts or 'never'}")
     m = steps.get("move")
     b = m and before(samples, m["issue"])
     if not m or b is None or deck_of(b, app) is None or window_of(b, number) is None:
@@ -202,7 +195,6 @@ def judge(samples, report, steps, ctx):
         else:
             late = hit["t"] - m["done"]
             add(N_MOVE, late <= WITHIN, f"the window and the Deck were both {dx}, {dy} on {late} ms after the move was done")
-    # Finder, and iTerm2 again
     for name, key, bundle, test, word in ((N_FINDER, "finder", FINDER, just_above, "just above its window"),
                                          (N_BACK, "back", ITERM, over, "over its window")):
         st = steps.get(key)
@@ -220,7 +212,6 @@ def judge(samples, report, steps, ctx):
             later = [s for s in samples if hit["t"] <= s["t"] <= st["hold"] and not ok(s)]
             add(name, not later, f"{bundle} in front and the Deck {word} from {hit['t'] - st['done']} ms after the step" +
                 ("" if not later else f", until {later[0]['t'] - st['done']} ms, when it was not"))
-    # minimize and restore
     for name, key, on in ((N_MIN, "minimize", False), (N_RESTORE, "restore", True)):
         st = steps.get(key)
         if not st:
@@ -233,20 +224,18 @@ def judge(samples, report, steps, ctx):
         else:
             late = hit["t"] - st["done"]
             add(name, late <= WITHIN, f"the Deck and the window {'were back on' if on else 'were off'} the list {late} ms after the step was done")
-    # the end
     end = session_end(report, session) if session else None
     if end is None:
         add(N_END, False, "no `decks` line without the session followed its agents")
     else:
         after = [s for s in samples if s["t"] >= end]
-        last = max((i for i, s in enumerate(samples) if deck_of(s, app) is not None), default=-1)  # the last sample with a Deck
+        last = max((i for i, s in enumerate(samples) if deck_of(s, app) is not None), default=-1)
         gone = samples[last + 1] if 0 <= last + 1 < len(samples) else None
         if not after or deck_of(samples[-1], app) is not None:
             add(N_END, False, f"the session ended at {end % 1000000} ms and the Deck was still on the list at the last sample")
         else:
             late = gone["t"] - end if gone else None
-            add(N_END, late is not None and late <= WITHIN, f"the session's line left at {end % 1000000} ms, the Deck left the list for good {late} ms after")
-    # throughout
+            add(N_END, late is not None and 0 <= late <= WITHIN, f"the session's line left at {end % 1000000} ms, the Deck left the list for good {late} ms after")
     front = [s["t"] for s in samples if s["front"]["pid"] == app]
     add(N_FRONT, not front, f"{len(samples)} samples, none with the lane's app in front" if not front else f"the lane's app was in front in {len(front)} samples, the first at {front[0] % 1000000} ms")
     every = [x for r in lines(report, "held") for x in r["decks"]]
@@ -255,15 +244,13 @@ def judge(samples, report, steps, ctx):
     return out
 
 
-# ---- the selftest: worlds written by hand ----
-
 APP, IT, FI, WIN, DECK, H = 200, 100, 300, 50, 60, 1080
 WINDOW = [200, 100, 900, 600]  # the iTerm2 window's bounds on the list
 T0 = 1_700_000_000_000
 
 
 def world(late=300, error=0, key=False, front_app=False, follow=100, end_late=300, minimize_late=200, move_follows=True,
-          gone_for_good=True, cover_wrong=False):
+          gone_for_good=True, cover_wrong=False, early=False, leaves_early=False, held_window=WIN):
     """A correct run as the window list and the report would show it, with one thing altered. Times are ms after T0."""
     first_agent_at, move_at, finder_at, back_at, min_at, restore_at, end_at, stop_at = 3000, 7000, 9000, 11000, 13000, 15000, 17000, 20000
     appear = first_agent_at + late
@@ -282,7 +269,7 @@ def world(late=300, error=0, key=False, front_app=False, follow=100, end_late=30
         window_off = min_at + 300 <= t < restore_at + 300
         deck_off = min_at + 300 + minimize_late <= t < restore_at + 300 + 100
         covered = finder_at + 300 <= t < back_at + 300
-        gone = t >= end_at + end_late and gone_for_good
+        gone = (t >= end_at + end_late and gone_for_good) or (leaves_early and t >= restore_at + 1000)
         bundle, pid = (FINDER, FI) if covered else (ITERM, IT)
         if front_app and 5000 <= t < 5100:
             bundle, pid = "net.c2coast.QotaFolio.dev.verify", APP
@@ -290,13 +277,13 @@ def world(late=300, error=0, key=False, front_app=False, follow=100, end_late=30
                    {"n": 2, "pid": APP, "layer": 25, "bounds": [900, 0, 30, 24], "alpha": 1}]
         deck = {"n": DECK, "pid": APP, "layer": 0 if covered else FLOATING, "bounds": deck_bounds(t), "alpha": 1}
         window = {"n": WIN, "pid": IT, "layer": 0, "bounds": window_bounds(t), "alpha": 1}
-        shows = t >= appear and not deck_off and not gone
+        shows = (t >= appear or (early and 1000 <= t < 1500)) and not deck_off and not gone
         if shows and not covered:
             windows.append(deck)  # floating: ahead of every window of layer 0
         if shows and covered:
             windows.append(deck)
             if cover_wrong:
-                windows.append({"n": 70, "pid": FI, "layer": 0, "bounds": [0, 0, 500, 500], "alpha": 1})  # a window between them
+                windows.append({"n": 70, "pid": FI, "layer": 0, "bounds": [0, 0, 500, 500], "alpha": 1})
         if not window_off:
             windows.append(window)
         samples.append({"t": T0 + t, "front": {"pid": pid, "bundle": bundle}, "windows": windows})
@@ -306,7 +293,7 @@ def world(late=300, error=0, key=False, front_app=False, follow=100, end_late=30
     for s in samples[::2]:
         d = deck_of(s, APP)
         report.append({"t": s["t"], "kind": "held", "decks": [] if not d else [
-            {"window": d["n"], "session": "s1", "frame": cocoa(d["bounds"], H), "cards": 3 if s["t"] >= T0 + appear + 200 else None, "key": key}]})
+            {"window": held_window, "session": "s1", "frame": cocoa(d["bounds"], H), "cards": 3 if s["t"] >= T0 + appear + 200 else None, "key": key}]})
     steps = {"frame": T0 + move_at - 500,
              "move": {"issue": T0 + move_at, "done": T0 + move_at + 300, "by": MOVE},
              "finder": {"issue": T0 + finder_at, "done": T0 + finder_at + 300, "hold": T0 + finder_at + 300 + HOLD},
@@ -331,6 +318,9 @@ def selftest():
         ("a Deck that stays after the session's end", {"gone_for_good": False}, {N_END}),
         ("a Deck that leaves 1.4 s after the session's end", {"end_late": 1400}, {N_END}),
         ("a Finder window between the Deck and its window", {"cover_wrong": True}, {N_FINDER}),
+        ("a Deck on the list before the first agent", {"early": True}, {N_APPEAR}),
+        ("a Deck that leaves before the session's end", {"leaves_early": True}, {N_END}),
+        ("held lines that name another window", {"held_window": DECK}, {N_CARDS}),
     ]
     bad = 0
     ctx = {"app": APP, "iterm": WIN, "height": H}
@@ -344,7 +334,6 @@ def selftest():
         if not good:
             for n, ok, why in got:
                 print(f"       {'ok  ' if ok else 'FAIL'} {n}: {why}")
-    # the report with no agent, and a window list with no Deck at all
     samples, report, steps = world()
     nodeck = [{**s, "windows": [w for w in s["windows"] if w["pid"] != APP or w["layer"] == 25]} for s in samples]
     got = judge(nodeck, [r for r in report if r["kind"] != "held"], {}, ctx)
@@ -360,8 +349,6 @@ def selftest():
     print(f"selftest: {'pass' if not bad else 'fail'}")
     return 0 if not bad else 1
 
-
-# ---- the live part ----
 
 def ms():
     return int(time.time() * 1000)
@@ -384,7 +371,7 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
     verdict = open(f"{evidence}/verdict.txt", "a")
     samples, report, log = [], [], open(f"{evidence}/osascript.log", "a")
     report_file = f"{evidence}/report.jsonl"
-    started = {"sampler": None, "app": None, "window": None, "session": None}
+    started = {"sampler": None, "app": None, "window": None, "front": None}
     state = {"stop": False}
     lock = threading.Lock()
 
@@ -472,8 +459,8 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         threading.Thread(target=report_reader, daemon=True).start()
         if not wait_for(latest, 5):
             raise SystemExit("deck: fail: the window sampler gave no sample")
+        started["front"] = latest()["front"]["bundle"]
 
-        # the lane's app, started as qfv launch starts it, with the Deck allowed and its report in the evidence folder
         open(report_file, "w").close()
         env = {**os.environ, "QOTAFOLIO_RECORDING": f"{root}/recordings/usage/{recording}", "QOTAFOLIO_UI_DECK": "1",
                "QOTAFOLIO_UI_DECK_REPORT": report_file}
@@ -497,7 +484,6 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
             raise SystemExit(f"deck: fail: the app's hub did not answer within 30 s; see {run}/app.log")
         say(f"the lane's app runs, pid {proc.pid}, on the recording {recording}")
 
-        # the new window, with the session in it
         script = f"{evidence}/session.sh"
         command = f"{shlex.quote(root)}/tools/standin cast deck-hold --plugin {shlex.quote(root)}/plugin --qota {shlex.quote(qota)}"
         open(script, "w").write("#!/bin/bash\n" f"echo $$ >{shlex.quote(evidence)}/session.pid\n" f"cd {shlex.quote(root)}\n"
@@ -510,7 +496,7 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         if p.returncode != 0 or not p.stdout.strip().isdigit():
             raise SystemExit(f"deck: fail: iTerm2 did not open the window: {p.stderr.strip() or p.stdout.strip()}")
         started["window"] = int(p.stdout.strip())
-        number = started["window"]
+        number = script_id = started["window"]
         osa("activate", f'tell application id "{ITERM}"\n  activate\n  tell (window id {number}) to select\nend tell')
 
         def listed():
@@ -531,7 +517,6 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         def as_bounds(b):
             return f"{{{b[0]}, {b[1]}, {b[0] + b[2]}, {b[1] + b[3]}}}"
 
-        # the first agent, and the Deck
         say("waiting for the session's first agent")
         if not wait_for(lambda: first_agent(report)[0] is not None, 90):
             raise SystemExit(f"deck: fail: no agent of the session reached the app within 90 s; the report is {report_file}, the session's output {evidence}/standin.txt")
@@ -541,11 +526,11 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
             time.sleep(0.6)
             steps["frame"] = ms()
             say("the Deck is on the window list" + ("" if held else ", and its page has not said three cards"))
-            doing = (("move", lambda: (osa("move", f'tell application id "{ITERM}" to set bounds of (window id {number}) to {as_bounds([w0[0] + MOVE[0], w0[1] + MOVE[1], w0[2], w0[3]])}'), {"by": MOVE})),
+            doing = (("move", lambda: (osa("move", f'tell application id "{ITERM}" to set bounds of (window id {script_id}) to {as_bounds([w0[0] + MOVE[0], w0[1] + MOVE[1], w0[2], w0[3]])}'), {"by": MOVE})),
                      ("finder", lambda: (osa("finder", f'tell application id "{FINDER}" to activate'), {})),
-                     ("back", lambda: (osa("back", f'tell application id "{ITERM}"\n  activate\n  tell (window id {number}) to select\nend tell'), {})),
-                     ("minimize", lambda: (osa("minimize", f'tell application id "{ITERM}" to set miniaturized of (window id {number}) to true'), {})),
-                     ("restore", lambda: (osa("restore", f'tell application id "{ITERM}"\n  set miniaturized of (window id {number}) to false\n  activate\n  tell (window id {number}) to select\nend tell'), {})))
+                     ("back", lambda: (osa("back", f'tell application id "{ITERM}"\n  activate\n  tell (window id {script_id}) to select\nend tell'), {})),
+                     ("minimize", lambda: (osa("minimize", f'tell application id "{ITERM}" to set miniaturized of (window id {script_id}) to true'), {})),
+                     ("restore", lambda: (osa("restore", f'tell application id "{ITERM}"\n  set miniaturized of (window id {script_id}) to false\n  activate\n  tell (window id {script_id}) to select\nend tell'), {})))
             for key, act in doing:
                 if first_agent(report)[1] and session_end(report, first_agent(report)[1]) is not None:
                     say(f"the session ended before the step {key}")
@@ -558,14 +543,11 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         else:
             say("no Deck came onto the window list within 5 s of the first agent")
 
-        # the session's end, and two seconds after it
         session = first_agent(report)[1]
         if not wait_for(lambda: session_end(report, session) is not None, 90):
             say("the session did not end within 90 s")
         else:
             time.sleep(2.5)
-        # the judgment
-        end = ms()
         with lock:
             taken = list(samples)
         state["stop"] = True
@@ -584,11 +566,12 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         raise
     finally:
         state["stop"] = True
-        stop_all(started, run, evidence, skill, lane, say)
+        stop_all(started, evidence, skill, lane)
 
 
-def stop_all(started, run, evidence, skill, lane, say):
-    """Closes the window it opened, by its id, ends the session it ran by pid, stops the sampler, and quits the lane's app."""
+def stop_all(started, evidence, skill, lane):
+    """Closes the window it opened, by its id, ends the session it ran by pid, stops the sampler, quits the lane's app,
+    and brings back the app that was in front when the run started."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
         pid = int(open(f"{evidence}/session.pid").read())
@@ -612,6 +595,13 @@ def stop_all(started, run, evidence, skill, lane, say):
             pass
         if started["app"].poll() is None:
             started["app"].kill()
+    if started["front"]:
+        # The run brought iTerm2 and Finder forward; the app that was in front at the start comes back.
+        try:
+            subprocess.run(["/usr/bin/osascript", "-e", f'tell application id {as_string(started["front"])} to activate'],
+                           capture_output=True, text=True, timeout=15)
+        except subprocess.SubprocessError:
+            pass
 
 
 if __name__ == "__main__":

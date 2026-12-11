@@ -1,5 +1,6 @@
 // The kept flow: each recording of the Room drawn in the Deck's page through Kit, where its agents are at work, and
-// cards-5 where its agent has failed, in light and in dark, at the four rectangles of the Deck, with motion reduced.
+// cards-5 where its agent has failed, in light and in dark, at the four rectangles of the Deck and at the Deck's
+// smallest sizes, with motion reduced.
 // Every card is asked the questions of questions.js, and each capture's count of "no" on each question is held to
 // budget.json beside this file. The count may only fall: more than the budget fails, and fewer says to lower it.
 // A question that must be yes has a budget of zero, unless the budget names it. The host refuses no request, and
@@ -20,7 +21,7 @@ struct Capture: Sendable, CustomTestStringConvertible {
     let height: Int
     let scheme: Look.Scheme
 
-    /// Its name in budget.json, such as `cards-5 failed 1251x280 dark` or `cards-20 busy first 12 281x224 light`.
+    /// Its name in budget.json, such as `cards-5 failed 1251x280 dark` or `cards-20 busy first 12 308x224 light`.
     var name: String {
         "\(recording) \(moment)\(first.map { " first \($0)" } ?? "") \(width)x\(height) \(scheme == .dark ? "dark" : "light")"
     }

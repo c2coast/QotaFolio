@@ -117,7 +117,7 @@ struct PanelTests {
         world.mouse = CGPoint(x: 1000, y: 300)
         again.panel.grip.mouseDragged(with: mouse(.leftMouseDragged, at: CGPoint(x: 667, y: 134)))
         again.panel.grip.mouseUp(with: mouse(.leftMouseUp, at: CGPoint(x: 667, y: 134)))
-        // 620 wide from 384: its centre is 694, the window's 670.
+        // 620 wide from 384: its centre is 694, and the window's centre is 670.
         #expect(world.kept == Place(dx: 24, dy: 116, width: 620, height: 180))
         world.end()
     }

@@ -145,8 +145,7 @@ final class ProductionAppRuntime {
         // Which quantity the menu-bar batteries are drawn to: what this session lets you spend,
         // or what the week still holds.
         let stripPreferences = StripPreferences()
-        // Whether the Deck may show over iTerm2. A lane's app runs a hub too, so a lane shows none unless its
-        // launch asks, and its choice never reaches the person's own defaults beyond its own domain.
+        // A lane's app runs a hub too, so a lane shows no Deck unless its launch asks.
         #if DEBUG
         let deckSwitch = DeckSwitch(defaults: .standard, allowedHere: edges.photography?.showsDeck ?? true)
         #else

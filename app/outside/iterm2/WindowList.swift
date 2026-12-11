@@ -4,8 +4,7 @@ import Foundation
 /// The window list, and iTerm2's process in it. It chooses iTerm2's front window, and says whether a window is on
 /// screen and whether another iTerm2 window covers the Deck.
 public nonisolated struct WindowList: Equatable, Sendable {
-    /// A window smaller than this is a strip or a helper, never a terminal window. A list from this Mac held four
-    /// strips of 1920 by 30 and one window of 500 by 500 that was off screen.
+    /// A window smaller than this is a strip or a helper, never a terminal window.
     public static let smallestWindow = CGSize(width: 200, height: 100)
 
     public let records: [WindowRecord]

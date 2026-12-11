@@ -1,5 +1,6 @@
-// The walls of the Deck's folders: its host, which draws the page, its proof, and its window's rules, with the walls of
-// iTerm2's rules that the window reads. walls.mjs puts them among the other walls.
+// The walls of the Deck's folders: its host, which draws the page, its proof, its window's rules, its panel and its
+// holder, and the rules of iTerm2's windows that these read, each with its tests. walls.mjs puts them among the other
+// walls.
 
 // What the window's rules and iTerm2's rules may not reach: they are pure. They take the time, the screen, the
 // window list and the mouse as values the app reads. A window, a panel, a screen and an event are the app's.

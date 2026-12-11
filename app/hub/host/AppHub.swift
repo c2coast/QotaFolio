@@ -14,8 +14,8 @@ import OSLog
 public final class AppHub {
     /// The newest deck of every session, after each change of the Room: a post, a session's end, an ended agent's
     /// leaving and the hub's stop, which leaves none. A session that is not in a value has no deck. It keeps only
-    /// the newest value that nobody has read: each holds every session, so a reader slower than the changes, such
-    /// as a window that reads once for each frame, skips old values and misses no change. One reader iterates it.
+    /// the newest value that nobody has read: each holds every session, so a reader slower than the changes skips old
+    /// values and misses no change. One reader iterates it.
     public let decks: AsyncStream<[Deck]>
     private let hub: Hub
     private let log: Logger

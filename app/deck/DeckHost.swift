@@ -22,7 +22,7 @@ public final class DeckHost {
     public var patience: Duration = .seconds(10)
     public private(set) var look: Look
     /// Called when the page's web content process ends, such as when the system takes back its memory. The page is
-    /// gone then, and every call but `load()` throws `notLoaded` until the owner loads it again.
+    /// gone then, and a call that needs the page throws `notLoaded` until the owner loads it again.
     public var pageEnded: (@MainActor () -> Void)?
     /// The view to put in a window. It is a plain view on purpose: the page is reached only through the host.
     public var view: NSView { webView }
