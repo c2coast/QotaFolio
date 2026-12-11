@@ -122,6 +122,15 @@ struct RowsTests {
         #expect(AgentRows.find(in: lines)?.first == 46)
     }
 
+    @Test("The first down arrow, which selects the main row, finds the same block")
+    func mainSelected() {
+        // `selected-3-w160` with the selection moved from the second agent's row on 48 up to the main row on 46.
+        var lines = Screen.lines("selected-3-w160")
+        lines[46] = "❯ ⏺ main"
+        lines[48] = "  " + lines[48].dropFirst(2)
+        #expect(AgentRows.find(in: lines) == AgentRows(first: 46, last: 49, rule: 43, namesEnd: 59, timesBegin: 137))
+    }
+
     @Test("The viewed mark counts as an agent's only while the main row says that an agent is viewed")
     func viewedMark() {
         // The owner's state with "⏺ main" in place of "◯ main": the waiting row's "⏺" and no time read as the transcript's.

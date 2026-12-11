@@ -46,15 +46,9 @@ public nonisolated struct Asker: Equatable, Sendable {
     }()
 
     /// Whether a running program's code satisfies the release's requirement.
-    public static func satisfiesRelease(_ code: SecCode) -> Bool {
+    private static func satisfiesRelease(_ code: SecCode) -> Bool {
         guard let requirement = requirement() else { return false }
         return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
-    }
-
-    /// Whether a program on disk satisfies the release's requirement.
-    public static func satisfiesRelease(_ code: SecStaticCode) -> Bool {
-        guard let requirement = requirement() else { return false }
-        return SecStaticCodeCheckValidity(code, [], requirement) == errSecSuccess
     }
 
     private static func requirement() -> SecRequirement? {

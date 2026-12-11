@@ -35,12 +35,23 @@ struct AskerTests {
     }
 
     /// make test builds with CODE_SIGNING_ALLOWED=NO, so this bundle carries at most the linker's signature, which
-    /// names no certificate: the kind of build that pinned the switch.
+    /// names no certificate: the kind of build that pinned the switch. The requirement is read with this binary's own
+    /// identifier in place of the release's, so that only its signature can refuse it: a requirement weakened to the
+    /// identifier alone would let it pass.
     @Test("an unsigned build does not satisfy the release's requirement")
     func anUnsignedBuildIsNotTheRelease() throws {
         let bundle = try #require(Bundle.allBundles.first { $0.bundleURL.lastPathComponent == "PanesTests.xctest" })
+        // The linker signs a binary under its file's name and seals no resources, so none are checked: 1 << 2 is
+        // kSecCSDoNotValidateResources, which this module may not name.
+        let own = try #require(bundle.executableURL?.lastPathComponent)
+        let text = Asker.releaseRequirement.replacingOccurrences(of: #"identifier "\#(Asker.releaseIdentifier)""#, with: #"identifier "\#(own)""#)
+        #expect(text != Asker.releaseRequirement)
+        var requirement: SecRequirement?
+        #expect(SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess)
         var code: SecStaticCode?
         #expect(SecStaticCodeCreateWithPath(bundle.bundleURL as CFURL, [], &code) == errSecSuccess)
-        #expect(!Asker.satisfiesRelease(try #require(code)))
+        let unsigned = try #require(code)
+        let ownRelease = try #require(requirement)
+        #expect(SecStaticCodeCheckValidity(unsigned, SecCSFlags(rawValue: 1 << 2), ownRelease) != errSecSuccess)
     }
 }
