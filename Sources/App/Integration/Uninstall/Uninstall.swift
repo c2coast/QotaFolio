@@ -275,14 +275,21 @@ final class Uninstall: UninstallPresenting {
     }
 
     /// Uninstall's table on this Mac, with the system's own preferences, Accessibility and Trash.
-    /// `removePersistentDomain(forName:)` empties the named domain whichever `UserDefaults` is asked.
     nonisolated static func places(identity: AppIdentity, home: URL, claudeHome: URL?, app: URL) -> [UninstallPlace] {
         UninstallPlaces.all(on: UninstallPlaces.Mac(
             identity: identity, home: home, claudeHome: claudeHome, app: app,
-            removeDomain: { UserDefaults.standard.removePersistentDomain(forName: $0) },
+            removeDomain: removeDomain,
             resetAccess: { AccessEntry.reset(identifier: $0).went },
             trash: { (try? FileManager().trashItem(at: $0, resultingItemURL: nil)) != nil }
         ))
+    }
+
+    /// Removes a preferences domain, and waits for `cfprefsd`, which answers by writing the domain
+    /// back as an empty file: the table removes that file after it. `removePersistentDomain(forName:)`
+    /// empties the named domain whichever `UserDefaults` is asked.
+    nonisolated static func removeDomain(_ domain: String) {
+        UserDefaults.standard.removePersistentDomain(forName: domain)
+        CFPreferencesAppSynchronize(domain as CFString)
     }
 
     /// The steps a person reads for the places that did not go, each once, in the table's order.

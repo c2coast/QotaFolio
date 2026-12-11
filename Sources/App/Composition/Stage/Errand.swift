@@ -39,7 +39,7 @@ enum Errand {
     private static func uninstall(identity: AppIdentity, claudeHome: URL?, access: Bool) -> Int32 {
         let places = UninstallPlaces.all(on: UninstallPlaces.Mac(
             identity: identity, home: .homeDirectory, claudeHome: claudeHome, app: Bundle.main.bundleURL,
-            removeDomain: { UserDefaults.standard.removePersistentDomain(forName: $0) },
+            removeDomain: Uninstall.removeDomain,
             resetAccess: { identifier in
                 let (went, said) = AccessEntry.reset(identifier: identifier)
                 say("QF_ACCESS \(went ? 1 : 0) \(said)")

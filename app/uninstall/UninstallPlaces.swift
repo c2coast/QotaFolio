@@ -11,8 +11,9 @@ import QotaFolioModel
 ///
 /// 1. `files`: what this build writes outside the sandbox, the preferences file among them, the same places inside
 ///    version 1.0.0's container, and the group's files and preferences, as `AppIdentity.ownedPlaces` lists them.
-/// 2. `preferences`: the app's preferences domain, after its file. `cfprefsd` owns the file: a domain emptied first
-///    is written back as an empty file once the file has gone, and a domain emptied after its file leaves none.
+/// 2. `preferences`: the app's preferences domain, and its file again. `cfprefsd` owns the file and answers the
+///    domain's removal by writing it back empty, so the call the caller hands removes the domain and waits for that
+///    write, and the file goes after it.
 /// 3. `commandLink`: `~/.local/bin/qota`, when it is the release's and QotaFolio's.
 /// 4. `claudeCodeLink`: `~/.claude/skills/qotafolio`, when it is QotaFolio's, in the home the launch connected.
 /// 5. `claudeCodeData`: Claude Code's data folder for the plugin, when it is empty.
@@ -53,7 +54,7 @@ public nonisolated enum UninstallPlaces {
         public var claudeHome: URL?
         /// The app's bundle.
         public var app: URL
-        /// Removes a preferences domain by its name.
+        /// Removes a preferences domain by its name, and returns once `cfprefsd` has written what it keeps of it.
         public var removeDomain: @Sendable (String) -> Void
         /// Removes the Accessibility entry of an identifier, and says whether it went.
         public var resetAccess: @Sendable (String) -> Bool
@@ -73,11 +74,12 @@ public nonisolated enum UninstallPlaces {
     public static func all(on mac: Mac) -> [UninstallPlace] {
         let (identity, home, claudeHome) = (mac.identity, mac.home, mac.claudeHome)
         let owned = identity.ownedPlaces(home: home)
+        let preferences = home.appending(path: "Library/Preferences/\(identity.preferencesDomain).plist")
         return [
             UninstallPlace(.files, paths: owned) { removeWhole(owned) },
-            UninstallPlace(.preferences) {
+            UninstallPlace(.preferences, paths: [preferences]) {
                 mac.removeDomain(identity.preferencesDomain)
-                return true
+                return removeWhole([preferences])
             },
             UninstallPlace(.commandLink, paths: [CommandLink.link(home: home)]) {
                 CommandLink.remove(identity: identity, home: home)
