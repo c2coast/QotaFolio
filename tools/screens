@@ -35,9 +35,19 @@ SCREENS = {
     "teammate-w160": (["team"], 160, 50, "{}", False, 1),
     "status-2-w160": (["cast", "rows-3"], 160, 50, "{}", True, 3),
     "classic-3-w160": (["cast", "rows-3"], 160, 50, '{"CLAUDE_CODE_NO_FLICKER":"0"}', False, 3),
+    "agents-3-w24": (["cast", "rows-3"], 24, 23, "{}", False, 3),
+    "agents-3-w30": (["cast", "rows-3"], 30, 23, "{}", False, 3),
+    "agents-6-w30": (["cast", "rows-6"], 30, 23, "{}", False, 4),
+    "agents-3-w34": (["cast", "rows-3"], 34, 23, "{}", False, 3),
+    "agents-6-w34": (["cast", "rows-6"], 34, 23, "{}", False, 4),
+    "agents-3-w41": (["cast", "rows-3"], 41, 23, "{}", False, 3),
+    "agents-6-w41": (["cast", "rows-6"], 41, 23, "{}", False, 4),
+    "agents-3-w50": (["cast", "rows-3"], 50, 24, "{}", False, 3),
+    "agents-6-w60": (["cast", "rows-6"], 60, 24, "{}", False, 5),
 }
 STATUS_LINE = "#!/bin/sh\necho 'STATUS-ONE 61%'\necho 'STATUS-TWO 40%'\n"
-ROW = re.compile(r"^\s+[◯◉●◐◑◒◓]\s+\S.*\S\s+\d+[smh]\b")
+# An agent row: a mark and a name. A narrow pane cuts the name and drops the time, so the time is not asked for.
+ROW = re.compile(r"^  [◯◉●◐◑◒◓] (?!main\s*$)\S")
 
 
 def pyte():
@@ -58,7 +68,7 @@ def grid(screen):
 
 
 def agents_at_work(lines):
-    """How many rows hold a mark, a name and a time: what this tool counts, to pick the moment to keep."""
+    """How many rows hold a mark and a name: what this tool counts, to pick the moment to keep."""
     return sum(1 for line in lines if ROW.match(line))
 
 

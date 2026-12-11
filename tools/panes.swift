@@ -11,7 +11,8 @@ import Panes
 /// unless it is given `--text`, since a pane says what the owner's sessions say.
 ///
 /// `--shape` prints each line's length in cells under its pane, which says where the rows are and not what they say.
-/// `--time` prints the median and the 95th percentile of 100 reads of each pane, in milliseconds.
+/// `--time` prints the median and the 95th percentile of 100 reads of each pane, in milliseconds, and the CPU time this
+/// process spent in one read, on average: what a read costs the app, beside what it waits for iTerm2.
 ///
 /// `--rows` is for `qfv deck`. It prints one JSON line for each pane and nothing else: the window's frame, the pane's
 /// bounds, its first cell, its count of lines, its focus, and `AgentRows` on its lines, which is the lines and columns
@@ -103,7 +104,7 @@ enum PanesTool {
                     "bounds": frame(pane.bounds), "cell": frame(pane.firstCell), "lines": pane.lines.count,
                     "focus": handle == focused,
                 ]
-                line["rows"] = found.map { ["first": $0.first, "last": $0.last, "rule": $0.rule, "namesEnd": $0.namesEnd, "timesBegin": $0.timesBegin] } ?? NSNull()
+                line["rows"] = found.map { ["first": $0.first, "last": $0.last, "rule": $0.rule, "namesEnd": $0.namesEnd, "timesBegin": $0.timesBegin.map { $0 as Any } ?? NSNull()] } ?? NSNull()
                 emit(line)
             }
         }
@@ -140,8 +141,10 @@ enum PanesTool {
                 return Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
             }.sorted()
         }
+        let cpu0 = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         let whole = measure { _ = panes.read(handle) }
+        let cpu = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpu0) / 1e6 / 100
         let bounds = measure { _ = panes.bounds(of: handle) }
-        print(String(format: "    read ms: median %.2f p95 %.2f | bounds ms: median %.2f p95 %.2f", whole[50], whole[94], bounds[50], bounds[94]))
+        print(String(format: "    read ms: median %.2f p95 %.2f, this process's CPU %.3f a read | bounds ms: median %.2f p95 %.2f", whole[50], whole[94], cpu, bounds[50], bounds[94]))
     }
 }

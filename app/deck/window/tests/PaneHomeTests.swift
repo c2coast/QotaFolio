@@ -69,12 +69,60 @@ struct PaneHomeTests {
         #expect(Self.frame(Self.ownerPane, Smallest(CGSize(width: 1400, height: 100))) == CGRect(x: 495, y: 126, width: 1400, height: 100))
     }
 
-    @Test("When no allowed size is short enough, the cards win and the Deck covers the rule")
+    @Test("When no allowed size is short enough, the cards win and the Deck covers the rule, as short as the pane's width allows")
     func coversTheRule() {
-        // 400 by 300 and 1500 by 200 are both taller than the 120 the rule allows. The widest, 1500 by 200, is taken: left
-        // 1895 - 1500 = 395, and its top 126 + 200 = 326 is past the rule's bottom at 246.
+        // 400 by 300 and 1500 by 200 are both taller than the 120 the rule allows. The shorter, 1500 by 200, is no wider
+        // than the pane's 1864, so it is taken: left 1895 - 1500 = 395, and its top 126 + 200 = 326 is past the rule's
+        // bottom at 246.
         let smallest = Smallest(CGSize(width: 400, height: 300), [CGSize(width: 1500, height: 200)])
         #expect(Self.frame(Self.ownerPane, smallest) == CGRect(x: 395, y: 126, width: 1500, height: 200))
+        // With 2500 by 200 in place of 1500 by 200, the shorter is wider than the pane, so the cards take 400 by 300, and
+        // the Deck keeps the room's width, 1310, from the names: 1310 by 300 at 585.
+        let wide = Smallest(CGSize(width: 400, height: 300), [CGSize(width: 2500, height: 200)])
+        #expect(Self.frame(Self.ownerPane, wide) == CGRect(x: 585, y: 126, width: 1310, height: 300))
+    }
+
+    /// The smallest sizes the Deck's page gives for a step: one for each count of columns that divides it, from
+    /// `smallestRects` in `deck/grid.js`: a padding of 8 on each side, a gap of 8, and a card of 92 by 46.
+    static func page(_ step: Int) -> Smallest {
+        let sizes = (1...step).filter { step % $0 == 0 }.map { columns in
+            CGSize(width: Double(16 + 92 * columns + 8 * (columns - 1)), height: Double(16 + 46 * (step / columns) + 8 * (step / columns - 1)))
+        }
+        return Smallest(sizes[0], Array(sizes.dropFirst()))
+    }
+
+    @Test("The page's smallest sizes for three and six cards are the ones the live run held")
+    func pageSizes() {
+        // Three cards: one column, 108 by 170, or three, 308 by 62. Six take the step of eight: 108 by 440, 208 by 224,
+        // 408 by 116 and 808 by 62. The run held 308 by 80 and 408 by 120 at rest, and 208 by 224 in the split pane.
+        #expect(Self.page(3).corners == [CGSize(width: 108, height: 170), CGSize(width: 308, height: 62)])
+        #expect(Self.page(8).corners == [CGSize(width: 108, height: 440), CGSize(width: 208, height: 224),
+                                         CGSize(width: 408, height: 116), CGSize(width: 808, height: 62)])
+    }
+
+    @Test("In a pane of 41 columns, the split pane of the live run, the Deck leaves the line he types on free")
+    func splitPane() {
+        // The pane is 5 + 9 * 41 = 374 wide and 20 * 23 + 2 = 462 tall, so its right is 31 + 374 = 405, and a line k
+        // starts at 214 + 20k in the window list, which is 986 - 20k flipped for 1200.
+        // Three agents: main on 19, last on 22, rule on 16, names end at 19. The bottom is 986 - 460 = 526, the main row's
+        // top 986 - 380 = 606, so the rows are 80 tall, and the rule's bottom 986 - 340 = 646 allows 120. The room's left
+        // is 36 + 9 * 21 = 225, so it is 180 wide. Only 108 by 170 is that narrow, and it is taller than 120. The narrowest
+        // size short enough is 308 by 62: the Deck is 308 by 80, its left 405 - 308 = 97 over the names, which end at 207,
+        // and its top 606 under the rule.
+        #expect(Self.frame(Self.pane("agents-3-w41", columns: 41), Self.page(3)) == CGRect(x: 97, y: 526, width: 308, height: 80))
+        // Six agents, four rows shown: main on 18, last on 22, rule on 15. The rows are 986 - 360 - 526 = 100 tall and the
+        // rule allows 986 - 320 - 526 = 140. Of the step of eight only 408 by 116 is short enough, wider than the pane:
+        // its left 405 - 408 = -3 is kept on the screen at 0, and its top 526 + 116 = 642 is under the rule's 666.
+        #expect(Self.frame(Self.pane("agents-6-w41", columns: 41), Self.page(8)) == CGRect(x: 0, y: 526, width: 408, height: 116))
+    }
+
+    @Test("In a pane of 60 columns, a third of the owner's window, six cards lie right of the names when the room holds them")
+    func thirdPane() {
+        // 5 + 9 * 60 = 545 wide, right 576, 24 rows: main on 18, last on 23, rule on 15, names end at 37. The bottom is
+        // 986 - 480 = 506, the main row's top 986 - 360 = 626, 120 tall, and the rule's bottom 986 - 320 = 666 allows 160.
+        // The room's left is 36 + 9 * 39 = 387, 189 wide: only 108 by 440 is that narrow, too tall. The narrowest short
+        // enough is 408 by 116: 408 by 120, left 576 - 408 = 168, over the names, which end at 36 + 333 = 369.
+        #expect(Self.frame(Self.pane("agents-6-w60", columns: 60), Self.page(8)) == CGRect(x: 168, y: 506, width: 408, height: 120))
     }
 
     @Test("The frame is kept on the screen")
@@ -111,12 +159,14 @@ struct PaneHomeTests {
         #expect(Self.frame(Self.pane("agents-6-w160", columns: 160), smallest, primary: 1300) == CGRect(x: 486, y: 86, width: 990, height: 140))
     }
 
-    @Test("With a pane and no rows, home is the pane's bottom right")
+    @Test("With a pane and no rows, home is the pane's bottom right, at the shortest size that the pane's width holds")
     func noRows() {
-        // Home's share is 0.67 of 1864: 1248.88. Its right is 16 in from 1895, so its left is 630.12, and its bottom is 16 up from the pane's 124.
-        let frame = Home.frame(of: Self.ownerPane, rows: nil, primaryHeight: 1200, in: Self.around(Smallest(CGSize(width: 300, height: 100))))
-        #expect(abs(frame.minX - 630.12) < 1e-6 && abs(frame.width - 1248.88) < 1e-6)
-        #expect(frame.minY == 140 && frame.height == 180)
+        // 300 by 100 alone: its right is 16 in from 1895, at 1879, so its left is 1579, and its bottom 16 up from 124.
+        let one = Home.frame(of: Self.ownerPane, rows: nil, primaryHeight: 1200, in: Self.around(Smallest(CGSize(width: 300, height: 100))))
+        #expect(one == CGRect(x: 1579, y: 140, width: 300, height: 100))
+        // Of 300 by 110, 1500 by 50 and 2000 by 40, the pane's 1864 less two margins, 1832, holds 1500 by 50: left 1879 - 1500.
+        let stairs = Smallest(CGSize(width: 300, height: 110), [CGSize(width: 1500, height: 50), CGSize(width: 2000, height: 40)])
+        #expect(Home.frame(of: Self.ownerPane, rows: nil, primaryHeight: 1200, in: Self.around(stairs)) == CGRect(x: 379, y: 140, width: 1500, height: 50))
     }
 
     @Test("A place given against the pane is the offset from its bottom centre, and the Deck keeps it when the pane moves")

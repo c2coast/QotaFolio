@@ -14,7 +14,8 @@ public nonisolated extension Pane {
 ///
 /// The Deck's right edge is the pane's. Its bottom is the bottom of the rows' last row and its top is the top of the
 /// main row, so that the cards cover the times and tokens and leave the names and the line the owner types on free.
-/// Its left edge is two cells past the longest name. A pane with no rows has the Deck at its bottom right.
+/// Its left edge is two cells past the longest name. A pane with no rows has the Deck at its bottom right, at the
+/// shortest size that the pane's width holds.
 public nonisolated extension Home {
     /// The cells between the longest name and the Deck's left edge.
     static let nameGap: Int = 2
@@ -26,33 +27,46 @@ public nonisolated extension Home {
     /// this order. First the Deck grows upward, over the blank row, the mode line and any status lines, which is free.
     /// Next, when the cards would be taller than the prompt's lower rule allows, the Deck grows leftward over the
     /// names, because his words are that the times and tokens may be covered and the names stay, and the names give
-    /// way only when the cards cannot be read in the room right of them. Last, when even the widest allowed size is
-    /// taller than the room, the cards win and the Deck covers the rule: a Deck that cannot be read helps no one.
-    /// The frame is then kept on the screen, as `Place.frame` keeps one.
+    /// way only when the cards cannot be read in the room right of them. The rule stays free even when the narrowest
+    /// size short enough is wider than the pane, which only a pane of fewer than about 45 columns meets with six cards.
+    /// Last, when every allowed size is taller than the rule allows, the cards win and the Deck covers the rule, at
+    /// the shortest allowed size that the pane's width holds: a Deck that cannot be read helps no one. The frame is
+    /// then kept on the screen, as `Place.frame` keeps one.
     static func frame(of pane: Pane, rows: AgentRows?, primaryHeight: Double, in surroundings: Surroundings) -> CGRect {
         let bounds = pane.cocoaBounds(primaryHeight: primaryHeight)
-        guard let rows else {
-            return place(in: bounds).frame(in: Surroundings(window: bounds, screen: surroundings.screen, smallest: surroundings.smallest))
-        }
         let cell = pane.firstCell
+        let screen = surroundings.screen
+        guard let rows else {
+            let size = shortest(within: bounds.width - 2 * margin, smallest: surroundings.smallest)
+            return kept(CGRect(x: bounds.maxX - margin - size.width, y: bounds.minY + margin, width: size.width, height: size.height), on: screen)
+        }
         // The top edge of a line, with the origin at the bottom left.
         func edge(_ line: Int) -> Double { primaryHeight - cell.minY - Double(line) * cell.height }
         let right = bounds.maxX
         let bottom = edge(rows.last + 1)
         let room = CGSize(width: max(right - (cell.minX + Double(rows.namesEnd + nameGap) * cell.width), 1), height: edge(rows.first) - bottom)
-        let size = sized(room: room, tallest: edge(rows.rule + 1) - bottom, smallest: surroundings.smallest)
-        let screen = surroundings.screen
-        let width = min(size.width, screen.width), height = min(size.height, screen.height)
+        let size = sized(room: room, tallest: edge(rows.rule + 1) - bottom, paneWidth: bounds.width, smallest: surroundings.smallest)
+        return kept(CGRect(x: right - size.width, y: bottom, width: size.width, height: size.height), on: screen)
+    }
+
+    /// A frame no wider or taller than the screen, and not past an edge of it.
+    private static func kept(_ frame: CGRect, on screen: CGRect) -> CGRect {
+        let width = min(frame.width, screen.width), height = min(frame.height, screen.height)
         return CGRect(
-            x: min(max(right - width, screen.minX), screen.maxX - width),
-            y: min(max(bottom, screen.minY), screen.maxY - height),
+            x: min(max(frame.minX + frame.width - width, screen.minX), screen.maxX - width),
+            y: min(max(frame.minY, screen.minY), screen.maxY - height),
             width: width,
             height: height)
     }
 
+    /// The shortest allowed size that is no wider than `width`, or the narrowest when none is.
+    private static func shortest(within width: Double, smallest: Smallest) -> CGSize {
+        smallest.corners.last { $0.width <= width } ?? smallest.corners[0]
+    }
+
     /// The size the Deck takes in a room that has the width and height of `room`, no taller than `tallest` when
     /// the cards allow, in the order that `frame(of:rows:primaryHeight:in:)` says.
-    private static func sized(room: CGSize, tallest: Double, smallest: Smallest) -> CGSize {
+    private static func sized(room: CGSize, tallest: Double, paneWidth: Double, smallest: Smallest) -> CGSize {
         let corners = smallest.corners
         // The room's width, and the least height that an allowed size of that width has.
         if let corner = corners.last(where: { $0.width <= room.width }), max(room.height, corner.height) <= tallest {
@@ -62,8 +76,8 @@ public nonisolated extension Home {
         if let corner = corners.first(where: { $0.height <= tallest }) {
             return CGSize(width: max(room.width, corner.width), height: max(room.height, corner.height))
         }
-        let widest = corners[corners.count - 1]
-        return CGSize(width: max(room.width, widest.width), height: max(room.height, widest.height))
+        let corner = shortest(within: paneWidth, smallest: smallest)
+        return CGSize(width: max(room.width, corner.width), height: max(room.height, corner.height))
     }
 
     /// Whether a frame dropped here lies within the snap of `home`, a home frame of a pane or of a window, so that

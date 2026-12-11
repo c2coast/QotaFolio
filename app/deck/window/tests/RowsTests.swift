@@ -38,6 +38,25 @@ struct RowsTests {
         Case(screen: "status-2-w160", rows: AgentRows(first: 46, last: 49, rule: 41, namesEnd: 59, timesBegin: 137)),
         // The classic renderer: the block is on lines 23 to 26 of 50, with blank lines under it, and the rule on 20.
         Case(screen: "classic-3-w160", rows: AgentRows(first: 23, last: 26, rule: 20, namesEnd: 59, timesBegin: 137)),
+        // A narrow pane, 23 rows of 30, 34 and 41 columns: Claude Code drops the agents' descriptions, keeps
+        // "general-purpose", which ends at 4 + 15 = 19, and puts the right text one, two or three spaces after it, so
+        // the leftmost time begins at 20. At 30 and 34 columns the right text is cut, as "28s · ↓ …" and "28s · ↓ 30.0…".
+        // The lower rule is on 16, the main row on 19, and the three agents on 20 to 22.
+        // At 24 columns the right text is cut to "28…", "2…" and "28s…", still a time, at 21, 22 and 20.
+        Case(screen: "agents-3-w24", rows: AgentRows(first: 19, last: 22, rule: 16, namesEnd: 19, timesBegin: 20)),
+        Case(screen: "agents-3-w30", rows: AgentRows(first: 19, last: 22, rule: 16, namesEnd: 19, timesBegin: 20)),
+        Case(screen: "agents-3-w34", rows: AgentRows(first: 19, last: 22, rule: 16, namesEnd: 19, timesBegin: 20)),
+        Case(screen: "agents-3-w41", rows: AgentRows(first: 19, last: 22, rule: 16, namesEnd: 19, timesBegin: 20)),
+        // 24 rows of 50: each description is cut to five cells, "Time…", two spaces after the name, so the names end at
+        // 21 + 5 = 26, and "28s" of the third row, one space after, begins at 27.
+        Case(screen: "agents-3-w50", rows: AgentRows(first: 20, last: 23, rule: 17, namesEnd: 26, timesBegin: 27)),
+        // Six agents in 23 rows show four rows and no "more": the main row on 18, the agents on 19 to 22, the rule on 15.
+        // Each right text is one space after "general-purpose".
+        Case(screen: "agents-6-w30", rows: AgentRows(first: 18, last: 22, rule: 15, namesEnd: 19, timesBegin: 20)),
+        Case(screen: "agents-6-w34", rows: AgentRows(first: 18, last: 22, rule: 15, namesEnd: 19, timesBegin: 20)),
+        Case(screen: "agents-6-w41", rows: AgentRows(first: 18, last: 22, rule: 15, namesEnd: 19, timesBegin: 20)),
+        // 24 rows of 60 show five: "Check the notes…" is 16 cells from 21, so 37, and the time one space after, 38.
+        Case(screen: "agents-6-w60", rows: AgentRows(first: 18, last: 23, rule: 15, namesEnd: 37, timesBegin: 38)),
     ]
 
     @Test("A recorded screen gives its block's lines, the column where the names end and the column where the times begin", arguments: cases)
@@ -115,6 +134,21 @@ struct RowsTests {
         // characters before the names' end are 13, because the second cell of 本 is a space that the end drops.
         let row = "  ◯ plan  " + "日 本 " + "   " + "8s"
         #expect(AgentRows.find(in: Self.foot(row)) == AgentRows(first: 5, last: 6, rule: 2, namesEnd: 14, timesBegin: 17))
+    }
+
+    @Test("A row whose time was dropped is an agent row by its mark, and its name runs to its end")
+    func noTime() {
+        // As the owner's pane of 41 columns drew six agents: "  ◯ general-p…" is 4 + 10 cells, so the names end at 14.
+        let row = "  ◯ general-p…"
+        #expect(AgentRows.find(in: Self.foot(row) + [row]) == AgentRows(first: 5, last: 7, rule: 2, namesEnd: 14, timesBegin: nil))
+        // One row with a time and one without: the time is the first row's, "1m 16s" two spaces after "plan", at 4 + 4 + 2.
+        #expect(AgentRows.find(in: Self.foot("  ◯ plan  1m 16s · ↓ 490.…") + [row]) == AgentRows(first: 5, last: 7, rule: 2, namesEnd: 14, timesBegin: 10))
+    }
+
+    @Test("A line with no time and a mark that is not an agent's is no agent row")
+    func notAnAgent() {
+        #expect(AgentRows.find(in: Self.foot("  ⏺ something that was said")) == nil)
+        #expect(AgentRows.find(in: Self.foot("  ⎿ general-p…")) == nil)
     }
 
     @Test("Times of minutes and hours are read, and a name that ends in a time of its own is still a name")
