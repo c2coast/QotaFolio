@@ -1,8 +1,8 @@
 {
   "about": "The kept flow's budget: for each capture, how many cards may answer no to each question of app/deck/proof/questions.js. A question left out may have none, and so may a capture left out. A count may only fall: when the flow says a capture has fewer, lower it here. model, percent, name and failed must be yes, so a capture has none of them unless it names them here.",
   "captures": {
-    "cards-3 busy 320x260 light": {"live": 1},
-    "cards-3 busy 320x260 dark": {"live": 1},
+    "cards-3 busy 320x260 light": {"live": 0},
+    "cards-3 busy 320x260 dark": {"live": 0},
     "cards-5 failed 1180x112 light": {"live": 1},
     "cards-5 failed 1180x112 dark": {"live": 1},
     "cards-5 failed 320x260 light": {"failed": 1, "live": 3},

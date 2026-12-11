@@ -3,7 +3,7 @@ import Kit
 import Testing
 
 /// The one place where the mod and Kit meet on real bytes. `recordings/room/three-levels/posts.jsonl` holds the
-/// 49 posts the mod sent from a stand-in session on Claude Code 2.1.341 to the app's real hub, in order, each as
+/// 46 posts the mod sent from a stand-in session on Claude Code 2.1.341 to the app's real hub, in order, each as
 /// `{"at": <ms the hub got it>, "pid": 1000, "want": [<ids whose lines it carries>], "body": <the post>,
 /// "answer": <the hub's answer>}`. The mod's own test, `checks/room.test.mjs`, makes the same stream. A field renamed
 /// on either side fails here.
@@ -69,19 +69,19 @@ struct RoomContractTests {
     @Test("The room reads as the script ran: three levels at work, then every agent ended and the lead idle")
     func replay() throws {
         let posts = try Self.recorded()
-        #expect(posts.count == 49)
+        #expect(posts.count == 46)
         var room = Room()
         func take(_ posts: ArraySlice<Recorded>) {
             for post in posts { _ = room.take(post.body, from: post.pid, at: post.at) }
         }
 
-        // The 18th post, at 13:42:35.339, is the last while the leaf runs its Bash call, which began at 13:42:34.331.
-        // Each agent above it waits on it: the lead since 13:42:28.763, level one since .772 and level two since .779.
-        // The leaf's lines came to the app with the 14th post: its brief, and the eight lines it streamed.
+        // The 18th post, at 14:09:43.317, is the last while the leaf runs its Bash call, which began at 14:09:42.310.
+        // Each agent above it waits on it: the lead since 14:09:36.744, level one since .752 and level two since .758.
+        // The leaf's lines came to the app with the 13th post: its brief, and the eight lines it streamed.
         take(posts[..<18])
         let deep = posts[17].at
         #expect(room.text(for: Self.asker, agent: nil, width: nil, at: deep, zone: Self.utc) == """
-            room · work · 13:42:35 · 3 agents: 3 at work
+            room · work · 14:09:43 · 3 agents: 3 at work
             lead · opus-5-5 medium · 1% · waiting on its agent · 6s
               1 chain level one · opus-5-5 medium · 1% · waiting on its agent · 6s
                 2 chain level two · sonnet-5-5 low · 1% · waiting on its agent · 6s
@@ -90,43 +90,43 @@ struct RoomContractTests {
             """)
         #expect(room.text(for: Self.asker, agent: "3", width: nil, at: deep, zone: Self.utc) == """
             3 chain level three · haiku-5-5 low · 1% · running Bash "leaf echo after a second" · 1s
-            launched by 2 at 13:42:28
-            13:42:28  from 2: QF-DEPTH 0
-            13:42:29  Leaf line 0. Leaf line 1. Leaf line 2. Leaf line 3. Leaf line 4. Leaf line 5. Leaf line 6. Leaf line 7.
+            launched by 2 at 14:09:36
+            14:09:36  from 2: QF-DEPTH 0
+            14:09:37  Leaf line 0. Leaf line 1. Leaf line 2. Leaf line 3. Leaf line 4. Leaf line 5. Leaf line 6. Leaf line 7.
 
             """)
 
-        // After the last post every agent has ended but the main loop, idle since 13:42:41.984, so the room lists
-        // none. Asked at 13:42:43. The fan took numbers 4, 5 and 6 in launch order. The last post says the main loop's
-        // lines changed a twelfth time, with its final answer, "ROOM-FINAL main is done.", and the app wanted them, but
-        // `claude -p` ended before the mod could post again: the app holds the eleven lines of the post before.
+        // After the last post every agent has ended but the main loop, idle since 14:09:49.950, so the room lists
+        // none. Asked at 14:09:51. The fan took numbers 4, 5 and 6 in launch order. The last post carries the main
+        // loop's twelfth line, its final answer.
         take(posts[18...])
-        let end: Int64 = 1_796_996_563_000
+        let end: Int64 = 1_796_998_191_000
         #expect(room.text(for: Self.asker, agent: nil, width: nil, at: end, zone: Self.utc) == """
-            room · work · 13:42:43 · no agents
+            room · work · 14:09:51 · no agents
             lead · opus-5-5 medium · 1% · idle · 1s
 
             """)
         #expect(room.text(for: Self.asker, agent: "lead", width: nil, at: end, zone: Self.utc) == """
             lead · opus-5-5 medium · 1% · idle · 1s
-            started at 13:42:28
-            13:42:28  from user: QF-ROOM
-            13:42:28  Main launches a chain three levels deep.
-            13:42:28  launched 1 "chain level one"
-            13:42:35  1 finished: LEVEL-1-FINAL child said:
-            13:42:35  Main launches three at once.
-            13:42:35  launched 4 "fan quick leaf"
-            13:42:35  launched 5 "fan slow sleeper"
-            13:42:35  launched 6 "fan failing one"
-            13:42:35  6 failed: API Error: 400 QF stand-in refuses this request on purpose
-            13:42:38  5 finished: SLOW-FINAL slept.
-            13:42:41  4 finished: LEAF-FINAL-ANSWER the leaf finished its tool call.
+            started at 14:09:36
+            14:09:36  from user: QF-ROOM
+            14:09:36  Main launches a chain three levels deep.
+            14:09:36  launched 1 "chain level one"
+            14:09:43  1 finished: LEVEL-1-FINAL child said:
+            14:09:43  Main launches three at once.
+            14:09:43  launched 4 "fan quick leaf"
+            14:09:43  launched 5 "fan slow sleeper"
+            14:09:43  launched 6 "fan failing one"
+            14:09:43  6 failed: API Error: 400 QF stand-in refuses this request on purpose
+            14:09:46  5 finished: SLOW-FINAL slept.
+            14:09:49  4 finished: LEAF-FINAL-ANSWER the leaf finished its tool call.
+            14:09:49  ROOM-FINAL main is done.
 
             """)
     }
 
     /// `recordings/room/limits/` holds the stand-in session `tools/standin six --limits 1797156000`, on Claude Code
-    /// 2.1.341: three posts. Claude Code tells the mod the limits at the session's start, so each post carries the
+    /// 2.1.341: two posts. Claude Code tells the mod the limits at the session's start, so each post carries the
     /// stand-in's one window, the week, which resets 1,797,156,000 seconds after 1970: 10:00:00 UTC on Sunday
     /// 13 December 2026. The mod's own test, `checks/room-limits.test.mjs`, makes the same posts.
     @Test("A session's posts with its limits decode, and say the stand-in's week from the first post on")
@@ -134,7 +134,7 @@ struct RoomContractTests {
         let posts = try Self.recorded("limits")
         let stand = Date(timeIntervalSince1970: 1_797_156_000)
         let said = [LimitSaid(kind: "seven_day", resetsAt: stand)]
-        #expect(posts.map(\.body.session.limits) == [said, said, said])
+        #expect(posts.map(\.body.session.limits) == [said, said])
         let week = SessionWeek.resets(ResetTime(stand))
         var room = Room()
         var weeks: [SessionWeek] = []
@@ -142,6 +142,6 @@ struct RoomContractTests {
             _ = room.take(post.body, from: post.pid, at: post.at)
             weeks.append(room.week(of: post.pid))
         }
-        #expect(weeks == [week, week, week])
+        #expect(weeks == [week, week])
     }
 }

@@ -11,9 +11,9 @@ struct DeckSmallRecordingsTests {
 
     // MARK: cards-3
 
-    @Test("cards-3, post 10: three cards in start order, each with its model, its effort and its context band")
+    @Test("cards-3, post 5: three cards in start order, each with its model, its effort and its context band")
     func threeCards() throws {
-        let cards = try R.cards("cards-3", after: 10)
+        let cards = try R.cards("cards-3", after: 5)
         #expect(cards.map(\.name) == ["Time each step of the export", "Read the exporter code", "Check what the docs say about batching"])
         // The third agent was launched with no model: it runs on its parent's, opus at medium.
         #expect(cards.map(\.label) == [Label("sonnet", "medium"), Label("haiku", "low"), Label("opus", "medium")])
@@ -24,9 +24,9 @@ struct DeckSmallRecordingsTests {
         #expect(cards.allSatisfy { $0.key.hasPrefix("session-1/") })
     }
 
-    @Test("cards-3, post 24: the same action three times in a row is one unit with its count, and the running one is shown once")
+    @Test("cards-3, post 16: the same action three times in a row is one unit with its count, and the running one is shown once")
     func sameActionAgain() throws {
-        let profile = try R.cards("cards-3", after: 24)[0]
+        let profile = try R.cards("cards-3", after: 16)[0]
         // The cast times the render step three times in a row, each with the same description. The third still runs.
         #expect(R.bare(profile.transcript) == [
             R.brief("Time the load, render and write steps of the nightly export, one after the other, and report each in seconds."),
@@ -37,9 +37,9 @@ struct DeckSmallRecordingsTests {
         ])
     }
 
-    @Test("cards-3, post 10: a run of Read is one unit that lists the files, and a run of one MCP operation is named by it")
+    @Test("cards-3, post 5: a run of Read is one unit that lists the files, and a run of one MCP operation is named by it")
     func runs() throws {
-        let cards = try R.cards("cards-3", after: 10)
+        let cards = try R.cards("cards-3", after: 5)
         let reader = cards[1], docs = cards[2]
         // The first turn reads three files at once: one unit with their names. The cast then says the same sentence
         // in two more steps, each followed by one Read. Prose stands between them, so no run joins and no sentence
@@ -62,9 +62,9 @@ struct DeckSmallRecordingsTests {
         ])
     }
 
-    @Test("cards-3, post 32: a table in a said line is its cells joined by dots, and no dot leads a sentence")
+    @Test("cards-3, post 23: a table in a said line is its cells joined by dots, and no dot leads a sentence")
     func table() throws {
-        let profile = try R.cards("cards-3", after: 32)[0]
+        let profile = try R.cards("cards-3", after: 23)[0]
         let last = try #require(profile.transcript.last)
         guard case .prose(let sentences, let newest) = last else {
             Issue.record("the last unit is not prose: \(last)")
@@ -79,30 +79,30 @@ struct DeckSmallRecordingsTests {
 
     // MARK: cards-5
 
-    @Test("cards-5, post 31: five cards, the usage limit says Failed with its reason, and the hand-stopped one says Stopped with none")
+    @Test("cards-5, post 22: five cards, the usage limit says Failed with its reason, and the hand-stopped one says Stopped with none")
     func failedAndStopped() throws {
-        let cards = try R.cards("cards-5", after: 31)
+        let cards = try R.cards("cards-5", after: 22)
         #expect(cards.map(\.name) == ["Draft the 2.4 changelog", "Run the unit tests", "Run the style check", "Update the install guide", "Watch the staging build"])
         #expect(cards.map(\.label) == [Label("haiku", "low"), Label("sonnet", "medium"), Label("opus", "high"), Label("opus", "medium"), Label("haiku", "low")])
         let reason = "API Error: Request rejected (429) · You have hit your usage limit for this plan."
         #expect(cards.map(\.state) == [.finished, .finished, .failed(reason: reason), .finished, .stopped])
-        let json = try R.json("cards-5", after: 31)
+        let json = try R.json("cards-5", after: 22)
         #expect(json.contains(#""failure":{"reason":"API Error: Request rejected (429) · You have hit your usage limit for this plan.","word":"Failed"}"#))
         #expect(json.contains(#""failure":{"word":"Stopped"}"#))
         #expect(json.components(separatedBy: #""failure""#).count == 3, "only the two have a failure")
     }
 
-    @Test("cards-5, post 31: the context percents at 50, 80 and 12, with their bands")
+    @Test("cards-5, post 22: the context percents at 50, 80 and 12, with their bands")
     func bands() throws {
         // 500 000 and 800 000 tokens of a million, and the style check's 120 000 before the request that failed.
-        #expect(try R.cards("cards-5", after: 31).prefix(3).map(\.context) == [
+        #expect(try R.cards("cards-5", after: 22).prefix(3).map(\.context) == [
             ContextLevel(percent: 50, band: .low), ContextLevel(percent: 80, band: .nearlyGone), ContextLevel(percent: 12, band: .plenty),
         ])
     }
 
-    @Test("cards-5, post 31: a run of reads, a write, three runs of one command and a failed raw command")
+    @Test("cards-5, post 22: a run of reads, a write, three runs of one command and a failed raw command")
     func actions() throws {
-        let cards = try R.cards("cards-5", after: 31)
+        let cards = try R.cards("cards-5", after: 22)
         // Two Reads at once, then a Write after other words: a Write is its own unit, and its path keeps two segments.
         #expect(R.bare(cards[0].transcript) == [
             R.brief("Draft the changelog for 2.4 from the commits since 2.3 in docs/commits-2.3-2.4.txt, in the same form as docs/CHANGELOG-2.3.md, and save it as docs/CHANGELOG-2.4.md."),
@@ -125,9 +125,9 @@ struct DeckSmallRecordingsTests {
         #expect(tests.last == R.prose("All 412 unit tests passed in three runs, so none is flaky.", "The integration tests were not run, because they need the staging database.", newest: true))
     }
 
-    @Test("cards-5, post 4: the agent of its own, named by its type, is inside its parent's card, with the parent's label said once")
+    @Test("cards-5, post 3: the agent of its own, named by its type, is inside its parent's card, with the parent's label said once")
     func ownAgent() throws {
-        let guide = try R.cards("cards-5", after: 4)[3]
+        let guide = try R.cards("cards-5", after: 3)[3]
         #expect(guide.name == "Update the install guide" && guide.state == .working)
         let family = try #require(guide.family)
         // The parent launched it with haiku at medium effort. Its launch has no description, so its type names it.
@@ -139,19 +139,16 @@ struct DeckSmallRecordingsTests {
         #expect(own.newest == R.shell("Check the text direction", running: true))
     }
 
-    /// The agent of its own answers in Arabic and finishes in the 9th post, which carries its last lines. Claude Code
-    /// never says it idle between its answer and its end, so no post shows that answer as its newest unit.
-    @Test("cards-5, post 9 and 10: the agent of its own folds into a count once it finished, and its line written right to left reaches its parent whole")
+    /// The agent of its own answers in Arabic and finishes in the 5th post, which also carries its parent's lines.
+    /// Claude Code never says it idle between its answer and its end, so no post shows that answer as its newest unit.
+    @Test("cards-5, post 5: the agent of its own folds into a count once it finished, and its line written right to left reaches its parent whole")
     func rightToLeft() throws {
         let arabic = "لا توجد بيانات لهذا الأسبوع بعد."
-        // From post 9 it has finished: no place of its own, and a count of 1.
-        let finished = try R.cards("cards-5", after: 9)[3]
-        #expect(finished.family?.agents == [] && finished.family?.finished == 1)
-        // Post 10 carries its parent's lines, which say what it answered.
-        let guide = try R.cards("cards-5", after: 10)[3]
+        let guide = try R.cards("cards-5", after: 5)[3]
+        #expect(guide.family?.agents == [] && guide.family?.finished == 1)
         #expect(guide.transcript.contains(.notice(text: "general-purpose finished: " + arabic, count: 1)))
         // No name of this recording is written right to left, and the page marks a name only.
-        let json = try R.json("cards-5", after: 10)
+        let json = try R.json("cards-5", after: 5)
         #expect(!json.contains(#""rightToLeft":true"#))
     }
 }

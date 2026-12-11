@@ -25,7 +25,7 @@ struct CardsTests {
         let cards = try Self.cards(after: 18)
         #expect(cards.map(\.name) == ["chain level one"])
         let one = try #require(cards.first)
-        #expect(one.key == "session-1/a0b2eaccf035745d5")
+        #expect(one.key == "session-1/a8ee8623c4cb0b3b8")
         #expect(one.label == Self.opus && one.context == Self.onePercent && one.state == .working)
         #expect(one.transcript == [
             .notice(text: "from lead: QF-DEPTH 2", count: 1),
@@ -46,11 +46,12 @@ struct CardsTests {
         #expect(level3.newest == .action(Action("$", .command("leaf echo after a second"), running: true)))
     }
 
-    /// After the 35th post: chain level one finished at 13:42:35.391, the quick leaf writes its eight lines, the slow
-    /// sleeper runs its three seconds of sleep, and the failing one failed at 13:42:35.458 and left Claude Code's list.
+    /// After the 32nd post: chain level one finished at 14:09:43.361, the quick leaf has written five of its eight lines,
+    /// the slow sleeper runs its three seconds of sleep, and the failing one failed at 14:09:43.399 and left Claude
+    /// Code's list.
     @Test("Mid-fan: a finished card keeps its family as a count, prose being written is the newest, and a failure says its reason")
     func fan() throws {
-        let cards = try Self.cards(after: 35)
+        let cards = try Self.cards(after: 32)
         #expect(cards.map(\.name) == ["chain level one", "fan quick leaf", "fan slow sleeper", "fan failing one"])
         #expect(cards.map(\.state) == [.finished, .working, .working, .failed(reason: "API Error: 400 QF stand-in refuses this request on purpose")])
         #expect(cards[0].family?.agents == [] && cards[0].family?.finished == 1)
@@ -75,16 +76,16 @@ struct CardsTests {
         #expect(cards[3].transcript == [.notice(text: "from lead: QF-FAIL", count: 1)])
     }
 
-    /// The 25th and 26th posts say the failing one failed, and only the 27th says why.
+    /// The 24th post says the failing one failed, and only the 25th says why.
     @Test("A failure the Room has not been told the reason of yet says Failed with no reason")
     func failedBeforeItsReason() throws {
-        let cards = try Self.cards(after: 26)
+        let cards = try Self.cards(after: 24)
         #expect(cards.last?.state == .failed(reason: nil))
     }
 
     @Test("After the last post: four cards, every one ended, the leaf's tool call with its count and its answer the newest prose")
     func end() throws {
-        let cards = try Self.cards(after: 49)
+        let cards = try Self.cards(after: 46)
         #expect(Array(cards.map(\.state).dropLast()) == [.finished, .finished, .finished])
         #expect(cards[1].context == Self.onePercent)
         #expect(cards[1].transcript == [
@@ -99,15 +100,15 @@ struct CardsTests {
     func json() throws {
         let posts = try RoomContractTests.recorded()
         var room = Room()
-        // Only the main loop and the failing one, so the room holds one card. The 27th post is the first with its reason.
-        for post in posts[..<27] {
+        // Only the main loop and the failing one, so the room holds one card. The 25th post is the first with its reason.
+        for post in posts[..<25] {
             var body = post.body
-            body.agents = body.agents.filter { $0.id == "a50337f08c358ea48" || $0.id == "main" }
+            body.agents = body.agents.filter { $0.id == "ac3fd94f52d474c84" || $0.id == "main" }
             _ = room.take(body, from: post.pid, at: post.at)
         }
-        #expect(room.cards(for: [Self.lead], at: posts[26].at).json() == #"""
+        #expect(room.cards(for: [Self.lead], at: posts[24].at).json() == #"""
             {"cards":[{"failure":{"reason":"API Error: 400 QF stand-in refuses this request on purpose","word":"Failed"},\#
-            "key":"session-1/a50337f08c358ea48","model":"opus","name":"fan failing one","rightToLeft":false,"state":"failed",\#
+            "key":"session-1/ac3fd94f52d474c84","model":"opus","name":"fan failing one","rightToLeft":false,"state":"failed",\#
             "transcript":[{"count":1,"kind":"notice","text":"from lead: QF-FAIL"}]}]}
             """#)
     }
@@ -117,6 +118,6 @@ struct CardsTests {
         let posts = try RoomContractTests.recorded()
         var room = Room()
         for post in posts { _ = room.take(post.body, from: post.pid, at: post.at) }
-        #expect(room.cards(for: [4242], at: posts[48].at).cards.isEmpty)
+        #expect(room.cards(for: [4242], at: posts[45].at).cards.isEmpty)
     }
 }

@@ -12,9 +12,9 @@ struct DeckBigRecordingsTests {
 
     // MARK: cards-8
 
-    @Test("cards-8, post 4: eight cards in start order on every model and effort, and a context from 0 to 100 with its band")
+    @Test("cards-8, post 3: eight cards in start order on every model and effort, and a context from 0 to 100 with its band")
     func eightCards() throws {
-        let cards = try R.cards("cards-8", after: 4)
+        let cards = try R.cards("cards-8", after: 3)
         #expect(cards.map(\.name) == [
             "Port the queue client", "Review the queue client tests", "Review the queue client benchmarks", "Summarise the open queue tickets",
             "Check the message schema", "Plan the rollout order", "Check the canary health", "Find the owner of each topic",
@@ -25,17 +25,17 @@ struct DeckBigRecordingsTests {
             Label("sonnet", "medium"), Label("opus", "max"), Label("haiku", "medium"), Label("sonnet", "low"),
         ])
         // The cast says 300 000, 2 000, 490 000, 999 980, 600 000, 150 000, 80 000 and 50 000 tokens, and the list
-        // counts them a few tokens short as a request streams: 999 980 is 99.998%, which rounds to 100 and is nearly
-        // gone, 599 998 rounds to 60, which is low, 149 998 to 15 and 49 980 to 5.
+        // counts some a few tokens short as a request streams: 999 980 is 99.998%, which rounds to 100 and is nearly
+        // gone, 599 998 rounds to 60, which is low, and 149 998 to 15.
         #expect(cards.map(\.context) == [
             Self.plenty(30), Self.plenty(0), Self.plenty(49), ContextLevel(percent: 100, band: .nearlyGone),
             ContextLevel(percent: 60, band: .low), Self.plenty(15), Self.plenty(8), Self.plenty(5),
         ])
     }
 
-    @Test("cards-8, post 49: the later contexts, and the compaction of the tickets says its sizes")
+    @Test("cards-8, post 37: the later contexts, and the compaction of the tickets says its sizes")
     func compaction() throws {
-        let cards = try R.cards("cards-8", after: 49)
+        let cards = try R.cards("cards-8", after: 37)
         #expect(cards[4].context == ContextLevel(percent: 60, band: .low) && cards[5].context == Self.plenty(15))
         let tickets = cards[3].transcript
         // The post holds 1 000 541 tokens before and 2 830 after, in thousands.
@@ -49,9 +49,9 @@ struct DeckBigRecordingsTests {
         ])
     }
 
-    @Test("cards-8, post 49: runs of Read and of Edit, a raw command without its cd, and a run of one MCP operation")
+    @Test("cards-8, post 37: runs of Read and of Edit, a raw command without its cd, and a run of one MCP operation")
     func actions() throws {
-        let cards = try R.cards("cards-8", after: 49)
+        let cards = try R.cards("cards-8", after: 37)
         #expect(R.bare(cards[0].transcript).dropFirst().dropLast() == [
             R.prose("I will read the client, the retry helper and the config before I change anything."),
             R.action("Read", .files(["client.py", "retry.py", "config.py"])),
@@ -77,9 +77,9 @@ struct DeckBigRecordingsTests {
         #expect(fetch.object == .text("fetch topic ownership table"))
     }
 
-    @Test("cards-8, post 49: select: is dropped from a ToolSearch, and a paragraph of the final answer is its first sentences, whole")
+    @Test("cards-8, post 37: select: is dropped from a ToolSearch, and a paragraph of the final answer is its first sentences, whole")
     func schema() throws {
-        let schema = try R.cards("cards-8", after: 49)[4].transcript
+        let schema = try R.cards("cards-8", after: 37)[4].transcript
         #expect(schema.count == 5)
         // The block holds the first 400 characters of the answer, cut at a sentence end: the first three of ten
         // sentences are 341 characters, and the fourth would make 475.
@@ -90,21 +90,21 @@ struct DeckBigRecordingsTests {
         #expect(R.bare([schema[2]]) == [R.action("ToolSearch", .text("WebFetch,WebSearch"))])
     }
 
-    @Test("cards-8, posts 21, 24 and 34: a tail that starts in the middle of a sentence loses that sentence, and the one being written stays")
+    @Test("cards-8, posts 17, 20 and 28: a tail that starts in the middle of a sentence loses that sentence, and the one being written stays")
     func tail() throws {
         let one = "That is the one change that matters, because the billing worker reads the counter from the payload today."
         let two = "If the worker is switched first, every job looks like a first attempt, and a job that failed twice would be tried three more times."
         let three = "The version field also needs a decision: the new queue refuses an envelope with no version, so every producer must send one before the switch."
-        // Post 21: the last 400 characters of the answer start at "is a flat object", in the first sentence, and end in the fourth.
-        let early = try R.cards("cards-8", after: 21)[4].transcript
+        // Post 17: the last 400 characters of the answer start at "is a flat object", in the first sentence, and end in the fourth.
+        let early = try R.cards("cards-8", after: 17)[4].transcript
         #expect(early.dropFirst() == [R.prose(
             "The new queue wraps the same fields in an envelope with a topic, a version and a trace id, and moves the retry counter into the envelope's headers.",
             one, "If the worker is switched first, every job looks like a first attempt, and a", newest: true)][...])
-        // Post 24: they start at "eaders.", the end of the second, and end at "I checked t".
-        let middle = try R.cards("cards-8", after: 24)[4].transcript
+        // Post 20: they start at "eaders.", the end of the second, and end at "I checked t".
+        let middle = try R.cards("cards-8", after: 20)[4].transcript
         #expect(middle.dropFirst() == [R.prose(one, two, three, "I checked t", newest: true)][...])
-        // Post 34: the answer is whole, and its last 400 characters start in the sixth sentence, at " send one before the switch."
-        let late = try R.cards("cards-8", after: 34)[4].transcript
+        // Post 28: the answer is whole, and its last 400 characters start in the sixth sentence, at " send one before the switch."
+        let late = try R.cards("cards-8", after: 28)[4].transcript
         #expect(late.dropFirst() == [R.prose(
             "I checked the five producers.", "Three already send a version.",
             "The invoice producer sends none, and the refund producer sends the string \"1\" where the schema wants the number 1.",
@@ -114,9 +114,9 @@ struct DeckBigRecordingsTests {
 
     // MARK: cards-10
 
-    @Test("cards-10, post 5: ten cards in start order, whole names that start alike, the two builds numbered, and every label")
+    @Test("cards-10, post 3: ten cards in start order, whole names that start alike, the two builds numbered, and every label")
     func tenCards() throws {
-        let cards = try R.cards("cards-10", after: 5)
+        let cards = try R.cards("cards-10", after: 3)
         #expect(cards.map(\.name) == [
             "Check the account screen", "Check the alert rules", "Check the build (1)", "Check the build (2)", "Check the sign-in flow",
             "Check the history graph", "Check the export", "Check the about page", "Check the keyboard shortcuts", "Check the menu bar strip",
@@ -129,9 +129,9 @@ struct DeckBigRecordingsTests {
         #expect(cards[9].context == Self.plenty(49))
     }
 
-    @Test("cards-10, post 23: the same sentence in three steps stays three units, since an action stands between each pair")
+    @Test("cards-10, post 14: the same sentence in three steps stays three units, since an action stands between each pair")
     func threeSteps() throws {
-        let menu = try R.cards("cards-10", after: 23)[9]
+        let menu = try R.cards("cards-10", after: 14)[9]
         let again = R.prose("Looking at the menu bar strip again.")
         // The cast says the sentence before a Read and before two shell calls. Only the same prose twice in a row is one unit.
         #expect(R.bare(menu.transcript) == [
@@ -145,9 +145,9 @@ struct DeckBigRecordingsTests {
 
     // MARK: cards-20
 
-    @Test("cards-20, post 8: twenty cards at work at once, in start order, each with its name, its label and its context")
+    @Test("cards-20, post 4: twenty cards at work at once, in start order, each with its name, its label and its context")
     func twenty() throws {
-        let cards = try R.cards("cards-20", after: 8)
+        let cards = try R.cards("cards-20", after: 4)
         // Name, model, effort and the share of the window, from the cast's twenty jobs. A job's request has its percent times 10 000 tokens
         // of a million, so the percent is the cast's own: three are nearly gone (82, 88 and 91), four are low (55, 60, 64 and 79), and 49 is still plenty.
         let jobs: [(String, String, String, Int)] = [
@@ -170,9 +170,9 @@ struct DeckBigRecordingsTests {
         #expect(cards.map { $0.context?.band } == jobs.map { $0.3 >= 80 ? .nearlyGone : $0.3 >= 50 ? .low : .plenty })
     }
 
-    @Test("cards-20, post 8: at one post the twenty live lines differ: six shell calls, four texts being written, and ten that have just read, edited, written or searched")
+    @Test("cards-20, post 4: at one post the twenty live lines differ: six shell calls, four texts being written, and ten that have just read, edited, written or searched")
     func twentyLiveLines() throws {
-        let cards = try R.cards("cards-20", after: 8)
+        let cards = try R.cards("cards-20", after: 4)
         func newest(_ i: Int) -> [TranscriptUnit] { R.bare(cards[i].transcript) }
         // Six are in a shell call with a description, which the card shows once, as the newest action, after the sentence before it.
         let ready = R.prose("I will run it and watch what it prints.", newest: true)
@@ -214,9 +214,9 @@ struct DeckBigRecordingsTests {
 
     // MARK: families
 
-    @Test("families, post 7: three parents with 1, 3 and 8 agents of their own, three levels deep, in short names, with equal names numbered")
+    @Test("families, post 4: three parents with 1, 3 and 8 agents of their own, three levels deep, in short names, with equal names numbered")
     func families() throws {
-        let cards = try R.cards("families", after: 7)
+        let cards = try R.cards("families", after: 4)
         #expect(cards.map(\.name) == ["Migrate the database layer", "Migrate the API layer", "Migrate the web client"])
         #expect(cards.map(\.label) == [Label("opus", "high"), Label("opus", "high"), Label("sonnet", "medium")])
         let (db, api, web) = (try #require(cards[0].family), try #require(cards[1].family), try #require(cards[2].family))
@@ -242,17 +242,17 @@ struct DeckBigRecordingsTests {
         #expect(([db.agents, api.agents, web.agents].flatMap { $0 } + third.agents).allSatisfy { $0.state == .working })
     }
 
-    /// After the 27th post: the rollback is written, and its parent, the database layer, finished after it. The paging
-    /// check is done, and its parent is asking the model what to say of it. The sign-in, help and account pages are done.
-    @Test("families, post 27: the finished agents fold into a count and a finished parent keeps its place")
+    /// After the 15th post: the rollback is written, and its parent, the database layer, writes what it found. The
+    /// paging check is done, and its parent writes what to say of it. The sign-in, help and account pages are done.
+    @Test("families, post 15: the finished agents fold into a count, and a parent whose agents all finished is still at work")
     func finished() throws {
-        let cards = try R.cards("families", after: 27)
-        #expect(cards.map(\.state) == [.finished, .working, .working])
+        let cards = try R.cards("families", after: 15)
+        #expect(cards.map(\.state) == [.working, .working, .working])
         #expect(cards[0].family?.agents == [] && cards[0].family?.finished == 1)
         let api = try #require(cards[1].family)
         #expect(api.agents.map(\.name) == ["account", "report endpoints 1", "report endpoints 2"])
         #expect(api.agents[1].state == .working && api.agents[1].family?.agents == [] && api.agents[1].family?.finished == 1)
-        // Of the eight pages, the sign-in, the account and the help page are done, and start order is kept.
+        // Of the eight pages, the sign-in, the help and the account page are done, and start order is kept.
         let web = try #require(cards[2].family)
         #expect(web.finished == 3)
         #expect(web.agents.map(\.name) == ["settings", "history", "alerts", "export", "about"])
