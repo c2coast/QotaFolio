@@ -67,6 +67,7 @@ struct RoomBoundsTests {
             #""startedAt": 0, "doing": {"phase": "tool", "since": 0, "tool": {"name": "Bash", "others": \#(n)}}"#,
             #""startedAt": 0, "lines": [{"t": 0, "kind": "compacted", "before": \#(n), "after": 0}]"#,
             #""startedAt": 0, "lines": [{"t": 0, "kind": "compacted", "before": 0, "after": \#(n)}]"#,
+            #""startedAt": 0, "text": \#(n)"#,
         ] {
             #expect(try Self.refused(fields) == ["a1"], "\(fields)")
         }

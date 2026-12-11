@@ -1,27 +1,56 @@
 import Foundation
 
-/// What a Claude Code session says to the Room: `POST /v1/session`. The mod sends it, the hub decodes
-/// it, and `Room.take` keeps it. The mod's side of the same shape is `Statement` in `plugin/mod/statement.ts`.
-/// `RoomContractTests` holds the two together: it takes the posts the mod recorded, in
-/// `recordings/room/three-levels/posts.jsonl`, and reads the Room's text after them.
+/// What a Claude Code session says to the Room. The mod sends it, the hub decodes it, and `Room.take` keeps it. The
+/// mod's side of the shape is `Statement` in `plugin/mod/statement.ts`. `RoomContractTests` holds the two together:
+/// it takes the posts the mod recorded in `recordings/room/` and reads the Room's text after them.
 ///
-/// It is read leniently, because the mod and the app need not be one build. A field the reader does not
-/// know is ignored. A word it does not know reads as `unknown`. A missing optional field is nil. Every
-/// time is milliseconds since 1970 on the Mac's clock.
+/// Two protocols share the shape. The request's path says which, and the hub sets `whole` from it.
 ///
-/// Its numbers are held strictly, because any process of this user can post: a time is from 1970 to the
-/// year 2100 and a count from 0 to a thousand million, or the post does not decode. So no arithmetic the
-/// Room does on them overflows, which would end the app.
+/// **Protocol 2, `POST /v2/session`.** The post says the whole Room: `agents` holds the main loop, `main`, and every
+/// agent in Claude Code's list, each row whole. The seat becomes what the post says.
 ///
-/// The session may carry `limits`: the plan's limits as Claude Code last read them from an answer's headers,
-/// each a kind and its reset as an ISO time. Left out, the session's limits are not known. `SessionWeek` says
-/// what the app takes from them, and a reset that is not a time from 1970 to the year 2100 fails the post.
+/// - A row the post does not name leaves at once, unless that agent had ended: then it stays until ten minutes after
+///   its `endedAt`, because the Deck's cards show an ended agent that long and Claude Code's list forgets it sooner.
+/// - A row's `text` is how many times its lines have changed. Left out, it is 0. A row may leave `lines` out, and
+///   the app keeps the lines it holds for that agent. When the count those lines came with is not the row's `text`,
+///   the answer names the agent's id in `want`, and the mod's next post carries its `lines` with its `text`. An
+///   agent the seat holds no row for counts 0 with no lines.
+/// - A row whose status has ended and that says no `endedAt` takes the one the seat held, else the post's time.
+/// - `session.loaded` is when the posting copy of the mod started. After a reload two copies post for a while, and
+///   the seat has one writer, the newest: a post whose `loaded` is older than the seat's, or says none when the
+///   seat's does, changes nothing.
+/// - The answer is JSON. `want`, always, is a list of ids. `refused`, only when a row was skipped, lists each as
+///   `{"id": <its id, or null>, "why": <one line>}`. `older`, only for a post from an older copy, is `true`.
+///
+/// **Protocol 1, `POST /v1/session`.** The post says the agents that changed since the last post the app answered,
+/// and each replaces its earlier row, keeping its lines when it says none. A row stays until ten minutes after it
+/// says it ended. The answer is `{"seat":"new"}` when the app held no seat for the session, and the mod then posts
+/// every agent again, else `{}`. Pull request 2 of the plan moves the mod to protocol 2, and then this protocol goes.
+///
+/// Both are read leniently, because the mod and the app need not be one build. A field the reader does not know is
+/// ignored, so a row of protocol 1 that carries its `answer` still reads. A word it does not know reads as `unknown`.
+/// A missing optional field is nil. Every time is milliseconds since 1970 on the Mac's clock.
+///
+/// Each row of `agents` is decoded on its own. A row that does not read is skipped, named in `refused` and in the
+/// answer, and the hub tells its host why. The whole post is refused, with 400, only when it is not JSON, its
+/// `session` does not read, or `agents` is not a list.
+///
+/// Its numbers are held strictly, because any process of this user can post: a time is from 1970 to the year 2100
+/// and a count from 0 to a thousand million, or the row, or for the session's own numbers the post, does not
+/// decode. So no arithmetic the Room does on them overflows, which would end the app.
+///
+/// The session may carry `limits`: the plan's limits as Claude Code last read them from an answer's headers, each a
+/// kind and its reset as an ISO time. Left out, the session's limits are not known. `SessionWeek` says what the app
+/// takes from them, and a reset that is not a time from 1970 to the year 2100 fails the post.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
-    /// The agents that changed since the session's last post that the app answered, each whole.
+    /// In protocol 2 every agent of the session, and in protocol 1 the agents that changed since the session's last
+    /// post that the app answered. Each is whole.
     public var agents: [AgentSaid]
     /// The rows of `agents` that did not decode, in order: each is left out of `agents`.
     public var refused: [Refused] = []
+    /// Protocol 2: the post says the whole Room. The hub sets it from the request's path, and no post says it.
+    public var whole = false
 
     /// A row that did not decode: its id when that reads as a string, and why, in one line.
     public struct Refused: Sendable, Equatable {
@@ -77,7 +106,7 @@ public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     }
 }
 
-public nonisolated struct SessionSaid: Decodable, Sendable, Equatable {
+public nonisolated struct SessionSaid: Sendable, Equatable {
     public var id: String
     /// What the person calls the session.
     public var name: String?
@@ -90,6 +119,21 @@ public nonisolated struct SessionSaid: Decodable, Sendable, Equatable {
     public var member: String?
     /// The plan's limits as Claude Code last read them, once an answer carried them.
     public var limits: [LimitSaid]?
+    /// When the copy of the mod that posts started, in protocol 2.
+    public var loaded: Int64?
+}
+
+extension SessionSaid: Decodable {
+    private enum Key: String, CodingKey { case id, name, cwd, claudeCode, plugin, lead, member, limits, loaded }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        let text = { (key: Key) in try c.decodeIfPresent(String.self, forKey: key) }
+        id = try c.decode(String.self, forKey: .id)
+        (name, cwd, claudeCode, plugin, lead, member) = (try text(.name), try text(.cwd), try text(.claudeCode), try text(.plugin), try text(.lead), try text(.member))
+        limits = try c.decodeIfPresent([LimitSaid].self, forKey: .limits)
+        loaded = try c.timeIfPresent(.loaded)
+    }
 }
 
 /// One limit of the plan a session runs on, as Claude Code names it: its kind, such as `five_hour` or
@@ -134,6 +178,8 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
     public var endedAt: Int64?
     /// Why it failed or stopped, in words.
     public var failure: String?
+    /// How many times its lines have changed, in protocol 2. Left out, it is 0.
+    public var text: Int?
     /// The last 100 lines, oldest first.
     public var lines: [Line]?
 
@@ -207,7 +253,7 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
 
 extension AgentSaid {
     private enum Key: String, CodingKey {
-        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, lines
+        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, text, lines
     }
 
     public init(from decoder: any Decoder) throws {
@@ -219,7 +265,7 @@ extension AgentSaid {
             effort: try text(.effort), context: try c.decodeIfPresent(Context.self, forKey: .context),
             status: try c.decode(Status.self, forKey: .status), doing: try c.decodeIfPresent(Doing.self, forKey: .doing),
             startedAt: try c.time(.startedAt), endedAt: try c.timeIfPresent(.endedAt), failure: try text(.failure),
-            lines: try c.decodeIfPresent([Line].self, forKey: .lines))
+            text: try c.countIfPresent(.text), lines: try c.decodeIfPresent([Line].self, forKey: .lines))
     }
 }
 

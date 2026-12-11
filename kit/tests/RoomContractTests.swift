@@ -49,7 +49,7 @@ struct RoomContractTests {
         var room = Room()
         var fresh: [Bool] = []
         func take(_ posts: ArraySlice<Recorded>) {
-            for post in posts { fresh.append(room.take(post.body, from: post.pid, at: post.at)) }
+            for post in posts { fresh.append(room.take(post.body, from: post.pid, at: post.at).fresh) }
         }
 
         // After the 19th post the leaf runs its Bash call, and each agent above it waits on it. 01:25:45 UTC.

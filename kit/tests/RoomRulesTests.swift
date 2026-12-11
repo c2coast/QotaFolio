@@ -41,7 +41,7 @@ struct RoomRulesTests {
         var room = Room()
         let first = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0))), from: 100, at: Self.at(0))
         let second = room.take(Self.post(Self.alpha, Self.agent("a1", "Read the plan", started: Self.at(1))), from: 100, at: Self.at(1))
-        #expect(first && !second)
+        #expect(first.fresh && !second.fresh)
         #expect(room.text(for: [], agent: nil, width: nil, at: Self.at(2), zone: Self.utc) == """
             room · alpha · 14:02:00 · 1 agent: 1 at work
             lead · opus-5-5 high · 10% · waiting on its agent · 2m00s
@@ -55,7 +55,7 @@ struct RoomRulesTests {
         var room = Room()
         _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), Self.agent("a1", "Read the plan", started: Self.at(1))), from: 100, at: Self.at(1))
         let fresh = room.take(Self.post(Self.beta, Self.main(since: Self.at(5), phase: "thinking"), Self.agent("b1", "Write the hub", started: Self.at(6))), from: 100, at: Self.at(6))
-        #expect(fresh)
+        #expect(fresh.fresh)
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(6), zone: Self.utc) == """
             room · beta · 14:06:00 · 1 agent: 1 at work
             lead · opus-5-5 high · 10% · thinking · 1m00s

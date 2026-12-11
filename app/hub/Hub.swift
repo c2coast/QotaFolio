@@ -155,10 +155,10 @@ public actor Hub {
             let said = flags[pid] ?? ClaudeFlags(ProcessTable.arguments(of: pid) ?? [])
             flags[pid] = said
             post.session = said.fill(post.session)
-            let fresh = room.take(post, from: pid, at: clock())
+            let taken = room.take(post, from: pid, at: clock())
             watch(pid)
             posted?(room.week(of: pid))
-            return Response(status: 200, body: fresh ? #"{"seat":"new"}"# : "{}", json: true)
+            return Response(status: 200, body: taken.fresh ? #"{"seat":"new"}"# : "{}", json: true)
         case .room(let agent, let width):
             return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
         case .otherVersion:

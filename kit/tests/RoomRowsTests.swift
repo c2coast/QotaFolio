@@ -40,9 +40,19 @@ struct RoomRowsTests {
             #"{"session": {"id": "s", "limits": [{"kind": "seven_day", "resetsAt": "2101-01-01T00:00:00Z"}]}, "agents": []}"#,
             #"{"session": {"id": "s"}, "agents": {"a1": \#(Self.row("a1"))}}"#,
             #"{"session": {"id": "s"}}"#,
+            #"{"session": {"id": "s", "loaded": -1}, "agents": []}"#,
+            #"{"session": {"id": "s", "loaded": 4102444800001}, "agents": []}"#,
         ] {
             #expect(throws: (any Error).self, "\(json)") { try Self.decode(json) }
         }
+    }
+
+    @Test("A session's loaded and a row's count of changes to its lines are read as they came")
+    func protocolTwo() throws {
+        let post = try Self.decode(#"{"session": {"id": "s", "loaded": 4102444800000}, "agents": [{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "text": 1000000000}]}"#)
+        #expect(post.session.loaded == 4_102_444_800_000)
+        #expect(post.agents.map(\.text) == [1_000_000_000])
+        #expect(!post.whole)
     }
 
     @Test("The reason a post does not read is one line that says where")
