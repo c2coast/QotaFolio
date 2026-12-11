@@ -1,6 +1,6 @@
 # Settings
 
-The Settings window holds the user's choices in seven tabs: General (open at login, appearance, what the batteries show, the panel shortcut, the `qota` path, Remove My Data), Accounts (order, visibility, add, per-account actions), Alerts, Privacy (hide names, hide them while the screen is shared), Updates and About. General also holds the switch "Show the Deck over iTerm2", in its section Agents. A choice takes effect at once in the panel and the menu bar.
+The Settings window holds the user's choices in seven tabs: General (open at login, appearance, what the batteries show, the panel shortcut, the `qota` path, Uninstall QotaFolio), Accounts (order, visibility, add, per-account actions), Alerts, Privacy (hide names, hide them while the screen is shared), Updates and About. General also holds the switch "Show the Deck over iTerm2", in its section Agents. A choice takes effect at once in the panel and the menu bar.
 
 ## Sub-features
 
@@ -42,5 +42,5 @@ Preconditions:
 - The `Show account`, `Up` and `Down` controls carry no per-account identifier. Select them with `label=` and `nth=` in list order, which is the account order.
 - macOS 27 exposes the tab bar as `AXToolbar` › `AXTabGroup` › `AXRadioButton`. Older code that looks for an `AXRadioGroup` of tabs finds nothing.
 - Settings is an ordinary window. It can sit behind the owner's windows; a window shot still captures it whole.
-- Do not press `Remove My Data…` (`qotafolio.settings.uninstall`), the shortcut recorder or the Terminal row's `Copy`. The first deletes the lane's store, its preferences and its sign-ins, and ends the run. The second listens for keys. The third replaces the owner's clipboard.
+- Do not press `Uninstall QotaFolio…` (`qotafolio.settings.uninstall`), the shortcut recorder or the Terminal row's `Copy`. The first deletes the lane's store, its preferences and its sign-ins, moves the lane's app to the Trash, and ends the run. The second listens for keys. The third replaces the owner's clipboard.
 - Choices live in the lane's own preferences domain, as a person's live in the app's. They stay across a `qfv stop` and a new launch, and `"$Q" clean` removes them.

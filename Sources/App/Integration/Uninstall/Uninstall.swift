@@ -157,9 +157,10 @@ final class Uninstall: UninstallPresenting {
         }
     }
 
+    /// Offered only when the app could not move itself to the Trash, so the person drags it there himself.
     func showApplicationInFinder() {
         guard case .finished = state else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        NSWorkspace.shared.activateFileViewerSelecting([app])
     }
 
     func quitAfterRemoval() {

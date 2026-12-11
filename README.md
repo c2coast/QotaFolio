@@ -32,9 +32,9 @@ QotaFolio signs each account in with its own OAuth grant, scoped to reading usag
 
 A routine `codex login` elsewhere can invalidate QotaFolio's own ChatGPT grant; QotaFolio treats that as an ordinary reconnect. Some ChatGPT Enterprise workspaces disable device-code sign-in, and those accounts cannot be added.
 
-## Removing your data
+## Uninstalling
 
-Use **Settings → General → Remove My Data…** before moving the app to the Trash, especially on a shared Mac. It deletes the sign-ins QotaFolio holds, your account list, your settings, its update files and its `~/.local/bin/qota` link — for the current macOS user only. Your provider accounts are untouched: nothing is cancelled or deleted at Anthropic or OpenAI. QotaFolio then shows itself in Finder and quits, so you can drag it to the Trash.
+Use **Settings → General → Uninstall QotaFolio…**, especially on a shared Mac. It removes everything QotaFolio put on this Mac for the current macOS user: the sign-ins it holds, your account list with its history, your settings, its update files, its `~/.local/bin/qota` link, its link in Claude Code's skills folder, and its entry under Privacy & Security. It then moves itself to the Trash and quits. Your provider accounts are untouched: nothing is cancelled or deleted at Anthropic or OpenAI. If a part does not go, QotaFolio names it and says how to remove it by hand.
 
 ## Trust
 
