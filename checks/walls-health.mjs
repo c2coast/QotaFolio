@@ -42,8 +42,8 @@ export const health = [
   },
   {
     folder: "app/health/host/tests/",
-    imports: ["Foundation", "Health", "Hub", "Kit", "QotaFolioCore", "Testing"],
-    importFix: "The host's tests hand it closures in place of the Mac, and ask it through the hub on a socket in a temporary folder.",
+    imports: ["Foundation", "Health", "Hub", "Kit", "QotaFolioCore", "Store", "Testing"],
+    importFix: "The host's tests hand it closures in place of the Mac, ask it through the hub on a socket in a temporary folder, and run a refused sign-in from the vault through the catalog on a store there.",
     calls: [
       { call: "a permission", pattern: /\bAXIsProcessTrusted\w*|\bPaneAccess\b|\bSMAppService\b/g, fix: "A test hands the host the permission as a closure, and never reads the Mac's." },
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the host works in a temporary folder, never in the home folder." },

@@ -177,7 +177,7 @@ extension QotaFolioTokenVault {
                 await sink.recordConnected(id, revision: revision)
                 repaired[id] = revision
             case .markNeedsReauthentication(let id, let failedRevision):
-                await sink.recordNeedsReauthentication(id, failedRevision: failedRevision)
+                await sink.recordNeedsReauthentication(id, failedRevision: failedRevision, refusal: nil)
             }
         }
 

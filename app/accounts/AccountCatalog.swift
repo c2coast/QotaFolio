@@ -34,6 +34,10 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     @ObservationIgnored private let log: (any RedactingLog)?
     @ObservationIgnored private var reservations: [QotaFolioModel.AccountID: Reservation] = [:]
     @ObservationIgnored private var lineage: [QotaFolioModel.AccountID: CredentialRevision] = [:]
+    /// The provider's words on why it refused the refresh that ended an account's sign-in, for the Health list. Kept
+    /// in memory only, as the vault handed them: the store holds that the account needs its sign in, and a launch
+    /// after the refusal knows that without the words.
+    @ObservationIgnored private var reasons: [QotaFolioModel.AccountID: String] = [:]
 
     /// What the store holds: the accounts as of the last write that committed, or as read.
     @ObservationIgnored private var kept = Snapshot(accounts: [], lineage: [:])
@@ -119,6 +123,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         guard takesChanges, accounts.contains(where: { $0.id == id }) else { return }
         accounts = Self.normalized(accounts.filter { $0.id != id })
         lineage[id] = nil
+        reasons[id] = nil
         scheduleWrite(attributedTo: id)
     }
 
@@ -160,16 +165,27 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         accounts[index].authorizationState = .connected
         lineage[id] = revision
+        reasons[id] = nil
         if takesChanges { scheduleWrite(attributedTo: id) }
     }
 
     /// A refusal of an older sign-in than the one the row holds now is not this row's news, and is
     /// dropped.
     public func markNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) {
+        markNeedsReauthentication(id, failedRevision: failedRevision, reason: nil)
+    }
+
+    private func markNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?, reason: String?) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         if let failedRevision, let current = lineage[id], current != failedRevision { return }
         accounts[index].authorizationState = .needsReauthentication(failedRevision: failedRevision)
+        reasons[id] = reason
         if takesChanges { scheduleWrite(attributedTo: id) }
+    }
+
+    /// The provider's words on why the sign-in of an account that needs it again ended, when this launch heard them.
+    public func reason(of id: QotaFolioModel.AccountID) -> String? {
+        reasons[id]
     }
 
     // MARK: - AccountAuthorizationStateSink
@@ -181,8 +197,8 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         await drainPendingCommits()
     }
 
-    public func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) async {
-        markNeedsReauthentication(id, failedRevision: failedRevision)
+    public func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async {
+        markNeedsReauthentication(id, failedRevision: failedRevision, reason: refusal?.reason)
         await drainPendingCommits()
     }
 

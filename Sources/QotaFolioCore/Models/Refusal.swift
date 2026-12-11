@@ -46,6 +46,13 @@ public nonisolated struct OAuthRefusal: Sendable, Equatable {
         self.description = description
     }
 
+    /// The provider's words on why it refused, as a person may read them: the description, when the answer carried
+    /// one and it holds no part of the token. Nil when it was withheld or never said.
+    public var reason: String? {
+        guard case .said(let text)? = description else { return nil }
+        return text
+    }
+
     /// Whether the provider refused with this `error` code.
     public func isError(_ code: String) -> Bool {
         error == .said(code)

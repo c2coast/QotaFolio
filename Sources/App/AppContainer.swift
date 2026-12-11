@@ -51,8 +51,7 @@ final class AppContainer {
             version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
             accounts: { [catalog = runtime.catalog] in catalog.accounts },
             newestReadings: { [store = runtime.store] in store.readings.values.compactMap(\.last) },
-            // The reason of a refused refresh arrives with pull request 22: hand the words of its `OAuthRefusal`.
-            refusal: { _ in nil },
+            refusal: { [catalog = runtime.catalog] in catalog.reason(of: $0) },
             deckIsOn: { [deck = runtime.deckSwitch] in deck.isOn },
             // A build that connects nothing has no Claude Code line, as one with no login item has none for it.
             claudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.reading() },
