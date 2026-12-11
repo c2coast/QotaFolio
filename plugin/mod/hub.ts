@@ -55,7 +55,20 @@ export function noteLimits($: any, hub: Hub, rateLimits: unknown): void {
   const limits = limitsOf(rateLimits)
   if (limits.length === 0 || JSON.stringify(limits) === JSON.stringify(hub.limits)) return
   hub.limits = limits
-  hub.limitsNew = true
+  hub.saidNew = true
+  kick($, hub)
+}
+
+/** Whether the session's terminal pane has the focus, as Claude Code says it: the engine's state `focus`. */
+export type Focus = 'focused' | 'blurred'
+
+/** Holds the pane's focus and posts it when it changes. `unknown`, and a build that says nothing, leave it out of
+ * the posts, and the app reads the session's focus as unknown. */
+export function noteFocus($: any, hub: Hub, said: unknown): void {
+  const focus = said === 'focused' || said === 'blurred' ? said : null
+  if (focus === hub.focus) return
+  hub.focus = focus
+  hub.saidNew = true
   kick($, hub)
 }
 
@@ -74,13 +87,14 @@ export type Hub = {
   urgent: boolean // an end waits: the next post goes at once, so that the session's exit does not lose it
   off: boolean // no app this plugin can post to
   limits: Limit[] | null // the account's limits, once an answer carried them
-  limitsNew: boolean // they changed since the last post the app answered
+  focus: Focus | null // the pane's focus, while Claude Code says it
+  saidNew: boolean // the limits or the focus changed since the last post the app answered
 }
 
 export function hubOf($: any, room: Room, session: Promise<Session>): Hub {
   const hub: Hub = {
     room, session, socket: Promise.resolve({ refused: '' }), askedAt: 0, noSocket: false,
-    flight: null, timer: null, earliest: 0, urgent: false, off: false, limits: null, limitsNew: false,
+    flight: null, timer: null, earliest: 0, urgent: false, off: false, limits: null, focus: null, saidNew: false,
   }
   askSocket($, hub) // the socket's first asking, at the session's start
   return hub
@@ -106,7 +120,7 @@ async function reach($: any, hub: Hub, again: number): Promise<Socket> {
  * flight does. */
 export function kick($: any, hub: Hub, urgent = false): void {
   hub.urgent ||= urgent
-  if (hub.off || hub.flight || !(hub.room.changed || hub.limitsNew) || (hub.timer && !hub.urgent)) return
+  if (hub.off || hub.flight || !(hub.room.changed || hub.saidNew) || (hub.timer && !hub.urgent)) return
   if (hub.noSocket && Date.now() - hub.askedAt < ASK_AGAIN_MS) return
   const wait = hub.urgent ? 0 : hub.earliest - Date.now()
   if (wait > 0) {
@@ -149,10 +163,10 @@ async function post($: any, hub: Hub): Promise<void> {
   const now = Date.now()
   hub.earliest = now + GAP_MS
   const { statements, failed } = hub.room.statements(now)
-  if (statements.length === 0 && !hub.limitsNew) return
-  const limitsNew = hub.limitsNew
-  hub.limitsNew = false
-  const said = hub.limits ? { ...session, limits: hub.limits } : session
+  if (statements.length === 0 && !hub.saidNew) return
+  const saidNew = hub.saidNew
+  hub.saidNew = false
+  const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }) }
   let answer: { status: number; text: string }
   try {
     answer = await $.http.fetch('http://qotafolio/v1/session', {
@@ -165,7 +179,7 @@ async function post($: any, hub: Hub): Promise<void> {
   } catch {
     // No app at the socket, or one that did not answer in time: the agents stay changed.
     failed()
-    hub.limitsNew ||= limitsNew
+    hub.saidNew ||= saidNew
     hub.earliest = Date.now() + AFTER_FAILURE_MS
     return
   }
@@ -181,7 +195,7 @@ async function post($: any, hub: Hub): Promise<void> {
   }
   if (answer.status !== 200) {
     failed()
-    hub.limitsNew ||= limitsNew
+    hub.saidNew ||= saidNew
     hub.earliest = Date.now() + AFTER_FAILURE_MS
     return
   }
@@ -192,7 +206,7 @@ async function post($: any, hub: Hub): Promise<void> {
 /** The post's body, the one place it is made. Every string in it is made well formed first, each half of a
  * pair of units becoming U+FFFD, because the app's decoder refuses a whole post for one half emoji, and the
  * text can come from Claude Code already broken. Claude Code 2.1.332 and 2.1.334 both have toWellFormed. */
-function bodyOf(post: { session: Session & { limits?: Limit[] }; agents: Statement[] }): string {
+function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus }; agents: Statement[] }): string {
   return JSON.stringify(post, (_, value) => (typeof value === 'string' ? value.toWellFormed() : value))
 }
 

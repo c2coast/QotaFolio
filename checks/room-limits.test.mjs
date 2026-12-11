@@ -21,7 +21,7 @@ const posts = lines("posts");
  * posts nothing, so `noteLimits` only keeps what the mod keeps. */
 function postAt(cuts, n) {
   const room = new Room(posts[0].body.agents[0].startedAt);
-  const hub = { room, limits: null, limitsNew: false, off: true };
+  const hub = { room, limits: null, saidNew: false, off: true };
   let taken = 0;
   let agents;
   for (let i = 0; i <= n; i++) {

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
-  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive] [--plugin <folder>]
+  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive [--focus]] [--plugin <folder>]
                 [--qota <path>] [--seconds <n>] [--limits <epoch>] [--record <folder> [--hub <socket>]]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
@@ -24,6 +24,9 @@ the stand-in model (standin-model.py) on 127.0.0.1.
                  manifest, and never put into ~/.local/share/claude/versions/.
   --interactive  Runs in a pseudo-terminal that no window shows. Agents go to the background there, and a
                  teammate needs it. Headless is the default.
+  --focus        The pseudo-terminal reports its focus, as iTerm2 does to the pane that takes or leaves it, once
+                 Claude Code asks for focus reports: in at once, out three seconds after the script is typed, and in
+                 again three seconds after that. The session ends only after the last. focus.log says each report, with its time in milliseconds since 1970.
   --plugin       A plugin's folder. The session loads a copy of it, because an interactive session writes
                  into a plugin folder it loads.
   --qota         The qota that the scratch HOME's .local/bin/qota points at, so a plugin finds an app.
@@ -222,7 +225,7 @@ def run_headless(command, env, work, logs, script):
     return code == 0 and not answer.get("is_error"), f"claude exited {code}"
 
 
-def run_interactive(command, env, work, logs, script, seconds):
+def run_interactive(command, env, work, logs, script, seconds, focus=False):
     pid, fd = pty.fork()
     if pid == 0:
         os.chdir(work)
@@ -233,6 +236,10 @@ def run_interactive(command, env, work, logs, script, seconds):
     begin = last_output = time.time()
     typed = done = None
     reason = f"the answers did not all come in {seconds:.0f} s"
+    # The focus reports still to send, each with when: the first once Claude Code asks for them, the others
+    # once the script is typed.
+    reports, asked, planned = [], False, False
+    told = open(f"{logs}/focus.log", "w") if focus else None
     while time.time() - begin < seconds:
         ready, _, _ = select.select([fd], [], [], 0.1)
         if ready:
@@ -248,7 +255,18 @@ def run_interactive(command, env, work, logs, script, seconds):
                 os.write(fd, b"\x1b[1;1R")
             if b"\x1b[c" in data:
                 os.write(fd, b"\x1b[?62;c")
+            if focus and not asked and b"\x1b[?1004h" in data:
+                asked = True
+                reports.append((time.time(), "in"))
         now = time.time()
+        if focus and typed and asked and not planned:
+            planned = True
+            reports += [(typed + 3, "out"), (typed + 6, "in")]
+        while reports and reports[0][0] <= now:
+            word = reports.pop(0)[1]
+            os.write(fd, b"\x1b[I" if word == "in" else b"\x1b[O")
+            told.write(f"{int(time.time() * 1000)} {word}\n")
+            told.flush()
         # Type the script when the screen has drawn and been quiet for a second.
         if typed is None and (now - last_output > 1.0 and now - begin > 2 or now - begin > 15):
             os.write(fd, PROMPT[script].encode())
@@ -257,7 +275,7 @@ def run_interactive(command, env, work, logs, script, seconds):
             typed = now
         if typed and done is None and complete(logs, script):
             done = now
-        if done and now - done > 1.5:  # a moment for what the session still writes
+        if done and now - done > 1.5 and not reports:  # a moment for what the session still writes
             reason = "every answer came"
             break
     try:
@@ -270,12 +288,14 @@ def run_interactive(command, env, work, logs, script, seconds):
 def main():
     argv = sys.argv[1:]
     options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90", "--limits": None, "--record": None, "--hub": None}
-    interactive = False
+    interactive = focus = False
     script = cast_name = None
     while argv:
         arg = argv.pop(0)
         if arg == "--interactive":
             interactive = True
+        elif arg == "--focus":
+            focus = True
         elif arg in options and argv:
             options[arg] = argv.pop(0)
         elif arg in ENDS and script is None:
@@ -283,7 +303,7 @@ def main():
             if arg == "cast":
                 cast_name = argv.pop(0) if argv else die("name a cast: tools/standin cast <name>.")
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder [--hub socket]]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus]] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder [--hub socket]]")
     if options["--limits"] and not options["--limits"].isdigit():
         die("--limits takes the week's reset in epoch seconds.")
     if script is None:
@@ -300,6 +320,8 @@ def main():
         cast = runpy.run_path(cast_file, init_globals=lib)["CAST"]
         lib["check"](cast)
         ENDS["cast"], PROMPT["cast"] = lib["ends"](cast), cast["agents"][cast["main"]]["prompt"]
+    if focus and not interactive:
+        die("--focus needs --interactive: a headless session has no terminal to report its focus.")
     if options["--record"] and (interactive or script == "team"):
         die("--record runs headless.")
     if options["--build"]:
@@ -363,7 +385,7 @@ def main():
         env = environment(logs, port, script, interactive, options["--limits"])
         t0 = time.time()
         if interactive:
-            ok, reason = run_interactive(command, env, work, logs, script, float(options["--seconds"]))
+            ok, reason = run_interactive(command, env, work, logs, script, float(options["--seconds"]), focus)
         else:
             ok, reason = run_headless(command, env, work, logs, script)
             ok = ok and complete(logs, script)
