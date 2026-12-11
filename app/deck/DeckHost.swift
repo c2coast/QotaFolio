@@ -137,9 +137,12 @@ public final class DeckHost {
             configuration.snapshotWidth = NSNumber(value: pixels.width)
             configuration.afterScreenUpdates = true
             let image = try await webView.takeSnapshot(configuration: configuration)
-            guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            guard let taken = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                 throw DeckHostError.picture("the snapshot holds no bitmap")
             }
+            // WebKit reads the snapshot's width in points and draws it at the main screen's scale, so a screen of two
+            // pixels to the point gives twice the pixels asked for. The picture is drawn down to the pixels asked for.
+            let cg = taken.width > pixels.width ? Self.drawn(taken, width: pixels.width, height: pixels.height) ?? taken : taken
             guard cg.width == pixels.width, cg.height == pixels.height else {
                 throw DeckHostError.picture("it is \(cg.width) by \(cg.height) pixels, not \(pixels.width) by \(pixels.height)")
             }
@@ -148,6 +151,18 @@ public final class DeckHost {
             }
             return png
         }
+    }
+
+    /// A bitmap drawn at the given size, its clear pixels kept clear, or nil when the sizes are not of one shape.
+    private nonisolated static func drawn(_ image: CGImage, width: Int, height: Int) -> CGImage? {
+        guard image.width * height == image.height * width,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
     }
 
     /// Every request the host did not let through since it was made: the files it would not serve, the
