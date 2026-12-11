@@ -133,14 +133,14 @@ export const deck = [
   },
   {
     folder: "app/outside/iterm2/panes/",
-    imports: ["ApplicationServices", "CoreGraphics", "Foundation", "ITerm2"],
-    importFix: "The reader of panes reads iTerm2's accessibility tree through ApplicationServices, in the geometry of CoreGraphics, and answers in ITerm2's values. It finds no process and shows nothing, so it needs no AppKit.",
+    imports: ["ApplicationServices", "CoreGraphics", "Foundation", "ITerm2", "Security"],
+    importFix: "The reader of panes reads iTerm2's accessibility tree through ApplicationServices, in the geometry of CoreGraphics, and answers in ITerm2's values. It reads its own signature through Security, so a build under the release's identifier that is not the signed release never asks. It finds no process and shows nothing, so it needs no AppKit.",
     calls: reader("The reader of panes"),
   },
   {
     folder: "app/outside/iterm2/panes/tests/",
-    imports: ["CoreGraphics", "Foundation", "ITerm2", "Panes", "Testing"],
-    importFix: "The reader's tests hold its pure parts: the names of System Settings' pane and the rows told from a text written by hand.",
+    imports: ["CoreGraphics", "Foundation", "ITerm2", "Panes", "Security", "Testing"],
+    importFix: "The reader's tests hold its pure parts: the names of System Settings' pane, the rows told from a text written by hand, and which program may ask, with the test's own signature.",
     calls: [
       ...rules("A test of the reader of panes"),
       { call: "Accessibility", pattern: /\bAXUIElement\w*|\bAXIsProcessTrusted\w*|\bLivePanes\b|\bPaneAccess\b/g, fix: "A test process has no permission. The live reads are proven by tools/panes." },

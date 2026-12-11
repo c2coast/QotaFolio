@@ -6,11 +6,14 @@ import Foundation
 /// Reading needs the person's switch in System Settings and no entitlement and no key in `Info.plist`: the app
 /// runs outside the App Sandbox, which refuses the API whatever the entitlements, and the hardened runtime has no
 /// exception for it. A test process has no permission, so nothing here runs in a test.
+///
+/// A program that `Asker` refuses never asks: it is not allowed, and the question never comes up. So no unsigned
+/// build under the release's identifier pins the person's switch to itself.
 public nonisolated enum PaneAccess {
     /// Whether the app may read iTerm2's accessibility tree now. It never shows anything, so a caller may ask it as
     /// often as it likes.
     public static var isAllowed: Bool {
-        AXIsProcessTrusted()
+        Asker.this.mayAsk && AXIsProcessTrusted()
     }
 
     /// Brings up the system's own question, which names the app and opens System Settings at its pane. Nothing
@@ -18,7 +21,8 @@ public nonisolated enum PaneAccess {
     /// until the person has turned the switch on.
     @discardableResult
     public static func ask() -> Bool {
+        guard Asker.this.mayAsk else { return false }
         // The key is the value of kAXTrustedCheckOptionPrompt, written out because the constant is a mutable global.
-        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        return AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 }
