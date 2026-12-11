@@ -4,10 +4,12 @@
 // Claude Code's list is the only source of who exists and in what state. hub.ts reads it before each post and hands
 // it to `take` as a `roster` event, so the Room reads no clock and calls nothing: every event carries its time. An
 // agent's identity, parent, kind, status, model, effort, context and start come from the list taken last, but for an
-// end the mod heard while the list still says the agent runs. The Room keeps notes, by agent id, of what only the stream says: each loop's phase, its tool's caption and its lines. An event
-// for an agent it has no notes for starts them, and a list lets go of the notes of every agent that is neither the
-// main loop nor in it. The main loop is not in the list, so its own row comes from its notes. A tool's start is the
-// end of its block in the stream, and its end is the agent's next step, because the mod hooks no tool of Claude Code's.
+// end the mod heard while the list still says the agent runs. The Room keeps notes, by agent id, of what only the
+// stream says: each loop's phase, its tool's caption and its lines. An event for an agent it has no notes for starts
+// them, and a list lets go of the notes of every agent that is neither the main loop nor in it, but for an agent whose
+// end the mod heard, which the next post names once more. The main loop is not in the list, so its own row comes from
+// its notes. A tool's start is the end of its block in the stream, and its end is the agent's next step, because the
+// mod hooks no tool of Claude Code's.
 
 import { CaptionScanner, LINES, clean, clip, first, firstSentence, fold, gist, isAgentTool, last, said } from './lines.ts'
 
