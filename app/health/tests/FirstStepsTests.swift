@@ -8,7 +8,7 @@ import Testing
 struct FirstStepsTests {
     /// A Mac where everything is set up, in a release build.
     static let allWell = HealthFacts(
-        accounts: [AccountFact(name: "Work", provider: "Anthropic", signedIn: true)], connection: .connected, deckIsOn: true,
+        accounts: [AccountFact(id: AccountID("W"), name: "Work", provider: "Anthropic", signedIn: true)], connection: .connected, deckIsOn: true,
         panesAreAllowed: true, paneNames: ["Accessibility"], login: .on, sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0)
     )
 
@@ -25,7 +25,7 @@ struct FirstStepsTests {
         )
         #expect(steps(facts) == [
             ["accounts", "Add Account…"], ["claudeCode", "Connect Claude Code"],
-            ["panes", "Open System Settings…"], ["login", "Turn On"],
+            ["panes", "Allow…"], ["login", "Turn On"],
         ])
     }
 
@@ -39,14 +39,14 @@ struct FirstStepsTests {
         #expect(steps(facts) == [["claudeCode", "Connect Claude Code"], ["login", "Open Login Items…"]])
     }
 
-    @Test("A broken sign in, a Deck he turned off and sessions on an account QotaFolio cannot see are not first steps")
+    @Test("A broken sign-in, a Deck he turned off and sessions on an account that is not in QotaFolio are not first steps")
     func notFirstSteps() {
         var facts = Self.allWell
-        facts.accounts = [AccountFact(name: "Home", provider: "Anthropic", signedIn: false)]
+        facts.accounts = [AccountFact(id: AccountID("H"), name: "Home", provider: "Anthropic", signedIn: false)]
         facts.deckIsOn = false
         facts.sessions = SessionsFact(count: 2, onUnknownAccount: 1, withoutWeek: 0)
         let lines = Health.lines(facts)
-        #expect(lines.filter { $0.state != .ok }.map(\.id) == ["accounts.Home", "deck", "sessions"])
+        #expect(lines.filter { $0.state != .ok }.map(\.id) == ["accounts.H", "deck", "sessions"])
         #expect(Health.firstSteps(lines).isEmpty)
     }
 

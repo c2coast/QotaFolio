@@ -64,7 +64,7 @@ struct HealthRow: View {
 
     /// The part's name, with the account's, as the list's text writes it.
     private var name: String {
-        line.subject.map { "\(line.title) · \($0)" } ?? line.title
+        line.subject.map { "\(line.title) · \($0.name)" } ?? line.title
     }
 
     private var glyph: String {

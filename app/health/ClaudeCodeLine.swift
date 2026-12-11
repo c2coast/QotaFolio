@@ -12,7 +12,7 @@ public nonisolated enum ClaudeCodeLine {
         }
         // A press that failed is said while the line still offers the press, so the person reads why it did nothing.
         let failed = failure.map { "QotaFolio could not connect Claude Code: \($0)." }
-        let again = "Check that ~/.claude/skills is a folder you can write in, then press it again."
+        let again = "Check that ~/.claude/skills is a folder you can write in, then press Connect Claude Code again."
         switch connection {
         case nil:
             return nil
@@ -21,7 +21,7 @@ public nonisolated enum ClaudeCodeLine {
         case .notConnected?:
             return make(
                 failed ?? "Claude Code is not connected to QotaFolio.", .needsYou,
-                .init(.connectClaudeCode, words: failed == nil ? "A Claude Code session that is open then needs /reload-plugins." : again)
+                .init(.connectClaudeCode, words: failed == nil ? "After you connect, type /reload-plugins in any Claude Code session that is already open." : again)
             )
         case .noClaudeCode?:
             return make("This Mac has no Claude Code, so there is nothing to connect.", .ok)
@@ -32,12 +32,12 @@ public nonisolated enum ClaudeCodeLine {
             )
         case .taken?:
             return make(
-                "Something that is not QotaFolio's is where QotaFolio connects Claude Code, so QotaFolio leaves it alone.", .needsYou,
+                "Another file is already where QotaFolio connects Claude Code, so QotaFolio does not touch it.", .needsYou,
                 .init(words: "Move ~/.claude/skills/qotafolio out of the way, then press Connect Claude Code in QotaFolio's Settings.")
             )
         case .readOnly?:
             return make(
-                "QotaFolio runs from a disk image or from where it was downloaded, so it cannot connect Claude Code from there.", .needsYou,
+                "QotaFolio is running from a disk image or from its download folder, not from the Applications folder, so it cannot connect Claude Code.", .needsYou,
                 .init(words: "Quit QotaFolio, move it to the Applications folder, open it from there, then press Connect Claude Code.")
             )
         }

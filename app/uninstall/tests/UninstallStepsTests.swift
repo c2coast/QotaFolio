@@ -49,7 +49,7 @@ struct UninstallStepsTests {
     }
 
     @Test func `the end counts what is left`() {
-        #expect(UninstallWords.notDone(1) == "QotaFolio is uninstalled, except for one thing.")
+        #expect(UninstallWords.notDone(1) == "QotaFolio is uninstalled, except for 1 thing.")
         #expect(UninstallWords.notDone(2) == "QotaFolio is uninstalled, except for 2 things.")
     }
 }

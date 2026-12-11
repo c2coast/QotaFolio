@@ -5,7 +5,8 @@
   qfv-steps --selftest
 
 `qfv steps` runs this on the lane's running instance, started by `qfv launch <recording>` on a first launch. It opens the
-panel as a person does, reads the first steps, presses the step that opens System Settings, presses Connect Claude Code and
+panel as a person does, reads the first steps, presses Allow… on the panes step, which asks the system's own question and
+then opens System Settings at the pane, presses Connect Claude Code and
 reads the link it made in the launch's scratch home, reads that the step leaves the plate, opens Settings at its Health tab
 and reads the list, closes the first steps with their cross (when a step still waits), and reads that they stay closed.
 
@@ -16,12 +17,13 @@ QOTAFOLIO_UI_DECK=1, no session. It is never worked out by the Health list's own
 read iTerm2's panes (the same exact text is held either way, so is the list that follows from it), and the version of macOS,
 which names the pane of System Settings.
 
-A recording that this holds is `empty` (no account), `face` (four accounts signed in), `states` (one needs its sign in after
-the launch's first asking) and `mixed` (one needs its sign in at once).
+A recording that this holds is `empty` (no account), `face` (four accounts signed in), `states` (one needs sign-in after
+the launch's first asking) and `mixed` (one needs sign-in at once). An account's line is named by the account's id, which
+the stage makes from the recording's name and the account's, as app/stage/Lane.swift's `StageAccount` documents it.
 
 The last line starts with `steps: pass` or `steps: fail`. Exit 0 on a pass.
 """
-import json, os, re, subprocess, sys, time
+import hashlib, json, os, re, subprocess, sys, time, uuid
 
 # ---- What is true, written by hand -----------------------------------------------------------------------------------------
 
@@ -36,6 +38,13 @@ PLATE, CLOSE_LABEL, TITLE = "qotafolio.firstSteps", "Close the first steps", "Fi
 FOOTER = "qota doctor prints the same list in Terminal."
 BROWSER = "Privacy_Accessibility"
 OVER_KEY = "panel.firstSteps.over.v1"
+
+
+def account_id(recording, name):
+    """The id the stage gives a recording's account: a UUID of version 8 from the SHA-256 of the two names, upper case."""
+    b = bytearray(hashlib.sha256(f"qotafolio stage {recording}/{name}".encode()).digest()[:16])
+    b[6], b[8] = 0x80 | (b[6] & 0x0F), 0x80 | (b[8] & 0x3F)
+    return str(uuid.UUID(bytes=bytes(b))).upper()
 
 
 def pane_names(macos):
@@ -69,23 +78,23 @@ def rows(recording, panes_allowed, deck_on, macos, claude=None):
         out.append(Row("accounts", "Accounts", "needs you", "No account is signed in.", None, "Add Account…", setup=True))
     for name, signed_in in accounts:
         if signed_in:
-            out.append(Row(f"accounts.{name}", f"Account · {name}", "ok", f"{name} is signed in."))
+            out.append(Row(f"accounts.{account_id(recording, name)}", f"Account · {name}", "ok", f"{name} is signed in."))
         else:
-            out.append(Row(f"accounts.{name}", f"Account · {name}", "broken", f"{name} needs its sign in.", None, "Sign In…"))
+            out.append(Row(f"accounts.{account_id(recording, name)}", f"Account · {name}", "broken", f"{name} needs sign-in.", None, "Sign In…"))
     if claude == "open":
         out.append(Row("claudeCode", "Claude Code", "needs you", "Claude Code is not connected to QotaFolio.",
-                       "A Claude Code session that is open then needs /reload-plugins.", "Connect Claude Code", setup=True))
+                       "After you connect, type /reload-plugins in any Claude Code session that is already open.", "Connect Claude Code", setup=True))
     elif claude == "connected":
         out.append(Row("claudeCode", "Claude Code", "ok", "Claude Code is connected to QotaFolio.", setup=True))
     out.append(Row("deck", "The Deck", "ok", "The Deck shows over iTerm2.") if deck_on
                else Row("deck", "The Deck", "off", "The Deck is off.", None, "Turn On"))
     if panes_allowed:
-        out.append(Row("panes", "iTerm2's panes", "ok", "QotaFolio may read iTerm2's panes, so the Deck lies on the agents' rows."))
+        out.append(Row("panes", "Reading iTerm2's panes", "ok", "QotaFolio is allowed to read iTerm2's panes, so the Deck sits on the agents' rows."))
     else:
-        out.append(Row("panes", "iTerm2's panes", "needs you",
-                       "QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows.",
-                       f"Open System Settings and turn QotaFolio on under {pane_names(macos)}. If it is on already, select it, "
-                       "remove it with the minus button, and allow it again.", "Open System Settings…", setup=True))
+        out.append(Row("panes", "Reading iTerm2's panes", "needs you",
+                       "QotaFolio is not allowed to read iTerm2's panes, so the Deck sits over the window, not on the agents' rows.",
+                       f"Turn QotaFolio on in System Settings, under {pane_names(macos)}. If it is on already, "
+                       "remove it with the minus button, then press Allow… again.", "Allow…", setup=True))
     out.append(Row("sessions", "Sessions", "ok", "No Claude Code session is at work."))
     return out
 
@@ -97,7 +106,7 @@ def summary(lines):
         said.append("1 step waits for you." if waiting == 1 else f"{waiting} steps wait for you.")
     if broken:
         said.append("1 part stopped working." if broken == 1 else f"{broken} parts stopped working.")
-    return " ".join(said) or "Everything is set up."
+    return " ".join(said) or "Nothing waits for you."
 
 
 def first_steps(lines, recording):
@@ -543,7 +552,7 @@ def selftest():
             expect(f"{tag}: no scratch home, no Claude Code row", judge_health(health_of(none), none), True)
             expect(f"{tag}: no scratch home, a Claude Code row shows", judge_health(health_of(opened), none), False)
     expect("summary connected, panes waiting", [("s", summary(rows("empty", False, False, "27.2", "connected")) == "2 steps wait for you.", "")], True)
-    expect("summary connected, nothing waiting", [("s", summary(rows("face", True, False, "27.2", "connected")) == "Everything is set up.", "")], True)
+    expect("summary connected, nothing waiting", [("s", summary(rows("face", True, False, "27.2", "connected")) == "Nothing waits for you.", "")], True)
 
     # The link a press of Connect makes.
     import tempfile

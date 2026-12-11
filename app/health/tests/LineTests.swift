@@ -3,8 +3,8 @@ import Health
 import Kit
 import Testing
 
-/// Each line's states, with the sentence written out by hand. The words are plain: one complete sentence, and the
-/// same name for the same thing every time: "the Deck", "Claude Code", "QotaFolio", "sign in".
+/// Each line's states, with the sentence written out by hand. The words are plain: complete sentences, and the
+/// same name for the same thing every time: "the Deck", "Claude Code", "QotaFolio", "sign-in".
 @Suite("The Health list's lines")
 struct LineTests {
     /// The line as four values: its state, its sentence, the words beside its step's button, and the button's action.
@@ -21,19 +21,22 @@ struct LineTests {
         #expect(AppLine.line(version: "1.12.0", running: true).part == .app)
     }
 
-    @Test("An account is signed in, or needs its sign in, with the provider's reason when the app kept it")
+    @Test("An account is signed in, or needs sign-in, with the provider's words when the app kept them, and its line is named by its id")
     func accounts() {
         let said = AccountLines.lines([
-            AccountFact(name: "Work", provider: "Anthropic", signedIn: true),
-            AccountFact(name: "Home", provider: "Anthropic", signedIn: false),
-            AccountFact(name: "Lab", provider: "OpenAI", signedIn: false, reason: "Refresh token not found or invalid"),
+            AccountFact(id: AccountID("W"), name: "Work", provider: "Anthropic", signedIn: true),
+            AccountFact(id: AccountID("H"), name: "Home", provider: "Anthropic", signedIn: false),
+            AccountFact(id: AccountID("L"), name: "Lab", provider: "OpenAI", signedIn: false, reason: "Refresh token not found or invalid"),
+            AccountFact(id: AccountID("H2"), name: "Home", provider: "Anthropic", signedIn: true),
         ])
-        #expect(said.map(\.id) == ["accounts.Work", "accounts.Home", "accounts.Lab"])
+        #expect(said.map(\.id) == ["accounts.W", "accounts.H", "accounts.L", "accounts.H2"])
+        #expect(said.map { $0.subject?.name } == ["Work", "Home", "Lab", "Home"])
         #expect(said.map { say($0) } == [
             ["ok", "Work is signed in.", nil, nil],
-            ["broken", "Home needs its sign in.", nil, "signIn"],
-            ["broken", #"Lab needs its sign in, because OpenAI refused to renew it and said "Refresh token not found or invalid"."#,
+            ["broken", "Home needs sign-in.", nil, "signIn"],
+            ["broken", #"Lab needs sign-in. OpenAI would not renew it and said: "Refresh token not found or invalid"."#,
              nil, "signIn"],
+            ["ok", "Home is signed in.", nil, nil],
         ])
     }
 
@@ -51,7 +54,7 @@ struct LineTests {
         #expect(say(ClaudeCodeLine.line(.connected)) == ["ok", "Claude Code is connected to QotaFolio.", nil, nil])
         #expect(say(ClaudeCodeLine.line(.notConnected)) == [
             "needsYou", "Claude Code is not connected to QotaFolio.",
-            "A Claude Code session that is open then needs /reload-plugins.", "connectClaudeCode",
+            "After you connect, type /reload-plugins in any Claude Code session that is already open.", "connectClaudeCode",
         ])
         #expect(say(ClaudeCodeLine.line(.noClaudeCode)) == ["ok", "This Mac has no Claude Code, so there is nothing to connect.", nil, nil])
         #expect(say(ClaudeCodeLine.line(.elsewhere("/Applications/QotaFolio.app"))) == [
@@ -59,11 +62,11 @@ struct LineTests {
             nil, "connectClaudeCode",
         ])
         #expect(say(ClaudeCodeLine.line(.taken)) == [
-            "needsYou", "Something that is not QotaFolio's is where QotaFolio connects Claude Code, so QotaFolio leaves it alone.",
+            "needsYou", "Another file is already where QotaFolio connects Claude Code, so QotaFolio does not touch it.",
             "Move ~/.claude/skills/qotafolio out of the way, then press Connect Claude Code in QotaFolio's Settings.", nil,
         ])
         #expect(say(ClaudeCodeLine.line(.readOnly)) == [
-            "needsYou", "QotaFolio runs from a disk image or from where it was downloaded, so it cannot connect Claude Code from there.",
+            "needsYou", "QotaFolio is running from a disk image or from its download folder, not from the Applications folder, so it cannot connect Claude Code.",
             "Quit QotaFolio, move it to the Applications folder, open it from there, then press Connect Claude Code.", nil,
         ])
     }
@@ -72,11 +75,11 @@ struct LineTests {
     func claudeCodePress() {
         #expect(say(ClaudeCodeLine.line(.notConnected, failure: "Permission denied")) == [
             "needsYou", "QotaFolio could not connect Claude Code: Permission denied.",
-            "Check that ~/.claude/skills is a folder you can write in, then press it again.", "connectClaudeCode",
+            "Check that ~/.claude/skills is a folder you can write in, then press Connect Claude Code again.", "connectClaudeCode",
         ])
         #expect(say(ClaudeCodeLine.line(.elsewhere("/Applications/QotaFolio.app"), failure: "Not a directory")) == [
             "needsYou", "QotaFolio could not connect Claude Code: Not a directory.",
-            "Check that ~/.claude/skills is a folder you can write in, then press it again.", "connectClaudeCode",
+            "Check that ~/.claude/skills is a folder you can write in, then press Connect Claude Code again.", "connectClaudeCode",
         ])
         #expect(say(ClaudeCodeLine.line(.connected, failure: "Permission denied")) == ["ok", "Claude Code is connected to QotaFolio.", nil, nil])
         #expect(ClaudeCodeLine.line(nil) == nil)
@@ -93,23 +96,26 @@ struct LineTests {
     @Test("Reading iTerm2's panes is allowed, or not, and the step covers a switch that is off and an entry that went stale")
     func panes() {
         #expect(say(PanesLine.line(isAllowed: true, paneNames: ["Accessibility"])) == [
-            "ok", "QotaFolio may read iTerm2's panes, so the Deck lies on the agents' rows.", nil, nil,
+            "ok", "QotaFolio is allowed to read iTerm2's panes, so the Deck sits on the agents' rows.", nil, nil,
         ])
-        let not = "QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows."
-        let off = "If it is on already, select it, remove it with the minus button, and allow it again."
+        let not = "QotaFolio is not allowed to read iTerm2's panes, so the Deck sits over the window, not on the agents' rows."
+        let off = "If it is on already, remove it with the minus button, then press Allow… again."
         #expect(say(PanesLine.line(isAllowed: false, paneNames: ["Accessibility"])) == [
-            "needsYou", not, "Open System Settings and turn QotaFolio on under Accessibility. " + off, "openAccessSettings",
+            "needsYou", not, "Turn QotaFolio on in System Settings, under Accessibility. " + off, "allowPanes",
         ])
         #expect(say(PanesLine.line(isAllowed: false, paneNames: ["System & App Protection Override", "Accessibility"])) == [
-            "needsYou", not, "Open System Settings and turn QotaFolio on under System & App Protection Override or Accessibility. " + off, "openAccessSettings",
+            "needsYou", not, "Turn QotaFolio on in System Settings, under System & App Protection Override or Accessibility. " + off, "allowPanes",
         ])
+        #expect(PanesLine.line(isAllowed: false, paneNames: ["Accessibility"]).title == "Reading iTerm2's panes")
+        #expect(HealthLine.Step.Action.allowPanes.label == "Allow…")
+        #expect(HealthLine.Step.Action.allowPanes.instruction(subject: nil) == "Press Allow… beside Reading iTerm2's panes in QotaFolio's Settings.")
     }
 
     @Test("A build that may not ask says so, and offers no step, since no switch in System Settings allows it")
     func panesNeverAsked() {
         #expect(say(PanesLine.line(isAllowed: false, mayAsk: false, paneNames: ["Accessibility"])) == [
             "off",
-            "This build of QotaFolio is not the signed release, so it never asks to read iTerm2's panes, and the Deck lies over the window and not on the agents' rows.",
+            "This build is not the signed release, so it never reads iTerm2's panes. The Deck sits over the window, not on the agents' rows.",
             nil, nil,
         ])
     }
@@ -122,7 +128,7 @@ struct LineTests {
         ])
         #expect(say(LoginLine.line(.waitingForApproval)) == [
             "needsYou", "macOS is waiting for you to approve QotaFolio in Login Items.",
-            "Open System Settings, go to Login Items, and turn QotaFolio on.", "openLoginItemsSettings",
+            "Open System Settings, go to General, then Login Items, and turn QotaFolio on.", "openLoginItemsSettings",
         ])
         #expect(LoginLine.line(nil) == nil)
     }
@@ -135,16 +141,16 @@ struct LineTests {
             "ok", "Every Claude Code session at work runs on an account QotaFolio can see.", nil, nil,
         ])
         #expect(say(SessionsLine.line(SessionsFact(count: 2, onUnknownAccount: 1, withoutWeek: 0))) == [
-            "needsYou", "1 Claude Code session is at work on an account that QotaFolio cannot see.", step, "addAccount",
+            "needsYou", "1 Claude Code session is at work on an account that is not in QotaFolio.", step, "addAccount",
         ])
         #expect(say(SessionsLine.line(SessionsFact(count: 3, onUnknownAccount: 2, withoutWeek: 0))) == [
-            "needsYou", "2 Claude Code sessions are at work on accounts that QotaFolio cannot see.", step, "addAccount",
+            "needsYou", "2 Claude Code sessions are at work on accounts that are not in QotaFolio.", step, "addAccount",
         ])
         #expect(say(SessionsLine.line(SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 1))) == [
             "ok", "1 Claude Code session runs on a plan with no weekly limit, so QotaFolio has no week to show.", nil, nil,
         ])
         #expect(say(SessionsLine.line(SessionsFact(count: 4, onUnknownAccount: 1, withoutWeek: 2))) == [
-            "needsYou", "1 Claude Code session is at work on an account that QotaFolio cannot see. "
+            "needsYou", "1 Claude Code session is at work on an account that is not in QotaFolio. "
                 + "2 Claude Code sessions run on a plan with no weekly limit, so QotaFolio has no week to show.", step, "addAccount",
         ])
     }

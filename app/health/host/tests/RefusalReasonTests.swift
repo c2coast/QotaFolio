@@ -38,20 +38,20 @@ struct RefusalReasonTests {
     @Test("The line says what Anthropic said when it refused to renew the sign-in")
     func providersWords() async throws {
         let line = try await line(after: #"{"error": "invalid_grant", "error_description": "Refresh token not found or invalid"}"#)
-        #expect(line.says == #"Work needs its sign in, because Anthropic refused to renew it and said "Refresh token not found or invalid"."#)
+        #expect(line.says == #"Work needs sign-in. Anthropic would not renew it and said: "Refresh token not found or invalid"."#)
         #expect(line.state == .broken)
         #expect(line.step?.action == .signIn)
     }
 
-    @Test("A description that holds the refresh token is withheld, and the line says only that the account needs its sign in")
+    @Test("A description that holds the refresh token is withheld, and the line says only that the account needs sign-in")
     func withheld() async throws {
         let line = try await line(after: #"{"error": "invalid_grant", "error_description": "Refresh token refresh-1 not found or invalid"}"#)
-        #expect(line.says == "Work needs its sign in.")
+        #expect(line.says == "Work needs sign-in.")
     }
 
     @Test("A refusal with no description gives the line without a reason")
     func unsaid() async throws {
         let line = try await line(after: #"{"error": "invalid_grant"}"#)
-        #expect(line.says == "Work needs its sign in.")
+        #expect(line.says == "Work needs sign-in.")
     }
 }

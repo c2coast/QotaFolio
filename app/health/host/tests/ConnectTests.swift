@@ -28,7 +28,7 @@ struct ConnectTests {
             version: "1.12.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
             claudeCode: { connection?.reading() }, login: { nil }, panesAreAllowed: { true }, paneNames: ["Accessibility"]
         )
-        let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, openAccessSettings: {},
+        let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {},
                                     openAtLogin: {}, openLoginItemsSettings: {})
         let board = HealthBoard(defaults: UserDefaults(suiteName: root.appending(path: "preferences").path)!, actions: nothing)
         board.attach(read: { host.lines(weeks: []) }, connectClaudeCode: { connection?.connect() })
@@ -70,7 +70,7 @@ struct ConnectTests {
         let failed = try #require(claudeCode(board))
         #expect(failed.state == .needsYou)
         #expect(failed.says == "QotaFolio could not connect Claude Code: Permission denied.")
-        #expect(failed.step?.words == "Check that ~/.claude/skills is a folder you can write in, then press it again.")
+        #expect(failed.step?.words == "Check that ~/.claude/skills is a folder you can write in, then press Connect Claude Code again.")
         #expect(failed.step?.action == .connectClaudeCode)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: skills.path)

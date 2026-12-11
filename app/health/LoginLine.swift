@@ -29,7 +29,7 @@ public nonisolated enum LoginLine {
         case .waitingForApproval?:
             return make(
                 "macOS is waiting for you to approve QotaFolio in Login Items.", .needsYou,
-                .init(.openLoginItemsSettings, words: "Open System Settings, go to Login Items, and turn QotaFolio on.")
+                .init(.openLoginItemsSettings, words: "Open System Settings, go to General, then Login Items, and turn QotaFolio on.")
             )
         }
     }

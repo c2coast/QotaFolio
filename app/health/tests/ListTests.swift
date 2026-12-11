@@ -20,14 +20,14 @@ struct ListTests {
 
     /// A Mac where everything is set up, in a release build.
     static let allWell = HealthFacts(
-        accounts: [AccountFact(name: "Work", provider: "Anthropic", signedIn: true)], connection: .connected, deckIsOn: true,
+        accounts: [AccountFact(id: AccountID("W"), name: "Work", provider: "Anthropic", signedIn: true)], connection: .connected, deckIsOn: true,
         panesAreAllowed: true, paneNames: ["Accessibility"], login: .on, sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0)
     )
 
     @Test("The list is in the order of the parts, and a view reads it without the app's line")
     func order() {
         let lines = Health.lines(Self.allWell)
-        #expect(lines.map(\.id) == ["accounts.Work", "claudeCode", "deck", "panes", "login", "sessions"])
+        #expect(lines.map(\.id) == ["accounts.W", "claudeCode", "deck", "panes", "login", "sessions"])
         #expect(!lines.contains { $0.part == .app })
         #expect(lines.map(\.part.rawValue) == lines.map(\.part.rawValue).sorted { index($0) < index($1) })
     }
@@ -38,7 +38,7 @@ struct ListTests {
     func developmentBuild() {
         var facts = Self.allWell
         facts.login = nil
-        #expect(Health.lines(facts).map(\.id) == ["accounts.Work", "claudeCode", "deck", "panes", "sessions"])
+        #expect(Health.lines(facts).map(\.id) == ["accounts.W", "claudeCode", "deck", "panes", "sessions"])
     }
 
     @Test("A Mac where everything is set up prints every line ok, and says so")
@@ -48,11 +48,11 @@ struct ListTests {
             ok         Account Work: Work is signed in.
             ok         Claude Code: Claude Code is connected to QotaFolio.
             ok         The Deck: The Deck shows over iTerm2.
-            ok         iTerm2's panes: QotaFolio may read iTerm2's panes, so the Deck lies on the agents' rows.
+            ok         Reading iTerm2's panes: QotaFolio is allowed to read iTerm2's panes, so the Deck sits on the agents' rows.
             ok         Open at login: QotaFolio opens when you log in.
             ok         Sessions: Every Claude Code session at work runs on an account QotaFolio can see.
 
-            Everything is set up.
+            Nothing waits for you.
 
             """)
     }
@@ -68,10 +68,10 @@ struct ListTests {
             needs you  Accounts: No account is signed in.
                        Step: Open QotaFolio from the menu bar and add an account.
             needs you  Claude Code: Claude Code is not connected to QotaFolio.
-                       Step: Press Connect Claude Code in QotaFolio's Settings. A Claude Code session that is open then needs /reload-plugins.
+                       Step: Press Connect Claude Code in QotaFolio's Settings. After you connect, type /reload-plugins in any Claude Code session that is already open.
             ok         The Deck: The Deck shows over iTerm2.
-            needs you  iTerm2's panes: QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows.
-                       Step: Open System Settings and turn QotaFolio on under Accessibility. If it is on already, select it, remove it with the minus button, and allow it again.
+            needs you  Reading iTerm2's panes: QotaFolio is not allowed to read iTerm2's panes, so the Deck sits over the window, not on the agents' rows.
+                       Step: Press Allow… beside Reading iTerm2's panes in QotaFolio's Settings. Turn QotaFolio on in System Settings, under Accessibility. If it is on already, remove it with the minus button, then press Allow… again.
             off        Open at login: QotaFolio does not open when you log in.
                        Step: Turn on Open QotaFolio at login in QotaFolio's Settings.
             ok         Sessions: No Claude Code session is at work.
@@ -81,13 +81,13 @@ struct ListTests {
             """)
     }
 
-    @Test("A sign in that died is broken and counts apart from the steps that wait, and a Deck switched off is not counted at all")
+    @Test("A sign-in that died is broken and counts apart from the steps that wait, and a Deck switched off is not counted at all")
     func textBroken() {
         var facts = Self.allWell
-        facts.accounts = [AccountFact(name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")]
+        facts.accounts = [AccountFact(id: AccountID("H"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")]
         facts.deckIsOn = false
         #expect(Health.text(facts, version: "1.12.0").split(separator: "\n").suffix(from: 1).prefix(5).joined(separator: "\n") == """
-            broken     Account Home: Home needs its sign in, because Anthropic refused to renew it and said "Refresh token not found or invalid".
+            broken     Account Home: Home needs sign-in. Anthropic would not renew it and said: "Refresh token not found or invalid".
                        Step: Sign in to Home again from QotaFolio's panel.
             ok         Claude Code: Claude Code is connected to QotaFolio.
             off        The Deck: The Deck is off.

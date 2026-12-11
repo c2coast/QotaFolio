@@ -5,12 +5,13 @@ import Foundation
 /// list, `qota doctor` prints the text, and the panel's first steps are the lines that need the person.
 ///
 /// - `part`: which part of the product the line is about. The list is in the order of `Part`'s cases.
-/// - `subject`: what the line is about within its part, as an account's name, where a part has a line for each.
+/// - `subject`: the account the line is about, where a part has a line for each account: its id, which names the
+///   line and the account its step acts on, and its name, which the words use.
 /// - `title`: the part's name as a person reads it, such as "Claude Code".
-/// - `says`: what is true now, as one sentence.
+/// - `says`: what is true now, in a sentence, and a second where someone else's words say why.
 /// - `state`: `ok` when the part works or is set up, `needsYou` when it waits for the person's step, `broken` when
-///   it stopped working, and `off` when the part is switched off or was never switched on: nothing is wrong, and
-///   nothing waits for the person, who may have switched it off on purpose.
+///   it stopped working, and `off` when the part is switched off, by the person or by the build: nothing is wrong,
+///   and nothing waits for the person.
 /// - `step`: what the person does, when there is something to do. A line that is `ok` has none. A line that is `off`
 ///   may carry the step that switches the part on, which a view offers and the first steps may skip.
 public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
@@ -29,7 +30,7 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
     public struct Step: Equatable, Sendable {
         /// What a button for a step does, with its name on the screen and, for the terminal, where it is.
         public enum Action: String, Sendable, CaseIterable {
-            case addAccount, signIn, connectClaudeCode, turnDeckOn, openAccessSettings, openAtLogin, openLoginItemsSettings
+            case addAccount, signIn, connectClaudeCode, turnDeckOn, allowPanes, openAtLogin, openLoginItemsSettings
 
             /// The button's name: one to three words in Title Case, with "…" when it opens something.
             public var label: String {
@@ -38,21 +39,22 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
                 case .signIn: "Sign In…"
                 case .connectClaudeCode: "Connect Claude Code"
                 case .turnDeckOn, .openAtLogin: "Turn On"
-                case .openAccessSettings: "Open System Settings…"
+                case .allowPanes: "Allow…"
                 case .openLoginItemsSettings: "Open Login Items…"
                 }
             }
 
             /// Where the button is, as the terminal says it to a person who reads no screen, for a line about
-            /// `subject`. Nil for a button that opens System Settings: the step's words say that, and the rest.
-            public func instruction(subject: String?) -> String? {
+            /// `subject`. Nil for the button that opens Login Items: the step's words say that, and the rest.
+            public func instruction(subject: Subject?) -> String? {
                 switch self {
                 case .addAccount: "Open QotaFolio from the menu bar and add an account."
-                case .signIn: "Sign in to \(subject ?? "the account") again from QotaFolio's panel."
+                case .signIn: "Sign in to \(subject?.name ?? "the account") again from QotaFolio's panel."
                 case .connectClaudeCode: "Press Connect Claude Code in QotaFolio's Settings."
                 case .turnDeckOn: "Turn on Show the Deck over iTerm2 in QotaFolio's Settings."
                 case .openAtLogin: "Turn on Open QotaFolio at login in QotaFolio's Settings."
-                case .openAccessSettings, .openLoginItemsSettings: nil
+                case .allowPanes: "Press Allow… beside Reading iTerm2's panes in QotaFolio's Settings."
+                case .openLoginItemsSettings: nil
                 }
             }
         }
@@ -72,16 +74,28 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// The account a line is about, in a part that has a line for each account.
+    public struct Subject: Equatable, Sendable {
+        /// The account's own id, which names the line and the account its step acts on: two accounts may share a name.
+        public let account: AccountID
+        /// The name the person gave the account, which the words use.
+        public let name: String
+
+        public init(account: AccountID, name: String) {
+            (self.account, self.name) = (account, name)
+        }
+    }
+
     public let part: Part
-    public let subject: String?
+    public let subject: Subject?
     public let title: String
     public let says: String
     public let state: State
     public let step: Step?
 
-    public var id: String { subject.map { "\(part.rawValue).\($0)" } ?? part.rawValue }
+    public var id: String { subject.map { "\(part.rawValue).\($0.account.rawValue)" } ?? part.rawValue }
 
-    public init(part: Part, subject: String? = nil, title: String, says: String, state: State, step: Step? = nil) {
+    public init(part: Part, subject: Subject? = nil, title: String, says: String, state: State, step: Step? = nil) {
         (self.part, self.subject, self.title, self.says, self.state, self.step) = (part, subject, title, says, state, step)
     }
 }

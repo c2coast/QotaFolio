@@ -65,12 +65,13 @@ public nonisolated enum UninstallWords {
     /// What goes, a line for each, in the order a person cares about.
     public static let removes = [
         "The sign-ins it holds, your account list with its usage history, and your settings.",
-        "Its link in Claude Code, so new sessions no longer have its tools, and the qota command.",
+        "Its connection to Claude Code, so new sessions no longer have its tools.",
+        "The qota command.",
         "Its permission to read iTerm2's panes.",
         "QotaFolio itself, which goes to the Trash.",
     ]
 
-    public static let removesIntro = "QotaFolio removes everything it put on this Mac, then quits:"
+    public static let removesIntro = "QotaFolio removes everything it put on this Mac:"
 
     /// What stays, and what the removal ends on a provider's side.
     public static let stays = "Your Anthropic and ChatGPT accounts stay as they are. QotaFolio ends the permission it holds on your Anthropic account. ChatGPT offers no way to do that, so its permission stays until you remove it yourself."
@@ -83,15 +84,15 @@ public nonisolated enum UninstallWords {
 
     /// The end, when every step went.
     public static let done = "QotaFolio is uninstalled."
-    public static let doneDetail = "It is in the Trash. Quit it to finish."
+    public static let doneDetail = "QotaFolio is in the Trash. Press Quit QotaFolio to finish."
 
     /// The end, when a step did not go.
     public static func notDone(_ count: Int) -> String {
-        count == 1 ? "QotaFolio is uninstalled, except for one thing." : "QotaFolio is uninstalled, except for \(count) things."
+        count == 1 ? "QotaFolio is uninstalled, except for 1 thing." : "QotaFolio is uninstalled, except for \(count) things."
     }
 
     public static let leftIntro = "Still on this Mac:"
 
     /// What Uninstall never removes, said at its end, because macOS or other programs keep it.
-    public static let kept = "macOS keeps the empty folders that version 1.0.0 and its widget had, if you used them, and the folder ~/.local/bin stays for the other programs that use it."
+    public static let kept = "A few empty folders stay, because macOS or other programs use them."
 }

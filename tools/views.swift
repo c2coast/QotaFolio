@@ -18,7 +18,7 @@ struct Moment {
 }
 
 let sessions = SessionsFact(count: 0, onUnknownAccount: 0, withoutWeek: 0)
-let work = AccountFact(name: "Work", provider: "Anthropic", signedIn: true)
+let work = AccountFact(id: Kit.AccountID("work"), name: "Work", provider: "Anthropic", signedIn: true)
 let moments = [
     Moment(name: "first-launch", facts: HealthFacts(
         accounts: [], connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
@@ -33,7 +33,7 @@ let moments = [
         accounts: [], connection: .readOnly, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
         login: .off, sessions: sessions)),
     Moment(name: "broken", facts: HealthFacts(
-        accounts: [work, AccountFact(name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
+        accounts: [work, AccountFact(id: Kit.AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
         connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
         login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
     Moment(name: "not-the-release", facts: HealthFacts(
@@ -123,7 +123,7 @@ struct Slab<Content: View>: View {
     try rep.representation(using: .png, properties: [:])!.write(to: file)
 }
 
-@MainActor let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, openAccessSettings: {},
+@MainActor let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {},
                             openAtLogin: {}, openLoginItemsSettings: {})
 
 /// Draws a board's Settings tab and, while it has first steps, its panel, light and dark.

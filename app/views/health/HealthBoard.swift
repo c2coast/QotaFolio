@@ -4,37 +4,37 @@ import Kit
 import Observation
 
 /// What each step's button does: one function for each action, which the app wires to the part it acts on.
-/// `signIn` is handed the name of the account whose line it is.
+/// `signIn` is handed the id of the account whose line it is, because two accounts may share a name.
 public struct HealthActions {
     public var addAccount: @MainActor () -> Void
-    public var signIn: @MainActor (_ account: String) -> Void
+    public var signIn: @MainActor (_ account: AccountID) -> Void
     public var connectClaudeCode: @MainActor () -> Void
     public var turnDeckOn: @MainActor () -> Void
-    public var openAccessSettings: @MainActor () -> Void
+    public var allowPanes: @MainActor () -> Void
     public var openAtLogin: @MainActor () -> Void
     public var openLoginItemsSettings: @MainActor () -> Void
 
     public init(
         addAccount: @escaping @MainActor () -> Void,
-        signIn: @escaping @MainActor (_ account: String) -> Void,
+        signIn: @escaping @MainActor (_ account: AccountID) -> Void,
         connectClaudeCode: @escaping @MainActor () -> Void,
         turnDeckOn: @escaping @MainActor () -> Void,
-        openAccessSettings: @escaping @MainActor () -> Void,
+        allowPanes: @escaping @MainActor () -> Void,
         openAtLogin: @escaping @MainActor () -> Void,
         openLoginItemsSettings: @escaping @MainActor () -> Void
     ) {
         (self.addAccount, self.signIn, self.connectClaudeCode, self.turnDeckOn)
             = (addAccount, signIn, connectClaudeCode, turnDeckOn)
-        (self.openAccessSettings, self.openAtLogin, self.openLoginItemsSettings) = (openAccessSettings, openAtLogin, openLoginItemsSettings)
+        (self.allowPanes, self.openAtLogin, self.openLoginItemsSettings) = (allowPanes, openAtLogin, openLoginItemsSettings)
     }
 
-    @MainActor func perform(_ action: HealthLine.Step.Action, subject: String?) {
+    @MainActor func perform(_ action: HealthLine.Step.Action, subject: HealthLine.Subject?) {
         switch action {
         case .addAccount: addAccount()
-        case .signIn: if let subject { signIn(subject) }
+        case .signIn: if let subject { signIn(subject.account) }
         case .connectClaudeCode: connectClaudeCode()
         case .turnDeckOn: turnDeckOn()
-        case .openAccessSettings: openAccessSettings()
+        case .allowPanes: allowPanes()
         case .openAtLogin: openAtLogin()
         case .openLoginItemsSettings: openLoginItemsSettings()
         }
@@ -47,7 +47,7 @@ public struct HealthActions {
 /// done leaves without a wait.
 ///
 /// The first steps are for a Mac being set up. They are over when the person closes them, or at the first read in
-/// which none waits, and they do not come back: the preferences keep that. Settings always has the whole list.
+/// which no first step is left, and they do not come back: the preferences keep that. Settings always has the whole list.
 @MainActor @Observable
 public final class HealthBoard {
     public static let firstStepsOverKey = "panel.firstSteps.over.v1"
@@ -78,7 +78,7 @@ public final class HealthBoard {
         return Health.firstSteps(lines)
     }
 
-    /// Reads the lines again. A read in which no first step waits ends the first steps.
+    /// Reads the lines again. A read in which no first step is left ends the first steps.
     public func refresh() async {
         let now = await read()
         if now != lines { lines = now }

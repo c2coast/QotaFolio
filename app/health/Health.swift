@@ -46,7 +46,7 @@ public nonisolated enum Health {
     static let setUp: Set<HealthLine.Part> = [.accounts, .claudeCode, .panes, .login]
 
     /// The first steps, which the panel shows: each line of a part a person sets up that waits for him or is off,
-    /// and has a step. A step that is done leaves. An account whose sign in ended is a repair, which its card shows.
+    /// and has a step. A step that is done leaves. An account whose sign-in ended is a repair, which its card shows.
     public static func firstSteps(_ lines: [HealthLine]) -> [HealthLine] {
         lines.filter { setUp.contains($0.part) && ($0.state == .needsYou || $0.state == .off) && $0.step != nil }
     }

@@ -75,8 +75,8 @@ enum HubTool {
         ]
         let facts = HealthFacts(
             accounts: [
-                AccountFact(name: "Alpha", provider: "Anthropic", signedIn: true),
-                AccountFact(name: "Beta", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid"),
+                AccountFact(id: AccountID("alpha"), name: "Alpha", provider: "Anthropic", signedIn: true),
+                AccountFact(id: AccountID("beta"), name: "Beta", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid"),
             ],
             connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"], login: nil,
             sessions: SessionsFact(weeks: weeks, accounts: accounts, newest: [])

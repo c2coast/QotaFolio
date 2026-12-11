@@ -46,7 +46,7 @@ public struct HealthHost {
         let kept = configs.map { Kit.Account($0) }
         let said = zip(configs, kept).map { config, account in
             let signedIn = account.status == .connected
-            return AccountFact(name: account.name, provider: account.provider.name, signedIn: signedIn, reason: signedIn ? nil : refusal(config.id))
+            return AccountFact(id: account.id, name: account.name, provider: account.provider.name, signedIn: signedIn, reason: signedIn ? nil : refusal(config.id))
         }
         let link = claudeCode()
         return HealthFacts(

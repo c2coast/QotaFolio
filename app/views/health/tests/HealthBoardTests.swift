@@ -28,10 +28,10 @@ struct HealthBoardTests {
     static func actions(_ presses: Presses) -> HealthActions {
         HealthActions(
             addAccount: { presses.all.append("addAccount") },
-            signIn: { presses.all.append("signIn \($0)") },
+            signIn: { presses.all.append("signIn \($0.rawValue)") },
             connectClaudeCode: { presses.all.append("not attached") },
             turnDeckOn: { presses.all.append("turnDeckOn") },
-            openAccessSettings: { presses.all.append("openAccessSettings") },
+            allowPanes: { presses.all.append("allowPanes") },
             openAtLogin: { presses.all.append("openAtLogin") },
             openLoginItemsSettings: { presses.all.append("openLoginItemsSettings") }
         )
@@ -60,7 +60,7 @@ struct HealthBoardTests {
         await board.refresh()
         #expect(board.firstSteps.map(\.id) == ["accounts", "claudeCode", "panes", "login"])
         mac.facts.connection = .connected
-        mac.facts.accounts = [AccountFact(name: "Work", provider: "Anthropic", signedIn: true)]
+        mac.facts.accounts = [AccountFact(id: AccountID("W"), name: "Work", provider: "Anthropic", signedIn: true)]
         await board.refresh()
         #expect(board.firstSteps.map(\.id) == ["panes", "login"])
         #expect(board.lines?.count == 6)
@@ -87,7 +87,7 @@ struct HealthBoardTests {
         let domain = Domain()
         defer { domain.remove() }
         let mac = Mac(Self.firstLaunch)
-        mac.facts.accounts = [AccountFact(name: "Work", provider: "Anthropic", signedIn: true)]
+        mac.facts.accounts = [AccountFact(id: AccountID("W"), name: "Work", provider: "Anthropic", signedIn: true)]
         (mac.facts.connection, mac.facts.panesAreAllowed, mac.facts.login) = (.connected, true, .on)
         let board = Self.board(domain.defaults, Presses(), mac)
         await board.refresh()
@@ -98,7 +98,7 @@ struct HealthBoardTests {
         #expect(board.lines?.first { $0.part == .claudeCode }?.state == .needsYou)
     }
 
-    @Test("Each button does its line's action, and an account's sign in is the account's")
+    @Test("Each button does its line's action, and an account's Sign In is that account's, though another has its name")
     func eachButton() async {
         let domain = Domain()
         defer { domain.remove() }
@@ -119,14 +119,17 @@ struct HealthBoardTests {
         }
 
         #expect(await pressAll() == [
-            "accounts: addAccount", "claudeCode: connectClaudeCode", "panes: openAccessSettings", "login: openAtLogin",
+            "accounts: addAccount", "claudeCode: connectClaudeCode", "panes: allowPanes", "login: openAtLogin",
         ])
-        mac.facts.accounts = [AccountFact(name: "Home", provider: "Anthropic", signedIn: false)]
+        mac.facts.accounts = [
+            AccountFact(id: AccountID("H1"), name: "Home", provider: "Anthropic", signedIn: false),
+            AccountFact(id: AccountID("H2"), name: "Home", provider: "Anthropic", signedIn: false),
+        ]
         (mac.facts.deckIsOn, mac.facts.login) = (false, .waitingForApproval)
         mac.facts.sessions = SessionsFact(count: 1, onUnknownAccount: 1, withoutWeek: 0)
         mac.facts.connection = .elsewhere("/Applications/QotaFolio.app")
         #expect(await pressAll() == [
-            "accounts.Home: signIn Home", "claudeCode: connectClaudeCode", "deck: turnDeckOn", "panes: openAccessSettings",
+            "accounts.H1: signIn H1", "accounts.H2: signIn H2", "claudeCode: connectClaudeCode", "deck: turnDeckOn", "panes: allowPanes",
             "login: openLoginItemsSettings", "sessions: addAccount",
         ])
     }

@@ -6,7 +6,7 @@ import Kit
 public nonisolated struct SessionsFact: Equatable, Sendable {
     /// Every session in the Room.
     public let count: Int
-    /// Sessions whose week matches no signed-in account: they run on an account that QotaFolio has no sign in for.
+    /// Sessions whose week matches no signed-in account: they run on an account that QotaFolio has no sign-in for.
     public let onUnknownAccount: Int
     /// Sessions whose plan has no all-models week, so there is no week to show for them.
     public let withoutWeek: Int
@@ -36,8 +36,8 @@ public nonisolated enum SessionsLine {
         }
         var says: [String] = []
         if fact.onUnknownAccount > 0 {
-            let are = fact.onUnknownAccount == 1 ? "is at work on an account" : "are at work on accounts"
-            says.append("\(sessions(fact.onUnknownAccount)) \(are) that QotaFolio cannot see.")
+            let are = fact.onUnknownAccount == 1 ? "is at work on an account that is" : "are at work on accounts that are"
+            says.append("\(sessions(fact.onUnknownAccount)) \(are) not in QotaFolio.")
         }
         if fact.withoutWeek > 0 {
             let runs = fact.withoutWeek == 1 ? "runs" : "run"

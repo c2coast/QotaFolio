@@ -25,16 +25,17 @@ if len(sys.argv) != 5:
     sys.exit("usage: qfv health")
 
 STEP = " " * 11 + "Step: "
-PANES = ("needs you  iTerm2's panes: QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows.\n"
-         + STEP + "Open System Settings and turn QotaFolio on under Accessibility. If it is on already, select it, remove it with the minus button, and allow it again.")
+PANES = ("needs you  Reading iTerm2's panes: QotaFolio is not allowed to read iTerm2's panes, so the Deck sits over the window, not on the agents' rows.\n"
+         + STEP + "Press Allow… beside Reading iTerm2's panes in QotaFolio's Settings. Turn QotaFolio on in System Settings, under Accessibility."
+         + " If it is on already, remove it with the minus button, then press Allow… again.")
 CLAUDE = ("needs you  Claude Code: Claude Code is not connected to QotaFolio.\n"
-          + STEP + "Press Connect Claude Code in QotaFolio's Settings. A Claude Code session that is open then needs /reload-plugins.")
-BETA = ('broken     Account Beta: Beta needs its sign in, because Anthropic refused to renew it and said "Refresh token not found or invalid".\n'
+          + STEP + "Press Connect Claude Code in QotaFolio's Settings. After you connect, type /reload-plugins in any Claude Code session that is already open.")
+BETA = ('broken     Account Beta: Beta needs sign-in. Anthropic would not renew it and said: "Refresh token not found or invalid".\n'
         + STEP + "Sign in to Beta again from QotaFolio's panel.")
 
 
 def stand_in(sessions, summary):
-    """The stand-in Mac's list in the words of the contract, with the Sessions line and the closing sentence given."""
+    """The stand-in Mac's list in the words of the contract, with the Sessions line and the summary given."""
     return "\n".join([
         "ok         QotaFolio: QotaFolio stand-in is running.",
         "ok         Account Alpha: Alpha is signed in.",
@@ -155,7 +156,7 @@ def main():
     iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(week))
     status = post(sock, {"session": {"id": "qfv-health-1", "limits": [{"kind": "seven_day", "resetsAt": iso}]}, "agents": []})
     a = doctor("unseen week")
-    want = stand_in("needs you  Sessions: 1 Claude Code session is at work on an account that QotaFolio cannot see.\n" + STEP_ADD,
+    want = stand_in("needs you  Sessions: 1 Claude Code session is at work on an account that is not in QotaFolio.\n" + STEP_ADD,
                     "3 steps wait for you. 1 part stopped working.")
     check("a session on a week no account has: its line says so, with the step", status == 200 and a["out"] == want,
           f"post {status}; " + lines_differ(a["out"], want))
