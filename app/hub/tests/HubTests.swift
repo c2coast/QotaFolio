@@ -59,7 +59,7 @@ struct HubTests {
 
     @Test("The closure is called once for each accepted post, with the week of the seat that posted, and not for a post that got 400")
     func hostIsTold() async throws {
-        let told = Told()
+        let told = Told<SessionWeek>()
         try await withHub(at: Self.now, posted: { told.add($0) }) { _, socket in
             let poster = Caller(socket)
             poster.send(Caller.post(Self.session("s1", named: "one")))
@@ -85,7 +85,7 @@ struct HubTests {
         }
         let first = #"{"session": \#(session(5)), "agents": [\#(main), \#(row("a1", "\(Self.now - 30_000)", 2)), \#(row("a2", "-1", 1)), \#(row("a3", "\(Self.now - 20_000)", 0))]}"#
         let why = "at agents.2.startedAt, -1.0 is not a time from 1970 to the year 2100 in milliseconds."
-        let skipped = Skipped()
+        let skipped = Told<SessionPost.Refused>()
         try await withHub(at: Self.now, refused: { skipped.add($0) }) { _, socket in
             let poster = Caller(socket)
             poster.send(Caller.post(first, whole: true))
@@ -140,7 +140,7 @@ struct HubTests {
             #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "lines": [{"t": 0, "kind": "ran", "ms": 1e300}]}"#,
             #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "context": {"tokens": 9223372036854775807, "window": 1}}"#,
         ]
-        let skipped = Skipped()
+        let skipped = Told<SessionPost.Refused>()
         try await withHub(at: Self.now, refused: { skipped.add($0) }) { _, socket in
             let poster = Caller(socket)
             for agent in agents {
@@ -179,8 +179,7 @@ struct HubTests {
             try child.run()
             input.fileHandleForWriting.write(Data(Caller.post(Self.session("child-1", named: "child")).utf8))
             #expect(try await within(.seconds(2)) { Hub.askRoom(socket).text.hasPrefix("room · child · ") })
-            child.terminate()
-            child.waitUntilExit()
+            await end(child)
             let ended = ContinuousClock.now
             #expect(try await within(.seconds(1)) { Hub.askRoom(socket).text == Self.empty })
             #expect(ended.duration(to: .now) < .seconds(1))

@@ -42,6 +42,9 @@ import Foundation
 /// The session may carry `limits`: the plan's limits as Claude Code last read them from an answer's headers, each a
 /// kind and its reset as an ISO time. Left out, the session's limits are not known. `SessionWeek` says what the app
 /// takes from them, and a reset that is not a time from 1970 to the year 2100 fails the post.
+///
+/// The session may carry `focus`: whether its terminal pane has the focus, `focused` or `blurred`, as Claude Code
+/// tells the mod. Left out, it is not known, as on a build of Claude Code before 2.1.333, which does not say.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
     /// In protocol 2 every agent of the session, and in protocol 1 the agents that changed since the session's last
@@ -119,12 +122,14 @@ public nonisolated struct SessionSaid: Sendable, Equatable {
     public var member: String?
     /// The plan's limits as Claude Code last read them, once an answer carried them.
     public var limits: [LimitSaid]?
+    /// Whether the session's terminal pane has the focus. Nil when the session does not say.
+    public var focus: Focus?
     /// When the copy of the mod that posts started, in protocol 2.
     public var loaded: Int64?
 }
 
 extension SessionSaid: Decodable {
-    private enum Key: String, CodingKey { case id, name, cwd, claudeCode, plugin, lead, member, limits, loaded }
+    private enum Key: String, CodingKey { case id, name, cwd, claudeCode, plugin, lead, member, limits, focus, loaded }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
@@ -132,9 +137,13 @@ extension SessionSaid: Decodable {
         id = try c.decode(String.self, forKey: .id)
         (name, cwd, claudeCode, plugin, lead, member) = (try text(.name), try text(.cwd), try text(.claudeCode), try text(.plugin), try text(.lead), try text(.member))
         limits = try c.decodeIfPresent([LimitSaid].self, forKey: .limits)
+        focus = try c.decodeIfPresent(Focus.self, forKey: .focus)
         loaded = try c.timeIfPresent(.loaded)
     }
 }
+
+/// Whether a terminal pane has the focus, as Claude Code tells a mod: the engine's state `focus`.
+public nonisolated enum Focus: String, Sendable, LenientWord { case focused, blurred, unknown }
 
 /// One limit of the plan a session runs on, as Claude Code names it: its kind, such as `five_hour` or
 /// `seven_day`, and when it resets. A kind this reader does not know is carried and not used.

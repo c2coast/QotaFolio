@@ -57,15 +57,24 @@ final class Caller {
     }
 }
 
-/// A hub on a socket in a new temporary folder, at the moment `now` in UTC, stopped and removed after `body`.
+/// A hub on a socket in a new temporary folder, at the moment `now` in UTC, stopped and removed after `body`. With
+/// `running`, its clock starts at `now` and runs on with the Mac's.
 func withHub(
-    at now: Int64, posted: (@Sendable (SessionWeek) -> Void)? = nil, refused: (@Sendable (SessionPost.Refused) -> Void)? = nil,
+    at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil,
+    refused: (@Sendable (SessionPost.Refused) -> Void)? = nil, changed: (@Sendable ([Deck]) -> Void)? = nil,
     _ body: (Hub, URL) async throws -> Void
 ) async throws {
     let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "hub-\(UUID().uuidString.prefix(8))")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let socket = folder.appending(path: "h.sock")
-    let hub = Hub(socket: socket, clock: { now }, zone: TimeZone(identifier: "UTC")!, posted: posted, refused: refused)
+    let start = ContinuousClock.now
+    let clock: @Sendable () -> Int64
+    if running {
+        clock = { now + start.duration(to: .now).milliseconds }
+    } else {
+        clock = { now }
+    }
+    let hub = Hub(socket: socket, clock: clock, zone: TimeZone(identifier: "UTC")!, posted: posted, refused: refused, changed: changed)
     do {
         try await hub.start()
         try await body(hub, socket)
@@ -76,6 +85,16 @@ func withHub(
     }
     await hub.stop()
     try FileManager.default.removeItem(at: folder)
+}
+
+/// Ends a child process and waits for its end. `waitUntilExit` spins a run loop, and on a thread of the test's pool
+/// that loop can wait for ever after the child has gone, as a hub test did.
+func end(_ child: Process) async {
+    guard child.isRunning else { return }
+    await withCheckedContinuation { (ended: CheckedContinuation<Void, Never>) in
+        child.terminationHandler = { _ in ended.resume() }
+        child.terminate()
+    }
 }
 
 /// True once `holds` is true, asked every 10 ms for at most `limit`.
@@ -95,18 +114,14 @@ extension Heard {
     }
 }
 
-/// What a hub's `refused` closure was called with, in order.
-final class Skipped: @unchecked Sendable {
+/// What a hub's `posted` or `changed` closure was called with, in order.
+final class Told<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
-    private var rows: [SessionPost.Refused] = []
-    var all: [SessionPost.Refused] { lock.withLock { rows } }
-    func add(_ row: SessionPost.Refused) { lock.withLock { rows.append(row) } }
+    private var values: [Value] = []
+    var all: [Value] { lock.withLock { values } }
+    func add(_ value: Value) { lock.withLock { values.append(value) } }
 }
 
-/// What a hub's `posted` closure was called with, in order.
-final class Told: @unchecked Sendable {
-    private let lock = NSLock()
-    private var weeks: [SessionWeek] = []
-    var all: [SessionWeek] { lock.withLock { weeks } }
-    func add(_ week: SessionWeek) { lock.withLock { weeks.append(week) } }
+extension Duration {
+    var milliseconds: Int64 { components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000 }
 }

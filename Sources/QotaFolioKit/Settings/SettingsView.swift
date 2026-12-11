@@ -20,6 +20,7 @@ public struct SettingsView: View {
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
+    private let deck: DeckSwitch
 
     @State private var selectedTab: SettingsTab
 
@@ -36,6 +37,7 @@ public struct SettingsView: View {
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
+        deck: DeckSwitch,
         initialTab: SettingsTab = .general
     ) {
         self.updater = updater
@@ -50,6 +52,7 @@ public struct SettingsView: View {
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
+        self.deck = deck
         _selectedTab = State(initialValue: initialTab)
     }
 
@@ -67,7 +70,8 @@ public struct SettingsView: View {
                 uninstall: uninstall,
                 panelShortcut: panelShortcut,
                 appearance: appearance,
-                stripShows: stripShows
+                stripShows: stripShows,
+                deck: deck
             )
             .tabItem {
                 Label(

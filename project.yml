@@ -34,8 +34,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.9.0"
-    CURRENT_PROJECT_VERSION: "190"
+    MARKETING_VERSION: "1.10.0"
+    CURRENT_PROJECT_VERSION: "200"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -113,12 +113,23 @@ targets:
       # The app's hold on the hub. Compiled here, it makes this framework link the library Hub, so the app holds
       # one copy of Hub and of Kit.
       - app/hub/host
+      # The Deck's switch: the one place that says whether a Deck may be on screen.
+      - path: app/settings/deck
+        excludes: ["tests/**"]
+      # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each iTerm2 window
+      # that shows one. Compiled here beside the hub's hold, so the app holds one copy of the Deck's libraries.
+      - path: app/deck/holder
+        excludes: ["tests/**"]
     dependencies:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: Kit, link: true }
       - { target: Graph, link: true }
       - { target: Store, link: true }
       - { target: Hub, link: true }
+      - { target: DeckHost, link: true }
+      - { target: DeckPanel, link: true }
+      - { target: DeckWindow, link: true }
+      - { target: ITerm2, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB }
@@ -175,6 +186,9 @@ targets:
         excludes: ["tests/**"]
       - path: app/settings/hidden
         excludes: ["tests/**"]
+      - app/main/DeckPage.swift
+      # The Deck's page, copied whole into Resources as `deck/`. `DeckPage.folder()` finds it, and DeckHost serves it.
+      - { path: deck, type: folder, buildPhase: resources }
       - Assets/Assets.xcassets
       # The macOS 26 layered icon (Icon Composer format), authored by hand from
       # Assets/BrandSources: the Time Fold on the brand ground, three glass layers.
@@ -579,7 +593,7 @@ targets:
     platform: macOS
     sources:
       - path: app/deck
-        excludes: ["tests/**", "proof/**"]
+        excludes: ["tests/**", "proof/**", "window/**", "holder/**"]
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -627,6 +641,121 @@ targets:
     dependencies:
       - { target: DeckProof }
       - { target: DeckHost }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # iTerm2, as the Deck's window needs to know it: its identity, a record of the system's window list as a value, and
+  # the rules that choose its front window and say whether the Deck's window is on screen or covered. Pure: Foundation
+  # and the geometry of CoreGraphics, and the app reads the real window list.
+  ITerm2:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/outside/iterm2
+        excludes: ["tests/**"]
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The rules of iTerm2's windows, with no host application, on lists of windows written by hand.
+  ITerm2Tests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/outside/iterm2/tests
+    dependencies:
+      - { target: ITerm2 }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The Deck's window as rules: the place and its memory, the drag and the resize, the smallest sizes, the level, the
+  # follower, which session a window's Deck shows, and the push. Pure, so the panel that puts the Deck on screen feeds
+  # it and draws what it says. The panel is the app's, in a folder below this one, left out of this target.
+  DeckWindow:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/deck/window
+        excludes: ["tests/**", "panel/**"]
+    dependencies:
+      - { target: ITerm2 }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The rules of the Deck's window, with no host application, on a clock, a window list and a screen given by hand.
+  DeckWindowTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/deck/window/tests
+    dependencies:
+      - { target: DeckWindow }
+      - { target: ITerm2 }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The Deck's panel: one real Deck over one iTerm2 window. It reads the window list, the mouse, the screen and the
+  # Mac's look, feeds DeckWindow's rules, and draws what they say, with the page's host in a panel that never becomes
+  # key. Its holder gives it the window, the page, a preferences store and the cards.
+  DeckPanel:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/deck/window/panel
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: DeckHost }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The panel's tests, with no host application: a panel that is never ordered in, a Mac written by hand, and the
+  # page in deck/ with the recordings' cards.
+  DeckPanelTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/deck/window/panel/tests
+    dependencies:
+      - { target: DeckPanel }
+      - { target: DeckHost }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
+      - { target: DeckProof }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The holder's tests, with no host application: a hand-written Mac and stand-in Decks that are never put on screen.
+  # They compile the holder from source, as the app's framework does.
+  DeckHolderTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/deck/holder
+    dependencies:
+      - { target: DeckPanel }
+      - { target: DeckHost }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
       - { target: Kit }
     settings:
       base:
@@ -696,7 +825,9 @@ targets:
       - app/link
       - app/settings/legacy
       - app/settings/hidden
+      - app/main/DeckPage.swift
       - app/main/tests
+      - app/settings/deck
       - app/recorder/tests
       - app/poll
       - app/accounts
@@ -791,9 +922,14 @@ targets:
     platform: macOS
     sources:
       - tools/replay.swift
+      - tools/replay-screen.swift
+      - tools/replay-drag.swift
     dependencies:
       - { target: DeckProof }
       - { target: DeckHost }
+      - { target: DeckPanel }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
       - { target: Kit }
     settings:
       base:
@@ -819,7 +955,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

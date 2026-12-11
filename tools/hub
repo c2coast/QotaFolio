@@ -3,14 +3,18 @@
 # file. A Claude Code session, the mod and qota room can then be proved with no app on screen: the mod posts to
 # the path, and `curl --unix-socket <path> http://qotafolio/v1/room` asks the room as qota does.
 #
-#   tools/hub <socket path> [--work-log <file>]
+#   tools/hub <socket path> [--work-log <file>] [--deck-log <file>]
 #
 # --work-log writes one line for each post the hub accepts: epoch milliseconds, a space, and the session's week
 # as a word. The words are Kit's `SessionWeek.word`: `unknown` before the session's limits are read, `none` when
 # they hold no week, and an ISO time when they hold one. The file is made new at the start.
 #
+# --deck-log writes one line for each change the hub tells the app of: epoch milliseconds, then for each session's
+# deck a space and `<session id>:<focus>:<count of cards>`. A change that leaves no deck is the time alone. The
+# file is made new at the start.
+#
 # A socket's path holds at most 103 bytes, so give a short one, such as /tmp/qf-hub/hub.sock. A file at the path
-# is removed first. Without --work-log, the hub keeps the Room in memory and writes nothing.
+# is removed first. Without a log, the hub keeps the Room in memory and writes nothing.
 #
 # The tool is the project's target `hub-tool`, which the app scheme builds too. This script builds it through the
 # scheme of the same name, optimized as the app ships, into .build/DerivedData beside make test's products, and

@@ -5,6 +5,8 @@
 #   tools/replay <recording> [--post <n|busy|failed|last>] --json
 #   tools/replay <recording> [--post <n|busy|failed|last>] --draw <width>x<height> [--look <light|dark>[,contrast][,transparency]] [--picture <file.png>]
 #   tools/replay <recording> [--post <n|busy|failed|last>] --perf [<width>x<height>]
+#   tools/replay <recording> --over-iterm [<seconds>] [--perf] [--frames]
+#   tools/replay --read-frames <file.json>
 #
 # The recording is a folder of recordings/room/, by its path or its name, such as cards-5: its posts.jsonl holds the
 # posts the hub took, in order, each with the time it took it and the poster's process. The tool takes the posts into
@@ -23,9 +25,35 @@
 # --perf times one push on both sides. Kit makes the busy post's cards and their JSON 300 times, on the Room as it stands
 # after that post. Then the page takes those cards 600 times, each push changing every card, as app/deck/proof/perf.js
 # says, at 1251 by 280 unless a size is given. Each side prints its own verdict line, kit: and page:, and the tool passes
-# when each takes 8 ms or less at the 95th percentile.
+# when each takes 8 ms or less at the 95th percentile. It also prints the time of one DeckHost.show across the bridge.
 #
-# Nothing appears on screen: the tool fails if a window of its own is on screen at its end.
+# Nothing appears on screen, except with --over-iterm. The tool's last line is its one verdict, replay: pass, replay: fail
+# or replay: not tried, and it comes after the check that no window of its own is on screen. A window leaves the system's
+# list only after the run loop has turned once, so the tool reads the list again for two seconds at most, and fails
+# only when a window stays. Each line is written as it is printed, so a caller that reads a file or a pipe sees "The
+# Deck is over" while the Deck is over. The exit status is 0 for pass, 1 for fail and 3 for not tried.
+#
+# --over-iterm puts one real Deck, the library DeckPanel, over iTerm2's front window, with nothing else of the app, and
+# plays the recording's posts into it at their recorded pace, two seconds apart at most. It then holds the last cards
+# for the seconds given, 60 by default, so a person can drag the Deck, resize it and double-click it home. It keeps the
+# place in its own preferences, net.c2coast.QotaFolio.dev.replay, never the app's. It puts a window on the owner's
+# screen, so it runs only at his word. With --perf it pushes the busy post's cards 200 times, each changing every card,
+# and times each push from the app's call to painted cards between two animation frames in the page: its verdict line,
+# paint:, holds the push's work to 8 ms at the 95th percentile. Then it reads each display frame for the seconds given
+# while the person drags the iTerm2 window by its title bar. The person cannot see the tool's words, so a sound, Glass,
+# marks the start of the reading, and another, Funk, its end. The tool prints where each press of the mouse began, and
+# then one line that starts follow:
+#   follow: not tried   no press began in the iTerm2 window's title bar, or one did and the window never moved. Nobody
+#                       dragged the window, which is no failure of the product, and the verdict is replay: not tried.
+#   follow: fail: no live bounds   a press began in the title bar, the window ended elsewhere, and the window list gave
+#                       fewer than three different frames of it while the mouse was down. The product's premise fails.
+#   follow: pass or follow: fail   the window's frame changed while the mouse was down: the Deck's lag in frames, held
+#                       to 2 at the 95th percentile.
+# A drag prints a summary: the frames in which the window moved, the Deck's lag at the median, the 95th percentile and
+# the most, and how far the Deck was from its place 100 ms after the mouse went up. --frames adds each frame that
+# changed. --read-frames plays a JSON file of frames through the same reading, with no screen: an array of
+# {ms, window, deck, mouseDown, mouse}, a rectangle as [[x, y], [width, height]], a point as [x, y], in the screen's
+# coordinates with the origin at the bottom left.
 #
 # The tool is the project's target `replay`, which the app scheme builds too. This script builds it through the
 # scheme of the same name, in Release, as the app ships, so Kit's time is the time the app pays, into .build/DerivedData
@@ -35,7 +63,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tool="$root/.build/DerivedData/Build/Products/Release/replay"
 
 newer() {
-  find "$root/kit" "$root/app/deck" "$root/tools/replay.swift" "$root/project.yml" \
+  find "$root/kit" "$root/app/deck" "$root/app/outside/iterm2" "$root/tools/replay.swift" "$root/tools/replay-screen.swift" "$root/tools/replay-drag.swift" "$root/project.yml" \
     -path "$root/kit/tests" -prune -o -path "$root/app/deck/tests" -prune -o -path "$root/app/deck/proof/tests" -prune -o \
     \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
 }

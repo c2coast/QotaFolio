@@ -5,7 +5,7 @@
 # name the app owns from it and the signing team: its group, its preferences domain, its Keychain
 # service and the support folder that holds its single-instance lease. So the installed app (net.c2coast.QotaFolio) and a
 # developer's own `.dev` build are never touched.
-# Every subcommand prints JSON on stdout, except room, which prints its checks and a verdict. Run `qfv help`.
+# Every subcommand prints JSON on stdout, except room and deck, which print their checks and a verdict. Run `qfv help`.
 set -euo pipefail
 
 SKILL_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,6 +19,7 @@ APP="$DERIVED/Build/Products/Debug/QotaFolio.app"
 RUN="$STATE/run"
 TOOLS="$ROOT/.build/verify/tools"
 AX="$TOOLS/qfv-ax"
+WINDOWS="$TOOLS/qfv-windows"
 EVIDENCE_ROOT="$ROOT/.artifacts/verify"
 # What a run leaves on this Mac, both named by the lane's identity: the support folder that holds its lease,
 # the store the stage seeds and the stage's clock beside it; and the lane's preferences domain, where the
@@ -57,6 +58,13 @@ compile_ax() {
   mkdir -p "$TOOLS"
   if [ ! -x "$AX" ] || [ "$SKILL_BIN/qfv-ax.swift" -nt "$AX" ]; then
     swiftc -O "$SKILL_BIN/qfv-ax.swift" -o "$AX" >"$TOOLS/qfv-ax.compile.log" 2>&1 || die "qfv-ax did not compile; see $TOOLS/qfv-ax.compile.log"
+  fi
+}
+compile_windows() {  # the helper of qfv deck: the window list, the front app and the screen lock
+  mkdir -p "$TOOLS"
+  if [ ! -x "$WINDOWS" ] || [ "$SKILL_BIN/qfv-windows.swift" -nt "$WINDOWS" ]; then
+    swiftc -O "$SKILL_BIN/qfv-windows.swift" -o "$WINDOWS" >"$TOOLS/qfv-windows.compile.log" 2>&1 \
+      || { echo "deck: fail: qfv-windows did not compile; see $TOOLS/qfv-windows.compile.log"; return 1; }
   fi
 }
 source_stamp() {  # a hash of every file the build reads, as it is on disk, committed or not
@@ -317,9 +325,25 @@ cmd_room() {  # the Room end to end on stand-in sessions; it prints its checks, 
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-room" "$ROOT" "$APP/Contents/MacOS/qota" "$EVIDENCE_ROOT" "$LANE" "$@"
 }
 
+cmd_deck() {  # the Deck over a real iTerm2 window, on screen; it prints its checks, and last a line deck: pass or deck: fail
+  REPORTED=1   # qfv-deck prints the answer
+  local recording="${1:-mixed}"
+  echo "deck: nobody must type for a minute: a new iTerm2 window opens, and it takes iTerm2's keyboard"
+  [ -f "$RECORDINGS/$recording/recording.json" ] || { echo "deck: fail: no recording '$recording'; recordings: $(recordings)"; return 64; }
+  compile_windows || return 1
+  [ "$("$WINDOWS" lock | field locked)" = false ] || { echo "deck: fail: the screen is locked; unlock it and run again"; return 3; }
+  [ "$("$WINDOWS" pid com.googlecode.iterm2)" != '{"pids":[]}' ] || { echo "deck: fail: iTerm2 is not running, and this never starts it"; return 3; }
+  [ -z "$(our_pid)" ] || { echo "deck: fail: a $LANE instance runs and holds the lane's socket; run qfv clean first"; return 3; }
+  if [ ! -x "$APP/Contents/MacOS/qota" ] || [ "$(cat "$STATE/build.stamp" 2>/dev/null)" != "$(source_stamp)" ]; then
+    echo "building the $LANE lane"
+    (cmd_build) >/dev/null || { echo "deck: fail: the $LANE lane did not build; see $STATE/build.json"; return 1; }
+  fi
+  exec /usr/bin/python3 -I "$SKILL_BIN/qfv-deck" "$ROOT" "$APP/Contents/MacOS/QotaFolio" "$RUN" "$EVIDENCE_ROOT" "$LANE" "$TOOLS" "$SKILL_BIN" "$recording"
+}
+
 cmd_help() {
   cat <<EOF
-qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room.
+qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room and deck.
   qfv build                               xcodegen + Debug build of the lane, about 30 s cold
   qfv list                                the recordings, from recordings/usage/
   qfv launch <recording> [QOTAFOLIO_UI_X=v ...]   start the stage on a recording; prints its accounts' ids
@@ -342,6 +366,7 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv stop                                quit, or signal the recorded pid if Quit cannot
   qfv clean                               stop, remove what the lane left on this Mac; keep evidence
   qfv room [--build <version>]            the Room end to end on stand-in sessions, no app; last line room: pass|fail
+  qfv deck [recording]                    the Deck over a real iTerm2 window, ON SCREEN, nobody must type; last line deck: pass|fail
 Selectors: id=<AXIdentifier>, role=<AXRole>, label=<substring>, nth=<k>, joined by &.
 Evidence: $EVIDENCE_ROOT/<run>/ ; latest run: $EVIDENCE_ROOT/latest
 EOF
@@ -366,6 +391,7 @@ case "$sub" in
   stop) cmd_stop "$@" ;;
   clean) cmd_clean "$@" ;;
   room) cmd_room "$@" ;;
+  deck) cmd_deck "$@" ;;
   help|-h|--help) cmd_help ;;
   *) die "unknown subcommand '$sub'; run qfv help" 64 ;;
 esac

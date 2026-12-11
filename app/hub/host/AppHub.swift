@@ -12,6 +12,11 @@ import OSLog
 /// one copy of Kit the app holds.
 @MainActor
 public final class AppHub {
+    /// The newest deck of every session, after each change of the Room: a post, a session's end, an ended agent's
+    /// leaving and the hub's stop, which leaves none. A session that is not in a value has no deck. It keeps only
+    /// the newest value that nobody has read: each holds every session, so a reader slower than the changes skips old
+    /// values and misses no change. One reader iterates it.
+    public let decks: AsyncStream<[Deck]>
     private let hub: Hub
     private let log: Logger
     private var starting: Task<Void, Never>?
@@ -20,10 +25,13 @@ public final class AppHub {
     /// that posted. Each row of a post that the hub skipped, because it did not read, is logged.
     public init(socket: URL, subsystem: String, posted: @escaping @MainActor @Sendable (SessionWeek) -> Void = { _ in }) {
         let log = Logger(subsystem: subsystem, category: "hub")
+        // Fed in order from the hub's queue, so the newest value is always the newest deck.
+        let (decks, told) = AsyncStream.makeStream(of: [Deck].self, bufferingPolicy: .bufferingNewest(1))
+        self.decks = decks
         hub = Hub(socket: socket, posted: { week in Task { @MainActor in posted(week) } }, refused: { row in
             // An agent's id is Claude Code's, and the reason names a field and a number, so neither is private.
             log.error("The Room skipped a row that did not read, of agent \(row.id ?? "with no id", privacy: .public): \(row.why, privacy: .public)")
-        })
+        }, changed: { told.yield($0) })
         self.log = log
     }
 

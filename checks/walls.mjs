@@ -1,3 +1,4 @@
+import { deck } from "./walls-deck.mjs";
 import { providers, signins } from "./walls-providers.mjs";
 
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
@@ -39,6 +40,7 @@ export const walls = [
     ],
   },
   ...signins,
+  ...deck,
   {
     folder: "app/signin/",
     imports: ["Foundation", "QotaFolioCore"],
@@ -139,41 +141,6 @@ export const walls = [
     ],
   },
   {
-    folder: "app/deck/",
-    imports: ["AppKit", "Foundation", "WebKit"],
-    importFix: "The Deck's host draws the page in deck/ in a WKWebView, and hands the app a view and a picture. Kit's values come to it as any Encodable, so it needs nothing of the app's.",
-    calls: [
-      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The host serves the page's own files through the scheme deck:, and asks no server." },
-      { call: "Process", pattern: /\bProcess\b|\bposix_spawn\w*/g, fix: "The host draws a page, and runs no program." },
-      { call: "a script message handler", pattern: /\bWKScriptMessageHandler\w*|\baddScriptMessageHandler\w*|\.add\s*\([^)]*\bname\s*:/g, fix: "The page has no door back into the app. The host asks it scripts and reads their answers." },
-      { call: "evaluateJavaScript", pattern: /\bevaluateJavaScript\b/g, fix: "Run the script through callAsyncJavaScript in evaluate(), which hands the arguments as values and never splices them into source." },
-      { call: "a load that is not deck:", pattern: /\bloadFileURL\b|\bloadHTMLString\b|\bloadSimulatedRequest\w*|\bmimeType\s*:/g, fix: "The page loads only through the scheme deck:, from the folder the host is handed, so every file carries the policy header." },
-      { call: "a window", pattern: /\b(NSWindow\w*|NSPanel|NSApp|NSApplication)\b/g, fix: "The host draws into a view that no window holds. The window that puts it on screen is the app's, outside app/deck/." },
-      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The host serves the folder it is handed." },
-    ],
-  },
-  {
-    folder: "app/deck/tests/",
-    imports: ["AppKit", "CoreGraphics", "DeckHost", "Foundation", "Testing"],
-    importFix: "The host's tests run it on their own page, read its pictures through AppKit and the window list through CoreGraphics, and need nothing else.",
-    calls: [
-      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of the host reaches no server. The page's own request to one is the thing it tests." },
-      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the host works in its own page's folder or a temporary one, never in the home folder." },
-    ],
-  },
-  {
-    folder: "app/deck/proof/",
-    imports: ["AppKit", "CoreGraphics", "DeckHost", "Foundation", "Kit"],
-    importFix: "The proof plays a recording through Kit into the page, in the host, and asks the page its questions. It is not the app's, so it needs nothing of the app's.",
-    calls: [{ call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The proof reads a recording from the source tree and reaches no server." }],
-  },
-  {
-    folder: "app/deck/proof/tests/",
-    imports: ["DeckHost", "DeckProof", "Foundation", "Kit", "Testing"],
-    importFix: "The kept flow draws the recordings through the proof and holds its answers to the budget beside it.",
-    calls: [{ call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The kept flow reaches no server. The page's own requests are what it holds to none." }],
-  },
-  {
     folder: "app/link/",
     imports: ["Darwin", "Foundation", "QotaFolioModel"],
     importFix: "The link is one path in the home folder it is handed, pointed at the bundle it is handed, and needs nothing else.",
@@ -235,6 +202,23 @@ export const walls = [
     importFix: "The tests of the hidden accounts run the list and the filter on values, and need nothing else.",
     calls: [
       { call: "UserDefaults", pattern: /\bUserDefaults\b/g, fix: "A test of the hidden accounts never opens a real defaults domain. Run the list and the filter on values." },
+    ],
+  },
+  {
+    folder: "app/settings/deck/",
+    imports: ["Foundation", "Observation"],
+    importFix: "The Deck's switch is a flag in the defaults it is handed, with a stream of its changes. A knob of the stage, a window or a view belongs to the app, which hands it the one value it needs.",
+    calls: [
+      { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "The switch writes the defaults it is handed. The app hands it UserDefaults.standard." },
+      { call: "a knob of the stage", pattern: /QOTAFOLIO_\w+|ProcessInfo/g, fix: "The switch knows no stage. A lane's launch hands it allowedHere." },
+    ],
+  },
+  {
+    folder: "app/settings/deck/tests/",
+    imports: ["Foundation", "Testing"],
+    importFix: "The switch's tests run it on defaults of their own, and need nothing else.",
+    calls: [
+      { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "A test of the switch never opens a real defaults domain. Make a suite of its own." },
     ],
   },
   {

@@ -1,0 +1,106 @@
+import Foundation
+import Kit
+import Testing
+
+/// The deck of every session, as the hub hands them to the app. The recorded cases read `cards-3` and `cards-5`, whose
+/// cards `DeckSmallRecordingsTests` works out by hand from their casts. The written cases use `Hand`'s clock.
+@Suite("The decks of every session")
+struct DecksTests {
+    /// A session's post with no agent of its own beyond those given.
+    static func post(_ id: String, lead: String? = nil, member: String? = nil, focus: String? = nil, _ agents: String...) -> SessionPost {
+        let said = [#""id": "\#(id)""#] + [lead.map { #""lead": "\#($0)""# }, member.map { #""member": "\#($0)""# },
+                                           focus.map { #""focus": "\#($0)""# }].compactMap { $0 }
+        let json = #"{"session": {\#(said.joined(separator: ", "))}, "agents": [\#(agents.joined(separator: ","))]}"#
+        return try! JSONDecoder().decode(SessionPost.self, from: Data(json.utf8))
+    }
+
+    @Test("Two sessions from recorded posts: one deck each, in the order of their ids, each with its own cards and no focus said")
+    func twoRecordedSessions() throws {
+        var room = Room()
+        let three = try RoomContractTests.recorded("cards-3")
+        var five = try RoomContractTests.recorded("cards-5")
+        for n in five.indices { five[n].body.session.id = "session-2" }
+        for post in three[..<8] { _ = room.take(post.body, from: 1000, at: post.at) }
+        for post in five[..<28] { _ = room.take(post.body, from: 2000, at: post.at) }
+        let decks = room.decks(after: Decks(), at: five[27].at).all
+        #expect(decks.map(\.session) == ["session-1", "session-2"])
+        #expect(decks.map(\.focus) == [.unknown, .unknown])
+        #expect(decks[0].cards.cards.map(\.name) == ["Time each step of the export", "Read the exporter code", "Check what the docs say about batching"])
+        #expect(decks[1].cards.cards.map(\.name) == ["Draft the 2.4 changelog", "Run the unit tests", "Run the style check", "Update the install guide", "Watch the staging build"])
+        #expect(decks[0].cards.cards.allSatisfy { $0.key.hasPrefix("session-1/") })
+        #expect(decks[1].cards.cards.allSatisfy { $0.key.hasPrefix("session-2/") })
+    }
+
+    @Test("A room's focus: focused when its lead or a pane says so, else blurred when one says so, else unknown")
+    func focus() {
+        var room = Room()
+        func focus() -> [String: Focus] {
+            Dictionary(uniqueKeysWithValues: room.decks(after: Decks(), at: Hand.at(60)).all.map { ($0.session, $0.focus) })
+        }
+        _ = room.take(Self.post("lead", focus: "blurred"), from: 10, at: Hand.at(1))
+        _ = room.take(Self.post("solo"), from: 20, at: Hand.at(1))
+        #expect(focus() == ["lead": .blurred, "solo": .unknown])
+        _ = room.take(Self.post("pane", lead: "lead", member: "mate", focus: "focused"), from: 11, at: Hand.at(2))
+        #expect(focus() == ["lead": .focused, "solo": .unknown], "the pane's room is its lead's")
+        _ = room.take(Self.post("pane", lead: "lead", member: "mate"), from: 11, at: Hand.at(3))
+        _ = room.take(Self.post("solo", focus: "focused"), from: 20, at: Hand.at(3))
+        #expect(focus() == ["lead": .blurred, "solo": .focused])
+        _ = room.take(Self.post("lead", focus: "sideways"), from: 10, at: Hand.at(4))
+        #expect(focus() == ["lead": .unknown, "solo": .focused], "a word the reader does not know is unknown")
+        room.end(10)
+        #expect(focus() == ["pane": .unknown, "solo": .focused], "a pane whose lead ended leads a room of its own")
+    }
+
+    /// Each change of the Room that a deck could miss: a post, a focus, a pane that joins, a new agent, an agent that
+    /// leaves, a seat that ends, and a new session in a process that held another.
+    @Test("The decks made after the last are always the decks made anew")
+    func keptDecksAreTrue() {
+        var room = Room()
+        var last = Decks()
+        var changes = 0
+        func check(_ what: String) {
+            let kept = room.decks(after: last, at: Hand.at(60)).all
+            let anew = room.decks(after: Decks(), at: Hand.at(60)).all
+            #expect(kept == anew, "\(what)")
+            #expect(kept != last.all, "\(what) changes a deck")
+            last = room.decks(after: last, at: Hand.at(60))
+            changes += 1
+        }
+        _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1")), from: 10, at: Hand.at(1))
+        _ = room.take(Self.post("s2", Hand.main, Hand.agent("b1", status: "finished", phase: "ended")), from: 20, at: Hand.at(1))
+        check("two sessions")
+        _ = room.take(Self.post("s2", focus: "focused"), from: 20, at: Hand.at(2))
+        check("a focus")
+        _ = room.take(Self.post("p1", lead: "s1", member: "mate", Hand.agent("c1")), from: 11, at: Hand.at(3))
+        check("a pane that joins")
+        _ = room.take(Self.post("s1", Hand.agent("a2", started: 4)), from: 10, at: Hand.at(4))
+        check("a new agent")
+        let left = room.leave(at: Hand.at(31) + 600_000)
+        #expect(left)
+        check("an agent that leaves")
+        room.end(11)
+        check("a seat that ends")
+        _ = room.take(Self.post("s3", Hand.main), from: 10, at: Hand.at(5))
+        check("a new session in a process")
+        #expect(last.all.map(\.session) == ["s2", "s3"])
+        #expect(changes == 7)
+    }
+
+    @Test("An ended agent leaves ten minutes after it ended, when the hub says the time, and not a millisecond before")
+    func leave() {
+        // a1 ended 30 seconds after it started, at second 31.
+        var room = Room()
+        _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1", status: "finished", phase: "ended"), Hand.agent("a2")), from: 10, at: Hand.at(40))
+        let gone = Hand.at(31) + 600_000
+        #expect(room.nextLeave == gone)
+        let early = room.leave(at: gone - 1)
+        #expect(!early)
+        #expect(room.decks(after: Decks(), at: gone - 1).all.first?.cards.cards.map(\.key) == ["s1/a1", "s1/a2"])
+        let left = room.leave(at: gone)
+        #expect(left)
+        #expect(room.decks(after: Decks(), at: gone).all.first?.cards.cards.map(\.key) == ["s1/a2"])
+        #expect(room.nextLeave == nil)
+        room.end(10)
+        #expect(room.decks(after: Decks(), at: gone).all.isEmpty)
+    }
+}
