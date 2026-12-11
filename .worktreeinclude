@@ -1,0 +1,4 @@
+# Files a new worktree copies from this Mac's checkout: ignored, so git cannot bring them (ps-add-worktree.sh, and
+# Claude Code's own worktrees). The Claude Code settings stay out of the repository by design, and each
+# worktree's session needs them: the Apple setup's plug-ins and environment, which apple-stack's sync writes there.
+.claude/settings.json

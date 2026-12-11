@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "/usr/bin/env",
+    "sourcekit-xcode-bsp"
+  ],
+  "bspVersion": "2.1.0",
+  "languages": [
+    "swift"
+  ],
+  "name": "sourcekit-xcode-bsp",
+  "version": "0.1.0",
+  "workspace": "QotaFolio.xcodeproj",
+  "platform": "macosx"
+}

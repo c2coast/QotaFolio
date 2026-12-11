@@ -34,7 +34,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   cd "$root"
   mkdir -p .build
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
-  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme QotaFolio -destination "platform=macOS,arch=$(uname -m)" \
+  if ! tools/in-turn "tools/views" xcodebuild build -project QotaFolio.xcodeproj -scheme QotaFolio -destination "platform=macOS,arch=$(uname -m)" \
       -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/views.log 2>&1; then
     grep -E 'error:' .build/views.log >&2 || true
     echo "tools/views did not build. The whole log is .build/views.log." >&2
