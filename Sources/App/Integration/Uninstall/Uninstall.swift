@@ -54,11 +54,11 @@ struct UninstallSurroundings {
 ///   1. Stop polling.
 ///   2. Delete the app's own Keychain service, and end the grants those credentials held.
 ///      **This is the point of no return.**
-///   3. Remove every place in `UninstallPlaces`' table but the app: the preferences domain, what
-///      this build writes outside the sandbox, what version 1.0.0 left in its container, the
-///      group's files, the command link `~/.local/bin/qota` and Claude Code's link
-///      `~/.claude/skills/qotafolio` when each is QotaFolio's, Claude Code's empty data folder for
-///      the plugin, and the app's Accessibility entry.
+///   3. Remove every place in `UninstallPlaces`' table but the app: the app's files, what
+///      version 1.0.0 left in its container and the group's files, then the preferences domain,
+///      the command link `~/.local/bin/qota` and Claude Code's link `~/.claude/skills/qotafolio`
+///      when each is QotaFolio's, Claude Code's empty data folder for the plugin, and the app's
+///      Accessibility entry.
 ///   4. Unregister the login item.
 ///   5. After the revokes, move the app to the Trash, the table's last place. The finished view
 ///      says what is left, and quits.

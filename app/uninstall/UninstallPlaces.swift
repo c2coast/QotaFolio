@@ -9,10 +9,10 @@ import QotaFolioModel
 ///
 /// The table, in the order it runs:
 ///
-/// 1. `preferences`: the app's preferences domain. It goes before its file, because `cfprefsd` owns the file and
-///    writes it again from its own cache.
-/// 2. `files`: what this build writes outside the sandbox, the same places inside version 1.0.0's container, and the
-///    group's files and preferences, as `AppIdentity.ownedPlaces` lists them.
+/// 1. `files`: what this build writes outside the sandbox, the preferences file among them, the same places inside
+///    version 1.0.0's container, and the group's files and preferences, as `AppIdentity.ownedPlaces` lists them.
+/// 2. `preferences`: the app's preferences domain, after its file. `cfprefsd` owns the file: a domain emptied first
+///    is written back as an empty file once the file has gone, and a domain emptied after its file leaves none.
 /// 3. `commandLink`: `~/.local/bin/qota`, when it is the release's and QotaFolio's.
 /// 4. `claudeCodeLink`: `~/.claude/skills/qotafolio`, when it is QotaFolio's, in the home the launch connected.
 /// 5. `claudeCodeData`: Claude Code's data folder for the plugin, when it is empty.
@@ -25,7 +25,7 @@ import QotaFolioModel
 /// folders `~/.local` and `~/.local/bin`, where other programs live.
 public nonisolated struct UninstallPlace: Sendable {
     public enum Kind: String, Sendable, CaseIterable {
-        case preferences, files, commandLink, claudeCodeLink, claudeCodeData, accessibility, app
+        case files, preferences, commandLink, claudeCodeLink, claudeCodeData, accessibility, app
     }
 
     public let kind: Kind
@@ -74,11 +74,11 @@ public nonisolated enum UninstallPlaces {
         let (identity, home, claudeHome) = (mac.identity, mac.home, mac.claudeHome)
         let owned = identity.ownedPlaces(home: home)
         return [
+            UninstallPlace(.files, paths: owned) { removeWhole(owned) },
             UninstallPlace(.preferences) {
                 mac.removeDomain(identity.preferencesDomain)
                 return true
             },
-            UninstallPlace(.files, paths: owned) { removeWhole(owned) },
             UninstallPlace(.commandLink, paths: [CommandLink.link(home: home)]) {
                 CommandLink.remove(identity: identity, home: home)
             },
