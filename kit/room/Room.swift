@@ -6,12 +6,11 @@ import Foundation
 ///
 /// - One seat for each process. A new session id on the same process replaces the seat, which covers
 ///   `/clear` and a resume. A session lives in one seat.
-/// - A whole post, protocol 2, says every agent its session has. Its rows become the seat's agents, and a row
-///   it does not name leaves at once, unless that agent had ended. A row that does not read changes nothing:
-///   the agent it names keeps the row held. A row with no `lines` keeps the lines held,
-///   and when its `text` is not the count those lines came with, the hub's answer wants them.
-/// - A post of protocol 1 says only the agents that changed. Each replaces its earlier row whole, except that
-///   `lines` left out keeps the lines.
+/// - A post says every agent its session has, in the one protocol, 2, that the head of `Said.swift` says. Its rows
+///   become the seat's agents, and a row it does not name leaves at once, unless that agent had ended. A row that
+///   does not read changes nothing: the agent it names keeps the row held. A row with no `lines` keeps the lines
+///   held, and when its `text` is neither 0 nor the count those lines came with, the hub's answer wants them. The hub answers
+///   a post of protocol 1, `POST /v1/session`, with 410, and never hands it to the Room.
 /// - A post from an older copy of the mod than the seat's, by `loaded`, changes nothing. A post that says no
 ///   `loaded` is older than one that says it.
 /// - An ended agent leaves ten minutes after it ended: at the next post, or when the hub calls `leave(at:)` at
@@ -40,12 +39,11 @@ public nonisolated struct Room: Sendable {
             seats = seats.filter { $0.value.session.id != post.session.id }
             seats[pid] = Seat(session: post.session, lastPost: now)
         }
-        var want: [String] = []
-        if post.whole { want = seats[pid]?.replace(with: post, at: now) ?? [] } else { seats[pid]?.merge(post, at: now) }
+        let want = seats[pid]?.replace(with: post, at: now) ?? []
         touch(pid)
         _ = drop(at: now)
         number()
-        return Taken(fresh: fresh, want: want)
+        return Taken(want: want)
     }
 
     /// Lets go of every agent that ended ten minutes or more before `now`. True when one left.
@@ -199,17 +197,13 @@ public nonisolated struct Room: Sendable {
 
 /// What the Room did with a post, which the hub answers with.
 public nonisolated struct Taken: Sendable, Equatable {
-    /// No seat was held for the post's session before it. Protocol 1 answers it, and the mod then posts every agent
-    /// it holds, lines included.
-    public var fresh: Bool
-    /// The agents whose lines the seat lacks, in the post's order. Protocol 2 answers it, and the mod's next post
-    /// carries their lines.
+    /// The agents whose lines the seat lacks, in the post's order. The mod's next post carries their lines.
     public var want: [String]
     /// The post came from a copy of the mod older than the seat's, and changed nothing.
     public var older: Bool
 
-    public init(fresh: Bool = false, want: [String] = [], older: Bool = false) {
-        (self.fresh, self.want, self.older) = (fresh, want, older)
+    public init(want: [String] = [], older: Bool = false) {
+        (self.want, self.older) = (want, older)
     }
 }
 
@@ -223,17 +217,7 @@ nonisolated struct Seat: Sendable {
     /// The Room's count of changes when this seat last changed.
     var revision = 0
 
-    /// Protocol 1: each agent said replaces its row, and keeps its lines when it says none.
-    mutating func merge(_ post: SessionPost, at now: Int64) {
-        session = post.session
-        lastPost = now
-        for var agent in post.agents {
-            if agent.lines == nil { agent.lines = agents[agent.id]?.lines }
-            agents[agent.id] = agent
-        }
-    }
-
-    /// Protocol 2: the post's rows become the agents, beside each held agent that had ended and the post does not
+    /// The post's rows become the agents, beside each held agent that had ended and the post does not
     /// name, and each held agent whose row in the post did not read. Returns the ids whose lines the seat lacks, in
     /// the post's order.
     mutating func replace(with post: SessionPost, at now: Int64) -> [String] {
@@ -250,7 +234,7 @@ nonisolated struct Seat: Sendable {
             if row.lines == nil {
                 row.lines = was?.lines
                 counts[row.id] = had
-                if row.text ?? 0 != had ?? 0 { want.append(row.id) }
+                if let text = row.text, text != 0, text != had ?? 0 { want.append(row.id) }
             } else {
                 counts[row.id] = row.text
             }

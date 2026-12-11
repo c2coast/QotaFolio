@@ -24,7 +24,7 @@ struct HubDecksTests {
             let poster = Caller(socket)
             poster.send(Caller.post(Self.twoAgents(focus: "focused")))
             poster.send(Caller.post(Self.twoAgents(focus: "focused")))
-            poster.send(Caller.post(#"{"session": {"id": "hub-test-1", "name": "hub-test", "focus": "blurred"}, "agents": []}"#))
+            poster.send(Caller.post(Self.twoAgents(focus: "blurred")))
             #expect(poster.answers(3).count == 3)
         }
         #expect(Self.shown(told) == [

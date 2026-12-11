@@ -19,6 +19,8 @@ CAST = {
             [say("Four are back. I will stop the staging watch, because it has nothing more to tell me, and run the smoke test. "),
              stop("watcher"), bash("sleep 3", "Run the smoke test", bg=True)],
             [say("The smoke test is running. I will wait for it.")],
+            # Claude Code 2.1.341 tells the main loop of the stop it made: a turn of its own.
+            [say("The staging watch has stopped. The smoke test is still running.")],
             [say("It passed. One more run, to be sure. "), bash("sleep 3", "Run the smoke test", bg=True)],
             [say("Waiting for the second run.")],
             [say("Both smoke runs passed. Left for you: the style check hit the plan's usage limit and did not run, and I stopped the staging watch before the build finished. The changelog, the tests and the install guide are done.")]),

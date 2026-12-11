@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hook, mac, settle, begin, spawn } from "./plugin-harness.mjs";
 
-const replied = async () => ({ status: 200, text: "{}" });
+const replied = async () => ({ status: 200, text: '{"want":[]}' });
 const focus = (state, value, previous) =>
   hook("state.set")(state.$, { plugin: "engine", key: "focus", value, previous }, async (e) => e);
 const flush = async (state) => {
@@ -35,7 +35,7 @@ test("the focus read at the session's start goes in its first post, and it is th
   assert.deepEqual(state.calls.state, [{ plugin: "engine", key: "focus" }]);
 });
 
-test("each change is posted with no agent, a post carries the newest focus, and unknown leaves it out", async () => {
+test("each change is posted, a post carries the newest focus, and unknown leaves it out", async () => {
   const state = mac({ run: async () => assert.fail("no usage asked"), fetch: replied });
   await begin(state);
   await flush(state);
@@ -46,15 +46,16 @@ test("each change is posted with no agent, a post carries the newest focus, and 
   await focus(state, "blurred", "blurred"); // the same again: nothing to post
   await flush(state);
   await spawn(state, "a1");
+  state.list[0].status = "idle"; // an agent at rest: no post goes each second for it
   await flush(state);
   await focus(state, "unknown", "blurred");
   await flush(state);
   assert.deepEqual(said(state), [
     ["none", "main"],
-    ["focused", ""],
-    ["blurred", ""],
+    ["focused", "main"],
+    ["blurred", "main"],
     ["blurred", "main,a1"],
-    ["none", ""],
+    ["none", "main,a1"],
   ]);
 });
 
@@ -77,5 +78,5 @@ test("a post that fails carries the focus again in the next", async () => {
   await flush(state);
   await focus(state, "focused", "unknown");
   await flush(state);
-  assert.deepEqual(said(state), [["none", "main"], ["focused", ""], ["focused", ""]]);
+  assert.deepEqual(said(state), [["none", "main"], ["focused", "main"], ["focused", "main"]]);
 });

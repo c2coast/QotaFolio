@@ -23,9 +23,9 @@ final class Caller {
 
     deinit { close(fd) }
 
-    /// A session's post, as the mod sends it: protocol 1, or protocol 2 when `whole`.
-    static func post(_ json: String, whole: Bool = false) -> String {
-        "POST /v\(whole ? 2 : 1)/session HTTP/1.1\r\nhost: qotafolio\r\ncontent-type: application/json\r\ncontent-length: \(json.utf8.count)\r\n\r\n" + json
+    /// A session's post, as the mod sends it: `POST /v2/session`, or another path when `path` says one.
+    static func post(_ json: String, to path: String = "/v2/session") -> String {
+        "POST \(path) HTTP/1.1\r\nhost: qotafolio\r\ncontent-type: application/json\r\ncontent-length: \(json.utf8.count)\r\n\r\n" + json
     }
 
     func send(_ text: String) {
