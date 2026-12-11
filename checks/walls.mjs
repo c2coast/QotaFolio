@@ -205,6 +205,23 @@ export const walls = [
     ],
   },
   {
+    folder: "app/settings/deck/",
+    imports: ["Foundation", "Observation"],
+    importFix: "The Deck's switch is a flag in the defaults it is handed, with a stream of its changes. A knob of the stage, a window or a view belongs to the app, which hands it the one value it needs.",
+    calls: [
+      { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "The switch writes the defaults it is handed. The app hands it UserDefaults.standard." },
+      { call: "a knob of the stage", pattern: /QOTAFOLIO_\w+|ProcessInfo/g, fix: "The switch knows no stage. A lane's launch hands it allowedHere." },
+    ],
+  },
+  {
+    folder: "app/settings/deck/tests/",
+    imports: ["Foundation", "Testing"],
+    importFix: "The switch's tests run it on defaults of their own, and need nothing else.",
+    calls: [
+      { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "A test of the switch never opens a real defaults domain. Make a suite of its own." },
+    ],
+  },
+  {
     folder: "app/recorder/",
     imports: ["CryptoKit", "Foundation", "GRDB", "Kit"],
     importFix: "The Recorder keeps Kit's values in SQLite through GRDB, and nothing of the old tree. The old tree hands it Kit's values.",

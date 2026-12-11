@@ -34,8 +34,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.9.0"
-    CURRENT_PROJECT_VERSION: "190"
+    MARKETING_VERSION: "1.10.0"
+    CURRENT_PROJECT_VERSION: "200"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -113,12 +113,16 @@ targets:
       # The app's hold on the hub. Compiled here, it makes this framework link the library Hub, so the app holds
       # one copy of Hub and of Kit.
       - app/hub/host
+      # The Deck's switch: the one place that says whether a Deck may be on screen.
+      - path: app/settings/deck
+        excludes: ["tests/**"]
     dependencies:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: Kit, link: true }
       - { target: Graph, link: true }
       - { target: Store, link: true }
       - { target: Hub, link: true }
+      - { target: DeckHost, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB }
@@ -175,6 +179,9 @@ targets:
         excludes: ["tests/**"]
       - path: app/settings/hidden
         excludes: ["tests/**"]
+      - app/main/DeckPage.swift
+      # The Deck's page, copied whole into Resources as `deck/`. `DeckPage.folder()` finds it, and DeckHost serves it.
+      - { path: deck, type: folder, buildPhase: resources }
       - Assets/Assets.xcassets
       # The macOS 26 layered icon (Icon Composer format), authored by hand from
       # Assets/BrandSources: the Time Fold on the brand ground, three glass layers.
@@ -753,7 +760,9 @@ targets:
       - app/link
       - app/settings/legacy
       - app/settings/hidden
+      - app/main/DeckPage.swift
       - app/main/tests
+      - app/settings/deck
       - app/recorder/tests
       - app/poll
       - app/accounts

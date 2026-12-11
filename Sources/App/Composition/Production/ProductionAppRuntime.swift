@@ -34,6 +34,8 @@ final class ProductionAppRuntime {
     private let panelController: any PanelToggling
     private let uninstall: Uninstall
     private let settingsPresenter: SettingsWindowPresenter
+    /// The one place that says whether a Deck may be on screen.
+    let deckSwitch: DeckSwitch
 
     private var started = false
     #if DEBUG
@@ -143,6 +145,13 @@ final class ProductionAppRuntime {
         // Which quantity the menu-bar batteries are drawn to: what this session lets you spend,
         // or what the week still holds.
         let stripPreferences = StripPreferences()
+        // Whether the Deck may show over iTerm2. A lane's app runs a hub too, so a lane shows none unless its
+        // launch asks, and its choice never reaches the person's own defaults beyond its own domain.
+        #if DEBUG
+        let deckSwitch = DeckSwitch(defaults: .standard, allowedHere: edges.photography?.showsDeck ?? true)
+        #else
+        let deckSwitch = DeckSwitch(defaults: .standard)
+        #endif
         #if DEBUG
         // The photographer's choices are set as the person's own, so the Settings pickers show them.
         if let photography = edges.photography {
@@ -250,6 +259,7 @@ final class ProductionAppRuntime {
             panelShortcut: panelShortcut,
             appearance: appearancePreferences,
             stripShows: stripPreferences,
+            deck: deckSwitch,
             clock: clock,
             browser: browser
         )
@@ -280,7 +290,8 @@ final class ProductionAppRuntime {
             statusItem: statusItem,
             panelController: panelController,
             uninstall: uninstall,
-            settingsPresenter: settingsPresenter
+            settingsPresenter: settingsPresenter,
+            deckSwitch: deckSwitch
         )
         #if DEBUG
         if let photography = edges.photography {
@@ -315,7 +326,8 @@ final class ProductionAppRuntime {
         statusItem: StatusItemController,
         panelController: any PanelToggling,
         uninstall: Uninstall,
-        settingsPresenter: SettingsWindowPresenter
+        settingsPresenter: SettingsWindowPresenter,
+        deckSwitch: DeckSwitch
     ) {
         self.log = log
         self.network = network
@@ -338,6 +350,7 @@ final class ProductionAppRuntime {
         self.panelController = panelController
         self.uninstall = uninstall
         self.settingsPresenter = settingsPresenter
+        self.deckSwitch = deckSwitch
     }
 
     /// The one thing a quit waits for.

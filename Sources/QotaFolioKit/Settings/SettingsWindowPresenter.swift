@@ -32,6 +32,7 @@ public extension Notification.Name {
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
+    private let deck: DeckSwitch
     private let clock: AppClock
     private let browser: any BrowserOpening
     /// The tab the window opens on the first time. The photographer opens one tab at a time.
@@ -60,6 +61,7 @@ public extension Notification.Name {
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
+        deck: DeckSwitch,
         clock: AppClock,
         browser: any BrowserOpening
     ) {
@@ -75,6 +77,7 @@ public extension Notification.Name {
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
+        self.deck = deck
         self.clock = clock
         self.browser = browser
         super.init()
@@ -170,6 +173,7 @@ public extension Notification.Name {
                 panelShortcut: panelShortcut,
                 appearance: appearance,
                 stripShows: stripShows,
+                deck: deck,
                 initialTab: initialTab
             )
             .environment(\.appClock, clock)

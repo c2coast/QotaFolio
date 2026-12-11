@@ -109,6 +109,7 @@ public nonisolated enum SettingsAXIdentifiers {
     public static let launchAtLogin = "qotafolio.settings.launchAtLogin"
     public static let appearance = "qotafolio.settings.appearance"
     public static let stripShows = "qotafolio.settings.stripShows"
+    public static let deck = "qotafolio.settings.deck"
     public static let alertsEnabled = "qotafolio.settings.alerts.enabled"
     public static let alertsPermission = "qotafolio.settings.alerts.permission"
     public static let privacyHideNames = "qotafolio.settings.privacy.hideNames"

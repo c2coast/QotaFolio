@@ -64,6 +64,11 @@ final class AppContainer {
         runtime.ordinaryTerminationIsAllowed
     }
 
+    /// The one place that says whether the Deck may be on screen, and tells when that changes.
+    var deckSwitch: DeckSwitch {
+        runtime.deckSwitch
+    }
+
     func start() {
         runtime.start()
         hub.start()

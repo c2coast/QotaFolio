@@ -7,6 +7,7 @@ public struct SettingsGeneralSection: View {
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
+    private let deck: DeckSwitch
 
     @State private var showsConfirmation = false
     @State private var copiedTerminalPath = false
@@ -16,13 +17,15 @@ public struct SettingsGeneralSection: View {
         uninstall: any UninstallPresenting,
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
-        stripShows: StripPreferences
+        stripShows: StripPreferences,
+        deck: DeckSwitch
     ) {
         self.launchAtLogin = launchAtLogin
         self.uninstall = uninstall
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
+        self.deck = deck
     }
 
     public var body: some View {
@@ -140,6 +143,24 @@ public struct SettingsGeneralSection: View {
                     "settings.strip.hint",
                     defaultValue: "This week is what the week still holds. This session is what an open five-hour session still holds; an account with none shows its week.",
                     comment: "One line under the menu-bar battery picker, naming both quantities and what an account with no session shows."
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            Section(
+                qfLocalized("settings.general.agents", defaultValue: "Agents", comment: "Settings section for the Deck of Claude Code agents.")
+            ) {
+                Toggle(
+                    qfLocalized("settings.deck.show", defaultValue: "Show the Deck over iTerm2", comment: "The switch for the Deck, a strip of cards for the Claude Code agents, drawn over the iTerm2 window that runs them."),
+                    isOn: Binding(get: { deck.wanted }, set: { deck.wanted = $0 })
+                )
+                .accessibilityIdentifier(SettingsAXIdentifiers.deck)
+
+                Text(qfLocalized(
+                    "settings.deck.hint",
+                    defaultValue: "While Claude Code agents work, one card for each agent sits over the bottom of the iTerm2 window that runs them.",
+                    comment: "One line under the Deck's switch, saying what the Deck is and where it shows."
                 ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
