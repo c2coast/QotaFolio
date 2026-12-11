@@ -1,6 +1,6 @@
 # The Health list
 
-The Health list says, in order, what is set up and what has stopped working: QotaFolio, each account, Claude Code, the Deck's switch, reading iTerm2's panes, open at login, and the sessions at work on an account QotaFolio cannot see. Each line says what is true, and the step a person takes when there is one. A person reads it with `qota doctor` in a terminal. The running app writes the list, because macOS judges the permission to read iTerm2's panes for each program, and `qota doctor` asks the app's hub for it. `qfv health` proves the path with no app on screen: the lane's own `qota doctor` against the app's real hub, with a stand-in Mac in place of the app's host. Settings and the panel's first steps show the same lines, and are proved on the stage.
+The Health list says, in order, what is set up and what has stopped working: QotaFolio, each account, Claude Code, the Deck's switch, reading iTerm2's panes, open at login, and the sessions at work on an account QotaFolio cannot see. Each line says what is true, and the step a person takes when there is one. A person reads it with `qota doctor` in a terminal. The running app writes the list, because macOS judges the permission to read iTerm2's panes for each program, and `qota doctor` asks the app's hub for it. `qfv health` proves the path with no app on screen: the lane's own `qota doctor` against the app's real hub, with a stand-in Mac in place of the app's host. Settings and the panel's first steps show the same lines, and are proved on the stage by `qfv steps`.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The Health list says, in order, what is set up and what has stopped working: Qot
 ## How to get to it (user POV)
 
 - In a terminal, run `qota doctor`. Through `~/.local/bin/qota`, this is the running app's `qota`.
-- Settings shows the same lines, and the panel's first steps are the lines that wait for the person. Neither is in the old tree's views until the views are built.
+- Settings' Health tab shows the same lines, and the panel's first steps are the lines that wait for the person. [First steps and the Health tab](./first-steps.md) proves both on the stage.
 
 ## Driving it with qfv
 

@@ -44,6 +44,7 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 | [Settings](./settings.md) | Opening Settings, the tabs, strip and appearance choices, account visibility, hidden names |
 | [Alerts](./alerts.md) | "A spent limit is back": one alert when a poll finds a spent limit back, shown once |
 | [The Health list](./health.md) | `qota doctor` against a lane that is not running, and against the app's real hub with a stand-in Mac, with no app on screen: `qfv health` |
+| [First steps and the Health tab](./first-steps.md) | The panel's first steps under the cards or the empty state, the cross that closes them for good, and Settings' Health tab with every line, each read through accessibility and held to words written by hand: `qfv steps`, on a launched lane |
 | [The Room](./room.md) | `qota room` on real stand-in sessions three levels deep and a teammate, through the real hub, with no app on screen: `qfv room` |
 | [The Deck's page](./deck.md) | Every card of every recording asked its questions off screen, the failed card's reason, the time of a push: `make test` and `tools/replay` |
 | [The Deck on a pane](./deck-window.md) | The Deck on a real iTerm2 session's agent rows, on screen: it lies on the rows through a move, a resize, a split, a change of tab, a font change and six agents, and keeps the window's behaviour: it follows, is covered with its window, leaves and returns with it, and never takes the keyboard: `qfv deck`, then `tools/replay --over-iterm` |
