@@ -8,7 +8,9 @@ path the lane's `qota socket` prints, with a work log, and runs ten stand-in ses
 qota. Four have no limits: the room script headless, the room script interactive, the team script interactive and the
 roomtool script. While each runs, it asks `qota room` four times a second, and `qota room <number>` for the agent
 three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
-text with the session's agents in it. Each line the hub logs for these four says `unknown`.
+text with the session's agents in it. In the team script the lead launches a teammate in a pane, the session runs /clear,
+which gives the lead a new session id, and the lead launches a second teammate: each must be listed under the lead with
+its pane's own model. Each line the hub logs for these four says `unknown`.
 A seventh session, after the two casts, runs the room script headless again with --limits, and the hub must log its week, as below.
 
 Two casts of tools/standin-casts/ run interactive, and their expected times are the stand-in's: when each agent of the cast
@@ -61,7 +63,9 @@ SILENT = "QotaFolio did not answer within 3 seconds."
 # only agents that have not ended, so no answer need show it.
 ROOM = {"lead": "QF-ROOM", "chain level one": "QF-DEPTH 2", "chain level two": "QF-DEPTH 1",
         "chain level three": "QF-DEPTH 0", "fan quick leaf": "QF-LEAF", "fan slow sleeper": "QF-SLOW 3"}
-TEAM = {"lead": "QF-TEAM", "leafmate": "QF-LEAF"}
+# The team script's teammates, each in a pane of its own: leafmate, launched before the lead's /clear, and latemate,
+# launched after it, when the lead's session id has changed. Each pane's model and effort are those of its own requests.
+TEAM = {"leafmate": "QF-LEAF", "latemate": "QF-LEAF"}
 CHAIN = ["lead", "chain level one", "chain level two", "chain level three"]
 MARK = "this session's account"  # what the usage text's heading says of the session's account
 # The frozen record's accounts as the seeded store holds them: each name, and the record's account it holds.
@@ -597,21 +601,23 @@ def usage_sessions(store):
 def judge_team(name, s):
     say(f"--- the team script, {name}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
     check(f"{name}: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
-    want = s["dials"].get(TEAM["leafmate"], set())
-    found = []  # each answer that lists the teammate so; shown: the first in which it is at work
-    for a in (a for a in s["all"] if a["exit"] == 0):
-        rs = rows(a["out"])
-        for i, r in enumerate(rs):
-            if (r["name"] == "leafmate" and i > 0 and rs[i - 1]["name"] == "lead" and r["indent"] == rs[i - 1]["indent"] + 2
-                    and len(r["fields"]) >= 3 and r["fields"][0] in want and re.fullmatch(r"\d+%", r["fields"][1])
-                    and r["fields"][2] != ""):
-                found.append((not r["fields"][2].startswith(RESTING), -a["t"], a))
-    shown = max(found, key=lambda f: f[:2])[2] if found else None
-    if shown:
-        show(shown["out"])
-    seen = sorted({r["line"].strip() for a in s["all"] for r in rows(a["out"]) if r["name"] == "leafmate"})
-    check(f"{name}: the teammate is under its lead, with the pane's own {' or '.join(sorted(want)) or '?'}, a context share and what it is doing",
-          shown is not None, f"its rows were {seen[:3] or 'none'}")
+    for mate, script in TEAM.items():
+        want = s["dials"].get(script, set())
+        found = []  # each answer that lists the teammate so; shown: the first in which it is at work
+        for a in (a for a in s["all"] if a["exit"] == 0):
+            rs = rows(a["out"])
+            for i, r in enumerate(rs):
+                up = next((u for u in reversed(rs[:i]) if u["indent"] < r["indent"]), None)  # the row it hangs under
+                if (r["name"] == mate and up is not None and up["name"] == "lead" and r["indent"] == up["indent"] + 2
+                        and len(r["fields"]) >= 3 and r["fields"][0] in want and re.fullmatch(r"\d+%", r["fields"][1]) and r["fields"][2] != ""):
+                    found.append((not r["fields"][2].startswith(RESTING), -a["t"], a))
+        shown = max(found, key=lambda f: f[:2])[2] if found else None
+        if shown:
+            show(shown["out"])
+        seen = sorted({r["line"].strip() for a in s["all"] for r in rows(a["out"]) if r["name"] == mate})
+        when = "before" if mate == "leafmate" else "after"
+        check(f"{name}: {mate}, launched {when} the lead's /clear, is under its lead, with the pane's own {' or '.join(sorted(want)) or '?'}, a context share and what it is doing",
+              shown is not None, f"its rows were {seen[:3] or 'none'}")
 
 
 def start_hub(sock):
