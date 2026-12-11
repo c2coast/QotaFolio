@@ -4,7 +4,7 @@ import QotaFolioCore
 
 extension HealthActions {
     /// Each step's action on the app's own parts. Nothing here runs without a person's press. Connecting Claude Code
-    /// arrives with the connection, through `HealthBoard.attach`; until then its button does nothing.
+    /// is the connection's own press, which `AppContainer` hands the board through `HealthBoard.attach`.
     @MainActor public static func app(
         addFlow: any AddFlowPresenting,
         catalog: any AccountCataloging,

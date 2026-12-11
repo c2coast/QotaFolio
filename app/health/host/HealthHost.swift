@@ -15,7 +15,8 @@ public struct HealthHost {
     /// The words of the provider's refusal that ended an account's sign-in, when the app kept them.
     let refusal: @MainActor (QotaFolioModel.AccountID) -> String?
     let deckIsOn: @MainActor () -> Bool
-    let connection: @MainActor () -> Connection
+    /// The connection and why the last press of Connect failed, or nil for a build that connects nothing.
+    let claudeCode: @MainActor () -> (connection: Connection, failure: String?)?
     /// The login item, or nil for an identity that has none.
     let login: @MainActor () -> LoginFact?
     let panesAreAllowed: @MainActor () -> Bool
@@ -27,13 +28,13 @@ public struct HealthHost {
         newestReadings: @escaping @MainActor () -> [Reading],
         refusal: @escaping @MainActor (QotaFolioModel.AccountID) -> String?,
         deckIsOn: @escaping @MainActor () -> Bool,
-        connection: @escaping @MainActor () -> Connection,
+        claudeCode: @escaping @MainActor () -> (connection: Connection, failure: String?)?,
         login: @escaping @MainActor () -> LoginFact?,
         panesAreAllowed: @escaping @MainActor () -> Bool = { PaneAccess.isAllowed },
         paneNames: [String] = AccessSettings.current.paneNames
     ) {
         (self.version, self.accounts, self.newestReadings, self.refusal) = (version, accounts, newestReadings, refusal)
-        (self.deckIsOn, self.connection, self.login, self.panesAreAllowed, self.paneNames) = (deckIsOn, connection, login, panesAreAllowed, paneNames)
+        (self.deckIsOn, self.claudeCode, self.login, self.panesAreAllowed, self.paneNames) = (deckIsOn, claudeCode, login, panesAreAllowed, paneNames)
     }
 
     /// What the list reads now, given the week of each session in the Room.
@@ -44,8 +45,10 @@ public struct HealthHost {
             let signedIn = account.status == .connected
             return AccountFact(name: account.name, provider: account.provider.name, signedIn: signedIn, reason: signedIn ? nil : refusal(config.id))
         }
+        let link = claudeCode()
         return HealthFacts(
-            accounts: said, connection: connection(), deckIsOn: deckIsOn(), panesAreAllowed: panesAreAllowed(), paneNames: paneNames,
+            accounts: said, connection: link?.connection, connectFailure: link?.failure, deckIsOn: deckIsOn(),
+            panesAreAllowed: panesAreAllowed(), paneNames: paneNames,
             login: login(), sessions: SessionsFact(weeks: weeks, accounts: kept, newest: newestReadings())
         )
     }

@@ -58,6 +58,13 @@ struct ClaudeCodePlanTests {
         #expect(ClaudeCodeLink.connection(on: ground(.ours(app: there))) == .elsewhere(there))
         #expect(ClaudeCodeLink.connection(on: ground(.notOurs)) == .taken)
     }
+
+    @Test func `an app on a read-only volume says it cannot connect, where a press would do nothing`() {
+        #expect(ClaudeCodeLink.connection(on: ground(.nothing, readOnly: true)) == .readOnly)
+        #expect(ClaudeCodeLink.connection(on: ground(.ours(app: there), readOnly: true)) == .readOnly)
+        #expect(ClaudeCodeLink.connection(on: ground(.nothing, claudeCode: false, readOnly: true)) == .noClaudeCode)
+        #expect(ClaudeCodeLink.connection(on: ground(.notOurs, readOnly: true)) == .taken)
+    }
 }
 
 /// The doing, on a home folder of the test's own, with an app the test lays out beside it.

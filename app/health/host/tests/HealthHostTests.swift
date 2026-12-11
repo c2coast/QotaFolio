@@ -25,7 +25,7 @@ struct HealthHostTests {
             newestReadings: { [] },
             refusal: refusal,
             deckIsOn: { false },
-            connection: { .notConnected },
+            claudeCode: { (.notConnected, nil) },
             login: { .waitingForApproval },
             panesAreAllowed: { false },
             paneNames: ["Accessibility"]

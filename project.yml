@@ -961,8 +961,9 @@ targets:
       - app/views/panel/CardWords.swift
       # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
       - app/hub/host
-      # The app's side of the Health list, with its tests.
+      # The app's side of the Health list, with its tests, and the connection it reads, which the tests press.
       - app/health/host
+      - app/settings/claude-code
       # What the Health list's views read and what their buttons do, with its tests. The views themselves are the
       # app framework's.
       - app/views/health/HealthBoard.swift

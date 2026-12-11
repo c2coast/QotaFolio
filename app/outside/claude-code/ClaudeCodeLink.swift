@@ -103,12 +103,13 @@ public nonisolated enum ClaudeCodeLink {
     }
 
     /// Whether Claude Code has this app's plugin, on a ground.
+    /// A press that would make or point the link on a read-only volume does nothing, so the connection says so first.
     public static func connection(on ground: Ground) -> Connection {
         switch ground.found {
         case .nothing:
-            return ground.claudeCode ? .notConnected : .noClaudeCode
+            return !ground.claudeCode ? .noClaudeCode : ground.readOnly ? .readOnly : .notConnected
         case .ours(let app):
-            return app == ground.app ? .connected : .elsewhere(app)
+            return app == ground.app ? .connected : ground.readOnly ? .readOnly : .elsewhere(app)
         case .notOurs:
             return .taken
         }

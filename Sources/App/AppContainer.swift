@@ -32,9 +32,10 @@ final class AppContainer {
                          },
                          health: { health.text(weeks: $0) })
         self.hub = hub
-        // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks.
-        // The connect action arrives with the connection (piece 1 of P17): until then its button does nothing.
-        runtime.health.attach(read: { health.lines(weeks: await hub.weeks()) }, connectClaudeCode: {})
+        // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks. A press of
+        // Connect makes the link, and the board reads the lines again at once, so the line says what the press did.
+        runtime.health.attach(read: { health.lines(weeks: await hub.weeks()) },
+                              connectClaudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.connect() })
         decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
         if decks == nil {
             Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
@@ -53,8 +54,8 @@ final class AppContainer {
             // The reason of a refused refresh arrives with pull request 22: hand the words of its `OAuthRefusal`.
             refusal: { _ in nil },
             deckIsOn: { [deck = runtime.deckSwitch] in deck.isOn },
-            // The reading of the link arrives with the connection (piece 1 of P17): until then Claude Code is never connected.
-            connection: { .notConnected },
+            // A build that connects nothing has no Claude Code line, as one with no login item has none for it.
+            claudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.reading() },
             // Only the release identity has a login item.
             login: { [login = runtime.launchAtLogin] in
                 guard identity.bundleID == AppIdentity.productionBundleID else { return nil }

@@ -2,10 +2,12 @@ import Foundation
 import Kit
 
 /// Everything the Health list reads, as plain values. The app gathers it, and each line is a pure function of its
-/// part. `connection` is the reading of the link, as the app makes it.
+/// part. `connection` is the reading of the link, as the app makes it, or nil for a build that connects nothing, and
+/// `connectFailure` is the system's words for why the last press of Connect made no link.
 public nonisolated struct HealthFacts: Equatable, Sendable {
     public var accounts: [AccountFact]
-    public var connection: Connection
+    public var connection: Connection?
+    public var connectFailure: String?
     public var deckIsOn: Bool
     public var panesAreAllowed: Bool
     /// The names of the pane of System Settings where a person allows the app, for this macOS.
@@ -15,22 +17,22 @@ public nonisolated struct HealthFacts: Equatable, Sendable {
     public var sessions: SessionsFact
 
     public init(
-        accounts: [AccountFact], connection: Connection, deckIsOn: Bool, panesAreAllowed: Bool, paneNames: [String],
-        login: LoginFact?, sessions: SessionsFact
+        accounts: [AccountFact], connection: Connection?, connectFailure: String? = nil, deckIsOn: Bool, panesAreAllowed: Bool,
+        paneNames: [String], login: LoginFact?, sessions: SessionsFact
     ) {
-        (self.accounts, self.connection, self.deckIsOn, self.panesAreAllowed, self.paneNames, self.login, self.sessions)
-            = (accounts, connection, deckIsOn, panesAreAllowed, paneNames, login, sessions)
+        (self.accounts, self.connection, self.connectFailure, self.deckIsOn, self.panesAreAllowed, self.paneNames, self.login, self.sessions)
+            = (accounts, connection, connectFailure, deckIsOn, panesAreAllowed, paneNames, login, sessions)
     }
 }
 
 /// The Health list.
 public nonisolated enum Health {
-    /// The list a view shows: every line but the app's, in the order of `HealthLine.Part`. The line for the login item
-    /// is there only for an identity that has one.
+    /// The list a view shows: every line but the app's, in the order of `HealthLine.Part`. The lines for Claude Code
+    /// and for the login item are there only for a build that has them.
     public static func lines(_ facts: HealthFacts) -> [HealthLine] {
         AccountLines.lines(facts.accounts)
-            + [ClaudeCodeLine.line(facts.connection), DeckLine.line(isOn: facts.deckIsOn),
-               PanesLine.line(isAllowed: facts.panesAreAllowed, paneNames: facts.paneNames)]
+            + [ClaudeCodeLine.line(facts.connection, failure: facts.connectFailure)].compactMap { $0 }
+            + [DeckLine.line(isOn: facts.deckIsOn), PanesLine.line(isAllowed: facts.panesAreAllowed, paneNames: facts.paneNames)]
             + [LoginLine.line(facts.login)].compactMap { $0 }
             + [SessionsLine.line(facts.sessions)]
     }

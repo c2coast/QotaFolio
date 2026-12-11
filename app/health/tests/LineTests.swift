@@ -62,6 +62,24 @@ struct LineTests {
             "needsYou", "Something that is not QotaFolio's is where QotaFolio connects Claude Code, so QotaFolio leaves it alone.",
             "Move ~/.claude/skills/qotafolio out of the way, then press Connect Claude Code in QotaFolio's Settings.", nil,
         ])
+        #expect(say(ClaudeCodeLine.line(.readOnly)) == [
+            "needsYou", "QotaFolio runs from a disk image or from where it was downloaded, so it cannot connect Claude Code from there.",
+            "Quit QotaFolio, move it to the Applications folder, open it from there, then press Connect Claude Code.", nil,
+        ])
+    }
+
+    @Test("A press of Connect that made no link is said while the line offers the press, and a build that connects nothing has no line")
+    func claudeCodePress() {
+        #expect(say(ClaudeCodeLine.line(.notConnected, failure: "Permission denied")) == [
+            "needsYou", "QotaFolio could not connect Claude Code: Permission denied.",
+            "Check that ~/.claude/skills is a folder you can write in, then press it again.", "connectClaudeCode",
+        ])
+        #expect(say(ClaudeCodeLine.line(.elsewhere("/Applications/QotaFolio.app"), failure: "Not a directory")) == [
+            "needsYou", "QotaFolio could not connect Claude Code: Not a directory.",
+            "Check that ~/.claude/skills is a folder you can write in, then press it again.", "connectClaudeCode",
+        ])
+        #expect(say(ClaudeCodeLine.line(.connected, failure: "Permission denied")) == ["ok", "Claude Code is connected to QotaFolio.", nil, nil])
+        #expect(ClaudeCodeLine.line(nil) == nil)
     }
 
     @Test("The Deck is on or off")

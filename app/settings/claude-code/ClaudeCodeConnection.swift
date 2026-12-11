@@ -1,5 +1,6 @@
 // Connect Claude Code, as the app holds it: whether Claude Code has this app's plugin, and the press that connects
-// it. Settings and the first steps show `state` and call `connect()`. The Health list's line reads `state`. The
+// it. The Health list's line reads `state` and `failure`, and its step's button, in Settings and the first steps,
+// calls `connect()`. The
 // launch calls `keep()`, which points a link of QotaFolio's at this app again. Uninstall removes the link through
 // its table of places, `UninstallPlaces`, and never through this.
 //
@@ -15,6 +16,8 @@ import Observation
 public final class ClaudeCodeConnection {
     /// Whether Claude Code has this app's plugin, as last read.
     public private(set) var state: Connection
+    /// The system's words for why the last press made no link, as "Permission denied", until the next press.
+    public private(set) var failure: String?
 
     @ObservationIgnored private let app: URL
     @ObservationIgnored private let home: URL
@@ -27,7 +30,8 @@ public final class ClaudeCodeConnection {
     /// Reads the state again, as after the person comes back to the app: he may have removed the link, or installed
     /// Claude Code, since.
     public func refresh() {
-        state = ClaudeCodeLink.connection(app: app, home: home)
+        let now = ClaudeCodeLink.connection(app: app, home: home)
+        if now != state { state = now }
     }
 
     /// The press of Connect: makes the link to this app's plugin, or points a link of QotaFolio's at this app again.
@@ -36,6 +40,11 @@ public final class ClaudeCodeConnection {
     @discardableResult
     public func connect() -> ClaudeCodeLink.Done {
         let done = ClaudeCodeLink.apply(.connect, app: app, home: home)
+        if case .failed(let code) = done {
+            failure = String(cString: strerror(code))
+        } else {
+            failure = nil
+        }
         refresh()
         return done
     }
