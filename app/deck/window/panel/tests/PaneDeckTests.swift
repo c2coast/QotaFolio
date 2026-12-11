@@ -9,12 +9,18 @@ import Foundation
 import ITerm2
 import Testing
 
-/// iTerm2's panes as a test sets them: what each pane reads as, or nothing for a pane that is not on screen. It
-/// counts its reads.
+/// iTerm2's panes as a test sets them: what each pane reads as, or nothing for a pane that is not on screen, and
+/// answers to give first, one for each read, in order. It counts its reads.
 final class HandPanes: PaneSource, @unchecked Sendable {
     private let lock = NSLock()
     private var panes: [PaneHandle: Pane] = [:]
+    private var queue: [Pane?] = []
     private var count = 0
+
+    var answers: [Pane?] {
+        get { lock.withLock { queue } }
+        set { lock.withLock { queue = newValue } }
+    }
 
     subscript(pane: PaneHandle) -> Pane? {
         get { lock.withLock { panes[pane] } }
@@ -28,7 +34,7 @@ final class HandPanes: PaneSource, @unchecked Sendable {
     func read(_ pane: PaneHandle) -> Pane? {
         lock.withLock {
             count += 1
-            return panes[pane]
+            return queue.isEmpty ? panes[pane] : queue.removeFirst()
         }
     }
 }
@@ -89,6 +95,22 @@ struct PaneDeckTests {
         await deck.asking?.value
         #expect(world.orders == [.at(.floating), .out, .at(.floating)])
         #expect(deck.frame == Self.home)
+        world.end()
+    }
+
+    @Test("A read asked for while one is in flight follows it, so a tab that changed during a read is seen at once")
+    func readsAgain() async {
+        let world = World(), panes = HandPanes()
+        // The first read finds the pane, and the tab changes before the second.
+        panes.answers = [Self.pane(), nil]
+        let deck = Self.deck(world, panes)
+        deck.show()
+        deck.readPane()
+        await deck.asking?.value
+        #expect(world.orders == [.at(.floating)])
+        await deck.asking?.value
+        #expect(world.orders == [.at(.floating), .out])
+        #expect(panes.reads == 2)
         world.end()
     }
 

@@ -38,12 +38,13 @@ public nonisolated enum Anchor: Equatable, Sendable {
         }
     }
 
-    /// The place the Deck has at home, whose size a move of the Deck keeps: the window's home place, or the place of
-    /// the home frame against the pane.
-    public func homePlace(screen: CGRect, smallest: Smallest) -> Place {
+    /// The place the Deck has at home before the cards grow it, whose size a move of the Deck keeps, so that a Deck
+    /// grown for its cards and then moved does not keep the larger size: the window's home place, or the place of the
+    /// rows' room against the pane.
+    public func homePlace(screen: CGRect) -> Place {
         switch self {
         case .window: Home.place(in: rect)
-        case .pane: Place(frame: home(screen: screen, smallest: smallest), in: rect) ?? Home.place(in: rect)
+        case .pane: Place(frame: home(screen: screen, smallest: Smallest(CGSize(width: 1, height: 1))), in: rect) ?? Home.place(in: rect)
         }
     }
 

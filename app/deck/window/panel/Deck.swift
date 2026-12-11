@@ -66,6 +66,8 @@ public final class WindowDeck {
     private(set) var reading: PaneReading?
     /// The read of the pane in flight. Tests wait on it.
     private(set) var asking: Task<Void, Never>?
+    /// Whether a read was asked for while one was in flight, so that one more follows it.
+    private var askedAgain = false
     private var owner: pid_t = 0
     private var wanted = false
     private var loaded = false
@@ -159,18 +161,27 @@ public final class WindowDeck {
     /// The visible frame of the screen the window is on, or nil while it is not on screen.
     var screen: CGRect? { windowFrame.map(mac.visibleFrame) }
 
-    /// Reads the Deck's pane again, off the main actor, while the Deck is wanted and its window is on screen, unless a
-    /// read is in flight. The Deck reads at its show and at each slow look, and the holder asks for a read when a post
-    /// says the focus moved or the count of agents changed. A read finds the pane, or finds it is not on screen: a
-    /// tab that is not selected, or a pane that closed. A Deck over its window reads nothing.
+    /// Reads the Deck's pane again, off the main actor, while the Deck is wanted and its window is on screen. The Deck
+    /// reads at its show and at each slow look, and the holder asks for a read when a post says the focus moved or the
+    /// count of agents changed. A read finds the pane, or finds it is not on screen: a
+    /// tab that is not selected, or a pane that closed. A read asked for while one is in flight follows it, so a
+    /// change of tab is seen at once. A Deck over its window reads nothing.
     public func readPane() {
-        guard let pane, asking == nil, wanted, let windowFrame else { return }
+        guard let pane, wanted, let windowFrame else { return }
+        guard asking == nil else {
+            askedAgain = true
+            return
+        }
         let window = Self.bounds(windowFrame, primaryHeight: mac.primaryHeight())
         asking = Task { [weak self] in
             let found = await Task.detached { pane.reader.read(pane.pane) }.value
             guard let self else { return }
             asking = nil
             seen(found.map { PaneReading(pane: $0, window: window) })
+            if askedAgain {
+                askedAgain = false
+                readPane()
+            }
         }
     }
 
@@ -254,7 +265,7 @@ public final class WindowDeck {
         panel.setFrame(whole(anchor.frame(memory[anchor.reference], screen: screen, smallest: smallest)), display: true)
     }
 
-    /// A frame with its origin at the bottom left, in the window list's space, with its origin at the top left.
+    /// A frame with its origin at the bottom left, turned into the window list's space, whose origin is at the top left.
     static func bounds(_ frame: CGRect, primaryHeight: Double) -> CGRect {
         CGRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
     }

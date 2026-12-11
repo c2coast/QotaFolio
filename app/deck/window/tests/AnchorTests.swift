@@ -20,7 +20,7 @@ struct AnchorTests {
         #expect(anchor.rect == frame)
         // PlaceTests' window: home is 670 by 180 at 414,116.
         #expect(anchor.home(screen: PlaceTests.screen, smallest: PlaceTests.small) == CGRect(x: 414, y: 116, width: 670, height: 180))
-        #expect(anchor.homePlace(screen: PlaceTests.screen, smallest: PlaceTests.small) == PlaceTests.place(149, 16, 670, 180))
+        #expect(anchor.homePlace(screen: PlaceTests.screen) == PlaceTests.place(149, 16, 670, 180))
         #expect(anchor.frame(PlaceTests.place(50, 20, 400, 120), screen: PlaceTests.screen, smallest: PlaceTests.small)
             == CGRect(x: 450, y: 120, width: 400, height: 120))
     }
@@ -33,8 +33,9 @@ struct AnchorTests {
         // PaneHomeTests.ownerHome: 1310 by 100 at 585,126.
         let home = CGRect(x: 585, y: 126, width: 1310, height: 100)
         #expect(anchor.home(screen: Self.screen, smallest: Self.smallest) == home)
-        // Its centre is 1240, the pane's 963: dx 277. Its bottom is 2 above the pane's 124.
-        #expect(anchor.homePlace(screen: Self.screen, smallest: Self.smallest) == PlaceTests.place(277, 2, 1310, 100))
+        // Before the cards grow it, home is the rows' room, 1310 by 80 at 585,126. Its centre is 1240, the pane's 963:
+        // dx 277. Its bottom is 2 above the pane's 124.
+        #expect(anchor.homePlace(screen: Self.screen) == PlaceTests.place(277, 2, 1310, 80))
         #expect(anchor.frame(nil, screen: Self.screen, smallest: Self.smallest) == home)
         // A place 100 left of the pane's centre and 300 up: x 963 - 100 - 200 = 663, y 124 + 300 = 424.
         #expect(anchor.frame(PlaceTests.place(-100, 300, 400, 150), screen: Self.screen, smallest: Self.smallest)

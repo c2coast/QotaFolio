@@ -35,7 +35,7 @@ extension WindowDeck: GripHolder {
             follower.ownerDrag(false)
             return
         }
-        let current = memory[anchor.reference] ?? anchor.homePlace(screen: screen, smallest: smallest)
+        let current = memory[anchor.reference] ?? anchor.homePlace(screen: screen)
         let place = held.place(
             letGoAt: panel.frame, in: Surroundings(window: anchor.rect, screen: screen, smallest: smallest),
             home: anchor.home(screen: screen, smallest: smallest), current: current)
