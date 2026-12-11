@@ -29,11 +29,11 @@ struct OpenAIRefreshTests {
     func refusals() {
         let refresh = OpenAIRefresh()
         for code in ["invalid_grant", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"] {
-            #expect(throws: TokenRefreshError.permanent) {
+            #expect(throws: TokenRefreshError.permanent(OAuthRefusal(error: code, description: nil))) {
                 try refresh.read(status: 401, body: Data(#"{"error":"\#(code)"}"#.utf8), receivedAt: Self.moment)
             }
         }
-        #expect(throws: TokenRefreshError.transient) {
+        #expect(throws: TokenRefreshError.transient(OAuthRefusal(error: "server_busy", description: nil))) {
             try refresh.read(status: 400, body: Data(#"{"error":"server_busy"}"#.utf8), receivedAt: Self.moment)
         }
     }

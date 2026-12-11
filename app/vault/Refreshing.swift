@@ -16,13 +16,14 @@ nonisolated struct RefreshResponseSummary: Sendable {
 private nonisolated enum RefreshPreparedResult: Sendable {
     /// Nothing needed rotating — or another flight rotated first, and this is what it wrote.
     case current(StoredTokenEnvelope)
-    /// This flight rotated the credential, and this is the envelope it stored.
-    case committed(envelope: StoredTokenEnvelope, response: RefreshResponseSummary)
-    /// The provider refused the lineage. Reconnecting is the only way back.
+    /// This flight rotated the credential, and this is the envelope it stored in place of `parent`.
+    case committed(envelope: StoredTokenEnvelope, parent: CredentialRevision, response: RefreshResponseSummary)
+    /// The provider refused the lineage, and said this. Reconnecting is the only way back.
     case lineageRejected(
         revision: CredentialRevision,
         provider: AccountProvider,
-        response: RefreshResponseSummary
+        response: RefreshResponseSummary,
+        refusal: OAuthRefusal
     )
 }
 
@@ -78,7 +79,7 @@ extension QotaFolioTokenVault {
         case .current(let envelope):
             return envelope.token
 
-        case .committed(let envelope, let response):
+        case .committed(let envelope, let parent, let response):
             // This await spans the catalog's durable commit as well as the MainActor
             // hop, so the rotation this flight performed is on the device before the token
             // that rotation produced is handed to anyone.
@@ -92,11 +93,12 @@ extension QotaFolioTokenVault {
                 code: "refresh.rotated",
                 revision: envelope.revision,
                 httpStatus: response.httpStatus,
-                bodyByteCount: response.bodyByteCount
+                bodyByteCount: response.bodyByteCount,
+                lineage: DiagLineage(parent: parent, expiresAt: envelope.expiresAt)
             )
             return envelope.token
 
-        case .lineageRejected(let revision, let provider, let response):
+        case .lineageRejected(let revision, let provider, let response, let refusal):
             await sink.recordNeedsReauthentication(accountID, failedRevision: revision)
             try accountSurvivedTheReport(accountID, generation: startGeneration)
             emit(
@@ -107,7 +109,8 @@ extension QotaFolioTokenVault {
                 code: "refresh.lineage.rejected",
                 revision: revision,
                 httpStatus: response.httpStatus,
-                bodyByteCount: response.bodyByteCount
+                bodyByteCount: response.bodyByteCount,
+                refusal: refusal
             )
             throw TokenVaultError.reauthenticationRequired(failedRevision: revision)
         }
@@ -137,8 +140,9 @@ extension QotaFolioTokenVault {
     /// Reads the credential, decides whether it needs rotating, and rotates it if it does.
     ///
     /// Every refresh secret and every raw response byte lives and dies inside this call. What it
-    /// returns is an envelope this vault already stored, so nothing addressed to the provider
-    /// outlives the request that carried it.
+    /// returns is an envelope this vault already stored, or the provider's refusal with every part of
+    /// the refresh token it carried withheld, so nothing addressed to the provider outlives the
+    /// request that carried it.
     private func prepareRefresh(
         accountID: AccountID,
         mode: RefreshMode,
@@ -215,13 +219,14 @@ extension QotaFolioTokenVault {
             delta = try refresh.read(status: response.statusCode, body: body, receivedAt: responseReceivedAt)
         } catch {
             switch error {
-            case .permanent:
+            case .permanent(let refusal):
                 return .lineageRejected(
                     revision: current.revision,
                     provider: current.provider,
-                    response: responseSummary
+                    response: responseSummary,
+                    refusal: refusal.withholding(source.refreshToken)
                 )
-            case .transient:
+            case .transient(let refusal):
                 emit(
                     operation: .refresh,
                     outcome: .transient,
@@ -230,7 +235,8 @@ extension QotaFolioTokenVault {
                     code: "refresh.decoder.transient",
                     revision: sourceRevision,
                     httpStatus: response.statusCode,
-                    bodyByteCount: body.count
+                    bodyByteCount: body.count,
+                    refusal: refusal?.withholding(source.refreshToken)
                 )
                 throw TokenVaultError.temporarilyUnavailable
             }
@@ -255,7 +261,7 @@ extension QotaFolioTokenVault {
             accountID: accountID
         )
 
-        return .committed(envelope: rotated, response: responseSummary)
+        return .committed(envelope: rotated, parent: current.revision, response: responseSummary)
     }
 
     private func finishRefresh(flightID: UUID, accountID: AccountID) {

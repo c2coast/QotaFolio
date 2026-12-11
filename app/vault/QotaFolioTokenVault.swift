@@ -213,7 +213,9 @@ public actor QotaFolioTokenVault {
         code: StaticString,
         revision: CredentialRevision? = nil,
         httpStatus: Int? = nil,
-        bodyByteCount: Int? = nil
+        bodyByteCount: Int? = nil,
+        lineage: DiagLineage? = nil,
+        refusal: OAuthRefusal? = nil
     ) {
         log?.emit(
             DiagEvent(
@@ -224,7 +226,9 @@ public actor QotaFolioTokenVault {
                 sizeBucket: bodyByteCount.map(diagnosticSizeBucket),
                 machineErrorCode: code,
                 revision: revision,
-                accountHash: accountID.map(redactedAccountHash)
+                accountHash: accountID.map(redactedAccountHash),
+                lineage: lineage,
+                refusal: refusal
             )
         )
     }
