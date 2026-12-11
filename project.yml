@@ -923,6 +923,7 @@ targets:
     sources:
       - tools/replay.swift
       - tools/replay-screen.swift
+      - tools/replay-drag.swift
     dependencies:
       - { target: DeckProof }
       - { target: DeckHost }
