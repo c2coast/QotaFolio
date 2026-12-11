@@ -1,5 +1,6 @@
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
+import { install } from "./walls-install.mjs";
 import { providers, signins } from "./walls-providers.mjs";
 
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
@@ -43,6 +44,7 @@ export const walls = [
   ...signins,
   ...deck,
   ...health,
+  ...install,
   {
     folder: "app/signin/",
     imports: ["Foundation", "QotaFolioCore"],

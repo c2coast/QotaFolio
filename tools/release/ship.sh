@@ -185,7 +185,8 @@ verify() {
             || fail "the app does not satisfy the release requirement in app/outside/iterm2/panes/Asker.swift, so it would never read iTerm2's panes"
     fi
     "$ROOT/tools/release/no-stage.sh" "$APP" || fail "the shipped app carries what only a Debug build may"
-    say "verified: $expect, no sandbox, entitlements intact, versions agree"
+    "$ROOT/tools/release/plugin-copy.sh" "$APP" || fail "the plugin the app carries is not plugin/'s tracked files"
+    say "verified: $expect, no sandbox, entitlements intact, versions agree, the plugin as tracked"
 }
 
 # --- notarize: submits the app to Apple, staples its ticket, and hears Gatekeeper's ruling.

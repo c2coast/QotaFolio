@@ -10,8 +10,8 @@ import QotaFolioModel
 /// QotaFolio's: a file, a folder, or a link to anything but a `qota` inside an app's bundle stays as it is.
 /// A bundle on a read-only volume keeps no link: Gatekeeper's translocated mount and a disk image both go away.
 /// Remove My Data removes the link by the same rule, and leaves what is not QotaFolio's.
-nonisolated enum CommandLink {
-    nonisolated enum Kept: Equatable, Sendable {
+public nonisolated enum CommandLink {
+    public nonisolated enum Kept: Equatable, Sendable {
         case made
         case repointed
         case alreadyRight
@@ -21,14 +21,14 @@ nonisolated enum CommandLink {
         case failed(errno: Int32)
     }
 
-    static func link(home: URL) -> URL {
+    public static func link(home: URL) -> URL {
         home.appending(path: ".local/bin/qota", directoryHint: .notDirectory)
     }
 
     /// Makes the link point at `app`'s `qota`, when `identity` is the release's.
     ///
     /// Idempotent, also when run twice at once.
-    static func keep(app: URL, identity: AppIdentity, home: URL) -> Kept {
+    public static func keep(app: URL, identity: AppIdentity, home: URL) -> Kept {
         guard identity.bundleID == AppIdentity.productionBundleID else { return .notRelease }
         var volume = statfs()
         guard statfs(app.path, &volume) == 0 else { return .failed(errno: errno) }
@@ -45,7 +45,7 @@ nonisolated enum CommandLink {
     /// stays, and so do `~/.local` and `~/.local/bin`, where other programs live.
     ///
     /// - Returns: false only when a link of ours, or what is at the path, could not be read or would not go.
-    static func remove(identity: AppIdentity, home: URL) -> Bool {
+    public static func remove(identity: AppIdentity, home: URL) -> Bool {
         guard identity.bundleID == AppIdentity.productionBundleID else { return true }
         let link = link(home: home)
         switch found(at: link) {

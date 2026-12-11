@@ -39,6 +39,9 @@ final class ProductionAppRuntime {
     let deckSwitch: DeckSwitch
     /// The Health list as the panel's first steps and Settings read it. `AppContainer` attaches its reading.
     let health: HealthBoard
+    /// Connect Claude Code: its state and the press, for Settings, the first steps and the Health list. None for a
+    /// build that connects no Claude Code: a development build or a lane whose launch named no scratch home.
+    let claudeCode: ClaudeCodeConnection?
 
     private var started = false
     #if DEBUG
@@ -154,6 +157,11 @@ final class ProductionAppRuntime {
         #else
         let deckSwitch = DeckSwitch(defaults: .standard)
         #endif
+        // At each launch a link of QotaFolio's is pointed at this app again, so a moved app stays connected.
+        let claudeCode = edges.claudeHome.map { ClaudeCodeConnection(app: Bundle.main.bundleURL, home: $0) }
+        if let kept = claudeCode?.keep() {
+            Logger(subsystem: identity.bundleID, category: "link").notice("~/.claude/skills/qotafolio: \(String(describing: kept), privacy: .public)")
+        }
         #if DEBUG
         // The photographer's choices are set as the person's own, so the Settings pickers show them.
         if let photography = edges.photography {
@@ -249,7 +257,8 @@ final class ProductionAppRuntime {
                 },
                 removeStatusItem: { statusItem.clearSavedStateAndRemove() },
                 quit: { requestApplicationTermination() }
-            )
+            ),
+            claudeHome: edges.claudeHome
         )
 
         let settingsPresenter = SettingsWindowPresenter(
@@ -299,7 +308,8 @@ final class ProductionAppRuntime {
             uninstall: uninstall,
             settingsPresenter: settingsPresenter,
             deckSwitch: deckSwitch,
-            health: health
+            health: health,
+            claudeCode: claudeCode
         )
         #if DEBUG
         if let photography = edges.photography {
@@ -336,7 +346,8 @@ final class ProductionAppRuntime {
         uninstall: Uninstall,
         settingsPresenter: SettingsWindowPresenter,
         deckSwitch: DeckSwitch,
-        health: HealthBoard
+        health: HealthBoard,
+        claudeCode: ClaudeCodeConnection?
     ) {
         self.log = log
         self.network = network
@@ -361,6 +372,7 @@ final class ProductionAppRuntime {
         self.settingsPresenter = settingsPresenter
         self.deckSwitch = deckSwitch
         self.health = health
+        self.claudeCode = claudeCode
     }
 
     /// The one thing a quit waits for.

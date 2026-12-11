@@ -54,11 +54,14 @@ struct UninstallSurroundings {
 ///   1. Stop polling.
 ///   2. Delete the app's own Keychain service, and end the grants those credentials held.
 ///      **This is the point of no return.**
-///   3. Remove the app's files and the preferences domain: what this build writes outside the
-///      sandbox, what version 1.0.0 left in its container, the group's files, and the command link
-///      `~/.local/bin/qota` when it is QotaFolio's.
+///   3. Remove every place in `UninstallPlaces`' table but the app: the preferences domain, what
+///      this build writes outside the sandbox, what version 1.0.0 left in its container, the
+///      group's files, the command link `~/.local/bin/qota` and Claude Code's link
+///      `~/.claude/skills/qotafolio` when each is QotaFolio's, Claude Code's empty data folder for
+///      the plugin, and the app's Accessibility entry.
 ///   4. Unregister the login item.
-///   5. Show the app in Finder, say what is left to do in one sentence, quit.
+///   5. After the revokes, move the app to the Trash, the table's last place. The finished view
+///      says what is left, and quits.
 ///
 /// **Every step is best-effort, including step 2**: a failure in one is recorded and the next
 /// still runs, because stopping early would leave more behind than carrying on. Step 2 is the one
@@ -74,10 +77,11 @@ struct UninstallSurroundings {
 /// delete follows one level down — nothing the user can see is ever behind a provider that may
 /// not answer — applied to the whole removal rather than to one step of it.
 ///
-/// Every byte the user cares about is gone after step 3, and so is the command link. What is left
-/// is version 1.0.0's container stub, whose `Data` folder links to the user's own Desktop, Documents
+/// Every byte the user cares about is gone after step 3, and so are both links. What is left is
+/// version 1.0.0's container stub, whose `Data` folder links to the user's own Desktop, Documents
 /// and Downloads and is never walked, the folders `~/.local` and `~/.local/bin`, where other programs
-/// live, a `qota` there that is not QotaFolio's, and an app bundle the user drags to the Trash.
+/// live, a `qota` there or a plugin in Claude Code's skills folder that is not QotaFolio's, and
+/// Claude Code's own records of the plugin in its files, which are Claude Code's.
 ///
 /// **Every step is bounded, because a quit is refused while this runs.**
 /// `applicationShouldTerminate` answers `.terminateCancel` for the whole of `run()`, which is
@@ -99,6 +103,10 @@ final class Uninstall: UninstallPresenting {
     /// The home folder every owned place is under. Injectable for one reason: it is what lets the
     /// code that deletes a user's files be tested without deleting anybody's files.
     @ObservationIgnored private let home: URL
+    /// The home folder whose Claude Code the launch connected, or none.
+    @ObservationIgnored private let claudeHome: URL?
+    /// The app's bundle, which the removal moves to the Trash last.
+    @ObservationIgnored private let app: URL
     @ObservationIgnored private var activeTask: Task<Void, Never>?
 
     init(
@@ -106,13 +114,17 @@ final class Uninstall: UninstallPresenting {
         credentials: any OwnedGrantEnding,
         surroundings: UninstallSurroundings,
         loginItem: any LoginItemRegistration = SMAppService.mainApp,
-        home: URL = .homeDirectory
+        home: URL = .homeDirectory,
+        claudeHome: URL?,
+        app: URL = Bundle.main.bundleURL
     ) {
         self.identity = identity
         self.credentials = credentials
         self.surroundings = surroundings
         self.loginItem = loginItem
         self.home = home
+        self.claudeHome = claudeHome
+        self.app = app
     }
 
     /// True while the removal is running, so a quit does not race it past step 2.
@@ -195,26 +207,23 @@ final class Uninstall: UninstallPresenting {
             problems.append(.credentialsDeleted)
         }
 
-        // 3. Remove the app's files and the preferences domain.
+        // 3. Remove every place of Uninstall's table but the app: the files, the preferences domain,
+        //    both links, Claude Code's empty data folder and the Accessibility entry.
         //
         // The status item goes first, on the main actor where it lives: its saved position is in
         // the domain about to be removed, and AppKit rewrites it when the item is torn down with
         // an autosave name still attached.
         //
-        // Then the files, off the main actor and under a deadline. This walks Application Support
+        // Then the places, off the main actor and under a deadline. This walks Application Support
         // and the Sparkle cache, and a Sparkle cache holds a downloaded and extracted app bundle,
         // so the recursion is over real work on real storage. Run on the main actor it would
         // freeze the app outright -- the removal sheet could not redraw, and no deadline could
         // resume, because a deadline's resumption is itself a main-actor hop.
         surroundings.removeStatusItem()
-        let identity = self.identity
-        let home = self.home
-        let removedFiles = await withDeadline {
-            Self.removeLocalFiles(identity: identity, home: home)
-        }
-        if removedFiles != true {
-            problems.append(.localFilesRemoved)
-        }
+        let places = Self.places(identity: identity, home: home, claudeHome: claudeHome, app: app)
+        let local = places.filter { $0.kind != .app }
+        let left = await withDeadline { local.filter { !$0.remove() }.map(\.kind) }
+        problems += Self.steps(left ?? local.map(\.kind))
 
         // 4. Unregister the login item.
         //
@@ -257,37 +266,38 @@ final class Uninstall: UninstallPresenting {
             _ = await withDeadline { await removal.awaitRevocations() }
         }
 
-        // 5. is the finished view: Finder, one sentence, quit.
+        // 5. The app to the Trash, last: until it quits, the running app reads from its bundle.
+        let app = places.filter { $0.kind == .app }
+        if await withDeadline({ app.allSatisfy { $0.remove() } }) != true {
+            problems.append(.appMovedToTrash)
+        }
         return problems
     }
 
-    /// Removes every place this app owns, its preferences, and the command link when it is QotaFolio's.
-    ///
-    /// The places come from the identity, so a test pins the list. Each is attempted whatever the
-    /// ones before it did, because a folder that refuses to go is no reason to leave the next one
-    /// behind. A place that was never created is not a failure.
-    ///
-    /// `nonisolated` and static because this runs off the main actor, and it takes what it needs
-    /// by value for the same reason. `FileManager` and `UserDefaults` are both non-`Sendable`, so
-    /// neither can be carried across; the manager is made here, on the thread that uses it, and
-    /// the preferences domain is addressed by name — `removePersistentDomain(forName:)` empties
-    /// the named domain whichever `UserDefaults` is asked, so the receiver was never the seam.
-    /// `identity` is.
-    private nonisolated static func removeLocalFiles(identity: AppIdentity, home: URL) -> Bool {
-        // The persistent domain first, then the file behind it. `cfprefsd` owns that file and
-        // rewrites it from its own cache, so removing the domain is what empties it.
-        UserDefaults.standard.removePersistentDomain(forName: identity.preferencesDomain)
+    /// Uninstall's table on this Mac, with the system's own preferences, Accessibility and Trash.
+    /// `removePersistentDomain(forName:)` empties the named domain whichever `UserDefaults` is asked.
+    nonisolated static func places(identity: AppIdentity, home: URL, claudeHome: URL?, app: URL) -> [UninstallPlace] {
+        UninstallPlaces.all(on: UninstallPlaces.Mac(
+            identity: identity, home: home, claudeHome: claudeHome, app: app,
+            removeDomain: { UserDefaults.standard.removePersistentDomain(forName: $0) },
+            resetAccess: { AccessEntry.reset(identifier: $0).went },
+            trash: { (try? FileManager().trashItem(at: $0, resultingItemURL: nil)) != nil }
+        ))
+    }
 
-        let fileManager = FileManager()
-        var everythingWent = true
-        for place in identity.ownedPlaces(home: home) where fileManager.fileExists(atPath: place.path) {
-            do {
-                try fileManager.removeItem(at: place)
-            } catch {
-                everythingWent = false
+    /// The steps a person reads for the places that did not go, each once, in the table's order.
+    private nonisolated static func steps(_ left: [UninstallPlace.Kind]) -> [UninstallStep] {
+        var steps: [UninstallStep] = []
+        for kind in left {
+            let step: UninstallStep = switch kind {
+            case .preferences, .files, .commandLink: .localFilesRemoved
+            case .claudeCodeLink, .claudeCodeData: .claudeCodeDisconnected
+            case .accessibility: .accessibilityEntryRemoved
+            case .app: .appMovedToTrash
             }
+            if !steps.contains(step) { steps.append(step) }
         }
-        return CommandLink.remove(identity: identity, home: home) && everythingWent
+        return steps
     }
 
     /// One step's wait, capped, with the work left running when the cap wins.

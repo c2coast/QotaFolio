@@ -451,6 +451,12 @@ private nonisolated extension UninstallStep {
             qfLocalized("uninstall.step.localFiles", defaultValue: "Removing QotaFolio's files and settings", comment: "Removal step name.")
         case .openAtLoginUnregistered:
             qfLocalized("uninstall.step.openAtLogin", defaultValue: "Removing the Open at Login registration", comment: "Removal step name.")
+        case .claudeCodeDisconnected:
+            qfLocalized("uninstall.step.claudeCode", defaultValue: "Disconnecting Claude Code", comment: "Removal step name.")
+        case .accessibilityEntryRemoved:
+            qfLocalized("uninstall.step.accessibility", defaultValue: "Removing QotaFolio from Accessibility in Privacy & Security", comment: "Removal step name.")
+        case .appMovedToTrash:
+            qfLocalized("uninstall.step.app", defaultValue: "Moving QotaFolio to the Trash", comment: "Removal step name.")
         }
     }
 }

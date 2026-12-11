@@ -26,6 +26,10 @@ func requestApplicationTermination() {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static func main() {
+        #if DEBUG
+        // A lane's errand runs before anything else and leaves nothing on screen.
+        if let code = Errand.run(identity: .current, environment: ProcessInfo.processInfo.environment) { exit(code) }
+        #endif
         let application = NSApplication.shared
         let delegate = AppDelegate()
         application.delegate = delegate
