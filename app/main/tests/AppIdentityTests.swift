@@ -88,4 +88,30 @@ struct AppIdentityTests {
             }
         }
     }
+
+    /// A binary run outside its bundle has no bundle identifier. It used to be taken for the release, and opened
+    /// the owner's sign-ins and store. It now has no identity, so `AppIdentity.current` refuses to start it.
+    @Test("A bundle that declares no identifier has no identity")
+    func aBundleWithNoIdentifierHasNone() throws {
+        let folder = try Self.folder("no-identifier.app")
+        #expect(AppIdentity(bundle: try #require(Bundle(url: folder))) == nil)
+    }
+
+    @Test("A bundle's identity is the identifier and the team it declares")
+    func aBundlesIdentityIsWhatItDeclares() throws {
+        let folder = try Self.folder("declares.app")
+        let plist: [String: String] = ["CFBundleIdentifier": "net.c2coast.QotaFolio.dev.declares", "QotaFolioTeamIdentifier": "TEAM000001"]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: folder.appending(path: "Contents/Info.plist"))
+        #expect(AppIdentity(bundle: try #require(Bundle(url: folder)))
+            == AppIdentity(bundleID: "net.c2coast.QotaFolio.dev.declares", teamIdentifier: "TEAM000001"))
+    }
+
+    /// A folder of its own for each test, so no bundle that Foundation keeps from another run is read.
+    private static func folder(_ name: String) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "app-identity-\(UUID().uuidString)/\(name)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
+        return folder
+    }
 }

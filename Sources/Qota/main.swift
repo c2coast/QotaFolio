@@ -69,7 +69,7 @@ nonisolated func fail(_ message: String, _ code: QotaExit) -> Never {
 
 /// The app this command ships in, or the exit that says to run it from there.
 nonisolated func hostIdentity(_ command: String) -> AppIdentity {
-    guard let identity = hostBundle().map(AppIdentity.init(bundle:)) else {
+    guard let identity = hostBundle().flatMap(AppIdentity.init(bundle:)) else {
         fail(
             "qota: run it from inside the app it ships in — for example\n" +
             "  /Applications/QotaFolio.app/Contents/MacOS/qota \(command)",
