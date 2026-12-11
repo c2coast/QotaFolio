@@ -178,6 +178,11 @@ verify() {
     codesign -dv "$APP" 2>&1 | grep "flags=.*(runtime)" >/dev/null || fail "hardened runtime is off"
     if [ "$METHOD" = "developer-id" ]; then
         codesign -dvv "$APP" 2>&1 | grep "Timestamp=" >/dev/null || fail "no secure timestamp on the app"
+        # The app asks macOS about Accessibility only when its code satisfies Asker.releaseRequirement.
+        # A release that did not would never read a pane, and would say nothing.
+        codesign --verify -R "=$(awk '/releaseRequirement = """/ {f=1; next} f && /"""/ {exit} f {sub(/^ +/, ""); sub(/ \\$/, " "); printf "%s", $0}' \
+            "$ROOT/app/outside/iterm2/panes/Asker.swift")" "$APP" 2>/dev/null \
+            || fail "the app does not satisfy the release requirement in app/outside/iterm2/panes/Asker.swift, so it would never read iTerm2's panes"
     fi
     "$ROOT/tools/release/no-stage.sh" "$APP" || fail "the shipped app carries what only a Debug build may"
     say "verified: $expect, no sandbox, entitlements intact, versions agree"
