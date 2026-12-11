@@ -171,4 +171,39 @@ struct RoomWholeTests {
 
             """)
     }
+
+    /// The post names a1, so Claude Code's list still holds it, and only its row is at fault: an end before 1970.
+    /// The seat keeps the row it held. At 14:03:00 a1 has thought for two minutes and a2 for one.
+    @Test("A row that does not read changes nothing: the agent it names keeps the row its seat held, and its number")
+    func unreadRow() {
+        var room = Room()
+        _ = room.take(Self.post(Self.alpha(), Self.main, Self.agent("a1", "Read the plan", started: 1),
+                                Self.agent("a2", "Write the hub", started: 2)), from: 100, at: Self.at(2))
+        let post = Self.post(Self.alpha(), Self.main, Self.agent("a1", "Read the plan", started: 1, more: #", "endedAt": -1"#),
+                             Self.agent("a2", "Write the hub", started: 2))
+        #expect(post.refused.map(\.id) == ["a1"])
+        _ = room.take(post, from: 100, at: Self.at(3))
+        #expect(Self.list(room, at: Self.at(3)) == """
+            room · alpha · 14:03:00 · 2 agents: 2 at work
+            lead · opus-5-5 high · ctx – · waiting on 2 of its agents · 3m00s
+              1 Read the plan · sonnet-5-5 medium · ctx – · thinking · 2m00s
+              2 Write the hub · sonnet-5-5 medium · ctx – · thinking · 1m00s
+
+            """)
+    }
+
+    /// a1 ended at 14:02 with two lines, and left at 14:12, ten minutes on. Resumed in the very next post, its row
+    /// says the count 2 again and no lines. The seat holds none of its lines any more, so it wants them.
+    @Test("The lines of an agent that left are gone with it: resumed with the count it had, its lines are wanted")
+    func countLeavesWithItsAgent() {
+        var room = Room()
+        let ended = #", "text": 2, "lines": [\#(Self.line(1)), \#(Self.line(2))], "endedAt": \#(Self.at(2))"#
+        _ = room.take(Self.post(Self.alpha(), Self.main, Self.agent("a1", "Read the plan", started: 1, status: "finished", more: ended)),
+                      from: 100, at: Self.at(2))
+        let left = room.leave(at: Self.at(12))
+        #expect(left)
+        let resumed = room.take(Self.post(Self.alpha(), Self.main, Self.agent("a1", "Read the plan", started: 13, more: #", "text": 2"#)),
+                                from: 100, at: Self.at(13))
+        #expect(resumed == Taken(want: ["a1"]))
+    }
 }

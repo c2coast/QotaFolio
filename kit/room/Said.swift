@@ -31,7 +31,8 @@ import Foundation
 /// ignored, so a row of protocol 1 that carries its `answer` still reads. A word it does not know reads as `unknown`.
 /// A missing optional field is nil. Every time is milliseconds since 1970 on the Mac's clock.
 ///
-/// Each row of `agents` is decoded on its own. A row that does not read is skipped, named in `refused` and in the
+/// Each row of `agents` is decoded on its own. A row that does not read changes nothing, so the agent it names
+/// keeps the row the seat held. It is skipped, named in `refused` and in the
 /// answer, and the hub tells its host why. The whole post is refused, with 400, only when it is not JSON, its
 /// `session` does not read, or `agents` is not a list.
 ///

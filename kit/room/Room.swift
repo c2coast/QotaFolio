@@ -7,7 +7,8 @@ import Foundation
 /// - One seat for each process. A new session id on the same process replaces the seat, which covers
 ///   `/clear` and a resume. A session lives in one seat.
 /// - A whole post, protocol 2, says every agent its session has. Its rows become the seat's agents, and a row
-///   it does not name leaves at once, unless that agent had ended. A row with no `lines` keeps the lines held,
+///   it does not name leaves at once, unless that agent had ended. A row that does not read changes nothing:
+///   the agent it names keeps the row held. A row with no `lines` keeps the lines held,
 ///   and when its `text` is not the count those lines came with, the hub's answer wants them.
 /// - A post of protocol 1 says only the agents that changed. Each replaces its earlier row whole, except that
 ///   `lines` left out keeps the lines.
@@ -233,20 +234,23 @@ nonisolated struct Seat: Sendable {
     }
 
     /// Protocol 2: the post's rows become the agents, beside each held agent that had ended and the post does not
-    /// name. Returns the ids whose lines the seat lacks, in the post's order.
+    /// name, and each held agent whose row in the post did not read. Returns the ids whose lines the seat lacks, in
+    /// the post's order.
     mutating func replace(with post: SessionPost, at now: Int64) -> [String] {
         let held = agents, heldCounts = counts
         session = post.session
         lastPost = now
-        agents = held.filter { $0.value.status.ended }
+        let unread = Set(post.refused.compactMap(\.id))
+        agents = held.filter { $0.value.status.ended || unread.contains($0.key) }
         counts = heldCounts.filter { agents[$0.key] != nil }
         var want: [String] = []
         for var row in post.agents {
             let was = held[row.id]
+            let had = was == nil ? nil : heldCounts[row.id]
             if row.lines == nil {
                 row.lines = was?.lines
-                counts[row.id] = heldCounts[row.id]
-                if row.text ?? 0 != heldCounts[row.id] ?? 0 { want.append(row.id) }
+                counts[row.id] = had
+                if row.text ?? 0 != had ?? 0 { want.append(row.id) }
             } else {
                 counts[row.id] = row.text
             }
