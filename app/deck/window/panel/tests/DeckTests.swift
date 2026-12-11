@@ -132,4 +132,28 @@ struct DeckTests {
         #expect(deck.order == .out)
         world.end()
     }
+
+    @Test("A page whose process ends again within ten seconds is not loaded again, and the Deck leaves the screen")
+    func pageEndsTwice() async throws {
+        let world = World()
+        let deck = world.deck()
+        try await deck.load()
+        deck.show()
+        deck.offer(try World.cards("cards-3"))
+        deck.displayFrame()
+        await deck.pushing?.value
+        let first = try #require(deck.host.view.value(forKey: "_webProcessIdentifier") as? Int32)
+        try #require(first > 0 && kill(first, SIGKILL) == 0)
+        for _ in 0..<200 where deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let reload = deck.reloading
+        await reload?.value
+        #expect(deck.order == .at(.floating), "the first end loads the page again")
+        world.time += .seconds(9)
+        let second = try #require(deck.host.view.value(forKey: "_webProcessIdentifier") as? Int32)
+        try #require(second > 0 && second != first && kill(second, SIGKILL) == 0)
+        for _ in 0..<200 where deck.order != .out { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(deck.order == .out)
+        #expect(deck.reloading == reload, "the second end loads nothing")
+        world.end()
+    }
 }

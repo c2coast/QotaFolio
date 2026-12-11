@@ -138,7 +138,7 @@ struct HolderTests {
         #expect(holder.held.keys.sorted() == [Self.w1])
         holder.take([Self.deck("a", .focused, agents: 0), Self.deck("b", agents: 0)])
         #expect(holder.held.isEmpty)
-        #expect(mac.made.map(\.said) == [["show", "offer 1", "close"]], "b says unknown and bound to w1 at its first agent, after a")
+        #expect(mac.made.map(\.said) == [["show", "offer 2", "close"]], "b says unknown, so it does not take w1 from a, which says its focus")
     }
 
     @Test("Started on the hub's stream and the switch's, the holder shows a Deck, and its stop closes it")

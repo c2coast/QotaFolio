@@ -40,8 +40,10 @@ public nonisolated enum SessionEvent: Equatable, Sendable {
 /// One Deck for each iTerm2 window, and which session's cards it shows.
 ///
 /// - A session binds to iTerm2's front window when it gets the focus while iTerm2 is the active app. A session that
-///   says `unknown`, or has said nothing, binds at its first agent instead, to iTerm2's front window then. A session
-///   that is bound to a window and gets the focus in another is bound to the other.
+///   says `unknown`, or has said nothing, binds at its first agent instead, to iTerm2's front window then, unless a
+///   session that says its focus is bound there: a build that cannot tell, or a session with no terminal, never takes
+///   the Deck from a session that can. A session that is bound to a window and gets the focus in another is bound to
+///   the other.
 /// - A window's Deck shows the session that last had the focus in it, while that session has agents. When the focus
 ///   moves to a session of the window that has no agents, the Deck hides, and it shows again when that session has
 ///   agents or an earlier one gets the focus back.
@@ -65,7 +67,10 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
             if state == .focused, world.itermIsActive, let window = world.front { bind(session, to: window) }
         case let .firstAgent(session):
             working.insert(session)
-            if focus[session, default: .unknown] == .unknown, let window = world.front { bind(session, to: window) }
+            if focus[session, default: .unknown] == .unknown, let window = world.front,
+               order[window, default: []].allSatisfy({ focus[$0, default: .unknown] == .unknown }) {
+                bind(session, to: window)
+            }
         case let .noAgents(session):
             working.remove(session)
         case let .ended(session):

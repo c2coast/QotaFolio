@@ -28,7 +28,8 @@ public final class WindowDeck {
     private let mac: Mac
     private let preferences: UserDefaults
     private var loops: Loops?
-    private var memory: DeckMemory
+    /// The places kept in the preferences, read anew each time, so two Decks never hold two copies of the one place.
+    private var memory: DeckMemory { DeckMemory(stored: preferences.data(forKey: DeckMemory.key)) }
 
     private(set) var follower = Follower()
     private(set) var push = Push<Pushed>()
@@ -49,6 +50,8 @@ public final class WindowDeck {
     /// Each settle home, so one that was interrupted does not end the drag that interrupted it.
     private var settles = 0
     private var settling = false
+    /// When the page's process last ended.
+    private var lastEnd: Duration?
 
     /// The push in flight, the reload of an ended page, and how many pushes have come back. Tests wait on them.
     private(set) var pushing: Task<Void, Never>?
@@ -66,7 +69,6 @@ public final class WindowDeck {
         self.mac = mac
         self.preferences = preferences
         look = mac.look()
-        memory = DeckMemory(stored: preferences.data(forKey: DeckMemory.key))
         host = DeckHost(folder: page, size: CGSize(width: 400, height: 180), look: look)
         panel = Panel(page: host.view)
         panel.tint(for: look)
@@ -222,10 +224,17 @@ public final class WindowDeck {
         }
     }
 
-    /// The page's process ended. The Deck loads it again and pushes the newest cards. A page that does not load again
-    /// hides the Deck, so no empty glass stays over the terminal.
+    /// The page's process ended. The Deck loads it again and pushes the newest cards. A page that does not load again,
+    /// or whose process ends again within ten seconds, as cards that end it each time would, hides the Deck for good,
+    /// so no empty glass stays over the terminal and no process starts in a loop.
     private func pageEnded() {
         loaded = false
+        let now = mac.now()
+        defer { lastEnd = now }
+        if let lastEnd, now - lastEnd < .seconds(10) {
+            hide()
+            return
+        }
         reloading = Task { [weak self] in
             guard let self else { return }
             do { try await load() } catch {
@@ -283,6 +292,7 @@ extension WindowDeck: GripHolder {
 
     /// Keeps the place, or forgets it when the Deck is at home, in the holder's preferences.
     private func remember(_ place: Place?) {
+        var memory = self.memory
         memory[.window] = place
         preferences.set(memory.stored, forKey: DeckMemory.key)
     }

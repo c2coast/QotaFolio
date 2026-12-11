@@ -114,14 +114,25 @@ struct BindingTests {
         #expect(run.play(.firstAgent(Self.u), Self.world(front: Self.w1, active: false)) == [Self.w1: Self.u])
     }
 
-    @Test("A session that says unknown and starts after another in the window takes its Deck, as the newest")
-    func unknownIsNewest() {
+    /// A session with no terminal, such as `claude -p`, says unknown on every build.
+    @Test("A session that says unknown never takes the Deck of a window where a session says its focus")
+    func unknownYieldsToKnown() {
         var run = Run()
         let here = Self.world(front: Self.w1)
         _ = run.play(.focus(Self.a, .focused), here)
         _ = run.play(.firstAgent(Self.a), here)
         _ = run.play(.focus(Self.u, .unknown), here)
-        #expect(run.play(.firstAgent(Self.u), here) == [Self.w1: Self.u])
+        #expect(run.play(.firstAgent(Self.u), here) == [Self.w1: Self.a])
+        #expect(run.play(.noAgents(Self.u), here) == [Self.w1: Self.a], "its agents' end leaves the window as it was")
+    }
+
+    /// On a build that cannot tell, every session says unknown, and the newest to start takes the window's Deck.
+    @Test("Among sessions that all say unknown, the one whose first agent came last takes the window's Deck")
+    func unknownIsNewestAmongUnknown() {
+        var run = Run()
+        let here = Self.world(front: Self.w1)
+        _ = run.play(.firstAgent(Self.u), here)
+        #expect(run.play(.firstAgent(Self.b), here) == [Self.w1: Self.b])
     }
 
     @Test("A session that is bound by the focus is not moved by its first agent")

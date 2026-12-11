@@ -2,7 +2,7 @@
 // Every expected value is worked out by hand: the padding is 8, the gap is 8, the smallest card is 60 by 30.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createGrid, shownCards, smallestRect, smallestRects, stepFor } from "../deck/grid.js";
+import { createGrid, shownCards, smallestRects, stepFor } from "../deck/grid.js";
 
 const STEPS = [3, 5, 8, 10, 12, 15, 18, 20];
 const options = { pad: 8, gap: 8, minCard: { width: 60, height: 30 }, steps: STEPS };
@@ -74,19 +74,6 @@ test("the shape of a step holds when another shape is only a little better, and 
   extra = 1.7;
   assert.equal(memory.layout(5, 1251, 260).columns, 5, "0.25 better moves");
   assert.equal(fresh.layout(5, 1251, 260).columns, 5, "with no memory the row is the better shape");
-});
-
-test("the smallest rectangle a step fits in is the exact shape of least area", () => {
-  // For 20: 4 by 5 is 280 by 198, area 55440. 5 by 4 is 348 by 160, 55680. 2 by 10 is 144 by 388, 55872. 10 by 2 is 688 by 84.
-  assert.deepEqual(smallestRect(20, options), { columns: 4, rows: 5, width: 280, height: 198 });
-  // For 3: one column is 76 by 122, area 9272. Three columns are 212 by 46, 9752.
-  assert.deepEqual(smallestRect(3, options), { columns: 1, rows: 3, width: 76, height: 122 });
-  // A step laid out in its own smallest rectangle fits, with the cards at the smallest size.
-  for (const step of STEPS) {
-    const { width, height } = smallestRect(step, options);
-    const g = grid().layout(step, width, height);
-    assert.ok(g.fits, `step ${step} fits its smallest rectangle`);
-  }
 });
 
 test("the Deck's smallest sizes are the smallest rectangle of each exact shape of the step, at the card that says its name", () => {

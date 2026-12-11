@@ -36,11 +36,6 @@ export function smallestRects(step, { pad, gap, minCard }) {
   return columnsOf(step).map((columns) => rectOf(columns, step / columns, { pad, gap, minCard }));
 }
 
-// The smallest rectangle a step fits in: of every exact shape of the step, the one of least area.
-export function smallestRect(step, options) {
-  return smallestRects(step, options).reduce((best, shape) => (shape.width * shape.height < best.width * best.height ? shape : best));
-}
-
 // `penalty(cardWidth, cardHeight) -> number`, optional, adds to a shape's score what the card's own plan finds wrong
 // with it (a head that has to move its model down, no live line). A lower score reads better.
 export function createGrid({ pad, gap, minCard, steps, penalty = () => 0 }) {
