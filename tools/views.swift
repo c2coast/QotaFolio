@@ -7,8 +7,9 @@ import QotaFolioModel
 import QotaFolioKit
 import SwiftUI
 
-// The Health list's views drawn into PNG files, on Macs described here, with no window on screen: the panel's first
-// steps and Settings' Health tab, each light and dark. See tools/views for what it writes.
+// The Health list's views and Uninstall's screens drawn into PNG files, on Macs described here, with no window on
+// screen: the panel's first steps and Settings' Health tab, each light and dark, a press of Connect Claude Code through
+// the app's own connection in a scratch home, and Uninstall's confirmation and end. See tools/views for what it writes.
 
 /// A Mac at one moment of being set up, as the Health list reads it.
 struct Moment {
@@ -28,6 +29,9 @@ let moments = [
     Moment(name: "all-set", facts: HealthFacts(
         accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: true, paneNames: ["Accessibility"],
         login: .on, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
+    Moment(name: "read-only", facts: HealthFacts(
+        accounts: [], connection: .readOnly, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
+        login: .off, sessions: sessions)),
     Moment(name: "broken", facts: HealthFacts(
         accounts: [work, AccountFact(name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
         connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
@@ -116,36 +120,111 @@ struct Slab<Content: View>: View {
     try rep.representation(using: .png, properties: [:])!.write(to: file)
 }
 
+@MainActor let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, openAccessSettings: {},
+                            openAtLogin: {}, openLoginItemsSettings: {})
+
+/// Draws a board's Settings tab and, while it has first steps, its panel, light and dark.
+@MainActor func drawBoard(_ board: HealthBoard, name: String, accounts: Bool, into folder: URL) throws {
+    let lines = board.lines ?? []
+    print("\(name): \(HealthLine.summary(of: lines)) First steps: \(board.firstSteps.map(\.id).joined(separator: ", "))")
+    for dark in [false, true] {
+        let look = dark ? "dark" : "light"
+        let settings = folder.appending(path: "\(name)-settings-\(look).png")
+        try draw(HealthListView(board: board).frame(width: 652, height: 520), dark: dark, to: settings)
+        print("  \(settings.path)")
+        guard !board.firstSteps.isEmpty else { continue }
+        let panel = folder.appending(path: "\(name)-panel-\(look).png")
+        if !accounts {
+            let none = NoAccounts()
+            try draw(Slab { VStack(spacing: 0) { EmptyStateView(catalog: none, store: none, addFlow: none, health: board) } },
+                     dark: dark, to: panel)
+        } else {
+            try draw(Slab { FirstStepsView(board: board).padding(Tokens.Panel.padding) }, dark: dark, to: panel)
+        }
+        print("  \(panel.path)")
+    }
+}
+
+/// A first launch whose person presses Connect Claude Code, through the app's own connection and host in a scratch
+/// home, as `AppContainer` wires them. `writable` false makes `~/.claude/skills` a folder he cannot write in.
+@MainActor func pressConnect(name: String, writable: Bool, defaults: UserDefaults, into folder: URL) async throws {
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: scratch) }
+    let home = scratch.appending(path: "home"), app = scratch.appending(path: "Applications/QotaFolio.app")
+    let skills = home.appending(path: ".claude/skills")
+    try FileManager.default.createDirectory(at: skills, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: app.appending(path: "Contents/Resources/Plugin"), withIntermediateDirectories: true)
+    if !writable { try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: skills.path) }
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: skills.path) }
+    let connection = ClaudeCodeConnection(app: app, home: home)
+    let host = HealthHost(version: "1.13.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
+                          claudeCode: { connection.reading() }, login: { .off }, panesAreAllowed: { false },
+                          paneNames: ["Accessibility"])
+    let board = HealthBoard(defaults: defaults, actions: nothing)
+    board.attach(read: { host.lines(weeks: []) }, connectClaudeCode: { connection.connect() })
+    await board.refresh()
+    guard let line = board.lines?.first(where: { $0.part == .claudeCode }) else { throw CocoaError(.featureUnsupported) }
+    await board.press(line)
+    try drawBoard(board, name: name, accounts: false, into: folder)
+}
+
+/// Uninstall as the views read it, held at one state.
+@MainActor @Observable final class HeldUninstall: UninstallPresenting {
+    let state: UninstallPresentationState
+    init(_ state: UninstallPresentationState) { self.state = state }
+    func requestConfirmation() {}
+    func cancelConfirmation() {}
+    func confirmRemoval() {}
+    func showApplicationInFinder() {}
+    func quitAfterRemoval() {}
+}
+
+/// Uninstall's confirmation, as its sheet shows it, and its end in Settings' General tab: everything went, one thing
+/// left, and two.
+@MainActor func drawUninstall(into folder: URL) throws {
+    let ends: [(String, [UninstallStep])] = [
+        ("uninstall-done", []),
+        ("uninstall-left-access", [.accessibilityEntryRemoved]),
+        ("uninstall-left-two", [.accessibilityEntryRemoved, .appMovedToTrash]),
+    ]
+    let release = AppIdentity.productionBundleID
+    print("uninstall:")
+    for dark in [false, true] {
+        let look = dark ? "dark" : "light"
+        let sheet = folder.appending(path: "uninstall-confirm-\(look).png")
+        // A sheet and a tab draw on the window's own background, which a file has not, so it is drawn behind them.
+        try draw(UninstallConfirmation(uninstall: HeldUninstall(.confirmation)).background(Color(nsColor: .windowBackgroundColor)),
+                 dark: dark, to: sheet)
+        print("  \(sheet.path)")
+        for (name, problems) in ends {
+            let end = folder.appending(path: "\(name)-\(look).png")
+            try draw(UninstallFinished(problems: problems, uninstall: HeldUninstall(.finished(problems: problems)), openLoginItems: {},
+                                       identifier: release)
+                        .frame(width: 652, alignment: .topLeading)
+                        .background(Color(nsColor: .windowBackgroundColor)),
+                     dark: dark, to: end)
+            print("  \(end.path)")
+        }
+    }
+}
+
 @MainActor func run(into folder: URL) async throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let domain = "views-tool-\(UUID().uuidString)"
     defer { UserDefaults().removePersistentDomain(forName: domain) }
-    let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, openAccessSettings: {},
-                                openAtLogin: {}, openLoginItemsSettings: {})
-    for moment in moments {
+    func fresh() -> UserDefaults {
         let defaults = UserDefaults(suiteName: domain)!
         defaults.removePersistentDomain(forName: domain)
-        let board = HealthBoard(defaults: defaults, actions: nothing, read: { Health.lines(moment.facts) })
-        await board.refresh()
-        let lines = board.lines ?? []
-        print("\(moment.name): \(HealthLine.summary(of: lines)) First steps: \(board.firstSteps.map(\.id).joined(separator: ", "))")
-        for dark in [false, true] {
-            let look = dark ? "dark" : "light"
-            let settings = folder.appending(path: "\(moment.name)-settings-\(look).png")
-            try draw(HealthListView(board: board).frame(width: 652, height: 520), dark: dark, to: settings)
-            print("  \(settings.path)")
-            guard !board.firstSteps.isEmpty else { continue }
-            let panel = folder.appending(path: "\(moment.name)-panel-\(look).png")
-            if moment.facts.accounts.isEmpty {
-                let none = NoAccounts()
-                try draw(Slab { VStack(spacing: 0) { EmptyStateView(catalog: none, store: none, addFlow: none, health: board) } },
-                         dark: dark, to: panel)
-            } else {
-                try draw(Slab { FirstStepsView(board: board).padding(Tokens.Panel.padding) }, dark: dark, to: panel)
-            }
-            print("  \(panel.path)")
-        }
+        return defaults
     }
+    for moment in moments {
+        let board = HealthBoard(defaults: fresh(), actions: nothing, read: { Health.lines(moment.facts) })
+        await board.refresh()
+        try drawBoard(board, name: moment.name, accounts: !moment.facts.accounts.isEmpty, into: folder)
+    }
+    try await pressConnect(name: "connect-pressed", writable: true, defaults: fresh(), into: folder)
+    try await pressConnect(name: "connect-failed", writable: false, defaults: fresh(), into: folder)
+    try drawUninstall(into: folder)
 }
 
 @main
