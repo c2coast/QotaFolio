@@ -8,15 +8,20 @@ import Foundation
 ///   new deck, and the old one leaves.
 /// - `focus`: `focused` when the pane of the lead or of one of its teammates in a pane of its own has the focus,
 ///   else `blurred` when one of them says it has not, else `unknown`: no seat of the room says, as on a build of
-///   Claude Code that does not tell a mod.
+///   Claude Code that does not tell a mod. It says whether the person is in the room, which decides whose deck a
+///   window shows.
+/// - `leadFocus`: whether the lead's own pane has the focus, as the lead seat says, else `unknown`. A teammate's
+///   pane is not the lead's, so this, and not `focus`, says when iTerm2's focused pane is the lead's.
 /// - `cards`: as `Room.cards(for:at:)` makes them for the lead's seat. A room whose agents have all left has none.
 public nonisolated struct Deck: Equatable, Sendable {
     public let session: String
     public let focus: Focus
+    public let leadFocus: Focus
     public let cards: Cards
 
-    public init(session: String, focus: Focus, cards: Cards) {
-        (self.session, self.focus, self.cards) = (session, focus, cards)
+    /// A deck. With no `leadFocus`, the lead's is the room's, as in a room with no teammate in a pane.
+    public init(session: String, focus: Focus, leadFocus: Focus? = nil, cards: Cards) {
+        (self.session, self.focus, self.leadFocus, self.cards) = (session, focus, leadFocus ?? focus, cards)
     }
 }
 
@@ -44,7 +49,7 @@ extension Room {
             } else {
                 let said = seats.map { $0.session.focus ?? .unknown }
                 let focus: Focus = said.contains(.focused) ? .focused : said.contains(.blurred) ? .blurred : .unknown
-                deck = Deck(session: root.session.id, focus: focus, cards: cards(of: block(root, at: now)))
+                deck = Deck(session: root.session.id, focus: focus, leadFocus: root.session.focus ?? .unknown, cards: cards(of: block(root, at: now)))
             }
             next.all.append(deck)
             next.made[root.session.id] = (revisions, deck)

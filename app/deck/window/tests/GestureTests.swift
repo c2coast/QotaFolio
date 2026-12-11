@@ -110,26 +110,43 @@ struct GestureTests {
 
     // The window and the screen of PlaceTests, and the Deck at the owner's place 50,20, 400 by 120.
     static let around = PlaceTests.around()
+    static let home = PlaceTests.home(around)
     static let current = PlaceTests.place(50, 20, 400, 120)
 
     @Test("Letting go at home gives no place, and the memory forgets its place")
     func letGoAtHome() {
         let gesture = Gesture(zone: .move, mouse: Self.grab, start: Self.start)
-        #expect(gesture.place(letGoAt: CGRect(x: 418, y: 120, width: 664, height: 185), in: Self.around, current: Self.current) == nil)
+        #expect(gesture.place(letGoAt: CGRect(x: 418, y: 120, width: 664, height: 185), in: Self.around, home: Self.home, current: Self.current) == nil)
     }
 
     @Test("Letting go after a move gives the place of the frame, with the size the Deck had")
     func letGoAfterMove() {
         let gesture = Gesture(zone: .move, mouse: Self.grab, start: Self.start)
-        let place = gesture.place(letGoAt: CGRect(x: 520, y: 200, width: 250, height: 150), in: Self.around, current: Self.current)
+        let place = gesture.place(letGoAt: CGRect(x: 520, y: 200, width: 250, height: 150), in: Self.around, home: Self.home, current: Self.current)
         // The frame was grown to 250 by 150 for its cards. Its centre is 645 and the window's is 600; its bottom is 100 above.
         #expect(place == PlaceTests.place(45, 100, 400, 120))
+    }
+
+    @Test("A drop near a pane's home settles there and keeps nothing; a drop at the window's home is a place on the pane")
+    func letGoOnAPane() {
+        // The owner's pane and its home, 1310 by 100 at 585,126, as in AnchorTests.
+        let pane = CGRect(x: 31, y: 124, width: 1864, height: 862)
+        let around = Surroundings(window: pane, screen: AnchorTests.screen, smallest: AnchorTests.smallest)
+        let home = CGRect(x: 585, y: 126, width: 1310, height: 100)
+        let current = PlaceTests.place(277, 2, 1310, 100)
+        let gesture = Gesture(zone: .move, mouse: Self.grab, start: home)
+        #expect(gesture.place(letGoAt: home.offsetBy(dx: -10, dy: 12), in: around, home: home, current: current) == nil)
+        // Let go at the bottom right that a pane with no rows has, 1248.88 wide at 630.12 and 16 up: its centre is
+        // 1254.56, 14.56 from home's, so it is a place, 291.56 right of the pane's centre at 963, with the size it had.
+        let corner = CGRect(x: 630.12, y: 140, width: 1248.88, height: 180)
+        let place = gesture.place(letGoAt: corner, in: around, home: home, current: current)
+        #expect(place.map { abs($0.dx - 291.56) < 1e-6 && $0.dy == 16 && $0.width == 1310 && $0.height == 100 } == true)
     }
 
     @Test("Letting go after a resize gives the size it ended with")
     func letGoAfterResize() {
         let gesture = Gesture(zone: .topRight, mouse: Self.grab, start: Self.start)
-        let place = gesture.place(letGoAt: CGRect(x: 450, y: 150, width: 500, height: 160), in: Self.around, current: Self.current)
+        let place = gesture.place(letGoAt: CGRect(x: 450, y: 150, width: 500, height: 160), in: Self.around, home: Self.home, current: Self.current)
         // The centre is 700, the window's 600, and the bottom is 50 above the window's.
         #expect(place == PlaceTests.place(100, 50, 500, 160))
     }

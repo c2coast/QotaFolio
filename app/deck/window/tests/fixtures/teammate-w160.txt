@@ -1,0 +1,50 @@
+u
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Opus 5.5 · API Usage Billing
+ ▝▝   ▝▝   /private/tmp/qf-standin-team-2.1.341-jksj1hp4/work
+
+
+❯ QF-TEAM
+
+⏺ Agent(team leaf) Haiku 5.5
+
+⏺ TEAM-FINAL
+
+
+⏺ Teammate @leafmate finished
+  LEAF-FINAL-ANSWER the leaf finished its tool call.
+
+⏺ TEAM-FINAL
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                                            1 teammate started
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ↓ to manage
+
+  ⏺ main
+  ◯ leafmate  team leaf                                                                                                                                     8s

@@ -1,353 +1,75 @@
 #!/usr/bin/python3 -I
-"""qfv deck: the Deck on screen over a real iTerm2 window, from outside the app, with nobody's hands on the Mac.
+"""qfv deck: the Deck on a real iTerm2 pane, from outside the app, with nobody's hands on the Mac.
 
   qfv-deck <root> <lane's app> <lane's run folder> <evidence root> <lane> <tools folder> <skill's bin> <recording>
   qfv-deck --selftest
 
 `qfv deck` refuses a locked screen, a lane that runs and a Mac with no iTerm2, builds the lane when its build is stale,
-and runs this. It starts the lane's Debug app on the recording, with the Deck allowed and a report file in the
-evidence folder. It opens one new iTerm2 window by AppleScript, and runs in it a headless stand-in session of the cast
-`deck-hold` (three agents at work for about 40 s), with the worktree's plugin and the lane's qota, so the session posts
-to the lane's hub and the app puts a Deck over that window.
+builds tools/panes, and runs this. The run takes about two and a half minutes. Nobody may touch the keyboard or the mouse: a new
+iTerm2 window opens and takes iTerm2's keyboard, and the owner sees it move, change size, split in two, get a second tab and
+come back, make its text bigger, go behind Finder, come forward, and leave and return as it is minimized and restored, with the
+Deck on it throughout. Nothing else of the owner's iTerm2 is touched: no profile, no default, no setting, no other window. The
+font step clicks iTerm2's own menu item through System Events, which needs the Accessibility permission that the terminal running
+qfv already gives the lane's app, and it is not done when the item would write the profile.
 
-From outside the app it then samples, 20 times a second, the system's window list and the frontmost app (qfv-windows),
-and it reads the report the app writes (`decks`: each value of every session's deck; `held`: ten times a second, each
-Deck the holder holds, with its frame, its page's card count and whether it is the key window). The Deck is the window
-that the lane app's process owns at layer 0 or 3 and that shows (alpha above 0, 50 points or more each way). Its
-menu-bar item is at layer 25, so it is never taken for it.
+This starts the lane's Debug app as its own child, so that the app holds the terminal's permission to read iTerm2's panes,
+on the recording, with the Deck allowed and a report file in the evidence folder. It opens one iTerm2 window by AppleScript.
+In it the stand-in session of the cast `deck-place` runs on the window's own terminal (`tools/standin --tty`), with the
+worktree's plugin and the lane's qota, so that iTerm2 sends the session its focus and Claude Code draws its fullscreen rows at
+the pane's foot, as for a person. The session runs from a scratch folder under /tmp. Three agents stream. The session's
+agents wait for two signals, the files `go-six` and `go-end` in its folder, which this script makes: the first lets three more
+join, and the second lets every agent end.
 
-Then it moves the window, covers it with Finder, activates iTerm2 again, minimizes the window and restores it, one step
-after another, and waits for the session to end. Each check prints `ok` or `FAIL` and what was seen. The last line
-starts with `deck: pass` or `deck: fail`.
+From outside the app it samples, 20 times a second, the system's window list and the frontmost app (qfv-windows), and it
+reads the report the app writes (`start`, `decks` and `held`: see app/deck/holder/Report.swift). The Deck is the window that
+the lane app's process owns at layer 0 or 3 and that shows (alpha above 0, 50 points or more each way). Its menu-bar item is
+at layer 25, so it is never taken for it. A second way reads where the rows are: `tools/panes --rows --window x,y,w,h`, on the
+pane of that window only, which prints the pane's frames and the lines and columns of the agent rows, and never what a line says.
 
-The deciding logic is `judge`, a pure function of the samples, the report lines and the times of the steps. `--selftest`
-runs it on lists and reports written by hand and touches nothing of the Mac. It closes only the window it opened, by its
-id, quits the lane's app as `qfv stop` does, and stops what it started, by pid, also when it is interrupted.
+The steps, each on the window it opened and nothing else:
+  rest      the Deck over the rows, and the app's CPU time over a quiet minute (the first agent to the end of the minute)
+  move      the window moves 70 right and 50 down
+  resize    the window gets smaller
+  six       the signal `go-six`: three agents become six, and `tools/panes --capture` keeps the pane's lines
+  split     the session splits vertically, with a plain shell in the new pane, and then its own pane takes the focus back
+  tab       a new tab opens in the window, which takes the Deck off the screen, and the first tab is selected again
+  font      the session's text gets bigger, by iTerm2's own menu item View > Make Text Bigger on the run's window
+  finder    Finder is activated, and the Deck stays just above its window
+  back      iTerm2 is activated again
+  minimize  the window is minimized, and restore: it is restored
+  end       the signal `go-end`: the agents end, then the session
+After each step, two reads of the pane, and the check that the Deck lies on the rows, within 1 point. Each check prints `ok` or
+`FAIL` and what was seen. The last line starts with `deck: pass` or `deck: fail`.
 
-Window ids: the id of an iTerm2 window in AppleScript is an integer, and iTerm2's own scripting dictionary says it is
-there to be used with `screencapture -l`, so it is the window server's number. This script checks that against the
-window list, and when the id is not in the list it takes the one new iTerm2 window as the window and says so.
+The deciding logic is `judge`, in qfv-deck-judge.py: a pure function of the samples, the report lines, the times of the steps
+and the reads of the panes. `--selftest` (qfv-deck-selftest.py) runs it on worlds written by hand and touches nothing of the
+Mac. The run closes only the window it opened, by its id, ends the shells it opened in it, quits the lane's app as `qfv stop`
+does, and stops what it started, by pid, also when it is interrupted.
+
+Window ids: the id of an iTerm2 window in AppleScript is an integer, and iTerm2's own scripting dictionary says it is there to be
+used with `screencapture -l`, so it is the window server's number. This script checks that against the window list, and when
+the id is not in the list it takes the one new iTerm2 window as the window and says so.
 """
-import json, os, re, shlex, signal, subprocess, sys, threading, time
+import importlib.util, json, os, re, shlex, signal, subprocess, sys, threading, time
 
-# What Home gives (app/deck/window/Place.swift): the window's right edge a margin in, its bottom a margin up, 0.67 of its width.
-MARGIN, SHARE, HEIGHT = 16, 0.67, 180
-TOLERANCE = 1.0  # points: the frame is held to whole points
-FLOATING = 3  # the window layer of a floating panel
-WITHIN = 1000  # ms
-ITERM, FINDER = "com.googlecode.iterm2", "com.apple.finder"
-MOVE = (70, 50)  # how far the window moves, right and down
-HOLD = 1500  # ms each step is watched after it is done
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.dont_write_bytecode = True
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), f"{HERE}/{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+J = load("qfv-deck-judge")
 NOT_RUNNING = "QotaFolio is not running. Open it, and the room fills as agents report."
-
-N_APPEAR = "the Deck appears within 1 s of the first agent"
-N_FRAME = "the Deck is at Home over its window"
-N_CARDS = "the page reports three cards"
-N_MOVE = "the Deck moves with the window, by the same distance, within 1 s"
-N_FINDER = "with Finder active, the Deck stays just above its window"
-N_BACK = "with iTerm2 active again, the Deck is back over its window, floating or just above it"
-N_MIN = "a minimized window takes the Deck off the screen within 1 s"
-N_RESTORE = "a restored window brings the Deck back within 1 s"
-N_END = "the Deck is gone within 1 s of the session's end"
-N_FRONT = "the lane's app is never the frontmost app"
-N_KEY = "no Deck is ever the key window"
-NAMES = [N_APPEAR, N_FRAME, N_CARDS, N_MOVE, N_FINDER, N_BACK, N_MIN, N_RESTORE, N_END, N_FRONT, N_KEY]
-
-
-def whole(x):
-    return int(x + 0.5)  # round half up, as a point is counted
-
-
-def cocoa(bounds, height):
-    """A frame from the window list (origin top left of the primary screen) as Cocoa has it (origin bottom left)."""
-    x, y, w, h = bounds
-    return [x, height - y - h, w, h]
-
-
-def home(window, height):
-    """The frame Home gives the Deck over a window, in Cocoa points, from the window's list bounds."""
-    x, y, w, h = cocoa(window, height)
-    width = whole(SHARE * w)
-    return [x + w - MARGIN - width, y + MARGIN, width, HEIGHT]
-
-
-def close(a, b, tol=TOLERANCE):
-    return all(abs(p - q) <= tol for p, q in zip(a, b))
-
-
-def deck_of(sample, app):
-    """The Deck in a sample: a window the lane's app owns, at layer 0 or the floating layer, that shows."""
-    for w in sample["windows"]:
-        if w["pid"] == app and w["layer"] in (0, FLOATING) and w["alpha"] > 0.01 and w["bounds"][2] >= 50 and w["bounds"][3] >= 50:
-            return w
-    return None
-
-
-def place(sample, number):
-    """The index of a window in the window server's order, the front window first, or None when it is not on screen."""
-    for i, w in enumerate(sample["windows"]):
-        if w["n"] == number:
-            return i
-    return None
-
-
-def window_of(sample, number):
-    i = place(sample, number)
-    return None if i is None else sample["windows"][i]
-
-
-def just_above(sample, number, app):
-    """The next window in front of the window's place is the Deck."""
-    deck, i = deck_of(sample, app), place(sample, number)
-    return deck is not None and i is not None and place(sample, deck["n"]) == i - 1
-
-
-def over(sample, number, app):
-    """The Deck floats, or sits just above the window."""
-    deck = deck_of(sample, app)
-    return deck is not None and place(sample, number) is not None and (deck["layer"] == FLOATING or just_above(sample, number, app))
-
-
-def before(samples, t):
-    """The last sample at or before t."""
-    found = None
-    for s in samples:
-        if s["t"] > t:
-            break
-        found = s
-    return found
-
-
-def first(samples, pred, since, until=None):
-    for s in samples:
-        if s["t"] >= since and (until is None or s["t"] <= until) and pred(s):
-            return s
-    return None
-
-
-def lines(report, kind):
-    return [r for r in report if r.get("kind") == kind]
-
-
-def first_agent(report):
-    """The time of the first `decks` line in which a session has cards, and that session."""
-    for r in lines(report, "decks"):
-        for d in r["decks"]:
-            if d["cards"] > 0:
-                return r["t"], d["session"]
-    return None, None
-
-
-def session_end(report, session):
-    """The time of the first `decks` line after the session had cards that no longer has the session."""
-    began, _ = first_agent(report)
-    for r in lines(report, "decks"):
-        if began is not None and r["t"] > began and all(d["session"] != session for d in r["decks"]):
-            return r["t"]
-    return None
-
-
-def judge(samples, report, steps, ctx):
-    """Each check's name, whether it holds, and what was seen. ctx: app (the lane app's pid), iterm (the window's number),
-    height (the primary screen's). steps: when each step was done, as ms since 1970; a step that was not done is None."""
-    app, number, height = ctx["app"], ctx["iterm"], ctx["height"]
-    out = []
-
-    def add(name, ok, why):
-        out.append((name, bool(ok), why))
-
-    t0, session = first_agent(report)
-    seen = first(samples, lambda s: deck_of(s, app) is not None, 0)
-    if t0 is None:
-        add(N_APPEAR, False, "no `decks` line of the report has an agent" if lines(report, "decks") else "the report holds no `decks` line")
-    elif seen is None:
-        add(N_APPEAR, False, f"the first agent was at {t0}, and no Deck was ever on the window list")
-    else:
-        late = seen["t"] - t0
-        add(N_APPEAR, 0 <= late <= WITHIN, f"the first agent at {t0 % 1000000} ms, the Deck on the list {late} ms {'after' if late >= 0 else 'before'} it")
-    deck = None if seen is None else deck_of(seen, app)
-    s = before(samples, steps["frame"]) if steps.get("frame") else None
-    if s is None or deck_of(s, app) is None or window_of(s, number) is None:
-        add(N_FRAME, False, "the Deck or its window was not on the list when the frame was read")
-    else:
-        d, want = cocoa(deck_of(s, app)["bounds"], height), home(window_of(s, number)["bounds"], height)
-        add(N_FRAME, close(d, want), f"the Deck {d}, Home {want}, in Cocoa points [x, y, width, height]")
-    # A held line names the iTerm2 window its Deck is over, as the holder keeps it.
-    held = [(r["t"], x) for r in lines(report, "held") for x in r["decks"] if x["window"] == number]
-    counts = sorted({x["cards"] for _, x in held if x["cards"] is not None})
-    add(N_CARDS, 3 in counts, f"the held lines for window {number} said cards {counts or 'never'}")
-    m = steps.get("move")
-    b = m and before(samples, m["issue"])
-    if not m or b is None or deck_of(b, app) is None or window_of(b, number) is None:
-        add(N_MOVE, False, "the step was not done or had no Deck to start from")
-    else:
-        dx, dy = m["by"]
-        w0, d0 = window_of(b, number)["bounds"], deck_of(b, app)["bounds"]
-        w1, d1 = [w0[0] + dx, w0[1] + dy, w0[2], w0[3]], [d0[0] + dx, d0[1] + dy, d0[2], d0[3]]
-        moved = first(samples, lambda s: window_of(s, number) is not None and close(window_of(s, number)["bounds"], w1), m["issue"])
-        hit = first(samples, lambda s: window_of(s, number) is not None and deck_of(s, app) is not None
-                    and close(window_of(s, number)["bounds"], w1) and close(deck_of(s, app)["bounds"], d1), m["issue"])
-        if moved is None:
-            add(N_MOVE, False, f"the window never moved by {dx}, {dy}")
-        elif hit is None:
-            last = deck_of(samples[-1], app)
-            add(N_MOVE, False, f"the window moved by {dx}, {dy} at {moved['t'] - m['done']} ms; the Deck should be at {d1} and was never there, it was last at {last['bounds'] if last else 'nowhere'}")
-        else:
-            late = hit["t"] - m["done"]
-            add(N_MOVE, late <= WITHIN, f"the window and the Deck were both {dx}, {dy} on {late} ms after the move was done")
-    for name, key, bundle, test, word in ((N_FINDER, "finder", FINDER, just_above, "just above its window"),
-                                         (N_BACK, "back", ITERM, over, "over its window")):
-        st = steps.get(key)
-        if not st:
-            add(name, False, "the step was not done")
-            continue
-        ok = lambda s: s["front"]["bundle"] == bundle and test(s, number, app)
-        hit = first(samples, ok, st["issue"], st["done"] + WITHIN)
-        if hit is None:
-            fronts = sorted({s["front"]["bundle"] for s in samples if st["issue"] <= s["t"] <= st["hold"]})
-            d = before(samples, st["hold"])
-            add(name, False, f"no sample within 1 s of the step has {bundle} in front and the Deck {word}; the frontmost apps were {fronts}; "
-                f"at the end the Deck was {'on layer ' + str(deck_of(d, app)['layer']) + ' at place ' + str(place(d, deck_of(d, app)['n'])) if d and deck_of(d, app) else 'absent'} and the window at place {place(d, number) if d else None}")
-        else:
-            later = [s for s in samples if hit["t"] <= s["t"] <= st["hold"] and not ok(s)]
-            add(name, not later, f"{bundle} in front and the Deck {word} from {hit['t'] - st['done']} ms after the step" +
-                ("" if not later else f", until {later[0]['t'] - st['done']} ms, when it was not"))
-    for name, key, on in ((N_MIN, "minimize", False), (N_RESTORE, "restore", True)):
-        st = steps.get(key)
-        if not st:
-            add(name, False, "the step was not done")
-            continue
-        want = lambda s: (deck_of(s, app) is not None and place(s, number) is not None) if on else (deck_of(s, app) is None and place(s, number) is None)
-        hit = first(samples, want, st["issue"])
-        if hit is None:
-            add(name, False, f"the Deck and the window never {'came back to' if on else 'left'} the window list")
-        else:
-            late = hit["t"] - st["done"]
-            add(name, late <= WITHIN, f"the Deck and the window {'were back on' if on else 'were off'} the list {late} ms after the step was done")
-    end = session_end(report, session) if session else None
-    if end is None:
-        add(N_END, False, "no `decks` line without the session followed its agents")
-    else:
-        after = [s for s in samples if s["t"] >= end]
-        last = max((i for i, s in enumerate(samples) if deck_of(s, app) is not None), default=-1)
-        gone = samples[last + 1] if 0 <= last + 1 < len(samples) else None
-        if not after or deck_of(samples[-1], app) is not None:
-            add(N_END, False, f"the session ended at {end % 1000000} ms and the Deck was still on the list at the last sample")
-        else:
-            late = gone["t"] - end if gone else None
-            add(N_END, late is not None and 0 <= late <= WITHIN, f"the session's line left at {end % 1000000} ms, the Deck left the list for good {late} ms after")
-    front = [s["t"] for s in samples if s["front"]["pid"] == app]
-    add(N_FRONT, not front, f"{len(samples)} samples, none with the lane's app in front" if not front else f"the lane's app was in front in {len(front)} samples, the first at {front[0] % 1000000} ms")
-    every = [x for r in lines(report, "held") for x in r["decks"]]
-    keys = [x for x in every if x["key"]]
-    add(N_KEY, every and not keys, "no held line ever held a Deck" if not every else f"{len(every)} Decks held in {len(lines(report, 'held'))} lines, {len(keys)} of them key")
-    return out
-
-
-APP, IT, FI, WIN, DECK, H = 200, 100, 300, 50, 60, 1080
-WINDOW = [200, 100, 900, 600]  # the iTerm2 window's bounds on the list
-T0 = 1_700_000_000_000
-
-
-def world(late=300, error=0, key=False, front_app=False, follow=100, end_late=300, minimize_late=200, move_follows=True,
-          gone_for_good=True, cover_wrong=False, early=False, leaves_early=False, held_window=WIN):
-    """A correct run as the window list and the report would show it, with one thing altered. Times are ms after T0."""
-    first_agent_at, move_at, finder_at, back_at, min_at, restore_at, end_at, stop_at = 3000, 7000, 9000, 11000, 13000, 15000, 17000, 20000
-    appear = first_agent_at + late
-
-    def window_bounds(t):
-        moved = t >= move_at + 300
-        return [WINDOW[0] + (MOVE[0] if moved else 0), WINDOW[1] + (MOVE[1] if moved else 0), WINDOW[2], WINDOW[3]]
-
-    def deck_bounds(t):
-        w = window_bounds(t - follow) if move_follows else WINDOW
-        d = home(w, H)
-        return [d[0] + error, H - d[1] - d[3], d[2], d[3]]
-
-    samples = []
-    for t in range(0, stop_at, 50):
-        window_off = min_at + 300 <= t < restore_at + 300
-        deck_off = min_at + 300 + minimize_late <= t < restore_at + 300 + 100
-        covered = finder_at + 300 <= t < back_at + 300
-        gone = (t >= end_at + end_late and gone_for_good) or (leaves_early and t >= restore_at + 1000)
-        bundle, pid = (FINDER, FI) if covered else (ITERM, IT)
-        if front_app and 5000 <= t < 5100:
-            bundle, pid = "net.c2coast.QotaFolio.dev.verify", APP
-        windows = [{"n": 1, "pid": 9, "layer": 25, "bounds": [0, 0, 1920, 24], "alpha": 1},
-                   {"n": 2, "pid": APP, "layer": 25, "bounds": [900, 0, 30, 24], "alpha": 1}]
-        deck = {"n": DECK, "pid": APP, "layer": 0 if covered else FLOATING, "bounds": deck_bounds(t), "alpha": 1}
-        window = {"n": WIN, "pid": IT, "layer": 0, "bounds": window_bounds(t), "alpha": 1}
-        shows = (t >= appear or (early and 1000 <= t < 1500)) and not deck_off and not gone
-        if shows and not covered:
-            windows.append(deck)  # floating: ahead of every window of layer 0
-        if shows and covered:
-            windows.append(deck)
-            if cover_wrong:
-                windows.append({"n": 70, "pid": FI, "layer": 0, "bounds": [0, 0, 500, 500], "alpha": 1})
-        if not window_off:
-            windows.append(window)
-        samples.append({"t": T0 + t, "front": {"pid": pid, "bundle": bundle}, "windows": windows})
-    report = [{"t": T0 + 1000, "kind": "decks", "decks": [{"session": "s1", "cards": 0}]},
-              {"t": T0 + first_agent_at, "kind": "decks", "decks": [{"session": "s1", "cards": 3}]},
-              {"t": T0 + end_at, "kind": "decks", "decks": []}]
-    for s in samples[::2]:
-        d = deck_of(s, APP)
-        report.append({"t": s["t"], "kind": "held", "decks": [] if not d else [
-            {"window": held_window, "session": "s1", "frame": cocoa(d["bounds"], H), "cards": 3 if s["t"] >= T0 + appear + 200 else None, "key": key}]})
-    steps = {"frame": T0 + move_at - 500,
-             "move": {"issue": T0 + move_at, "done": T0 + move_at + 300, "by": MOVE},
-             "finder": {"issue": T0 + finder_at, "done": T0 + finder_at + 300, "hold": T0 + finder_at + 300 + HOLD},
-             "back": {"issue": T0 + back_at, "done": T0 + back_at + 300, "hold": T0 + back_at + 300 + HOLD},
-             "minimize": {"issue": T0 + min_at, "done": T0 + min_at + 300},
-             "restore": {"issue": T0 + restore_at, "done": T0 + restore_at + 300}}
-    return samples, report, steps
-
-
-def selftest():
-    cases = [
-        ("a good run", {}, set()),
-        ("a Deck off by 2 points", {"error": 2}, {N_FRAME}),
-        ("a Deck off by 1 point", {"error": 1}, set()),
-        ("a Deck that comes 1.4 s late", {"late": 1400}, {N_APPEAR}),
-        ("a Deck that comes 0.9 s late", {"late": 900}, set()),
-        ("a Deck that is the key window", {"key": True}, {N_KEY}),
-        ("the lane's app in front for a moment", {"front_app": True}, {N_FRONT}),
-        ("a Deck that never follows the window", {"move_follows": False}, {N_MOVE}),
-        ("a Deck that follows 1.2 s late", {"follow": 1200}, {N_MOVE}),
-        ("a Deck that stays 1.4 s after the minimize", {"minimize_late": 1400}, {N_MIN}),
-        ("a Deck that stays after the session's end", {"gone_for_good": False}, {N_END}),
-        ("a Deck that leaves 1.4 s after the session's end", {"end_late": 1400}, {N_END}),
-        ("a Finder window between the Deck and its window", {"cover_wrong": True}, {N_FINDER}),
-        ("a Deck on the list before the first agent", {"early": True}, {N_APPEAR}),
-        ("a Deck that leaves before the session's end", {"leaves_early": True}, {N_END}),
-        ("held lines that name another window", {"held_window": DECK}, {N_CARDS}),
-    ]
-    bad = 0
-    ctx = {"app": APP, "iterm": WIN, "height": H}
-    for name, knobs, want in cases:
-        samples, report, steps = world(**knobs)
-        got = judge(samples, report, steps, ctx)
-        failed = {n for n, ok, _ in got if not ok}
-        good = failed == want and [n for n, _, _ in got] == NAMES
-        bad += not good
-        print(f"{'ok  ' if good else 'FAIL'} {name}: fails {sorted(failed) or 'nothing'}" + ("" if good else f", wanted {sorted(want)}"))
-        if not good:
-            for n, ok, why in got:
-                print(f"       {'ok  ' if ok else 'FAIL'} {n}: {why}")
-    samples, report, steps = world()
-    nodeck = [{**s, "windows": [w for w in s["windows"] if w["pid"] != APP or w["layer"] == 25]} for s in samples]
-    got = judge(nodeck, [r for r in report if r["kind"] != "held"], {}, ctx)
-    failed = {n for n, ok, _ in got if not ok}
-    good = failed >= {N_APPEAR, N_FRAME, N_CARDS, N_MOVE, N_FINDER, N_BACK, N_MIN, N_RESTORE, N_KEY}
-    bad += not good
-    print(f"{'ok  ' if good else 'FAIL'} no Deck and no held line: fails {len(failed)} checks, and none raised")
-    # Home's numbers, worked by hand: a window 900 wide at left 200, top 100, 600 tall, on a 1080 screen.
-    # Cocoa window: x 200, y 1080 - 100 - 600 = 380. Deck: width round(0.67 * 900) = 603, x = 200 + 900 - 16 - 603 = 481, y = 396, 180 tall.
-    good = home(WINDOW, H) == [481, 396, 603, 180]
-    bad += not good
-    print(f"{'ok  ' if good else 'FAIL'} Home of a 900 by 600 window is [481, 396, 603, 180]: {home(WINDOW, H)}")
-    print(f"selftest: {'pass' if not bad else 'fail'}")
-    return 0 if not bad else 1
+QUIET = 60  # s: the quiet minute
+PRIVATE = [re.compile(r"[\w.%+-]+@(?!example\.(?:com|org|net)\b)[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}"),
+           re.compile(r"\b[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\b"),
+           re.compile(r"/(?:Users|home)/(?!Shared/)[\w.-]+")]  # what checks/privacy.test.mjs refuses
+SHELL = "/usr/bin/env BASH_SILENCE_DEPRECATION_WARNING=1 /bin/bash --noprofile --norc"  # a plain shell for a new pane or tab
 
 
 def ms():
@@ -362,8 +84,21 @@ def as_string(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def cpu_seconds(pid):
+    """The CPU time of a process, from ps: `m:ss.cc`, or `h:mm:ss`."""
+    text = subprocess.run(["/bin/ps", "-o", "cputime=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return sum(float(part) * 60 ** i for i, part in enumerate(reversed(text.split(":")))) if text else None
+
+
+def grid_of(root):
+    """The Deck's grid from design/tokens.json, which the page's tokens are made from."""
+    g = json.load(open(f"{root}/design/tokens.json"))["deckGrid"]
+    return {"pad": g["padding"]["value"], "gap": g["gap"]["value"], "width": g["namedCardWidth"]["value"],
+            "height": g["namedCardHeight"]["value"], "steps": g["steps"]["values"]}
+
+
 def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
-    window_tool, qota = f"{tools}/qfv-windows", f"{os.path.dirname(app_path)}/qota"
+    window_tool, qota, panes_tool = f"{tools}/qfv-windows", f"{os.path.dirname(app_path)}/qota", f"{root}/tools/panes"
     stamp = time.strftime("%Y%m%d-%H%M%S")
     evidence = f"{evidence_root}/{stamp}-{lane}-deck"
     os.makedirs(evidence)
@@ -371,7 +106,7 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
     verdict = open(f"{evidence}/verdict.txt", "a")
     samples, report, log = [], [], open(f"{evidence}/osascript.log", "a")
     report_file = f"{evidence}/report.jsonl"
-    started = {"sampler": None, "app": None, "window": None, "front": None}
+    started = {"sampler": None, "app": None, "window": None, "front": None, "tty": None}
     state = {"stop": False}
     lock = threading.Lock()
 
@@ -442,16 +177,22 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
     try:
         say(f"deck: evidence {evidence}")
         screen = tool("screen")
-        iterm = (tool("pid", ITERM) or {}).get("pids") or []
+        iterm = (tool("pid", J.ITERM) or {}).get("pids") or []
         if not screen or not iterm:
             raise SystemExit("deck: fail: the screen or iTerm2 could not be read")
         height = ctx["height"] = screen["primaryHeight"]
+        ctx["grid"] = grid_of(root)
         vx, vy, vw, vh = screen["visible"]
         width, tall = min(900, int(vw - 300)), min(600, int(vh - 250))
         if width <= 400 or tall <= 250:
             raise SystemExit(f"deck: fail: the screen's visible frame, {vw:.0f} by {vh:.0f}, leaves no room for a window of over 400 points")
         left, top = int(vx + 100), int(height - (vy + vh) + 60)
         bounds = (left, top, left + width, top + tall)
+        probe = subprocess.run([panes_tool, "--rows", "--window", "0,0,1,1"], capture_output=True, text=True, timeout=120)
+        if probe.returncode == 1:
+            raise SystemExit("deck: fail: this terminal may not read iTerm2's panes. Allow it in System Settings, Privacy & Security, Accessibility, and run again")
+        if probe.returncode not in (2, 3):
+            raise SystemExit(f"deck: fail: tools/panes gave status {probe.returncode}: {(probe.stderr or probe.stdout).strip()}")
 
         # the sampler, before anything else starts, so that "never frontmost" holds from the start
         sampler = started["sampler"] = subprocess.Popen([window_tool, "sample", "20"], stdout=subprocess.PIPE, text=True)
@@ -465,6 +206,7 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         env = {**os.environ, "QOTAFOLIO_RECORDING": f"{root}/recordings/usage/{recording}", "QOTAFOLIO_UI_DECK": "1",
                "QOTAFOLIO_UI_DECK_REPORT": report_file}
         log_file = open(f"{run}/app.log", "w")
+        # The app is this script's own child, so it holds the terminal's permission to read iTerm2's panes.
         proc = started["app"] = subprocess.Popen([app_path], env=env, stdout=log_file, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         ctx["app"] = proc.pid
         open(f"{run}/pid", "w").write(f"{proc.pid}\n")
@@ -483,13 +225,18 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         if not wait_for(ready, 30, 0.3):
             raise SystemExit(f"deck: fail: the app's hub did not answer within 30 s; see {run}/app.log")
         say(f"the lane's app runs, pid {proc.pid}, on the recording {recording}")
+        if not wait_for(lambda: J.lines(report, "start"), 5):
+            raise SystemExit(f"deck: fail: the app wrote no `start` line to its report; see {run}/app.log")
+        if not J.lines(report, "start")[0].get("panes"):
+            raise SystemExit("deck: fail: the app may not read iTerm2's panes, so its Deck could not lie on them. The terminal that runs this needs Accessibility, and the app is its child")
 
         script = f"{evidence}/session.sh"
-        command = f"{shlex.quote(root)}/tools/standin cast deck-hold --plugin {shlex.quote(root)}/plugin --qota {shlex.quote(qota)}"
-        open(script, "w").write("#!/bin/bash\n" f"echo $$ >{shlex.quote(evidence)}/session.pid\n" f"cd {shlex.quote(root)}\n"
-                                f"exec {command} > >(tee {shlex.quote(evidence)}/standin.txt) 2>&1\n")
+        command = (f"{shlex.quote(root)}/tools/standin cast deck-place --tty --seconds 420 --plugin {shlex.quote(root)}/plugin "
+                   f"--qota {shlex.quote(qota)}")
+        open(script, "w").write("#!/bin/bash\n" f"echo $$ >{shlex.quote(evidence)}/session.pid\n" f"tty >{shlex.quote(evidence)}/session.tty\n"
+                                f"cd {shlex.quote(root)}\n" f"exec {command} >{shlex.quote(evidence)}/standin.txt 2>&1\n")
         existing = {w["n"] for w in (latest() or {"windows": []})["windows"] if w["pid"] in iterm}
-        t, _, p = osa("open", f'tell application id "{ITERM}"\n'
+        t, _, p = osa("open", f'tell application id "{J.ITERM}"\n'
                               f'  set w to (create window with default profile command {as_string("/bin/bash " + shlex.quote(script))})\n'
                               f'  set bounds of w to {{{bounds[0]}, {bounds[1]}, {bounds[2]}, {bounds[3]}}}\n'
                               f'  return id of w\nend tell')
@@ -497,7 +244,7 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
             raise SystemExit(f"deck: fail: iTerm2 did not open the window: {p.stderr.strip() or p.stdout.strip()}")
         started["window"] = int(p.stdout.strip())
         number = script_id = started["window"]
-        osa("activate", f'tell application id "{ITERM}"\n  activate\n  tell (window id {number}) to select\nend tell')
+        osa("activate", f'tell application id "{J.ITERM}"\n  activate\n  tell (window id {number}) to select\nend tell')
 
         def listed():
             s = latest()
@@ -511,40 +258,137 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         else:
             say(f"the iTerm2 window is {number}, which is the window server's number as well as AppleScript's id")
         ctx["iterm"] = number
-        w0 = window_of(latest(), number)["bounds"]
-        say(f"it is at {w0} on the window list (x, y from the top left, width, height)")
+        say(f"it is at {J.window_of(latest(), number)['bounds']} on the window list (x, y from the top left, width, height)")
+
+        def window_now():
+            s = latest()
+            w = s and J.window_of(s, number)
+            return w["bounds"] if w else None
 
         def as_bounds(b):
-            return f"{{{b[0]}, {b[1]}, {b[0] + b[2]}, {b[1] + b[3]}}}"
+            return f"{{{round(b[0])}, {round(b[1])}, {round(b[0] + b[2])}, {round(b[1] + b[3])}}}"
+
+        def session_end_seen():
+            return J.first_agent(report)[1] and J.session_end(report, J.first_agent(report)[1]) is not None
+
+        def read_panes():
+            """One read of the window's panes by tools/panes: the shapes of its rows, never the text."""
+            frame = window_now()
+            if frame is None:
+                return {"t": ms(), "error": "the window was not on the window list", "panes": []}
+            p = subprocess.run([panes_tool, "--rows", "--window", ",".join(f"{v:.0f}" for v in frame)], capture_output=True, text=True, timeout=30)
+            t = ms()
+            if p.returncode != 0:
+                return {"t": t, "error": f"tools/panes gave status {p.returncode}: {p.stderr.strip()}", "panes": []}
+            return {"t": t, "error": None, "panes": [json.loads(x) for x in p.stdout.splitlines() if x.startswith("{")]}
+
+        def looks(after):
+            """Two reads of the panes, 1.5 s and 2.1 s after `after`, which is when a step was done."""
+            out = []
+            for delay in (1.5, 2.1):
+                time.sleep(max(0, after / 1000 + delay - time.time()))
+                out.append(read_panes())
+            return out
+
+        def step(key, issue, done, **extra):
+            steps[key] = {"issue": issue, "done": done, "hold": done + J.HOLD, **extra}
+            return steps[key]
+
+        def osa_step(key, label, script, **extra):
+            """Runs an AppleScript step. A step AppleScript refused is not recorded, so its check fails."""
+            if session_end_seen():
+                say(f"the session ended before the step {key}")
+                return None
+            issue, done, p = osa(label, script)
+            say(f"step {key}: {'done' if p.returncode == 0 else 'AppleScript said ' + p.stderr.strip()}")
+            return step(key, issue, done, **extra) if p.returncode == 0 else None
 
         say("waiting for the session's first agent")
-        if not wait_for(lambda: first_agent(report)[0] is not None, 90):
+        if not wait_for(lambda: J.first_agent(report)[0] is not None, 90):
             raise SystemExit(f"deck: fail: no agent of the session reached the app within 90 s; the report is {report_file}, the session's output {evidence}/standin.txt")
         say("the first agent is at work")
-        if wait_for(lambda: latest() and deck_of(latest(), ctx["app"]) is not None, 5):
-            held = wait_for(lambda: any(x["cards"] == 3 for r in lines(report, "held") for x in r["decks"]), 5)
-            time.sleep(0.6)
-            steps["frame"] = ms()
-            say("the Deck is on the window list" + ("" if held else ", and its page has not said three cards"))
-            doing = (("move", lambda: (osa("move", f'tell application id "{ITERM}" to set bounds of (window id {script_id}) to {as_bounds([w0[0] + MOVE[0], w0[1] + MOVE[1], w0[2], w0[3]])}'), {"by": MOVE})),
-                     ("finder", lambda: (osa("finder", f'tell application id "{FINDER}" to activate'), {})),
-                     ("back", lambda: (osa("back", f'tell application id "{ITERM}"\n  activate\n  tell (window id {script_id}) to select\nend tell'), {})),
-                     ("minimize", lambda: (osa("minimize", f'tell application id "{ITERM}" to set miniaturized of (window id {script_id}) to true'), {})),
-                     ("restore", lambda: (osa("restore", f'tell application id "{ITERM}"\n  set miniaturized of (window id {script_id}) to false\n  activate\n  tell (window id {script_id}) to select\nend tell'), {})))
-            for key, act in doing:
-                if first_agent(report)[1] and session_end(report, first_agent(report)[1]) is not None:
-                    say(f"the session ended before the step {key}")
-                    break
-                (issue, done, p), extra = act()
-                say(f"step {key}: {'done' if p.returncode == 0 else 'AppleScript said ' + p.stderr.strip()}")
-                if p.returncode == 0:
-                    steps[key] = {"issue": issue, "done": done, "hold": done + HOLD, **extra}
-                time.sleep(HOLD / 1000 + 0.1 if key != "minimize" else 1.3)
-        else:
-            say("no Deck came onto the window list within 5 s of the first agent")
+        logs = (re.search(r"logs (\S+)", open(f"{evidence}/standin.txt").read()) or [None, None])[1]
+        tty = open(f"{evidence}/session.tty").read().strip() if os.path.exists(f"{evidence}/session.tty") else None
+        if not logs or not tty:
+            raise SystemExit(f"deck: fail: the session did not say its folder and its terminal; see {evidence}/standin.txt")
+        signals = f"{logs}/work"
+        started["tty"] = tty
 
-        session = first_agent(report)[1]
-        if not wait_for(lambda: session_end(report, session) is not None, 90):
+        if not wait_for(lambda: latest() and J.deck_of(latest(), ctx["app"]) is not None, 5):
+            say("no Deck came onto the window list within 5 s of the first agent")
+        else:
+            def on_pane():
+                return any(x.get("over") == "pane" and x.get("shown") and x["cards"] == 3 for r in J.lines(report, "held")[-5:] for x in r["decks"])
+            # The session has had the focus since its window opened, and iTerm2 tells a pane its focus only when it
+            # changes, so the app finds the pane by its guess at the first agent. Nothing here helps it.
+            if not wait_for(on_pane, 6):
+                say("the Deck is not on its pane 6 s after the first agent")
+            time.sleep(0.6)
+            begin, cpu0 = ms(), cpu_seconds(proc.pid)
+            first_look = read_panes()
+            say(f"the quiet minute begins: {QUIET} s with nothing done")
+            # Where the app's CPU goes in the minute: the system's `sample` of its threads, for 20 s from its start.
+            sampler = subprocess.Popen(["/usr/bin/sample", str(proc.pid), str(SAMPLE), "-mayDie", "-file", f"{evidence}/sample.txt"],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            wait_for(lambda: session_end_seen(), QUIET, 0.5)
+            end, cpu1 = ms(), cpu_seconds(proc.pid)
+            sampler.wait(timeout=30)
+            steps["quiet"] = {"begin": begin, "end": end, "cpu0": cpu0 or 0, "cpu1": cpu1 or 0}
+            steps["rest"] = {"issue": begin, "done": begin, "hold": begin, "looks": [first_look, read_panes()]}
+            spent = (cpu1 or 0) - (cpu0 or 0)
+            say(f"the quiet minute ends: the whole app used {spent:.2f} s of CPU, {spent / ((end - begin) / 1000) * 100:.2f} percent of a core")
+            for line in heaviest(f"{evidence}/sample.txt"):
+                say(f"  sample: {line}")
+
+            w = window_now()
+            if w and osa_step("move", "move", f'tell application id "{J.ITERM}" to set bounds of (window id {script_id}) to {as_bounds([w[0] + J.MOVE[0], w[1] + J.MOVE[1], w[2], w[3]])}', by=J.MOVE):
+                steps["move"]["looks"] = looks(steps["move"]["done"])
+            w = window_now()
+            if w and osa_step("resize", "resize", f'tell application id "{J.ITERM}" to set bounds of (window id {script_id}) to {as_bounds([w[0], w[1], w[2] * 0.85, w[3] * 0.88])}'):
+                steps["resize"]["looks"] = looks(steps["resize"]["done"])
+
+            issue = ms()
+            open(f"{signals}/go-six", "w").close()
+            say("step six: the signal went, and three agents join")
+            wait_for(lambda: any(x.get("over") == "pane" and x["cards"] == 6 for r in J.lines(report, "held")[-5:] for x in r["decks"]), 25)
+            step("six", issue, ms())
+            steps["six"]["looks"] = looks(steps["six"]["done"])
+            steps["capture"] = capture(panes_tool, window_now(), evidence)
+            say(f"the capture: {steps['capture']['why']}")
+
+            body = (f'tell application id "{J.ITERM}"\n  tell (first session of first tab of (window id {script_id})) to split vertically with default profile '
+                    f'command {as_string(SHELL)}\nend tell')
+            if osa_step("split", "split", body):
+                steps["split"]["looks"] = looks(steps["split"]["done"])
+            # The split gave the new pane the focus. The session's own pane takes it back, so that the change of tab
+            # takes it from the session, as it does from a person who works in that pane.
+            osa("refocus", f'tell application id "{J.ITERM}"\n  tell (first session of first tab of (window id {script_id})) to select\nend tell')
+            time.sleep(1.0)
+            if osa_step("tabout", "tab", f'tell application id "{J.ITERM}" to tell (window id {script_id}) to create tab with default profile command {as_string(SHELL)}'):
+                time.sleep(1.6)
+                if osa_step("tabback", "tab back", f'tell application id "{J.ITERM}" to tell (first tab of (window id {script_id})) to select'):
+                    steps["tabback"]["looks"] = looks(steps["tabback"]["done"])
+            issue = ms()
+            done, why = bigger_text(osa, script_id)
+            if done:
+                step("font", issue, ms(), font=f"Make Text Bigger, {BIGGER} times")
+                say(f"step font: {why}")
+                steps["font"]["looks"] = looks(steps["font"]["done"])
+            else:
+                say(f"step font: not done: {why}")
+            for key, label, body in (("finder", "finder", f'tell application id "{J.FINDER}" to activate'),
+                                     ("back", "back", f'tell application id "{J.ITERM}"\n  activate\n  tell (window id {script_id}) to select\nend tell'),
+                                     ("minimize", "minimize", f'tell application id "{J.ITERM}" to set miniaturized of (window id {script_id}) to true'),
+                                     ("restore", "restore", f'tell application id "{J.ITERM}"\n  set miniaturized of (window id {script_id}) to false\n  activate\n  tell (window id {script_id}) to select\nend tell')):
+                if osa_step(key, label, body):
+                    time.sleep(J.HOLD / 1000 + 0.1 if key != "minimize" else 1.3)
+            if steps.get("restore"):
+                steps["restore"]["looks"] = looks(steps["restore"]["done"])
+            open(f"{signals}/go-end", "w").close()
+            say("the signal go-end went, and the agents end")
+
+        session = J.first_agent(report)[1]
+        if not wait_for(lambda: J.session_end(report, session) is not None, 90):
             say("the session did not end within 90 s")
         else:
             time.sleep(2.5)
@@ -552,11 +396,13 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
             taken = list(samples)
         state["stop"] = True
         say()
-        results = judge(taken, list(report), steps, ctx)
+        results = J.judge(taken, list(report), steps, ctx)
         for name, ok, why in results:
             say(f"{'ok  ' if ok else 'FAIL'} {name}: {why}")
         json.dump({"steps": steps, "ctx": ctx, "results": results}, open(f"{evidence}/steps.json", "w"), indent=1)
         failure = [n for n, ok, _ in results if not ok]
+        if os.path.exists(f"{evidence}/pane-lines.txt"):
+            say(f"the pane's lines with six agents are in {evidence}/pane-lines.txt: read them, then copy them into the fixtures (features/deck-window.md)")
         return failure
     except Interrupted as e:
         return f"deck: fail: interrupted by {e}"
@@ -569,9 +415,64 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         stop_all(started, evidence, skill, lane)
 
 
+def capture(panes_tool, frame, evidence):
+    """Keeps the lines of the window's pane that holds the agent rows in the evidence folder, and says whether it is fit to copy
+    into the fixtures: lines, agent rows, and no email address, id or home path."""
+    if frame is None:
+        return {"ok": False, "lines": 0, "home": False, "why": "the window was not on the window list"}
+    path = f"{evidence}/pane-lines.txt"
+    p = subprocess.run([panes_tool, "--rows", "--window", ",".join(f"{v:.0f}" for v in frame), "--capture", path], capture_output=True, text=True, timeout=30)
+    if p.returncode != 0:
+        return {"ok": False, "lines": 0, "home": False, "why": f"tools/panes gave status {p.returncode}: {p.stderr.strip()}"}
+    text = open(path).read()
+    found = [pattern.pattern[:12] for pattern in PRIVATE if pattern.search(text)]
+    n = len(text.splitlines())
+    return {"ok": True, "lines": n, "home": bool(found), "why": f"{n} lines written to pane-lines.txt" + (f", and they hold what the repository refuses: {found}" if found else ", with no email address, id or home path")}
+
+
+BIGGER = 3
+SAMPLE = 20  # seconds of the quiet minute that `sample` watches
+
+
+def heaviest(path, count=12):
+    """The first lines of the `sample` file's "Sort by top of stack" list: the functions the app's threads were in most
+    often, each with its count of samples. A missing file gives one line that says so."""
+    try:
+        text = open(path).read()
+    except OSError:
+        return ["no sample was written"]
+    at = text.find("Sort by top of stack")
+    if at < 0:
+        return ["the sample holds no list by top of stack"]
+    rows = [line.strip() for line in text[at:].split("Binary Images")[0].splitlines()[1:] if line.strip() and not line.startswith("Binary")]
+    return rows[:count]
+
+
+def bigger_text(osa, script_id):
+    """Makes the session's text bigger by iTerm2's own menu item, View > Make Text Bigger, BIGGER times, on the run's window,
+    which is iTerm2's key window. The item changes the font of the window's current session and nothing else, unless the
+    View menu's "Size Changes Update Profile" is on, when it writes the profile: so the step reads that item's mark first,
+    and is not done when it is on. It raises no question in iTerm2, and the window it changed closes at the run's end.
+    Gives whether it was done, and why."""
+    script = (f'tell application id "{J.ITERM}"\n  activate\n  tell (window id {script_id}) to select\n'
+              f'  tell (first session of first tab of (window id {script_id})) to select\nend tell\n'
+              f'tell application "System Events" to tell (first process whose bundle identifier is "{J.ITERM}")\n'
+              f'  set viewMenu to menu "View" of menu bar 1\n'
+              f'  if value of attribute "AXMenuItemMarkChar" of menu item "Size Changes Update Profile" of viewMenu is not missing value then return "profile"\n'
+              f'  repeat {BIGGER} times\n    click menu item "Make Text Bigger" of viewMenu\n    delay 0.15\n  end repeat\n'
+              f'  return "done"\nend tell')
+    _, _, p = osa("bigger text", script)
+    said = p.stdout.strip()
+    if p.returncode != 0:
+        return False, f"AppleScript said {p.stderr.strip()}"
+    if said == "profile":
+        return False, "the View menu's Size Changes Update Profile is on, so Make Text Bigger would change the owner's profile"
+    return True, f"View > Make Text Bigger, {BIGGER} times, on the session of the run's window"
+
+
 def stop_all(started, evidence, skill, lane):
-    """Closes the window it opened, by its id, ends the session it ran by pid, stops the sampler, quits the lane's app,
-    and brings back the app that was in front when the run started."""
+    """Ends the session it ran by pid, ends the shells it opened in its window, closes the window by its id, stops the sampler,
+    quits the lane's app, and brings back the app that was in front when the run started."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
         pid = int(open(f"{evidence}/session.pid").read())
@@ -580,8 +481,14 @@ def stop_all(started, evidence, skill, lane):
     except (OSError, ValueError):
         pass
     if started["window"] is not None:
+        window, tty = started["window"], started["tty"] or ""
         try:
-            subprocess.run(["/usr/bin/osascript", "-e", f'tell application id "{ITERM}"\n  try\n    close (window id {started["window"]})\n  end try\nend tell'],
+            time.sleep(1.0)
+            subprocess.run(["/usr/bin/osascript", "-e", f'tell application id "{J.ITERM}"\n  try\n    tell (window id {window})\n      repeat with t in tabs\n        repeat with s in sessions of t\n'
+                            f'          try\n            if (tty of s) is not {as_string(tty)} then tell s to write text "exit"\n          end try\n        end repeat\n      end repeat\n    end tell\n  end try\nend tell'],
+                           capture_output=True, text=True, timeout=15)
+            time.sleep(0.5)
+            subprocess.run(["/usr/bin/osascript", "-e", f'tell application id "{J.ITERM}"\n  try\n    close (window id {window})\n  end try\nend tell'],
                            capture_output=True, text=True, timeout=15)
         except subprocess.SubprocessError:
             pass
@@ -606,10 +513,10 @@ def stop_all(started, evidence, skill, lane):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
-        sys.exit(selftest())
+        sys.exit(load("qfv-deck-selftest").selftest(J))
     if len(sys.argv) != 9:
         sys.exit("usage: qfv deck [recording]; qfv-deck --selftest")
     failed = main(*sys.argv[1:])  # the names of the checks that failed, or one line that says why it stopped
-    last = failed if isinstance(failed, str) else f"deck: fail: {len(failed)} of {len(NAMES)} checks" if failed else f"deck: pass, {len(NAMES)} checks"
+    last = failed if isinstance(failed, str) else f"deck: fail: {len(failed)} of {len(J.NAMES)} checks" if failed else f"deck: pass, {len(J.NAMES)} checks"
     print(last, flush=True)
     sys.exit(0 if last.startswith("deck: pass") else 1)

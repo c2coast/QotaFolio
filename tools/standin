@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
-  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive [--focus]] [--plugin <folder>]
+  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive [--focus] | --tty] [--plugin <folder>]
                 [--qota <path>] [--seconds <n>] [--limits <epoch>] [--record <folder> --hub <socket>]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
@@ -27,6 +27,13 @@ the stand-in model (standin-model.py) on 127.0.0.1.
   --focus        The pseudo-terminal reports its focus, as iTerm2 does to the pane that takes or leaves it, once
                  Claude Code asks for focus reports: in at once, out three seconds after the script is typed, and in
                  again three seconds after that. The session ends only after the last. focus.log says each report, with its time in milliseconds since 1970.
+  --tty          Runs the session on the terminal that this process runs in, and not in a pseudo-terminal of its own: a
+                 terminal that a window shows, such as an iTerm2 window's, so that the terminal itself sends the focus
+                 reports and Claude Code draws its fullscreen rows (CLAUDE_CODE_NO_FLICKER=1) at the pane's foot, as for a
+                 person. The prompt goes in as the session's first message, and nobody types. The caller points this
+                 process's output at a file, because the screen is the session's. Use it with --plugin and --qota, so that
+                 the session says its focus to an app. It needs a terminal, fails at once without one, and takes neither
+                 --interactive, --focus nor --record. It ends as --interactive does, and the terminal is the caller's to close.
   --plugin       A plugin's folder. The session loads a copy of it, because an interactive session writes
                  into a plugin folder it loads.
   --qota         The qota that the scratch HOME's .local/bin/qota points at, so a plugin finds an app.
@@ -53,8 +60,13 @@ the stand-in model (standin-model.py) on 127.0.0.1.
   The six casts are the Deck's, each made from the cast of its name.
   What each recording holds, and which rule of the Deck's meaning each case is for, is in tools/standin-casts/README.md.
 
+  QF_COLS, QF_ROWS  The size of an interactive session's pseudo-terminal in columns and rows (160 by 50 by default).
+  QF_EXTRA_ENV      A JSON object of environment variables that the session gets besides its own.
+  QF_STATUSLINE     The command of a status line that the session's settings hold.
+  tools/screens uses these three to make the screens that the Deck's rules read.
+
 It prints the folder of its logs: dump/ holds every request and finals.log what the model said at each end,
-it2.log the calls the stand-in it2 got, tty.raw an interactive screen, stdout.json a headless answer.
+it2.log the calls the stand-in it2 got, tty.raw an interactive screen with tty.times, when each read of it came, stdout.json a headless answer.
 It exits 0 only when the session ended as its script says: every final answer came, and a headless
 claude exited 0. It stops everything it started, by pid, also when it is interrupted.
 """
@@ -190,7 +202,7 @@ def complete(logs, script):
     return all(have[word] >= n for word, n in ENDS[script].items())
 
 
-def environment(logs, port, script, interactive, limits):
+def environment(logs, port, script, tty, limits):
     home = f"{logs}/home"
     env = {"HOME": home, "USER": os.environ.get("USER", "standin"), "SHELL": "/bin/zsh", "LANG": "en_GB.UTF-8",
            "TMPDIR": "/tmp", "TERM": "xterm-256color", "CLAUDE_CONFIG_DIR": f"{logs}/cfg",
@@ -204,6 +216,9 @@ def environment(logs, port, script, interactive, limits):
         env["PATH"] = f"{logs}/fakebin:{env['PATH']}"
         env.update({"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1", "TERM_PROGRAM": "iTerm.app", "LC_TERMINAL": "iTerm2",
                     "ITERM_SESSION_ID": "w0t0p0:QF-LEAD-PANE", "QF_IT2_LOG": f"{logs}/it2.log", "QF_IT2_DIR": f"{logs}/panes"})
+    if tty:
+        env["CLAUDE_CODE_NO_FLICKER"] = "1"  # the fullscreen renderer, whose rows are at the pane's foot
+    env.update(json.loads(os.environ.get("QF_EXTRA_ENV", "{}")))
     return env
 
 
@@ -213,6 +228,8 @@ def settings(script):
     value = {"permissions": {"allow": allow, "defaultMode": "default"}}
     if script == "team":
         value["teammateMode"] = "iterm2"
+    if os.environ.get("QF_STATUSLINE"):
+        value["statusLine"] = {"type": "command", "command": os.environ["QF_STATUSLINE"]}
     return json.dumps(value)
 
 
@@ -234,8 +251,9 @@ def run_interactive(command, env, work, logs, script, seconds, focus=False):
         os.chdir(work)
         os.execve(command[0], command, env)
     started.append(pid)
-    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 160, 0, 0))
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", int(os.environ.get("QF_ROWS", "50")), int(os.environ.get("QF_COLS", "160")), 0, 0))
     raw = open(f"{logs}/tty.raw", "wb")
+    stamps = open(f"{logs}/tty.times", "w")  # one line for each read: when it came, in seconds, and the bytes of tty.raw so far
     begin = last_output = time.time()
     typed = done = None
     reason = f"the answers did not all come in {seconds:.0f} s"
@@ -253,6 +271,8 @@ def run_interactive(command, env, work, logs, script, seconds, focus=False):
                 break
             raw.write(data)
             raw.flush()
+            stamps.write(f"{time.time():.3f} {raw.tell()}\n")
+            stamps.flush()
             last_output = time.time()
             if b"\x1b[6n" in data:
                 os.write(fd, b"\x1b[1;1R")
@@ -288,10 +308,37 @@ def run_interactive(command, env, work, logs, script, seconds, focus=False):
     return complete(logs, script), reason
 
 
+def run_tty(command, env, work, logs, script, seconds):
+    """Runs the session on this process's terminal, with its prompt as its first message, until every answer came."""
+    # The terminal's own device, and not /dev/tty: Claude Code's runtime cannot watch /dev/tty on macOS.
+    name = next((os.ttyname(fd) for fd in (0, 1, 2) if os.isatty(fd)), None)
+    if name is None:
+        die("--tty needs a terminal on its input, its output or its errors, and this process has none.")
+    tty = os.open(name, os.O_RDWR | os.O_NOCTTY)
+    # `--` ends the options: --plugin-dir and --mcp-config take any number of values and would take the prompt.
+    proc = subprocess.Popen(command + ["--", PROMPT[script]], cwd=work, env=env, stdin=tty, stdout=tty, stderr=tty)
+    started.append(proc.pid)
+    begin = time.time()
+    done = None
+    reason = f"the answers did not all come in {seconds:.0f} s"
+    while time.time() - begin < seconds:
+        if proc.poll() is not None:
+            reason = f"claude ended with {proc.returncode} before its script did"
+            break
+        if done is None and complete(logs, script):
+            done = time.time()
+        if done and time.time() - done > 1.5:
+            reason = "every answer came"
+            break
+        time.sleep(0.1)
+    os.close(tty)
+    return complete(logs, script), reason
+
+
 def main():
     argv = sys.argv[1:]
     options = {"--build": None, "--plugin": None, "--qota": None, "--seconds": "90", "--limits": None, "--record": None, "--hub": None}
-    interactive = focus = False
+    interactive = focus = tty = False
     script = cast_name = None
     while argv:
         arg = argv.pop(0)
@@ -299,6 +346,8 @@ def main():
             interactive = True
         elif arg == "--focus":
             focus = True
+        elif arg == "--tty":
+            tty = True
         elif arg in options and argv:
             options[arg] = argv.pop(0)
         elif arg in ENDS and script is None:
@@ -306,7 +355,7 @@ def main():
             if arg == "cast":
                 cast_name = argv.pop(0) if argv else die("name a cast: tools/standin cast <name>.")
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus]] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder --hub socket]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus] | --tty] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder --hub socket]")
     if options["--limits"] and not options["--limits"].isdigit():
         die("--limits takes the week's reset in epoch seconds.")
     if script is None:
@@ -325,6 +374,8 @@ def main():
         ENDS["cast"], PROMPT["cast"] = lib["ends"](cast), cast["agents"][cast["main"]]["prompt"]
     if focus and not interactive:
         die("--focus needs --interactive: a headless session has no terminal to report its focus.")
+    if tty and (interactive or focus or options["--record"] or script == "team"):
+        die("--tty takes neither --interactive, --focus, --record nor the team script: the session runs on this terminal.")
     if options["--record"] and (interactive or script == "team"):
         die("--record runs headless.")
     if options["--record"] and not options["--hub"]:
@@ -387,15 +438,17 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        env = environment(logs, port, script, interactive, options["--limits"])
+        env = environment(logs, port, script, tty, options["--limits"])
         t0 = time.time()
-        if interactive:
+        if tty:
+            ok, reason = run_tty(command, env, work, logs, script, float(options["--seconds"]))
+        elif interactive:
             ok, reason = run_interactive(command, env, work, logs, script, float(options["--seconds"]), focus)
         else:
             ok, reason = run_headless(command, env, work, logs, script)
             ok = ok and complete(logs, script)
         have = finals(logs)
-        print(f"build {version}, script {script}, {'interactive' if interactive else 'headless'}, {time.time() - t0:.1f} s: {reason}")
+        print(f"build {version}, script {script}, {'tty' if tty else 'interactive' if interactive else 'headless'}, {time.time() - t0:.1f} s: {reason}")
         print("ends " + ", ".join(f"{w} {have[w]} (at least {n})" for w, n in ENDS[script].items()))
         print("pass" if ok else "fail")
         if stop_app:

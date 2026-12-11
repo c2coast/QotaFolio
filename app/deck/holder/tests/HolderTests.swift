@@ -11,34 +11,42 @@ import Testing
 struct HolderTests {
     static let w1 = WindowNumber(101), w2 = WindowNumber(102)
 
-    /// A Deck that never reaches the screen, and says each thing it was told: `show`, `hide`, `close`, and `offer n`
-    /// with the count of cards.
+    /// A Deck that never reaches the screen, and says each thing it was told: `show`, `hide`, `close`, `read` for a
+    /// read of its pane, and `offer n` with the count of cards.
     final class StandIn: HeldDeck {
         let window: WindowNumber
+        let pane: PaneHandle?
         var windowGone: (@MainActor () -> Void)?
         var said: [String] = []
 
-        init(_ window: WindowNumber) { self.window = window }
+        init(_ window: WindowNumber, _ pane: PaneHandle? = nil) {
+            self.window = window
+            self.pane = pane
+        }
         func load() async throws {}
         func offer(_ cards: some Encodable & Sendable) { said.append("offer \((cards as? Cards)?.cards.count ?? -1)") }
         func show() { said.append("show") }
         func hide() { said.append("hide") }
         func close() { said.append("close") }
+        func readPane() { said.append("read") }
     }
 
-    /// iTerm2 as the test sets it, and every Deck the holder made, in order.
+    /// iTerm2 as the test sets it, its panes answered by hand, and every Deck the holder made, in order.
     @MainActor
     final class Mac {
         var world = World(itermIsActive: true, front: HolderTests.w1)
         var windows: Set<WindowNumber> = [HolderTests.w1, HolderTests.w2]
+        let panes = HandFocus()
         var made: [StandIn] = []
 
         func holder() -> DeckHolder {
             DeckHolder(outside: .init(
                 world: { self.world },
                 windows: { self.windows },
-                make: { window in
-                    let deck = StandIn(window)
+                iTerm2: { 42 },
+                panes: panes,
+                make: { window, pane in
+                    let deck = StandIn(window, pane?.pane)
                     self.made.append(deck)
                     return deck
                 }))
@@ -46,8 +54,8 @@ struct HolderTests {
     }
 
     /// A session's deck with `agents` working cards.
-    static func deck(_ session: String, _ focus: Focus = .unknown, agents: Int) -> Deck {
-        Deck(session: session, focus: focus, cards: Cards(cards: (0..<agents).map { n in
+    static func deck(_ session: String, _ focus: Focus = .unknown, lead: Focus? = nil, agents: Int) -> Deck {
+        Deck(session: session, focus: focus, leadFocus: lead, cards: Cards(cards: (0..<agents).map { n in
             Card(key: "\(session)/\(n)", name: "agent \(n)", label: Label("opus", "high"), context: nil, state: .working,
                  transcript: [], family: nil)
         }))
@@ -85,9 +93,9 @@ struct HolderTests {
         holder.turn(true)
         holder.take([Self.deck("a", .focused, agents: 2)])
         holder.take([Self.deck("a", .blurred, agents: 2), Self.deck("b", .focused, agents: 1)])
-        #expect(holder.held[Self.w1]?.session == SessionID("b"))
+        #expect(holder.held[.window(Self.w1)]?.session == SessionID("b"))
         holder.take([Self.deck("a", .focused, agents: 2), Self.deck("b", .blurred, agents: 1)])
-        #expect(holder.held[Self.w1]?.session == SessionID("a"))
+        #expect(holder.held[.window(Self.w1)]?.session == SessionID("a"))
         #expect(mac.made.count == 1)
         #expect(mac.made[0].said == ["show", "offer 2", "offer 1", "offer 2"])
     }
@@ -119,10 +127,10 @@ struct HolderTests {
         mac.world = World(itermIsActive: true, front: Self.w2)
         holder.take([Self.deck("a", .focused, agents: 1), Self.deck("b", .focused, agents: 1)])
         mac.made[0].windowGone?()
-        #expect(holder.held.keys.sorted() == [Self.w1, Self.w2], "w1 is minimized: iTerm2 still has it")
+        #expect(Set(holder.held.keys) == [.window(Self.w1), .window(Self.w2)], "w1 is minimized: iTerm2 still has it")
         mac.windows = [Self.w2]
         mac.made[0].windowGone?()
-        #expect(holder.held.keys.sorted() == [Self.w2])
+        #expect(Set(holder.held.keys) == [.window(Self.w2)])
         #expect(mac.made.map(\.said) == [["show", "offer 1", "close"], ["show", "offer 1"]])
         holder.take([Self.deck("a", .focused, agents: 2), Self.deck("b", .focused, agents: 1)])
         #expect(mac.made.count == 2, "a's window is forgotten, so a's next cards make no Deck until it has the focus again")
@@ -135,7 +143,7 @@ struct HolderTests {
         #expect(holder.held.isEmpty)
         #expect(mac.made.isEmpty)
         holder.turn(true)
-        #expect(holder.held.keys.sorted() == [Self.w1])
+        #expect(Set(holder.held.keys) == [.window(Self.w1)])
         holder.take([Self.deck("a", .focused, agents: 0), Self.deck("b", agents: 0)])
         #expect(holder.held.isEmpty)
         #expect(mac.made.map(\.said) == [["show", "offer 2", "close"]], "b says unknown, so it does not take w1 from a, which says its focus")

@@ -1,0 +1,170 @@
+#!/usr/bin/python3 -I
+"""Makes the screens that the Deck's rules read: a Claude Code session at work in a pane, as the lines of its text.
+
+  tools/screens [--build <version>] [<name> ...]
+
+Each name is one screen of the table SCREENS below, and none means every screen. For each, tools/screens plays a
+stand-in session in a pseudo-terminal of the screen's size (tools/standin, which spends no plan and shows nothing
+on screen), feeds the bytes that Claude Code wrote into a terminal emulator, and keeps the moment at which the most
+agents were at work, which must be the count the table says. It writes that moment as one line of text for each row of the grid, with no trailing spaces,
+into app/deck/window/tests/fixtures/<name>.txt.
+
+A wide character is followed by a space for its second cell, as a read of a pane gives it, so that one character of a
+line is one cell.
+
+Run it again when Claude Code changes what it draws: the tests of app/deck/window/tests/RowsTests.swift read the
+files, and say by hand-worked counts which row and which column each file holds.
+
+The emulator is pyte 0.8.2. The first run installs it into /tmp/qf-screens-pylib. A screen with a status line
+runs a command that prints two lines. The classic renderer is Claude Code's own, set by CLAUDE_CODE_NO_FLICKER=0.
+"""
+import os, re, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+OUT = os.path.join(HERE, "..", "app", "deck", "window", "tests", "fixtures")
+PYLIB = "/tmp/qf-screens-pylib"
+
+# name: (the stand-in's arguments, columns, rows, extra environment as JSON, a status line, the agent rows the screen must show at most)
+SCREENS = {
+    "agents-1-w160": (["cast", "rows-1"], 160, 50, "{}", False, 1),
+    "agents-3-w160": (["cast", "rows-3"], 160, 50, "{}", False, 3),
+    "agents-6-w160": (["cast", "rows-6"], 160, 50, "{}", False, 5),
+    "agents-3-w80": (["cast", "rows-3"], 80, 24, "{}", False, 3),
+    "agents-3-w206-h43": (["cast", "rows-3"], 206, 43, "{}", False, 3),
+    "agents-3-w202": (["cast", "rows-3"], 202, 47, "{}", False, 3),
+    "teammate-w160": (["team"], 160, 50, "{}", False, 1),
+    "status-2-w160": (["cast", "rows-3"], 160, 50, "{}", True, 3),
+    "classic-3-w160": (["cast", "rows-3"], 160, 50, '{"CLAUDE_CODE_NO_FLICKER":"0"}', False, 3),
+    "agents-3-w24": (["cast", "rows-3"], 24, 23, "{}", False, 3),
+    "agents-3-w30": (["cast", "rows-3"], 30, 23, "{}", False, 3),
+    "agents-6-w30": (["cast", "rows-6"], 30, 23, "{}", False, 4),
+    "agents-3-w34": (["cast", "rows-3"], 34, 23, "{}", False, 3),
+    "agents-6-w34": (["cast", "rows-6"], 34, 23, "{}", False, 4),
+    "agents-3-w41": (["cast", "rows-3"], 41, 23, "{}", False, 3),
+    "agents-6-w41": (["cast", "rows-6"], 41, 23, "{}", False, 4),
+    "agents-3-w50": (["cast", "rows-3"], 50, 24, "{}", False, 3),
+    "agents-6-w60": (["cast", "rows-6"], 60, 24, "{}", False, 5),
+}
+STATUS_LINE = "#!/bin/sh\necho 'STATUS-ONE 61%'\necho 'STATUS-TWO 40%'\n"
+# An agent row: a mark and a name. A narrow pane cuts the name and drops the time, so the time is not asked for.
+ROW = re.compile(r"^  [◯◉●◐◑◒◓] (?!main\s*$)\S")
+
+
+def pyte():
+    sys.path.insert(0, PYLIB)
+    try:
+        import pyte
+    except ImportError:
+        subprocess.run(["/usr/bin/python3", "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--target", PYLIB, "pyte==0.8.2"], check=True)
+        import pyte
+    return pyte
+
+
+def grid(screen):
+    """The rows of the emulator's grid as a real read of iTerm2 gives them, one character for each cell. A wide
+    character covers two cells, and pyte leaves the second one empty and drops it from `display`. iTerm2's own text
+    holds a placeholder for it, which the reader of panes makes a space, so the row holds a space after the character."""
+    return ["".join(cell.data or " " for cell in (screen.buffer[y][x] for x in range(screen.columns))) for y in range(screen.lines)]
+
+
+def agents_at_work(lines):
+    """How many rows hold a mark and a name: what this tool counts, to pick the moment to keep."""
+    return sum(1 for line in lines if ROW.match(line))
+
+
+def whole(lines, cols):
+    """Whether the screen is not half drawn. Claude Code redraws what changed, so a screen caught between two writes
+    has a rule cut short or a row of an old frame. A whole screen has one row of the main loop, with every row below
+    it an agent's or "more"; above it the last prompt, between two rules of the whole width, and a line of text under them; and no other rule."""
+    mains = [i for i, line in enumerate(lines) if line.strip() == "⏺ main"]
+    prompts = [i for i, line in enumerate(lines) if line.startswith("❯")]
+    if len(mains) != 1 or not prompts:
+        return False
+    rule = "─" * cols
+    p = prompts[-1]
+    if p < 1 or p + 2 >= mains[0] or lines[p - 1] != rule or lines[p + 1] != rule or len(lines[p + 2].strip()) < 12:
+        return False
+    if any(line.strip() and set(line.strip()) == {"─"} and line != rule for line in lines):
+        return False
+    below = [line for line in lines[mains[0] + 1:] if line.strip()]
+    return all(ROW.match(line) or "more" in line for line in below)
+
+
+def play(args, cols, rows, extra, status, build):
+    """Runs the stand-in and gives the folder of its logs."""
+    env = dict(os.environ, QF_COLS=str(cols), QF_ROWS=str(rows), QF_EXTRA_ENV=extra, DISABLE_AUTOUPDATER="1")
+    script = None
+    if status:
+        script = tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False)
+        script.write(STATUS_LINE)
+        script.close()
+        os.chmod(script.name, 0o755)
+        env["QF_STATUSLINE"] = script.name
+    command = [os.path.join(HERE, "standin")] + args + ["--interactive", "--seconds", "150"]
+    if build:
+        command += ["--build", build]
+    done = subprocess.run(command, env=env, capture_output=True, text=True)
+    if script:
+        os.unlink(script.name)
+    logs = next((line.split()[1] for line in done.stdout.splitlines() if line.startswith("logs ")), None)
+    if done.returncode != 0 or not logs:
+        sys.exit(f"the stand-in failed ({done.returncode}):\n{done.stdout}{done.stderr}")
+    return logs
+
+
+def best_screen(logs, cols, rows):
+    """The last whole screen, at the end of a burst of Claude Code's writes, that held the most agents at work.
+
+    Claude Code redraws what changed, in a burst of writes. A screen caught inside a burst is half drawn, so the
+    screens are taken only where no write follows for 40 ms (tty.times says when each read of the bytes came)."""
+    lib = pyte()
+
+    class Screen(lib.Screen):
+        def report_device_status(self, *a, **k): pass
+
+        def select_graphic_rendition(self, *a, **k):
+            k.pop("private", None)
+            try:
+                super().select_graphic_rendition(*a, **k)
+            except Exception:
+                pass
+
+    screen = Screen(cols, rows)
+    stream = lib.ByteStream(screen)
+    data = open(os.path.join(logs, "tty.raw"), "rb").read()
+    reads = [(float(t), int(n)) for t, n in (line.split() for line in open(os.path.join(logs, "tty.times")))]
+    best, count, fed = None, -1, 0
+    for i, (when, end) in enumerate(reads):
+        stream.feed(data[fed:end])
+        fed = end
+        if i + 1 < len(reads) and reads[i + 1][0] - when < 0.04:
+            continue
+        lines = [line.rstrip() for line in grid(screen)]
+        n = agents_at_work(lines)
+        if n >= count and whole(lines, cols):
+            best, count = lines, n
+    return best, count
+
+
+def main():
+    argv = sys.argv[1:]
+    build = None
+    if argv[:1] == ["--build"]:
+        build, argv = argv[1], argv[2:]
+    names = argv or list(SCREENS)
+    for name in names:
+        if name not in SCREENS:
+            sys.exit(f"no screen {name}; the screens are: {', '.join(SCREENS)}")
+    os.makedirs(OUT, exist_ok=True)
+    for name in names:
+        args, cols, rows, extra, status, most = SCREENS[name]
+        logs = play(args, cols, rows, extra, status, build)
+        lines, count = best_screen(logs, cols, rows)
+        if count != most:
+            sys.exit(f"{name}: {count} agent rows at most, and the table says {most}. The logs are in {logs}.")
+        path = os.path.join(os.path.realpath(OUT), f"{name}.txt")
+        open(path, "w").write("\n".join(lines) + "\n")
+        print(f"{name}: {count} agent rows, {cols}x{rows}, {path}")
+
+
+main()

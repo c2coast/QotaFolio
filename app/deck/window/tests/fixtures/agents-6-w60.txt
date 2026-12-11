@@ -1,0 +1,24 @@
+
+⏺ 6 background agents launched (↓ to manage)
+   ├ Check the notes for alpha
+   ├ Check the notes for bravo
+   ├ Check the notes for charlie
+   ├ Check the notes for delta
+   ├ Check the notes for echo
+   └ Check the notes for foxtrot
+
+⏺ Done.
+
+✻ Waiting for 6 background agents to finish
+
+────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ↓ to manage
+
+  ⏺ main
+  ◯ general-purpose  Check the notes… 28s · ↓ 20.0k tokens
+  ◯ general-purpose  Check the notes… 28s · ↓ 35.0k tokens
+  ◯ general-purpose  Check the notes… 28s · ↓ 50.0k tokens
+  ◯ general-purpose  Check the notes… 28s · ↓ 65.0k tokens
+  ◯ general-purpose  Check the notes… 28s · ↓ 80.0k tokens

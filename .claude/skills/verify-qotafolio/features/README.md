@@ -1,6 +1,6 @@
 # QotaFolio verification map
 
-This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Two exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck over a window](./deck-window.md) runs `qfv deck`, which starts its own app and window.
+This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Two exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window.
 
 ## Baseline preconditions
 
@@ -45,7 +45,7 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 | [Alerts](./alerts.md) | "A spent limit is back": one alert when a poll finds a spent limit back, shown once |
 | [The Room](./room.md) | `qota room` on real stand-in sessions three levels deep and a teammate, through the real hub, with no app on screen: `qfv room` |
 | [The Deck's page](./deck.md) | Every card of every recording asked its questions off screen, the failed card's reason, the time of a push: `make test` and `tools/replay` |
-| [The Deck over a window](./deck-window.md) | The Deck over a real iTerm2 window, on screen: where it stands, that it follows, is covered with its window, leaves and returns with it, and never takes the keyboard: `qfv deck`, then `tools/replay --over-iterm` |
+| [The Deck on a pane](./deck-window.md) | The Deck on a real iTerm2 session's agent rows, on screen: it lies on the rows through a move, a resize, a split, a change of tab, a font change and six agents, and keeps the window's behaviour: it follows, is covered with its window, leaves and returns with it, and never takes the keyboard: `qfv deck`, then `tools/replay --over-iterm` |
 
 ## Not covered by this map yet
 

@@ -27,6 +27,16 @@ const panel = (who) => [
   { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: `${who} reads the page's folder and the preferences store its holder hands it.` },
 ];
 
+// What the reader of panes may not do: it reads iTerm2's accessibility tree and never acts on it. The one setter it
+// needs is the messaging timeout of an element, which keeps a busy iTerm2 from stalling it.
+const reader = (who) => [
+  ...rules(who).filter(({ call }) => call !== "the window list"),
+  { call: "a setter of Accessibility", pattern: /\bAXUIElementSet(?!MessagingTimeout\b)\w*|\bAXReplaceRangeWithText\b|\bkAXReplaceRange\w*/g, fix: `${who} reads and never sets. No attribute of iTerm2 is written.` },
+  { call: "an action of Accessibility", pattern: /\bAXUIElementPerformAction\b|\bAXUIElementPostKeyboardEvent\b|\bkAX\w*Action\b/g, fix: `${who} reads and never acts. No action is performed on iTerm2 and no key is posted.` },
+  { call: "a watch of Accessibility", pattern: /\bAXObserver\w*/g, fix: `${who} is asked at a look and keeps no watch. The holder's follower says when to look.` },
+  { call: "a running app", pattern: /\bNSRunningApplication\b/g, fix: `${who} is handed iTerm2's process id. The app finds the process.` },
+];
+
 export const deck = [
   {
     folder: "app/deck/",
@@ -92,8 +102,8 @@ export const deck = [
   },
   {
     folder: "app/deck/holder/",
-    imports: ["AppKit", "DeckPanel", "DeckWindow", "Foundation", "ITerm2", "Kit", "OSLog"],
-    importFix: "The holder reads the hub's decks and the switch as streams it is handed, the binding's rules from DeckWindow, the Mac's front app and window list, and keeps the panel's Decks. It needs nothing of the hub, the settings or the stage.",
+    imports: ["AppKit", "DeckPanel", "DeckWindow", "Foundation", "ITerm2", "Kit", "OSLog", "Panes"],
+    importFix: "The holder reads the hub's decks and the switch as streams it is handed, the binding's rules from DeckWindow, the Mac's front app and window list, and iTerm2's panes through the reader of panes, and keeps the panel's Decks. It needs nothing of the hub, the settings or the stage.",
     calls: [
       ...panel("The holder of the Decks"),
       { call: "a knob of the stage", pattern: /QOTAFOLIO_\w+|ProcessInfo/g, fix: "The holder knows no stage. A lane's launch hands the report its file." },
@@ -120,5 +130,20 @@ export const deck = [
     imports: ["CoreGraphics", "Foundation", "ITerm2", "Testing"],
     importFix: "iTerm2's rules are tested on lists written by hand, and nothing else.",
     calls: rules("A test of iTerm2's rules"),
+  },
+  {
+    folder: "app/outside/iterm2/panes/",
+    imports: ["ApplicationServices", "CoreGraphics", "Foundation", "ITerm2"],
+    importFix: "The reader of panes reads iTerm2's accessibility tree through ApplicationServices, in the geometry of CoreGraphics, and answers in ITerm2's values. It finds no process and shows nothing, so it needs no AppKit.",
+    calls: reader("The reader of panes"),
+  },
+  {
+    folder: "app/outside/iterm2/panes/tests/",
+    imports: ["CoreGraphics", "Foundation", "ITerm2", "Panes", "Testing"],
+    importFix: "The reader's tests hold its pure parts: the names of System Settings' pane and the rows told from a text written by hand.",
+    calls: [
+      ...rules("A test of the reader of panes"),
+      { call: "Accessibility", pattern: /\bAXUIElement\w*|\bAXIsProcessTrusted\w*|\bLivePanes\b|\bPaneAccess\b/g, fix: "A test process has no permission. The live reads are proven by tools/panes." },
+    ],
   },
 ];

@@ -1,0 +1,23 @@
+
+⏺ 3 background agents launched
+  (↓ to manage)
+   ├ Time each step of the
+     export
+   ├ Read the exporter code
+   └ Check what the docs say
+     about batching
+
+⏺ Done.
+
+✻ Waiting for 3 background
+  agents to finish
+
+──────────────────────────────
+❯
+──────────────────────────────
+  ⏸ manual mode on · ? for …
+
+  ⏺ main
+  ◯ general-purpose  28s · ↓ …
+  ◯ general-purpose   28s · ↓…
+  ◯ general-purpose 28s · ↓ 1…

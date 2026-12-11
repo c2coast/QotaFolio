@@ -15,9 +15,11 @@ import Foundation
 // Every frame in this folder has its origin at the bottom left and y growing up, as AppKit's, in points.
 // `WindowRecord.cocoaFrame` turns the window list's bounds into one.
 
-/// What a frame is kept against: iTerm2's window, the screen's visible frame, and the smallest sizes the Deck may
-/// have. The smallest sizes come from the Deck's page, for the present count of cards, and are the app's to give.
+/// What a frame is kept against: a rectangle, which is iTerm2's window or the pane's text area, the screen's
+/// visible frame, and the smallest sizes the Deck may have. The smallest sizes come from the Deck's page, for the
+/// present count of cards, and are the app's to give.
 public nonisolated struct Surroundings: Equatable, Sendable {
+    /// The rectangle a place is kept against: the window, or the pane.
     public let window: CGRect
     public let screen: CGRect
     public let smallest: Smallest
