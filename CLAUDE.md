@@ -112,7 +112,7 @@ No check holds these rules, so keep them yourself:
 
 `make test`, the verify skill's `qfv build`, `qfv room` and `qfv deck`, and the tools all write `QotaFolio.xcodeproj`. Run only one of them at a time in a worktree.
 
-Each of them runs its `xcodebuild` through `tools/in-turn`, in this Mac's one turn, which a simulator boot and every Xcode build take. A build can wait there behind another session's simulator or build: `turn seats` says who holds the turn, and the build's log says what it waits for.
+Each of them runs its `xcodebuild` through `tools/in-turn`, in this Mac's one turn, which a simulator boot and every Xcode build take. The release lane's archive, `tools/release/ship.sh`, does not yet. A build can wait there behind another session's simulator or build, and `turn seats` says who holds the turn. The turn's lines are in the build's log: what the build waits for, and why the turn refused it, if it did. A refused build ends with an `error:` line that says so, and no test ran.
 
 1. Run `make check`. It takes about a second. Its last line starts with `check: pass` or `check: fail`.
 2. If you changed Swift, run `make test`. It builds the app unsigned with its tools, and runs `KitTests`, `GraphTests`, `AppTests`, `HubTests`, `HealthTests`, `DeckHostTests`, `DeckProofTests`, `ITerm2Tests`, `PanesTests`, `DeckWindowTests`, `DeckPanelTests` and `DeckHolderTests`. It also runs every fixture pair, and holds every account's card to its recording's `says.txt`. It takes minutes. Its last line starts with `test: pass` or `test: fail`.

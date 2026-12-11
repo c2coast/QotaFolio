@@ -325,7 +325,7 @@ cmd_room() {  # the Room end to end on stand-in sessions; it prints its checks, 
   [ -z "$(our_pid)" ] || { echo "room: fail: a $LANE instance runs and holds the lane's socket; run qfv clean first"; return 3; }
   if [ ! -x "$APP/Contents/MacOS/qota" ] || [ "$(cat "$STATE/build.stamp" 2>/dev/null)" != "$(source_stamp)" ]; then
     echo "building the $LANE lane"
-    (cmd_build) >/dev/null || { echo "room: fail: the $LANE lane did not build; see $STATE/build.json"; return 1; }
+    (cmd_build) >/dev/null || { echo "room: fail: the $LANE lane did not build; see $STATE/build.json, and build.stderr beside it for the turn"; return 1; }
   fi
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-room" "$ROOT" "$APP/Contents/MacOS/qota" "$EVIDENCE_ROOT" "$LANE" "$@"
 }
@@ -335,7 +335,7 @@ cmd_health() {  # qota doctor end to end, no app; it prints its checks, and last
   [ -z "$(our_pid)" ] || { echo "health: fail: a $LANE instance runs and holds the lane's socket; run qfv clean first"; return 3; }
   if [ ! -x "$APP/Contents/MacOS/qota" ] || [ "$(cat "$STATE/build.stamp" 2>/dev/null)" != "$(source_stamp)" ]; then
     echo "building the $LANE lane"
-    (cmd_build) >/dev/null || { echo "health: fail: the $LANE lane did not build; see $STATE/build.json"; return 1; }
+    (cmd_build) >/dev/null || { echo "health: fail: the $LANE lane did not build; see $STATE/build.json, and build.stderr beside it for the turn"; return 1; }
   fi
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-health" "$ROOT" "$APP/Contents/MacOS/qota" "$EVIDENCE_ROOT" "$LANE"
 }
@@ -356,7 +356,7 @@ cmd_uninstall() {  # Uninstall's table on a copy of the lane's bundle, every pla
   [ -z "$(our_pid)" ] || { echo "uninstall: fail: a $LANE instance runs; run qfv clean first"; return 3; }
   if [ ! -x "$APP/Contents/MacOS/QotaFolio" ] || [ "$(cat "$STATE/build.stamp" 2>/dev/null)" != "$(source_stamp)" ]; then
     echo "building the $LANE lane"
-    (cmd_build) >/dev/null || { echo "uninstall: fail: the $LANE lane did not build; see $STATE/build.json"; return 1; }
+    (cmd_build) >/dev/null || { echo "uninstall: fail: the $LANE lane did not build; see $STATE/build.json, and build.stderr beside it for the turn"; return 1; }
   fi
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-uninstall" "$ROOT" "$APP" "$EVIDENCE_ROOT" "$LANE" "$@"
 }
@@ -372,7 +372,7 @@ cmd_deck() {  # the Deck over a real iTerm2 window, on screen; it prints its che
   [ -z "$(our_pid)" ] || { echo "deck: fail: a $LANE instance runs and holds the lane's socket; run qfv clean first"; return 3; }
   if [ ! -x "$APP/Contents/MacOS/qota" ] || [ "$(cat "$STATE/build.stamp" 2>/dev/null)" != "$(source_stamp)" ]; then
     echo "building the $LANE lane"
-    (cmd_build) >/dev/null || { echo "deck: fail: the $LANE lane did not build; see $STATE/build.json"; return 1; }
+    (cmd_build) >/dev/null || { echo "deck: fail: the $LANE lane did not build; see $STATE/build.json, and build.stderr beside it for the turn"; return 1; }
   fi
   "$ROOT/tools/panes" --build || { echo "deck: fail: tools/panes did not build; see $ROOT/.build/panes.log"; return 1; }
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-deck" "$ROOT" "$APP/Contents/MacOS/QotaFolio" "$RUN" "$EVIDENCE_ROOT" "$LANE" "$TOOLS" "$SKILL_BIN" "$recording"

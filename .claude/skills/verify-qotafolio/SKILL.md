@@ -182,3 +182,4 @@ Proof standards:
 - `bin/qfv` (bash, executable): every subcommand above. `"$Q" help` lists them with their arguments.
 - `bin/qfv-ax.swift` (Swift, executable): the accessibility reader, presser, typist and scroller, and the comparison of the panel with `says.txt`. `qfv` compiles it into `.build/verify/tools/qfv-ax` when the source is newer, and passes the lane's pid. Call it through `qfv ax …`. Run directly it takes the pid first: `.build/verify/tools/qfv-ax find <pid> id=qotafolio.panel`.
 - The build log and report: `.build/verify/<lane>/build.json` (axbuild's JSON) and the run folder it names.
+- The turn's lines for the build: `.build/verify/<lane>/build.stderr`. They say what the build waits for, and why the turn refused it, if it did.

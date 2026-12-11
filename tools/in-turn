@@ -1,20 +1,23 @@
 #!/bin/bash
-# Runs one Xcode build in its Mac's turn, the one lock that a simulator boot and every Xcode build take there.
+# Runs one Xcode build in this Mac's turn, the one lock that a simulator boot and every Xcode build take here.
 #
 #   tools/in-turn <what> <command…>
 #
-# make test, the tools and the verify skill's qfv run each xcodebuild through this script. A Mac that keeps a
-# turn has the `turn` command (`turn --help`): a build of this macOS app then waits behind a simulator's user and a
-# simulator's user waits behind it, so neither runs beside the other, and `turn seats` names it as
-# "QotaFolio's <what>". The seat asks for no simulator, so it boots none; like every seat without one, it shuts down an
-# idle kept phone, which the next seat that asks for that phone boots again. It holds the turn only while the
-# command runs, never while xcodegen, a launch or a drive does. A Mac with no `turn` command keeps no turn, and the
-# command runs at once.
-#
-# The turn's own lines (what the seat waits for, when it holds the turn, when it gives it back) go to the
-# command's error output, so they land in the build's log beside the build's lines. Exit: the command's.
+# The turn is the `turn` command's (`turn --help` says how it orders its seats). This script holds it only while
+# <command> runs, never while xcodegen, a launch or a drive does, and asks for no simulator. `turn seats` names the
+# seat "QotaFolio's <what>". The turn's own lines (what the seat waits for, and why it was refused) go to the error
+# output, with the build's. When the turn refuses, so that <command> never ran, the last line is an error: line that
+# says so. A Mac with no `turn` command keeps no turn, and <command> runs at once. Exit: the command's, or the turn's.
 set -euo pipefail
 [[ $# -ge 2 ]] || { echo "usage: tools/in-turn <what> <command…>" >&2; exit 64; }
 what=$1; shift
 command -v turn >/dev/null || exec "$@"
-exec turn run --as "QotaFolio's $what" -- "$@"
+began=$(mktemp -u "${TMPDIR:-/tmp}/in-turn.XXXXXX")
+rc=0
+turn run --as "QotaFolio's $what" -- /bin/bash -c ': >"$0"; exec "$@"' "$began" "$@" || rc=$?
+if [[ -e $began ]]; then
+  rm -f "$began"
+else
+  echo "error: this Mac's turn did not run $what; the turn's lines above say why, and \`turn seats\` says who holds it" >&2
+fi
+exit "$rc"
