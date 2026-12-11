@@ -32,14 +32,16 @@ nonisolated struct Element {
     var handle: PaneHandle { PaneHandle(raw) }
 
     /// What a failed call says. iTerm2 answered that there is nothing when the element is invalid, which is an
-    /// element that its tree dropped, or when it has no value for the attribute, or does not have the attribute. Every other failure is no answer: `cannotComplete`, which is
-    /// what a call that waited out the timeout gets, `failure`, `notImplemented`, `illegalArgument`, which is a
-    /// parameter that the text left behind between two calls, and the rest.
+    /// element that its tree dropped, or when it has no value for the attribute, or does not have the attribute. The
+    /// system answers that there is nothing when the person took the permission away, `apiDisabled`. Every other
+    /// failure is no answer: `cannotComplete`, which is what a call that waited out the timeout gets, `failure`,
+    /// `notImplemented`, `illegalArgument`, which is a parameter that the text left behind between two calls, and the
+    /// rest.
     private static func answer(_ status: AXError, _ out: CFTypeRef?) -> PaneAnswer<CFTypeRef> {
         switch status {
         case .success:
             out.map { .found($0) } ?? .gone
-        case .invalidUIElement, .noValue, .attributeUnsupported, .parameterizedAttributeUnsupported:
+        case .invalidUIElement, .noValue, .attributeUnsupported, .parameterizedAttributeUnsupported, .apiDisabled:
             .gone
         default:
             .unanswered

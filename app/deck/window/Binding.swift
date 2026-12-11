@@ -74,8 +74,10 @@ public nonisolated struct Shown: Hashable, Sendable, Comparable {
 ///   the other.
 /// - A session's pane is its lead's: iTerm2's focused pane, read after the session said that its lead's own pane has
 ///   the focus. A teammate's pane with the focus is the room's focus and never the session's pane. The read counts
-///   only while the session still says so, and a pane is one session's: the newest session to claim it has it.
-///   A session keeps its pane until it ends, its window closes, or another pane is read for it.
+///   only while the session still says so, and a pane is one session's: the newest session to claim it has it, unless
+///   that session holds a pane already and the other's pane was read and not guessed. A Claude Code process never
+///   leaves its pane, so such a read was answered after the focus had moved on, and it is dropped. A session keeps its
+///   pane until it ends, its window closes, or another pane is read for it.
 /// - A session whose lead has said nothing of its focus at its first agent may take a guessed pane: iTerm2's focused
 ///   pane, when its lines hold agent rows. Claude Code hears a pane's focus only when it changes, so a session started
 ///   in a pane and never left says nothing, and its pane is the focused one. A guess never takes a pane that another
@@ -129,6 +131,9 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
             unbind(session)
         case let .pane(session, pane):
             guard leadFocus[session] == .focused, order.values.contains(where: { $0.contains(session) }) else { return }
+            if panes[session] != nil, panes.contains(where: { $0.key != session && $0.value == pane && !guessed.contains($0.key) }) {
+                return
+            }
             panes = panes.filter { $0.value != pane }
             guessed = guessed.filter { panes[$0] != nil }
             guessed.remove(session)

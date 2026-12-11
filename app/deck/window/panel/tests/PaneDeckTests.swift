@@ -179,6 +179,29 @@ struct PaneDeckTests {
         world.end()
     }
 
+    @Test("A read during which the window moved is dropped: the Deck follows the window, and the next read places it")
+    func readDuringADrag() async {
+        let world = World(), panes = HandPanes()
+        panes[Self.p1] = Self.pane()
+        let deck = Self.deck(world, panes)
+        deck.show()
+        await deck.asking?.value
+        // A read is asked, and the window goes 50 right and 50 up before its answer lands. The answer holds the pane
+        // where it was, which taken with the moved window would put the Deck back at the old home.
+        deck.readPane()
+        world.windows = [World.record(CGRect(x: 150, y: 330, width: 1000, height: 600))]
+        deck.follow()
+        await deck.asking?.value
+        #expect(deck.frame == Self.home.offsetBy(dx: 50, dy: 50))
+        // The next look reads the pane where the window now has it.
+        panes[Self.p1] = Self.pane(x: 150, top: 400)
+        deck.tick()
+        await deck.asking?.value
+        #expect(deck.frame == Self.home.offsetBy(dx: 50, dy: 50))
+        #expect(panes.reads == 3)
+        world.end()
+    }
+
     @Test("A place given on a pane is kept against the pane, stays when the pane changes, and a double-click sends it to the pane's home")
     func placeOnThePane() async {
         let world = World(), panes = HandPanes()

@@ -71,6 +71,17 @@ struct PaneBindingTests {
         #expect(run.play(.pane(Self.b, Self.p2)) == [.window(Self.w1): Self.on(Self.w1, Self.a)])
     }
 
+    @Test("A late read that names another session's pane is dropped when the session holds a pane of its own")
+    func lateReadKeepsThePanes() {
+        var run = Run()
+        _ = run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
+        _ = run.play(.focus(Self.a, .blurred), .leadFocus(Self.a, .blurred), .focus(Self.b, .focused), .leadFocus(Self.b, .focused),
+                     .pane(Self.b, Self.p2), .firstAgent(Self.b))
+        // The person goes from b's pane to a's and on to b's faster than a's blur is posted: a's read finds p2.
+        #expect(run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p2))
+            == [.pane(Self.p1): Self.on(Self.w1, Self.a), .pane(Self.p2): Self.on(Self.w1, Self.b)])
+    }
+
     @Test("A pane is one session's: the newest claim takes it, and the other session keeps the window's rule")
     func newestClaimTakesThePane() {
         var run = Run()
