@@ -54,8 +54,8 @@ final class World {
     }
 
     /// A Deck over the window, on the Deck's page in deck/, that the test holds.
-    func deck() -> Deck {
-        Deck(window: Self.window, page: Proof.page, preferences: preferences, mac: mac)
+    func deck() -> WindowDeck {
+        WindowDeck(window: Self.window, page: Proof.page, preferences: preferences, mac: mac)
     }
 
     /// The place the Deck's memory keeps, or nil for home.

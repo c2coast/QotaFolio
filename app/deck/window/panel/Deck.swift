@@ -12,7 +12,7 @@ import Foundation
 import ITerm2
 
 @MainActor
-public final class Deck {
+public final class WindowDeck {
     public let window: WindowNumber
     /// The page's host. The holder pushes cards through `offer`; a proof may time the host itself.
     public let host: DeckHost
@@ -230,7 +230,7 @@ public final class Deck {
 
 // MARK: - The owner's hand
 
-extension Deck: GripHolder {
+extension WindowDeck: GripHolder {
     /// How long the Deck takes to settle home when let go near it, and when sent home by a double-click, on a curve
     /// that starts fast and lands softly with no bounce: no force was applied, so nothing overshoots.
     static let settle = (letGo: 0.18, home: 0.2)

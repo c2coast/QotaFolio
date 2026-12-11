@@ -21,7 +21,7 @@ enum OverITerm {
             return false
         }
         let preferences = UserDefaults(suiteName: domain)!
-        let deck = Deck(window: front.number, page: Proof.page, preferences: preferences)
+        let deck = WindowDeck(window: front.number, page: Proof.page, preferences: preferences)
         try await deck.load()
         deck.show()
         defer {
@@ -39,7 +39,7 @@ enum OverITerm {
     }
 
     /// Offers the cards after each post, with the time between posts as it was recorded, two seconds at most.
-    static func play(_ recording: Recording, on deck: Deck) async throws {
+    static func play(_ recording: Recording, on deck: WindowDeck) async throws {
         var last: Int64?
         for n in 1...recording.count {
             let at = recording.room(after: n).at
@@ -50,7 +50,7 @@ enum OverITerm {
     }
 
     /// Times one push to painted cards on the screen, then follows a drag of the iTerm2 window for `seconds`.
-    static func time(_ recording: Recording, on deck: Deck, seconds: Double) async throws -> Bool {
+    static func time(_ recording: Recording, on deck: WindowDeck, seconds: Double) async throws -> Bool {
         let post = try recording.post(.busy)
         let cards = recording.cards(after: post)
         deck.offer(cards)
@@ -156,11 +156,11 @@ final class Sampler: NSObject {
         let mouseDown: Bool
     }
 
-    private let deck: Deck
+    private let deck: WindowDeck
     private var samples: [Sample] = []
     private var start = 0.0
 
-    init(deck: Deck) {
+    init(deck: WindowDeck) {
         self.deck = deck
     }
 

@@ -8,14 +8,14 @@ import QuartzCore
 
 @MainActor
 final class Loops: NSObject {
-    private weak var deck: Deck?
+    private weak var deck: WindowDeck?
     private var timer: Timer?
     private var link: CADisplayLink?
     private var mouseWatch: Any?
     private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
     private var appearance: NSKeyValueObservation?
 
-    init(deck: Deck) {
+    init(deck: WindowDeck) {
         self.deck = deck
     }
 
