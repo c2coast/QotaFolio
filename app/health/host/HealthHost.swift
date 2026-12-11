@@ -5,7 +5,7 @@ import Panes
 import QotaFolioCore
 
 /// The app's side of the Health list: it reads each fact where the app keeps it, and hands the pure lines the facts.
-/// The hub carries the text it makes to `qota doctor`. Everything it reads is the main actor's, and a read of a
+/// The hub carries the text it makes to `qota doctor`, and the app's views show its lines. Everything it reads is the main actor's, and a read of a
 /// permission is the app's own, which is why the app writes the text and a `qota` in a terminal does not.
 @MainActor
 public struct HealthHost {
@@ -48,6 +48,11 @@ public struct HealthHost {
             accounts: said, connection: connection(), deckIsOn: deckIsOn(), panesAreAllowed: panesAreAllowed(), paneNames: paneNames,
             login: login(), sessions: SessionsFact(weeks: weeks, accounts: kept, newest: newestReadings())
         )
+    }
+
+    /// The lines Settings and the panel's first steps show, given the week of each session in the Room.
+    public func lines(weeks: [SessionWeek]) -> [HealthLine] {
+        Health.lines(facts(weeks: weeks))
     }
 
     /// The text `qota doctor` prints, given the week of each session in the Room.

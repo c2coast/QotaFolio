@@ -19,6 +19,8 @@ public struct PanelContentView: View {
     private let privacy: ScreenPrivacy?
     /// Whether macOS put the batteries on the bar. Read in `body`; a refusal draws one sentence.
     private let menuBarPlacement: () -> MenuBarPlacement
+    /// The Health list, whose first steps the panel shows under the cards, or under the ask for a first account.
+    private let health: HealthBoard
 
     @Environment(\.openQotaFolioSettings) private var openSettings
     /// Whether the flow is on the other surface. See `panelPresentsAddFlow` for the rule; the
@@ -35,6 +37,7 @@ public struct PanelContentView: View {
         addFlow: any AddFlowPresenting,
         visibility: any AccountVisibilityControlling,
         privacy: ScreenPrivacy? = nil,
+        health: HealthBoard,
         menuBarPlacement: @escaping () -> MenuBarPlacement = { .placed }
     ) {
         self.catalog = catalog
@@ -43,6 +46,7 @@ public struct PanelContentView: View {
         self.visibility = visibility
         self.privacy = privacy
         self.menuBarPlacement = menuBarPlacement
+        self.health = health
     }
 
     public var body: some View {
@@ -55,6 +59,11 @@ public struct PanelContentView: View {
         }
         .environment(\.namesHidden, privacy?.isBlanketed ?? false)
         .accessibilityElement(children: .contain)
+        // The first steps read the Health list while the panel shows and they are not over.
+        .task(id: store.isPanelVisible && !health.firstStepsAreOver) {
+            guard store.isPanelVisible, !health.firstStepsAreOver else { return }
+            await health.watch()
+        }
         .onAppear {
             consumeConnectedAnnouncementIfNeeded()
             announceManualRefreshIfNeeded()
@@ -100,7 +109,8 @@ public struct PanelContentView: View {
             EmptyStateView(
                 catalog: catalog,
                 store: store,
-                addFlow: addFlow
+                addFlow: addFlow,
+                health: health
             )
         case .accountPrompt:
             accountPromptContent
@@ -129,6 +139,8 @@ public struct PanelContentView: View {
                     addFlow: addFlow,
                     visibility: visibility
                 )
+
+                FirstStepsView(board: health)
             }
             .padding(PanelMetrics.panelPadding)
         }

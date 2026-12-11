@@ -110,6 +110,9 @@ targets:
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
+      # The Health list as the panel's first steps and Settings' Health tab show it.
+      - path: app/views/health
+        excludes: ["tests/**"]
       # The app's hold on the hub. Compiled here, it makes this framework link the library Hub, so the app holds
       # one copy of Hub and of Kit.
       - app/hub/host
@@ -919,6 +922,10 @@ targets:
       - app/hub/host
       # The app's side of the Health list, with its tests.
       - app/health/host
+      # What the Health list's views read and what their buttons do, with its tests. The views themselves are the
+      # app framework's.
+      - app/views/health/HealthBoard.swift
+      - app/views/health/tests
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }

@@ -37,6 +37,8 @@ final class ProductionAppRuntime {
     private let settingsPresenter: SettingsWindowPresenter
     /// The one place that says whether a Deck may be on screen.
     let deckSwitch: DeckSwitch
+    /// The Health list as the panel's first steps and Settings read it. `AppContainer` attaches its reading.
+    let health: HealthBoard
 
     private var started = false
     #if DEBUG
@@ -170,6 +172,9 @@ final class ProductionAppRuntime {
         )
 
         let settingsRoute = ProductionSettingsRoute()
+        let health = HealthBoard(defaults: .standard, actions: .app(
+            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser
+        ))
         let statusMenu = ProductionStatusMenuController(
             updater: updater.settings,
             store: store,
@@ -201,6 +206,7 @@ final class ProductionAppRuntime {
                     addFlow: addFlow,
                     visibility: visibility,
                     privacy: privacy,
+                    health: health,
                     menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
                 )
                 .environment(\.appClock, clock)
@@ -260,6 +266,7 @@ final class ProductionAppRuntime {
             appearance: appearancePreferences,
             stripShows: stripPreferences,
             deck: deckSwitch,
+            health: health,
             clock: clock,
             browser: browser
         )
@@ -291,7 +298,8 @@ final class ProductionAppRuntime {
             panelController: panelController,
             uninstall: uninstall,
             settingsPresenter: settingsPresenter,
-            deckSwitch: deckSwitch
+            deckSwitch: deckSwitch,
+            health: health
         )
         #if DEBUG
         if let photography = edges.photography {
@@ -327,7 +335,8 @@ final class ProductionAppRuntime {
         panelController: any PanelToggling,
         uninstall: Uninstall,
         settingsPresenter: SettingsWindowPresenter,
-        deckSwitch: DeckSwitch
+        deckSwitch: DeckSwitch,
+        health: HealthBoard
     ) {
         self.log = log
         self.network = network
@@ -351,6 +360,7 @@ final class ProductionAppRuntime {
         self.uninstall = uninstall
         self.settingsPresenter = settingsPresenter
         self.deckSwitch = deckSwitch
+        self.health = health
     }
 
     /// The one thing a quit waits for.

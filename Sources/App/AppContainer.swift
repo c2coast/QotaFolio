@@ -26,11 +26,15 @@ final class AppContainer {
         self.runtime = runtime
         let identity = AppIdentity.current
         let health = Self.health(runtime: runtime, identity: identity)
-        hub = AppHub(socket: identity.hubSocket(home: .homeDirectory), subsystem: identity.bundleID,
-                     posted: { [catalog = runtime.catalog, store = runtime.store] week in
-                         SessionWork.report(week, among: catalog.accounts, to: store)
-                     },
-                     health: { health.text(weeks: $0) })
+        let hub = AppHub(socket: identity.hubSocket(home: .homeDirectory), subsystem: identity.bundleID,
+                         posted: { [catalog = runtime.catalog, store = runtime.store] week in
+                             SessionWork.report(week, among: catalog.accounts, to: store)
+                         },
+                         health: { health.text(weeks: $0) })
+        self.hub = hub
+        // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks.
+        // The connect action arrives with the connection (piece 1 of P17): until then its button does nothing.
+        runtime.health.attach(read: { health.lines(weeks: await hub.weeks()) }, connectClaudeCode: {})
         decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
         if decks == nil {
             Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
