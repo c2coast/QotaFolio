@@ -25,6 +25,10 @@ public nonisolated struct Push<Value: Sendable>: Sendable {
         shown = now
     }
 
+    /// Whether a value waits to be pushed while the Deck shows, so the caller keeps asking on each frame. It stays true
+    /// while a push is in flight and a newer value waits for its turn.
+    public var wantsFrame: Bool { shown && waiting != nil }
+
     /// The value to push now, if one is due: the Deck shows, no push is in flight, and a value waits. The caller
     /// pushes it, and calls `returned` when the push comes back.
     public mutating func next() -> Value? {

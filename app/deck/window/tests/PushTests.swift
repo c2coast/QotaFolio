@@ -11,6 +11,28 @@ struct PushTests {
         #expect(push.next() == nil)
     }
 
+    @Test("The caller is asked for frames while a value waits and the Deck shows, through a push in flight, and not after")
+    func wantsFrame() {
+        var push = Push<String>()
+        push.offer("a")
+        #expect(!push.wantsFrame)
+        push.deck(shown: true)
+        #expect(push.wantsFrame)
+        #expect(push.next() == "a")
+        #expect(!push.wantsFrame)
+        push.offer("b")
+        #expect(push.wantsFrame)
+        #expect(push.next() == nil)
+        #expect(push.wantsFrame)
+        push.returned()
+        #expect(push.next() == "b")
+        push.returned()
+        #expect(!push.wantsFrame)
+        push.offer("c")
+        push.deck(shown: false)
+        #expect(!push.wantsFrame)
+    }
+
     @Test("Only the newest value is pushed: a value that a newer one replaced before its turn never goes")
     func newestWins() {
         var push = Push<String>()

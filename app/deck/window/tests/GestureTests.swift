@@ -115,7 +115,7 @@ struct GestureTests {
     @Test("Letting go at home gives no place, and the memory forgets its place")
     func letGoAtHome() {
         let gesture = Gesture(zone: .move, mouse: Self.grab, start: Self.start)
-        #expect(gesture.place(letGoAt: CGRect(x: 120, y: 120, width: 960, height: 125), in: Self.around, current: Self.current) == nil)
+        #expect(gesture.place(letGoAt: CGRect(x: 418, y: 120, width: 664, height: 185), in: Self.around, current: Self.current) == nil)
     }
 
     @Test("Letting go after a move gives the place of the frame, with the size the Deck had")

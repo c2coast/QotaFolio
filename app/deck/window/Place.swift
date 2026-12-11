@@ -47,20 +47,28 @@ public nonisolated struct Place: Equatable, Sendable {
     }
 }
 
-/// The default place, which is no place at all: the Deck along the bottom of its window.
+/// The default place, which is no place at all: the Deck at the bottom right of its window.
 ///
-/// These numbers are the first cut of a look, and the owner's eye settles them: the Deck as wide as the window
-/// less a margin on each side, a margin up from the window's bottom, and a height that holds one strip of cards.
+/// The owner's eye set it on 19 November, watching the prototype with agents running (`.claude/research/README.md`,
+/// sections 6 and 7): the Deck covers the right side of the agent rows under the prompt, each agent's time and
+/// tokens, and leaves their names on the left visible. In his session that room was 1251 of the window's 1864 points
+/// wide, 139 of 202 columns, and 180 points tall with two agents. Without the Locator the app knows the window and not
+/// the rows, so home is that share of the window's width, at its right, a margin in from its right and its bottom.
+/// His eye settles these numbers at the look.
 public nonisolated enum Home {
+    /// How far home sits in from the window's right edge and up from its bottom.
     public static let margin: Double = 16
-    public static let height: Double = 120
+    /// The share of the window's width home takes: 1251 of 1864 points.
+    public static let share: Double = 0.67
+    /// The room's height in his session with two agents. More cards grow it through the smallest sizes.
+    public static let height: Double = 180
     /// A drop this close to home, in the centre, the bottom, the width and the height, settles at home.
     public static let snap: Double = 14
 
-    /// The home place of a window. A window narrower than a margin on each side has a Deck of its own width.
+    /// The home place of a window: its right edge a margin in from the window's, its bottom a margin up.
     public static func place(in window: CGRect) -> Place {
-        let width = max(window.width - 2 * margin, 1)
-        return Place(dx: 0, dy: margin, width: width, height: height)!
+        let width = max(window.width * share, 1)
+        return Place(dx: window.width / 2 - margin - width / 2, dy: margin, width: width, height: height)!
     }
 
     /// Whether a frame dropped here lies within the snap of the home frame, so that it settles there and the
