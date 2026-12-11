@@ -14,9 +14,9 @@ nonisolated struct Request: Equatable {
 nonisolated struct Wire {
     /// The most a request's head may hold, its blank line included.
     static let headMost = 16 << 10
-    /// The most a body may hold. The mod's post after the app's restart carries every agent, each with its
+    /// The most a body may hold. The post of protocol 1 after the app's restart carries every agent, each with its
     /// hundred lines and its answer, which `ANSWER_MAX` in plugin/mod/room.ts cuts at 20 000 characters: thirty
-    /// agents make 8 MB at the very most, and about 2 MB in English.
+    /// agents make 8 MB at the very most, and about 2 MB in English. A post of protocol 2 carries no answer.
     static let bodyMost = 32 << 20
 
     enum Refusal: Error, Equatable { case malformed, chunked, headTooLarge, bodyTooLarge }
