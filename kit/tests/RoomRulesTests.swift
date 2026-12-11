@@ -3,7 +3,8 @@ import Kit
 import Testing
 
 /// The Room's rules, each read back through the text the hub serves. Every post is written by hand as
-/// the mod sends it. The clock starts at 14:00:00 UTC on 10 December 2026.
+/// the mod sends it, whole: the main loop and every agent of the session. The clock starts at 14:00:00 UTC on
+/// 10 December 2026.
 @Suite("The Room's rules")
 struct RoomRulesTests {
     static let t0: Int64 = 1_796_911_200_000
@@ -36,12 +37,11 @@ struct RoomRulesTests {
     static let alpha = #"{"id": "session-alpha", "name": "alpha"}"#
     static let beta = #"{"id": "session-beta", "name": "beta"}"#
 
-    @Test("Two posts from one process leave one seat, and only the first finds none held")
+    @Test("Two posts from one process leave one seat")
     func oneSeat() {
         var room = Room()
-        let first = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0))), from: 100, at: Self.at(0))
-        let second = room.take(Self.post(Self.alpha, Self.agent("a1", "Read the plan", started: Self.at(1))), from: 100, at: Self.at(1))
-        #expect(first.fresh && !second.fresh)
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0))), from: 100, at: Self.at(0))
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), Self.agent("a1", "Read the plan", started: Self.at(1))), from: 100, at: Self.at(1))
         #expect(room.text(for: [], agent: nil, width: nil, at: Self.at(2), zone: Self.utc) == """
             room · alpha · 14:02:00 · 1 agent: 1 at work
             lead · opus-5-5 high · 10% · waiting on its agent · 2m00s
@@ -54,8 +54,7 @@ struct RoomRulesTests {
     func newSession() {
         var room = Room()
         _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), Self.agent("a1", "Read the plan", started: Self.at(1))), from: 100, at: Self.at(1))
-        let fresh = room.take(Self.post(Self.beta, Self.main(since: Self.at(5), phase: "thinking"), Self.agent("b1", "Write the hub", started: Self.at(6))), from: 100, at: Self.at(6))
-        #expect(fresh.fresh)
+        _ = room.take(Self.post(Self.beta, Self.main(since: Self.at(5), phase: "thinking"), Self.agent("b1", "Write the hub", started: Self.at(6))), from: 100, at: Self.at(6))
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(6), zone: Self.utc) == """
             room · beta · 14:06:00 · 1 agent: 1 at work
             lead · opus-5-5 high · 10% · thinking · 1m00s
@@ -70,7 +69,7 @@ struct RoomRulesTests {
         let line = #", "lines": [{"t": \#(Self.at(1, 30)), "kind": "said", "text": "The plan has three parts."}]"#
         _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), Self.agent("a1", "Read the plan", started: Self.at(1), more: line)), from: 100, at: Self.at(1))
         let tool = #"{"id": "a1", "kind": "subagent", "description": "Read the plan", "status": "running", "startedAt": \#(Self.at(1)), "doing": {"phase": "tool", "since": \#(Self.at(2)), "tool": {"name": "Read", "caption": "plans/build.md"}}}"#
-        _ = room.take(Self.post(Self.alpha, tool), from: 100, at: Self.at(2))
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), tool), from: 100, at: Self.at(2))
         let expected = """
             1 Read the plan · ? · ctx – · running Read plans/build.md · 5s
             launched by lead at 14:01:00
@@ -78,7 +77,7 @@ struct RoomRulesTests {
 
             """
         #expect(room.text(for: [100], agent: "1", width: nil, at: Self.at(2, 5), zone: Self.utc) == expected)
-        _ = room.take(Self.post(Self.alpha, tool.replacingOccurrences(of: "}}}", with: "}}, \"lines\": []}")), from: 100, at: Self.at(3))
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), tool.replacingOccurrences(of: "}}}", with: "}}, \"lines\": []}")), from: 100, at: Self.at(3))
         #expect(room.text(for: [100], agent: "1", width: nil, at: Self.at(2, 5), zone: Self.utc) == """
             1 Read the plan · ? · ctx – · running Read plans/build.md · 5s
             launched by lead at 14:01:00
@@ -110,7 +109,9 @@ struct RoomRulesTests {
 
             """)
         #expect(room.cards(for: [100], at: Self.at(12, 59)).cards.map(\.state) == [.finished, .working])
-        _ = room.take(Self.post(Self.alpha, Self.agent("a3", "Probe the socket", started: Self.at(13))), from: 100, at: Self.at(13))
+        // a1, which ended at 14:03, is gone ten minutes on, and Claude Code's list no longer names it.
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0), phase: "idle"), Self.agent("a2", "Write the hub", started: Self.at(2)),
+                                Self.agent("a3", "Probe the socket", started: Self.at(13))), from: 100, at: Self.at(13))
         #expect(room.cards(for: [100], at: Self.at(13)).cards.map(\.state) == [.working, .working])
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(13), zone: Self.utc) == """
             room · alpha · 14:13:00 · 2 agents: 2 at work
@@ -160,7 +161,8 @@ struct RoomRulesTests {
             String(Self.agent(id, name, started: Self.at(started)).replacingOccurrences(of: "\"running\"", with: "\"finished\"").dropLast())
                 + #", "endedAt": \#(Self.at(6))}"#
         }
-        _ = room.take(Self.post(Self.alpha, done("a1", "Read the plan", 1), done("a2", "Write the hub", 2)), from: 100, at: Self.at(6))
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0), phase: "idle"), done("a1", "Read the plan", 1), done("a2", "Write the hub", 2)),
+                      from: 100, at: Self.at(6))
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(7), zone: Self.utc) == """
             room · alpha · 14:07:00 · no agents
             lead · opus-5-5 high · 10% · idle · 7m00s

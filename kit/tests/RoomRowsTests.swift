@@ -52,7 +52,6 @@ struct RoomRowsTests {
         let post = try Self.decode(#"{"session": {"id": "s", "loaded": 4102444800000}, "agents": [{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "text": 1000000000}]}"#)
         #expect(post.session.loaded == 4_102_444_800_000)
         #expect(post.agents.map(\.text) == [1_000_000_000])
-        #expect(!post.whole)
     }
 
     @Test("The reason a post does not read is one line that says where")

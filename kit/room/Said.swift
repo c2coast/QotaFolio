@@ -4,10 +4,9 @@ import Foundation
 /// mod's side of the shape is `Statement` in `plugin/mod/statement.ts`. `RoomContractTests` holds the two together:
 /// it takes the posts the mod recorded in `recordings/room/` and reads the Room's text after them.
 ///
-/// Two protocols share the shape. The request's path says which, and the hub sets `whole` from it.
-///
-/// **Protocol 2, `POST /v2/session`.** The post says the whole Room: `agents` holds the main loop, `main`, and every
-/// agent in Claude Code's list, each row whole. The seat becomes what the post says.
+/// The app reads one protocol, 2: `POST /v2/session`. The post says the whole Room: `agents` holds the main loop,
+/// `main`, and every agent in Claude Code's list, each row whole. The seat becomes what the post says. A post of
+/// protocol 1, `POST /v1/session`, which the plugin sent before 1.2.0, is answered 410 and changes nothing.
 ///
 /// - A row the post does not name leaves at once, unless that agent had ended: then it stays until ten minutes after
 ///   its `endedAt`, because the Deck's cards show an ended agent that long and Claude Code's list forgets it sooner.
@@ -22,14 +21,9 @@ import Foundation
 /// - The answer is JSON. `want`, always, is a list of ids. `refused`, only when a row was skipped, lists each as
 ///   `{"id": <its id, or null>, "why": <one line>}`. `older`, only for a post from an older copy, is `true`.
 ///
-/// **Protocol 1, `POST /v1/session`.** The post says the agents that changed since the last post the app answered,
-/// and each replaces its earlier row, keeping its lines when it says none. A row stays until ten minutes after it
-/// says it ended. The answer is `{"seat":"new"}` when the app held no seat for the session, and the mod then posts
-/// every agent again, else `{}`.
-///
-/// Both are read leniently, because the mod and the app need not be one build. A field the reader does not know is
-/// ignored, so a row of protocol 1 that carries its `answer` still reads. A word it does not know reads as `unknown`.
-/// A missing optional field is nil. Every time is milliseconds since 1970 on the Mac's clock.
+/// A post is read leniently, because the mod and the app need not be one build. A field the reader does not know is
+/// ignored. A word it does not know reads as `unknown`. A missing optional field is nil. Every time is milliseconds
+/// since 1970 on the Mac's clock.
 ///
 /// Each row of `agents` is decoded on its own. A row that does not read changes nothing, so the agent it names
 /// keeps the row the seat held. It is skipped, named in `refused` and in the
@@ -48,13 +42,10 @@ import Foundation
 /// tells the mod. Left out, it is not known, as on a build of Claude Code before 2.1.333, which does not say.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
-    /// In protocol 2 every agent of the session, and in protocol 1 the agents that changed since the session's last
-    /// post that the app answered. Each is whole.
+    /// Every agent of the session, each whole.
     public var agents: [AgentSaid]
     /// The rows of `agents` that did not decode, in order: each is left out of `agents`.
     public var refused: [Refused] = []
-    /// Protocol 2: the post says the whole Room. The hub sets it from the request's path, and no post says it.
-    public var whole = false
 
     /// A row that did not decode: its id when that reads as a string, and why, in one line.
     public struct Refused: Sendable, Equatable {
@@ -125,7 +116,7 @@ public nonisolated struct SessionSaid: Sendable, Equatable {
     public var limits: [LimitSaid]?
     /// Whether the session's terminal pane has the focus. Nil when the session does not say.
     public var focus: Focus?
-    /// When the copy of the mod that posts started, in protocol 2.
+    /// When the copy of the mod that posts started.
     public var loaded: Int64?
 }
 
@@ -188,7 +179,7 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
     public var endedAt: Int64?
     /// Why it failed or stopped, in words.
     public var failure: String?
-    /// How many times its lines have changed, in protocol 2. Left out, it is 0.
+    /// How many times its lines have changed. Left out, it is 0.
     public var text: Int?
     /// The last 100 lines, oldest first.
     public var lines: [Line]?

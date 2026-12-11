@@ -4,7 +4,8 @@ import Foundation
 import Kit
 
 /// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v2/session`, the whole
-/// Room, or to `POST /v1/session`, the agents that changed, and `qota room` and the `room` tool ask `GET /v1/room`.
+/// Room, and `qota room` and the `room` tool ask `GET /v1/room`. A post of protocol 1, `POST /v1/session`, is answered
+/// 410, as is a path in a version the app does not read.
 /// The hub frames the HTTP, learns the caller's process from the kernel, fills a post with what only that process's
 /// command line says (`ClaudeFlags`), watches that process end, and hands Kit's `Room` plain values: the post, the
 /// process, its ancestors and the time on the Mac's clock. The Room's rules, its text and its decks are Kit's. Nothing is written but the socket's file.
@@ -165,7 +166,7 @@ public actor Hub {
 
     private func answer(_ request: Request, from pid: Int32) -> Response {
         switch Question(request) {
-        case .session(let body, let whole):
+        case .session(let body):
             var post: SessionPost
             do {
                 post = try JSONDecoder().decode(SessionPost.self, from: body)
@@ -175,17 +176,16 @@ public actor Hub {
             let said = flags[pid] ?? ClaudeFlags(ProcessTable.arguments(of: pid) ?? [])
             flags[pid] = said
             post.session = said.fill(post.session)
-            post.whole = whole
             let taken = room.take(post, from: pid, at: clock())
             watch(pid)
             posted?(room.week(of: pid))
             post.refused.forEach { refused?($0) }
             roomChanged()
-            return .taken(taken, refused: post.refused, whole: whole)
+            return .taken(taken, refused: post.refused)
         case .room(let agent, let width):
             return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
-        case .otherVersion:
-            return .text("QotaFolio reads protocols 1 and 2.\n", status: 410)
+        case .gone:
+            return .text("QotaFolio reads POST /v2/session and GET /v1/room.\n", status: 410)
         case .unknown:
             return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)
         }

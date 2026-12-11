@@ -2,25 +2,23 @@ import Foundation
 import Kit
 import Testing
 
-/// Protocol 2: each post says the whole Room, and the seat becomes what it says. Every post is written by hand as
-/// the mod of protocol 2 sends it, from process 100. The clock starts at 14:00:00 UTC on 10 December 2026. The main
+/// Each post says the whole Room, and the seat becomes what it says. Every post is written by hand as the mod sends
+/// it, from process 100. The clock starts at 14:00:00 UTC on 10 December 2026. The main
 /// loop says no context, so its row says `ctx –`.
-@Suite("Protocol 2: a post that says the whole Room")
+@Suite("A post that says the whole Room")
 struct RoomWholeTests {
     static let t0: Int64 = 1_796_911_200_000
     static func at(_ minute: Int, _ second: Int = 0) -> Int64 { t0 + Int64(minute * 60 + second) * 1000 }
     static let utc = TimeZone(identifier: "UTC")!
 
-    /// Session alpha, as the copy of the mod loaded at `loaded` says it. Nil leaves `loaded` out, as protocol 1 does.
+    /// Session alpha, as the copy of the mod loaded at `loaded` says it. Nil leaves `loaded` out.
     static func alpha(loaded: Int64? = 1, more: String = "") -> String {
         #"{"id": "session-alpha", "name": "alpha"\#(loaded.map { ", \"loaded\": \($0)" } ?? "")\#(more)}"#
     }
 
-    static func post(_ session: String, whole: Bool = true, _ agents: String...) -> SessionPost {
+    static func post(_ session: String, _ agents: String...) -> SessionPost {
         let json = #"{"session": \#(session), "agents": [\#(agents.joined(separator: ","))]}"#
-        var post = try! JSONDecoder().decode(SessionPost.self, from: Data(json.utf8))
-        post.whole = whole
-        return post
+        return try! JSONDecoder().decode(SessionPost.self, from: Data(json.utf8))
     }
 
     static let main = #"""
@@ -40,13 +38,13 @@ struct RoomWholeTests {
     static func list(_ room: Room, at now: Int64) -> String { room.text(for: [100], agent: nil, width: nil, at: now, zone: utc) }
     static func states(_ room: Room, at now: Int64) -> [State] { room.cards(for: [100], at: now).cards.map(\.state) }
 
-    @Test("A whole post replaces the seat: an agent at work that it does not name leaves at once")
+    @Test("A post replaces the seat: an agent at work that it does not name leaves at once")
     func replaces() {
         var room = Room()
         let first = room.take(Self.post(Self.alpha(), Self.main, Self.agent("a1", "Read the plan", started: 1),
                                         Self.agent("a2", "Write the hub", started: 2)), from: 100, at: Self.at(2))
         let second = room.take(Self.post(Self.alpha(), Self.main, Self.agent("a2", "Write the hub", started: 2)), from: 100, at: Self.at(3))
-        #expect([first, second] == [Taken(fresh: true), Taken()])
+        #expect([first, second] == [Taken(), Taken()])
         #expect(Self.list(room, at: Self.at(3)) == """
             room · alpha · 14:03:00 · 1 agent: 1 at work
             lead · opus-5-5 high · ctx – · waiting on its agent · 3m00s
@@ -119,7 +117,7 @@ struct RoomWholeTests {
         var room = Room()
         let two = #", "text": 2, "lines": [\#(Self.line(1)), \#(Self.line(2))]"#
         let a1 = { (more: String) in Self.agent("a1", "Read the plan", started: 1, more: more) }
-        #expect(room.take(Self.post(Self.alpha(), Self.main, a1(two)), from: 100, at: Self.at(1)) == Taken(fresh: true))
+        #expect(room.take(Self.post(Self.alpha(), Self.main, a1(two)), from: 100, at: Self.at(1)) == Taken())
         #expect(room.take(Self.post(Self.alpha(), Self.main, a1(#", "text": 2"#)), from: 100, at: Self.at(2)) == Taken())
         #expect(room.take(Self.post(Self.alpha(), Self.main, a1(#", "text": 3"#)), from: 100, at: Self.at(3)) == Taken(want: ["a1"]))
         #expect(Self.one(room, at: Self.at(3)) == """
@@ -143,18 +141,19 @@ struct RoomWholeTests {
                                        Self.agent("a3", "Probe the socket", started: 5)), from: 100, at: Self.at(5))
         #expect(more == Taken(want: ["a2"]))
         let beta = #"{"id": "session-beta", "name": "beta", "loaded": 1}"#
-        #expect(room.take(Self.post(beta, Self.main, a1(#", "text": 3"#)), from: 100, at: Self.at(6)) == Taken(fresh: true, want: ["a1"]))
+        // A new session on the process starts a new seat, which holds no lines.
+        #expect(room.take(Self.post(beta, Self.main, a1(#", "text": 3"#)), from: 100, at: Self.at(6)) == Taken(want: ["a1"]))
     }
 
     /// After a reload two copies of the mod post for a while. The seat has one writer: the newest copy. A post that
-    /// says no `loaded`, as protocol 1's, is from a copy older than any that says one.
+    /// says no `loaded` is from a copy older than any that says one.
     @Test("A post from an older copy of the mod than the seat's changes nothing, and is answered as older")
     func older() {
         var room = Room()
         _ = room.take(Self.post(Self.alpha(loaded: 2000), Self.main, Self.agent("a1", "Read the plan", started: 1)), from: 100, at: Self.at(1))
         let limits = #", "limits": [{"kind": "seven_day", "resetsAt": "2026-12-13T10:00:00Z"}]"#
         #expect(room.take(Self.post(Self.alpha(loaded: 1000, more: limits), Self.main), from: 100, at: Self.at(2)) == Taken(older: true))
-        #expect(room.take(Self.post(Self.alpha(loaded: nil), whole: false, Self.main), from: 100, at: Self.at(3)) == Taken(older: true))
+        #expect(room.take(Self.post(Self.alpha(loaded: nil), Self.main), from: 100, at: Self.at(3)) == Taken(older: true))
         #expect(room.week(of: 100) == .unknown)
         #expect(Self.list(room, at: Self.at(3)) == """
             room · alpha · 14:03:00 · 1 agent: 1 at work
