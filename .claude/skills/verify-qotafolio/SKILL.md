@@ -24,7 +24,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - While it runs, the lane holds the panel shortcut ⌃⌥Q, the same keys the installed app uses. Its log shows `QF_HOTKEY register … status=0` from the launch on.
 - On the stage the open panel never takes the keyboard, as a person's does, so nothing the owner types lands in it. Nothing in `qfv` needs it: `qfv ax` presses, types and scrolls through accessibility.
 - Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`.
-- `qfv deck` opens a new iTerm2 window with the Deck over it, moves it, covers it, minimizes it and restores it, and the new window takes iTerm2's keyboard for about a minute. Run it only at the owner's word, and with nobody typing.
+- `qfv deck` opens a new iTerm2 window with a session in it and the Deck on the session's agent rows, and for about two and a half minutes moves it, resizes it, splits it, opens a second tab, changes the session's font, covers it with Finder, minimizes it and restores it. The new window takes iTerm2's keyboard throughout. Run it only at the owner's word, and with nobody touching the keyboard or the mouse.
 
 `build`, `list`, `doctor`, `help`, `log` and `room` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
 
@@ -69,7 +69,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 "$Q" deck [recording]        # ON SCREEN: the Deck over a real iTerm2 window; last line deck: pass or deck: fail
 ```
 
-`deck` needs the owner's word and a Mac with nobody typing. It refuses a locked screen, a running lane and a Mac with no iTerm2. It opens one iTerm2 window, runs a stand-in session of the cast `deck-hold` in it, and holds from outside the app, by the system's window list, where the Deck stands as the window moves, is covered, is minimized and is restored. It prints a line for each check, not JSON. [features/deck-window.md](features/deck-window.md) is its recipe.
+`deck` needs the owner's word and a Mac with nobody typing. It refuses a locked screen, a running lane and a Mac with no iTerm2. It opens one iTerm2 window, runs a stand-in session of the cast `deck-place` on the window's own terminal, and holds from outside the app, by the system's window list and by a second read of the pane through `tools/panes`, that the Deck lies on the agent rows as the window moves, is resized, splits, changes tab and font and gets six agents, and where it stands as the window is covered, minimized and restored. It also holds the app's CPU over a quiet minute and its reads of the panes. It prints a line for each check, not JSON. [features/deck-window.md](features/deck-window.md) is its recipe.
 
 ## Doctor
 

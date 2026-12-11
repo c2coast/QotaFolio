@@ -328,7 +328,7 @@ cmd_room() {  # the Room end to end on stand-in sessions; it prints its checks, 
 cmd_deck() {  # the Deck over a real iTerm2 window, on screen; it prints its checks, and last a line deck: pass or deck: fail
   REPORTED=1   # qfv-deck prints the answer
   local recording="${1:-mixed}"
-  echo "deck: nobody must type for a minute: a new iTerm2 window opens, and it takes iTerm2's keyboard"
+  echo "deck: nobody may touch the keyboard or the mouse for about two and a half minutes: a new iTerm2 window opens and takes iTerm2's keyboard, and it moves, changes size, splits, gets a second tab, changes its font, goes behind Finder, and is minimized and restored, with the Deck on it"
   [ -f "$RECORDINGS/$recording/recording.json" ] || { echo "deck: fail: no recording '$recording'; recordings: $(recordings)"; return 64; }
   compile_windows || return 1
   [ "$("$WINDOWS" lock | field locked)" = false ] || { echo "deck: fail: the screen is locked; unlock it and run again"; return 3; }
@@ -338,6 +338,7 @@ cmd_deck() {  # the Deck over a real iTerm2 window, on screen; it prints its che
     echo "building the $LANE lane"
     (cmd_build) >/dev/null || { echo "deck: fail: the $LANE lane did not build; see $STATE/build.json"; return 1; }
   fi
+  "$ROOT/tools/panes" --build || { echo "deck: fail: tools/panes did not build; see $ROOT/.build/panes.log"; return 1; }
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-deck" "$ROOT" "$APP/Contents/MacOS/QotaFolio" "$RUN" "$EVIDENCE_ROOT" "$LANE" "$TOOLS" "$SKILL_BIN" "$recording"
 }
 
@@ -366,7 +367,7 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv stop                                quit, or signal the recorded pid if Quit cannot
   qfv clean                               stop, remove what the lane left on this Mac; keep evidence
   qfv room [--build <version>]            the Room end to end on stand-in sessions, no app; last line room: pass|fail
-  qfv deck [recording]                    the Deck over a real iTerm2 window, ON SCREEN, nobody must type; last line deck: pass|fail
+  qfv deck [recording]                    the Deck on a real iTerm2 pane, ON SCREEN, about 2.5 minutes, nobody may type; last line deck: pass|fail
 Selectors: id=<AXIdentifier>, role=<AXRole>, label=<substring>, nth=<k>, joined by &.
 Evidence: $EVIDENCE_ROOT/<run>/ ; latest run: $EVIDENCE_ROOT/latest
 EOF

@@ -996,6 +996,8 @@ targets:
     dependencies:
       - { target: Panes }
       - { target: ITerm2 }
+      - { target: DeckWindow }
+      - { target: Kit }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated

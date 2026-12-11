@@ -3,11 +3,16 @@
 # bounds, its first cell, its count of lines and whether it has the focus. Reads iTerm2's Accessibility tree and
 # changes nothing.
 #
-#   tools/panes [--shape] [--text] [--time]
+#   tools/panes [--shape] [--text] [--time] [--rows [--window x,y,w,h] [--capture file]]
+#   tools/panes --build
 #
 # --shape prints each line's length in cells under its pane: where the rows are, never what they say. A pane's
 # lines are what the owner's sessions say, so they are printed only with --text, and never into the repository.
 # --time prints the median and the 95th percentile of 100 reads of each pane, whole and for its bounds alone.
+# --rows prints one JSON line for each pane: its frames and where AgentRows finds Claude Code's agent rows, in lines
+# and columns, never what a line says. --window keeps the one window with that frame, and --capture writes the lines of
+# its one pane that holds agent rows into a file, which says what the session says: qfv deck keeps it out of the repository.
+# --build only builds the tool, so that a run that needs it builds nothing while it runs.
 # The tool needs Accessibility. Run from a terminal, it works under the terminal's own permission.
 #
 # The tool is the project's target `panes-tool`, which the app scheme builds too. This script builds it through the
@@ -18,8 +23,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tool="$root/.build/DerivedData/Build/Products/Release/panes-tool"
 
 newer() {
-  find "$root/app/outside/iterm2" "$root/tools/panes.swift" "$root/project.yml" \
-    \( -path "$root/app/outside/iterm2/tests" -o -path "$root/app/outside/iterm2/panes/tests" \) -prune -o \
+  find "$root/app/outside/iterm2" "$root/app/deck/window" "$root/kit" "$root/tools/panes.swift" "$root/project.yml" \
+    \( -path "$root/app/outside/iterm2/tests" -o -path "$root/app/outside/iterm2/panes/tests" -o -path "$root/app/deck/window/tests" \
+       -o -path "$root/app/deck/window/panel" -o -path "$root/kit/tests" \) -prune -o \
     \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
 }
 
@@ -36,4 +42,5 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   touch "$tool"
 fi
 
+[[ "${1:-}" == "--build" ]] && exit 0
 exec "$tool" "$@"
