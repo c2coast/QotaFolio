@@ -4,18 +4,23 @@
 // holds none of it. It reads the holder and the pages, and changes nothing.
 //
 // Each line is one JSON object, with `t` in milliseconds since 1970:
+// - `{"t":…, "kind":"start", "panes":true}`: the first line. `panes` says whether the app may read iTerm2's panes, which
+//   a lane may when the terminal that started it may.
 // - `{"t":…, "kind":"decks", "decks":[{"session":"…","cards":3}]}`: each value of every session's deck, before the
 //   holder takes it. A session missing from a line has ended.
 // - `{"t":…, "kind":"held", "decks":[{"window":…,"over":"pane","session":"…","frame":[x,y,w,h],"shown":true,
 //   "cards":3,"key":false}]}`: ten times a second, every Deck the holder holds. `over` is `pane` for a Deck on its
 //   session's pane and `window` for a Deck over its window. The frame has its origin at the bottom left of the
 //   primary screen. `shown` says whether the panel is ordered in: a Deck whose pane is in a tab that is not selected
-//   is held and out. `cards` is how many cards the page holds, or null before it answers.
+//   is held and out. `cards` is how many cards the page holds, or null before it answers. `reads` counts every read of
+//   iTerm2 through the reader of panes since the app started: `focused`, of the focused pane at a post that says a
+//   pane has the focus, and `panes`, of a Deck's pane.
 import DeckPanel
 import DeckWindow
 import Foundation
 import ITerm2
 import Kit
+import Panes
 
 @MainActor
 public final class DeckReport {
@@ -30,6 +35,7 @@ public final class DeckReport {
               let handle = try? FileHandle(forWritingTo: file) else { return nil }
         self.holder = holder
         self.file = handle
+        write(["kind": "start", "panes": PaneAccess.isAllowed])
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -70,7 +76,8 @@ public final class DeckReport {
                               "frame": [frame.minX, frame.minY, frame.width, frame.height], "shown": deck.isShown,
                               "cards": count.map { $0 as Any } ?? NSNull(), "key": deck.isKey])
             }
-            write(["kind": "held", "decks": decks])
+            let reads = holder.reads
+            write(["kind": "held", "decks": decks, "reads": ["focused": reads.focused, "panes": reads.panes]])
             asking = false
         }
     }

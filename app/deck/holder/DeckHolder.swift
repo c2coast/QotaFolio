@@ -63,6 +63,8 @@ public final class DeckHolder {
 
     private(set) var held: [DeckSpot: Held] = [:]
     private(set) var binding = DeckBinding()
+    /// The reader of panes that the holder and its Decks ask, counted.
+    private let panes: CountedPanes
     private(set) var isOn = false
     private var last: [Deck] = []
     private let outside: Outside
@@ -88,8 +90,12 @@ public final class DeckHolder {
 
     init(outside: Outside, subsystem: String = "DeckHolder") {
         self.outside = outside
+        panes = CountedPanes(outside.panes)
         log = Logger(subsystem: subsystem, category: "deck")
     }
+
+    /// How many times the holder and its Decks have asked the reader of panes, for the focused pane and for a pane.
+    public var reads: (focused: Int, panes: Int) { panes.counts }
 
     /// Reads the hub's decks and the switch until `stop`. Each stream has this one reader.
     public func start(decks: AsyncStream<[Deck]>, isOn: AsyncStream<Bool>) {
@@ -150,7 +156,7 @@ public final class DeckHolder {
     /// session's pane. The binding takes it only while the session still says that its pane has the focus.
     private func readFocusedPane(for session: SessionID) {
         guard let process = outside.iTerm2() else { return }
-        let panes = outside.panes, before = focusRead
+        let panes = self.panes, before = focusRead
         focusRead = Task { [weak self] in
             await before?.value
             guard let pane = await Task.detached(operation: { panes.focusedPane(processID: process) }).value,
@@ -184,7 +190,7 @@ public final class DeckHolder {
     /// Makes, loads and shows the Deck of a spot. A page that does not load leaves its Deck hidden, and says why.
     private func open(_ spot: DeckSpot, _ shown: Shown) -> Held {
         var pane: DeckPane?
-        if case let .pane(handle) = spot { pane = DeckPane(handle, reader: outside.panes) }
+        if case let .pane(handle) = spot { pane = DeckPane(handle, reader: panes) }
         let deck = outside.make(shown.window, pane)
         deck.windowGone = { [weak self] in self?.windowGone(shown.window) }
         Task { [log] in
@@ -195,5 +201,28 @@ public final class DeckHolder {
         }
         deck.show()
         return Held(deck: deck, window: shown.window, session: shown.session, offered: nil)
+    }
+}
+
+/// A reader of panes that counts what it is asked, so that a lane's report can say how often the app reads iTerm2.
+final class CountedPanes: PaneSource, @unchecked Sendable {
+    private let source: any PaneSource
+    private let lock = NSLock()
+    private var focused = 0, read = 0
+
+    init(_ source: any PaneSource) {
+        self.source = source
+    }
+
+    var counts: (focused: Int, panes: Int) { lock.withLock { (focused, read) } }
+
+    func focusedPane(processID: pid_t) -> PaneHandle? {
+        lock.withLock { focused += 1 }
+        return source.focusedPane(processID: processID)
+    }
+
+    func read(_ pane: PaneHandle) -> Pane? {
+        lock.withLock { read += 1 }
+        return source.read(pane)
     }
 }
