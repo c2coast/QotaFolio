@@ -5,8 +5,8 @@ import Kit
 import Testing
 
 /// iTerm2's focused pane as a test sets it: a pane, or gone when the focus is in no pane. The next `silent` reads of
-/// it get no answer. It counts each read of it. It reads no pane, because the holder's Decks are stand-ins and a Deck
-/// reads its own pane.
+/// it get no answer. It counts each read of it. A pane's read gives the lines the test set for it, or gone: the
+/// holder reads lines only to guess a pane, because its Decks are stand-ins and a Deck reads its own pane.
 final class HandFocus: PaneSource, @unchecked Sendable {
     private let lock = NSLock()
     private var pane: PaneHandle?
@@ -25,6 +25,14 @@ final class HandFocus: PaneSource, @unchecked Sendable {
 
     var reads: Int { lock.withLock { count } }
 
+    /// The lines of each pane that a read finds.
+    var lines: [PaneHandle: [String]] {
+        get { lock.withLock { text } }
+        set { lock.withLock { text = newValue } }
+    }
+
+    private var text: [PaneHandle: [String]] = [:]
+
     func focusedPane(processID: pid_t) -> PaneAnswer<PaneHandle> {
         lock.withLock {
             count += 1
@@ -36,7 +44,10 @@ final class HandFocus: PaneSource, @unchecked Sendable {
         }
     }
 
-    func read(_ pane: PaneHandle) -> PaneAnswer<Pane> { .gone }
+    func read(_ pane: PaneHandle) -> PaneAnswer<Pane> {
+        guard let lines = lines[pane] else { return .gone }
+        return .found(Pane(bounds: .zero, firstCell: .zero, lines: lines))
+    }
 }
 
 /// The holder with panes: the Mac and the stand-in Decks of `HolderTests`, and iTerm2's focused pane set by hand. A
@@ -192,6 +203,50 @@ struct PaneHolderTests {
         mac.world = World(itermIsActive: false, front: T.w1)
         await Self.take(holder, [T.deck("a", .blurred, agents: 0)])
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        #expect(mac.panes.reads == 0)
+    }
+
+    /// The foot of a pane with one agent row under the prompt, and a plain shell's.
+    static let rows = ["────────", "❯", "────────", "  ⏸ mode line", "", "  ⏺ main", "  ◯ general-purpose  8s"]
+    static let shell = ["bash-3.2$"]
+
+    @Test("A session that says nothing of its focus takes the focused pane at its first agent when the pane shows agent rows")
+    func guessAtFirstAgent() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.focused = Self.p1
+        mac.panes.lines = [Self.p1: Self.rows]
+        await Self.take(holder, [T.deck("a", agents: 0)])
+        #expect(mac.panes.reads == 0, "no read before the first agent")
+        await Self.take(holder, [T.deck("a", agents: 2)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+        #expect(mac.made.map(\.pane) == [nil, Self.p1], "the Deck made over the window at the first agent moves to the pane")
+        #expect(mac.panes.reads == 1)
+    }
+
+    @Test("A focused pane with no agent rows is read four times and not taken, and a focus in no pane is read once")
+    func noGuess() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.focused = Self.p1
+        mac.panes.lines = [Self.p1: Self.shell]
+        await Self.take(holder, [T.deck("a", agents: 2)])
+        #expect(Set(holder.held.keys) == [.window(T.w1)])
+        #expect(mac.panes.reads == 4)
+        mac.panes.focused = nil
+        await Self.take(holder, [T.deck("a", agents: 0)])
+        await Self.take(holder, [T.deck("a", agents: 1)])
+        #expect(mac.panes.reads == 5)
+    }
+
+    @Test("A session that said its focus is not guessed for")
+    func noGuessAfterFocus() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.lines = [Self.p1: Self.rows]
+        await Self.take(holder, [T.deck("a", .blurred, agents: 0)])
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .blurred, agents: 2)])
         #expect(mac.panes.reads == 0)
     }
 }

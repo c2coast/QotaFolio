@@ -4,7 +4,10 @@
 // At each value of every session's deck it takes the events between the last value and this one, reads the world
 // once, and feeds them to `DeckBinding`, which says where each Deck lies and whose cards it shows. When a post says
 // that a session's lead's own pane has the focus, the holder reads iTerm2's focused pane off the main actor and feeds
-// it to the binding as that session's pane. A teammate's pane with the focus is never read as the lead's. Then it
+// it to the binding as that session's pane. A teammate's pane with the focus is never read as the lead's. At a
+// session's first agent, while its lead has said nothing of its focus, the holder reads iTerm2's focused pane too,
+// and gives it to the binding as a guess when its lines hold agent rows: Claude Code hears a pane's focus only when it
+// changes, so a session started in a pane and never left would otherwise wait for the focus to move. Then it
 // keeps exactly the Decks the binding names: it makes and shows the Deck of a spot that has none, offers each the
 // newest cards of its session, and closes the Deck of a spot the binding no longer names. A window that iTerm2 no
 // longer has is closed, and the binding forgets it.
@@ -95,8 +98,9 @@ public final class DeckHolder {
         log = Logger(subsystem: subsystem, category: "deck")
     }
 
-    /// How many times the holder and its Decks have asked the reader of panes, for the focused pane and for a pane.
-    public var reads: (focused: Int, panes: Int) { panes.counts }
+    /// How many times the holder and its Decks have asked the reader of panes, for the focused pane and for a pane, and
+    /// the CPU time the app's threads spent inside those reads, in seconds.
+    public var reads: (focused: Int, panes: Int, cpu: Double) { panes.counts }
 
     /// Reads the hub's decks and the switch until `stop`. Each stream has this one reader.
     public func start(decks: AsyncStream<[Deck]>, isOn: AsyncStream<Bool>) {
@@ -125,6 +129,7 @@ public final class DeckHolder {
             for event in events { binding.apply(event, in: world) }
             if isOn, world.itermIsActive {
                 for case let .leadFocus(session, .focused) in events { readFocusedPane(for: session) }
+                for case let .firstAgent(session) in events where binding.wantsGuess(session) { guessPane(for: session) }
             }
         }
         // A session ends when its window closes, and iTerm2 may keep a closed window for a while to undo the close.
@@ -188,6 +193,40 @@ public final class DeckHolder {
     /// How many times a read of the focused pane is asked while iTerm2 gives no answer.
     static let attempts = 3
 
+    /// Reads iTerm2's focused pane and its lines off the main actor, after the reads before it, and gives the pane to
+    /// the binding as the session's guessed pane when the lines hold agent rows. The post of the first agent may come
+    /// before Claude Code draws its rows, so a pane with no rows yet, or no answer, is read again, `guesses` times in
+    /// all, `guessPause` apart. A focus in no pane ends the guess. Each read takes about a millisecond.
+    private func guessPane(for session: SessionID) {
+        guard let process = outside.iTerm2() else { return }
+        let panes = self.panes, before = focusRead, pause = Self.guessPause
+        focusRead = Task { [weak self] in
+            await before?.value
+            for attempt in 0..<Self.guesses {
+                if attempt > 0 { try? await Task.sleep(for: pause) }
+                guard let wanted = self?.binding.wantsGuess(session), wanted, !Task.isCancelled else { return }
+                let answer = await Task.detached(operation: {
+                    panes.focusedPane(processID: process).flatMap { handle in panes.read(handle).map { (handle, $0) } }
+                }).value
+                guard let self, !Task.isCancelled else { return }
+                switch answer {
+                case let .found((handle, pane)) where AgentRows.find(in: pane.lines) != nil:
+                    binding.apply(.guessedPane(session, handle), in: outside.world())
+                    settle()
+                    return
+                case .gone:
+                    return
+                case .found, .unanswered:
+                    continue
+                }
+            }
+        }
+    }
+
+    /// How many times a guess reads the focused pane, and how long it waits between two reads.
+    static let guesses = 4
+    static let guessPause = Duration.milliseconds(250)
+
     /// Keeps exactly the Decks the binding names, each offered its session's newest cards. A Deck whose spot moved to
     /// another window is made again there.
     private func settle() {
@@ -226,25 +265,37 @@ public final class DeckHolder {
     }
 }
 
-/// A reader of panes that counts what it is asked, so that a lane's report can say how often the app reads iTerm2.
+/// A reader of panes that counts what it is asked, and the CPU time its callers' threads spend inside each read, so that
+/// a lane's report can say how often the app reads iTerm2 and what the reads cost the app. A read is a synchronous call
+/// on the caller's thread, so the thread's CPU clock before and after it holds the read's own work and nothing else.
 final class CountedPanes: PaneSource, @unchecked Sendable {
     private let source: any PaneSource
     private let lock = NSLock()
     private var focused = 0, read = 0
+    private var nanoseconds: UInt64 = 0
 
     init(_ source: any PaneSource) {
         self.source = source
     }
 
-    var counts: (focused: Int, panes: Int) { lock.withLock { (focused, read) } }
+    var counts: (focused: Int, panes: Int, cpu: Double) { lock.withLock { (focused, read, Double(nanoseconds) / 1e9) } }
 
     func focusedPane(processID: pid_t) -> PaneAnswer<PaneHandle> {
-        lock.withLock { focused += 1 }
-        return source.focusedPane(processID: processID)
+        timed(&focused) { source.focusedPane(processID: processID) }
     }
 
     func read(_ pane: PaneHandle) -> PaneAnswer<Pane> {
-        lock.withLock { read += 1 }
-        return source.read(pane)
+        timed(&read) { source.read(pane) }
+    }
+
+    private func timed<Value>(_ count: inout Int, _ call: () -> Value) -> Value {
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        let value = call()
+        let spent = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start
+        lock.withLock {
+            count += 1
+            nanoseconds += spent
+        }
+        return value
     }
 }

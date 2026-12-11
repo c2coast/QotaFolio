@@ -14,7 +14,8 @@
 //   primary screen. `shown` says whether the panel is ordered in: a Deck whose pane is in a tab that is not selected
 //   is held and out. `cards` is how many cards the page holds, or null before it answers. `reads` counts every read of
 //   iTerm2 through the reader of panes since the app started: `focused`, of the focused pane at a post that says a
-//   pane has the focus, and `panes`, of a Deck's pane.
+//   pane has the focus or at a first agent, and `panes`, of a Deck's pane or of the focused pane's lines, and `cpu`, the
+//   seconds of CPU time that the app's threads spent inside those reads.
 import DeckPanel
 import DeckWindow
 import Foundation
@@ -77,7 +78,7 @@ public final class DeckReport {
                               "cards": count.map { $0 as Any } ?? NSNull(), "key": deck.isKey])
             }
             let reads = holder.reads
-            write(["kind": "held", "decks": decks, "reads": ["focused": reads.focused, "panes": reads.panes]])
+            write(["kind": "held", "decks": decks, "reads": ["focused": reads.focused, "panes": reads.panes, "cpu": reads.cpu]])
             asking = false
         }
     }

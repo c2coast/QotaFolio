@@ -39,6 +39,9 @@ public nonisolated enum SessionEvent: Equatable, Sendable {
     case ended(SessionID)
     /// iTerm2's focused pane, read after the session said that its lead's pane has the focus.
     case pane(SessionID, PaneHandle)
+    /// iTerm2's focused pane, read at a session's first agent while its lead has said nothing of its focus, whose
+    /// lines hold agent rows.
+    case guessedPane(SessionID, PaneHandle)
 }
 
 /// Where a Deck lies: on a session's pane, or, for a session whose pane the app does not know, on its window.
@@ -73,6 +76,12 @@ public nonisolated struct Shown: Hashable, Sendable, Comparable {
 ///   the focus. A teammate's pane with the focus is the room's focus and never the session's pane. The read counts
 ///   only while the session still says so, and a pane is one session's: the newest session to claim it has it.
 ///   A session keeps its pane until it ends, its window closes, or another pane is read for it.
+/// - A session whose lead has said nothing of its focus at its first agent may take a guessed pane: iTerm2's focused
+///   pane, when its lines hold agent rows. Claude Code hears a pane's focus only when it changes, so a session started
+///   in a pane and never left says nothing, and its pane is the focused one. A guess never takes a pane that another
+///   session holds, counts only while the lead still says nothing and the session has agents and no pane, and is
+///   forgotten when the session's agents end, so a wrong guess lasts one run of agents at most. A pane read after a
+///   focus replaces it.
 /// - A session whose pane is known has a Deck on that pane while it has agents. The focus elsewhere hides nothing:
 ///   two sessions at work in two panes of one window each have a Deck. Whether the pane is on screen is the Deck's
 ///   to read.
@@ -92,6 +101,8 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
     private var order: [WindowNumber: [SessionID]] = [:]
     /// The pane of each session whose pane is known. No pane is two sessions'.
     private var panes: [SessionID: PaneHandle] = [:]
+    /// The sessions whose pane is a guess.
+    private var guessed: Set<SessionID> = []
 
     public init() {}
 
@@ -110,6 +121,7 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
             }
         case let .noAgents(session):
             working.remove(session)
+            if guessed.remove(session) != nil { panes[session] = nil }
         case let .ended(session):
             working.remove(session)
             focus[session] = nil
@@ -118,8 +130,21 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
         case let .pane(session, pane):
             guard leadFocus[session] == .focused, order.values.contains(where: { $0.contains(session) }) else { return }
             panes = panes.filter { $0.value != pane }
+            guessed = guessed.filter { panes[$0] != nil }
+            guessed.remove(session)
             panes[session] = pane
+        case let .guessedPane(session, pane):
+            guard wantsGuess(session), !panes.values.contains(pane) else { return }
+            panes[session] = pane
+            guessed.insert(session)
         }
+    }
+
+    /// Whether a guess of the session's pane would count now: its lead has said nothing of its focus, and it is bound
+    /// to a window, with agents and no pane.
+    public func wantsGuess(_ session: SessionID) -> Bool {
+        leadFocus[session, default: .unknown] == .unknown && working.contains(session) && panes[session] == nil
+            && order.values.contains { $0.contains(session) }
     }
 
     /// A window that iTerm2 no longer has is closed: the binding forgets every window that is not in `open`, the
@@ -130,6 +155,7 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
         order = order.filter { open.contains($0.key) }
         let bound = Set(order.values.joined())
         panes = panes.filter { bound.contains($0.key) }
+        guessed = guessed.filter { panes[$0] != nil }
     }
 
     /// Every Deck that shows, by where it lies. A window or a pane with no entry has no Deck.
@@ -156,6 +182,9 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
             order[window]?.removeAll { $0 == session }
             if order[window]?.isEmpty == true { order[window] = nil }
         }
-        if !keepingPane { panes[session] = nil }
+        if !keepingPane {
+            panes[session] = nil
+            guessed.remove(session)
+        }
     }
 }

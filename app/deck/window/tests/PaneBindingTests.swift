@@ -112,4 +112,30 @@ struct PaneBindingTests {
         #expect(run.play(.ended(Self.a), .focus(Self.a, .focused), .leadFocus(Self.a, .focused), .firstAgent(Self.a)) == [.window(Self.w1): Self.on(Self.w1, Self.a)],
                 "an ended session's pane goes with it")
     }
+
+    @Test("A session that says nothing of its focus takes a guessed pane at its first agent, until its agents end")
+    func guessedPane() {
+        var run = Run()
+        #expect(run.play(.firstAgent(Self.u), .guessedPane(Self.u, Self.p1)) == [.pane(Self.p1): Self.on(Self.w1, Self.u)])
+        // The agents end, and the guess goes with them: the next first agent is over the window until a guess comes again.
+        #expect(run.play(.noAgents(Self.u), .firstAgent(Self.u)) == [.window(Self.w1): Self.on(Self.w1, Self.u)])
+        #expect(run.play(.guessedPane(Self.u, Self.p1)) == [.pane(Self.p1): Self.on(Self.w1, Self.u)])
+        // The lead's pane gets the focus, and the pane read then is the session's, now for good.
+        #expect(run.play(.leadFocus(Self.u, .focused), .pane(Self.u, Self.p2), .noAgents(Self.u), .firstAgent(Self.u))
+            == [.pane(Self.p2): Self.on(Self.w1, Self.u)])
+    }
+
+    @Test("A guess does not count once the lead has said its focus, nor for a session with no agents, nor for another session's pane")
+    func guessRefused() {
+        var said = Run()
+        #expect(said.play(.leadFocus(Self.a, .blurred), .firstAgent(Self.a), .guessedPane(Self.a, Self.p1)) == [.window(Self.w1): Self.on(Self.w1, Self.a)])
+        var idle = Run()
+        #expect(idle.play(.guessedPane(Self.u, Self.p1), .firstAgent(Self.u)) == [.window(Self.w1): Self.on(Self.w1, Self.u)])
+        // b holds p1 in w1. u starts its first agent in w2, and the focused pane read is still b's p1.
+        var held = Run()
+        _ = held.play(.focus(Self.b, .focused), .leadFocus(Self.b, .focused), .pane(Self.b, Self.p1), .firstAgent(Self.b))
+        let w2 = World(itermIsActive: true, front: Self.w2)
+        #expect(held.play(.firstAgent(Self.u), .guessedPane(Self.u, Self.p1), in: w2)
+            == [.pane(Self.p1): Self.on(Self.w1, Self.b), .window(Self.w2): Self.on(Self.w2, Self.u)])
+    }
 }
