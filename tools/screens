@@ -9,6 +9,9 @@ on screen), feeds the bytes that Claude Code wrote into a terminal emulator, and
 agents were at work, which must be the count the table says. It writes that moment as one line of text for each row of the grid, with no trailing spaces,
 into app/deck/window/tests/fixtures/<name>.txt.
 
+A wide character is followed by a space for its second cell, as a read of a pane gives it, so that one character of a
+line is one cell.
+
 Run it again when Claude Code changes what it draws: the tests of app/deck/window/tests/RowsTests.swift read the
 files, and say by hand-worked counts which row and which column each file holds.
 
@@ -45,6 +48,13 @@ def pyte():
         subprocess.run(["/usr/bin/python3", "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--target", PYLIB, "pyte==0.8.2"], check=True)
         import pyte
     return pyte
+
+
+def grid(screen):
+    """The rows of the emulator's grid as a real read of iTerm2 gives them, one character for each cell. A wide
+    character covers two cells, and pyte leaves the second one empty and drops it from `display`. iTerm2's own text
+    holds a placeholder for it, which the reader of panes makes a space, so the row holds a space after the character."""
+    return ["".join(cell.data or " " for cell in (screen.buffer[y][x] for x in range(screen.columns))) for y in range(screen.lines)]
 
 
 def agents_at_work(lines):
@@ -119,7 +129,7 @@ def best_screen(logs, cols, rows):
         fed = end
         if i + 1 < len(reads) and reads[i + 1][0] - when < 0.04:
             continue
-        lines = [line.rstrip() for line in screen.display]
+        lines = [line.rstrip() for line in grid(screen)]
         n = agents_at_work(lines)
         if n >= count and whole(lines, cols):
             best, count = lines, n

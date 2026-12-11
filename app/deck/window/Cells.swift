@@ -1,25 +1,28 @@
 import Foundation
 
-/// How many cells of a terminal's grid a text covers.
+/// How many cells of a terminal's grid the start of a row covers.
 ///
-/// A grid holds one character in each cell, except that a wide character, such as a Chinese character or an emoji
-/// drawn as a picture, covers two. The rows' columns are counted in cells, because a cell is what has a width on
-/// the screen. A character that has no width of its own, such as an accent that joins the one before it, is one
-/// character with that one and adds no cell.
+/// A row of `Pane.lines` holds one `Character` for each cell. iTerm2 writes a wide character, such as a Chinese
+/// character or an emoji drawn as a picture, in two cells, and its text holds a placeholder for the second, which
+/// the reader of panes turns into a space. So a wide character is followed by a space in the row, and the two
+/// together are its two cells. A column is therefore the count of `Character`s before it, with one exception: a
+/// text cut off after a wide character has lost that space, and its second cell is still covered.
 public nonisolated enum Cells {
-    /// The cells a text covers.
+    /// The cells that a part of a row covers, from its first cell: its characters, and one more when it ends in a
+    /// wide character, whose space is not in it.
     public static func count(_ text: some StringProtocol) -> Int {
-        text.reduce(0) { $0 + width(of: $1) }
+        guard let last = text.last else { return 0 }
+        return text.count + (isWide(last) ? 1 : 0)
     }
 
-    /// The cells one character covers: 2 for a wide one and 1 for any other.
-    public static func width(of character: Character) -> Int {
+    /// Whether a character is drawn in two cells: East Asian Wide or Fullwidth, or an emoji drawn as a picture. An
+    /// emoji selector says how the character before it is drawn: 16 as a picture, 15 as text.
+    public static func isWide(_ character: Character) -> Bool {
         let scalars = character.unicodeScalars
-        guard let first = scalars.first else { return 0 }
-        // An emoji selector says how the character before it is drawn: 16 as a picture, two cells, 15 as text, one.
-        if scalars.contains("\u{FE0F}") { return 2 }
-        if scalars.contains("\u{FE0E}") { return 1 }
-        return isWide(first) ? 2 : 1
+        guard let first = scalars.first else { return false }
+        if scalars.contains("\u{FE0F}") { return true }
+        if scalars.contains("\u{FE0E}") { return false }
+        return isWide(first)
     }
 
     /// Whether a scalar is wide: East Asian Wide or Fullwidth, or an emoji drawn as a picture without a selector.

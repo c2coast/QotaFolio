@@ -11,7 +11,8 @@ import Foundation
 ///
 /// The rows are found by that shape wherever they are, and not by where the pane's foot is. A screen that holds
 /// no such block gives nothing, and the Deck is then at the pane's bottom right. Lines count from 0 at the top, and
-/// columns count from 0 at the left, both in cells (`Cells`): a wide character counts as two.
+/// columns count from 0 at the left, both in cells (`Cells`). A row holds one character for each cell, and a wide
+/// character is followed by a space for its second cell, as `Pane.lines` says.
 public nonisolated struct AgentRows: Equatable, Sendable {
     /// The line of the main row, the top of the block.
     public let first: Int

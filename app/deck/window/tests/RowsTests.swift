@@ -86,20 +86,35 @@ struct RowsTests {
         #expect(AgentRows.find(in: lines)?.first == 46)
     }
 
-    @Test("A wide character counts as two cells in the columns, and a name's end is in cells")
-    func wideNames() {
-        // "  ◯ 日本語  名前" is 11 characters and 16 cells: 4 for the mark, 6 for three wide characters, 2 for the gap, 4 for two.
-        // Ten spaces follow, so "3s" begins at character 21, which is cell 26.
-        let lines = [
+    /// The foot of a pane around one agent row: a prompt's rules, a mode line and the main row.
+    static func foot(_ row: String) -> [String] {
+        [
             "────────────────────────────────",
             "❯",
             "────────────────────────────────",
             "  ⏸ mode line",
             "",
             "  ⏺ main",
-            "  ◯ 日本語  名前          3s",
+            row,
         ]
-        #expect(AgentRows.find(in: lines) == AgentRows(first: 5, last: 6, rule: 2, namesEnd: 16, timesBegin: 26))
+    }
+
+    @Test("A wide character is followed by a space for its second cell, so a column is the count of characters before it")
+    func wideNames() {
+        // As the pane's rows give it: the mark and its spaces are 4 cells, "日本語" is three wide characters, each with its
+        // space, 6 cells, two spaces, "名前" 4 cells, and ten spaces. So the names end at 4 + 6 + 2 + 4 = 16, and "3s" begins
+        // at 16 + 10 = 26. Counting each wide character as two would have said 22 and 32.
+        let row = "  ◯ " + "日 本 語 " + "  " + "名 前 " + String(repeating: " ", count: 10) + "3s"
+        #expect(row.count == 28)
+        #expect(AgentRows.find(in: Self.foot(row)) == AgentRows(first: 5, last: 6, rule: 2, namesEnd: 16, timesBegin: 26))
+    }
+
+    @Test("A name that ends in a wide character ends after its second cell, which the end of the text leaves out")
+    func wideAtTheEnd() {
+        // "  ◯ plan  " is 10 cells, "日本" 4 more, so the names end at 14. Three spaces follow, so "8s" begins at 17. The
+        // characters before the names' end are 13, because the second cell of 本 is a space that the end drops.
+        let row = "  ◯ plan  " + "日 本 " + "   " + "8s"
+        #expect(AgentRows.find(in: Self.foot(row)) == AgentRows(first: 5, last: 6, rule: 2, namesEnd: 14, timesBegin: 17))
     }
 
     @Test("Times of minutes and hours are read, and a name that ends in a time of its own is still a name")
