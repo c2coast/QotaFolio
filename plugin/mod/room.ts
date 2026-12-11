@@ -321,7 +321,7 @@ export class Room {
   }
 
   /** The whole Room: the main loop's row, then a row for each agent in the list taken last, and for each agent that
-   * list let go whose end the mod heard. A row carries its lines only when `want` names it. */
+   * list let go whose end the mod heard. A row carries its lines when `want` names it, and in that last naming. */
   statements(want: ReadonlySet<string>): Statement[] {
     const main = this.notes.get('main')!
     const { model, effort, tokens, window, startedAt } = this.own
@@ -333,6 +333,8 @@ export class Room {
     const parting = [...this.notes.values()].flatMap(a => (a.parting ? [a.parting] : []))
     for (const l of [...this.listed.values(), ...parting]) {
       const a = this.notes.get(l.id)
+      // The last post that names an agent the list let go carries its lines, as no later post can.
+      const lines = want.has(l.id) || a?.parting === l
       const heard = a?.heard ?? null
       // Inside the agent.report hook the list still says the agent runs, and a headless session's list can let it go
       // just after without saying it ended: the end the mod heard is said then.
@@ -345,7 +347,7 @@ export class Room {
         id: l.id, kind: l.kind, parent: l.parent, name: l.name, description: l.description, type: l.type,
         model: l.model, effort: l.effort, context: contextOf(l.tokens, l.window), status, doing, startedAt: l.startedAt,
         endedAt, failure: endedAt !== null ? (a?.failure ?? null) : null, text: a?.text ?? 0,
-        ...(want.has(l.id) ? { lines: copy(a?.lines ?? []) } : {}),
+        ...(lines ? { lines: copy(a?.lines ?? []) } : {}),
       })
     }
     return rows

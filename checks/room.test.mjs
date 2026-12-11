@@ -140,7 +140,11 @@ test("what an agent is doing, as it works: thinking, writing, its call typed the
 test("an agent's context is what Claude Code's list said of it last, and the main loop's is its last request's whole input and output", () => {
   const listed = new Map();
   for (const e of events) if (e.ev === "roster") for (const l of e.agents) listed.set(l.id, l);
-  for (const [id, l] of listed) assert.deepEqual(view.get(id).context, { tokens: l.tokens, window: l.window }, id);
+  for (const [id, l] of listed) {
+    // The failing one's only request was refused, so no request measured its context.
+    const measured = view.get(id).description !== "fan failing one";
+    assert.deepEqual(view.get(id).context, measured ? { tokens: l.tokens, window: l.window } : null, id);
+  }
   const usage = events.filter((e) => e.agent === "main" && e.ev === "chunk" && e.chunk.kind === "stop").at(-1).chunk.usage;
   const tokens = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens + usage.output_tokens;
   assert.deepEqual(view.get("main").context, { tokens, window: 1000000 });

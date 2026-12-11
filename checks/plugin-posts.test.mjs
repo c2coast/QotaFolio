@@ -53,6 +53,14 @@ test("a post names the main loop and every agent in Claude Code's list, each as 
   ]);
 });
 
+test("a count of 0 tokens in the list is a context no request has measured yet, and a post says none", async () => {
+  // Claude Code 2.1.341 lists tokenCount 0 for an agent until its first request comes back, and for a teammate in a pane.
+  const list = [entry("a1", { tokenCount: 0, contextWindowSize: 1_000_000 }), entry("a2", { tokenCount: 2000, contextWindowSize: 1_000_000 })];
+  const state = mac({ run: no, fetch: answers(), list });
+  await begin(state);
+  assert.deepEqual(posts(state)[0].body.agents.slice(1).map((a) => a.context), [null, { tokens: 2000, window: 1_000_000 }]);
+});
+
 test("the app's answer names the agents whose lines it lacks, and the next post goes at once with their lines alone", async () => {
   const state = mac({ run: no, fetch: answers([], ["main"], []) });
   await begin(state);

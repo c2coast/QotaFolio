@@ -98,7 +98,7 @@ export function listedOf(list: unknown, t: number): Listed[] {
     status: String(a.status ?? ''),
     model: text(a.lastRequest?.model) ?? text(a.model),
     effort: word(a.lastRequest?.effort) ?? word(a.effort),
-    tokens: count(a.tokenCount),
+    tokens: count(a.tokenCount) || null, // 0 until a request has come back: not measured yet
     window: count(a.contextWindowSize),
     startedAt: time(a.startTime) ?? t,
     lastAt: time(a.lastRequest?.at),

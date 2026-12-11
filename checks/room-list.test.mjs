@@ -99,8 +99,10 @@ test("an agent the list lets go is posted once more with the end the mod heard, 
   room.take(roster(11, listed("a1"), listed("a2")));
   room.take({ t: 20, ev: "report", agent: "a1", status: "finished", text: "Done." });
   room.take(roster(21));
+  // No later post names it, so this one carries its lines though the app has not asked for them yet.
   const a1 = rows(room).a1;
-  assert.deepEqual([ids(room), a1.status, a1.endedAt, a1.doing.phase], [["main", "a1"], "finished", 20, "ended"]);
+  assert.deepEqual([ids(room), a1.status, a1.endedAt, a1.doing.phase, a1.text], [["main", "a1"], "finished", 20, "ended", 1]);
+  assert.deepEqual(a1.lines, [{ t: 10, kind: "message", from: "main", text: "Go." }]);
   room.take(roster(22));
   assert.deepEqual(ids(room), ["main"]);
 });
