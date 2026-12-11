@@ -133,12 +133,17 @@ cmd_launch() {
   ln -sfn "$dir" "$EVIDENCE_ROOT/latest"
   echo "$dir" >"$RUN/evidence"
   : >"$RUN/app.log"
+  # Every launch has a fresh scratch Claude home, with an empty .claude folder and no link. The app connects Claude Code
+  # only in a home that its launch names, so a press of Connect makes its link here and never in the owner's ~/.claude.
+  local claude_home="$RUN/claude-home"
+  rm -rf "$claude_home"
+  mkdir -p "$claude_home/.claude"
   # The app's own stdout carries the stage's QF_ lines. It is started from this shell, by path, so the pid
   # below is the app itself and nothing else is ever signalled.
-  env "QOTAFOLIO_RECORDING=$RECORDINGS/$recording" "$@" nohup "$APP/Contents/MacOS/QotaFolio" >"$RUN/app.log" 2>&1 </dev/null &
+  env "QOTAFOLIO_RECORDING=$RECORDINGS/$recording" "QOTAFOLIO_CLAUDE_HOME=$claude_home" "$@" nohup "$APP/Contents/MacOS/QotaFolio" >"$RUN/app.log" 2>&1 </dev/null &
   local pid=$!
   echo "$pid" >"$RUN/pid"
-  printf '%s\n' "QOTAFOLIO_RECORDING=$RECORDINGS/$recording" "$@" >"$dir/launch.env"
+  printf '%s\n' "QOTAFOLIO_RECORDING=$RECORDINGS/$recording" "QOTAFOLIO_CLAUDE_HOME=$claude_home" "$@" >"$dir/launch.env"
   note "launch $recording $*" "launch.env"
   local ready
   ready=$("$AX" wait "$pid" 'id=qotafolio.statusItem' 20) || {
@@ -379,6 +384,8 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv build                               xcodegen + Debug build of the lane, about 30 s cold
   qfv list                                the recordings, from recordings/usage/
   qfv launch <recording> [QOTAFOLIO_UI_X=v ...]   start the stage on a recording; prints its accounts' ids
+                                          each launch makes a fresh scratch Claude home, $RUN/claude-home, with an empty
+                                          .claude in it, and names it to the app as QOTAFOLIO_CLAUDE_HOME
   qfv id <account>                        the id the stage gave that account, bare, for a selector
   qfv doctor                              is this lane worth driving? read-only
   qfv ax tree [depth]                     the accessibility tree of the lane's instance

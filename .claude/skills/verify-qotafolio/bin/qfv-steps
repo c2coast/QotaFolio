@@ -5,12 +5,14 @@
   qfv-steps --selftest
 
 `qfv steps` runs this on the lane's running instance, started by `qfv launch <recording>` on a first launch. It opens the
-panel as a person does, reads the first steps, presses the step that opens System Settings, opens Settings at its Health tab
-and reads the list, closes the first steps with their cross, and reads that they stay closed.
+panel as a person does, reads the first steps, presses the step that opens System Settings, presses Connect Claude Code and
+reads the link it made in the launch's scratch home, reads that the step leaves the plate, opens Settings at its Health tab
+and reads the list, closes the first steps with their cross (when a step still waits), and reads that they stay closed.
 
 What it holds each text to is written below by hand, from the Health list's contract and what a lane's app is: no login item,
-the connection a seam that answers "not connected", the Deck off unless the launch said QOTAFOLIO_UI_DECK=1, no session. It is
-never worked out by the Health list's own code. Two facts are the Mac's and are read, not assumed: whether the lane's app may
+Claude Code connected only when the launch named a scratch home, QOTAFOLIO_CLAUDE_HOME, which `qfv launch` makes fresh with an
+empty .claude folder in it (with none, the list has no Claude Code line), the Deck off unless the launch said
+QOTAFOLIO_UI_DECK=1, no session. It is never worked out by the Health list's own code. Two facts are the Mac's and are read, not assumed: whether the lane's app may
 read iTerm2's panes (the same exact text is held either way, so is the list that follows from it), and the version of macOS,
 which names the pane of System Settings.
 
@@ -59,7 +61,8 @@ class Row:
         return f"{self.name}, {self.state}"
 
 
-def rows(recording, panes_allowed, deck_on, macos):
+def rows(recording, panes_allowed, deck_on, macos, claude=None):
+    """The Health list. `claude` is None when the lane has no scratch home (no line), "open" before Connect, "connected" after."""
     out = []
     accounts = ACCOUNTS[recording]
     if not accounts:
@@ -69,8 +72,11 @@ def rows(recording, panes_allowed, deck_on, macos):
             out.append(Row(f"accounts.{name}", f"Account · {name}", "ok", f"{name} is signed in."))
         else:
             out.append(Row(f"accounts.{name}", f"Account · {name}", "broken", f"{name} needs its sign in.", None, "Sign In…"))
-    out.append(Row("claudeCode", "Claude Code", "needs you", "Claude Code is not connected to QotaFolio.",
-                   "A Claude Code session that is open then needs /reload-plugins.", "Connect Claude Code", setup=True))
+    if claude == "open":
+        out.append(Row("claudeCode", "Claude Code", "needs you", "Claude Code is not connected to QotaFolio.",
+                       "A Claude Code session that is open then needs /reload-plugins.", "Connect Claude Code", setup=True))
+    elif claude == "connected":
+        out.append(Row("claudeCode", "Claude Code", "ok", "Claude Code is connected to QotaFolio.", setup=True))
     out.append(Row("deck", "The Deck", "ok", "The Deck shows over iTerm2.") if deck_on
                else Row("deck", "The Deck", "off", "The Deck is off.", None, "Turn On"))
     if panes_allowed:
@@ -168,11 +174,11 @@ def judge_panel(roots, lines, recording, plate_wanted=True):
     """The panel's first steps. `plate_wanted` is false once the person has closed them."""
     out = []
     plate = first(roots, has_id(PLATE))
-    if not plate_wanted:
+    steps = first_steps(lines, recording)
+    if not plate_wanted or not steps:   # the plate leaves by itself when no step waits
         return [("the panel shows no first steps", plate is None, f"the plate is there: {raw(plate)}" if plate else "")]
     if plate is None:
         return [("the panel shows the first steps", False, f"no element has id {PLATE}")]
-    steps = first_steps(lines, recording)
     if recording == "empty":
         out.append(("the empty state says \"No accounts yet\"", first(roots, lambda n: any("No accounts yet" in t for t in texts(n))) is not None, "no such text"))
         ask = first(roots, has_id("qotafolio.footer.addAccount"))
@@ -206,6 +212,33 @@ def judge_health(roots, lines):
     out.append((f"the summary says {want!r}", head is not None and want in texts(head), "no summary" if head is None else raw(head)))
     out += judge_rows(roots, "qotafolio.health", lines, True)
     out.append((f"the footer says {FOOTER!r}", first(roots, lambda n: FOOTER in texts(n)) is not None, "no text says it"))
+    return out
+
+
+def app_of(executable):
+    """The .app folder of an executable inside a bundle, or None."""
+    head, sep, _ = executable.partition(".app/Contents/MacOS/")
+    return head + ".app" if sep else None
+
+
+def running_app(pid):
+    """The .app folder of the running pid's executable, or None."""
+    return app_of(subprocess.run(["/bin/ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True).stdout.strip())
+
+
+def judge_link(home, app):
+    """What a press of Connect made in the scratch home: a symbolic link to the running app's Plugin folder."""
+    link, tail = f"{home}/.claude/skills/qotafolio", "/Contents/Resources/Plugin"
+    is_link = os.path.islink(link)
+    out = [(f"the link {link} exists and is a symbolic link", is_link, "it is not a symbolic link" if os.path.lexists(link) else "nothing is there")]
+    if not is_link:
+        return out
+    dest = os.path.normpath(os.path.join(os.path.dirname(link), os.readlink(link)))
+    out.append((f"its destination ends with .app{tail}", dest.endswith(".app" + tail), f"it is {dest}"))
+    dest_app = dest[:-len(tail)] if dest.endswith(tail) else dest
+    out.append((f"its .app is the running app's, {app}", app is not None and os.path.realpath(dest_app) == os.path.realpath(app),
+                f"its .app is {dest_app}"))
+    out.append(("the link reaches a folder", os.path.isdir(link), f"{dest} is not a folder"))
     return out
 
 
@@ -325,15 +358,18 @@ def main(argv):
     macos = subprocess.run(["/usr/bin/sw_vers", "-productVersion"], capture_output=True, text=True).stdout.strip() or "27.0"
     launch_env = open(f"{evidence}/launch.env").read() if os.path.exists(f"{evidence}/launch.env") else ""
     deck_on = "QOTAFOLIO_UI_DECK=1" in launch_env
-    run.say(f"      macOS {macos}; the Deck {'on' if deck_on else 'off'} on this lane")
+    claude_home = next((l.split("=", 1)[1] for l in launch_env.splitlines() if l.startswith("QOTAFOLIO_CLAUDE_HOME=")), None)
+    run.say(f"      macOS {macos}; the Deck {'on' if deck_on else 'off'} on this lane; "
+            + (f"Claude Code's scratch home {claude_home}" if claude_home else "no scratch home, so no Claude Code line"))
 
     run.check("a first launch: the first steps are not over in the lane's preferences", run.over_key() is None,
               f"{OVER_KEY} is {run.over_key()!r}: run qfv clean, then launch the recording again")
 
     # 1. The panel's first steps.
     run.check("the panel opens from the batteries", run.open_panel(), "press id=qotafolio.statusItem did not show id=qotafolio.panel")
+    claude = "open" if claude_home else None
     plate = run.wait_for(lambda roots: first(roots, has_id(PLATE)), 10)
-    if plate is None:
+    if plate is None and first_steps(rows(recording, True, deck_on, macos, claude), recording):
         run.check("the panel shows the first steps within 10 s", False, f"no element has id {PLATE}; see panel-first-steps.ax.json")
         run.snap("panel-first-steps", run.tree())
         return finish(run)
@@ -342,13 +378,32 @@ def main(argv):
     panes_row_in_plate = first(run.tree(), has_id(f"{PLATE}.panes")) is not None
     panes_allowed = not panes_row_in_plate
     run.say(f"      the lane's app {'may not' if panes_row_in_plate else 'may'} read iTerm2's panes; the exact text of that line is held either way")
-    lines = rows(recording, panes_allowed, deck_on, macos)
+    lines = rows(recording, panes_allowed, deck_on, macos, claude)
 
     roots, results = run.settle(lambda r: judge_panel(r, lines, recording), 8)
     run.snap("panel-first-steps", roots)
     run.check_all(results)
     if panes_row_in_plate:
         run.press_opens_access_settings(f"id={PLATE}.panes.step", "the panel's panes step")
+
+    # 1b. Connect Claude Code: the press makes the link in the scratch home, and the step leaves the plate.
+    if claude_home:
+        link = f"{claude_home}/.claude/skills/qotafolio"
+        run.check("before the press, the scratch home holds a .claude folder and nothing at skills/qotafolio",
+                  os.path.isdir(f"{claude_home}/.claude") and not os.path.lexists(link), f"{claude_home} holds {sorted(os.listdir(claude_home)) if os.path.isdir(claude_home) else 'nothing'}")
+        pressed = run.open_panel() and run.press(f"id={PLATE}.claudeCode.step")[0]
+        run.check("the Connect Claude Code button presses", pressed, "the panel or the button did not answer")
+        if not pressed:
+            return finish(run)
+        end = time.time() + 4
+        while not os.path.lexists(link) and time.time() < end:
+            time.sleep(0.3)
+        run.check_all(judge_link(claude_home, running_app(pid)))
+        lines = rows(recording, panes_allowed, deck_on, macos, "connected")
+        roots, results = run.settle(lambda r: judge_panel(r, lines, recording), 4)
+        run.snap("panel-connected", roots)
+        run.check("the plate's Claude Code row leaves within 4 s", first(roots, has_id(f"{PLATE}.claudeCode")) is None, "the row is still there")
+        run.check_all(results)
 
     # 2. Settings, at its Health tab.
     ok = run.open_panel() and run.press("id=qotafolio.footer.more")[0]
@@ -365,16 +420,19 @@ def main(argv):
         if not panes_allowed:
             run.press_opens_access_settings("id=qotafolio.health.panes.step", "the Health tab's panes step")
 
-    # 3. The cross closes the first steps for good.
-    run.check("the panel opens again with the first steps still there", run.open_panel() and run.wait_for(lambda r: first(r, has_id(PLATE)), 6) is not None,
-              "the plate left before the cross was pressed")
-    run.check("the cross presses", run.press(f"id={PLATE}.close")[0], "AXPress failed")
-    gone = run.wait_for(lambda r: True if first(r, has_id(PLATE)) is None else None, 4) is True
-    run.check("the plate leaves when the cross is pressed", gone, "the plate is still there 4 s after")
-    end = time.time() + 4
-    while run.over_key() is None and time.time() < end:
-        time.sleep(0.3)
-    run.check(f"the preferences keep it: {OVER_KEY} is 1", run.over_key() == "1", f"it is {run.over_key()!r}")
+    # 3. The cross closes the first steps for good, when a step still waits for it to close.
+    if first_steps(lines, recording):
+        run.check("the panel opens again with the first steps still there", run.open_panel() and run.wait_for(lambda r: first(r, has_id(PLATE)), 6) is not None,
+                  "the plate left before the cross was pressed")
+        run.check("the cross presses", run.press(f"id={PLATE}.close")[0], "AXPress failed")
+        gone = run.wait_for(lambda r: True if first(r, has_id(PLATE)) is None else None, 4) is True
+        run.check("the plate leaves when the cross is pressed", gone, "the plate is still there 4 s after")
+        end = time.time() + 4
+        while run.over_key() is None and time.time() < end:
+            time.sleep(0.3)
+        run.check(f"the preferences keep it: {OVER_KEY} is 1", run.over_key() == "1", f"it is {run.over_key()!r}")
+    else:
+        run.say("      no step waits, so the plate left by itself and there is no cross to press")
     run.close_panel()
     run.open_panel()
     time.sleep(2.5)   # the board reads once a second: a plate that comes back would be back by now
@@ -423,7 +481,7 @@ def selftest():
 
     for recording in ACCOUNTS:
         for allowed in (False, True):
-            lines = rows(recording, allowed, False, "27.2.1")
+            lines = rows(recording, allowed, False, "27.2.1", "open")
             plate = [node(PLATE, kids=[node(None, TITLE, TITLE), node(f"{PLATE}.close", CLOSE_LABEL, None, "AXButton")] + row_nodes(PLATE, first_steps(lines, recording), False),
                           frame={"x": 0, "y": 1000, "w": 100, "h": 100})]
             cards = [node("qotafolio.footer.addAccount", None, None, "AXButton", {"x": 0, "y": 100, "w": 50, "h": 40}) | {"title": "Add your first account…"},
@@ -452,8 +510,65 @@ def selftest():
             expect(f"{recording}/{allowed}: right Health list", judge_health(health, lines), True)
             health[0]["children"] = [h for h in health[0]["children"] if h.get("id") != "qotafolio.health.deck.step"]
             expect(f"{recording}/{allowed}: the Deck's button missing", judge_health(health, lines), False)
-    expect("summary of two waiting", [("s", summary(rows("empty", False, False, "27.2")) == "3 steps wait for you.", "")], True)
-    expect("summary of one broken", [("s", summary(rows("mixed", True, False, "27.2")) == "1 step waits for you. 1 part stopped working.", "")], True)
+    expect("summary of two waiting", [("s", summary(rows("empty", False, False, "27.2", "open")) == "3 steps wait for you.", "")], True)
+    expect("summary of one broken", [("s", summary(rows("mixed", True, False, "27.2", "open")) == "1 step waits for you. 1 part stopped working.", "")], True)
+    # Connect Claude Code: the line turns to connected, its step leaves the plate, and the summary counts one step fewer.
+    def health_of(lines):
+        w = [node("w", "QotaFolio Settings", None, "AXWindow", kids=[node(None, t, "1" if t == "Health" else "0", "AXRadioButton") | {"title": t, "label": t} for t in TABS]
+                  + [node("qotafolio.health.summary", None, summary(lines)), node(None, FOOTER, FOOTER)] + row_nodes("qotafolio.health", lines, True))]
+        return w
+
+    def panel_of(lines, recording):
+        steps = first_steps(lines, recording)
+        ask = [node("qotafolio.footer.addAccount", None, None, "AXButton", {"x": 0, "y": 100, "w": 50, "h": 40}) | {"title": "Add your first account…"},
+               node(None, "No accounts yet", "No accounts yet")] if recording == "empty" else \
+            [node(f"qotafolio.account.{i}.summary", n, "x", "AXButton", {"x": 0, "y": 100 * i, "w": 50, "h": 40}) for i, (n, _) in enumerate(ACCOUNTS[recording], 1)]
+        plate = [node(PLATE, kids=[node(None, TITLE, TITLE), node(f"{PLATE}.close", CLOSE_LABEL, None, "AXButton")] + row_nodes(PLATE, steps, False),
+                      frame={"x": 0, "y": 1000, "w": 100, "h": 100})] if steps else []
+        return [node("qotafolio.panel", kids=ask + plate)]
+
+    for recording in ACCOUNTS:
+        for allowed in (False, True):
+            tag = f"{recording}/{allowed}"
+            opened, done = (rows(recording, allowed, False, "27.2.1", c) for c in ("open", "connected"))
+            expect(f"{tag}: connected, the Health list", judge_health(health_of(done), done), True)
+            expect(f"{tag}: the connected list still shows the button", judge_health(health_of(opened), done), False)
+            expect(f"{tag}: the open list against the connected tree", judge_health(health_of(done), opened), False)
+            expect(f"{tag}: connected, the plate", judge_panel(panel_of(done, recording), done, recording), True)
+            expect(f"{tag}: connected, the plate still holds the Claude Code row", judge_panel(panel_of(opened, recording), done, recording), False)
+            if allowed:   # no step waits: the plate itself leaves
+                expect(f"{tag}: connected, the plate stays with no step waiting", judge_panel(panel_of(opened, recording), done, recording), False)
+                expect(f"{tag}: connected, no plate", judge_panel([node("qotafolio.panel")], done, recording), True)
+            none = rows(recording, allowed, False, "27.2.1", None)
+            expect(f"{tag}: no scratch home, no Claude Code row", judge_health(health_of(none), none), True)
+            expect(f"{tag}: no scratch home, a Claude Code row shows", judge_health(health_of(opened), none), False)
+    expect("summary connected, panes waiting", [("s", summary(rows("empty", False, False, "27.2", "connected")) == "2 steps wait for you.", "")], True)
+    expect("summary connected, nothing waiting", [("s", summary(rows("face", True, False, "27.2", "connected")) == "Everything is set up.", "")], True)
+
+    # The link a press of Connect makes.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        home, app = f"{tmp}/home", f"{tmp}/Run.app"
+        os.makedirs(f"{home}/.claude/skills")
+        os.makedirs(f"{app}/Contents/Resources/Plugin")
+        os.makedirs(f"{tmp}/Other.app/Contents/Resources/Plugin")
+        link = f"{home}/.claude/skills/qotafolio"
+        expect("no link yet", judge_link(home, app), False)
+        os.symlink(f"{app}/Contents/Resources/Plugin", link)
+        expect("the right link", judge_link(home, app), True)
+        os.remove(link)
+        os.symlink(f"{tmp}/Other.app/Contents/Resources/Plugin", link)
+        expect("a link into another app", judge_link(home, app), False)
+        os.remove(link)
+        os.symlink(f"{app}/Contents/Resources", link)
+        expect("a link to another folder", judge_link(home, app), False)
+        os.remove(link)
+        os.symlink(f"{app}/Contents/Resources/Missing", link)
+        expect("a link to nothing", judge_link(home, app), False)
+        os.remove(link)
+        os.makedirs(link)
+        expect("a folder and no link", judge_link(home, app), False)
+    expect("the app of an executable", [("a", app_of("/x/My Apps/QotaFolio.app/Contents/MacOS/QotaFolio") == "/x/My Apps/QotaFolio.app" and app_of("/usr/bin/python3") is None, "")], True)
     expect("macOS 27.2 pane", [("p", pane_names("27.2.1") == "Device Control and Data Access", "")], True)
     expect("macOS 27.3 pane", [("p", pane_names("27.3") == "System & App Protection Override or Accessibility", "")], True)
     expect("macOS 26 pane", [("p", pane_names("26.4") == "Accessibility", "")], True)
