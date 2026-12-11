@@ -18,6 +18,7 @@ an agent holds only `say` blocks: that is its final answer. It may hold one `fai
   launch(key, desc, model=, effort=, name=, bg=)   an Agent call, with the prompt of agent `key`.
   stop(key)              TaskStop of the background agent that `launch(key, ..., bg=True)` started.
   send(to, text)         SendMessage to a named agent.
+  send_id(key, text)     SendMessage to the background agent that `launch(key, ..., bg=True)` started, by its id: a resume.
   ctx(tokens)            the whole context of this request, in tokens: 10 000 is 1 % of the window.
   at(tokens, turn, ...)  the turns, each with that context: agent(prompt, *at(490000, turn, turn)).
   fail(kind)             the request fails: "400" for a plain refusal, "limit" for a plan's usage limit.
@@ -76,6 +77,10 @@ def send(to, text):
     return tool("SendMessage", to=to, message=text, summary=text[:40])
 
 
+def send_id(key, text):
+    return {"k": "sendid", "key": key, "text": text}
+
+
 def ctx(tokens):
     return {"k": "ctx", "tokens": tokens}
 
@@ -109,7 +114,7 @@ def check(cast):
     for k, a in agents.items():
         for turn in a["turns"] + (a["resume"] or []):
             for block in turn:
-                if block["k"] in ("launch", "stop") and block["key"] not in agents:
+                if block["k"] in ("launch", "stop", "sendid") and block["key"] not in agents:
                     raise SystemExit(f"cast: {k} names {block['key']}, which is no agent")
     if cast["main"] not in agents:
         raise SystemExit("cast: the main loop is no agent")

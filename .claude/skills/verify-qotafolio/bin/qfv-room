@@ -11,6 +11,14 @@ three levels deep. In the roomtool session the model calls the plugin's `room` t
 text with the session's agents in it. Each line the hub logs for these four says `unknown`.
 A fifth session runs the room script headless again with --limits, and the hub must log its week, as below.
 
+Two casts of tools/standin-casts/ run interactive, and their expected times are the stand-in's: when each agent of the cast
+sent its requests (dump/index.jsonl). room-resume: an agent ends, and some 42 s later, after Claude Code's list has
+forgotten it, a message resumes it by its id. No answer lists it from 2 s after its end to its resume, and an answer lists
+it at work after. room-reload: once an answer lists its long agent at work, this script changes the plugin copy's code on
+disk, as a merge into the live checkout does. Claude Code loads the plugin again when the main loop's turn ends, and its
+screen says so; after that, each agent still at work is listed at work, and no answer lists an agent 2 s or more after
+its last request.
+
 The hub logs each change it tells the app of, with each session's deck, in deck.log. The room script's interactive session
 runs with --focus, so its terminal reports the focus in, out and in again. On a build that tells a mod its focus, 2.1.333 or
 later, the deck must say each, focused or blurred, within 1 s of the report; on an older one, every line says unknown. For
@@ -62,6 +70,11 @@ ENDED = ("finished", "failed", "stopped")  # what a row says of an agent that ha
 RESTING = ENDED + ("idle",)  # what a row says of an agent that is not at work
 FOCUS_SINCE = (2, 1, 333)  # the first build that tells a mod its focus: 2.1.332 says nothing, 2.1.333 does (tools/standin --focus)
 ROW = re.compile(r"^( *)(?:(\d+) )?(.+?) · (.+)$")
+RELOADED = re.compile(r"qotafolio:\s*reloaded")  # what an interactive session's screen says when it loads the plugin again
+# The casts of tools/standin-casts/ that qfv room plays: each agent's description, by its key in the cast.
+RESUME = {"resumed": "Answer two questions in turn"}
+RELOAD = {"early": "Finish before the reload", "short": "Finish soon after the reload", "long": "Work long after the reload"}
+LATE = 2.0  # seconds after an agent's last request by which the room no longer lists it: its end, and the next post
 
 evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-room-{BUILD or 'pinned'}"
 os.makedirs(evidence)
@@ -124,6 +137,32 @@ def dials(folder):
     return seen
 
 
+def requests(folder):
+    """When the stand-in model got each request of each agent of a cast, by the agent's key in the cast, in order."""
+    seen = {}
+    try:
+        for line in open(f"{folder}/dump/index.jsonl"):
+            r = json.loads(line)
+            if r.get("cast"):
+                seen.setdefault(r["cast"], []).append(r["t"])
+    except OSError:
+        pass
+    return seen
+
+
+def screen(folder):
+    """The text an interactive session drew so far, without its terminal's escapes."""
+    try:
+        return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", " ", open(f"{folder}/tty.raw", "rb").read().decode("utf-8", "replace"))
+    except OSError:
+        return ""
+
+
+def at_work(r):
+    """The row says what its agent is doing, and it is not at rest."""
+    return len(r["fields"]) > 2 and r["fields"][2] != "" and not r["fields"][2].startswith(RESTING)
+
+
 def first_answer(folder):
     """When the stand-in model first answered the session: the time of the first request in its index."""
     try:
@@ -160,11 +199,14 @@ def claude_of(standin, folder):
     return None
 
 
-def session(script, interactive, limits=None, label=None, focus=False):
-    """One stand-in session while qota room is asked; every answer, and when the session's process ended."""
+def session(script, interactive, limits=None, label=None, focus=False, change_when=None):
+    """One stand-in session while qota room is asked; every answer, and when the session's process ended. A script
+    `cast <name>` plays that cast. With `change_when`, the description of an agent, the plugin copy's code changes on
+    disk once an answer lists that agent at work, and the time the session's screen says the plugin was loaded again
+    is kept."""
     mode = "interactive" if interactive else "headless"
-    name = f"{script}-{label or mode}"
-    command = [f"{ROOT}/tools/standin", script, "--plugin", f"{ROOT}/plugin", "--qota", QOTA]
+    name = f"{script.split()[-1]}-{label or mode}"
+    command = [f"{ROOT}/tools/standin", *script.split(), "--plugin", f"{ROOT}/plugin", "--qota", QOTA]
     command += (["--interactive"] if interactive else []) + (["--focus"] if focus else []) + (["--build", BUILD] if BUILD else [])
     command += ["--limits", str(limits)] if limits else []
     begun = time.time()
@@ -172,7 +214,7 @@ def session(script, interactive, limits=None, label=None, focus=False):
     first = proc.stdout.readline()
     folder = first.split(" ", 1)[1].strip() if first.startswith("logs ") else None
     sessions.append((proc, folder))
-    found = {"all": [], "one": [], "ended": None, "gone": None, "tool": None}
+    found = {"all": [], "one": [], "ended": None, "gone": None, "tool": None, "changed": None, "reloaded": None}
     stop = threading.Event()
 
     def poll():
@@ -182,6 +224,13 @@ def session(script, interactive, limits=None, label=None, focus=False):
             deep = [r["n"] for r in rows(a["out"]) if r["name"] == "chain level three" and r["n"]]
             if deep:
                 found["one"].append(ask(deep[0], script=name))
+            if change_when and found["changed"] is None and any(r["name"] == change_when and at_work(r) for r in rows(a["out"])):
+                # As a merge into the live checkout changes the code of the plugin that every session loads.
+                with open(f"{folder}/plugin/mod/register.ts", "a") as f:
+                    f.write("\n// qfv room: the code changed on disk while agents work\n")
+                found["changed"] = time.time()
+            if change_when and found["reloaded"] is None and folder and RELOADED.search(screen(folder)):
+                found["reloaded"] = time.time()
             stop.wait(0.25)
 
     def watch():
@@ -218,12 +267,13 @@ def session(script, interactive, limits=None, label=None, focus=False):
         t.join()
     open(f"{evidence}/{name}.standin.txt", "w").write(told)
     found["dials"] = dials(folder) if folder else {}
+    found["requests"] = requests(folder) if folder else {}
     found["first"] = first_answer(folder) if folder else None
     if folder and script in ("roomtool", "usagetool"):
         found["tool"] = tool_answer(folder, script.removesuffix("tool"))
     if folder:
         os.makedirs(f"{evidence}/{name}")
-        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log"):
+        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log", "tty.raw"):
             if os.path.exists(f"{folder}/{part}"):
                 shutil.copy(f"{folder}/{part}", f"{evidence}/{name}/{os.path.basename(part)}")
         shutil.rmtree(folder, ignore_errors=True)
@@ -310,6 +360,61 @@ def judge_tool(s):
     check("tool: the room tool's result is the hub's text, with the main loop and its agent at work in it",
           s["tool"] is not None and not error and {"lead", "room tool sleeper"} <= names,
           "the model never called the tool" if s["tool"] is None else f"it was {'an error' if error else 'text'} with the agents {sorted(names)}: {text.strip()[:200]!r}")
+
+
+def listed(s, description, since, until=float("inf")):
+    """The answers of a session asked from `since` to `until`, each with the rows that name the agent."""
+    return [(a, [r for r in rows(a["out"]) if r["name"] == description]) for a in s["all"]
+            if a["exit"] == 0 and since <= a["t"] and a["end"] <= until]
+
+
+def judge_resume(s):
+    """An agent that ended, which Claude Code's list then forgot, is listed at work again once a message resumes it."""
+    say(f"--- the resume of an agent, interactive: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check("resume: the session ran its cast", s["passed"], " / ".join(s["told"][-3:]))
+    times = s["requests"].get("resumed", [])
+    gaps = [(times[i + 1] - times[i], i) for i in range(len(times) - 1)]
+    if not gaps:
+        check("resume: the stand-in saw the agent's requests before and after its resume", False, f"it saw {len(times)}")
+        return
+    gap, i = max(gaps)
+    ended, resumed, done = times[i], times[i + 1], times[-1]
+    description = RESUME["resumed"]
+    say(f"    the agent ended {iso(ended)}, was resumed {gap:.0f} s later, and ended again {done - resumed:.0f} s after that")
+    check("resume: the agent was resumed after Claude Code's list had forgotten it, 35 s after its end", gap >= 40,
+          f"it was resumed {gap:.0f} s after its end")
+    stale = [a for a, rs in listed(s, description, ended + LATE, resumed) if rs]
+    check(f"resume: no answer from {LATE:.0f} s after its end to its resume lists it", not stale,
+          f"{len(stale)} did, as {stale[0]['out'].strip()[:200] if stale else ''!r}")
+    back = [(a, rs) for a, rs in listed(s, description, resumed, done) if any(at_work(r) for r in rs)]
+    if back:
+        show(back[0][0]["out"])
+    check("resume: after its resume the room lists it at work", bool(back),
+          f"no answer of {len(listed(s, description, resumed, done))} from its resume to its end lists it at work")
+
+
+def judge_reload(s):
+    """Claude Code loads the plugin again while agents work: the room lists each agent at work, and none that ended."""
+    say(f"--- a reload of the plugin, interactive: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check("reload: the session ran its cast", s["passed"], " / ".join(s["told"][-3:]))
+    reloaded, ends = s["reloaded"], {key: s["requests"].get(key, [None])[-1] for key in RELOAD}
+    say(f"    the code changed {iso(s['changed']) if s['changed'] else 'never'}; the screen said the plugin was loaded again"
+        f" {iso(reloaded) if reloaded else 'never'}; the agents ended " + ", ".join(f"{k} {iso(t) if t else 'never'}" for k, t in ends.items()))
+    working = [k for k, t in ends.items() if reloaded and t and t > reloaded + LATE]
+    check("reload: Claude Code loaded the plugin again while agents were at work", reloaded is not None and len(working) >= 2,
+          "the screen never said so" if reloaded is None else f"only {working} worked on after it")
+    if reloaded is None:
+        return
+    for key in working:
+        seen = listed(s, RELOAD[key], reloaded, ends[key])
+        check(f"reload: after the reload the room lists {RELOAD[key]} at work", any(at_work(r) for _, rs in seen for r in rs),
+              f"no answer of {len(seen)} from the reload to its end lists it at work")
+    stale = sorted({r["line"].strip() for key, t in ends.items() if t for _, rs in listed(s, RELOAD[key], t + LATE) for r in rs})
+    first = min((t for t in ends.values() if t), default=float("inf"))
+    asked = len(listed(s, "", first + LATE))
+    check(f"reload: no answer lists an agent {LATE:.0f} s or more after it ended", not stale,
+          f"{len(stale)} rows were, such as {stale[:2]}")
+    say(f"    {asked} answers were asked {LATE:.0f} s or more after the first agent ended")
 
 
 def logged(s):
@@ -561,6 +666,8 @@ def main():
     judge_room("interactive", plain["room interactive"])
     judge_team("interactive", plain["team interactive"])
     judge_tool(plain["roomtool headless"])
+    judge_resume(session("cast room-resume", True))
+    judge_reload(session("cast room-reload", True, change_when=RELOAD["long"]))
 
     say("--- the session's week, with no limits")
     for name, s in plain.items():

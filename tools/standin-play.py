@@ -55,7 +55,7 @@ def asked_to_summarize(body):
 def play(h, line, body, turns, tools, agent):
     """Answers the request and returns True, or returns False when no script here is for it."""
     if CAST:
-        found = cast_agent(first_user_text(body)) or cast_agent(user_texts(body))
+        found = cast_key(body)
         if found:
             cast_turn(h, found, body, turns, tools)
             return True
@@ -203,6 +203,11 @@ VERBS = {"QF-DECK": deck, "QF-PARENT": parent, "QF-KIDS": kids, "QF-LIST": listi
 
 # ---- the casts
 
+def cast_key(body):
+    """The key of the cast agent a request is for, or None when no cast is played or none is for it."""
+    return (cast_agent(first_user_text(body)) or cast_agent(user_texts(body))) if CAST else None
+
+
 def cast_agent(text):
     """The key of the agent whose prompt the text holds."""
     return next((k for k, a in CAST["agents"].items() if a["prompt"] in text), None)
@@ -257,6 +262,8 @@ def cast_turn(h, key, body, turns, tools):
             blocks.append(("tool", tool["name"], inp, f"toolu_qf_launch_{b['key']}"))
         elif k == "stop":
             blocks.append(("tool", "TaskStop", {"task_id": agent_id_of(body, f"toolu_qf_launch_{b['key']}")}, tid()))
+        elif k == "sendid":
+            blocks.append(("tool", "SendMessage", {"to": agent_id_of(body, f"toolu_qf_launch_{b['key']}"), "message": b["text"], "summary": b["text"][:40]}, tid()))
     ended = not any(b[0] == "tool" for b in blocks)
     if ended and blocks and blocks[0][0] == "text":
         final(blocks[0][1].split()[0])

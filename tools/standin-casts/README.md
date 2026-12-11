@@ -4,6 +4,8 @@ Each file here is a cast: agents with their own scripts, in plain words (`tools/
 
 `deck-hold` is not a recording. It is the three agents of `cards-3` held for about 40 s (the longest sleeps ten times 4 s), so that `qfv deck` has time to move, cover, minimize and restore the iTerm2 window the Deck stands over (`.claude/skills/verify-qotafolio/features/deck-window.md`).
 
+`room-resume` and `room-reload` are not recordings either. `qfv room` plays them on a real Claude Code, interactive (`.claude/skills/verify-qotafolio/features/room.md`). In `room-resume` an agent ends and, 42 s later, after Claude Code's list has forgotten it, the main loop resumes it by its id with `send_id`. In `room-reload` three agents work in the background while `qfv room` changes the plugin copy's code, so that Claude Code loads the plugin again when the main loop's turn ends.
+
 Each row of the second table, "Which rule each case is for", names a rule of what a card says, in a few words. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
 
 | Recording | Cards | Agents | The agents, by name |
