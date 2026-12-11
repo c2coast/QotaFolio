@@ -40,7 +40,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 ## Launch
 
 ```bash
-"$Q" build            # xcodegen, then a Debug build of the lane through axbuild; ~30 s cold, ~5 s warm
+"$Q" build            # xcodegen, then a Debug build of the lane through axbuild, in the Mac's turn; ~30 s cold, ~5 s warm
 "$Q" list             # the recordings, from recordings/usage/
 "$Q" launch face      # starts the stage on the `face` recording; prints pid, accounts, evidence folder, the strip's sentence
 ```

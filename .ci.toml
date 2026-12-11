@@ -22,4 +22,6 @@
 ".ci.toml" = []
 ".gitignore" = []
 ".mcp.json" = []
+"buildServer.json" = []
+".worktreeinclude" = []
 ".claude/" = []

@@ -3,6 +3,9 @@ options:
   bundleIdPrefix: net.c2coast
   deploymentTarget: { macOS: "26.0" }
   createIntermediateGroups: true
+  # Apple's language server reads the project's default configuration (buildServer.json); Release would
+  # hide the tests' @testable uses and every #if DEBUG block from it.
+  defaultConfig: Debug
   # An Icon Composer package is one file to Xcode; without this, xcodegen expands
   # its contents and the build no longer recognises an icon in it.
   fileTypes:

@@ -112,6 +112,8 @@ No check holds these rules, so keep them yourself:
 
 `make test`, the verify skill's `qfv build`, `qfv room` and `qfv deck`, and the tools all write `QotaFolio.xcodeproj`. Run only one of them at a time in a worktree.
 
+Each of them runs its `xcodebuild` through `tools/in-turn`, in this Mac's one turn, which a simulator boot and every Xcode build take. A build can wait there behind another session's simulator or build: `turn seats` says who holds the turn, and the build's log says what it waits for.
+
 1. Run `make check`. It takes about a second. Its last line starts with `check: pass` or `check: fail`.
 2. If you changed Swift, run `make test`. It builds the app unsigned with its tools, and runs `KitTests`, `GraphTests`, `AppTests`, `HubTests`, `HealthTests`, `DeckHostTests`, `DeckProofTests`, `ITerm2Tests`, `PanesTests`, `DeckWindowTests`, `DeckPanelTests` and `DeckHolderTests`. It also runs every fixture pair, and holds every account's card to its recording's `says.txt`. It takes minutes. Its last line starts with `test: pass` or `test: fail`.
 3. If you changed the forecast or its sentences, run `tools/forecast`. It prints every poll's verdict on the frozen record, and the score. `--at after-banked-reset` prints one moment as the app says it.

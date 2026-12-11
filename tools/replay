@@ -72,7 +72,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   cd "$root"
   mkdir -p .build
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
-  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme replay -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
+  if ! tools/in-turn "tools/replay" xcodebuild build -project QotaFolio.xcodeproj -scheme replay -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
       -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/replay.log 2>&1; then
     grep -E 'error:' .build/replay.log >&2 || true
     echo "tools/replay did not build. The whole log is .build/replay.log." >&2

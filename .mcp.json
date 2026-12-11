@@ -7,13 +7,6 @@
         "--workers",
         "provisioning"
       ]
-    },
-    "xcode-bridge": {
-      "type": "stdio",
-      "command": "xcrun",
-      "args": [
-        "mcpbridge"
-      ]
     }
   }
 }

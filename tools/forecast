@@ -41,7 +41,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   cd "$root"
   mkdir -p .build
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
-  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme forecast -destination "platform=macOS,arch=$(uname -m)" \
+  if ! tools/in-turn "tools/forecast" xcodebuild build -project QotaFolio.xcodeproj -scheme forecast -destination "platform=macOS,arch=$(uname -m)" \
       -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/forecast.log 2>&1; then
     grep -E 'error:' .build/forecast.log >&2 || true
     echo "tools/forecast did not build. The whole log is .build/forecast.log." >&2

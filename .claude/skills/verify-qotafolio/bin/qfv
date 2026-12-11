@@ -84,7 +84,7 @@ cmd_build() {
   [ -x "$axbuild" ] || die "axbuild not found; the axiom-build skill says where it lives"
   started=$(date +%s)
   set +e
-  (cd "$ROOT" && "$axbuild" xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \
+  (cd "$ROOT" && tools/in-turn "qfv build" "$axbuild" xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \
     -destination 'platform=macOS' -derivedDataPath "$DERIVED" "QOTAFOLIO_BUNDLE_ID=$BUNDLE_ID" build \
     >"$STATE/build.json" 2>"$STATE/build.stderr")
   rc=$?
