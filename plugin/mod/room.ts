@@ -337,12 +337,12 @@ export class Room {
     const rows: Statement[] = [{
       id: 'main', kind: 'main', parent: null, name: null, description: null, type: null, model, effort,
       context: contextOf(tokens, window), status: main.status, doing: this.doingOf(main), startedAt, endedAt: null,
-      failure: null, text: main.text, ...(carries(main, want.has('main')) ? { lines: copy(main.lines) } : {}),
+      failure: null, text: main.text, ...(sendsLines(main, want.has('main')) ? { lines: copy(main.lines) } : {}),
     }]
     const parting = [...this.notes.values()].flatMap(a => (a.parting ? [a.parting] : []))
     for (const l of [...this.listed.values(), ...parting]) {
       const a = this.notes.get(l.id)
-      const lines = a ? carries(a, want.has(l.id) || a.parting === l) : want.has(l.id)
+      const lines = a ? sendsLines(a, want.has(l.id) || a.parting === l) : want.has(l.id)
       const heard = a?.heard ?? null
       // Inside the agent.report hook the list still says the agent runs, and a headless session's list can let it go
       // just after without saying it ended: the end the mod heard is said then.
@@ -385,9 +385,9 @@ const contextOf = (tokens: number | null, window: number | null): Statement['con
 
 const copy = (lines: Line[]): Line[] => lines.map(l => ({ ...l }))
 
-/** Whether a row carries its loop's lines: when they changed since a post last carried them, or when `also`. Saying
- * yes counts them as sent. */
-function carries(a: Notes, also: boolean): boolean {
+/** Decides whether a row carries its loop's lines, and counts them as sent when it does: they changed since a post
+ * last carried them, or `also`. */
+function sendsLines(a: Notes, also: boolean): boolean {
   if (!also && a.text === a.sent) return false
   a.sent = a.text
   return true
