@@ -30,8 +30,8 @@ public nonisolated struct UninstallPlace: Sendable {
     }
 
     public let kind: Kind
-    /// Where the place is on disk, for a listing. The preferences domain and the Accessibility entry have no path of
-    /// their own.
+    /// Where the place is on disk, for a listing. The Accessibility entry has no path, and neither has a place this
+    /// build never makes: the command link outside the release, and Claude Code's places in a build that connects none.
     public let paths: [URL]
     private let removal: @Sendable () -> Bool
 
@@ -81,7 +81,8 @@ public nonisolated enum UninstallPlaces {
                 mac.removeDomain(identity.preferencesDomain)
                 return removeWhole([preferences])
             },
-            UninstallPlace(.commandLink, paths: [CommandLink.link(home: home)]) {
+            // Only the release keeps the command link, so another build names no path for it.
+            UninstallPlace(.commandLink, paths: identity.bundleID == AppIdentity.productionBundleID ? [CommandLink.link(home: home)] : []) {
                 CommandLink.remove(identity: identity, home: home)
             },
             UninstallPlace(.claudeCodeLink, paths: claudeHome.map { [ClaudeCodeLink.link(home: $0)] } ?? []) {
