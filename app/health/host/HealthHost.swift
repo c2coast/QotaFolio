@@ -20,6 +20,7 @@ public struct HealthHost {
     /// The login item, or nil for an identity that has none.
     let login: @MainActor () -> LoginFact?
     let panesAreAllowed: @MainActor () -> Bool
+    let panesMayAsk: Bool
     let paneNames: [String]
 
     public init(
@@ -31,10 +32,12 @@ public struct HealthHost {
         claudeCode: @escaping @MainActor () -> (connection: Connection, failure: String?)?,
         login: @escaping @MainActor () -> LoginFact?,
         panesAreAllowed: @escaping @MainActor () -> Bool = { PaneAccess.isAllowed },
+        panesMayAsk: Bool = PaneAccess.mayAsk,
         paneNames: [String] = AccessSettings.current.paneNames
     ) {
         (self.version, self.accounts, self.newestReadings, self.refusal) = (version, accounts, newestReadings, refusal)
         (self.deckIsOn, self.claudeCode, self.login, self.panesAreAllowed, self.paneNames) = (deckIsOn, claudeCode, login, panesAreAllowed, paneNames)
+        self.panesMayAsk = panesMayAsk
     }
 
     /// What the list reads now, given the week of each session in the Room.
@@ -48,7 +51,7 @@ public struct HealthHost {
         let link = claudeCode()
         return HealthFacts(
             accounts: said, connection: link?.connection, connectFailure: link?.failure, deckIsOn: deckIsOn(),
-            panesAreAllowed: panesAreAllowed(), paneNames: paneNames,
+            panesAreAllowed: panesAreAllowed(), panesMayAsk: panesMayAsk, paneNames: paneNames,
             login: login(), sessions: SessionsFact(weeks: weeks, accounts: kept, newest: newestReadings())
         )
     }

@@ -10,6 +10,8 @@ public nonisolated struct HealthFacts: Equatable, Sendable {
     public var connectFailure: String?
     public var deckIsOn: Bool
     public var panesAreAllowed: Bool
+    /// Whether this build may ask macOS to read iTerm2's panes at all: `PaneAccess.mayAsk`.
+    public var panesMayAsk: Bool
     /// The names of the pane of System Settings where a person allows the app, for this macOS.
     public var paneNames: [String]
     /// Nil for an identity that has no login item.
@@ -18,8 +20,9 @@ public nonisolated struct HealthFacts: Equatable, Sendable {
 
     public init(
         accounts: [AccountFact], connection: Connection?, connectFailure: String? = nil, deckIsOn: Bool, panesAreAllowed: Bool,
-        paneNames: [String], login: LoginFact?, sessions: SessionsFact
+        panesMayAsk: Bool = true, paneNames: [String], login: LoginFact?, sessions: SessionsFact
     ) {
+        self.panesMayAsk = panesMayAsk
         (self.accounts, self.connection, self.connectFailure, self.deckIsOn, self.panesAreAllowed, self.paneNames, self.login, self.sessions)
             = (accounts, connection, connectFailure, deckIsOn, panesAreAllowed, paneNames, login, sessions)
     }
@@ -32,7 +35,7 @@ public nonisolated enum Health {
     public static func lines(_ facts: HealthFacts) -> [HealthLine] {
         AccountLines.lines(facts.accounts)
             + [ClaudeCodeLine.line(facts.connection, failure: facts.connectFailure)].compactMap { $0 }
-            + [DeckLine.line(isOn: facts.deckIsOn), PanesLine.line(isAllowed: facts.panesAreAllowed, paneNames: facts.paneNames)]
+            + [DeckLine.line(isOn: facts.deckIsOn), PanesLine.line(isAllowed: facts.panesAreAllowed, mayAsk: facts.panesMayAsk, paneNames: facts.paneNames)]
             + [LoginLine.line(facts.login)].compactMap { $0 }
             + [SessionsLine.line(facts.sessions)]
     }

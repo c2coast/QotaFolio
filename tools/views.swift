@@ -36,6 +36,9 @@ let moments = [
         accounts: [work, AccountFact(name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
         connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
         login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
+    Moment(name: "not-the-release", facts: HealthFacts(
+        accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: false, panesMayAsk: false,
+        paneNames: ["Accessibility"], login: .on, sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0))),
 ]
 
 /// The panel's parts that the empty state reads, at a first launch: no account, and nothing at work.

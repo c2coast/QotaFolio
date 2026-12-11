@@ -16,6 +16,12 @@ public nonisolated enum PaneAccess {
         Asker.this.mayAsk && AXIsProcessTrusted()
     }
 
+    /// Whether this program may ask at all: no for a program under the release's identifier that is not the signed
+    /// release, which `Asker` refuses, so that it is never allowed whatever the person's switch says.
+    public static var mayAsk: Bool {
+        Asker.this.mayAsk
+    }
+
     /// Brings up the system's own question, which names the app and opens System Settings at its pane. Nothing
     /// calls it by itself: a button in Settings does. It answers whether the app may read now, which is usually no
     /// until the person has turned the switch on.

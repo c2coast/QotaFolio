@@ -1,9 +1,10 @@
 #!/bin/bash
 # The Health list's views and Uninstall's screens drawn into PNG files, with no window on screen, light and dark.
-# The panel's first steps and Settings' Health tab at five moments of a Mac being set up: a first launch, with nothing
+# The panel's first steps and Settings' Health tab at six moments of a Mac being set up: a first launch, with nothing
 # set up; one step left; everything set up; an app run from a disk image, which cannot connect Claude Code; and a part
 # broken: a sign in that ended, a link to another copy of the app, a Deck turned off and a session at work on an
-# account QotaFolio cannot see. Then a first launch whose person presses Connect Claude Code through the app's own
+# account QotaFolio cannot see; and a build under the release's identifier that is not the signed release, which never
+# asks to read iTerm2's panes. Then a first launch whose person presses Connect Claude Code through the app's own
 # connection and host in a scratch home, once where the link is made and once where ~/.claude/skills cannot be
 # written. Then Uninstall's confirmation, and its end with nothing left, one thing left and two. A moment whose first
 # steps are over draws no panel.

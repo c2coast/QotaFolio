@@ -105,6 +105,15 @@ struct LineTests {
         ])
     }
 
+    @Test("A build that may not ask says so, and offers no step, since no switch in System Settings allows it")
+    func panesNeverAsked() {
+        #expect(say(PanesLine.line(isAllowed: false, mayAsk: false, paneNames: ["Accessibility"])) == [
+            "off",
+            "This build of QotaFolio is not the signed release, so it never asks to read iTerm2's panes, and the Deck lies over the window and not on the agents' rows.",
+            nil, nil,
+        ])
+    }
+
     @Test("Open at login is on, off or waiting for approval, and an identity with no login item has no line")
     func login() {
         #expect(say(LoginLine.line(.on)) == ["ok", "QotaFolio opens when you log in.", nil, nil])
