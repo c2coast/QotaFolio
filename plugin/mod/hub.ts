@@ -209,7 +209,7 @@ async function post($: any, hub: Hub): Promise<void> {
   if (hub.off) return
   const now = Date.now()
   hub.earliest = now + GAP_MS
-  hub.changed = false // what happens from here on goes in the next post
+  hub.changed = false
   hub.room.take({ t: now, ev: 'roster', agents: listedOf(list, now) })
   const agents = hub.room.statements(hub.want)
   const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }) }

@@ -348,7 +348,6 @@ export class Room {
       // just after without saying it ended: the end the mod heard is said then.
       const said = statusOf(l.status)
       const status = ended(said) || !heard ? said : heard.status
-      // When it ended: as the mod heard it, else its last request, as after the mod was loaded again.
       const endedAt = ended(status) ? (heard?.at ?? l.lastAt ?? l.startedAt) : null
       const doing: Doing | null = endedAt !== null ? { phase: 'ended', since: endedAt, tool: null, writing: null } : a ? this.doingOf(a) : null
       rows.push({
