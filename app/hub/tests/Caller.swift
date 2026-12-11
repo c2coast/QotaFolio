@@ -57,12 +57,23 @@ final class Caller {
     }
 }
 
-/// A hub on a socket in a new temporary folder, at the moment `now` in UTC, stopped and removed after `body`.
-func withHub(at now: Int64, posted: (@Sendable (SessionWeek) -> Void)? = nil, _ body: (Hub, URL) async throws -> Void) async throws {
+/// A hub on a socket in a new temporary folder, at the moment `now` in UTC, stopped and removed after `body`. With
+/// `running`, its clock starts at `now` and runs on with the Mac's.
+func withHub(
+    at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil, changed: (@Sendable ([Deck]) -> Void)? = nil,
+    _ body: (Hub, URL) async throws -> Void
+) async throws {
     let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "hub-\(UUID().uuidString.prefix(8))")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let socket = folder.appending(path: "h.sock")
-    let hub = Hub(socket: socket, clock: { now }, zone: TimeZone(identifier: "UTC")!, posted: posted)
+    let start = ContinuousClock.now
+    let clock: @Sendable () -> Int64
+    if running {
+        clock = { now + start.duration(to: .now).milliseconds }
+    } else {
+        clock = { now }
+    }
+    let hub = Hub(socket: socket, clock: clock, zone: TimeZone(identifier: "UTC")!, posted: posted, changed: changed)
     do {
         try await hub.start()
         try await body(hub, socket)
@@ -92,10 +103,14 @@ extension Heard {
     }
 }
 
-/// What a hub's `posted` closure was called with, in order.
-final class Told: @unchecked Sendable {
+/// What a hub's `posted` or `changed` closure was called with, in order.
+final class Told<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
-    private var weeks: [SessionWeek] = []
-    var all: [SessionWeek] { lock.withLock { weeks } }
-    func add(_ week: SessionWeek) { lock.withLock { weeks.append(week) } }
+    private var values: [Value] = []
+    var all: [Value] { lock.withLock { values } }
+    func add(_ value: Value) { lock.withLock { values.append(value) } }
+}
+
+extension Duration {
+    var milliseconds: Int64 { components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000 }
 }

@@ -59,7 +59,7 @@ struct HubTests {
 
     @Test("The closure is called once for each accepted post, with the week of the seat that posted, and not for a post that got 400")
     func hostIsTold() async throws {
-        let told = Told()
+        let told = Told<SessionWeek>()
         try await withHub(at: Self.now, posted: { told.add($0) }) { _, socket in
             let poster = Caller(socket)
             poster.send(Caller.post(Self.session("s1", named: "one")))

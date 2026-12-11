@@ -16,6 +16,9 @@ import Foundation
 /// The session may carry `limits`: the plan's limits as Claude Code last read them from an answer's headers,
 /// each a kind and its reset as an ISO time. Left out, the session's limits are not known. `SessionWeek` says
 /// what the app takes from them, and a reset that is not a time from 1970 to the year 2100 fails the post.
+///
+/// The session may carry `focus`: whether its terminal pane has the focus, `focused` or `blurred`, as Claude Code
+/// tells the mod. Left out, it is not known, as on a build of Claude Code before 2.1.333, which does not say.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
     /// The agents that changed since the session's last post that the app answered, each whole.
@@ -35,7 +38,12 @@ public nonisolated struct SessionSaid: Decodable, Sendable, Equatable {
     public var member: String?
     /// The plan's limits as Claude Code last read them, once an answer carried them.
     public var limits: [LimitSaid]?
+    /// Whether the session's terminal pane has the focus. Nil when the session does not say.
+    public var focus: Focus?
 }
+
+/// Whether a terminal pane has the focus, as Claude Code tells a mod: the engine's state `focus`.
+public nonisolated enum Focus: String, Sendable, LenientWord { case focused, blurred, unknown }
 
 /// One limit of the plan a session runs on, as Claude Code names it: its kind, such as `five_hour` or
 /// `seven_day`, and when it resets. A kind this reader does not know is carried and not used.

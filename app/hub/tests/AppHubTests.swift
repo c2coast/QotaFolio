@@ -35,7 +35,7 @@ struct AppHubTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
-        let told = Told()
+        let told = Told<SessionWeek>()
         let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", posted: { told.add($0) })
         hub.start()
         #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
@@ -44,5 +44,45 @@ struct AppHubTests {
         #expect(poster.answers(1).count == 1)
         #expect(try await within(.seconds(2)) { told.all == [.resets(HubTests.week)] })
         await hub.stop()
+    }
+
+    /// Three processes post a session each, and the reader reads nothing until the third is answered. One caller is one
+    /// process, so each session here is a child `nc`, as in the hub's test of a seat that ends.
+    @Test("A reader that reads late gets the newest decks, with every change in them, and then each change after", .timeLimit(.minutes(1)))
+    func newestDecks() async throws {
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphub-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let socket = folder.appending(path: "h.sock")
+        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests")
+        var decks = hub.decks.makeAsyncIterator()
+        hub.start()
+        #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
+        var children: [(Process, Pipe)] = []
+        for id in ["s1", "s2", "s3"] {
+            let child = Process()
+            child.executableURL = URL(filePath: "/usr/bin/nc")
+            child.arguments = ["-U", socket.path]
+            let input = Pipe()
+            child.standardInput = input
+            child.standardOutput = FileHandle.nullDevice
+            try child.run()
+            input.fileHandleForWriting.write(Data(Caller.post(HubTests.session(id, named: id)).utf8))
+            children.append((child, input))
+            #expect(try await within(.seconds(2)) { Hub.askRoom(socket).text.contains("room · \(id) · ") })
+        }
+        let late = await decks.next()
+        #expect(late?.map(\.session) == ["s1", "s2", "s3"], "the two values before it were dropped, and nothing they held is lost")
+        children[1].1.fileHandleForWriting.write(Data(Caller.post(#"{"session": {"id": "s2", "focus": "focused"}, "agents": []}"#).utf8))
+        let focused = await decks.next()
+        #expect(focused?.map { "\($0.session) \($0.focus)" } == ["s1 unknown", "s2 focused", "s3 unknown"])
+        for (child, _) in children {
+            child.terminate()
+            child.waitUntilExit()
+        }
+        await hub.stop()
+        var last: [Deck]? = nil
+        while last?.isEmpty != true { last = await decks.next() }
+        #expect(last == [])
     }
 }

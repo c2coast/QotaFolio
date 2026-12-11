@@ -7,7 +7,8 @@ import Foundation
 /// - One seat for each process. A new session id on the same process replaces the seat, which covers
 ///   `/clear` and a resume. A session lives in one seat.
 /// - An agent's statement replaces its earlier one whole, except that `lines` left out keeps the lines.
-/// - An ended agent leaves ten minutes after it ended. A seat leaves when its process ends.
+/// - An ended agent leaves ten minutes after it ended: at the next post, or when the hub calls `leave(at:)` at
+///   `nextLeave`. A seat leaves when its process ends.
 /// - Each agent gets a number in launch order, never reused in the room. The main loop is `lead`.
 /// - A teammate in a pane of its own posts from its own seat, which names its lead's session and its own
 ///   name. Its room is its lead's: its main loop fills the lead's entry for the teammate of that name,
@@ -16,6 +17,8 @@ public nonisolated struct Room: Sendable {
     private var seats: [Int32: Seat] = [:]
     /// The numbers given in each room, by the session id of the room's lead seat.
     private var numbers: [String: Numbers] = [:]
+    /// How many times a seat changed in this Room: each change gives its seat the next revision.
+    private var revisions = 0
 
     /// How long an ended agent stays: ten minutes.
     static let keep: Int64 = 600_000
@@ -31,13 +34,40 @@ public nonisolated struct Room: Sendable {
             seats[pid] = Seat(session: post.session, lastPost: now)
         }
         seats[pid]?.take(post, at: now)
-        seats = seats.mapValues { seat in
-            var seat = seat
-            seat.agents = seat.agents.filter { !$0.value.gone(at: now) }
-            return seat
-        }
+        touch(pid)
+        _ = drop(at: now)
         number()
         return fresh
+    }
+
+    /// Lets go of every agent that ended ten minutes or more before `now`. True when one left.
+    @discardableResult
+    public mutating func leave(at now: Int64) -> Bool {
+        guard drop(at: now) else { return false }
+        number()
+        return true
+    }
+
+    /// When the next ended agent leaves, in milliseconds since 1970: ten minutes after it ended. Nil when no agent
+    /// still here has ended. Kit reads no clock, so the hub calls `leave(at:)` then.
+    public var nextLeave: Int64? {
+        seats.values.lazy.flatMap(\.agents.values).compactMap { $0.status.ended ? $0.endedAt.map { $0 + Self.keep } : nil }.min()
+    }
+
+    private mutating func drop(at now: Int64) -> Bool {
+        var dropped = false
+        for (pid, seat) in seats where seat.agents.values.contains(where: { $0.gone(at: now) }) {
+            seats[pid]?.agents = seat.agents.filter { !$0.value.gone(at: now) }
+            touch(pid)
+            dropped = true
+        }
+        return dropped
+    }
+
+    /// Marks a seat changed, so the deck of its room is made again.
+    private mutating func touch(_ pid: Int32) {
+        revisions += 1
+        seats[pid]?.revision = revisions
     }
 
     /// The week of the plan that the session in this process's seat last said, or unknown when it holds no seat.
@@ -64,7 +94,7 @@ public nonisolated struct Room: Sendable {
     // MARK: - Rooms and their numbers
 
     /// The seats that lead a room: those that name no lead, and panes whose lead has no seat.
-    private var roots: [Seat] {
+    var roots: [Seat] {
         seats.values.filter { root(of: $0).session.id == $0.session.id }
     }
 
@@ -73,7 +103,7 @@ public nonisolated struct Room: Sendable {
         return held
     }
 
-    private func panes(of root: Seat) -> [Seat] {
+    func panes(of root: Seat) -> [Seat] {
         seats.values.filter { $0.session.lead == root.session.id && $0.session.id != root.session.id }
             .sorted { $0.session.id < $1.session.id }
     }
@@ -117,7 +147,7 @@ public nonisolated struct Room: Sendable {
 
     // MARK: - The block a room prints as
 
-    private func block(_ root: Seat, at now: Int64) -> Block {
+    func block(_ root: Seat, at now: Int64) -> Block {
         let given = numbers[root.session.id]?.byAgent ?? [:]
         var block = Block(session: root.session, lastPost: root.lastPost, root: AgentRef(root.session.id, "main"))
         let main = root.agents["main"] ?? .unheard(nil)
@@ -160,10 +190,12 @@ public nonisolated struct Room: Sendable {
 }
 
 /// What one process said: its session, and its agents by id.
-private nonisolated struct Seat: Sendable {
+nonisolated struct Seat: Sendable {
     var session: SessionSaid
     var agents: [String: AgentSaid] = [:]
     var lastPost: Int64
+    /// The Room's count of changes when this seat last changed.
+    var revision = 0
 
     mutating func take(_ post: SessionPost, at now: Int64) {
         session = post.session

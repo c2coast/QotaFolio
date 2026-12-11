@@ -5,7 +5,12 @@ extension Room {
     /// launched. `ancestors` are as `text(for:agent:width:at:zone:)` takes them: the room is the first seat's
     /// among them. No cards when no seat is among them.
     public func cards(for ancestors: [Int32], at now: Int64) -> Cards {
-        guard let block = room(for: ancestors, at: now), let lead = block.entries[block.root] else { return Cards(cards: []) }
+        room(for: ancestors, at: now).map(cards(of:)) ?? Cards(cards: [])
+    }
+
+    /// The cards of one room, as it prints.
+    func cards(of block: Block) -> Cards {
+        guard let lead = block.entries[block.root] else { return Cards(cards: []) }
         let top = block.kids(of: lead)
         let names = numbered(top.map(\.agent.cardName))
         return Cards(cards: zip(top, names).map { entry, name in
