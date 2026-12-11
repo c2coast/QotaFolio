@@ -59,6 +59,11 @@ public final class AppHub {
         }
     }
 
+    /// The week of each session in the Room now, for the Health list that Settings shows.
+    public func weeks() async -> [SessionWeek] {
+        await hub.weeks
+    }
+
     /// Stops the hub once its start has ended.
     public func stop() async {
         await starting?.value

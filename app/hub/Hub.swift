@@ -111,6 +111,9 @@ public actor Hub {
         source.resume()
     }
 
+    /// The week of each session in the Room now, which the Health list's views read, as `GET /v1/health` does.
+    public var weeks: [SessionWeek] { room.weeks }
+
     /// Closes every connection, forgets the Room, tells the host that no session has a deck, and removes the
     /// socket's file.
     public func stop() {

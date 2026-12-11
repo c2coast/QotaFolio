@@ -14,15 +14,17 @@ struct HubHealthTests {
         var all: [[SessionWeek]] { lock.withLock { weeks } }
     }
 
-    @Test("The host's text is the answer, and the host is handed the week of the session that posted")
+    @Test("The host's text is the answer, and the host is handed the week of the session that posted, which the hub's weeks say too")
     func textAndWeeks() async throws {
         let asked = Asked()
-        try await withHub(at: HubTests.now, health: { weeks in asked.add(weeks); return "the list\n" }) { _, socket in
+        try await withHub(at: HubTests.now, health: { weeks in asked.add(weeks); return "the list\n" }) { hub, socket in
             #expect(Hub.askHealth(socket) == .answer(status: 200, text: "the list\n"))
+            #expect(await hub.weeks == [])
             let poster = Caller(socket)
             poster.send(Caller.post(HubTests.limits(#"[{"kind": "seven_day", "resetsAt": "2026-12-13T10:00:00Z"}]"#)))
             #expect(poster.answers(1).count == 1)
             #expect(Hub.askHealth(socket) == .answer(status: 200, text: "the list\n"))
+            #expect(await hub.weeks == [.resets(HubTests.week)])
         }
         #expect(asked.all == [[], [.resets(HubTests.week)]])
     }
