@@ -43,7 +43,8 @@ export async function usageText($: any): Promise<string> {
   return 'refused' in said ? said.refused : said.out
 }
 
-/** This process's Room and its way to the app. A cleared session starts both again. */
+/** This process's Room and its way to the app. Claude Code raises no `session.start` at a `/clear`, so both outlive
+ * it, and the posts keep the session's first id. */
 let hub: Hub | undefined
 
 /** When this copy of the mod started. Claude Code loads a new copy when the plugin's code changes on disk, and the
@@ -94,7 +95,7 @@ function start($: any, cwd: string): void {
     const window = usage?.context?.window
     if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
     early = usage?.rateLimits
-    return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, lead: null, member: null, loaded: LOADED }
+    return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, loaded: LOADED }
   })()
   const started = (hub = hubOf($, room, session))
   // Before the first post is made, so that it carries them.

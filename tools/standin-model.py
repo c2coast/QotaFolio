@@ -26,6 +26,7 @@ The first user text of a loop that holds `QF-` picks the script:
                         answer with its result.
   QF-USAGETOOL          one Bash call, then the plugin's usage tool, then an answer with its result.
   QF-TEAM               launch one teammate (name + team_name) with QF-LEAF, then answer.
+  QF-TEAM-AFTER         the same after a /clear: launch the teammate latemate into the same team, then answer.
   QF-DECK, QF-PARENT, QF-KIDS, QF-LIST, QF-CTX, QF-LIMIT, QF-PROSE, QF-HOLD, QF-BG, QF-REPEAT, QF-LONG
                         and the casts (QF_CAST): standin-play.py says what each does.
 Anything else gets a one-line answer.
@@ -252,6 +253,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply([("tool", agent["name"], agent_input(agent, "QF-LEAF", "team leaf",
                                                                        extra={"name": "leafmate", "team_name": "qfteam"}))], "tool_use")
             return self.reply([("text", "TEAM-FINAL")], "end_turn")
+        if verb == "QF-TEAM-AFTER":
+            if turns == 0:
+                return self.reply([("tool", agent["name"], agent_input(agent, "QF-LEAF", "team late leaf",
+                                                                       extra={"name": "latemate", "team_name": "qfteam"}))], "tool_use")
+            return self.reply([("text", "TEAM-AFTER-FINAL")], "end_turn")
         if PLAY["play"](self, line, body, turns, tools, agent):
             return
         return self.reply([("text", "Plain answer from the stand-in.")], "end_turn")

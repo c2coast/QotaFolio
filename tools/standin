@@ -16,8 +16,9 @@ the stand-in model (standin-model.py) on 127.0.0.1.
          request that follows its call, in dump/.
   cast <name>  the cast tools/standin-casts/<name>.py: agents with their own scripts, in plain words. The stand-in
          model plays it (tools/standin-play.py), and tools/standin-cast.py says what a cast is.
-  team   a teammate in a pane. It needs --interactive. The pane is a background process: the stand-in it2
-         (standin-it2) comes first on the PATH, so no pane opens on a screen.
+  team   a teammate in a pane, then /clear, then a second teammate in a pane of the same team: the lead's session id
+         changes at the /clear, and the second pane names the new one as its lead. It needs --interactive. Each pane
+         is a background process: the stand-in it2 (standin-it2) comes first on the PATH, so no pane opens on a screen.
 
   --build        The pinned build by default, tested.claudeCodeMechanics in ~/.claude/config/provider-lanes.json.
                  A version is downloaded into /tmp/qf-standin-builds/<version>/, checked against Anthropic's
@@ -95,11 +96,14 @@ ENDS = {
     "cast": {},  # made from the cast that is run
     "room": {"ROOM-FINAL": 1, "LEVEL-1-FINAL": 1, "LEVEL-2-FINAL": 1, "LEAF-FINAL-ANSWER": 2, "SLOW-FINAL": 1, "REFUSED": 1},
     "six": {"SIX-FINAL": 1},
-    "team": {"TEAM-FINAL": 1, "LEAF-FINAL-ANSWER": 1},
+    "team": {"TEAM-FINAL": 1, "TEAM-AFTER-FINAL": 1, "LEAF-FINAL-ANSWER": 2},
     "roomtool": {"ROOMTOOL-FINAL": 1},
     "usagetool": {"USAGETOOL-FINAL": 1},
 }
 PROMPT = {"cast": "", "room": "QF-ROOM", "six": "QF-SIX", "team": "QF-TEAM", "roomtool": "QF-ROOMTOOL", "usagetool": "QF-USAGETOOL"}
+# What an interactive session types after its prompt, once the ends named have come: each text in turn, once the
+# model has had no request for three seconds. A teammate's spinner keeps the screen busy, so its quiet says nothing.
+THEN = {"team": ({"TEAM-FINAL": 1, "LEAF-FINAL-ANSWER": 1}, ["/clear", "QF-TEAM-AFTER"])}
 
 started = []  # the pids this run started
 
@@ -208,9 +212,21 @@ def finals(logs):
         return collections.Counter()
 
 
-def complete(logs, script):
+def reached(logs, ends):
     have = finals(logs)
-    return all(have[word] >= n for word, n in ENDS[script].items())
+    return all(have[word] >= n for word, n in ends.items())
+
+
+def asked_last(logs):
+    """When the stand-in model last had a request, or 0."""
+    try:
+        return os.path.getmtime(f"{logs}/dump/index.jsonl")
+    except OSError:
+        return 0
+
+
+def complete(logs, script):
+    return reached(logs, ENDS[script])
 
 
 def environment(logs, cfg, port, script, tty, limits):
@@ -287,6 +303,7 @@ def run_interactive(command, env, work, logs, script, seconds, focus=False):
     stamps = open(f"{logs}/tty.times", "w")  # one line for each read: when it came, in seconds, and the bytes of tty.raw so far
     begin = last_output = time.time()
     typed = done = None
+    then = (THEN[script][0], list(THEN[script][1])) if script in THEN else None
     reason = f"the answers did not all come in {seconds:.0f} s"
     # The focus reports still to send, each with when: the first once Claude Code asks for them, the others
     # once the script is typed.
@@ -324,12 +341,19 @@ def run_interactive(command, env, work, logs, script, seconds, focus=False):
             os.write(fd, b"\x1b[I" if word == "in" else b"\x1b[O")
             told.write(f"{int(time.time() * 1000)} {word}\n")
             told.flush()
-        # Type the script when the screen has drawn and been quiet for a second.
+        # Type the script when the screen has drawn and been quiet for a second, then what THEN says, each in turn.
         if typed is None and (now - last_output > 1.0 and now - begin > 2 or now - begin > 15):
             os.write(fd, PROMPT[script].encode())
             time.sleep(0.3)
             os.write(fd, b"\r")
-            typed = now
+            typed = last_typed = now
+        elif typed and then and now - last_typed > 3 and now - asked_last(logs) > 3 and reached(logs, then[0]):
+            os.write(fd, then[1].pop(0).encode())
+            time.sleep(0.3)
+            os.write(fd, b"\r")
+            last_typed = now
+            if not then[1]:
+                then = None
         while typed and keys and now >= typed + keys[0][0]:
             os.write(fd, keys.pop(0)[1].encode())
             pressed.write(f"{time.time():.3f}\n")
