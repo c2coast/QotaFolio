@@ -25,7 +25,7 @@ import Foundation
 /// **Protocol 1, `POST /v1/session`.** The post says the agents that changed since the last post the app answered,
 /// and each replaces its earlier row, keeping its lines when it says none. A row stays until ten minutes after it
 /// says it ended. The answer is `{"seat":"new"}` when the app held no seat for the session, and the mod then posts
-/// every agent again, else `{}`. Pull request 2 of the plan moves the mod to protocol 2, and then this protocol goes.
+/// every agent again, else `{}`.
 ///
 /// Both are read leniently, because the mod and the app need not be one build. A field the reader does not know is
 /// ignored, so a row of protocol 1 that carries its `answer` still reads. A word it does not know reads as `unknown`.

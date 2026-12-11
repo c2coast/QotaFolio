@@ -165,8 +165,7 @@ private nonisolated struct RoomWords {
 
     // MARK: - room <agent>
 
-    /// The agent the query names, or what Claude can do next when it names none or several. `room` is the whole
-    /// block, and `block` the listed one.
+    /// The agent the query names, or what Claude can do next when it names none or several.
     func answer(_ query: String, in room: Block, listed block: Block) -> [String] {
         let found = matches(query, in: block)
         if found.count == 1 { return [agent(found[0], in: block, room: room).joined(separator: "\n")] }

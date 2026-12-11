@@ -75,7 +75,6 @@ struct RoomWholeTests {
             """)
     }
 
-    /// The first lie of 10 December: an agent resumed after the mod had forgotten it ran unseen.
     @Test("An agent resumed after the list forgot it is listed again, under the number it had")
     func resumed() {
         var room = Room()

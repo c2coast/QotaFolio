@@ -104,7 +104,6 @@ nonisolated struct Response: Equatable {
         guard whole else { return Response(status: 200, body: taken.fresh ? #"{"seat":"new"}"# : "{}", json: true) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        // Strings, a list of them and a flag always encode.
         let body = try! encoder.encode(WholeAnswer(want: taken.want, refused: refused, older: taken.older))
         return Response(status: 200, body: String(decoding: body, as: UTF8.self), json: true)
     }
@@ -117,7 +116,6 @@ nonisolated struct Response: Equatable {
         }
     }
 
-    /// `want` always, `refused` only when a row was skipped, each with its id or null, and `older` only when true.
     private struct WholeAnswer: Encodable {
         let want: [String]
         let refused: [SessionPost.Refused]
