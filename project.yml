@@ -579,7 +579,7 @@ targets:
     platform: macOS
     sources:
       - path: app/deck
-        excludes: ["tests/**", "proof/**"]
+        excludes: ["tests/**", "proof/**", "window/**"]
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -628,6 +628,63 @@ targets:
       - { target: DeckProof }
       - { target: DeckHost }
       - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # iTerm2, as the Deck's window needs to know it: its identity, a record of the system's window list as a value, and
+  # the rules that choose its front window and say whether the Deck's window is on screen or covered. Pure: Foundation
+  # alone, and the app reads the real window list.
+  ITerm2:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/outside/iterm2
+        excludes: ["tests/**"]
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The rules of iTerm2's windows, with no host application, on lists of windows written by hand.
+  ITerm2Tests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/outside/iterm2/tests
+    dependencies:
+      - { target: ITerm2 }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The Deck's window as rules: the place and its memory, the drag and the resize, the smallest sizes, the level, the
+  # follower, which session a window's Deck shows, and the push. Pure, so the panel that puts the Deck on screen feeds
+  # it and draws what it says. The panel is the app's, in a folder below this one, left out of this target.
+  DeckWindow:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/deck/window
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: ITerm2 }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The rules of the Deck's window, with no host application, on a clock, a window list and a screen given by hand.
+  DeckWindowTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/deck/window/tests
+    dependencies:
+      - { target: DeckWindow }
+      - { target: ITerm2 }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -819,7 +876,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, DeckWindowTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:
