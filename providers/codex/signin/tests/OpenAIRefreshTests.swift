@@ -37,4 +37,39 @@ struct OpenAIRefreshTests {
             try refresh.read(status: 400, body: Data(#"{"error":"server_busy"}"#.utf8), receivedAt: Self.moment)
         }
     }
+
+    /// OpenAI's refusal of a refresh token that was used already, in its API's envelope, as Codex's own test of its
+    /// reader holds it (openai/codex, `codex-rs/login/src/auth/util.rs`). Codex's refresh tests answer the same
+    /// envelope with 401.
+    static let reused = """
+        {
+          "error": {
+            "message": "Your refresh token has already been used to generate a new access token. Please try signing in again.",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": "refresh_token_reused"
+          }
+        }
+        """
+
+    @Test("A refusal in OpenAI's envelope refuses the sign-in by its code, with its message as the description")
+    func envelope() {
+        let refused = OAuthRefusal(
+            error: "refresh_token_reused",
+            description: "Your refresh token has already been used to generate a new access token. Please try signing in again."
+        )
+        #expect(throws: TokenRefreshError.permanent(refused)) {
+            try OpenAIRefresh().read(status: 401, body: Data(Self.reused.utf8), receivedAt: Self.moment)
+        }
+    }
+
+    @Test("An envelope with no message refuses by its code alone, and one with no code is one to try again")
+    func envelopeParts() {
+        #expect(throws: TokenRefreshError.permanent(OAuthRefusal(error: "refresh_token_expired", description: nil))) {
+            try OpenAIRefresh().read(status: 401, body: Data(#"{"error":{"code":"refresh_token_expired"}}"#.utf8), receivedAt: Self.moment)
+        }
+        #expect(throws: TokenRefreshError.transient(nil)) {
+            try OpenAIRefresh().read(status: 500, body: Data(#"{"error":{"message":"Internal error"}}"#.utf8), receivedAt: Self.moment)
+        }
+    }
 }
