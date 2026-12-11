@@ -14,6 +14,18 @@ const rules = (who) => [
   { call: "a window", pattern: /\b(NSWindow\w*|NSPanel|NSApp|NSApplication|NSView)\b/g, fix: `${who} is pure. The panel is the app's, in a folder of its own.` },
 ];
 
+// What the panel may not do: it never takes the keyboard, never activates the app, never comes forward by itself,
+// needs no permission and reads no window's name, gives the page no door back, and reaches nothing beyond the Mac it
+// sits on. Its tests also never put it on screen.
+const panel = (who) => [
+  { call: "a way to the front", pattern: /\borderFront\w*|\bmakeKey\w*|\bmakeMain\w*|\bactivate\s*\(|\bsetActivationPolicy\b|\bbecomeKey\w*/g, fix: `${who} never takes the keyboard and never comes forward by itself. Order it relative to the iTerm2 window, through the Mac's order.` },
+  { call: "a window's name or a permission", pattern: /\bkCGWindowName\b|\bkCGWindowOwnerName\b|\bCGPreflight\w*|\bCGRequest\w*|\bAXIsProcessTrusted\w*|\bAXUIElement\w*/g, fix: `${who} reads the window list's numbers, owners, layers and bounds, which need no permission. A name needs Screen Recording.` },
+  { call: "a script message handler", pattern: /\bWKScriptMessageHandler\w*|\baddScriptMessageHandler\w*/g, fix: `The page has no door back into the app. ${who} pushes cards through the host and reads what show answers.` },
+  { call: "URLSession", pattern: /\bURLSession\w*/g, fix: `${who} draws the page and asks no server.` },
+  { call: "Process", pattern: /\bProcess\b|\bposix_spawn\w*/g, fix: `${who} runs no program.` },
+  { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: `${who} reads the page's folder and the preferences store its holder hands it.` },
+];
+
 export const deck = [
   {
     folder: "app/deck/",
@@ -61,6 +73,21 @@ export const deck = [
     imports: ["CoreGraphics", "DeckWindow", "Foundation", "ITerm2", "Testing"],
     importFix: "The window's rules are tested on values written by hand, on a clock the test gives them, and nothing else.",
     calls: rules("A test of the Deck window's rules"),
+  },
+  {
+    folder: "app/deck/window/panel/",
+    imports: ["AppKit", "CoreGraphics", "DeckHost", "DeckWindow", "Foundation", "ITerm2", "Kit", "QuartzCore"],
+    importFix: "The panel puts the host's page on screen over an iTerm2 window and feeds the window's rules what it reads of the Mac. Kit gives it the glass's design values; it takes the cards as any Encodable, so it needs nothing of the hub.",
+    calls: panel("The Deck's panel"),
+  },
+  {
+    folder: "app/deck/window/panel/tests/",
+    imports: ["AppKit", "CoreGraphics", "DeckHost", "DeckPanel", "DeckProof", "DeckWindow", "Foundation", "ITerm2", "Kit", "Testing"],
+    importFix: "The panel's tests make a panel and never order it in, give it a Mac written by hand, and show it the recordings' cards through the proof.",
+    calls: [
+      ...panel("A test of the Deck's panel"),
+      { call: "an order on screen", pattern: /\.order\s*\(|\borderOut\b|\borderBack\b|\bisVisible\b/g, fix: "A test never orders the panel in or out. Give the Deck a Mac whose order records what it was told." },
+    ],
   },
   {
     folder: "app/outside/iterm2/",

@@ -675,7 +675,7 @@ targets:
     platform: macOS
     sources:
       - path: app/deck/window
-        excludes: ["tests/**"]
+        excludes: ["tests/**", "panel/**"]
     dependencies:
       - { target: ITerm2 }
     settings:
@@ -692,6 +692,44 @@ targets:
     dependencies:
       - { target: DeckWindow }
       - { target: ITerm2 }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The Deck's panel: one real Deck over one iTerm2 window. It reads the window list, the mouse, the screen and the
+  # Mac's look, feeds DeckWindow's rules, and draws what they say, with the page's host in a panel that never becomes
+  # key. Its holder gives it the window, the page, a preferences store and the cards.
+  DeckPanel:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/deck/window/panel
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: DeckHost }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The panel's tests, with no host application: a panel that is never ordered in, a Mac written by hand, and the
+  # page in deck/ with the recordings' cards.
+  DeckPanelTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/deck/window/panel/tests
+    dependencies:
+      - { target: DeckPanel }
+      - { target: DeckHost }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
+      - { target: DeckProof }
+      - { target: Kit }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -857,9 +895,13 @@ targets:
     platform: macOS
     sources:
       - tools/replay.swift
+      - tools/replay-screen.swift
     dependencies:
       - { target: DeckProof }
       - { target: DeckHost }
+      - { target: DeckPanel }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
       - { target: Kit }
     settings:
       base:
@@ -885,7 +927,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, DeckWindowTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, DeckWindowTests, DeckPanelTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

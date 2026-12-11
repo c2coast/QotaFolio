@@ -1,3 +1,4 @@
+import AppKit
 import DeckHost
 import DeckProof
 import Foundation
@@ -11,12 +12,14 @@ enum ReplayTool {
         case json
         case draw(CGSize)
         case perf(CGSize)
+        case overITerm(hold: Double, perf: Bool)
     }
 
     static let usage = """
         tools/replay <recording> [--post <n|busy|failed|last>] --json
         tools/replay <recording> [--post <n|busy|failed|last>] --draw <width>x<height> [--look <light|dark>[,contrast][,transparency]] [--picture <file.png>]
         tools/replay <recording> [--post <n|busy|failed|last>] --perf [<width>x<height>]
+        tools/replay <recording> --over-iterm [<seconds>] [--perf]
         """
 
     static func fail(_ words: String) -> Never {
@@ -51,6 +54,7 @@ enum ReplayTool {
         var look = Look()
         var picture: String?
         var folder: String?
+        var over: Double?
         while !args.isEmpty {
             let arg = args.removeFirst()
             switch arg {
@@ -65,6 +69,12 @@ enum ReplayTool {
                     args.removeFirst()
                 } else {
                     mode = .perf(CGSize(width: 1251, height: 280))
+                }
+            case "--over-iterm":
+                over = 60
+                if let seconds = args.first.flatMap(Double.init), seconds > 0 {
+                    over = seconds
+                    args.removeFirst()
                 }
             case "--post":
                 guard let word = args.first, let named = Moment(word) else { fail("--post takes the number of a post from 1, busy, failed or last.") }
@@ -81,6 +91,9 @@ enum ReplayTool {
             case _ where arg.hasPrefix("--"): fail("\(arg) is not an option. Run it as\n\(usage)")
             default: folder = arg
             }
+        }
+        if let over {
+            if case .perf = mode { mode = .overITerm(hold: over, perf: true) } else { mode = .overITerm(hold: over, perf: false) }
         }
         guard let folder, let mode else { fail("name a recording and a mode. Run it as\n\(usage)") }
         // A recording by its folder, or by its name in recordings/room/.
@@ -104,11 +117,15 @@ enum ReplayTool {
             run { try await draw(recording, post: post, size: size, look: look, picture: file) }
         case .perf(let size):
             run { try await perf(recording, post: post, size: size) }
+        case .overITerm(let hold, let perf):
+            // A process the owner never switches to: no Dock icon, no menu, and its panel never takes the keyboard.
+            NSApplication.shared.setActivationPolicy(.accessory)
+            run(app: true) { try await OverITerm.run(recording, perf: perf, hold: hold) }
         }
     }
 
     /// Runs work on the main actor while the main run loop turns, as WebKit needs, and exits with its status.
-    static func run(_ work: @escaping @MainActor () async throws -> Bool) -> Never {
+    static func run(app: Bool = false, _ work: @escaping @MainActor () async throws -> Bool) -> Never {
         Task { @MainActor in
             do {
                 let passed = try await work()
@@ -120,7 +137,8 @@ enum ReplayTool {
                 exit(1)
             }
         }
-        RunLoop.main.run()
+        // A Deck on screen needs the app's event loop, which hands the panel its mouse events.
+        if app { NSApplication.shared.run() } else { RunLoop.main.run() }
         exit(1)
     }
 
@@ -153,6 +171,8 @@ enum ReplayTool {
         print("One push in the page's main thread: median \(ms(timing.percentile(0.5))), 95th percentile \(ms(timing.percentile(0.95))), batches from \(ms(timing.samples.min() ?? 0)) to \(ms(timing.samples.max() ?? 0)). The page holds \(timing.nodes) nodes.")
         if timing.shown != timing.cards { print("Only \(timing.shown) of \(timing.cards) cards show the last push, so the pushes did not all happen.") }
         print(timing.passes ? "page: pass: \(ms(timing.percentile(0.95))) is within \(ms(Timing.budget))" : "page: fail: \(ms(timing.percentile(0.95))) is over \(ms(Timing.budget)), or the pushes did not happen")
+        let bridge = try await Proof.timeBridge(recording, after: post, size: size)
+        print("One DeckHost.show across the bridge, \(bridge.cards) cards unchanged, \(bridge.samples.count) times: median \(ms(bridge.percentile(0.5))), 95th percentile \(ms(bridge.percentile(0.95))), from \(ms(bridge.samples.min() ?? 0)) to \(ms(bridge.samples.max() ?? 0)).")
         let passed = kit.passes && timing.passes
         print(passed ? "replay: pass: Kit and the page each keep within \(ms(Timing.budget))" : "replay: fail: \([kit.passes ? nil : "Kit", timing.passes ? nil : "the page"].compactMap { $0 }.joined(separator: " and ")) over \(ms(Timing.budget))")
         return passed
