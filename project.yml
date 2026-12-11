@@ -649,7 +649,7 @@ targets:
 
   # iTerm2, as the Deck's window needs to know it: its identity, a record of the system's window list as a value, and
   # the rules that choose its front window and say whether the Deck's window is on screen or covered. Pure: Foundation
-  # alone, and the app reads the real window list.
+  # and the geometry of CoreGraphics, and the app reads the real window list.
   ITerm2:
     type: library.static
     platform: macOS

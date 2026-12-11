@@ -109,4 +109,26 @@ struct DeckTests {
         #expect(shown == 8)
         world.end()
     }
+
+    @Test("When the page's process ends and the page does not load again, the Deck leaves the screen")
+    func pageEndsForGood() async throws {
+        let world = World()
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "deck-page-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.copyItem(at: Proof.page, to: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let deck = WindowDeck(window: World.window, page: folder, preferences: world.preferences, mac: world.mac)
+        try await deck.load()
+        deck.show()
+        deck.offer(try World.cards("cards-3"))
+        deck.displayFrame()
+        await deck.pushing?.value
+        #expect(deck.order != .out)
+        try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
+        let process = try #require(deck.host.view.value(forKey: "_webProcessIdentifier") as? Int32)
+        try #require(process > 0 && kill(process, SIGKILL) == 0)
+        for _ in 0..<200 where deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
+        await deck.reloading?.value
+        #expect(deck.order == .out)
+        world.end()
+    }
 }

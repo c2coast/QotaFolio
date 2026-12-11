@@ -222,12 +222,16 @@ public final class WindowDeck {
         }
     }
 
-    /// The page's process ended. The Deck loads it again and pushes the newest cards.
+    /// The page's process ended. The Deck loads it again and pushes the newest cards. A page that does not load again
+    /// hides the Deck, so no empty glass stays over the terminal.
     private func pageEnded() {
         loaded = false
         reloading = Task { [weak self] in
             guard let self else { return }
-            do { try await load() } catch { return }
+            do { try await load() } catch {
+                hide()
+                return
+            }
             push.pageReloaded()
             pump()
         }
