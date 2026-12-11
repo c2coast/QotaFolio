@@ -3,7 +3,8 @@ import Foundation
 extension HealthLine {
     /// The text of the Health list, written once. `qota doctor` prints it, so a person who reads only the terminal
     /// knows what is true and what to do. Each line is its state, its title, and what is true, and a line that has a
-    /// step is followed by the step's words. A last sentence counts what waits for the person and what stopped.
+    /// step is followed by the step's words. A last sentence counts what waits for the person and what stopped. A part that
+    /// is off is not counted: nothing waits for him.
     ///
     ///     ok         Account Work: Work is signed in.
     ///     needs you  Claude Code: Claude Code is not connected to QotaFolio.
@@ -37,7 +38,7 @@ extension HealthLine {
 }
 
 extension HealthLine.State: CaseIterable {
-    public static let allCases: [HealthLine.State] = [.ok, .needsYou, .broken]
+    public static let allCases: [HealthLine.State] = [.ok, .needsYou, .broken, .off]
 
     /// The word a text prints for the state.
     var word: String {
@@ -45,6 +46,7 @@ extension HealthLine.State: CaseIterable {
         case .ok: "ok"
         case .needsYou: "needs you"
         case .broken: "broken"
+        case .off: "off"
         }
     }
 }

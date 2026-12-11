@@ -23,7 +23,7 @@ public nonisolated enum LoginLine {
             return make("QotaFolio opens when you log in.", .ok)
         case .off?:
             return make(
-                "QotaFolio does not open when you log in.", .needsYou,
+                "QotaFolio does not open when you log in.", .off,
                 .init(words: "Turn on Open QotaFolio at login in QotaFolio's Settings.", action: .openAtLogin)
             )
         case .waitingForApproval?:

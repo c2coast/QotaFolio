@@ -57,7 +57,7 @@ struct ListTests {
             """)
     }
 
-    @Test("A first hour: no account, no Claude Code link, no permission, and the Deck is left on")
+    @Test("A first hour: no account, no Claude Code link, no permission, and no login item; the login item is off, not waiting")
     func textFirstHour() {
         let facts = HealthFacts(
             accounts: [], connection: .notConnected, deckIsOn: true, panesAreAllowed: false,
@@ -72,16 +72,16 @@ struct ListTests {
             ok         The Deck: The Deck shows over iTerm2.
             needs you  iTerm2's panes: QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows.
                        Step: Open System Settings and turn QotaFolio on under Accessibility. If it is on already, select it, remove it with the minus button, and allow it again.
-            needs you  Open at login: QotaFolio does not open when you log in.
+            off        Open at login: QotaFolio does not open when you log in.
                        Step: Turn on Open QotaFolio at login in QotaFolio's Settings.
             ok         Sessions: No Claude Code session is at work.
 
-            4 steps wait for you.
+            3 steps wait for you.
 
             """)
     }
 
-    @Test("A sign in that died is broken and counts apart from the steps that wait")
+    @Test("A sign in that died is broken and counts apart from the steps that wait, and a Deck switched off is not counted at all")
     func textBroken() {
         var facts = Self.allWell
         facts.accounts = [AccountFact(name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")]
@@ -90,10 +90,10 @@ struct ListTests {
             broken     Account Home: Home needs its sign in, because Anthropic refused to renew it and said "Refresh token not found or invalid".
                        Step: Sign in to Home again from QotaFolio's panel.
             ok         Claude Code: Claude Code is connected to QotaFolio.
-            needs you  The Deck: The Deck is off.
+            off        The Deck: The Deck is off.
                        Step: Turn on Show the Deck over iTerm2 in QotaFolio's Settings.
             """)
-        #expect(Health.text(facts, version: "1.12.0").hasSuffix("\n1 step waits for you. 1 part stopped working.\n"))
+        #expect(Health.text(facts, version: "1.12.0").hasSuffix("\n1 part stopped working.\n"))
     }
 
     @Test("When the app is not running, the text is its line alone, with the step")

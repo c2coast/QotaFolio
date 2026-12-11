@@ -6,7 +6,7 @@ public nonisolated enum DeckLine {
     public static func line(isOn: Bool) -> HealthLine {
         guard isOn else {
             return HealthLine(
-                part: .deck, title: "The Deck", says: "The Deck is off.", state: .needsYou,
+                part: .deck, title: "The Deck", says: "The Deck is off.", state: .off,
                 step: .init(words: "Turn on Show the Deck over iTerm2 in QotaFolio's Settings.", action: .turnDeckOn)
             )
         }

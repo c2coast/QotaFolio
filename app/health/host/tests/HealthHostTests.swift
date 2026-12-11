@@ -58,7 +58,7 @@ struct HealthHostTests {
                        Step: Sign in to Home again from QotaFolio's panel.
             needs you  Claude Code: Claude Code is not connected to QotaFolio.
                        Step: Press Connect Claude Code in QotaFolio's Settings. A Claude Code session that is open then needs /reload-plugins.
-            needs you  The Deck: The Deck is off.
+            off        The Deck: The Deck is off.
                        Step: Turn on Show the Deck over iTerm2 in QotaFolio's Settings.
             needs you  iTerm2's panes: QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows.
                        Step: Open System Settings and turn QotaFolio on under Accessibility. If it is on already, select it, remove it with the minus button, and allow it again.
@@ -66,7 +66,7 @@ struct HealthHostTests {
                        Step: Open System Settings, go to Login Items, and turn QotaFolio on.
             ok         Sessions: No Claude Code session is at work.
 
-            4 steps wait for you. 1 part stopped working.
+            3 steps wait for you. 1 part stopped working.
 
             """)
     }

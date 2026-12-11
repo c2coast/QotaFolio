@@ -8,16 +8,18 @@ import Foundation
 /// - `subject`: what the line is about within its part, as an account's name, where a part has a line for each.
 /// - `title`: the part's name as a person reads it, such as "Claude Code".
 /// - `says`: what is true now, as one sentence.
-/// - `state`: `ok` when the part works or is set up, `needsYou` when it waits for the person's step, and `broken`
-///   when it stopped working.
-/// - `step`: what the person does, when there is something to do. A line that is `ok` has none.
+/// - `state`: `ok` when the part works or is set up, `needsYou` when it waits for the person's step, `broken` when
+///   it stopped working, and `off` when the part is switched off or was never switched on: nothing is wrong, and
+///   nothing waits for the person, who may have switched it off on purpose.
+/// - `step`: what the person does, when there is something to do. A line that is `ok` has none. A line that is `off`
+///   may carry the step that switches the part on, which a view offers and the first steps may skip.
 public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
     public enum Part: String, Sendable, CaseIterable {
         case app, accounts, claudeCode, deck, panes, login, sessions
     }
 
     public enum State: String, Sendable {
-        case ok, needsYou, broken
+        case ok, needsYou, broken, off
     }
 
     /// A step: its words, and what a button for it does. A step with no `action` is one the person takes

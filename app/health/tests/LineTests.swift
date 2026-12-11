@@ -68,7 +68,7 @@ struct LineTests {
     func deck() {
         #expect(say(DeckLine.line(isOn: true)) == ["ok", "The Deck shows over iTerm2.", nil, nil])
         #expect(say(DeckLine.line(isOn: false)) == [
-            "needsYou", "The Deck is off.", "Turn on Show the Deck over iTerm2 in QotaFolio's Settings.", "turnDeckOn",
+            "off", "The Deck is off.", "Turn on Show the Deck over iTerm2 in QotaFolio's Settings.", "turnDeckOn",
         ])
     }
 
@@ -91,7 +91,7 @@ struct LineTests {
     func login() {
         #expect(say(LoginLine.line(.on)) == ["ok", "QotaFolio opens when you log in.", nil, nil])
         #expect(say(LoginLine.line(.off)) == [
-            "needsYou", "QotaFolio does not open when you log in.", "Turn on Open QotaFolio at login in QotaFolio's Settings.", "openAtLogin",
+            "off", "QotaFolio does not open when you log in.", "Turn on Open QotaFolio at login in QotaFolio's Settings.", "openAtLogin",
         ])
         #expect(say(LoginLine.line(.waitingForApproval)) == [
             "needsYou", "macOS is waiting for you to approve QotaFolio in Login Items.",
