@@ -60,6 +60,28 @@ struct HubHealthTests {
         }
     }
 
+    @Test("A list that comes after its caller left is written to no one, though the next caller holds the same descriptor")
+    func callerLeft() async throws {
+        let asked = Asked()
+        let gate = Gate()
+        try await withHub(at: HubTests.now, health: { weeks in asked.add(weeks); await gate.wait(); return "late\n" }) { _, socket in
+            do {
+                let leaving = Caller(socket)
+                leaving.send("GET /v1/health HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
+                #expect(try await within(.seconds(2)) { !asked.all.isEmpty })
+            }
+            // The hub reads the close and drops the connection, so the system may give its descriptor to the next.
+            try await Task.sleep(for: .milliseconds(50))
+            let next = Caller(socket)
+            next.send("GET /v1/room HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
+            #expect(next.answers(1) == [.answer(status: 200, text: HubTests.empty)])
+            gate.open()
+            try await Task.sleep(for: .milliseconds(50))
+            next.send("GET /v1/room HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
+            #expect(next.answers(1) == [.answer(status: 200, text: HubTests.empty)])
+        }
+    }
+
     @Test("A hub with no host for it answers 404, as to a question it does not know")
     func noHost() async throws {
         try await withHub(at: HubTests.now) { _, socket in

@@ -1,9 +1,12 @@
 import Darwin
 import Dispatch
 
-/// One caller's connection to the hub: its descriptor, the process at its other end, what it has sent of a
-/// request and what is still to be written to it. Kept by the hub and touched only on the hub's queue.
+/// One caller's connection to the hub: its serial number, its descriptor, the process at its other end, what it has
+/// sent of a request and what is still to be written to it. Kept by the hub and touched only on the hub's queue.
 nonisolated final class Connection {
+    /// The hub's count of connections when it took this one. The system gives a closed connection's descriptor to the
+    /// next, and the allocator its freed address, so only this number names a connection across a wait.
+    let serial: UInt64
     let fd: Int32
     let pid: Int32
     var wire = Wire()
@@ -20,7 +23,8 @@ nonisolated final class Connection {
     private var writer: (any DispatchSourceWrite)?
     private var armed = false
 
-    init(fd: Int32, pid: Int32, reader: any DispatchSourceRead) {
+    init(serial: UInt64, fd: Int32, pid: Int32, reader: any DispatchSourceRead) {
+        self.serial = serial
         self.fd = fd
         self.pid = pid
         self.reader = reader

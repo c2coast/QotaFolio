@@ -41,6 +41,8 @@ public actor Hub {
     private var leaving: (timer: any DispatchSourceTimer, at: Int64)?
     private var listener: (any DispatchSourceRead)?
     private var connections: [Int32: Connection] = [:]
+    /// How many connections the hub has taken: each one's serial number.
+    private var taken: UInt64 = 0
     /// The watch on each process that holds a seat.
     private var watches: [Int32: any DispatchSourceProcess] = [:]
     /// What each process that holds a seat said on its command line, read at its first post.
@@ -148,7 +150,8 @@ public actor Hub {
             let reader = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
             reader.setEventHandler { @Sendable [weak self] in self?.assumeIsolated { $0.read(fd) } }
             reader.setCancelHandler { @Sendable in close(fd) }
-            connections[fd] = Connection(fd: fd, pid: pid, reader: reader)
+            taken += 1
+            connections[fd] = Connection(serial: taken, fd: fd, pid: pid, reader: reader)
             reader.resume()
         }
     }
@@ -182,16 +185,17 @@ public actor Hub {
             return send(answer(request, from: connection.pid), on: connection)
         }
         connection.awaiting = true
-        let (fd, which, weeks) = (connection.fd, ObjectIdentifier(connection), room.weeks)
+        let (fd, serial, weeks) = (connection.fd, connection.serial, room.weeks)
         Task { [weak self] in
             let text = await health(weeks)
-            await self?.deliver(.text(text), toFd: fd, which: which)
+            await self?.deliver(.text(text), toFd: fd, serial: serial)
         }
     }
 
-    private func deliver(_ response: Response, toFd fd: Int32, which: ObjectIdentifier) {
-        // The descriptor may be another connection's by now: the same object, or nothing is written.
-        guard let connection = connections[fd], ObjectIdentifier(connection) == which else { return }
+    private func deliver(_ response: Response, toFd fd: Int32, serial: UInt64) {
+        // The descriptor, and the object's address, may be another connection's by now: the same serial number, or
+        // nothing is written.
+        guard let connection = connections[fd], connection.serial == serial else { return }
         connection.awaiting = false
         send(response, on: connection)
         let held = connection.held
