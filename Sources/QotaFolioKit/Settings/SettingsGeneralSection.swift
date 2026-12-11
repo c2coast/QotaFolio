@@ -54,7 +54,7 @@ public struct SettingsGeneralSection: View {
                 Text(qfLocalized("settings.deck.panes", defaultValue: "Place the Deck on the agents' rows", comment: "The row that lets the app read iTerm2's panes, so the Deck sits over Claude Code's agent rows."))
                 Text(qfLocalized(
                     "settings.deck.panes.hint",
-                    defaultValue: "The Deck then sits over each agent's time and tokens, in the pane it runs in.",
+                    defaultValue: "The Deck then sits over each agent's time and tokens, in the pane it runs in. For that, QotaFolio reads the text that iTerm2's panes show, and stores none of it.",
                     comment: "One line under the row that lets the app read iTerm2's panes, saying what it is for."
                 ))
             }
