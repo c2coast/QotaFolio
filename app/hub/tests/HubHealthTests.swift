@@ -27,6 +27,37 @@ struct HubHealthTests {
         #expect(asked.all == [[], [.resets(HubTests.week)]])
     }
 
+    /// Closed by the test: what the host's closure awaits.
+    final class Gate: @unchecked Sendable {
+        private let made = AsyncStream.makeStream(of: Void.self)
+        func open() { made.continuation.finish() }
+        func wait() async { for await _ in made.stream {} }
+    }
+
+    @Test("The hub's queue never waits for the host: a stop while the list is awaited returns at once, and the late text is written to no one")
+    func stopWhileAwaited() async throws {
+        let asked = Asked()
+        let gate = Gate()
+        try await withHub(at: HubTests.now, health: { weeks in asked.add(weeks); await gate.wait(); return "late\n" }) { hub, socket in
+            let caller = Caller(socket)
+            caller.send("GET /v1/health HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
+            #expect(try await within(.seconds(2)) { !asked.all.isEmpty })
+            await hub.stop()
+            gate.open()
+            #expect(caller.answers(1) == [.notRunning])
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    @Test("A connection's answers keep their order: a room asked after the list is held until the list is written")
+    func order() async throws {
+        try await withHub(at: HubTests.now, health: { _ in try? await Task.sleep(for: .milliseconds(150)); return "the list\n" }) { _, socket in
+            let caller = Caller(socket)
+            caller.send("GET /v1/health HTTP/1.1\r\nhost: qotafolio\r\n\r\nGET /v1/room HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
+            #expect(caller.answers(2) == [.answer(status: 200, text: "the list\n"), .answer(status: 200, text: HubTests.empty)])
+        }
+    }
+
     @Test("A hub with no host for it answers 404, as to a question it does not know")
     func noHost() async throws {
         try await withHub(at: HubTests.now) { _, socket in

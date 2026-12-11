@@ -62,7 +62,7 @@ final class Caller {
 func withHub(
     at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil,
     refused: (@Sendable (SessionPost.Refused) -> Void)? = nil, changed: (@Sendable ([Deck]) -> Void)? = nil,
-    health: (@Sendable ([SessionWeek]) -> String)? = nil,
+    health: (@Sendable ([SessionWeek]) async -> String)? = nil,
     _ body: (Hub, URL) async throws -> Void
 ) async throws {
     let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "hub-\(UUID().uuidString.prefix(8))")

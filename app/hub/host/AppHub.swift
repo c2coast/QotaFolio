@@ -23,9 +23,9 @@ public final class AppHub {
 
     /// `posted` is called on the main actor for each post the hub accepted, with the week of the session
     /// that posted. Each row of a post that the hub skipped, because it did not read, is logged. `health` writes
-    /// the Health list's text, given the week of each session in the Room, for each `GET /v1/health`. The hub asks
-    /// from its own queue and waits for the main actor's answer, because the facts it reads are the main actor's. The
-    /// main actor never waits on the hub, so the wait ends.
+    /// the Health list's text, given the week of each session in the Room, for each `GET /v1/health`. The facts it
+    /// reads are the main actor's, so the hub awaits it in a task and its queue never waits for the main actor: the quit
+    /// stops the hub whatever a request is doing.
     public init(socket: URL, subsystem: String, posted: @escaping @MainActor @Sendable (SessionWeek) -> Void = { _ in },
                 health: (@MainActor @Sendable ([SessionWeek]) -> String)? = nil) {
         let log = Logger(subsystem: subsystem, category: "hub")
@@ -36,7 +36,7 @@ public final class AppHub {
             // An agent's id is Claude Code's, and the reason names a field and a number, so neither is private.
             log.error("The Room skipped a row that did not read, of agent \(row.id ?? "with no id", privacy: .public): \(row.why, privacy: .public)")
         }, changed: { told.yield($0) }, health: health.map { health in
-            { @Sendable weeks in DispatchQueue.main.sync { MainActor.assumeIsolated { health(weeks) } } }
+            { @Sendable weeks in await MainActor.run { health(weeks) } }
         })
         self.log = log
     }
