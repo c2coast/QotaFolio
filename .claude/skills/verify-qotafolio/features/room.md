@@ -14,7 +14,7 @@ The Room lists every agent of a Claude Code session that has not ended, three le
 - `room-team` lists a teammate in its own pane under its lead, with the pane's own model and effort.
 - `room-ends` drops a session's room within 1 s of its process ending.
 - `room-tool` answers Claude's `room` tool with the hub's text, with the session's agents in it.
-- `room-cases` answers a hub that does not answer (exit 4), no hub (exit 2), and a request of another protocol (410).
+- `room-cases` answers a hub that does not answer (exit 4), no hub (exit 2), a request of another protocol (410), and a post of protocol 1, which only an older plugin sends (410).
 - `room-week` tells the hub the week of the session's plan with each post, once Claude Code has read the limits from an answer, and says it is unknown before that.
 - `usage-mark` marks the session's account in the `usage` tool's text, when exactly one signed-in account has the session's week.
 - `room-focus` tells the hub whether the session's terminal pane has the focus, at each change, on a build that tells a mod, 2.1.333 or later. On an older build the session's focus is unknown.

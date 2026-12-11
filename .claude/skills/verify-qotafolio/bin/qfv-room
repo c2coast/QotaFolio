@@ -29,8 +29,8 @@ stand-in sends the limits of an account: the week of one account in the store, a
 account has. The hub's work log must say each session's week from the first line that says it, within 1 s of its first
 answer, and may say `unknown` before that line. The `usage` tool's text must
 mark the one account, and no account in the other two, as the lane's own `qota usage` says it with the week set.
-Then it asks through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 3,
-which the app does not read.
+Then it sends one request of protocol 3, which the app does not read, and one post of protocol 1, which only an older
+plugin sends, and asks through a hub that kill -STOP holds, then continues, then stops.
 
 Each check prints `ok` or `FAIL` and what was not so. Its expected values come from the stand-in and the seeded store,
 never from the Room or the usage text: the agents its scripts launch, the model and effort of each agent's own requests
@@ -625,13 +625,16 @@ def start_hub(sock):
     return os.path.exists(sock)
 
 
-def raw(sock, path):
-    """One request over the socket, as the mod frames it, and the answer's status and body."""
+def raw(sock, path, body=None):
+    """One request over the socket, as the mod frames it, and the answer's status and body: a POST with a body."""
     import socket
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(5)
         s.connect(sock)
-        s.sendall(f"GET {path} HTTP/1.1\r\nHost: qotafolio\r\n\r\n".encode())
+        sent = body.encode() if body is not None else b""
+        head = f"{'POST' if body is not None else 'GET'} {path} HTTP/1.1\r\nHost: qotafolio\r\n"
+        head += f"content-type: application/json\r\ncontent-length: {len(sent)}\r\n" if body is not None else ""
+        s.sendall(head.encode() + b"\r\n" + sent)
         got = b""
         while b"\r\n\r\n" not in got:
             got += s.recv(65536)
@@ -690,6 +693,10 @@ def main():
     status, body = raw(sock, "/v3/room")
     check("a request of protocol 3 gets 410", status == 410, f"it got {status}: {body}")
     say(f"    GET /v3/room: {status} {body}")
+    # The post of an older plugin, which said only the agents that changed. The mod of this plugin never sends it.
+    status, body = raw(sock, "/v1/session", json.dumps({"session": {"id": "qfv-protocol-1"}, "agents": []}))
+    check("a post of protocol 1 gets 410", status == 410, f"it got {status}: {body}")
+    say(f"    POST /v1/session: {status} {body}")
     os.kill(hub.pid, signal.SIGSTOP)
     a = ask(script="stopped")
     os.kill(hub.pid, signal.SIGCONT)
