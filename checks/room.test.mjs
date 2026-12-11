@@ -1,25 +1,18 @@
-// The Room mod turns a stream of events into each agent's statement. Two files in recordings/room/three-levels/
-// hold one stand-in session: events.jsonl, what Claude Code handed the mod, and posts.jsonl, what the mod posted,
-// which Kit's RoomContractTests reads too. Each post's line says after how many events the mod made it, and
-// whether the post before it failed, so that the replay of the events gives the posts body for body.
-// When the mod's posts change on purpose, run the stand-in session again (tools/standin room), write its
-// events and posts over the two files, and run `QF_RECORD_CUTS=1 node --test checks/room.test.mjs`, which
-// finds each post's cut again and writes it into posts.jsonl.
-// The other recordings of recordings/room/ are the Deck's, made by `tools/standin cast <name> --record`, whose head says
-// how. checks/room-recordings.test.mjs holds them, and QF_RECORD_CUTS=1 there finds their cuts. checks/room-replay.mjs
-// holds what both files share.
-// Every other expected value is worked out by hand from the stand-in's script (tools/standin-model.py),
-// never read off the mod.
+// The Room mod turns a stream of events into the rows of each post. Two files in recordings/room/three-levels/ hold one
+// stand-in session, `tools/standin room`: events.jsonl, what the mod took, Claude Code's list before each post among it,
+// and posts.jsonl, what the mod posted and what the app answered, which Kit's RoomContractTests reads too. The replay of
+// the events gives the posts body for body (checks/room-replay.mjs says how). When the mod's posts change on purpose,
+// make the recording again, as the head of tools/standin says.
+// Every other expected value is worked out by hand from the stand-in's script (tools/standin-model.py), never read off
+// the mod.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Room, KEEP_ENDED } from "../plugin/mod/room.ts";
-import { holdsPosts, load, recordCuts, replay } from "./room-replay.mjs";
+import { Room } from "../plugin/mod/room.ts";
+import { holdsPosts, load, replay } from "./room-replay.mjs";
 import { CaptionScanner, clip, firstSentence, fold, said } from "../plugin/mod/lines.ts";
 
 const rec = load("three-levels");
 const { events } = rec;
-
-if (process.env.QF_RECORD_CUTS) recordCuts(rec);
 
 test("replaying the events through the mod's Room gives each recorded post, body for body", () => holdsPosts(rec));
 
@@ -34,7 +27,7 @@ test("every agent of the session is in the Room: the main loop, three levels of 
   for (const d of ["fan quick leaf", "fan slow sleeper", "fan failing one"]) assert.equal(by(d).parent, "main");
 });
 
-test("each agent's model and effort are what was sent: asked for, or its parent's", () => {
+test("each agent's model and effort are what its last request carried: asked for, or its parent's", () => {
   const dials = Object.fromEntries([...view.values()].map((a) => [a.description ?? a.id, `${a.model} ${a.effort}`]));
   assert.deepEqual(dials, {
     main: "claude-opus-5-5 medium",
@@ -43,45 +36,23 @@ test("each agent's model and effort are what was sent: asked for, or its parent'
     "chain level three": "claude-haiku-5-5 low", // asked haiku: its parent's low
     "fan quick leaf": "claude-haiku-5-5 high",
     "fan slow sleeper": "claude-sonnet-5-5 medium",
-    "fan failing one": "claude-opus-5-5 medium",
+    // Its one request was refused, so Claude Code keeps no last request of it, and it was set no effort.
+    "fan failing one": "claude-opus-5-5 null",
   });
 });
 
-test("at its end each agent holds its answer, or why it failed", () => {
-  const ends = Object.fromEntries([...view.values()].map((a) => [a.description ?? a.id, [a.status, a.answer ?? a.failure]]));
+test("at its end each agent has ended as the script says: finished, or failed with why", () => {
+  const ends = Object.fromEntries([...view.values()].map((a) => [a.description ?? a.id, [a.status, a.failure]]));
   assert.deepEqual(ends, {
-    main: ["idle", "ROOM-FINAL main is done."],
-    "chain level one": ["finished", "LEVEL-1-FINAL child said: "],
-    "chain level two": ["finished", "LEVEL-2-FINAL child said: "],
-    "chain level three": ["finished", "LEAF-FINAL-ANSWER the leaf finished its tool call."],
-    "fan quick leaf": ["finished", "LEAF-FINAL-ANSWER the leaf finished its tool call."],
-    "fan slow sleeper": ["finished", "SLOW-FINAL slept."],
+    main: ["idle", null],
+    "chain level one": ["finished", null],
+    "chain level two": ["finished", null],
+    "chain level three": ["finished", null],
+    "fan quick leaf": ["finished", null],
+    "fan slow sleeper": ["finished", null],
     "fan failing one": ["failed", "API Error: 400 QF stand-in refuses this request on purpose"],
   });
-  for (const a of view.values()) assert.equal(a.endedAt !== null, ["finished", "failed", "stopped"].includes(a.status), a.id);
-});
-
-test("an agent's answer goes with its next step, and an agent that ended keeps it", () => {
-  // The script ends with the main loop's turn: it answers "ROOM-FINAL main is done." and waits, its answer in
-  // its statement. In an interactive session the person asks again, which is a turn and a step of the main
-  // loop. That step closes the turn the answer ended, so the next statement carries none and the loop runs.
-  // The six agents that ended take no step, so each keeps the answer it ended with.
-  const t = events.at(-1).t;
-  const again = [
-    ...events,
-    { t: t + 1000, ev: "turn", agent: "main", text: "QF-ROOM again" },
-    { t: t + 1100, ev: "step", agent: "main", model: "claude-opus-5-5", effort: "medium" },
-  ];
-  const before = replay(events).view.get("main");
-  assert.deepEqual([before.status, before.answer], ["idle", "ROOM-FINAL main is done."]);
-  const { room, view: after } = replay(again);
-  assert.deepEqual([after.get("main").status, after.get("main").answer], ["running", null]);
-  for (const d of ["chain level one", "chain level two", "chain level three", "fan quick leaf", "fan slow sleeper"]) {
-    assert.equal(by(d).answer, [...after.values()].find((a) => a.description === d).answer, d);
-  }
-  // A step posts the agent whole, so what is sent while the loop streams holds no answer.
-  room.take({ t: t + 1200, ev: "chunk", agent: "main", chunk: { kind: "text", index: 0, text: "Working." } });
-  assert.equal(room.statements(t + 1300).statements.find((s) => s.id === "main").answer, null);
+  for (const a of view.values()) assert.equal(a.endedAt !== null, a.status !== "idle", a.id);
 });
 
 test("the main loop's lines: what it was asked, what it said, each launch and each end", () => {
@@ -108,6 +79,11 @@ test("the main loop's lines: what it was asked, what it said, each launch and ea
   ]);
 });
 
+test("the posts carry each change of the main loop's lines as it happens, so the app holds all twelve, the last its final answer", () => {
+  const carried = rec.posts.flatMap((p) => p.body.agents.filter((a) => a.id === "main" && a.lines));
+  assert.deepEqual([carried.at(-1).text, carried.at(-1).lines.length, carried.at(-1).lines.at(-1).text], [12, 12, "ROOM-FINAL main is done."]);
+});
+
 test("a leaf's lines: its brief, its prose, its tool folded to a count with its time, and its answer", () => {
   const leaf = by("fan quick leaf");
   assert.deepEqual(texts(leaf), [
@@ -125,15 +101,18 @@ test("a leaf's lines: its brief, its prose, its tool folded to a count with its 
   assert.equal(texts(by("chain level three"))[0], `message from ${by("chain level two").id}: QF-DEPTH 0`);
 });
 
-test("each agent is in the Room with its parent and model from the event that launched it", () => {
+test("each agent is posted from the first list that names it, at work under its parent", () => {
   const seen = new Map();
   replay(events, (e, v) => {
-    if (e.ev === "spawn") seen.set(e.agent, { ...v.get(e.agent) });
+    if (e.ev !== "roster") return;
+    for (const l of e.agents) if (!seen.has(l.id)) seen.set(l.id, { ...v.get(l.id) });
   });
   assert.equal(seen.size, 6);
   for (const a of seen.values()) {
     assert.ok(a.parent && a.model?.startsWith("claude-"), `${a.description}: ${a.parent} ${a.model}`);
-    assert.equal(a.status, "running");
+    // The stand-in refuses the failing one's first request, so the first list may say it failed already.
+    const atWork = a.description === "fan failing one" ? ["running", "failed"] : ["running", "waiting"];
+    assert.ok(atWork.includes(a.status), `${a.description}: ${a.status}`);
   }
 });
 
@@ -154,64 +133,26 @@ test("what an agent is doing, as it works: thinking, writing, its call typed the
       parents = [two.doing.phase, v.get(two.parent).doing.phase];
     }
   });
-  assert.deepEqual(phases, ["calling", "thinking", "writing", "composing:Bash", "tool:Bash", "calling", "writing", "idle", "ended"]);
+  // It is posted from the first list that names it: calling, as its launch left it, unless it was thinking by then.
+  assert.deepEqual(phases.slice(phases.indexOf("thinking")), ["thinking", "writing", "composing:Bash", "tool:Bash", "calling", "writing", "idle", "ended"]);
+  assert.ok(phases.slice(0, phases.indexOf("thinking")).every((p) => p === "calling"), phases.join());
   assert.match(writing.head, /^Leaf line 0\. Leaf line 1\./);
   assert.match(writing.tail, /Leaf line 7\. $/);
   assert.deepEqual(running, { name: "Bash", caption: "leaf echo after a second", others: 0 });
   assert.deepEqual(parents, ["waiting", "waiting"]);
 });
 
-test("context is the last request's whole input and its output, over the model's window", () => {
-  const last = new Map();
-  for (const e of events) if (e.ev === "chunk" && e.chunk.kind === "stop") last.set(e.agent, e.chunk.usage);
-  for (const [id, u] of last) {
-    const tokens = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens + u.output_tokens;
-    assert.deepEqual(view.get(id).context, { tokens, window: 1000000 }, id);
+test("an agent's context is what Claude Code's list said of it last, and the main loop's is its last request's whole input and output", () => {
+  const listed = new Map();
+  for (const e of events) if (e.ev === "roster") for (const l of e.agents) listed.set(l.id, l);
+  for (const [id, l] of listed) {
+    // The failing one's only request was refused, so no request measured its context.
+    const measured = view.get(id).description !== "fan failing one";
+    assert.deepEqual(view.get(id).context, measured ? { tokens: l.tokens, window: l.window } : null, id);
   }
-  // Claude Code 2.1.334 listed tokenCount 8338 for an agent whose request read 100 + 8168 cached + 50
-  // written to the cache, and wrote 20.
-  const room = new Room(0);
-  room.take({ t: 0, ev: "window", agent: "main", window: 200000 });
-  room.take({ t: 1, ev: "step", agent: "main", model: "claude-opus-5-5", effort: "high" });
-  room.take({ t: 2, ev: "chunk", agent: "main", chunk: { kind: "stop", usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 8168, cache_creation_input_tokens: 50 } } });
-  assert.deepEqual(room.statements(3).statements[0].context, { tokens: 8338, window: 200000 });
-});
-
-test("a post carries only the agents that changed, and lines only when they changed", () => {
-  const room = new Room(0);
-  room.take({ t: 1, ev: "spawn", agent: "a1", parent: "main", kind: "subagent", name: null, description: "one", type: null, model: "m", call: null, brief: "Go." });
-  const first = room.statements(2).statements;
-  assert.deepEqual(first.map((s) => [s.id, s.lines?.length]), [["main", 1], ["a1", 1]]);
-  room.take({ t: 3, ev: "step", agent: "a1", model: "m", effort: "low" });
-  const second = room.statements(4);
-  assert.deepEqual(second.statements.map((s) => [s.id, "lines" in s]), [["a1", false]]);
-  second.failed();
-  assert.deepEqual(room.statements(5).statements.map((s) => s.id), ["a1"]);
-  assert.equal(room.changed, false);
-  room.all();
-  assert.deepEqual(room.statements(6).statements.map((s) => [s.id, s.lines.length]), [["main", 1], ["a1", 1]]);
-  room.take({ t: 7, ev: "report", agent: "a1", status: "finished", text: "Done." });
-  room.statements(8);
-  assert.equal(room.statements(7 + KEEP_ENDED).statements.length, 0);
-  room.all();
-  assert.deepEqual(room.statements(8 + KEEP_ENDED).statements.map((s) => s.id), ["main"], "an agent ended ten minutes ago leaves");
-});
-
-test("a teammate's word that it is idle carries its answer, one message is one line, and a compaction is a line", () => {
-  const room = new Room(0);
-  room.take({ t: 1, ev: "spawn", agent: "mate@team", parent: "main", kind: "pane", name: "mate", description: "team leaf", type: null, model: "claude-haiku-5-5", call: null, brief: "Do it." });
-  room.take({ t: 2, ev: "receive", agent: "main", from: "mate", text: JSON.stringify({ type: "idle_notification", from: "mate", result: "All done. More." }) });
-  // Claude Code 2.1.334 hands the lead the same message twice: to session.receive, then in its turn's envelope.
-  room.take({ t: 2, ev: "receive", agent: "main", from: "mate", text: JSON.stringify({ type: "idle_notification", from: "mate", result: "All done. More." }) });
-  room.take({ t: 3, ev: "compacting", agent: "main" });
-  room.take({ t: 4, ev: "compacted", agent: "main", before: 900, after: 100, skipped: false });
-  const s = Object.fromEntries(room.statements(5).statements.map((x) => [x.id, x]));
-  assert.deepEqual([s["mate@team"].status, s["mate@team"].answer, s["mate@team"].doing.phase], ["idle", "All done. More.", "idle"]);
-  assert.deepEqual(s.main.lines.map((l) => [l.kind, l.text, l.from ?? l.after]), [
-    ["launched", "team leaf", undefined],
-    ["message", "All done.", "mate"],
-    ["compacted", "context compacted", 100],
-  ]);
+  const usage = events.filter((e) => e.agent === "main" && e.ev === "chunk" && e.chunk.kind === "stop").at(-1).chunk.usage;
+  const tokens = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens + usage.output_tokens;
+  assert.deepEqual(view.get("main").context, { tokens, window: 1000000 });
 });
 
 test("a result is folded from what the transcript keeps of it, never kept itself", () => {
@@ -241,45 +182,34 @@ test("a call's caption is read while it is typed, a path from the session's fold
   assert.equal(scan.caption("/work/proj", "/home/x"), "src/a.ts");
 });
 
-test("an answer over 20 000 characters is cut there, never inside a character, and ends with a sentence that says so", () => {
-  const room = new Room(0);
-  for (const agent of ["a1", "a2"]) {
-    room.take({ t: 1, ev: "spawn", agent, parent: "main", kind: "subagent", name: null, description: agent, type: null, model: "m", call: null, brief: "Go." });
-  }
-  room.take({ t: 2, ev: "report", agent: "a1", status: "finished", text: "Word. ".repeat(5000) });
-  room.take({ t: 2, ev: "report", agent: "a2", status: "finished", text: `${"x".repeat(19_999)}😀 and more` });
-  const answers = Object.fromEntries(room.statements(3).statements.map((s) => [s.id, s.answer]));
-  const same = (actual, expected) => assert.ok(actual === expected, `the answer ends …${actual.slice(-120)}, ${actual.length} characters`);
-  same(answers.a1, `${"Word. ".repeat(3333)}Wo\n\n[The Room keeps the first 20000 characters of an answer, and this one has 30000.]`);
-  same(answers.a2, `${"x".repeat(19_999)}\n\n[The Room keeps the first 20000 characters of an answer, and this one has 20010.]`);
-});
-
 // A string is made of 16-bit units, and an emoji is a pair of them. A cut inside a pair leaves half an emoji,
 // which JSON.stringify writes as an escape and the app's decoder refuses, so the whole post is lost.
 const strings = (value) =>
   typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
 const wellFormed = (value) => strings(value).every((s) => s === s.toWellFormed());
 
-test("a text with an emoji across each cut gives statements whose every string is well formed", () => {
+test("a text with an emoji across each cut gives rows whose every string is well formed", () => {
   const room = new Room(0);
+  const ALL = { has: () => true };
   const e = "🤖";
   // One block of 560 units whose emoji spans unit 159-160, the end of the first 160 and, 400 from the end, the start of the last 400.
   room.take({ t: 1, ev: "chunk", agent: "main", chunk: { kind: "text", index: 0, text: `${"x".repeat(159)}${e}${"y".repeat(399)}` } });
-  let main = room.statements(2).statements.find((s) => s.id === "main");
+  let main = room.statements(ALL).find((s) => s.id === "main");
   assert.ok(wellFormed(main), "the block in progress is cut inside an emoji");
   assert.equal(main.doing.writing.head, "x".repeat(159));
   assert.equal(main.doing.writing.tail, "y".repeat(399));
   // The shown head holds 320 units, and the said head 1200: both end inside an emoji.
   room.take({ t: 3, ev: "chunk", agent: "main", chunk: { kind: "text", index: 1, text: `${"x".repeat(319)}${e}z` } });
-  main = room.statements(4).statements.find((s) => s.id === "main");
+  main = room.statements(ALL).find((s) => s.id === "main");
   assert.ok(wellFormed(main), "the shown head is cut inside an emoji");
   room.take({ t: 5, ev: "chunk", agent: "main", chunk: { kind: "text", index: 2, text: `${"x".repeat(1199)}${e}z` } });
   room.take({ t: 6, ev: "chunk", agent: "main", chunk: { kind: "text", index: 3, text: "next" } });
   // A launch's caption is cut to 160, a failure to 400, an answer's first sentence to 240.
-  room.take({ t: 7, ev: "spawn", agent: "a1", parent: "main", kind: "subagent", name: null, description: `${"x".repeat(158)}${e}z`, type: null, model: "m", call: null, brief: "Go." });
+  room.take({ t: 7, ev: "spawn", agent: "a1", parent: "main", kind: "subagent", name: null, description: `${"x".repeat(158)}${e}z`, type: null, brief: "Go." });
   room.take({ t: 8, ev: "failure", agent: "a1", text: `${"x".repeat(398)}${e}z` });
   room.take({ t: 9, ev: "report", agent: "a1", status: "finished", text: `${"x".repeat(238)}${e}z` });
-  const sent = room.statements(10).statements;
+  room.take({ t: 10, ev: "roster", agents: [{ id: "a1", kind: "subagent", parent: "main", name: null, description: null, type: null, status: "completed", model: null, effort: null, tokens: null, window: null, startedAt: 7, lastAt: null }] });
+  const sent = room.statements(ALL);
   assert.ok(wellFormed(sent), "a line or a field is cut inside an emoji");
   assert.ok(sent.some((s) => s.lines?.some((l) => l.kind === "said")), "the said lines are in the statements");
 });

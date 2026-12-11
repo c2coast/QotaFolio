@@ -25,7 +25,7 @@ struct SessionWorkTests {
     nonisolated static let home = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000D2")!)
     nonisolated static let codex = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000D3")!)
 
-    /// The second post of the recording: the first that carries the session's limits, its week 13 December 10:00 UTC.
+    /// The second post of the recording, which carries the session's limits, its week 13 December 10:00 UTC.
     @Test(.timeLimit(.minutes(1)))
     func `a post whose week Work has asks Work within a second, and nobody else`() async throws {
         try await Self.joined { desk, servers, post in
@@ -37,12 +37,15 @@ struct SessionWorkTests {
         }
     }
 
-    /// The first post of the recording, sent before Claude Code had an answer, so it carries no limits.
+    /// The first post of the recording without its limits, as a post sent before Claude Code had an answer. Claude
+    /// Code 2.1.341 tells the mod the limits at the session's start, so every post of the recording carries them.
     @Test(.timeLimit(.minutes(1)))
     func `a post with no limits asks every signed-in account of Claude, and not Codex`() async throws {
         try await Self.joined { desk, servers, post in
+            let limits = #", "limits": [{"kind": "seven_day", "resetsAt": "2026-12-13T10:00:00.000Z"}]"#
             let recorded = try Self.recorded(0)
-            #expect(await post(recorded) == 200)
+            #expect(recorded.contains(limits))
+            #expect(await post(recorded.replacingOccurrences(of: limits, with: "")) == 200)
             #expect(await Self.within(.seconds(1)) {
                 Self.marked(desk.store.askings[Self.work]) && Self.marked(desk.store.askings[Self.home])
             })
@@ -70,14 +73,15 @@ struct SessionWorkTests {
     }
 
     /// Post `n` of `recordings/room/limits/posts.jsonl`, as the mod sent it. Each line is
-    /// `{"at":…,"pid":…,"body":<the post>,"cut":{…}}`, so the post is the bytes between `"body":` and `,"cut":`.
+    /// `{"at": …, "pid": …, "want": […], "body": <the post>, "answer": {…}}`, so the post is the bytes between
+    /// `"body":` and `, "answer":`.
     static func recorded(_ n: Int) throws -> String {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         let line = try String(contentsOf: root.appending(path: "recordings/room/limits/posts.jsonl"), encoding: .utf8)
             .split(separator: "\n")[n]
         let start = try #require(line.range(of: #""body":"#)).upperBound
-        let end = try #require(line.range(of: #","cut":"#, options: .backwards)).lowerBound
+        let end = try #require(line.range(of: #", "answer":"#, options: .backwards)).lowerBound
         return String(line[start..<end])
     }
 
@@ -166,7 +170,7 @@ struct SessionWorkTests {
         }
         guard fd >= 0 else { return nil }
         defer { close(fd) }
-        let request = Array(("POST /v1/session HTTP/1.1\r\nhost: qotafolio\r\ncontent-type: application/json\r\n"
+        let request = Array(("POST /v2/session HTTP/1.1\r\nhost: qotafolio\r\ncontent-type: application/json\r\n"
             + "content-length: \(json.utf8.count)\r\nconnection: close\r\n\r\n" + json).utf8)
         guard request.withUnsafeBytes({ write(fd, $0.baseAddress, $0.count) }) == request.count else { return nil }
         var received: [UInt8] = []

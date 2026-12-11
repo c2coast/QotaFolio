@@ -21,8 +21,8 @@ struct DecksTests {
         var five = try RoomContractTests.recorded("cards-5")
         for n in five.indices { five[n].body.session.id = "session-2" }
         for post in three[..<8] { _ = room.take(post.body, from: 1000, at: post.at) }
-        for post in five[..<28] { _ = room.take(post.body, from: 2000, at: post.at) }
-        let decks = room.decks(after: Decks(), at: five[27].at).all
+        for post in five[..<22] { _ = room.take(post.body, from: 2000, at: post.at) }
+        let decks = room.decks(after: Decks(), at: five[21].at).all
         #expect(decks.map(\.session) == ["session-1", "session-2"])
         #expect(decks.map(\.focus) == [.unknown, .unknown])
         #expect(decks[0].cards.cards.map(\.name) == ["Time each step of the export", "Read the exporter code", "Check what the docs say about batching"])
@@ -86,11 +86,11 @@ struct DecksTests {
         _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1")), from: 10, at: Hand.at(1))
         _ = room.take(Self.post("s2", Hand.main, Hand.agent("b1", status: "finished", phase: "ended")), from: 20, at: Hand.at(1))
         check("two sessions")
-        _ = room.take(Self.post("s2", focus: "focused"), from: 20, at: Hand.at(2))
+        _ = room.take(Self.post("s2", focus: "focused", Hand.main, Hand.agent("b1", status: "finished", phase: "ended")), from: 20, at: Hand.at(2))
         check("a focus")
-        _ = room.take(Self.post("p1", lead: "s1", member: "mate", Hand.agent("c1")), from: 11, at: Hand.at(3))
+        _ = room.take(Self.post("p1", lead: "s1", member: "mate", Hand.main, Hand.agent("c1")), from: 11, at: Hand.at(3))
         check("a pane that joins")
-        _ = room.take(Self.post("s1", Hand.agent("a2", started: 4)), from: 10, at: Hand.at(4))
+        _ = room.take(Self.post("s1", Hand.main, Hand.agent("a1"), Hand.agent("a2", started: 4)), from: 10, at: Hand.at(4))
         check("a new agent")
         let left = room.leave(at: Hand.at(31) + 600_000)
         #expect(left)

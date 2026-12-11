@@ -38,10 +38,18 @@ export const SOCKET = "/Users/someone/Library/Application Support/net.c2coast.Qo
 // What `$.state.get` answers for the engine's focus: Claude Code 2.1.332 holds no such value, and answers so.
 export const NO_FOCUS = { version: 0 };
 
+// One entry of Claude Code's list, `$.agent.list()`, as Claude Code 2.1.341 gave it for a subagent the main loop
+// launched in the background, before its first request came back: the fields the mod reads, and two it does not.
+export const entry = (id, more = {}) => ({
+  id, description: `agent ${id}`, type: "general-purpose", status: "running", kind: "local_agent", label: `agent ${id}`,
+  startTime: 1_796_989_261_000, tokenCount: 0, hasRow: true, ...more,
+});
+
 // The Mac as the mod sees it. `run` answers `qota usage`; `qota socket` prints SOCKET. `fetch` answers the
 // app's socket; by default it never answers, as a paused app. `focus` answers the read of the engine's focus.
-export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {}, focus = async () => NO_FOCUS }) {
-  const calls = { run: [], registered: [], fetch: [], timers: [], state: [] };
+// `list` is Claude Code's list of agents, which a test changes as Claude Code would: `spawn` adds an entry.
+export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {}, focus = async () => NO_FOCUS, list = [] }) {
+  const calls = { run: [], registered: [], fetch: [], timers: [], state: [], lists: 0 };
   const link = { real }; // where ~/.local/bin/qota leads: a test may change it, as opening QotaFolio does
   const allowed = {
     tool: { register: async (tool) => void calls.registered.push(tool) },
@@ -71,7 +79,7 @@ export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), ses
       messages: async () => [],
       ...session,
     },
-    agent: { list: async () => [] },
+    agent: { list: async () => (calls.lists++, structuredClone(list)) },
     state: {
       // The mod reads it with a catch, so a test asserts on `calls.state` too.
       get: async (ref) => {
@@ -81,12 +89,19 @@ export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), ses
           : assert.fail(`${MOD} read the state ${JSON.stringify(ref)}. The plugin reads only the engine's focus.`);
       },
     },
-    clock: { after: (ms, fn) => (calls.timers.push(() => ((clock.offset += ms), fn())), { cancel() {} }) },
+    // A timer the test fires moves the clock on by its wait, `ms`. One the mod cancelled does nothing when fired.
+    clock: {
+      after: (ms, fn) => {
+        const timer = Object.assign(() => timer.cancelled || ((clock.offset += ms), fn()), { ms, cancelled: false });
+        calls.timers.push(timer);
+        return { cancel: () => void (timer.cancelled = true) };
+      },
+    },
   };
   const $ = new Proxy({}, {
     get: (_, noun) => allowed[noun] ?? assert.fail(`${MOD} reached $.${String(noun)}. The plugin holds no call but the ones it names.`),
   });
-  return { $, calls, link };
+  return { $, calls, link, list };
 }
 export const hook = (event, tool) => hooks.find((h) => h.event === event && (tool === undefined || h.matcher?.tool === tool)).hook;
 export const answer = async (state) => hook("tool.call", TOOL)(state.$, {}, null);
@@ -100,5 +115,8 @@ export const begin = async (state) => {
   await settle();
 };
 export const spawn = (state, agentId) =>
-  hook("agent.spawn")(state.$, { description: `agent ${agentId}`, prompt: "Go.", tool_use_id: "toolu_1" }, async () => ({ agentId, model: "claude-haiku-5-5" }));
+  hook("agent.spawn")(state.$, { description: `agent ${agentId}`, prompt: "Go.", tool_use_id: "toolu_1" }, async () => {
+    state.list.push(entry(agentId));
+    return { agentId, model: "claude-haiku-5-5" };
+  });
 export const refused = (message) => () => Promise.reject(Object.assign(new Error(message), { name: "HooksError" }));

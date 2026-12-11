@@ -9,7 +9,7 @@ is a time that moves with the clock, and a recording holds none. Claude Code rea
 session's rate limits, so a plugin learns them. With none, no answer carries them.
 
 Every request body is saved whole as <folder>/<k>.json, and one line per request goes to
-<folder>/index.jsonl with its time, model, effort and script. Each final answer, and each refusal, adds
+<folder>/index.jsonl with its time, model, effort and script, and in a cast the key of the agent it plays. Each final answer, and each refusal, adds
 its first word to <folder>/finals.log: that is how tools/standin knows a session ended as its script says.
 
 The first user text of a loop that holds `QF-` picks the script:
@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
             f.write(raw)
         with open(os.path.join(DUMP, "index.jsonl"), "a") as f:
             f.write(json.dumps({"k": k, "t": time.time(), "script": line[:80], "assistant_turns": turns, "model": body.get("model"),
-                                "effort": (body.get("output_config") or {}).get("effort")}) + "\n")
+                                "effort": (body.get("output_config") or {}).get("effort"), "cast": PLAY["cast_key"](body)}) + "\n")
         if not body.get("stream", False):
             return self.send_json(200, {"id": "msg_qf", "type": "message", "role": "assistant", "model": self.model,
                                         "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "stop_sequence": None,

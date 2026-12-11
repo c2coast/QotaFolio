@@ -14,9 +14,9 @@ nonisolated struct Request: Equatable {
 nonisolated struct Wire {
     /// The most a request's head may hold, its blank line included.
     static let headMost = 16 << 10
-    /// The most a body may hold. The post of protocol 1 after the app's restart carries every agent, each with its
-    /// hundred lines and its answer, which `ANSWER_MAX` in plugin/mod/room.ts cuts at 20 000 characters: thirty
-    /// agents make 8 MB at the very most, and about 2 MB in English. A post of protocol 2 carries no answer.
+    /// The most a body may hold. The largest post is the first after the app's restart, which carries every agent's
+    /// hundred lines, each line at most 400 characters (`SAID_MAX` in plugin/mod/lines.ts): thirty agents make about
+    /// 1.5 MB in English, and under 4 MB when each character takes three bytes, as `HubTests.largestPost` sends.
     static let bodyMost = 32 << 20
 
     enum Refusal: Error, Equatable { case malformed, chunked, headTooLarge, bodyTooLarge }
@@ -65,14 +65,15 @@ nonisolated struct Wire {
 }
 
 /// What a request asks, by its method and path. The first segment of the path is the protocol's version. The app
-/// reads protocols 1 and 2, which differ only in the post: `room` is asked in version 1.
+/// reads a post in version 2, as the head of Kit's `Said.swift` says, and `room` in version 1.
 nonisolated enum Question: Equatable {
-    /// `POST /v1/session`, or `POST /v2/session`, which says the whole Room: a session's post, still to be decoded.
-    case session(Data, whole: Bool)
+    /// `POST /v2/session`: a session's post, still to be decoded.
+    case session(Data)
     /// `GET /v1/room`, with `agent=<number or name>` and `width=<columns>`, a width below 1 read as 1.
     case room(agent: String?, width: Int?)
-    /// A path in a version this app does not read.
-    case otherVersion
+    /// A question this app no longer reads, or reads in no version it knows: `POST /v1/session`, the post of
+    /// protocol 1, or a path in a version that is neither 1 nor 2.
+    case gone
     case unknown
 
     init(_ request: Request) {
@@ -81,10 +82,10 @@ nonisolated enum Question: Equatable {
         let query = parts?.queryItems ?? []
         func value(_ name: String) -> String? { query.last { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 } }
         switch (request.method, segments.first, segments.dropFirst().joined(separator: "/")) {
-        case ("POST", "v1", "session"): self = .session(request.body, whole: false)
-        case ("POST", "v2", "session"): self = .session(request.body, whole: true)
+        case ("POST", "v2", "session"): self = .session(request.body)
         case ("GET", "v1", "room"): self = .room(agent: value("agent"), width: value("width").flatMap { Int($0) }.map { max(1, $0) })
-        case (_, let version?, _) where !["v1", "v2"].contains(version) && version.wholeMatch(of: /v[0-9]+/) != nil: self = .otherVersion
+        case ("POST", "v1", "session"): self = .gone
+        case (_, let version?, _) where !["v1", "v2"].contains(version) && version.wholeMatch(of: /v[0-9]+/) != nil: self = .gone
         default: self = .unknown
         }
     }
@@ -98,10 +99,8 @@ nonisolated struct Response: Equatable {
 
     static func text(_ body: String, status: Int = 200) -> Response { Response(status: status, body: body) }
 
-    /// The answer to a post: protocol 1's bytes, or protocol 2's JSON, with sorted keys, as the head of Kit's
-    /// `Said.swift` says it.
-    static func taken(_ taken: Taken, refused: [SessionPost.Refused], whole: Bool) -> Response {
-        guard whole else { return Response(status: 200, body: taken.fresh ? #"{"seat":"new"}"# : "{}", json: true) }
+    /// The answer to a post: JSON, with sorted keys, as the head of Kit's `Said.swift` says it.
+    static func taken(_ taken: Taken, refused: [SessionPost.Refused]) -> Response {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         // Strings, a list of them and a flag always encode.

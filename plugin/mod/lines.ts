@@ -32,8 +32,6 @@ const KEYS: Record<string, readonly string[]> = {
   LSP: ['operation'],
 }
 const ANY = ['description', 'query', 'name', 'path', 'file_path', 'url', 'command', 'prompt']
-/** An Agent call's dials, read beside its caption: a teammate in a pane shows no step to its lead. */
-const DIALS = ['effort']
 
 export const isAgentTool = (tool: string): boolean => tool === 'Agent' || tool === 'Task'
 
@@ -75,7 +73,6 @@ const isPathKey = (key: string): boolean => key === 'file_path' || key === 'note
  */
 export class CaptionScanner {
   private readonly keys: readonly string[]
-  private readonly wanted: readonly string[]
   private depth = 0
   private inString = false
   private escape = 0 // 0 none; 1 after a backslash; 2 inside \uXXXX
@@ -89,7 +86,6 @@ export class CaptionScanner {
 
   constructor(tool: string) {
     this.keys = KEYS[tool] ?? ANY
-    this.wanted = isAgentTool(tool) ? [...this.keys, ...DIALS] : this.keys
   }
 
   /** The best caption so far: the most preferred key with a value, a path shortened. */
@@ -117,7 +113,7 @@ export class CaptionScanner {
         this.inString = true
         this.isKey = this.depth === 1 && this.expectKey
         if (this.isKey) this.key = ''
-        else if (this.depth === 1 && this.wanted.includes(this.key) && !this.found.has(this.key)) {
+        else if (this.depth === 1 && this.keys.includes(this.key) && !this.found.has(this.key)) {
           this.capture = this.key
           this.value = ''
         }

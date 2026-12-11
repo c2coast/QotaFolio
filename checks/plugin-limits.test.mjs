@@ -21,15 +21,15 @@ const flush = async (state) => {
 };
 const limitsOf = (state) => state.calls.fetch.map((f) => f.body.session.limits);
 
-test("a measure with the limits is posted at once with no agent, and the usage tool then runs qota with the week in its environment", async () => {
-  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: "{}" }) });
+test("a measure with the limits is posted at once, and the usage tool then runs qota with the week in its environment", async () => {
+  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: '{"want":[]}' }) });
   await begin(state);
   await answer(state);
   assert.deepEqual(state.calls.run.at(-1).init.env, {}, "no limits known yet: no variable");
   await measure(state, rate(WEEK));
   await flush(state);
   const last = state.calls.fetch.at(-1).body;
-  assert.deepEqual(last.agents, []);
+  assert.deepEqual(last.agents.map((a) => a.id), ["main"]);
   assert.deepEqual(last.session.limits, [{ kind: "five_hour", resetsAt: FIVE }, { kind: "seven_day", resetsAt: WEEK }]);
   assert.ok(limitsOf(state).slice(0, -1).every((l) => l === undefined), "until then the field is absent");
   await answer(state);
@@ -37,7 +37,7 @@ test("a measure with the limits is posted at once with no agent, and the usage t
 });
 
 test("an empty list keeps the last one, and the same list is not posted again", async () => {
-  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: "{}" }) });
+  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: '{"want":[]}' }) });
   await begin(state);
   await measure(state, rate(WEEK));
   await flush(state);
@@ -55,7 +55,7 @@ test("an empty list keeps the last one, and the same list is not posted again", 
 });
 
 test("a reset time that moves alone is posted, and a list with no seven_day window sets no variable", async () => {
-  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: "{}" }) });
+  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: '{"want":[]}' }) });
   await begin(state);
   await measure(state, rate(WEEK));
   await flush(state);
@@ -73,7 +73,7 @@ test("the start asks for the session's usage once, and its first post carries th
   let asked = 0;
   const state = mac({
     run: async () => assert.fail("no usage asked"),
-    fetch: async () => ({ status: 200, text: "{}" }),
+    fetch: async () => ({ status: 200, text: '{"want":[]}' }),
     session: { usage: async () => (asked++, { context: { window: 1000000 }, rateLimits: rate(WEEK) }) },
   });
   await begin(state);
@@ -93,7 +93,7 @@ test("a usage that throws at once leaves the session's start whole", async () =>
 });
 
 test("a reset is sent as Claude Code's time written in UTC, and a limit whose reset is not a time is dropped while the others go", async () => {
-  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: "{}" }) });
+  const state = mac({ run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }), fetch: async () => ({ status: 200, text: '{"want":[]}' }) });
   await begin(state);
   await measure(state, [
     { kind: "seven_day", percentUsed: 1, resetsAt: "2026-12-13T10:00:00+00:00" },
