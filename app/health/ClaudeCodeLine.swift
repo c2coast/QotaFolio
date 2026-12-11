@@ -13,14 +13,14 @@ public nonisolated enum ClaudeCodeLine {
         case .notConnected:
             return make(
                 "Claude Code is not connected to QotaFolio.", .needsYou,
-                .init(words: "Press Connect Claude Code in QotaFolio's Settings. A Claude Code session that is open then needs /reload-plugins.", action: .connectClaudeCode)
+                .init(.connectClaudeCode, words: "A Claude Code session that is open then needs /reload-plugins.")
             )
         case .noClaudeCode:
             return make("This Mac has no Claude Code, so there is nothing to connect.", .ok)
         case .elsewhere(let path):
             return make(
                 "Claude Code is connected to another copy of QotaFolio, at \(path).", .needsYou,
-                .init(words: "Press Connect Claude Code in QotaFolio's Settings to connect it to this copy.", action: .connectClaudeCode)
+                .init(.connectClaudeCode)
             )
         case .taken:
             return make(

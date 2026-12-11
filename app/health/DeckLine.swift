@@ -7,7 +7,7 @@ public nonisolated enum DeckLine {
         guard isOn else {
             return HealthLine(
                 part: .deck, title: "The Deck", says: "The Deck is off.", state: .off,
-                step: .init(words: "Turn on Show the Deck over iTerm2 in QotaFolio's Settings.", action: .turnDeckOn)
+                step: .init(.turnDeckOn)
             )
         }
         return HealthLine(part: .deck, title: "The Deck", says: "The Deck shows over iTerm2.", state: .ok)

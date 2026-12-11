@@ -44,7 +44,7 @@ public nonisolated enum SessionsLine {
             says.append("\(sessions(fact.withoutWeek)) \(runs) on a plan with no weekly limit, so QotaFolio has no week to show.")
         }
         if fact.onUnknownAccount > 0 {
-            return make(says.joined(separator: " "), .needsYou, .init(words: "Add that account in QotaFolio, and its use shows here.", action: .addAccount))
+            return make(says.joined(separator: " "), .needsYou, .init(.addAccount))
         }
         if !says.isEmpty { return make(says.joined(separator: " "), .ok) }
         return make(fact.count == 0 ? "No Claude Code session is at work." : "Every Claude Code session at work runs on an account QotaFolio can see.", .ok)

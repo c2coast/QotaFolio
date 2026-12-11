@@ -3,8 +3,8 @@ import Foundation
 extension HealthLine {
     /// The text of the Health list, written once. `qota doctor` prints it, so a person who reads only the terminal
     /// knows what is true and what to do. Each line is its state, its title, and what is true, and a line that has a
-    /// step is followed by the step's words. A last sentence counts what waits for the person and what stopped. A part that
-    /// is off is not counted: nothing waits for him.
+    /// step is followed by the step: where its button is, then its words. A last sentence counts what waits for the
+    /// person and what stopped. A part that is off is not counted: nothing waits for him.
     ///
     ///     ok         Account Work: Work is signed in.
     ///     needs you  Claude Code: Claude Code is not connected to QotaFolio.
@@ -18,7 +18,8 @@ extension HealthLine {
             let label = line.subject.map { "\(line.title) \($0)" } ?? line.title
             out.append("\(line.state.word.padding(toLength: width, withPad: " ", startingAt: 0))  \(label): \(line.says)")
             if let step = line.step {
-                out.append("\(String(repeating: " ", count: width))  Step: \(step.words)")
+                let said = [step.action?.instruction(subject: line.subject), step.words].compactMap { $0 }.joined(separator: " ")
+                out.append("\(String(repeating: " ", count: width))  Step: \(said)")
             }
         }
         if !out.isEmpty { out.append("") }
@@ -26,8 +27,8 @@ extension HealthLine {
         return out.joined(separator: "\n") + "\n"
     }
 
-    /// "Everything is set up.", or what waits and what stopped, as sentences.
-    static func summary(of lines: [HealthLine]) -> String {
+    /// "Everything is set up.", or what waits and what stopped, as sentences. Settings shows it over the list.
+    public static func summary(of lines: [HealthLine]) -> String {
         let waiting = lines.filter { $0.state == .needsYou }.count
         let broken = lines.filter { $0.state == .broken }.count
         var said: [String] = []
@@ -40,8 +41,8 @@ extension HealthLine {
 extension HealthLine.State: CaseIterable {
     public static let allCases: [HealthLine.State] = [.ok, .needsYou, .broken, .off]
 
-    /// The word a text prints for the state.
-    var word: String {
+    /// The word a text prints for the state, and a view says aloud.
+    public var word: String {
         switch self {
         case .ok: "ok"
         case .needsYou: "needs you"

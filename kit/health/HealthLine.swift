@@ -22,18 +22,53 @@ public nonisolated struct HealthLine: Equatable, Sendable, Identifiable {
         case ok, needsYou, broken, off
     }
 
-    /// A step: its words, and what a button for it does. A step with no `action` is one the person takes
-    /// somewhere else, as a command typed into Claude Code, so a view shows its words with no button.
+    /// A step: the button that takes it, and the words a person reads beside the button. A view shows the words and
+    /// a button named by the action. The text that `qota doctor` prints has no button, so it says where the button
+    /// is first, in the action's `instruction`, and then the words. A step with no action is one the person takes
+    /// somewhere else, as a file moved out of the way, so its words say all of it and a view shows no button.
     public struct Step: Equatable, Sendable {
-        public enum Action: String, Sendable {
-            case addAccount, signIn, connectClaudeCode, turnDeckOn, allowPanes, openAccessSettings, openAtLogin, openLoginItemsSettings
+        /// What a button for a step does, with its name on the screen and, for the terminal, where it is.
+        public enum Action: String, Sendable, CaseIterable {
+            case addAccount, signIn, connectClaudeCode, turnDeckOn, openAccessSettings, openAtLogin, openLoginItemsSettings
+
+            /// The button's name: one to three words in Title Case, with "…" when it opens something.
+            public var label: String {
+                switch self {
+                case .addAccount: "Add Account…"
+                case .signIn: "Sign In…"
+                case .connectClaudeCode: "Connect Claude Code"
+                case .turnDeckOn, .openAtLogin: "Turn On"
+                case .openAccessSettings: "Open System Settings…"
+                case .openLoginItemsSettings: "Open Login Items…"
+                }
+            }
+
+            /// Where the button is, as the terminal says it to a person who reads no screen, for a line about
+            /// `subject`. Nil for a button that opens System Settings: the step's words say that, and the rest.
+            public func instruction(subject: String?) -> String? {
+                switch self {
+                case .addAccount: "Open QotaFolio from the menu bar and add an account."
+                case .signIn: "Sign in to \(subject ?? "the account") again from QotaFolio's panel."
+                case .connectClaudeCode: "Press Connect Claude Code in QotaFolio's Settings."
+                case .turnDeckOn: "Turn on Show the Deck over iTerm2 in QotaFolio's Settings."
+                case .openAtLogin: "Turn on Open QotaFolio at login in QotaFolio's Settings."
+                case .openAccessSettings, .openLoginItemsSettings: nil
+                }
+            }
         }
 
-        public let words: String
         public let action: Action?
+        /// What the person reads beside the button, or, with no button, the whole step.
+        public let words: String?
 
-        public init(words: String, action: Action? = nil) {
-            (self.words, self.action) = (words, action)
+        /// A step a button takes, with the words a person needs beside it, when the button's name is not enough.
+        public init(_ action: Action, words: String? = nil) {
+            (self.action, self.words) = (action, words)
+        }
+
+        /// A step the person takes somewhere else: its words say all of it.
+        public init(words: String) {
+            (self.action, self.words) = (nil, words)
         }
     }
 

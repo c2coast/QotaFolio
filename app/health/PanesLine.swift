@@ -15,8 +15,8 @@ public nonisolated enum PanesLine {
                 says: "QotaFolio may not read iTerm2's panes, so the Deck lies over the window and not on the agents' rows.",
                 state: .needsYou,
                 step: .init(
-                    words: "Open System Settings and turn QotaFolio on under \(under). If it is on already, select it, remove it with the minus button, and allow it again.",
-                    action: .openAccessSettings
+                    .openAccessSettings,
+                    words: "Open System Settings and turn QotaFolio on under \(under). If it is on already, select it, remove it with the minus button, and allow it again."
                 )
             )
         }

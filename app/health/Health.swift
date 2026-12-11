@@ -35,6 +35,17 @@ public nonisolated enum Health {
             + [SessionsLine.line(facts.sessions)]
     }
 
+    /// The parts a person sets up when QotaFolio is new to him, in the list's order. The Deck is on until he turns it
+    /// off, so its line is not a step he has yet to take, and the sessions' line asks for an account the accounts'
+    /// line already asks for.
+    static let setUp: Set<HealthLine.Part> = [.accounts, .claudeCode, .panes, .login]
+
+    /// The first steps, which the panel shows: each line of a part a person sets up that waits for him or is off,
+    /// and has a step. A step that is done leaves. An account whose sign in ended is a repair, which its card shows.
+    public static func firstSteps(_ lines: [HealthLine]) -> [HealthLine] {
+        lines.filter { setUp.contains($0.part) && ($0.state == .needsYou || $0.state == .off) && $0.step != nil }
+    }
+
     /// The text of the whole list, as `qota doctor` prints it: the app's line first, as one that runs.
     public static func text(_ facts: HealthFacts, version: String) -> String {
         HealthLine.text(of: [AppLine.line(version: version, running: true)] + lines(facts))

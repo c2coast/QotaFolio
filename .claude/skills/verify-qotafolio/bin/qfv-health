@@ -44,7 +44,7 @@ def stand_in(sessions, summary):
 
 NOT_RUNNING = ("needs you  QotaFolio: QotaFolio {version} is not running.\n"
                + STEP + "Open QotaFolio from the Applications folder, then run qota doctor again.\n\n1 step waits for you.\n")
-STEP_ADD = STEP + "Add that account in QotaFolio, and its use shows here."
+STEP_ADD = STEP + "Open QotaFolio from the menu bar and add an account."
 OLDER = "The QotaFolio that is running is older than this qota. Quit it and open it again."
 
 evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-health"

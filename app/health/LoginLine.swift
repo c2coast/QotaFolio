@@ -24,12 +24,12 @@ public nonisolated enum LoginLine {
         case .off?:
             return make(
                 "QotaFolio does not open when you log in.", .off,
-                .init(words: "Turn on Open QotaFolio at login in QotaFolio's Settings.", action: .openAtLogin)
+                .init(.openAtLogin)
             )
         case .waitingForApproval?:
             return make(
                 "macOS is waiting for you to approve QotaFolio in Login Items.", .needsYou,
-                .init(words: "Open System Settings, go to Login Items, and turn QotaFolio on.", action: .openLoginItemsSettings)
+                .init(.openLoginItemsSettings, words: "Open System Settings, go to Login Items, and turn QotaFolio on.")
             )
         }
     }

@@ -23,7 +23,7 @@ public nonisolated enum AccountLines {
         guard !accounts.isEmpty else {
             return [HealthLine(
                 part: .accounts, title: "Accounts", says: "No account is signed in.", state: .needsYou,
-                step: .init(words: "Open QotaFolio from the menu bar and add an account.", action: .addAccount)
+                step: .init(.addAccount)
             )]
         }
         return accounts.map { account in
@@ -33,7 +33,7 @@ public nonisolated enum AccountLines {
             let because = account.reason.map { ", because \(account.provider) refused to renew it and said \"\($0)\"" } ?? ""
             return HealthLine(
                 part: .accounts, subject: account.name, title: "Account", says: "\(account.name) needs its sign in\(because).", state: .broken,
-                step: .init(words: "Sign in to \(account.name) again from QotaFolio's panel.", action: .signIn)
+                step: .init(.signIn)
             )
         }
     }

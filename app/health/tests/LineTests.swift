@@ -7,7 +7,7 @@ import Testing
 /// same name for the same thing every time: "the Deck", "Claude Code", "QotaFolio", "sign in".
 @Suite("The Health list's lines")
 struct LineTests {
-    /// The line as four values: its state, its sentence, its step's words and the step's action.
+    /// The line as four values: its state, its sentence, the words beside its step's button, and the button's action.
     func say(_ line: HealthLine?) -> [String?] {
         [line?.state.rawValue, line?.says, line?.step?.words, line?.step?.action?.rawValue]
     }
@@ -31,9 +31,9 @@ struct LineTests {
         #expect(said.map(\.id) == ["accounts.Work", "accounts.Home", "accounts.Lab"])
         #expect(said.map { say($0) } == [
             ["ok", "Work is signed in.", nil, nil],
-            ["broken", "Home needs its sign in.", "Sign in to Home again from QotaFolio's panel.", "signIn"],
+            ["broken", "Home needs its sign in.", nil, "signIn"],
             ["broken", #"Lab needs its sign in, because OpenAI refused to renew it and said "Refresh token not found or invalid"."#,
-             "Sign in to Lab again from QotaFolio's panel.", "signIn"],
+             nil, "signIn"],
         ])
     }
 
@@ -42,7 +42,7 @@ struct LineTests {
         let said = AccountLines.lines([])
         #expect(said.map(\.id) == ["accounts"])
         #expect(say(said[0]) == [
-            "needsYou", "No account is signed in.", "Open QotaFolio from the menu bar and add an account.", "addAccount",
+            "needsYou", "No account is signed in.", nil, "addAccount",
         ])
     }
 
@@ -51,12 +51,12 @@ struct LineTests {
         #expect(say(ClaudeCodeLine.line(.connected)) == ["ok", "Claude Code is connected to QotaFolio.", nil, nil])
         #expect(say(ClaudeCodeLine.line(.notConnected)) == [
             "needsYou", "Claude Code is not connected to QotaFolio.",
-            "Press Connect Claude Code in QotaFolio's Settings. A Claude Code session that is open then needs /reload-plugins.", "connectClaudeCode",
+            "A Claude Code session that is open then needs /reload-plugins.", "connectClaudeCode",
         ])
         #expect(say(ClaudeCodeLine.line(.noClaudeCode)) == ["ok", "This Mac has no Claude Code, so there is nothing to connect.", nil, nil])
         #expect(say(ClaudeCodeLine.line(.elsewhere("/Applications/QotaFolio.app"))) == [
             "needsYou", "Claude Code is connected to another copy of QotaFolio, at /Applications/QotaFolio.app.",
-            "Press Connect Claude Code in QotaFolio's Settings to connect it to this copy.", "connectClaudeCode",
+            nil, "connectClaudeCode",
         ])
         #expect(say(ClaudeCodeLine.line(.taken)) == [
             "needsYou", "Something that is not QotaFolio's is where QotaFolio connects Claude Code, so QotaFolio leaves it alone.",
@@ -68,7 +68,7 @@ struct LineTests {
     func deck() {
         #expect(say(DeckLine.line(isOn: true)) == ["ok", "The Deck shows over iTerm2.", nil, nil])
         #expect(say(DeckLine.line(isOn: false)) == [
-            "off", "The Deck is off.", "Turn on Show the Deck over iTerm2 in QotaFolio's Settings.", "turnDeckOn",
+            "off", "The Deck is off.", nil, "turnDeckOn",
         ])
     }
 
@@ -91,7 +91,7 @@ struct LineTests {
     func login() {
         #expect(say(LoginLine.line(.on)) == ["ok", "QotaFolio opens when you log in.", nil, nil])
         #expect(say(LoginLine.line(.off)) == [
-            "off", "QotaFolio does not open when you log in.", "Turn on Open QotaFolio at login in QotaFolio's Settings.", "openAtLogin",
+            "off", "QotaFolio does not open when you log in.", nil, "openAtLogin",
         ])
         #expect(say(LoginLine.line(.waitingForApproval)) == [
             "needsYou", "macOS is waiting for you to approve QotaFolio in Login Items.",
@@ -102,7 +102,7 @@ struct LineTests {
 
     @Test("Sessions: none, all seen, on an account QotaFolio cannot see, or on a plan with no week")
     func sessions() {
-        let step = "Add that account in QotaFolio, and its use shows here."
+        let step: String? = nil
         #expect(say(SessionsLine.line(SessionsFact(count: 0, onUnknownAccount: 0, withoutWeek: 0))) == ["ok", "No Claude Code session is at work.", nil, nil])
         #expect(say(SessionsLine.line(SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))) == [
             "ok", "Every Claude Code session at work runs on an account QotaFolio can see.", nil, nil,
