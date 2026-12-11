@@ -4,12 +4,12 @@
   qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
-path the lane's `qota socket` prints, with a work log, and runs eight stand-in sessions with the worktree's plugin and the lane's
+path the lane's `qota socket` prints, with a work log, and runs ten stand-in sessions with the worktree's plugin and the lane's
 qota. Four have no limits: the room script headless, the room script interactive, the team script interactive and the
 roomtool script. While each runs, it asks `qota room` four times a second, and `qota room <number>` for the agent
 three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
 text with the session's agents in it. Each line the hub logs for these four says `unknown`.
-A fifth session runs the room script headless again with --limits, and the hub must log its week, as below.
+A seventh session, after the two casts, runs the room script headless again with --limits, and the hub must log its week, as below.
 
 Two casts of tools/standin-casts/ run interactive, and their expected times are the stand-in's: when each agent of the cast
 sent its requests (dump/index.jsonl). room-resume: an agent ends, and some 42 s later, after Claude Code's list has
@@ -24,7 +24,7 @@ runs with --focus, so its terminal reports the focus in, out and in again. On a 
 later, the deck must say each, focused or blurred, within 1 s of the report; on an older one, every line says unknown. For
 each of the four sessions, the deck must leave within 1 s of the session's process ending.
 
-Then it seeds the lane's store, and runs the usagetool script three times with --limits, the sixth to the eighth session, so the
+Then it seeds the lane's store, and runs the usagetool script three times with --limits, the eighth to the tenth session, so the
 stand-in sends the limits of an account: the week of one account in the store, a week that two accounts share, and a week no
 account has. The hub's work log must say each session's week from the first line that says it, within 1 s of its first
 answer, and may say `unknown` before that line. The `usage` tool's text must
@@ -381,7 +381,7 @@ def judge_resume(s):
     ended, resumed, done = times[i], times[i + 1], times[-1]
     description = RESUME["resumed"]
     say(f"    the agent ended {iso(ended)}, was resumed {gap:.0f} s later, and ended again {done - resumed:.0f} s after that")
-    check("resume: the agent was resumed after Claude Code's list had forgotten it, 35 s after its end", gap >= 40,
+    check("resume: the agent was resumed after Claude Code's list had forgotten it, 40 s or more after its end", gap >= 40,
           f"it was resumed {gap:.0f} s after its end")
     stale = [a for a, rs in listed(s, description, ended + LATE, resumed) if rs]
     check(f"resume: no answer from {LATE:.0f} s after its end to its resume lists it", not stale,

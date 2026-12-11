@@ -90,7 +90,7 @@ export function listedOf(list: unknown, t: number): Listed[] {
   if (!Array.isArray(list)) return []
   return list.filter(a => typeof a?.id === 'string').map(a => ({
     id: a.id,
-    kind: !a.teammateId ? 'subagent' : a.teammateId === a.id ? 'pane' : 'teammate',
+    kind: kindOf(a.teammateId, a.id),
     parent: typeof a.parentId === 'string' ? a.parentId : 'main',
     name: text(a.name),
     description: text(a.description),
@@ -105,8 +105,10 @@ export function listedOf(list: unknown, t: number): Listed[] {
   }))
 }
 
+/** A teammate has an address in its team, and one in a pane of its own has it as its id. */
+export const kindOf = (teammateId: unknown, id: string): Listed['kind'] => (!teammateId ? 'subagent' : teammateId === id ? 'pane' : 'teammate')
 const text = (v: unknown): string | null => (typeof v === 'string' ? v : null)
-const word = (v: unknown): string | null => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null)
+export const word = (v: unknown): string | null => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null)
 const count = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000_000 ? (v as number) : null)
 const time = (v: unknown): number | null => (typeof v === 'number' && v >= 0 && v <= LATEST ? Math.floor(v) : null)
 
@@ -205,12 +207,13 @@ async function post($: any, hub: Hub): Promise<void> {
   if ('refused' in socket) return
   const session = await hub.session
   if (hub.off) return // retired while it waited
+  const asked = Date.now() // an agent launched while the list is on its way is not in it
   const list = await $.agent.list()
   if (hub.off) return
   const now = Date.now()
   hub.earliest = now + GAP_MS
   hub.changed = false
-  hub.room.take({ t: now, ev: 'roster', agents: listedOf(list, now) })
+  hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
   const agents = hub.room.statements(hub.want)
   const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }) }
   let answer: { status: number; text: string }

@@ -145,6 +145,25 @@ struct RoomWholeTests {
         #expect(room.take(Self.post(beta, Self.main, a1(#", "text": 3"#)), from: 100, at: Self.at(6)) == Taken(want: ["a1"]))
     }
 
+    /// A copy of the mod loaded again knows none of an agent's earlier lines, so its row says the count 0 and no lines.
+    /// The seat holds two lines of a1 from the copy before, and keeps them.
+    @Test("A row whose count of changes is 0 has no lines to send: the seat keeps the lines it holds, and wants none")
+    func noLinesOfItsOwn() {
+        var room = Room()
+        let two = #", "text": 2, "lines": [\#(Self.line(1)), \#(Self.line(2))]"#
+        _ = room.take(Self.post(Self.alpha(loaded: 1), Self.main, Self.agent("a1", "Read the plan", started: 1, more: two)), from: 100, at: Self.at(1))
+        let again = room.take(Self.post(Self.alpha(loaded: 2), Self.main, Self.agent("a1", "Read the plan", started: 1, more: #", "text": 0"#)),
+                              from: 100, at: Self.at(2))
+        #expect(again == Taken())
+        #expect(Self.one(room, at: Self.at(2)) == """
+            1 Read the plan · sonnet-5-5 medium · ctx – · thinking · 1m00s
+            launched by lead at 14:01:00
+            14:01:01  Line 1.
+            14:01:02  Line 2.
+
+            """)
+    }
+
     /// After a reload two copies of the mod post for a while. The seat has one writer: the newest copy. A post that
     /// says no `loaded` is from a copy older than any that says one.
     @Test("A post from an older copy of the mod than the seat's changes nothing, and is answered as older")

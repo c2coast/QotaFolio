@@ -32,6 +32,7 @@ type Call = { id: string; name: string; scan: CaptionScanner; startedAt: number 
 
 /** What the stream says of one loop, which Claude Code's list does not keep. */
 type Notes = {
+  born: number // when its notes began: a list asked for before then cannot name it
   parent: string | null // as its launch said: the agent its end is told to, until a list says
   status: 'running' | 'waiting' | 'idle' // as the stream says it, which only the main loop's row shows
   doing: { phase: Phase; since: number }
@@ -75,7 +76,7 @@ export class Room {
         // A headless session's list lets an agent go just after its end, and may never say the end: an agent whose end
         // the mod heard is posted from its last entry until the app has answered a post that says it.
         else if (a.heard && (a.parting || before.has(id))) a.parting ??= before.get(id)!
-        else this.notes.delete(id)
+        else if (a.born < e.t) this.notes.delete(id)
       }
       return []
     }
@@ -375,7 +376,7 @@ export class Room {
 
 function blank(parent: string | null, t: number): Notes {
   return {
-    parent, status: 'idle', doing: { phase: 'idle', since: t }, lines: [], text: 0, sent: 0, heard: null, parting: null, failure: null,
+    born: t, parent, status: 'idle', doing: { phase: 'idle', since: t }, lines: [], text: 0, sent: 0, heard: null, parting: null, failure: null,
     calls: new Map(), ran: new Map(), block: null, head: '', headAt: t, shown: { head: '', tail: '' },
   }
 }

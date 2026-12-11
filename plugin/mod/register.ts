@@ -11,7 +11,7 @@
 // pane has the focus. It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
 // stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
-import { ask, hubOf, kick, noteFocus, noteLimits, retire, type Hub, type Session } from './hub.ts'
+import { ask, hubOf, kick, kindOf, noteFocus, noteLimits, retire, word, type Hub, type Session } from './hub.ts'
 import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
@@ -27,9 +27,9 @@ export const DESCRIPTION =
   'will spend a lot, such as launching several agents, and when the user asks which account has room.'
 
 export const ROOM_DESCRIPTION =
-  'Shows every agent of this session, its own agents and theirs too, with each one’s model, effort, how full ' +
-  'its context is and what it is doing now; give an agent’s number or name to read its latest lines. An agent ' +
-  'that has ended is not listed. Read it before you ask the user what your agents are doing, and before ' +
+  'Shows every agent of this session that has not ended, its own agents and theirs too, with each one’s model, ' +
+  'effort, how full its context is and what it is doing now; give an agent’s number or name to read its latest ' +
+  'lines. Read it before you ask the user what your agents are doing, and before ' +
   'you wait on one, because the agents you launched cannot tell you while they work and this can.'
 
 export const TOOL = 'mcp__qotafolio__usage'
@@ -146,8 +146,6 @@ function chunkOf(c: any): Chunk | undefined {
   }
 }
 
-const effortOf = (effort: unknown): string | null =>
-  typeof effort === 'string' ? effort : typeof effort === 'number' ? String(effort) : null
 const STATUS = { completed: 'finished', failed: 'failed' } as const
 
 export function register(on: any) {
@@ -216,7 +214,7 @@ export function register(on: any) {
     const t = Date.now()
     if (e.resume?.agentId) take($, { t, ev: 'resume', agent: e.resume.agentId, text: String(e.prompt ?? '') })
     else {
-      const kind = !started.teammateId ? 'subagent' : started.teammateId === id ? 'pane' : 'teammate'
+      const kind = kindOf(started.teammateId, id)
       take($, {
         t,
         ev: 'spawn',
@@ -249,7 +247,7 @@ export function register(on: any) {
   // lists it before this plugin.
   on('turn.step', async function* ($: any, e: any, next: any) {
     const agent: string = e.agentId ?? 'main'
-    const ended = take($, { t: Date.now(), ev: 'step', agent, model: String(e.model ?? ''), effort: effortOf(e.effort) })
+    const ended = take($, { t: Date.now(), ev: 'step', agent, model: String(e.model ?? ''), effort: word(e.effort) })
     if (ended.length > 0) results($, agent, ended).catch(() => {})
     const stream = next(e)
     let item = await stream.next()

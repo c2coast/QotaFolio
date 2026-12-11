@@ -28,6 +28,16 @@ test("a post names who the list taken last names: an agent heard of waits for a 
   assert.deepEqual(ids(room), ["main"]);
 });
 
+// The post asked for the list at 15, and a1 was launched at 20, while the list was on its way: that list cannot name it.
+test("an agent launched while Claude Code's list was being read keeps its notes, for the next list to name it", () => {
+  const room = new Room(0);
+  room.take(spawn(20, "a1", "main", "Read the plan."));
+  room.take(roster(15));
+  assert.deepEqual(ids(room), ["main"]);
+  room.take(roster(30, listed("a1")));
+  assert.deepEqual(rows(room).a1.lines, [{ t: 20, kind: "message", from: "main", text: "Read the plan." }]);
+});
+
 test("each word Claude Code says of an agent's state, as a row says it, and a word it may say later as at work", () => {
   const words = ["pending", "running", "waiting", "idle", "completed", "failed", "killed", "paused"];
   const room = new Room(0);

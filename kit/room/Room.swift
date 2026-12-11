@@ -9,7 +9,7 @@ import Foundation
 /// - A post says every agent its session has, in the one protocol, 2, that the head of `Said.swift` says. Its rows
 ///   become the seat's agents, and a row it does not name leaves at once, unless that agent had ended. A row that
 ///   does not read changes nothing: the agent it names keeps the row held. A row with no `lines` keeps the lines
-///   held, and when its `text` is not the count those lines came with, the hub's answer wants them. The hub answers
+///   held, and when its `text` is neither 0 nor the count those lines came with, the hub's answer wants them. The hub answers
 ///   a post of protocol 1, `POST /v1/session`, with 410, and never hands it to the Room.
 /// - A post from an older copy of the mod than the seat's, by `loaded`, changes nothing. A post that says no
 ///   `loaded` is older than one that says it.
@@ -234,7 +234,7 @@ nonisolated struct Seat: Sendable {
             if row.lines == nil {
                 row.lines = was?.lines
                 counts[row.id] = had
-                if row.text ?? 0 != had ?? 0 { want.append(row.id) }
+                if let text = row.text, text != 0, text != had ?? 0 { want.append(row.id) }
             } else {
                 counts[row.id] = row.text
             }

@@ -14,7 +14,8 @@ import Foundation
 ///   post that first says a change of them, and leaves them out otherwise: the app then keeps the lines it holds for
 ///   that agent. When the count those lines came with is not the row's `text`, as after a post that failed, the app's
 ///   restart or a copy of the mod loaded again, the answer names the agent's id in `want`, and the mod's next post
-///   carries its `lines` with its `text`. An agent the seat holds no row for counts 0 with no lines.
+///   carries its `lines` with its `text`. An agent the seat holds no row for counts 0 with no lines. A row whose
+///   `text` is 0 has no lines of its own, as from a copy of the mod loaded again: the app keeps what it holds.
 /// - A row whose status has ended and that says no `endedAt` takes the one the seat held, else the post's time.
 /// - `session.loaded` is when the posting copy of the mod started. After a reload two copies post for a while, and
 ///   the seat has one writer, the newest: a post whose `loaded` is older than the seat's, or says none when the
