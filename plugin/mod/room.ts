@@ -1,86 +1,111 @@
-// The Room as one process of Claude Code sees it, pure: every agent's statement, from a stream of events.
+// The Room as one process of Claude Code sees it, pure: the main loop's row, and the row of each agent in Claude
+// Code's own list of agents, from a stream of events.
 //
-// The hooks in register.ts turn what Claude Code hands them into Events and give each to `take`. The Room
-// keeps each agent's phase, its caption, its lines and its answer, and marks the agents that changed, so
-// that a post carries only those. It reads no clock and calls nothing: every event carries its time.
-// A tool's start is the end of its block in the stream, and
-// its end is the agent's next step, because the mod hooks no tool of Claude Code's.
+// Claude Code's list is the only source of who exists and in what state. hub.ts reads it before each post and hands
+// it to `take` as a `roster` event, so the Room reads no clock and calls nothing: every event carries its time. An
+// agent's identity, parent, kind, status, model, effort, context and start come from the list taken last, but for an
+// end the mod heard while the list still says the agent runs. The Room keeps notes, by agent id, of what only the stream says: each loop's phase, its tool's caption and its lines. An event
+// for an agent it has no notes for starts them, and a list lets go of the notes of every agent that is neither the
+// main loop nor in it. The main loop is not in the list, so its own row comes from its notes. A tool's start is the
+// end of its block in the stream, and its end is the agent's next step, because the mod hooks no tool of Claude Code's.
 
 import { CaptionScanner, LINES, clean, clip, first, firstSentence, fold, gist, isAgentTool, last, said } from './lines.ts'
 
-import type { Chunk, Event, Kind, Line, Phase, Statement, Status } from './statement.ts'
+import type { Chunk, Doing, Event, Line, Listed, Phase, Statement, Status } from './statement.ts'
 
-export const KEEP_ENDED = 600_000 // an ended agent is kept ten minutes, as the app keeps it
 const HEAD = 160 // the block in progress: its first characters, which the text shows
 const TAIL = 400 // and its last, which a card shows
 const SAID_READ = 1_200 // a block's start, kept for its said line
-// An answer is sent whole up to this many characters, then cut with a sentence that says so. Thirty agents,
-// each with its hundred lines and an answer this long, post 8 MB at the very most, and the hub takes a body
-// of 32 MB: `Wire.bodyMost` in app/hub/Wire.swift.
-export const ANSWER_MAX = 20_000
+
+/** Claude Code's word for an agent's state, as a row says it. A word that is not here is an agent at work. */
+const STATUS: Readonly<Record<string, Status>> = {
+  pending: 'running', running: 'running', waiting: 'waiting', idle: 'idle', completed: 'finished', failed: 'failed', killed: 'stopped',
+}
+const statusOf = (word: string): Status => STATUS[word] ?? 'running'
+type Ended = 'finished' | 'failed' | 'stopped'
+const ended = (status: Status): status is Ended => status === 'finished' || status === 'failed' || status === 'stopped'
 
 type Call = { id: string; name: string; scan: CaptionScanner; startedAt: number | null }
 
-type Agent = Omit<Statement, 'lines' | 'context'> & {
+/** What the stream says of one loop, which Claude Code's list does not keep. */
+type Notes = {
+  parent: string | null // as its launch said: the agent its end is told to, until a list says
+  status: 'running' | 'waiting' | 'idle' // as the stream says it, which only the main loop's row shows
+  doing: { phase: Phase; since: number }
   lines: Line[]
-  tokens: number | null
-  window: number | null
-  dirty: boolean
-  linesDirty: boolean
+  text: number // how many times its lines have changed
+  heard: { status: Ended; at: number } | null // its end, as the mod heard it, until it works again
+  parting: Listed | null // its last entry, while the post after the list that let it go says its end
+  failure: string | null
   calls: Map<number, Call> // this step's calls by block index, as they are typed and run
   ran: Map<string, Extract<Line, { kind: 'ran' }>> // the ran lines that wait for their result, by call id
   block: number | null // the text block in progress
   head: string // the block's start, for its said line
   headAt: number
   shown: { head: string; tail: string } // the block in progress, as the writing phase shows it
-  ended: Extract<Line, { kind: 'ended' }> | null // its parent's line for its end
 }
 
+/** What a row says of the main loop that the list says of an agent. */
+type Own = { model: string | null; effort: string | null; tokens: number | null; window: number | null; startedAt: number }
+
 export class Room {
-  private readonly agents = new Map<string, Agent>()
+  private readonly notes = new Map<string, Notes>()
+  private listed = new Map<string, Listed>()
+  private readonly own: Own
   cwd = ''
   home = ''
 
   constructor(t: number) {
-    this.agents.set('main', blank({ id: 'main', kind: 'main', parent: null, t }))
+    this.own = { model: null, effort: null, tokens: null, window: null, startedAt: t }
+    this.notes.set('main', blank(null, t))
   }
 
-  /** Takes one event. Returns the calls of the agent's last step that ended with it, whose results the
-   * agent's transcript now holds. */
+  /** Takes one event. Returns the calls of the agent's last step that ended with it, whose results the agent's
+   * transcript now holds. */
   take(e: Event): string[] {
-    const a = this.agents.get(e.agent)
-    if (e.ev === 'spawn') {
-      if (!a) this.spawn(e)
+    if (e.ev === 'roster') {
+      const before = this.listed
+      this.listed = new Map(e.agents.map(l => [l.id, l]))
+      for (const [id, a] of this.notes) {
+        if (id === 'main' || this.listed.has(id)) a.parting = null
+        // A headless session's list lets an agent go just after its end, and may never say the end: an agent whose end
+        // the mod heard is posted once more, from its last entry, so that the app learns the end.
+        else if (a.heard && before.has(id)) a.parting = before.get(id)!
+        else this.notes.delete(id)
+      }
       return []
     }
-    if (!a) return []
-    a.dirty = true
+    const a = this.notesOf(e.agent, e.t)
     switch (e.ev) {
+      case 'spawn':
+        this.spawn(a, e)
+        return []
       case 'resume':
         a.status = 'running'
-        a.endedAt = null
+        a.heard = null
+        a.failure = null
         this.phase(a, 'calling', e.t)
-        this.brief(a, e.text, e.t)
+        this.brief(a, e.agent, e.text, e.t)
         return []
       case 'turn':
-        this.brief(a, e.text, e.t)
+        this.brief(a, e.agent, e.text, e.t)
         return []
       case 'step':
-        return this.step(a, e.model, e.effort, e.t)
+        if (e.agent === 'main') Object.assign(this.own, { model: e.model, effort: e.effort ?? this.own.effort })
+        return this.step(a, e.t)
       case 'chunk':
-        this.chunk(a, e.chunk, e.t)
+        this.chunk(a, e.agent, e.chunk, e.t)
         return []
       case 'complete': {
         this.said(a)
         this.started(a, e.t)
-        const ended = this.toolsEnd(a, e.t)
-        a.answer = e.answer || a.answer
+        const done = this.toolsEnd(a, e.t)
         a.status = 'idle'
         this.phase(a, 'idle', e.t)
-        return ended
+        return done
       }
       case 'report':
-        this.report(a, e.status, e.text, e.t)
+        this.report(a, e.agent, e.status, e.text, e.t)
         return []
       case 'results':
         for (const r of e.results) {
@@ -88,27 +113,21 @@ export class Room {
           if (!line) continue
           Object.assign(line, fold(line.tool, r.text, r.isError))
           a.ran.delete(r.id)
-          a.linesDirty = true
+          a.text++
         }
         return []
-      case 'failure': {
+      case 'failure':
         a.failure = clip(clean(e.text), 400)
-        const parent = this.agents.get(a.parent ?? '')
-        if (a.ended && parent) {
-          a.ended.text = firstSentence(e.text)
-          parent.dirty = parent.linesDirty = true
-        }
         return []
-      }
       case 'window':
-        a.window = e.window
+        this.own.window = e.window
         return []
       case 'compacting':
         this.phase(a, 'compacting', e.t)
         return []
       case 'compacted':
         if (!e.skipped) {
-          if (e.after !== undefined) a.tokens = e.after
+          if (e.after !== undefined && e.agent === 'main') this.own.tokens = e.after
           this.line(a, { t: e.t, kind: 'compacted', text: 'context compacted', ...(e.before !== undefined ? { before: e.before } : {}), ...(e.after !== undefined ? { after: e.after } : {}) })
         }
         this.phase(a, a.status === 'idle' ? 'idle' : 'calling', e.t)
@@ -119,39 +138,37 @@ export class Room {
     }
   }
 
-  private spawn(e: Extract<Event, { ev: 'spawn' }>): void {
-    const parent = this.agents.get(e.parent)
-    // An Agent call's own dials, as its parent typed them: a teammate in a pane shows no step here.
-    const asked = e.call ? [...(parent?.calls.values() ?? [])].find(c => c.id === e.call)?.scan.get('effort') : undefined
-    const a = blank({ id: e.agent, kind: e.kind, parent: e.parent, t: e.t })
-    Object.assign(a, { name: e.name, description: e.description, type: e.type, model: e.model, effort: asked || null })
+  private notesOf(id: string, t: number): Notes {
+    let a = this.notes.get(id)
+    if (!a) this.notes.set(id, (a = blank(null, t)))
+    return a
+  }
+
+  /** The agent an agent's end is told to: its parent as its launch said, else as the list says, else the main loop. */
+  private parentOf(id: string): string {
+    return this.notes.get(id)?.parent ?? this.listed.get(id)?.parent ?? 'main'
+  }
+
+  private spawn(a: Notes, e: Extract<Event, { ev: 'spawn' }>): void {
+    a.parent = e.parent
     a.status = 'running'
     // A pane runs in a process of its own and streams nothing here: its own process posts it.
     this.phase(a, e.kind === 'pane' ? 'idle' : 'calling', e.t)
-    this.agents.set(e.agent, a)
-    this.brief(a, e.brief, e.t)
-    if (parent) {
-      parent.dirty = true
-      this.line(parent, { t: e.t, kind: 'launched', agent: e.agent, text: clip(clean(e.description || e.name || e.type || e.agent), 160) })
-    }
+    this.brief(a, e.agent, e.brief, e.t)
+    this.line(this.notesOf(e.parent, e.t), { t: e.t, kind: 'launched', agent: e.agent, text: clip(clean(e.description || e.name || e.type || e.agent), 160) })
   }
 
-  private step(a: Agent, model: string, effort: string | null, t: number): string[] {
+  private step(a: Notes, t: number): string[] {
     this.said(a)
     this.started(a, t)
-    const ended = this.toolsEnd(a, t)
-    a.model = model
-    a.effort = effort ?? a.effort
-    a.answer = null // a new step closes the turn that answer ended: an agent that ended takes none, and keeps it
-    if (a.status !== 'running') {
-      a.status = 'running'
-      a.endedAt = null
-    }
+    const done = this.toolsEnd(a, t)
+    a.status = 'running'
+    a.heard = null
     this.phase(a, 'calling', t)
-    return ended
+    return done
   }
 
-  private chunk(a: Agent, c: Chunk, t: number): void {
+  private chunk(a: Notes, agent: string, c: Chunk, t: number): void {
     // A block's end is the next block's start: a call whose block ended starts to run.
     if (c.kind !== 'input' && 'index' in c) this.started(a, t, c.index)
     switch (c.kind) {
@@ -186,17 +203,18 @@ export class Room {
         this.said(a)
         this.started(a, t)
         const u = c.usage
-        // The context the next request carries: this request's whole input and its output, which is what
-        // Claude Code's own tokenCount counts for an agent.
-        if (u) a.tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0)
-        if (u?.model) a.model = u.model
+        if (agent !== 'main') return
+        // The context the next request carries: this request's whole input and its output, which is what Claude
+        // Code's own tokenCount counts for an agent.
+        if (u) this.own.tokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0)
+        if (u?.model) this.own.model = u.model
         return
       }
     }
   }
 
   /** The calls whose block has ended start to run: every one before `index`, or all of them. */
-  private started(a: Agent, t: number, index = Infinity): void {
+  private started(a: Notes, t: number, index = Infinity): void {
     let moved = false
     for (const [i, call] of a.calls) {
       if (i < index && call.startedAt === null) {
@@ -209,21 +227,21 @@ export class Room {
 
   /** The step's calls have ended: each becomes a ran line, whose result comes when the transcript is read.
    * An Agent call has its launched line already. */
-  private toolsEnd(a: Agent, t: number): string[] {
-    const ended: string[] = []
+  private toolsEnd(a: Notes, t: number): string[] {
+    const done: string[] = []
     for (const call of a.calls.values()) {
       if (call.startedAt === null || isAgentTool(call.name)) continue
       const line: Extract<Line, { kind: 'ran' }> = { t: call.startedAt, kind: 'ran', tool: call.name, text: call.scan.caption(this.cwd, this.home), ms: t - call.startedAt }
       this.line(a, line)
       a.ran.set(call.id, line)
-      ended.push(call.id)
+      done.push(call.id)
     }
     a.calls.clear()
-    return ended
+    return done
   }
 
   /** The phase that the calls of this step make: one composing, else one running, else its own agents. */
-  private place(a: Agent, t: number): void {
+  private place(a: Notes, t: number): void {
     const calls = [...a.calls.values()]
     const running = calls.filter(c => c.startedAt !== null)
     const tools = running.filter(c => !isAgentTool(c.name))
@@ -234,33 +252,27 @@ export class Room {
     a.status = a.doing.phase === 'waiting' ? 'waiting' : 'running'
   }
 
-  private report(a: Agent, status: 'finished' | 'failed' | 'stopped', text: string, t: number): void {
+  /** An agent ended: its end goes into its parent's lines, with its answer's first sentence or why it failed. */
+  private report(a: Notes, agent: string, status: 'finished' | 'failed' | 'stopped', text: string, t: number): void {
     this.said(a)
     a.calls.clear()
-    a.status = status
-    a.endedAt = t
-    if (status === 'finished' && text) a.answer = text
+    a.heard = { status, at: t }
     this.phase(a, 'ended', t)
-    const parent = this.agents.get(a.parent ?? '')
-    if (!parent) return
-    a.ended = { t, kind: 'ended', agent: a.id, status, text: status === 'finished' ? firstSentence(a.answer ?? '') : (a.failure ?? status) }
-    parent.dirty = true
-    this.line(parent, a.ended)
+    this.line(this.notesOf(this.parentOf(agent), t), { t, kind: 'ended', agent, status, text: firstSentence(status === 'finished' ? text : (a.failure ?? status)) })
   }
 
-  /** A message delivered into a loop. A teammate's word that it is idle carries its final answer. */
-  private receive(a: Agent, from: string, text: string, t: number): void {
+  /** A message delivered into a loop. A teammate's word that it is idle puts it at rest. */
+  private receive(a: Notes, from: string, text: string, t: number): void {
     let body = text
     try {
       const note = JSON.parse(text) as { type?: unknown; result?: unknown }
       if (note?.type === 'idle_notification') {
-        const mate = [...this.agents.values()].find(m => m.name === from && m.kind !== 'main')
         body = typeof note.result === 'string' ? note.result : 'idle'
+        const mate = [...this.listed.values()].find(l => l.name === from)
         if (mate) {
-          mate.dirty = true
-          mate.status = 'idle'
-          if (typeof note.result === 'string') mate.answer = note.result
-          this.phase(mate, 'idle', t)
+          const m = this.notesOf(mate.id, t)
+          m.status = 'idle'
+          this.phase(m, 'idle', t)
         }
       }
     } catch {}
@@ -272,13 +284,13 @@ export class Room {
   }
 
   /** What a loop was asked: its brief, a task's notice, or the person's prompt to the main loop. */
-  private brief(a: Agent, text: string, t: number): void {
-    const from = /<task-notification>/.test(text) ? 'task' : (a.parent ?? 'user')
+  private brief(a: Notes, agent: string, text: string, t: number): void {
+    const from = /<task-notification>/.test(text) ? 'task' : agent === 'main' ? 'user' : this.parentOf(agent)
     this.line(a, { t, kind: 'message', from, text: firstSentence(gist(text)) })
   }
 
   /** The text block in hand, ended: its prose becomes a said line. */
-  private said(a: Agent): void {
+  private said(a: Notes): void {
     a.block = null
     if (a.head === '') return
     const text = said(a.head)
@@ -286,91 +298,78 @@ export class Room {
     if (text !== '') this.line(a, { t: a.headAt, kind: 'said', text })
   }
 
-  private phase(a: Agent, phase: Phase, t: number): void {
-    if (a.doing.phase !== phase) a.doing = { ...a.doing, phase, since: t }
+  private phase(a: Notes, phase: Phase, t: number): void {
+    if (a.doing.phase !== phase) a.doing = { phase, since: t }
   }
 
-  private line(a: Agent, line: Line): void {
+  private line(a: Notes, line: Line): void {
     a.lines.push(line)
     if (a.lines.length > LINES) a.lines.splice(0, a.lines.length - LINES)
-    a.linesDirty = true
+    a.text++
   }
 
-  /** Whether an agent streams with no context window known yet. */
-  lacksWindow(agent: string): boolean {
-    return this.agents.get(agent)?.window === null
-  }
-
-  /** Whether any agent changed since the last post the app answered. */
-  get changed(): boolean {
-    for (const a of this.agents.values()) if (a.dirty) return true
+  /** Whether an agent in the list taken last is at work, so that its end, which only the list says at once, is posted
+   * within a second. */
+  get atWork(): boolean {
+    for (const l of this.listed.values()) {
+      const status = statusOf(l.status)
+      if (status === 'running' || status === 'waiting') return true
+    }
     return false
   }
 
-  /** Marks every agent changed, lines included: the app holds no seat for this session. */
-  all(): void {
-    for (const a of this.agents.values()) a.dirty = a.linesDirty = true
+  /** The whole Room: the main loop's row, then a row for each agent in the list taken last, and for each agent that
+   * list let go whose end the mod heard. A row carries its lines only when `want` names it. */
+  statements(want: ReadonlySet<string>): Statement[] {
+    const main = this.notes.get('main')!
+    const { model, effort, tokens, window, startedAt } = this.own
+    const rows: Statement[] = [{
+      id: 'main', kind: 'main', parent: null, name: null, description: null, type: null, model, effort,
+      context: contextOf(tokens, window), status: main.status, doing: this.doingOf(main), startedAt, endedAt: null,
+      failure: null, text: main.text, ...(want.has('main') ? { lines: copy(main.lines) } : {}),
+    }]
+    const parting = [...this.notes.values()].flatMap(a => (a.parting ? [a.parting] : []))
+    for (const l of [...this.listed.values(), ...parting]) {
+      const a = this.notes.get(l.id)
+      const heard = a?.heard ?? null
+      // Inside the agent.report hook the list still says the agent runs, and a headless session's list can let it go
+      // just after without saying it ended: the end the mod heard is said then.
+      const said = statusOf(l.status)
+      const status = ended(said) || !heard ? said : heard.status
+      // When it ended: as the mod heard it, else its last request, as after the mod was loaded again.
+      const endedAt = ended(status) ? (heard?.at ?? l.lastAt ?? l.startedAt) : null
+      const doing: Doing | null = endedAt !== null ? { phase: 'ended', since: endedAt, tool: null, writing: null } : a ? this.doingOf(a) : null
+      rows.push({
+        id: l.id, kind: l.kind, parent: l.parent, name: l.name, description: l.description, type: l.type,
+        model: l.model, effort: l.effort, context: contextOf(l.tokens, l.window), status, doing, startedAt: l.startedAt,
+        endedAt, failure: endedAt !== null ? (a?.failure ?? null) : null, text: a?.text ?? 0,
+        ...(want.has(l.id) ? { lines: copy(a?.lines ?? []) } : {}),
+      })
+    }
+    return rows
   }
 
-  /** The statements of the agents that changed, each whole but for lines that did not change. Clears the
-   * marks; `failed` puts them back. An agent ended more than ten minutes ago leaves. */
-  statements(t: number): { statements: Statement[]; failed: () => void } {
-    const out: Statement[] = []
-    const sent: [Agent, boolean][] = []
-    for (const a of this.agents.values()) {
-      if (a.endedAt !== null && t - a.endedAt > KEEP_ENDED) {
-        this.agents.delete(a.id)
-        continue
-      }
-      if (!a.dirty) continue
-      out.push(statement(a, this.cwd, this.home))
-      sent.push([a, a.linesDirty])
-      a.dirty = a.linesDirty = false
-    }
+  private doingOf(a: Notes): Doing {
+    const calls = [...a.calls.values()]
+    const running = calls.filter(c => c.startedAt !== null && !isAgentTool(c.name))
+    const shown = a.doing.phase === 'tool' ? running.sort((x, y) => y.startedAt! - x.startedAt!)[0]
+      : a.doing.phase === 'composing' ? calls.find(c => c.startedAt === null) : undefined
     return {
-      statements: out,
-      failed: () => {
-        for (const [a, lines] of sent) {
-          a.dirty = true
-          a.linesDirty ||= lines
-        }
-      },
+      ...a.doing,
+      tool: shown ? { name: shown.name, caption: shown.scan.caption(this.cwd, this.home), others: calls.length - 1 } : null,
+      writing: a.doing.phase === 'writing' ? { head: first(clean(a.shown.head), HEAD), tail: a.shown.tail } : null,
     }
   }
 }
 
-function blank({ id, kind, parent, t }: { id: string; kind: Kind; parent: string | null; t: number }): Agent {
+function blank(parent: string | null, t: number): Notes {
   return {
-    id, kind, parent, name: null, description: null, type: null, model: null, effort: null,
-    status: 'idle', doing: { phase: 'idle', since: t, tool: null, writing: null }, startedAt: t, endedAt: null,
-    failure: null, answer: null, lines: [], tokens: null, window: null, dirty: true, linesDirty: true,
-    calls: new Map(), ran: new Map(), block: null, head: '', headAt: t, shown: { head: '', tail: '' }, ended: null,
+    parent, status: 'idle', doing: { phase: 'idle', since: t }, lines: [], text: 0, heard: null, parting: null, failure: null,
+    calls: new Map(), ran: new Map(), block: null, head: '', headAt: t, shown: { head: '', tail: '' },
   }
 }
 
-function statement(a: Agent, cwd: string, home: string): Statement {
-  const calls = [...a.calls.values()]
-  const running = calls.filter(c => c.startedAt !== null && !isAgentTool(c.name))
-  const shown = a.doing.phase === 'tool' ? running.sort((x, y) => y.startedAt! - x.startedAt!)[0]
-    : a.doing.phase === 'composing' ? calls.find(c => c.startedAt === null) : undefined
-  return {
-    id: a.id, kind: a.kind, parent: a.parent, name: a.name, description: a.description, type: a.type,
-    model: a.model, effort: a.effort,
-    context: a.tokens !== null && a.window !== null ? { tokens: a.tokens, window: a.window } : null,
-    status: a.status,
-    doing: {
-      phase: a.doing.phase,
-      since: a.doing.since,
-      tool: shown ? { name: shown.name, caption: shown.scan.caption(cwd, home), others: calls.length - 1 } : null,
-      writing: a.doing.phase === 'writing' ? { head: first(clean(a.shown.head), HEAD), tail: a.shown.tail } : null,
-    },
-    startedAt: a.startedAt, endedAt: a.endedAt, failure: a.failure, answer: a.answer && cut(a.answer),
-    ...(a.linesDirty ? { lines: a.lines.map(l => ({ ...l })) } : {}),
-  }
-}
+const contextOf = (tokens: number | null, window: number | null): Statement['context'] =>
+  tokens !== null && window !== null ? { tokens, window } : null
 
-/** An answer as it is sent: its first ANSWER_MAX characters, never half of one, and the sentence that says it was cut. */
-function cut(answer: string): string {
-  if (answer.length <= ANSWER_MAX) return answer
-  return `${first(answer, ANSWER_MAX)}\n\n[The Room keeps the first ${ANSWER_MAX} characters of an answer, and this one has ${answer.length}.]`
-}
+const copy = (lines: Line[]): Line[] => lines.map(l => ({ ...l }))

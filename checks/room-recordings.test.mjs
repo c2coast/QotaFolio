@@ -1,15 +1,13 @@
 // The Deck's recordings: stand-in sessions made by `tools/standin cast <name> --record recordings/room/<name>`. The head of
 // that tool says how, and tools/standin-casts/README.md says what each recording holds. Each holds events.jsonl and
 // posts.jsonl, as the three-levels recording does (room.test.mjs), and the mod's Room replays each recorded post body for body.
-// After a recording is made again, `QF_RECORD_CUTS=1 node --test checks/room-recordings.test.mjs` finds each post's cut.
 // Every other expected value is worked out by hand from the cast's script (tools/standin-casts/<name>.py), never read off the mod.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { holdsPosts, load, recordCuts, replay } from "./room-replay.mjs";
+import { holdsPosts, load, replay } from "./room-replay.mjs";
 
 const NAMES = ["cards-3", "cards-5", "cards-8", "cards-10", "cards-20", "families"];
 const recs = Object.fromEntries(NAMES.map((n) => [n, load(n)]));
-if (process.env.QF_RECORD_CUTS) for (const rec of Object.values(recs)) recordCuts(rec);
 
 for (const [name, rec] of Object.entries(recs)) {
   test(`${name}: replaying the events through the mod's Room gives each recorded post, body for body`, () => holdsPosts(rec));
@@ -25,12 +23,14 @@ function end(name) {
 const percent = (a) => Math.round((100 * a.context.tokens) / a.context.window);
 const lines = (a, kind) => a.lines.filter((l) => l.kind === kind);
 
-test("cards-3: three cards, a table in an answer, a run of reads, a run of one MCP operation, 0, 49 and 79 percent", () => {
+test("cards-3: three cards, a table in an answer, said in one line, a run of reads, a run of one MCP operation, 0, 49 and 79 percent", () => {
   const { agents, cards, one } = end("cards-3");
   assert.equal(agents.length, 4);
   assert.deepEqual(cards.map((a) => a.description), ["Time each step of the export", "Read the exporter code", "Check what the docs say about batching"]);
   assert.deepEqual(cards.map(percent), [49, 0, 79]);
-  assert.match(one("Time each step of the export").answer, /\| Step \| Time \|\n\|---\|---\|\n\| load \| 4\.2 s \|/);
+  // The answer's table, as a said line flattens it: the cast's markdown with each new line a space.
+  assert.equal(lines(one("Time each step of the export"), "said").at(-1).text,
+    "The numbers are in. | Step | Time | |---|---| | load | 4.2 s | | render | 11.8 s | | write | 2.1 s | The render step takes most of the time.");
   // The render step is timed three times in a row with no word between.
   const ran = lines(one("Time each step of the export"), "ran").map((l) => l.text);
   assert.deepEqual(ran, ["Time the load step", "Time the render step", "Time the render step", "Time the render step", "Time the write step"]);
@@ -56,8 +56,9 @@ test("cards-5: a failure with its reason, a stop by hand, an agent with an agent
   const tests = lines(one("Run the unit tests"), "ran");
   assert.deepEqual(tests.map((l) => l.text), ["Run the unit tests", "Run the unit tests", "Run the unit tests", "cat docs/integration.log"]);
   assert.deepEqual([tests.at(-1).result, tests.at(-1).ok], ["exit 1", false]);
+  // Claude Code 2.1.341 tells the main loop of the stop it made, then of each smoke run.
   const notices = lines(agents.find((a) => a.id === "main"), "message").filter((l) => l.from === "task").map((l) => l.text);
-  assert.deepEqual(notices, Array(2).fill('Background command "Run the smoke test" completed (exit code 0)'));
+  assert.deepEqual(notices, ['Agent "Watch the staging build" was stopped by Claude', ...Array(2).fill('Background command "Run the smoke test" completed (exit code 0)')]);
   // Files read, then one written; a changed file and a new one.
   assert.deepEqual(lines(one("Draft the 2.4 changelog"), "ran").map((l) => [l.tool, l.text]), [["Read", "docs/commits-2.3-2.4.txt"], ["Read", "docs/CHANGELOG-2.3.md"], ["Write", "docs/CHANGELOG-2.4.md"]]);
 });

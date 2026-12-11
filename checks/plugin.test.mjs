@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SENTENCE, TOOL, ROOM_TOOL, VERSION } from "../plugin/mod/register.ts";
-import { MISSING, DANGLING, LINK, QOTA, SOCKET, hooks, hook, mac, answer, settle, begin, spawn, refused, clock } from "./plugin-harness.mjs";
+import { MISSING, DANGLING, LINK, QOTA, hooks, hook, mac, answer, settle, begin, spawn, refused, clock } from "./plugin-harness.mjs";
 
 // Every event the mod hooks is known to Claude Code 2.1.332, the oldest build in use: one hook on an event a
 // build does not know takes the whole plugin away on that build, the usage tool with it, and says nothing.
@@ -120,61 +120,6 @@ test("Agent's description ends with the sentence, after whatever was there", asy
 });
 
 
-test("the Room posts each change to the app's socket with a 300 ms wait, and one post at most is in flight", async () => {
-  const state = mac({ run: async () => assert.fail("no usage asked") });
-  await begin(state);
-  for (const id of ["a1", "a2", "a3"]) await spawn(state, id);
-  await settle();
-  assert.equal(state.calls.fetch.length, 1, "a paused app holds one post, and the session goes on");
-  const [{ url, init, body }] = state.calls.fetch;
-  assert.deepEqual([url, init.method, init.timeoutMs], ["http://qotafolio/v1/session", "POST", 300]);
-  assert.deepEqual(body.session, { id: "session-1", name: null, cwd: "/work", claudeCode: "2.1.334", plugin: VERSION, lead: null, member: null });
-  assert.deepEqual(body.agents.map((a) => a.id), ["main"]);
-});
-
-test("a post that failed leaves its agents changed, and an app with no seat for the session hears everything again", async () => {
-  const replies = [refused("$.http.fetch(...) over hub.sock failed: ENOENT: ENOENT"), async () => ({ status: 200, text: '{"seat":"new"}' }), async () => ({ status: 200, text: "{}" })];
-  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: () => replies.shift()() });
-  await begin(state);
-  await spawn(state, "a1");
-  await settle();
-  state.calls.timers.shift()();
-  await settle();
-  state.calls.timers.shift()();
-  await settle();
-  const sent = state.calls.fetch.map((f) => f.body.agents.map((a) => `${a.id}${a.lines ? ` ${a.lines.length} lines` : ""}`));
-  // The first post fails. The second carries the main loop again, with the line that launched a1, and a1
-  // with its brief. Its answer says the app held no seat, so the third carries both again, lines and all.
-  assert.deepEqual(sent, [["main 0 lines"], ["main 1 lines", "a1 1 lines"], ["main 1 lines", "a1 1 lines"]]);
-});
-
-test("a statement that holds half an emoji is posted as a body that holds none", async () => {
-  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: async () => ({ status: 200, text: "{}" }) });
-  await begin(state);
-  // Half of 🤖, however it got into the text: Swift's JSONDecoder refuses the whole post for it.
-  await hook("agent.spawn")(state.$, { description: "half \ud83e of one", prompt: "Go.", tool_use_id: "toolu_1" }, async () => ({ agentId: "a1", model: "claude-haiku-5-5" }));
-  state.calls.timers.shift()();
-  await settle();
-  const raw = state.calls.fetch.map((f) => f.init.body).join("");
-  assert.ok(state.calls.fetch.length >= 1 && raw.includes("half"), "the post went out");
-  assert.ok(!/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])/i.test(raw), `the body holds half an emoji as an escape: ${raw.slice(0, 300)}`);
-  assert.ok(state.calls.fetch.some((f) => f.body.agents.some((a) => a.description === "half \ufffd of one")), "the half is replaced by the replacement character");
-});
-
-test("a post the app answers with 400 is not sent again: each agent goes out at its own next change", async () => {
-  const replies = [async () => ({ status: 400, text: "Missing low code point in surrogate pair" }), async () => ({ status: 200, text: "{}" })];
-  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: () => replies.shift()() });
-  await begin(state);
-  await settle();
-  assert.equal(state.calls.fetch.length, 1, "the first post went out and was refused");
-  assert.equal(state.calls.timers.length, 0, "a refused post is not tried again after a second");
-  await spawn(state, "a1");
-  state.calls.timers.shift()();
-  await settle();
-  assert.deepEqual(state.calls.fetch.map((f) => f.body.agents.map((a) => a.id)), [["main"], ["main", "a1"]]);
-  assert.equal(state.calls.timers.length, 0);
-});
-
 test("with no QotaFolio, the session runs as if the mod were not there: nothing is posted", async () => {
   const state = mac({ real: MISSING, run: async () => assert.fail("nothing runs") });
   await begin(state);
@@ -202,36 +147,18 @@ test("a start that fails ends the posting: the session goes on, a timer that fir
   }
 });
 
-test("a session started again, as after /clear, retires the Room it had: only the new session posts", async () => {
-  let started = 0;
-  const state = mac({
-    run: async () => assert.fail("no usage asked"),
-    fetch: async () => ({ status: 200, text: "{}" }),
-    session: { id: async () => `session-${++started}` },
-  });
-  await begin(state);
-  await spawn(state, "a1");
-  await settle();
-  assert.equal(state.calls.timers.length, 1, "a1 waits for the gap after the first post");
-  const before = state.calls.fetch.length;
-  await begin(state);
-  for (let i = 0; i < 5 && state.calls.timers.length > 0; i++) {
-    for (const fire of state.calls.timers.splice(0)) fire();
-    await settle();
-  }
-  const after = state.calls.fetch.slice(before).map((f) => f.body.session.id);
-  assert.deepEqual(after, ["session-2"]);
-});
-
-test("the room tool answers with the app's text, for the whole room or one agent, with a three second wait", async () => {
-  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: async (url) => (url.includes("/v1/room") ? { status: 200, text: "room · 2 agents\n" } : new Promise(() => {})) });
+test("the room tool posts the Room first, then answers with the app's text, for the whole room or one agent, with a three second wait", async () => {
+  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: async (url) => (url.includes("/v1/room") ? { status: 200, text: "room · 2 agents\n" } : { status: 200, text: '{"want":[]}' }) });
   await begin(state);
   const room = hook("tool.call", ROOM_TOOL);
   assert.deepEqual(await room(state.$, {}, null), { result: "room · 2 agents\n" });
   assert.deepEqual(await room(state.$, { agent: "fan quick leaf" }, null), { result: "room · 2 agents\n" });
-  const asks = state.calls.fetch.filter((f) => f.url.includes("/v1/room"));
-  assert.deepEqual(asks.map((f) => [f.url, f.init.timeoutMs]), [
+  // The start's post, then a post before each question, so that the hub answers with the Room as it is now.
+  assert.deepEqual(state.calls.fetch.map((f) => [f.url, f.init.timeoutMs]), [
+    ["http://qotafolio/v2/session", 300],
+    ["http://qotafolio/v2/session", 300],
     ["http://qotafolio/v1/room", 3000],
+    ["http://qotafolio/v2/session", 300],
     ["http://qotafolio/v1/room?agent=fan%20quick%20leaf", 3000],
   ]);
 });
@@ -261,7 +188,7 @@ test("a session that began before QotaFolio was opened finds it at the next room
   const state = mac({
     real: MISSING,
     run: async () => assert.fail("no usage asked"),
-    fetch: async (url) => (url.includes("/v1/room") ? { status: 200, text: "room · 1 agent\n" } : { status: 200, text: '{"seat":"new"}' }),
+    fetch: async (url) => (url.includes("/v1/room") ? { status: 200, text: "room · 1 agent\n" } : { status: 200, text: '{"want":[]}' }),
   });
   await begin(state);
   const room = hook("tool.call", ROOM_TOOL);
@@ -271,11 +198,11 @@ test("a session that began before QotaFolio was opened finds it at the next room
   state.link.real = QOTA;
   assert.deepEqual(await room(state.$, {}, null), { result: "room · 1 agent\n" });
   // The session posts before the question, so that the hub answers with this session's room.
-  assert.deepEqual(state.calls.fetch.map((f) => f.url), ["http://qotafolio/v1/session", "http://qotafolio/v1/room"]);
+  assert.deepEqual(state.calls.fetch.map((f) => f.url), ["http://qotafolio/v2/session", "http://qotafolio/v1/room"]);
 });
 
 test("a session with no QotaFolio asks for the socket again at a change thirty seconds after it last asked, and posts once it is there", async () => {
-  const state = mac({ real: MISSING, run: async () => assert.fail("no usage asked"), fetch: async () => ({ status: 200, text: "{}" }) });
+  const state = mac({ real: MISSING, run: async () => assert.fail("no usage asked"), fetch: async () => ({ status: 200, text: '{"want":[]}' }) });
   await begin(state);
   state.link.real = QOTA;
   await spawn(state, "a1");

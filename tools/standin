@@ -2,7 +2,7 @@
 """Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
 
   tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive [--focus]] [--plugin <folder>]
-                [--qota <path>] [--seconds <n>] [--limits <epoch>] [--record <folder> [--hub <socket>]]
+                [--qota <path>] [--seconds <n>] [--limits <epoch>] [--record <folder> --hub <socket>]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
 DISABLE_AUTOUPDATER=1, from a Claude Code build called by its full path, and every request it makes goes to
@@ -39,15 +39,18 @@ the stand-in model (standin-model.py) on 127.0.0.1.
 
   --record       Makes a recording, headless, with the tracked plugin copied and fitted with a tee, and a stand-in app in
                  this process in place of the app: <folder>/events.jsonl, what the mod took, and <folder>/posts.jsonl,
-                 what it posted. tools/standin-record.py says what is done to make them fit to keep. --plugin and --qota are
-                 not used with it. With --hub <socket> of a tools/hub, the hub takes every post and answers it.
-  Making the recordings of recordings/room/ (each is a cast of the same name). Start the hub first, in another
-  terminal: tools/hub /tmp/qf-rec/hub.sock. Then, from the repository's folder:
+                 what it posted and what the app answered. tools/standin-record.py says what is done to make them fit to
+                 keep. --plugin and --qota are not used with it. It needs --hub <socket> of a tools/hub, which takes every
+                 post and answers it, because the app's answer says which lines the next post carries.
+  Making the recordings of recordings/room/. Start the hub first, in another terminal: tools/hub /tmp/qf-rec/hub.sock.
+  Then, from the repository's folder:
 
+    tools/standin room --record recordings/room/three-levels --hub /tmp/qf-rec/hub.sock
+    tools/standin six --limits 1797156000 --record recordings/room/limits --hub /tmp/qf-rec/hub.sock
     for n in cards-3 cards-5 cards-8 cards-10 cards-20 families; do
       tools/standin cast $n --record recordings/room/$n --hub /tmp/qf-rec/hub.sock; done
-    QF_RECORD_CUTS=1 node --test checks/room-recordings.test.mjs    # finds each post's cut, and writes it into posts.jsonl
 
+  The six casts are the Deck's, each made from the cast of its name.
   What each recording holds, and which rule of the Deck's meaning each case is for, is in tools/standin-casts/README.md.
 
 It prints the folder of its logs: dump/ holds every request and finals.log what the model said at each end,
@@ -303,7 +306,7 @@ def main():
             if arg == "cast":
                 cast_name = argv.pop(0) if argv else die("name a cast: tools/standin cast <name>.")
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus]] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder [--hub socket]]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus]] [--plugin dir] [--qota path] [--seconds n] [--limits epoch] [--record folder --hub socket]")
     if options["--limits"] and not options["--limits"].isdigit():
         die("--limits takes the week's reset in epoch seconds.")
     if script is None:
@@ -324,6 +327,8 @@ def main():
         die("--focus needs --interactive: a headless session has no terminal to report its focus.")
     if options["--record"] and (interactive or script == "team"):
         die("--record runs headless.")
+    if options["--record"] and not options["--hub"]:
+        die("--record needs --hub <socket> of a tools/hub: the app's answers say which lines each post carries.")
     if options["--build"]:
         version, binary = options["--build"], download(options["--build"])
     else:

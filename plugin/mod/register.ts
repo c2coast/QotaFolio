@@ -1,21 +1,22 @@
 // QotaFolio's plugin. It gives Claude two tools and adds one sentence to the Agent tool's description:
 //
 // - `usage`, whose answer is what the app's `qota usage` prints;
-// - `room`, whose answer is the app's Room: every agent of this session, with its model, its effort, its
-//   context and what it is doing now;
+// - `room`, whose answer is the app's Room: every agent of this session that has not ended, with its model, its
+//   effort, its context and what it is doing now;
 // - the sentence that asks Claude to read `usage` before it launches agents.
 //
-// For the Room it watches each agent of this process as it streams (room.ts) and posts what changed to the
-// app's socket (hub.ts), with the session's limits and whether its terminal pane has the focus. It puts no
-// `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the stream, and its end is
-// the agent's next step. No hook waits for the app, and it writes no file.
+// For the Room, Claude Code's own list of agents says who exists and in what state, and hub.ts reads it before each
+// post. The hooks here feed the Room's notes of what only the stream says (room.ts): each agent's phase, its tool's
+// caption and its lines. The posts go to the app's socket (hub.ts), with the session's limits and whether its terminal
+// pane has the focus. It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
+// stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
 import { ask, hubOf, kick, noteFocus, noteLimits, retire, type Hub, type Session } from './hub.ts'
 import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
 
-export const VERSION = '1.1.0' // the plugin's version, as .claude-plugin/plugin.json says it
+export const VERSION = '1.2.0' // the plugin's version, as .claude-plugin/plugin.json says it
 
 export const SENTENCE =
   "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit."
@@ -27,8 +28,8 @@ export const DESCRIPTION =
 
 export const ROOM_DESCRIPTION =
   'Shows every agent of this session, its own agents and theirs too, with each one’s model, effort, how full ' +
-  'its context is and what it is doing now; give an agent’s number or name to read its latest lines, or its ' +
-  'final answer or why it failed. Read it before you ask the user what your agents are doing, and before ' +
+  'its context is and what it is doing now; give an agent’s number or name to read its latest lines. An agent ' +
+  'that has ended is not listed. Read it before you ask the user what your agents are doing, and before ' +
   'you wait on one, because the agents you launched cannot tell you while they work and this can.'
 
 export const TOOL = 'mcp__qotafolio__usage'
@@ -45,6 +46,10 @@ export async function usageText($: any): Promise<string> {
 /** This process's Room and its way to the app. A cleared session starts both again. */
 let hub: Hub | undefined
 
+/** When this copy of the mod started. Claude Code loads a new copy when the plugin's code changes on disk, and the
+ * app takes the posts of the newest copy of a session only. */
+const LOADED = Date.now()
+
 /** The engine's state that says whether the terminal pane has the focus. Claude Code 2.1.333 and later say it, and
  * an older build leaves it undefined and raises no change of it. */
 const FOCUS = { plugin: 'engine', key: 'focus' } as const
@@ -53,12 +58,13 @@ const FOCUS = { plugin: 'engine', key: 'focus' } as const
  * keeps what it reads only when no change came while it read. It outlives a cleared session: the pane is the same. */
 const pane: { focus: unknown; heard: number } = { focus: undefined, heard: 0 }
 
-/** Takes one event into the Room and posts what changed. A fault in the Room never reaches the session.
- * Returns the calls of the agent's last step that ended with the event. */
+/** Takes one event into the Room and posts the Room. A fault in the Room never reaches the session. Returns the
+ * calls of the agent's last step that ended with the event. */
 function take($: any, e: Event): string[] {
   if (!hub) return []
   try {
     const ended = hub.room.take(e)
+    hub.changed = true
     kick($, hub, e.ev === 'complete' || e.ev === 'report' || e.ev === 'failure')
     return ended
   } catch {
@@ -88,7 +94,7 @@ function start($: any, cwd: string): void {
     const window = usage?.context?.window
     if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
     early = usage?.rateLimits
-    return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, lead: null, member: null }
+    return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, lead: null, member: null, loaded: LOADED }
   })()
   const started = (hub = hubOf($, room, session))
   // Before the first post is made, so that it carries them.
@@ -114,19 +120,13 @@ async function results($: any, agent: string, ids: string[]): Promise<void> {
   if (found.size > 0) take($, { t: Date.now(), ev: 'results', agent, results: [...found.values()] })
 }
 
-/** Why an agent failed or stopped: no event says it, and its own last transcript row does. */
+/** Why an agent failed or stopped: no event says it, and its own last transcript row does. It is read before the end
+ * is taken, so that the post of the end says it: a headless session's list can let the agent go just after. */
 async function failure($: any, agent: string): Promise<void> {
   const rows = await $.session.messages({ agentId: agent, last: 1 })
   const row = Array.isArray(rows) ? rows.at(-1) : undefined
   if (row?.role === 'assistant' && typeof row.text === 'string' && row.text.trim())
     take($, { t: Date.now(), ev: 'failure', agent, text: row.text })
-}
-
-/** The context window of each agent that streamed without one: Claude Code lists it beside the agent. */
-async function windows($: any): Promise<void> {
-  for (const a of await $.agent.list()) {
-    if (typeof a?.contextWindowSize === 'number') take($, { t: Date.now(), ev: 'window', agent: a.id, window: a.contextWindowSize })
-  }
 }
 
 /** A chunk of the stream as the Room reads it, or undefined for a kind it does not read. */
@@ -226,8 +226,6 @@ export function register(on: any) {
         name: e.name ?? null,
         description: e.description ?? null,
         type: e.subagentType ?? null,
-        model: started.model ?? null,
-        call: e.tool_use_id || null,
         brief: String(e.prompt ?? ''),
       })
     }
@@ -255,29 +253,26 @@ export function register(on: any) {
     if (ended.length > 0) results($, agent, ended).catch(() => {})
     const stream = next(e)
     let item = await stream.next()
-    let stopped = false
     while (!item.done) {
       const chunk = chunkOf(item.value)
       if (chunk) take($, { t: Date.now(), ev: 'chunk', agent, chunk })
-      stopped ||= chunk?.kind === 'stop'
       yield item.value
       item = await stream.next()
     }
-    if (stopped && hub?.room.lacksWindow(agent)) windows($).catch(() => {})
     return item.value
   })
 
   on('turn.complete', async ($: any, e: any, next: any) => {
     const agent: string = e.agentId ?? 'main'
-    const ended = take($, { t: Date.now(), ev: 'complete', agent, answer: String(e.answer ?? '') })
+    const ended = take($, { t: Date.now(), ev: 'complete', agent })
     if (ended.length > 0) results($, agent, ended).catch(() => {})
     return next(e)
   })
 
   on('agent.report', async ($: any, e: any, next: any) => {
     const status = STATUS[e.status as keyof typeof STATUS] ?? 'stopped'
+    if (status !== 'finished') await failure($, e.agentId).catch(() => {})
     take($, { t: Date.now(), ev: 'report', agent: e.agentId, status, text: String(e.text ?? '') })
-    if (status !== 'finished') failure($, e.agentId).catch(() => {})
     return next(e)
   })
 

@@ -1,44 +1,45 @@
 """What tools/standin does with --record: it makes a recording of a stand-in session, in the form the Room's tests read.
 
-  A copy of the plugin, with a function `tee` and a call of it in its `take()`, hands each event the mod takes to a stand-in app
-  (this file's server) at /v1/tee, one line for each event, in order: events.jsonl. The mod's own posts to
-  /v1/session are the other file, posts.jsonl, one line for each post: when it was made, a pid, and its body.
+  A copy of the plugin, fitted with a tee in its hub.ts, keeps each event the mod's Room takes, and each list of the
+  session's limits the mod is given (`measure`), and sends those it kept since the last post inside the next post, as
+  `tee`, with `want`, the agents whose lines the mod was asked for when it made the post. The Room's events include
+  Claude Code's list of agents, the `roster` the mod reads just before each post, so a post carries the events up to
+  its own roster. A stand-in app, this file's server, takes `tee` out of each post into events.jsonl, in order, and
+  writes the post to posts.jsonl: when it came, a pid, `want`, its body, and the app's answer, or null when the answer
+  was not 200. `want` is the last answer's, except after a post whose answer did not come within its wait. The events
+  ride in the posts because a post in flight holds the session's exit, and a request of its own would not.
   The tracked plugin does not change, and the copy is made new for every recording.
-  The server answers as the app does when it is given a hub (tools/hub): it forwards each post to it and gives
-  back its answer, so that the hub takes every post of the recording while it is made. With no hub, it answers
-  every post with a seat that is not new.
+  The server forwards each post to the app's real hub, tools/hub, and gives back its answer, so that the answers that
+  want an agent's lines are the app's own.
   When the session has ended, the recording is made fit to keep: the session's id becomes `session-1`, and the
-  working folder becomes /private/tmp/qf-room-mod/work, as in the recordings that exist. The recording is
-  refused if a path of this Mac is left in it.
-  `cut` is not written here. checks/room.test.mjs and checks/room-recordings.test.mjs find each post's cut when they run with QF_RECORD_CUTS=1.
+  working folder becomes /private/tmp/qf-room-mod/work, as in the recordings that exist. The recording is refused if
+  a path of this Mac is left in it.
 """
 import http.client, json, os, re, shutil, socket, socketserver, threading, time
 from http.server import BaseHTTPRequestHandler
 
-TEE = """
-let teed: Promise<void> = Promise.resolve()
-function tee($: any, h: Hub, e: Event): void {
-  teed = teed.then(async () => {
-    const s: any = await h.socket
-    if ('refused' in s) return
-    await $.http.fetch('http://qotafolio/v1/tee', { method: 'POST', socketPath: s.path, headers: { 'content-type': 'application/json' }, body: JSON.stringify(e), timeoutMs: 2000 })
-  }).catch(() => {})
-}
-"""
 FIXED_CWD = "/private/tmp/qf-room-mod/work"
 
 
 def plugin_copy(src, dst):
-    """A copy of the plugin whose take() hands every event to the stand-in app."""
+    """A copy of the plugin whose posts carry every event its Room took, and every list of limits its hub was given,
+    since the post before."""
     shutil.copytree(src, dst, symlinks=True)
-    path = f"{dst}/mod/register.ts"
+    path = f"{dst}/mod/hub.ts"
     text = open(path).read()
-    anchor = "/** Takes one event into the Room and posts what changed."
-    call = "  if (!hub) return []\n"
-    if text.count(anchor) != 1 or text.count(call) != 1:
-        raise SystemExit("standin: register.ts has changed: --record does not know where to put its tee. See tools/standin-record.py.")
-    text = text.replace(anchor, TEE.lstrip("\n") + "\n" + anchor).replace(call, call + "  tee($, hub, e)\n")
-    open(path, "w").write(text)
+    anchors = {
+        "export function hubOf($: any, room: Room, session: Promise<Session>): Hub {\n":
+            "  const took = room.take.bind(room)\n  room.take = e => (TEED.push(JSON.parse(JSON.stringify(e))), took(e))\n",
+        "export function noteLimits($: any, hub: Hub, rateLimits: unknown): void {\n":
+            "  TEED.push({ t: Date.now(), ev: 'measure', rateLimits: JSON.parse(JSON.stringify(rateLimits ?? null)) })\n",
+        "      body: bodyOf({ session: said, agents }),\n":
+            "      body: bodyOf({ session: said, agents, tee: TEED.splice(0), want: [...hub.want] } as any),\n",
+    }
+    if any(text.count(anchor) != 1 for anchor in anchors):
+        raise SystemExit("standin: hub.ts has changed: --record does not know where to put its tee. See tools/standin-record.py.")
+    for anchor, change in anchors.items():
+        text = text.replace(anchor, change if "bodyOf" in anchor else anchor + change)
+    open(path, "w").write(text + "\nconst TEED: unknown[] = [] // the recorder's tee: the events since the last post\n")
 
 
 class Unix(http.client.HTTPConnection):
@@ -79,28 +80,29 @@ def serve(folder, listen, hub):
             self.wfile.write(data)
 
         def forward(self, body=None):
-            if not hub:
-                return self.reply(200, b'{"seat":"known"}')
             c = Unix(hub)
             c.request(self.command, self.path, body=body, headers={"content-type": "application/json"} if body else {})
             r = c.getresponse()
-            self.reply(r.status, r.read(), r.getheader("content-type") or "text/plain")
+            data = r.read()
+            self.reply(r.status, data, r.getheader("content-type") or "text/plain")
+            return r.status, data
 
         def do_GET(self):
             self.forward()
 
         def do_POST(self):
             raw = self.rfile.read(int(self.headers.get("content-length") or 0))
-            if self.path.endswith("/tee"):
-                with lock:
-                    events.write(raw.decode() + "\n")
-                    events.flush()
-                return self.reply(200, b"{}")
-            if self.path.endswith("/session"):
-                with lock:
-                    posts.write(json.dumps({"at": int(time.time() * 1000), "pid": 1000, "body": json.loads(raw)}) + "\n")
-                    posts.flush()
-            self.forward(raw)
+            if not self.path.endswith("/session"):
+                return self.forward(raw)
+            at = int(time.time() * 1000)
+            body = json.loads(raw)
+            teed, want = body.pop("tee", []), body.pop("want", [])
+            status, data = self.forward(json.dumps(body).encode())
+            with lock:
+                events.write("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in teed))
+                events.flush()
+                posts.write(json.dumps({"at": at, "pid": 1000, "want": want, "body": body, "answer": json.loads(data) if status == 200 else None}) + "\n")
+                posts.flush()
 
     if os.path.exists(listen):
         os.remove(listen)
