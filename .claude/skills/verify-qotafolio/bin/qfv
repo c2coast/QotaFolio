@@ -5,7 +5,7 @@
 # name the app owns from it and the signing team: its group, its preferences domain, its Keychain
 # service and the support folder that holds its single-instance lease. So the installed app (net.c2coast.QotaFolio) and a
 # developer's own `.dev` build are never touched.
-# Every subcommand prints JSON on stdout, except room and deck, which print their checks and a verdict. Run `qfv help`.
+# Every subcommand prints JSON on stdout, except room, health and deck, which print their checks and a verdict. Run `qfv help`.
 set -euo pipefail
 
 SKILL_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -325,6 +325,16 @@ cmd_room() {  # the Room end to end on stand-in sessions; it prints its checks, 
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-room" "$ROOT" "$APP/Contents/MacOS/qota" "$EVIDENCE_ROOT" "$LANE" "$@"
 }
 
+cmd_health() {  # qota doctor end to end, no app; it prints its checks, and last a line health: pass or health: fail
+  REPORTED=1   # qfv-health prints the answer
+  [ -z "$(our_pid)" ] || { echo "health: fail: a $LANE instance runs and holds the lane's socket; run qfv clean first"; return 3; }
+  if [ ! -x "$APP/Contents/MacOS/qota" ] || [ "$(cat "$STATE/build.stamp" 2>/dev/null)" != "$(source_stamp)" ]; then
+    echo "building the $LANE lane"
+    (cmd_build) >/dev/null || { echo "health: fail: the $LANE lane did not build; see $STATE/build.json"; return 1; }
+  fi
+  exec /usr/bin/python3 -I "$SKILL_BIN/qfv-health" "$ROOT" "$APP/Contents/MacOS/qota" "$EVIDENCE_ROOT" "$LANE"
+}
+
 cmd_deck() {  # the Deck over a real iTerm2 window, on screen; it prints its checks, and last a line deck: pass or deck: fail
   REPORTED=1   # qfv-deck prints the answer
   local recording="${1:-mixed}"
@@ -344,7 +354,7 @@ cmd_deck() {  # the Deck over a real iTerm2 window, on screen; it prints its che
 
 cmd_help() {
   cat <<EOF
-qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room and deck.
+qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room, health and deck.
   qfv build                               xcodegen + Debug build of the lane, about 30 s cold
   qfv list                                the recordings, from recordings/usage/
   qfv launch <recording> [QOTAFOLIO_UI_X=v ...]   start the stage on a recording; prints its accounts' ids
@@ -367,6 +377,7 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv stop                                quit, or signal the recorded pid if Quit cannot
   qfv clean                               stop, remove what the lane left on this Mac; keep evidence
   qfv room [--build <version>]            the Room end to end on stand-in sessions, no app; last line room: pass|fail
+  qfv health                              qota doctor end to end on a stand-in Mac, no app; last line health: pass|fail
   qfv deck [recording]                    the Deck on a real iTerm2 pane, ON SCREEN, about 2.5 minutes, nobody may type; last line deck: pass|fail
 Selectors: id=<AXIdentifier>, role=<AXRole>, label=<substring>, nth=<k>, joined by &.
 Evidence: $EVIDENCE_ROOT/<run>/ ; latest run: $EVIDENCE_ROOT/latest
@@ -392,6 +403,7 @@ case "$sub" in
   stop) cmd_stop "$@" ;;
   clean) cmd_clean "$@" ;;
   room) cmd_room "$@" ;;
+  health) cmd_health "$@" ;;
   deck) cmd_deck "$@" ;;
   help|-h|--help) cmd_help ;;
   *) die "unknown subcommand '$sub'; run qfv help" 64 ;;

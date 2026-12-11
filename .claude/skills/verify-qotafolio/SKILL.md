@@ -7,7 +7,7 @@ description: Drive the real QotaFolio macOS menu-bar app and its `qota` command 
 
 QotaFolio is a menu-bar app. A user touches it in three places: the batteries in the menu bar, the panel that opens under them, and the Settings window. A fourth surface is `qota`, the command-line tool inside the app bundle. This skill builds a Debug copy of the app, starts it on the stage over a recording of invented accounts, drives it through the accessibility API, and keeps the evidence.
 
-One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room` and `deck`, which print their checks. Start every session with:
+One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health` and `deck`, which print their checks. Start every session with:
 
 ```bash
 Q="$(git rev-parse --show-toplevel)/.claude/skills/verify-qotafolio/bin/qfv"
@@ -26,7 +26,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`.
 - `qfv deck` opens a new iTerm2 window with a session in it and the Deck on the session's agent rows, and for about two and a half minutes moves it, resizes it, splits it, opens a second tab, changes the session's font, covers it with Finder, minimizes it and restores it. The new window takes iTerm2's keyboard throughout. Run it only at the owner's word, and with nobody touching the keyboard or the mouse.
 
-`build`, `list`, `doctor`, `help`, `log` and `room` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
+`build`, `list`, `doctor`, `help`, `log`, `room` and `health` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
 
 ## How lanes keep apart
 
@@ -62,6 +62,14 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 ```
 
 `room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered, the week each post told the hub, the account the `usage` tool marks, and the decks the hub told the app of, with each session's focus. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
+
+## The Health list
+
+```bash
+"$Q" health                  # qota doctor end to end on a stand-in Mac, no app; last line health: pass or health: fail
+```
+
+`health` launches no app. It runs the lane's own `qota doctor` with no hub, which says that QotaFolio is not running and exits 2, then against `tools/hub --health`, the app's real hub with a stand-in Mac in place of the app's host, which prints every line, then with sessions at work on a week no account has and on a plan with no week, and last against a hub with no list. It prints a line for each check, not JSON. [features/health.md](features/health.md) is its recipe.
 
 ## The Deck on a pane
 
