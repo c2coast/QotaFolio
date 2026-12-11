@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""qfv uninstall: Uninstall's core on the lane, as Remove My Data runs it, with every place made first and listed before
+"""qfv uninstall: Uninstall's table on the lane, as Uninstall QotaFolio… runs it, with every place made first and listed before
 and after. No app shows, nothing reaches the owner's own places, and no plan is spent.
 
   qfv-uninstall <root> <lane's app> <evidence root> <lane> [--access]

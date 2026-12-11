@@ -10,7 +10,7 @@ import QotaFolioCore
 /// The store could not say which accounts there are: a migration from version 1.0.0 that failed or
 /// did not finish, a store that did not open or did not read, or a write that failed this session.
 /// The app reads the store and runs the migration again at its next launch, so the one way back it
-/// offers is to quit and open it again. Remove My Data, in Settings, deletes the saved sign-ins, so
+/// offers is to quit and open it again. Uninstall, in Settings, deletes the saved sign-ins, so
 /// the copy offers it only after a reopen did not help.
 public struct CatalogUnreadableView: View {
     public let advisory: CatalogRecoveryAdvisory?

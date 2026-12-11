@@ -5,12 +5,12 @@ import QotaFolioKit
 
 /// A lane's errand: one piece of the app's own work, done by the lane's app before anything starts, and then the
 /// process exits. Nothing shows: no window, no item in the menu bar, no lease. `tools/standin --app` and `qfv` prove
-/// Connect and Uninstall's core this way, by the lane's identity and from the app's own process. Only a lane runs an
+/// Connect and Uninstall's table this way, by the lane's identity and from the app's own process. Only a lane runs an
 /// errand. Any other identity ignores the knob, and a release build holds none of this.
 ///
 /// - `QOTAFOLIO_ERRAND=connect`: the press of Connect, in the scratch home `QOTAFOLIO_CLAUDE_HOME`. It prints
 ///   `QF_ERRAND connect <what it did> <the state after>`, and exits 0 when Claude Code is connected.
-/// - `QOTAFOLIO_ERRAND=uninstall`: Uninstall's table, `UninstallPlaces`, as Remove My Data runs it: the lane's own
+/// - `QOTAFOLIO_ERRAND=uninstall`: Uninstall's table, `UninstallPlaces`, as Uninstall QotaFolio… runs it: the lane's own
 ///   places in the home folder, Claude Code's in `QOTAFOLIO_CLAUDE_HOME` when it is set, and this bundle to the
 ///   Trash, where `QF_TRASHED <path>` says it went. It prints `QF_GONE <place>` or `QF_LEFT <place>` for each place,
 ///   and exits 0 when none is left. It skips the Accessibility entry, `QF_SKIPPED accessibility`, unless

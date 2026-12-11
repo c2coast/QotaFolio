@@ -89,7 +89,7 @@ With `--link`, each session gets the plugin as a person's Claude Code does once 
 "$Q" steps                   # ON SCREEN: the panel and Settings on the launched lane, read through accessibility; last line steps: pass or steps: fail
 ```
 
-`steps` needs a lane launched on a first launch of `empty`, `face`, `states` or `mixed`. It opens the panel and Settings on the owner's screen, as a person does, and presses the panes step, the Health tab and the cross that closes the first steps. It holds the plate's rows, the Health tab's summary and rows, each label, value and button, to the words written by hand in `bin/qfv-steps`, and holds that the cross keeps the plate closed in the lane's preferences. It prints a line for each check, not JSON. [features/first-steps.md](features/first-steps.md) is its recipe.
+`steps` needs a lane launched on a first launch of `empty`, `face`, `states` or `mixed`. It opens the panel and Settings on the owner's screen, as a person does, and presses `Allow…` on the panes step, which asks the system's own question and opens System Settings, then `Connect Claude Code`, whose link it reads in the launch's scratch home, then the Health tab and the cross that closes the first steps. It holds the plate's rows, the Health tab's summary and rows, each label, value and button, to the words written by hand in `bin/qfv-steps`, and holds that the cross keeps the plate closed in the lane's preferences. It prints a line for each check, not JSON. [features/first-steps.md](features/first-steps.md) is its recipe.
 
 ## The Deck on a pane
 

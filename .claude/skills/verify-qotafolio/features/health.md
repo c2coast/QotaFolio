@@ -1,12 +1,12 @@
 # The Health list
 
-The Health list says, in order, what is set up and what has stopped working: QotaFolio, each account, Claude Code, the Deck's switch, reading iTerm2's panes, open at login, and the sessions at work on an account QotaFolio cannot see. Each line says what is true, and the step a person takes when there is one. A person reads it with `qota doctor` in a terminal. The running app writes the list, because macOS judges the permission to read iTerm2's panes for each program, and `qota doctor` asks the app's hub for it. `qfv health` proves the path with no app on screen: the lane's own `qota doctor` against the app's real hub, with a stand-in Mac in place of the app's host. Settings and the panel's first steps show the same lines, and are proved on the stage by `qfv steps`.
+The Health list says, in order, what is set up and what has stopped working: QotaFolio, each account, Claude Code, the Deck's switch, reading iTerm2's panes, open at login, and the sessions at work on an account that is not in QotaFolio. Each line says what is true, and the step a person takes when there is one. A person reads it with `qota doctor` in a terminal. The running app writes the list, because macOS judges the permission to read iTerm2's panes for each program, and `qota doctor` asks the app's hub for it. `qfv health` proves the path with no app on screen: the lane's own `qota doctor` against the app's real hub, with a stand-in Mac in place of the app's host. Settings and the panel's first steps show the same lines, and are proved on the stage by `qfv steps`.
 
 ## Sub-features
 
 - `health-not-running` says that QotaFolio is not running and what to do, and exits 2, when no hub answers.
-- `health-list` prints every line, in the order of the parts, each with its state, its title and what is true, and the step under a line that has one, and ends with one sentence that counts what waits and what stopped.
-- `health-sessions` says of the sessions at work whether one runs on an account QotaFolio cannot see, or on a plan with no weekly limit.
+- `health-list` prints every line, in the order of the parts, each with its state, its title and what is true, and the step under a line that has one, and ends with the summary, which counts what waits and what stopped, or says `Nothing waits for you.`
+- `health-sessions` says of the sessions at work whether one runs on an account that is not in QotaFolio, or on a plan with no weekly limit.
 - `health-older` says that the app that is running is older than this `qota`, and exits 5, when the hub does not know the question.
 
 ## How to get to it (user POV)

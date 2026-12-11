@@ -350,7 +350,7 @@ cmd_steps() {  # the panel's first steps and Settings' Health tab on the running
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-steps" "$AX" "$pid" "$recording" "$dir" "$RUN/app.log" "$BUNDLE_ID"
 }
 
-cmd_uninstall() {  # Uninstall's core on a copy of the lane's bundle, every place listed before and after; last a line uninstall: pass or uninstall: fail
+cmd_uninstall() {  # Uninstall's table on a copy of the lane's bundle, every place listed before and after; last a line uninstall: pass or uninstall: fail
   REPORTED=1   # qfv-uninstall prints the answer
   case "${1:-}" in ""|--access) ;; *) echo "uninstall: fail: usage: qfv uninstall [--access]"; return 64;; esac
   [ -z "$(our_pid)" ] || { echo "uninstall: fail: a $LANE instance runs; run qfv clean first"; return 3; }
@@ -408,7 +408,7 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv room [--build <version>] [--link]   the Room end to end on stand-in sessions, no app; last line room: pass|fail
                                           --link: every session through ~/.claude/skills/qotafolio into a copy of the
                                           lane's bundle, then the bundle swapped under an open session
-  qfv uninstall [--access]                Uninstall's core on a copy of the lane's bundle in a scratch home, every place
+  qfv uninstall [--access]                Uninstall's table on a copy of the lane's bundle in a scratch home, every place
                                           listed before and after, no app; last line uninstall: pass|fail
                                           --access also resets the lane's Accessibility entry: only at the owner's word
   qfv steps                               the panel's first steps and Settings' Health tab, read through accessibility on the running lane; last line steps: pass|fail

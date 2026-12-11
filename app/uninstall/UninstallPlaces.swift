@@ -2,9 +2,10 @@ import ClaudeCode
 import Foundation
 import QotaFolioModel
 
-/// Uninstall's core: every place QotaFolio puts on a Mac, in one table, with how each goes. Remove My Data runs the
-/// table after it has stopped the polling and deleted the sign-ins, and before it unregisters the login item, which
-/// are the app's live objects and not places. A lane's errand runs the same table, and `qfv uninstall` lists every
+/// Uninstall's table: every place QotaFolio puts on a Mac, with how each goes. Uninstall QotaFolio…, in Settings, runs
+/// the table after it has stopped the polling and deleted the sign-ins, and before it unregisters the login item,
+/// which are the app's live objects and not places. Each place has its own deadline there. The person quits the app
+/// from Uninstall's end: it does not quit by itself. A lane's errand runs the same table, and `qfv uninstall` lists every
 /// place by the lane's identity afterwards.
 ///
 /// The table, in the order it runs:

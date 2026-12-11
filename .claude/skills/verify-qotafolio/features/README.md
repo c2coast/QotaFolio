@@ -1,6 +1,6 @@
 # QotaFolio verification map
 
-This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Three exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window; and [The Room](./room.md) and [Uninstall](./uninstall.md) launch no app.
+This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Four exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window; [The Room](./room.md) and [Uninstall](./uninstall.md) launch no app; and [The Health list](./health.md)'s `qfv health` launches no app either.
 
 ## Baseline preconditions
 
@@ -52,5 +52,5 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 
 ## Not covered by this map yet
 
-- The panel shortcut ⌃⌥Q, the notification centre's own banner, Sparkle updates and the press of Remove My Data in Settings. Each needs synthetic keyboard input, the notification centre, the network, or real data. The table that Remove My Data runs is in [Uninstall](./uninstall.md). The alert's words and its once-only rule are in [Alerts](./alerts.md).
+- The panel shortcut ⌃⌥Q, the notification centre's own banner, Sparkle updates and the press of Uninstall QotaFolio… in Settings. Each needs synthetic keyboard input, the notification centre, the network, or real data. The table that it runs is in [Uninstall](./uninstall.md). The alert's words and its once-only rule are in [Alerts](./alerts.md).
 - A setup issue, the card of an account whose sign-in vanished while the app ran. No launch starts in that world, because the launch's sweep marks a missing sign-in as needing a sign-in. `CardsTests` holds what the card says then.

@@ -9,7 +9,7 @@ import QotaFolioModel
 /// time it starts. A development build and a lane keep none. The link never takes the place of what is not
 /// QotaFolio's: a file, a folder, or a link to anything but a `qota` inside an app's bundle stays as it is.
 /// A bundle on a read-only volume keeps no link: Gatekeeper's translocated mount and a disk image both go away.
-/// Remove My Data removes the link by the same rule, and leaves what is not QotaFolio's.
+/// Uninstall removes the link by the same rule, and leaves what is not QotaFolio's.
 public nonisolated enum CommandLink {
     public nonisolated enum Kept: Equatable, Sendable {
         case made
@@ -41,7 +41,7 @@ public nonisolated enum CommandLink {
         return kept == .failed(errno: EEXIST) ? settle(link, at: qota) : kept
     }
 
-    /// Removes the link when it is the release's and QotaFolio's, for Remove My Data. What is not QotaFolio's
+    /// Removes the link when it is the release's and QotaFolio's, for Uninstall. What is not QotaFolio's
     /// stays, and so do `~/.local` and `~/.local/bin`, where other programs live.
     ///
     /// - Returns: false only when a link of ours, or what is at the path, could not be read or would not go.

@@ -84,7 +84,7 @@ public nonisolated struct KeychainTokenStore: CredentialItemStore {
     /// keychain — it never sets `kSecUseDataProtectionKeychain`, because that keychain answers
     /// this app -34018, `errSecMissingEntitlement` — and there the default limit is ONE. Without this line the call
     /// returns `errSecSuccess` having deleted a single item, and a user with two accounts who
-    /// pressed "Remove My Data" would be left with one credential still in their Keychain and
+    /// pressed "Uninstall QotaFolio…" would be left with one credential still in their Keychain and
     /// an app telling them everything was gone.
     ///
     /// MEASURED on this Mac, macOS 26, two generic passwords in one service: the query WITHOUT

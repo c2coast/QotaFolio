@@ -57,7 +57,7 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
         exit(78)  // EX_CONFIG
     }
 
-    /// The Keychain service every OAuth credential item is filed under. Remove My Data deletes the
+    /// The Keychain service every OAuth credential item is filed under. Uninstall deletes the
     /// service whole.
     public var keychainService: String { "\(bundleID).oauth-token-set" }
 
@@ -77,7 +77,7 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
     }
 
     /// The Recorder's store, `history.sqlite`, in the support folder: the accounts, the readings, the
-    /// askings and the watch spans. Remove My Data takes it with the folder, once the store is closed.
+    /// askings and the watch spans. Uninstall takes it with the folder, once the store is closed.
     public func historyStore(home: URL) -> URL {
         home.appending(path: supportFolderPath + "/history.sqlite", directoryHint: .notDirectory)
     }
@@ -90,7 +90,7 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
 
     /// The folder of version 1.0.0's files in the App Group's container: its catalog and its two books
     /// of history, which the migration reads into the store. The app writes none of them and leaves
-    /// them where they are, so 1.0.0 put back reads them as it left them. Only Remove My Data deletes
+    /// them where they are, so 1.0.0 put back reads them as it left them. Only Uninstall deletes
     /// them, with the rest of `ownedPlaces`.
     public func legacyFilesFolder(home: URL) -> URL {
         home.appending(path: legacyFilesPath, directoryHint: .isDirectory)
@@ -101,7 +101,7 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
         home.appending(path: legacyDataPath + "/" + preferencesPath, directoryHint: .notDirectory)
     }
 
-    /// Every place Remove My Data takes away: what this build writes outside the sandbox, the same
+    /// Every place Uninstall QotaFolio… takes away: what this build writes outside the sandbox, the same
     /// places inside version 1.0.0's container, and the group's files and preferences.
     ///
     /// Never the container itself: its `Data` folder holds links to the user's own Desktop, Documents and

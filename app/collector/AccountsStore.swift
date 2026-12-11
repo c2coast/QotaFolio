@@ -189,7 +189,7 @@ import QotaFolioCore
     }
 
     /// Waits for the askings still being written, stops the watch, and closes the store. For a
-    /// quit and for Remove My Data, after `stop()`, so nothing is still arriving.
+    /// quit and for Uninstall, after `stop()`, so nothing is still arriving.
     public func closeHistory() async {
         await history?.close()
     }

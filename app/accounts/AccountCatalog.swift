@@ -35,7 +35,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     @ObservationIgnored private var reservations: [QotaFolioModel.AccountID: Reservation] = [:]
     @ObservationIgnored private var lineage: [QotaFolioModel.AccountID: CredentialRevision] = [:]
     /// The provider's words on why it refused the refresh that ended an account's sign-in, for the Health list. Kept
-    /// in memory only, as the vault handed them: the store holds that the account needs its sign in, and a launch
+    /// in memory only, as the vault handed them: the store holds that the account needs sign-in, and a launch
     /// after the refusal knows that without the words.
     @ObservationIgnored private var reasons: [QotaFolioModel.AccountID: String] = [:]
 
@@ -191,7 +191,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     // MARK: - AccountAuthorizationStateSink
 
     /// The vault's report. Awaiting it awaits the write, so a refresh flight stays alive until the
-    /// account it changed is kept, inside the drain that quit and Remove My Data already await.
+    /// account it changed is kept, inside the drain that quit and Uninstall already await.
     public func recordConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) async {
         markConnected(id, revision: revision)
         await drainPendingCommits()

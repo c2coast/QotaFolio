@@ -2,8 +2,8 @@
 # The Health list's views and Uninstall's screens drawn into PNG files, with no window on screen, light and dark.
 # The panel's first steps and Settings' Health tab at six moments of a Mac being set up: a first launch, with nothing
 # set up; one step left; everything set up; an app run from a disk image, which cannot connect Claude Code; and a part
-# broken: a sign in that ended, a link to another copy of the app, a Deck turned off and a session at work on an
-# account QotaFolio cannot see; and a build under the release's identifier that is not the signed release, which never
+# broken: a sign-in that ended, a link to another copy of the app, a Deck turned off and a session at work on an
+# account that is not in QotaFolio; and a build under the release's identifier that is not the signed release, which never
 # asks to read iTerm2's panes. Then a first launch whose person presses Connect Claude Code through the app's own
 # connection and host in a scratch home, once where the link is made and once where ~/.claude/skills cannot be
 # written. Then Uninstall's confirmation, and its end with nothing left, one thing left and two. A moment whose first
@@ -12,7 +12,7 @@
 #   tools/views [folder]
 #
 # It writes <moment>-settings-<light|dark>.png, <moment>-panel-<light|dark>.png and uninstall-<screen>-<light|dark>.png
-# into the folder, or into $TMPDIR/qf-views, and prints, for each moment, the list's last sentence, the first steps and each file's path.
+# into the folder, or into $TMPDIR/qf-views, and prints, for each moment, the summary, the first steps and each file's path.
 # The panel's glass needs a desktop behind it, which a file has not, so the slab is drawn opaque in its tint, and the
 # first launch is the real empty state with its footer. Settings' tab is drawn at the size of the tab's content.
 #

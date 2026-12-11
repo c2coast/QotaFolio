@@ -2,7 +2,7 @@ import Foundation
 import QotaFolioCore
 import Testing
 
-/// The end of a grant, as Remove My Data and Disconnect see it. Remove My Data deletes every item,
+/// The end of a grant, as Uninstall and Disconnect see it. Uninstall deletes every item,
 /// those it cannot read too, and only then revokes, at the providers that can revoke, the grants it
 /// read before the delete. Disconnect does the same for one account. Anthropic can revoke and ChatGPT
 /// cannot, so in each case worked here exactly the Anthropic refresh tokens reach a revoke.
@@ -22,7 +22,7 @@ struct RemovalTests {
         ]
     }
 
-    @Test("Remove My Data deletes every item, the unreadable one too, then revokes the grants that can be revoked")
+    @Test("Uninstall deletes every item, the unreadable one too, then revokes the grants that can be revoked")
     func removeMyData() async throws {
         let store = InMemoryItemStore(items: Self.items())
         let revocations = Revocations()
@@ -36,7 +36,7 @@ struct RemovalTests {
         #expect(await revocations.revoked == ["refresh-1"])
     }
 
-    @Test("Remove My Data that the store refuses says the sign-ins were not deleted, and still revokes")
+    @Test("Uninstall that the store refuses says the sign-ins were not deleted, and still revokes")
     func removeMyDataRefused() async throws {
         let store = InMemoryItemStore(items: Self.items())
         store.refuse([.delete])
@@ -51,7 +51,7 @@ struct RemovalTests {
         #expect(await revocations.revoked == ["refresh-1"])
     }
 
-    @Test("Remove My Data on a store that will not hand its items over still deletes them all")
+    @Test("Uninstall on a store that will not hand its items over still deletes them all")
     func removeMyDataUnread() async throws {
         let store = InMemoryItemStore(items: Self.items())
         store.refuse([.read])

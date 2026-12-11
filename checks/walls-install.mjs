@@ -34,9 +34,9 @@ export const install = [
     imports: ["ClaudeCode", "Foundation", "QotaFolioModel"],
     importFix: "Uninstall's table names places in the home folders it is handed and removes them. The preferences, the Accessibility entry and the Trash reach it as calls its caller hands.",
     calls: [
-      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The table takes its home folders. Remove My Data hands it the real one." },
-      { call: "Bundle.main", pattern: /\bBundle\.main\b/g, fix: "The table takes the app it moves to the Trash. Remove My Data hands it the running one." },
-      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The table takes the identity. Remove My Data hands it the running one." },
+      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The table takes its home folders. Uninstall QotaFolio… hands it the real one." },
+      { call: "Bundle.main", pattern: /\bBundle\.main\b/g, fix: "The table takes the app it moves to the Trash. Uninstall QotaFolio… hands it the running one." },
+      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The table takes the identity. Uninstall QotaFolio… hands it the running one." },
       { call: "the system's services", pattern: /\bProcess\b|\bUserDefaults\b|\btrashItem\b|\bNSWorkspace\b/g, fix: "The table is handed removeDomain, resetAccess and trash, so a test never reaches the person's settings or his Trash." },
     ],
   },

@@ -1,6 +1,6 @@
 # Uninstall
 
-Uninstall removes every place QotaFolio puts on a Mac: its preferences, its support folder with the store, its caches, its HTTP storage, version 1.0.0's places, the command link, Claude Code's link to the plugin and Claude Code's empty data folder for it, the app's Accessibility entry, and the app itself, which goes to the Trash. One table in `app/uninstall/UninstallPlaces.swift` lists them, and Remove My Data in Settings runs it. `qfv uninstall` runs the same table on the lane, from a copy of the lane's own app, and then lists every place by the lane's identity to show that nothing is left. No app shows on screen.
+Uninstall removes every place QotaFolio puts on a Mac: its preferences, its support folder with the store, its caches, its HTTP storage, version 1.0.0's places, the command link, Claude Code's link to the plugin and Claude Code's empty data folder for it, the app's Accessibility entry, and the app itself, which goes to the Trash. One table in `app/uninstall/UninstallPlaces.swift` lists them, and Uninstall QotaFolio…, in Settings' General tab, runs it. `qfv uninstall` runs the same table on the lane, from a copy of the lane's own app, and then lists every place by the lane's identity to show that nothing is left. No app shows on screen.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ Uninstall removes every place QotaFolio puts on a Mac: its preferences, its supp
 
 ## How to get to it (user POV)
 
-- In Settings, General, press Remove My Data, and confirm. The app removes its places, moves itself to the Trash and quits.
+- In Settings, General, press Uninstall QotaFolio…, and confirm with Uninstall. The app removes its places and moves itself to the Trash. It does not quit by itself: press Quit QotaFolio on its end screen.
 
 ## Driving it with qfv
 

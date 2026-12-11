@@ -243,7 +243,7 @@ final class ProductionAppRuntime {
         }
 
         let uninstall = Uninstall(
-            // The vault, not the Keychain store under it. "Remove My Data" ends the grants it
+            // The vault, not the Keychain store under it. "Uninstall QotaFolio…" ends the grants it
             // deletes, and the refresh token that ends one never leaves the vault -- so the vault
             // is what does it, with the same `revokers` dictionary Disconnect already uses.
             credentials: vault,
