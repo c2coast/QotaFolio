@@ -31,7 +31,7 @@ extension SMAppService: LoginItemRegistration {
     }
 }
 
-/// What "Remove My Data" is wired to in a running app.
+/// What "Uninstall QotaFolio…" is wired to in a running app.
 ///
 /// Three live objects and nothing else. Everything the removal actually deletes it deletes
 /// itself, below.
@@ -49,7 +49,7 @@ struct UninstallSurroundings {
     let quit: @MainActor () -> Void
 }
 
-/// "Remove My Data": five steps, in order, each reported honestly.
+/// "Uninstall QotaFolio…": five steps, in order, each reported honestly.
 ///
 ///   1. Stop polling.
 ///   2. Delete the app's own Keychain service, and end the grants those credentials held.
@@ -61,7 +61,7 @@ struct UninstallSurroundings {
 ///      Accessibility entry.
 ///   4. Unregister the login item.
 ///   5. After the revokes, move the app to the Trash, the table's last place. The finished view
-///      says what is left, and quits.
+///      says what is left, and the person quits the app from it.
 ///
 /// **Every step is best-effort, including step 2**: a failure in one is recorded and the next
 /// still runs, because stopping early would leave more behind than carrying on. Step 2 is the one
@@ -87,9 +87,10 @@ struct UninstallSurroundings {
 /// `applicationShouldTerminate` answers `.terminateCancel` for the whole of `run()`, which is
 /// right — Command-Q between the credential delete and the file delete would leave the removal
 /// half-done with no way back — and it is the only refusal in the app. A refusal is only
-/// defensible if you can say how long it lasts. Each of the five waits below is capped at
-/// `TERMINATION_DRAIN_TIMEOUT`, so the answer is **ten seconds, worst case, every step timing
-/// out**, against milliseconds in the ordinary case.
+/// defensible if you can say how long it lasts. Each wait below is capped at
+/// `TERMINATION_DRAIN_TIMEOUT`: one for each step, one for the revokes, and in step 3 one for each
+/// of the table's six local places. So the answer is **twenty-two seconds, worst case, every wait
+/// timing out**, against milliseconds in the ordinary case.
 @MainActor @Observable
 final class Uninstall: UninstallPresenting {
     private(set) var state: UninstallPresentationState = .idle
@@ -215,16 +216,21 @@ final class Uninstall: UninstallPresenting {
         // the domain about to be removed, and AppKit rewrites it when the item is torn down with
         // an autosave name still attached.
         //
-        // Then the places, off the main actor and under a deadline. This walks Application Support
-        // and the Sparkle cache, and a Sparkle cache holds a downloaded and extracted app bundle,
-        // so the recursion is over real work on real storage. Run on the main actor it would
-        // freeze the app outright -- the removal sheet could not redraw, and no deadline could
-        // resume, because a deadline's resumption is itself a main-actor hop.
+        // Then the places, in the table's order, off the main actor and each under a deadline of its
+        // own. This walks Application Support and the Sparkle cache, and a Sparkle cache holds a
+        // downloaded and extracted app bundle, so the recursion is over real work on real storage.
+        // Run on the main actor it would freeze the app outright -- the removal sheet could not
+        // redraw, and no deadline could resume, because a deadline's resumption is itself a
+        // main-actor hop. One deadline for each place, because one for them all would name every
+        // place as left when only the first was slow: a place that outruns its deadline is left,
+        // and its removal runs on while the next place goes.
         surroundings.removeStatusItem()
         let places = Self.places(identity: identity, home: home, claudeHome: claudeHome, app: app)
-        let local = places.filter { $0.kind != .app }
-        let left = await withDeadline { local.filter { !$0.remove() }.map(\.kind) }
-        problems += Self.steps(left ?? local.map(\.kind))
+        var left: [UninstallPlace.Kind] = []
+        for place in places where place.kind != .app {
+            if await withDeadline({ place.remove() }) != true { left.append(place.kind) }
+        }
+        problems += Self.steps(left)
 
         // 4. Unregister the login item.
         //
@@ -310,9 +316,9 @@ final class Uninstall: UninstallPresenting {
 
     /// One step's wait, capped, with the work left running when the cap wins.
     ///
-    /// Generic in the answer because two of the five steps have one: the credential removal hands
-    /// back the revokes it started, and the file removal reports whether every path went. `nil`
-    /// means only that this call stopped waiting.
+    /// Generic in the answer because the steps have different ones: the credential removal hands
+    /// back the revokes it started, and each place reports whether it went. `nil` means only that
+    /// this call stopped waiting.
     private func withDeadline<Value: Sendable>(
         _ work: @escaping @Sendable () async -> Value
     ) async -> Value? {
