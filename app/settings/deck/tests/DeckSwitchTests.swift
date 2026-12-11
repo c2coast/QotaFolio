@@ -1,14 +1,18 @@
 import Foundation
 import Testing
 
-/// The switch on invented defaults, each in a domain of its own.
+/// The switch on invented defaults, each a file of its own in the test's folder in the temporary folder, so that no
+/// test leaves a file in ~/Library/Preferences. The folder goes when the test ends.
 @MainActor
-struct DeckSwitchTests {
+final class DeckSwitchTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "deck-switch-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
     private func defaults() -> UserDefaults {
-        let suite = "deck-switch-tests-\(UUID().uuidString)"
-        let made = UserDefaults(suiteName: suite)!
-        made.removePersistentDomain(forName: suite)
-        return made
+        UserDefaults(suiteName: folder.appending(path: UUID().uuidString).path)!
     }
 
     @Test("The Deck is on until the person turns it off")

@@ -5,6 +5,9 @@ import { imports, swiftCode } from "./swift.mjs";
 import { files, lineAt, read, report } from "./tree.mjs";
 
 const VAULT = "app/vault/";
+// The reader of panes imports Security to read its own signature, so that a build under the release's identifier that
+// is not the signed release never asks about Accessibility. Its calls are held like every other file's.
+const SIGNATURE = "app/outside/iterm2/panes/";
 const CALLS = /\b(SecItem\w+|SecKeychain\w*|kSec\w+)\b/g;
 const FIX = "Only the vault touches the Keychain. Ask the vault in app/vault/, which keeps every sign-in.";
 
@@ -16,7 +19,7 @@ report(
     const code = swiftCode(read(p));
     const found = [
       ...imports(code)
-        .filter(({ module }) => module === "Security")
+        .filter(({ module }) => module === "Security" && !p.startsWith(SIGNATURE))
         .map(({ index }) => ({ index, what: "imports Security" })),
       ...[...code.matchAll(CALLS)].map((m) => ({ index: m.index, what: `uses ${m[1]}` })),
     ];

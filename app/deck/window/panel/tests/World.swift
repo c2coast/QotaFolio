@@ -1,5 +1,6 @@
 // What the panel's tests share: a Mac written by hand, whose window list, clock, mouse and look the test sets, and
-// whose order records what the Deck told it and puts nothing on screen. A preferences store of the test's own.
+// whose order records what the Deck told it and puts nothing on screen. A preferences store of the test's own, in the
+// temporary folder.
 import AppKit
 @testable import DeckPanel
 import DeckHost
@@ -25,15 +26,17 @@ final class World {
     var time = Duration.zero
     private(set) var orders: [Order] = []
     let preferences: UserDefaults
-    private let suite = "net.c2coast.QotaFolio.dev.tests.deck-panel.\(UUID().uuidString)"
+    /// The test's own folder. A suite named by a path is the file at that path, so the preferences never reach
+    /// ~/Library/Preferences, where a suite named by a word stays as an empty file after the test.
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "deck-panel-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     init() {
-        preferences = UserDefaults(suiteName: suite)!
+        preferences = UserDefaults(suiteName: folder.appending(path: "preferences").path)!
     }
 
-    /// Forgets the test's preferences.
+    /// Forgets the test's preferences, with their folder.
     func end() {
-        preferences.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: folder)
     }
 
     static func record(_ bounds: CGRect, number: WindowNumber = window, order: Int = 0) -> WindowRecord {

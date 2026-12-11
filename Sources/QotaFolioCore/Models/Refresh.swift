@@ -1,11 +1,12 @@
 import Foundation
 
-/// Why a refresh gave no new tokens.
-public nonisolated enum TokenRefreshError: Error, Sendable {
+/// Why a refresh gave no new tokens, with what the provider said when it refused.
+public nonisolated enum TokenRefreshError: Error, Sendable, Equatable {
   /// The provider refused the sign-in. A new sign-in is the only way back.
-  case permanent
-  /// The provider did not answer now, or answered with what cannot be kept. The sign-in stays as it is.
-  case transient
+  case permanent(OAuthRefusal)
+  /// The provider did not answer now, or answered with what cannot be kept. The sign-in stays as it is. The refusal is
+  /// there when the answer was one, as a refusal of the request that is not a refusal of the sign-in.
+  case transient(OAuthRefusal?)
 }
 
 /// Only what a refresh answer carried. An absent refresh token or account means the answer left it out, and the vault

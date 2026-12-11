@@ -86,7 +86,8 @@ extension QotaFolioTokenVault {
             accountID: request.accountID,
             provider: request.provider,
             code: "vault.store.committed",
-            revision: revision
+            revision: revision,
+            lineage: DiagLineage(parent: nil, expiresAt: envelope.expiresAt)
         )
         return CredentialStoreReceipt(
             accountID: request.accountID,

@@ -170,6 +170,25 @@ struct PaneHomeTests {
         #expect(Self.frame(Self.pane("agents-6-w160", columns: 160), smallest, primary: 1300) == CGRect(x: 486, y: 86, width: 990, height: 140))
     }
 
+    @Test("Pressing an arrow in Claude Code's list of agents does not move the Deck")
+    func selectionStill() {
+        // The panes of `growsWithAgents`, with a selection in the list. Each pair is the same session's screen with
+        // nothing selected and with an agent selected or viewed, and each has the same frame.
+        let smallest = Smallest(CGSize(width: 300, height: 60))
+        func frame(_ name: String) -> CGRect { Self.frame(Self.pane(name, columns: 160), smallest, primary: 1300) }
+        // Three agents, the second selected: as `agents-3-w160`, 891 by 80 at 585.
+        #expect(frame("selected-3-w160") == CGRect(x: 585, y: 86, width: 891, height: 80))
+        // Six agents, the sixth viewed and the list scrolled: as `agents-6-w160`, 990 by 140 at 486.
+        #expect(frame("viewed-6-w160") == CGRect(x: 486, y: 86, width: 990, height: 140))
+        // An agent waiting on a shell: main on 47, last on 49, rule on 44, names end at 76. The left is 36 + 9 * 78 = 738,
+        // so the room is 1476 - 738 = 738 wide. Main's top is 214 + 20 * 47 = 1154, flipped 146, so 60 tall, and the
+        // rule's bottom 214 + 20 * 45 = 1114, flipped 186, allows 100: 300 by 60 fits, and the Deck is 738 by 60.
+        let waiting = CGRect(x: 738, y: 86, width: 738, height: 60)
+        #expect(frame("shell-w160") == waiting)
+        // The owner's state, that agent viewed and selected: the same.
+        #expect(frame("shell-viewed-w160") == waiting)
+    }
+
     @Test("With a pane and no rows, home is the pane's bottom right, at the shortest size that the pane's width holds")
     func noRows() {
         // 300 by 100 alone: its right is 16 in from 1895, at 1879, so its left is 1579, and its bottom 16 up from 124.

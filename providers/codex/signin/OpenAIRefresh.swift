@@ -19,17 +19,19 @@ nonisolated struct OpenAIRefresh: GrantRefreshing {
     return request
   }
 
-  /// These four codes refuse the grant. Any other refusal, and any answer that cannot be kept, is one to try again.
+  /// These four codes refuse the grant. Any other refusal, and any answer that cannot be kept, is one to try again. A
+  /// refusal carries what the answer said.
   func read(status: Int, body: Data, receivedAt: Date) throws(TokenRefreshError) -> OAuthTokenRefreshDelta {
-    guard body.count <= CREDENTIAL_POST_MAX_BYTES else { throw .transient }
+    guard body.count <= CREDENTIAL_POST_MAX_BYTES else { throw .transient(nil) }
     guard (200..<300).contains(status) else {
-      let code = (try? JSONDecoder().decode(OpenAIOAuthErrorEnvelopeDTO.self, from: body))?.error
+      let refusal = OAuthRefusal(body: body)
       let refused = ["invalid_grant", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"]
-      throw code.map(refused.contains) == true ? .permanent : .transient
+      if let refusal, refused.contains(where: refusal.isError) { throw .permanent(refusal) }
+      throw .transient(refusal)
     }
     guard let dto = try? JSONDecoder().decode(OpenAITokenResponseDTO.self, from: body),
           case .value(let accessToken) = dto.accessToken, !accessToken.isEmpty else {
-      throw .transient
+      throw .transient(nil)
     }
     let refreshToken: SecretString?
     switch dto.refreshToken {
@@ -38,17 +40,17 @@ nonisolated struct OpenAIRefresh: GrantRefreshing {
     case .value(let value) where !value.isEmpty:
       refreshToken = value
     case .value, .invalid:
-      throw .transient
+      throw .transient(nil)
     }
     let account: SecretString?
     switch dto.idToken {
     case .absentOrNull:
       account = nil
     case .value(let idToken) where !idToken.isEmpty:
-      guard let decoded = OpenAIIDTokenDecoder.accountID(idToken) else { throw .transient }
+      guard let decoded = OpenAIIDTokenDecoder.accountID(idToken) else { throw .transient(nil) }
       account = decoded
     case .value, .invalid:
-      throw .transient
+      throw .transient(nil)
     }
     return OAuthTokenRefreshDelta(
       accessToken: accessToken,

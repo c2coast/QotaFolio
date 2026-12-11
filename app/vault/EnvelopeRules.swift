@@ -63,7 +63,7 @@ nonisolated extension StoredTokenEnvelope {
             accessToken: delta.accessToken, refreshToken: delta.refreshToken ?? refreshToken,
             expiresAt: delta.expiresAt, account: delta.account ?? account
         ) else {
-            throw .transient
+            throw .transient(nil)
         }
         return rotated
     }

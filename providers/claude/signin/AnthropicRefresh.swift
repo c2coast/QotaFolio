@@ -21,16 +21,18 @@ nonisolated struct AnthropicRefresh: GrantRefreshing {
   }
 
   /// A refused grant is `invalid_grant`. Any other refusal, and any answer that does not carry both tokens and a
-  /// lifetime, is one to try again.
+  /// lifetime, is one to try again. A refusal carries what the answer said.
   func read(status: Int, body: Data, receivedAt: Date) throws(TokenRefreshError) -> OAuthTokenRefreshDelta {
     guard (200...299).contains(status) else {
-      throw AnthropicOAuthErrorCode.decode(from: body) == .invalidGrant ? .permanent : .transient
+      let refusal = OAuthRefusal(body: body)
+      if let refusal, refusal.isError("invalid_grant") { throw .permanent(refusal) }
+      throw .transient(refusal)
     }
     guard let response = try? JSONDecoder().decode(AnthropicTokenResponseDTO.self, from: body),
           let accessToken = response.accessToken, !accessToken.isEmpty,
           let refreshToken = response.refreshToken, !refreshToken.isEmpty,
           let expiresIn = response.expiresIn, expiresIn.isFinite, expiresIn > 0 else {
-      throw .transient
+      throw .transient(nil)
     }
     return OAuthTokenRefreshDelta(
       accessToken: accessToken,

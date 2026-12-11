@@ -38,14 +38,15 @@ enum Bench {
         _ store: any CredentialItemStore,
         network: TokenEndpoint = .silent(),
         catalog: ListeningCatalog,
-        revokers: [AccountProvider: any GrantRevoking] = [:]
+        revokers: [AccountProvider: any GrantRevoking] = [:],
+        log: (any RedactingLog)? = nil
     ) -> QotaFolioTokenVault {
         QotaFolioTokenVault(
             itemStore: store,
             transport: network,
             now: { now },
             sink: catalog,
-            log: nil,
+            log: log,
             revokers: revokers
         )
     }

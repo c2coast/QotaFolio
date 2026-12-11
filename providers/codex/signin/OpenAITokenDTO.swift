@@ -38,19 +38,6 @@ nonisolated struct OpenAITokenResponseDTO: Decodable, Sendable {
     }
 }
 
-nonisolated struct OpenAIOAuthErrorEnvelopeDTO: Decodable, Sendable {
-    let error: String?
-
-    private enum CodingKeys: String, CodingKey {
-        case error
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        error = try? container.decode(String.self, forKey: .error)
-    }
-}
-
 nonisolated enum OpenAILoginTokenDecoder {
     static func decodeLoginTokens(body: Data) -> OAuthTokenSet? {
         guard body.count <= CREDENTIAL_POST_MAX_BYTES else { return nil }

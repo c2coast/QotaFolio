@@ -9,6 +9,10 @@ on screen), feeds the bytes that Claude Code wrote into a terminal emulator, and
 agents were at work, which must be the count the table says. It writes that moment as one line of text for each row of the grid, with no trailing spaces,
 into app/deck/window/tests/fixtures/<name>.txt.
 
+A screen with keys presses them in Claude Code's list of agents while the agents are at work: the down arrow moves a
+selection, "❯" in the row's first cell, from the main row to each agent's, and return views the selected agent, whose
+mark becomes "⏺" while the main row's becomes "◯". It keeps a moment after the last key, with the selection on a row.
+
 A wide character is followed by a space for its second cell, as a read of a pane gives it, so that one character of a
 line is one cell.
 
@@ -18,13 +22,21 @@ files, and say by hand-worked counts which row and which column each file holds.
 The emulator is pyte 0.8.2. The first run installs it into /tmp/qf-screens-pylib. A screen with a status line
 runs a command that prints two lines. The classic renderer is Claude Code's own, set by CLAUDE_CODE_NO_FLICKER=0.
 """
-import os, re, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 OUT = os.path.join(HERE, "..", "app", "deck", "window", "tests", "fixtures")
 PYLIB = "/tmp/qf-screens-pylib"
 
-# name: (the stand-in's arguments, columns, rows, extra environment as JSON, a status line, the agent rows the screen must show at most)
+DOWN, VIEW = "\x1b[B", "\r"
+# The keys of a screen with an agent selected: [seconds after the script is typed, text], a second apart, the first
+# when the agents are at work. Each down arrow moves the selection one row: the first onto the main row.
+def down(count, then=()):
+    return [[8 + i, DOWN] for i in range(count)] + [[8 + count + i, key] for i, key in enumerate(then)]
+
+
+# name: (the stand-in's arguments, columns, rows, extra environment as JSON, a status line, the agent rows the screen
+# must show at most, the keys)
 SCREENS = {
     "agents-1-w160": (["cast", "rows-1"], 160, 50, "{}", False, 1),
     "agents-3-w160": (["cast", "rows-3"], 160, 50, "{}", False, 3),
@@ -44,10 +56,22 @@ SCREENS = {
     "agents-6-w41": (["cast", "rows-6"], 41, 23, "{}", False, 4),
     "agents-3-w50": (["cast", "rows-3"], 50, 24, "{}", False, 3),
     "agents-6-w60": (["cast", "rows-6"], 60, 24, "{}", False, 5),
+    # The selection on the second agent's row.
+    "selected-3-w160": (["cast", "rows-3"], 160, 50, "{}", False, 3, down(3)),
+    # The sixth agent viewed: the list scrolls, "↓ 1 more" goes, and the main row says "↑ 1 more" at its right.
+    "viewed-6-w160": (["cast", "rows-6"], 160, 50, "{}", False, 5, down(7, [VIEW])),
+    # An agent that waits on a shell it started says so, and when it began, in place of its time.
+    "shell-w160": (["cast", "rows-shell"], 160, 50, "{}", False, 2),
+    # That agent viewed, with the selection on its row: the state the owner met. The first down arrow selects the
+    # mode line's "2 background tasks", the shell and the agent that waits on it.
+    "shell-viewed-w160": (["cast", "rows-shell"], 160, 50, "{}", False, 2, down(3, [VIEW])),
 }
 STATUS_LINE = "#!/bin/sh\necho 'STATUS-ONE 61%'\necho 'STATUS-TWO 40%'\n"
-# An agent row: a mark and a name. A narrow pane cuts the name and drops the time, so the time is not asked for.
-ROW = re.compile(r"^  [◯◉●◐◑◒◓] (?!main\s*$)\S")
+# An agent row: the selection's cell, a mark and a name. A narrow pane cuts the name and drops the time, so the time is
+# not asked for. A viewed agent's mark is "⏺", which only the rows under the main row are counted with.
+ROW = re.compile(r"^[ ❯] [◯◉●◐◑◒◓⏺] (?!main\s*$)\S")
+# The main row: "⏺ main", or "◯ main" while an agent is viewed, and "↑ n more" at its right while the list is scrolled.
+MAIN = re.compile(r"^[ ❯] [⏺◯] main(\s+↑ \d+ more)?$")
 
 
 def pyte():
@@ -68,21 +92,32 @@ def grid(screen):
 
 
 def agents_at_work(lines):
-    """How many rows hold a mark and a name: what this tool counts, to pick the moment to keep."""
-    return sum(1 for line in lines if ROW.match(line))
+    """How many rows under the last main row hold a mark and a name: what this tool counts, to pick the moment to keep."""
+    mains = [i for i, line in enumerate(lines) if MAIN.match(line)]
+    return sum(1 for line in lines[mains[-1] + 1:] if ROW.match(line)) if mains else 0
+
+
+def selected(lines):
+    """Whether the selection is on the main row or an agent's."""
+    mains = [i for i, line in enumerate(lines) if MAIN.match(line)]
+    return bool(mains) and any(line.startswith("❯") for line in lines[mains[-1]:])
 
 
 def whole(lines, cols):
     """Whether the screen is not half drawn. Claude Code redraws what changed, so a screen caught between two writes
     has a rule cut short or a row of an old frame. A whole screen has one row of the main loop, with every row below
-    it an agent's or "more"; above it the last prompt, between two rules of the whole width, and a line of text under them; and no other rule."""
-    mains = [i for i, line in enumerate(lines) if line.strip() == "⏺ main"]
-    prompts = [i for i, line in enumerate(lines) if line.startswith("❯")]
-    if len(mains) != 1 or not prompts:
+    it an agent's or "more"; above it the last prompt, between two rules of the whole width, and a line of text under them; and no other rule.
+    While an agent is viewed, the upper rule carries its name near its right end."""
+    mains = [i for i, line in enumerate(lines) if MAIN.match(line)]
+    if len(mains) != 1:
+        return False
+    prompts = [i for i, line in enumerate(lines[:mains[0]]) if line.startswith("❯")]
+    if not prompts:
         return False
     rule = "─" * cols
     p = prompts[-1]
-    if p < 1 or p + 2 >= mains[0] or lines[p - 1] != rule or lines[p + 1] != rule or len(lines[p + 2].strip()) < 12:
+    upper = p >= 1 and (lines[p - 1] == rule or len(lines[p - 1]) == cols and lines[p - 1][:4] == "────" and lines[p - 1][-2:] == " ─")
+    if not upper or p + 2 >= mains[0] or lines[p + 1] != rule or len(lines[p + 2].strip()) < 12:
         return False
     if any(line.strip() and set(line.strip()) == {"─"} and line != rule for line in lines):
         return False
@@ -90,9 +125,9 @@ def whole(lines, cols):
     return all(ROW.match(line) or "more" in line for line in below)
 
 
-def play(args, cols, rows, extra, status, build):
+def play(args, cols, rows, extra, status, keys, build):
     """Runs the stand-in and gives the folder of its logs."""
-    env = dict(os.environ, QF_COLS=str(cols), QF_ROWS=str(rows), QF_EXTRA_ENV=extra, DISABLE_AUTOUPDATER="1")
+    env = dict(os.environ, QF_COLS=str(cols), QF_ROWS=str(rows), QF_EXTRA_ENV=extra, QF_KEYS=json.dumps(keys), DISABLE_AUTOUPDATER="1")
     script = None
     if status:
         script = tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False)
@@ -112,11 +147,13 @@ def play(args, cols, rows, extra, status, build):
     return logs
 
 
-def best_screen(logs, cols, rows):
-    """The last whole screen, at the end of a burst of Claude Code's writes, that held the most agents at work.
+def best_screen(logs, cols, rows, keys):
+    """The last whole screen, at the end of a burst of Claude Code's writes, that held the most agents at work, and,
+    when the screen has keys, came half a second or more after the last of them and shows the selection.
 
     Claude Code redraws what changed, in a burst of writes. A screen caught inside a burst is half drawn, so the
     screens are taken only where no write follows for 40 ms (tty.times says when each read of the bytes came)."""
+    after = float(open(os.path.join(logs, "keys.log")).read().split()[-1]) + 0.5 if keys else 0
     lib = pyte()
 
     class Screen(lib.Screen):
@@ -141,7 +178,7 @@ def best_screen(logs, cols, rows):
             continue
         lines = [line.rstrip() for line in grid(screen)]
         n = agents_at_work(lines)
-        if n >= count and whole(lines, cols):
+        if n >= count and whole(lines, cols) and when >= after and (not keys or selected(lines)):
             best, count = lines, n
     return best, count
 
@@ -157,9 +194,10 @@ def main():
             sys.exit(f"no screen {name}; the screens are: {', '.join(SCREENS)}")
     os.makedirs(OUT, exist_ok=True)
     for name in names:
-        args, cols, rows, extra, status, most = SCREENS[name]
-        logs = play(args, cols, rows, extra, status, build)
-        lines, count = best_screen(logs, cols, rows)
+        args, cols, rows, extra, status, most, *keys = SCREENS[name]
+        keys = keys[0] if keys else []
+        logs = play(args, cols, rows, extra, status, keys, build)
+        lines, count = best_screen(logs, cols, rows, keys)
         if count != most:
             sys.exit(f"{name}: {count} agent rows at most, and the table says {most}. The logs are in {logs}.")
         path = os.path.join(os.path.realpath(OUT), f"{name}.txt")
