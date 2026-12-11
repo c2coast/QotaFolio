@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # The steps of the release lane that make a release public: the preflight, the notes, the
 # appcast and go.sh. ship.sh sources this file and owns the settings, the paths and the
 # helpers these functions use. A person runs `ship.sh <step>`, never this file.
@@ -90,7 +91,7 @@ verify_appcast_item() {
     grep "<sparkle:version>$BUILD</sparkle:version>" "$feed" >/dev/null || fail "the appcast's item is not build $BUILD"
     grep "<sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>" "$feed" >/dev/null \
         || fail "the appcast's item is not version $VERSION"
-    grep '<description>' "$feed" >/dev/null || fail "the appcast's item carries no release notes"
+    grep -F "$(head -c 60 "$NOTES_SRC")" "$feed" >/dev/null || fail "the appcast's item does not carry docs/release/notes/$VERSION.md"
 }
 
 # The enclosure's EdDSA signature, checked against the public key the app ships with.
@@ -125,6 +126,10 @@ PY
 draft() {
     say "writing go.sh (nothing runs today)"
     local built primary
+    local asset
+    for asset in "$ZIP" "$OUT/appcast.xml" "$OUT/release-page.md"; do
+        [ -f "$asset" ] || fail "$(basename "$asset") is missing: run the steps before draft first"
+    done
     [ -f "$OUT/commit" ] || fail "no record of the commit that was archived; run archive again"
     built=$(cat "$OUT/commit")
     [ "$(git -C "$ROOT" rev-parse HEAD)" = "$built" ] \

@@ -19,7 +19,7 @@
 # draft) are in publish.sh, beside this file.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 METHOD="developer-id"
 
 # Who signs the app and where it publishes are facts about a Mac, not about the source,
