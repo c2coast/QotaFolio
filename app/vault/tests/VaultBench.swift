@@ -37,7 +37,7 @@ enum Bench {
     static func vault(
         _ store: any CredentialItemStore,
         network: TokenEndpoint = .silent(),
-        catalog: ListeningCatalog,
+        catalog: any AccountAuthorizationStateSink,
         revokers: [AccountProvider: any GrantRevoking] = [:],
         log: (any RedactingLog)? = nil
     ) -> QotaFolioTokenVault {
@@ -123,7 +123,7 @@ final class ListeningCatalog: AccountAuthorizationStateSink {
         heard.append(.connected(id, revision))
     }
 
-    func recordNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?) async {
+    func recordNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async {
         heard.append(.needsReauthentication(id, failedRevision))
     }
 }

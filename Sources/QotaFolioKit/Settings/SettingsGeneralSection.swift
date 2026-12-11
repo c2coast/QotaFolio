@@ -33,9 +33,11 @@ public struct SettingsGeneralSection: View {
 
     /// The ask to read iTerm2's panes: a button that brings up the system's own question, the word that the app is
     /// allowed once it is, and the pane of System Settings for this macOS, which a second button opens. Nothing here
-    /// asks by itself, and the row looks at the answer once a second while it is on screen.
+    /// asks by itself, and the row looks at the answer once a second while it is on screen. A build that `Asker`
+    /// refuses never asks, so no switch can allow it: its row says so and offers no button.
     private var paneAccessRow: some View {
         let settings = AccessSettings.current
+        let mayAsk = PaneAccess.mayAsk
         return VStack(alignment: .leading, spacing: 6) {
             LabeledContent {
                 if readsPanes {
@@ -44,6 +46,9 @@ public struct SettingsGeneralSection: View {
                         systemImage: "checkmark.circle.fill"
                     )
                     .foregroundStyle(.secondary)
+                } else if !mayAsk {
+                    Text(qfLocalized("settings.deck.panes.never", defaultValue: "Not in this build", comment: "Shown in place of the Allow button in a build that is not the signed release, which never asks to read iTerm2's panes."))
+                        .foregroundStyle(.secondary)
                 } else {
                     Button(qfLocalized("settings.deck.panes.allow", defaultValue: "Allow…", comment: "Brings up the system's question to let the app read iTerm2's panes.")) {
                         PaneAccess.ask()
@@ -60,20 +65,31 @@ public struct SettingsGeneralSection: View {
             }
             .accessibilityIdentifier(SettingsAXIdentifiers.deckPanes)
 
-            HStack(alignment: .firstTextBaseline) {
+            if !mayAsk {
                 Text(qfLocalized(
-                    "settings.deck.panes.where",
-                    defaultValue: "The switch is in System Settings → Privacy & Security → \(settings.paneNames.joined(separator: " or ")).",
-                    comment: "Where the person allows the app to read iTerm2's panes. The argument is the name of the pane of System Settings, or two names joined by 'or'."
+                    "settings.deck.panes.notRelease",
+                    defaultValue: "This build is not the signed release, so it never reads iTerm2's panes. The Deck sits over the window, not on the agents' rows.",
+                    comment: "Under the row that lets the app read iTerm2's panes, in a build that is not the signed release: why there is no button."
                 ))
                 .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button(qfLocalized("settings.deck.panes.open", defaultValue: "Open System Settings…", comment: "Opens System Settings at the pane where the app is allowed to read iTerm2's panes.")) {
-                    openURL(settings.address)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(qfLocalized(
+                        "settings.deck.panes.where",
+                        defaultValue: "The switch is in System Settings → Privacy & Security → \(settings.paneNames.joined(separator: " or ")).",
+                        comment: "Where the person allows the app to read iTerm2's panes. The argument is the name of the pane of System Settings, or two names joined by 'or'."
+                    ))
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(qfLocalized("settings.deck.panes.open", defaultValue: "Open System Settings…", comment: "Opens System Settings at the pane where the app is allowed to read iTerm2's panes.")) {
+                        openURL(settings.address)
+                    }
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
         .task {
             while !Task.isCancelled {
@@ -87,9 +103,9 @@ public struct SettingsGeneralSection: View {
         Group {
             switch uninstall.state {
             case .removing:
-                removingView
+                UninstallRemoving()
             case .finished(let problems):
-                finishedView(problems)
+                UninstallFinished(problems: problems, uninstall: uninstall, openLoginItems: { launchAtLogin.openLoginItemsSettings() })
             case .idle, .confirmation:
                 generalForm
             }
@@ -112,7 +128,7 @@ public struct SettingsGeneralSection: View {
         .sheet(isPresented: $showsConfirmation, onDismiss: {
             uninstall.cancelConfirmation()
         }) {
-            confirmationSheet
+            UninstallConfirmation(uninstall: uninstall)
         }
     }
 
@@ -268,14 +284,14 @@ public struct SettingsGeneralSection: View {
             }
 
             Section(
-                qfLocalized("settings.general.data", defaultValue: "Data", comment: "Settings section for local QotaFolio data removal.")
+                qfLocalized("settings.general.uninstall", defaultValue: "Uninstall", comment: "Settings section for removing QotaFolio from this Mac.")
             ) {
                 Button(role: .destructive) {
                     uninstall.requestConfirmation()
                     showsConfirmation = true
                 } label: {
                     Label(
-                        qfLocalized("settings.uninstall.entry", defaultValue: "Remove My Data…", comment: "Open the data-removal confirmation."),
+                        qfLocalized("settings.uninstall.entry", defaultValue: "Uninstall QotaFolio…", comment: "Open the confirmation that removes QotaFolio and everything it put on this Mac."),
                         systemImage: "trash"
                     )
                 }
@@ -313,144 +329,5 @@ public struct SettingsGeneralSection: View {
             )
         }
         AccessibilityAnnouncer.announce(message)
-    }
-
-    /// The one screen that has to be exactly true.
-    ///
-    /// It says what goes, what stays, and what the user would have to do to come back —
-    /// in those words, rather than in the word "irreversible", which tells nobody anything.
-    @ViewBuilder private var confirmationSheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(qfLocalized("uninstall.confirmation.title", defaultValue: "Remove your QotaFolio data?", comment: "Data-removal confirmation title."))
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-
-            Text(qfLocalized(
-                "uninstall.confirmation.body",
-                defaultValue: "QotaFolio will delete the sign-ins it holds for your accounts, along with your account list, your settings and its update files. There is no way to get them back afterwards — to use QotaFolio again you would sign in to each account once more.\n\nYour Anthropic and ChatGPT accounts stay as they are: nothing is cancelled, and no other app is signed out. QotaFolio does end the permission it created for itself on your Anthropic account. ChatGPT offers no way to do that, so its permission stays until you remove it yourself.\n\nQotaFolio will quit when it is done, and you can then drag it to the Trash.",
-                comment: "Exact scope of local data removal, and what it costs the user."
-            ))
-            .font(.body)
-            .fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Button {
-                    uninstall.cancelConfirmation()
-                } label: {
-                    Text(qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation."))
-                }
-                .keyboardShortcut(.cancelAction)
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.uninstallCancel)
-
-                Spacer()
-
-                Button(role: .destructive) {
-                    uninstall.confirmRemoval()
-                } label: {
-                    Text(qfLocalized("uninstall.confirm", defaultValue: "Remove My Data", comment: "Confirm local data removal."))
-                }
-                .keyboardShortcut(.defaultAction)
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.uninstallConfirm)
-            }
-        }
-        .padding(24)
-        .frame(width: 500)
-        .accessibilityIdentifier(AXIdentifiers.uninstallConfirmation)
-    }
-
-    private var removingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .controlSize(.large)
-            Text(qfLocalized("uninstall.removing", defaultValue: "Removing your QotaFolio data…", comment: "Data-removal progress state."))
-                .font(.title3.weight(.semibold))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityIdentifier(AXIdentifiers.uninstallProgress)
-        .onAppear {
-            AccessibilityAnnouncer.announce(qfLocalized("uninstall.removing", defaultValue: "Removing your QotaFolio data…", comment: "Data-removal progress state."))
-        }
-    }
-
-    /// What happened, then the one thing left for the user to do.
-    private func finishedView(_ problems: [UninstallStep]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label {
-                Text(qfLocalized(
-                    "uninstall.success",
-                    defaultValue: "Your QotaFolio data is removed. Drag QotaFolio to the Trash to finish removing the app.",
-                    comment: "Shown after local data removal has run."
-                ))
-                .font(.title3.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: problems.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(problems.isEmpty ? Color.green : Color.orange)
-            }
-
-            if !problems.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(qfLocalized(
-                        "uninstall.problems",
-                        defaultValue: "One part of the removal did not finish:",
-                        comment: "Introduces the list of removal steps that did not complete."
-                    ))
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                    ForEach(problems, id: \.self) { problem in
-                        Label(problem.label, systemImage: "xmark.circle")
-                            .font(.body)
-                    }
-                }
-                .accessibilityIdentifier(AXIdentifiers.uninstallFailure)
-            }
-
-            HStack {
-                Button {
-                    uninstall.showApplicationInFinder()
-                } label: {
-                    Label(
-                        qfLocalized("uninstall.showInFinder", defaultValue: "Show QotaFolio in Finder", comment: "Select this app bundle in Finder."),
-                        systemImage: "folder"
-                    )
-                }
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.uninstallShowInFinder)
-
-                Spacer()
-
-                Button {
-                    uninstall.quitAfterRemoval()
-                } label: {
-                    Label(
-                        qfLocalized("uninstall.quit", defaultValue: "Quit QotaFolio", comment: "Quit the app after local data removal."),
-                        systemImage: "power"
-                    )
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier("qotafolio.uninstall.quit")
-            }
-        }
-        .padding(24)
-        .accessibilityIdentifier(AXIdentifiers.uninstallSuccess)
-    }
-}
-
-private nonisolated extension UninstallStep {
-    var label: String {
-        switch self {
-        case .pollingStopped:
-            qfLocalized("uninstall.step.polling", defaultValue: "Stopping the quota checks", comment: "Removal step name.")
-        case .credentialsDeleted:
-            qfLocalized("uninstall.step.credentials", defaultValue: "Deleting your saved sign-ins", comment: "Removal step name.")
-        case .localFilesRemoved:
-            qfLocalized("uninstall.step.localFiles", defaultValue: "Removing QotaFolio's files and settings", comment: "Removal step name.")
-        case .openAtLoginUnregistered:
-            qfLocalized("uninstall.step.openAtLogin", defaultValue: "Removing the Open at Login registration", comment: "Removal step name.")
-        }
     }
 }

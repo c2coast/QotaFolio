@@ -45,7 +45,7 @@ struct AppIdentityTests {
         #expect(AppIdentity(bundleID: "net.c2coast.QotaFolio.dev.verify").hubSocket(home: home).path.utf8.count == 103)
     }
 
-    @Test("Remove My Data takes these places of the release, and never 1.0.0's container itself")
+    @Test("Uninstall takes these places of the release, and never 1.0.0's container itself")
     func removeMyDataTakesTheReleasesPlaces() {
         let container = "Library/Containers/net.c2coast.QotaFolio/Data/"
         let group = "Library/Group Containers/NCCKY76LD4.group.net.c2coast.QotaFolio/Library/"
@@ -79,7 +79,7 @@ struct AppIdentityTests {
         #expect(development.legacyFilesFolder(home: home) != release.legacyFilesFolder(home: home))
     }
 
-    @Test("Remove My Data in a development build reaches no place of the release")
+    @Test("Uninstall in a development build reaches no place of the release")
     func removingADevelopmentBuildLeavesTheRelease() {
         let releasePlaces = release.ownedPlaces(home: home).map(\.path)
         for place in development.ownedPlaces(home: home).map(\.path) {

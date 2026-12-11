@@ -113,11 +113,29 @@ struct AccountCatalogTests {
         let home = catalog.accounts[1].id
         let newer = CredentialRevision(rawValue: UUID())
         await catalog.recordConnected(home, revision: newer)
-        await catalog.recordNeedsReauthentication(home, failedRevision: revision)
+        await catalog.recordNeedsReauthentication(home, failedRevision: revision, refusal: nil)
         #expect(catalog.accounts[1].authorizationState == .connected)
-        await catalog.recordNeedsReauthentication(home, failedRevision: newer)
+        await catalog.recordNeedsReauthentication(home, failedRevision: newer, refusal: nil)
         guard case .held(let accounts) = try await recorder.accounts() else { throw StoredAccounts.Refused(description: "not held") }
         #expect(accounts[1].status == .needsSignIn(failedRevision: newer.rawValue.uuidString))
+    }
+
+    @Test("The provider's words on a refusal stay with the account until it signs in again, and a refusal of an older sign-in leaves them")
+    func refusalReason() async throws {
+        let (catalog, _, _, _) = try await twoAccounts()
+        let home = catalog.accounts[1].id
+        let older = CredentialRevision(rawValue: UUID())
+        let refused = OAuthRefusal(error: "invalid_grant", description: "Refresh token not found or invalid")
+        await catalog.recordNeedsReauthentication(home, failedRevision: revision, refusal: refused)
+        #expect(catalog.reason(of: home) == "Refresh token not found or invalid")
+
+        await catalog.recordConnected(home, revision: revision)
+        await catalog.recordNeedsReauthentication(home, failedRevision: older, refusal: OAuthRefusal(error: "invalid_grant", description: "Older"))
+        #expect(catalog.reason(of: home) == nil)
+
+        await catalog.recordNeedsReauthentication(home, failedRevision: revision, refusal: refused)
+        catalog.markConnected(home, revision: CredentialRevision(rawValue: UUID()))
+        #expect(catalog.reason(of: home) == nil)
     }
 
     @Test("A write that fails puts memory back to what the store holds, and the list takes no more changes")

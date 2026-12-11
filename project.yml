@@ -34,8 +34,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.12.2"
-    CURRENT_PROJECT_VERSION: "222"
+    MARKETING_VERSION: "1.13.0"
+    CURRENT_PROJECT_VERSION: "230"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -110,9 +110,16 @@ targets:
         excludes: ["graph/**", "tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
+      # The Health list as the panel's first steps and Settings' Health tab show it.
+      - path: app/views/health
+        excludes: ["tests/**"]
       # The app's hold on the hub. Compiled here, it makes this framework link the library Hub, so the app holds
       # one copy of Hub and of Kit.
       - app/hub/host
+      # The app's side of the Health list: it reads each fact where the app keeps it. Compiled here, it makes this
+      # framework link the library Health, so the app holds one copy of it.
+      - path: app/health/host
+        excludes: ["tests/**"]
       # The Deck's switch: the one place that says whether a Deck may be on screen.
       - path: app/settings/deck
         excludes: ["tests/**"]
@@ -120,12 +127,22 @@ targets:
       # that shows one. Compiled here beside the hub's hold, so the app holds one copy of the Deck's libraries.
       - path: app/deck/holder
         excludes: ["tests/**"]
+      # Connect Claude Code, as the app holds it, and Uninstall's table of every place the product puts on a Mac, with
+      # the command link that both the launch and the table reach. ClaudeCode is linked here once.
+      - path: app/settings/claude-code
+        excludes: ["tests/**"]
+      - path: app/uninstall
+        excludes: ["tests/**"]
+      - path: app/link
+        excludes: ["tests/**"]
     dependencies:
       # XcodeGen does not link a static library into a framework unless it is asked.
+      - { target: ClaudeCode, link: true }
       - { target: Kit, link: true }
       - { target: Graph, link: true }
       - { target: Store, link: true }
       - { target: Hub, link: true }
+      - { target: Health, link: true }
       - { target: DeckHost, link: true }
       - { target: DeckPanel, link: true }
       - { target: DeckWindow, link: true }
@@ -145,8 +162,8 @@ targets:
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
   # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
   # binary, and GRDB as the framework the app embeds, which it finds at @executable_path/../Frameworks.
-  # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room`, which asks the running app's hub
-  # over its socket. No daemon, no network, never a token.
+  # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room` and `qota doctor`, which ask the running app's hub
+  # over its socket, and Health for the line that says the app is not running. No daemon, no network, never a token.
   qota:
     type: tool
     platform: macOS
@@ -165,6 +182,7 @@ targets:
       - { target: Kit }
       - { target: Store }
       - { target: Hub }
+      - { target: Health }
       - { package: GRDB, product: GRDB }
     settings:
       base:
@@ -180,8 +198,6 @@ targets:
     sources:
       - Sources/App
       - path: app/lease
-        excludes: ["tests/**"]
-      - path: app/link
         excludes: ["tests/**"]
       - path: app/settings/legacy
         excludes: ["tests/**"]
@@ -223,6 +239,22 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         QOTAFOLIO_RELEASE_BASE_URL: "https://github.com/c2coast/QotaFolio/releases"
     postBuildScripts:
+      # The app carries its plugin: the tracked files of plugin/, and never what Claude Code writes into a checkout it
+      # loads inline (.claude-plugin/types/ and tsconfig.json, which git ignores). Connect links ~/.claude/skills/qotafolio
+      # to this folder. It runs before the signing, so the signature seals it. ship.sh verify holds it equal to plugin/.
+      - name: Copy the Plugin's Tracked Files
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          to="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Plugin"
+          rm -rf "$to"
+          mkdir -p "$to"
+          cd "${SRCROOT}/plugin"
+          git ls-files -z . | while IFS= read -r -d '' file; do
+            mkdir -p "$to/$(dirname "$file")"
+            cp -p "$file" "$to/$file"
+          done
+          [ -f "$to/.claude-plugin/plugin.json" ] || { echo "error: the plugin's tracked files were not found; build from a git checkout" >&2; exit 1; }
       - name: Embed, Prune, and Sign Sparkle.framework
         basedOnDependencyAnalysis: true
         inputFiles:
@@ -586,6 +618,36 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         GENERATE_INFOPLIST_FILE: "YES"
 
+  # The Health list's lines: one file for each, a pure function from the fact it reads to a line of Kit's
+  # `HealthLine`. The app's side, in host/, reads the facts and is compiled by the app's framework. A library ships
+  # nonisolated API and lets its caller choose where it runs.
+  Health:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/health
+        excludes: ["tests/**", "host/**"]
+    dependencies:
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The lines' tests, with no host application, each against a sentence written by hand.
+  HealthTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/health/tests
+    dependencies:
+      - { target: Health }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
   # The Deck's host: the page in deck/, drawn in a WKWebView that it loads through the scheme deck:, sizes, gives
   # a look, shows a value, asks scripts and pictures. The app puts its view in a window; a test and a tool use one
   # that no window holds. It is main-actor code, as WebKit is.
@@ -674,6 +736,22 @@ targets:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         GENERATE_INFOPLIST_FILE: "YES"
+
+  # Connect Claude Code: the link ~/.claude/skills/qotafolio into the app's own bundle. A pure plan from the app, the
+  # home folder and what is at the link's path, and the few calls that do it. It runs no program. QotaFolioKit links
+  # it once, and AppTests runs its tests.
+  ClaudeCode:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/outside/claude-code
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
 
   # The reader of panes: iTerm2's panes from its Accessibility tree. It reads a pane's frame, its first cell and its
   # visible rows, and never acts. It is the one code in the new tree that calls Accessibility, and a rule holds it.
@@ -856,6 +934,8 @@ targets:
     sources:
       - app/lease
       - app/link
+      - app/uninstall
+      - app/outside/claude-code/tests
       - app/settings/legacy
       - app/settings/hidden
       - app/main/DeckPage.swift
@@ -881,12 +961,25 @@ targets:
       - app/views/panel/CardWords.swift
       # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
       - app/hub/host
+      # The app's side of the Health list, with its tests, and the connection it reads, which the tests press. The
+      # steps' actions wire the app framework's own parts, so only that framework compiles them.
+      - path: app/health/host
+        excludes: ["AppActions.swift"]
+      - app/settings/claude-code
+      # What the Health list's views read and what their buttons do, with its tests. The views themselves are the
+      # app framework's.
+      - app/views/health/HealthBoard.swift
+      - app/views/health/tests
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
       - { target: Kit }
       - { target: Store }
       - { target: Hub }
+      - { target: Health }
+      - { target: Panes }
+      - { target: ITerm2 }
+      - { target: ClaudeCode }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -979,6 +1072,7 @@ targets:
       - tools/hub.swift
     dependencies:
       - { target: Hub }
+      - { target: Health }
       - { target: Kit }
     settings:
       base:
@@ -1003,10 +1097,30 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # tools/views: the Health list's views drawn into PNG files, on Macs it describes, with no window on screen. It
+  # links the app's framework, which carries Kit and Health, so it compiles against their modules and links neither.
+  # Only the app scheme builds it: the framework links its packages as the app embeds them only in that scheme.
+  views-tool:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/views.swift
+    dependencies:
+      - { target: QotaFolioKit }
+      - { target: Kit, link: false }
+      - { target: Health, link: false }
+      - { target: Graph, link: false }
+      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path"
+
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: all } }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

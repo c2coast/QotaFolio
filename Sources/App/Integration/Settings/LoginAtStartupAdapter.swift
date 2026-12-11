@@ -55,6 +55,19 @@ final class MainAppLoginItemServiceSource: LoginItemServiceSource {
     }
 }
 
+/// The login item of a build that is not the release identity: it has none. A development build that registered
+/// itself would open at the person's login beside the installed app, so it never does, and Settings says the
+/// registration failed.
+@MainActor
+final class NoLoginItemServiceSource: LoginItemServiceSource {
+    struct NotHere: Error {}
+
+    var status: LoginItemServiceStatus { .notFound }
+    func register() throws { throw NotHere() }
+    func unregister() throws {}
+    func openSystemSettingsLoginItems() {}
+}
+
 @MainActor @Observable
 final class SMAppServiceLoginAtStartupAdapter: LoginAtStartupControlling {
     private(set) var status: LoginAtStartupStatus

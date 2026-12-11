@@ -1,11 +1,11 @@
 # Settings
 
-The Settings window holds the user's choices in six tabs: General (open at login, appearance, what the batteries show, the panel shortcut, the `qota` path, Remove My Data), Accounts (order, visibility, add, per-account actions), Alerts, Privacy (hide names, hide them while the screen is shared), Updates and About. General also holds the switch "Show the Deck over iTerm2", in its section Agents. A choice takes effect at once in the panel and the menu bar.
+The Settings window holds the user's choices in seven tabs: General (open at login, appearance, what the batteries show, the panel shortcut, the `qota` path, Uninstall QotaFolio), Accounts (order, visibility, add, per-account actions), Alerts, Privacy (hide names, hide them while the screen is shared), Updates and About. General also holds the switch "Show the Deck over iTerm2", in its section Agents. A choice takes effect at once in the panel and the menu bar.
 
 ## Sub-features
 
 - `settings-open` opens Settings from the panel's footer.
-- `settings-tabs` switches between the six tabs.
+- `settings-tabs` switches between the seven tabs. Health, second after General, is held by [First steps and the Health tab](./first-steps.md).
 - `settings-strip-choice` chooses whether the batteries show the week or the session.
 - `settings-appearance` chooses System, Light or Dark for QotaFolio's own windows.
 - `settings-deck` turns the Deck's switch on and off.
@@ -26,7 +26,7 @@ Preconditions:
 - `"$Q" launch face`, and `"$Q" doctor` reports `"ok":true`.
 
 - **Open Settings.** Run `"$Q" ax press id=qotafolio.statusItem && "$Q" ax wait id=qotafolio.footer.more 5 && "$Q" ax press id=qotafolio.footer.more && "$Q" ax wait id=qotafolio.footer.settings 3 && "$Q" ax press id=qotafolio.footer.settings && "$Q" ax wait 'role=AXWindow&label=QotaFolio Settings' 5`. A window titled `QotaFolio Settings` appears; `"$Q" ax windows` shows it on layer 0.
-- **Switch tabs.** Run `"$Q" ax press 'role=AXRadioButton&label=Accounts'`. In the toolbar's `AXTabGroup`, `Accounts` has value `1`; the content heading is `Accounts` and lists each account with `More actions for <name>`, a `Show account` switch, `Up` and `Down`. The other tabs are `General`, `Alerts`, `Privacy`, `Updates`, `About`.
+- **Switch tabs.** Run `"$Q" ax press 'role=AXRadioButton&label=Accounts'`. In the toolbar's `AXTabGroup`, `Accounts` has value `1`; the content heading is `Accounts` and lists each account with `More actions for <name>`, a `Show account` switch, `Up` and `Down`. The other tabs are `General`, `Health`, `Alerts`, `Privacy`, `Updates`, `About`.
 - **Batteries to the session.** The week is the default. On General run `"$Q" ax press 'role=AXRadioButton&label=This session'`. That radio's value is `1` and `This week` is `0` in `qotafolio.settings.stripShows`, and a `--frame` shot of the strip draws each account with a session to it.
 - **The Deck's switch.** On General run `"$Q" ax press id=qotafolio.settings.deck`. Its value goes from `1` to `0`. A lane shows no Deck unless it is launched with `QOTAFOLIO_UI_DECK=1`. The switch's value is the owner's choice, and the lane's leave is apart from it.
 - **Appearance.** On General run `"$Q" ax press 'role=AXRadioButton&label=Dark'`. In `qotafolio.settings.appearance`, `Dark` has value `1`; a shot of the window shows it dark.
@@ -42,5 +42,5 @@ Preconditions:
 - The `Show account`, `Up` and `Down` controls carry no per-account identifier. Select them with `label=` and `nth=` in list order, which is the account order.
 - macOS 27 exposes the tab bar as `AXToolbar` › `AXTabGroup` › `AXRadioButton`. Older code that looks for an `AXRadioGroup` of tabs finds nothing.
 - Settings is an ordinary window. It can sit behind the owner's windows; a window shot still captures it whole.
-- Do not press `Remove My Data…` (`qotafolio.settings.uninstall`), the shortcut recorder or the Terminal row's `Copy`. The first deletes the lane's store, its preferences and its sign-ins, and ends the run. The second listens for keys. The third replaces the owner's clipboard.
+- Do not press `Uninstall QotaFolio…` (`qotafolio.settings.uninstall`), the shortcut recorder or the Terminal row's `Copy`. The first deletes the lane's store, its preferences and its sign-ins, moves the lane's app to the Trash, and ends the run. The second listens for keys. The third replaces the owner's clipboard.
 - Choices live in the lane's own preferences domain, as a person's live in the app's. They stay across a `qfv stop` and a new launch, and `"$Q" clean` removes them.

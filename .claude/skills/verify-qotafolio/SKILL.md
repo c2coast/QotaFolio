@@ -7,7 +7,7 @@ description: Drive the real QotaFolio macOS menu-bar app and its `qota` command 
 
 QotaFolio is a menu-bar app. A user touches it in three places: the batteries in the menu bar, the panel that opens under them, and the Settings window. A fourth surface is `qota`, the command-line tool inside the app bundle. This skill builds a Debug copy of the app, starts it on the stage over a recording of invented accounts, drives it through the accessibility API, and keeps the evidence.
 
-One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room` and `deck`, which print their checks. Start every session with:
+One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health`, `steps`, `uninstall` and `deck`, which print their checks. Start every session with:
 
 ```bash
 Q="$(git rev-parse --show-toplevel)/.claude/skills/verify-qotafolio/bin/qfv"
@@ -23,10 +23,10 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - From `qfv launch` until `qfv clean`, the lane's item sits in his menu bar beside the installed app's.
 - While it runs, the lane holds the panel shortcut ⌃⌥Q, the same keys the installed app uses. Its log shows `QF_HOTKEY register … status=0` from the launch on.
 - On the stage the open panel never takes the keyboard, as a person's does, so nothing the owner types lands in it. Nothing in `qfv` needs it: `qfv ax` presses, types and scrolls through accessibility.
-- Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`.
+- Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`. So does `qfv steps`, which opens the panel and then Settings on his screen, and presses the first steps' cross.
 - `qfv deck` opens a new iTerm2 window with a session in it and the Deck on the session's agent rows, and for about two and a half minutes moves it, resizes it, splits it, opens a second tab, changes the session's font, covers it with Finder, minimizes it and restores it. The new window takes iTerm2's keyboard throughout. Run it only at the owner's word, and with nobody touching the keyboard or the mouse.
 
-`build`, `list`, `doctor`, `help`, `log` and `room` show nothing, so run them at any time. Keep runs short, and end every run with `qfv clean`.
+`build`, `list`, `doctor`, `help`, `log`, `room`, `health` and `uninstall` show nothing, so run them at any time. `uninstall --access` shows nothing either, but it changes the owner's privacy settings, so run it only at his word. Keep runs short, and end every run with `qfv clean`.
 
 ## How lanes keep apart
 
@@ -59,9 +59,37 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 ```bash
 "$Q" room                    # the Room end to end on stand-in sessions; last line room: pass or room: fail
 "$Q" room --build 2.1.332    # the same on another Claude Code build
+"$Q" room --link             # every session through ~/.claude/skills/qotafolio into a copy of the lane's bundle, then a swap of the bundle
 ```
 
 `room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered, the week each post told the hub, the account the `usage` tool marks, and the decks the hub told the app of, with each session's focus. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
+
+With `--link`, each session gets the plugin as a person's Claude Code does once Connect is pressed, through the link into a copy of the lane's app, and a last session holds that an open session loads the new plugin by itself when the bundle is replaced, as an update replaces it.
+
+## Uninstall
+
+```bash
+"$Q" uninstall               # Uninstall's table on a copy of the lane's app; last line uninstall: pass or uninstall: fail
+"$Q" uninstall --access      # the same, and the lane's Accessibility entry reset: only at the owner's word
+```
+
+`uninstall` launches no app. It copies the lane's app into a scratch folder, makes every place the table removes, with Claude Code's link and data folder in a stand-in's scratch home, runs the copy's uninstall errand, and lists every place by the lane's identity before and after. It prints a line for each check, not JSON. [features/uninstall.md](features/uninstall.md) is its recipe.
+
+## The Health list
+
+```bash
+"$Q" health                  # qota doctor end to end on a stand-in Mac, no app; last line health: pass or health: fail
+```
+
+`health` launches no app. It runs the lane's own `qota doctor` with no hub, which says that QotaFolio is not running and exits 2, then against `tools/hub --health`, the app's real hub with a stand-in Mac in place of the app's host, which prints every line, then with sessions at work on a week no account has and on a plan with no week, and last against a hub with no list. It prints a line for each check, not JSON. [features/health.md](features/health.md) is its recipe.
+
+## First steps and the Health tab
+
+```bash
+"$Q" steps                   # ON SCREEN: the panel and Settings on the launched lane, read through accessibility; last line steps: pass or steps: fail
+```
+
+`steps` needs a lane launched on a first launch of `empty`, `face`, `states` or `mixed`. It opens the panel and Settings on the owner's screen, as a person does, and presses `Allow…` on the panes step, which asks the system's own question and opens System Settings, then `Connect Claude Code`, whose link it reads in the launch's scratch home, then the Health tab and the cross that closes the first steps. It holds the plate's rows, the Health tab's summary and rows, each label, value and button, to the words written by hand in `bin/qfv-steps`, and holds that the cross keeps the plate closed in the lane's preferences. It prints a line for each check, not JSON. [features/first-steps.md](features/first-steps.md) is its recipe.
 
 ## The Deck on a pane
 

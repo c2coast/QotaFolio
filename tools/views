@@ -1,0 +1,46 @@
+#!/bin/bash
+# The Health list's views and Uninstall's screens drawn into PNG files, with no window on screen, light and dark.
+# The panel's first steps and Settings' Health tab at six moments of a Mac being set up: a first launch, with nothing
+# set up; one step left; everything set up; an app run from a disk image, which cannot connect Claude Code; and a part
+# broken: a sign-in that ended, a link to another copy of the app, a Deck turned off and a session at work on an
+# account that is not in QotaFolio; and a build under the release's identifier that is not the signed release, which never
+# asks to read iTerm2's panes. Then a first launch whose person presses Connect Claude Code through the app's own
+# connection and host in a scratch home, once where the link is made and once where ~/.claude/skills cannot be
+# written. Then Uninstall's confirmation, and its end with nothing left, one thing left and two. A moment whose first
+# steps are over draws no panel.
+#
+#   tools/views [folder]
+#
+# It writes <moment>-settings-<light|dark>.png, <moment>-panel-<light|dark>.png and uninstall-<screen>-<light|dark>.png
+# into the folder, or into $TMPDIR/qf-views, and prints, for each moment, the summary, the first steps and each file's path.
+# The panel's glass needs a desktop behind it, which a file has not, so the slab is drawn opaque in its tint, and the
+# first launch is the real empty state with its footer. Settings' tab is drawn at the size of the tab's content.
+#
+# The tool is the project's target `views-tool`, which links the app's framework. Only the app scheme builds that
+# framework as the app links it, so this script builds the app scheme into .build/DerivedData, where make test builds
+# it, and only when a source of the tool is newer than the tool.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tool="$root/.build/DerivedData/Build/Products/Debug/views-tool"
+
+newer() {
+  find "$root/kit" "$root/app/health" "$root/app/views" "$root/app/uninstall" "$root/app/settings/claude-code" "$root/app/outside/claude-code" \
+    "$root/Sources/QotaFolioKit" "$root/tools/views.swift" "$root/project.yml" \
+    \( -name tests -type d \) -prune -o \
+    \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
+}
+
+if [[ ! -x "$tool" || -n "$(newer)" ]]; then
+  cd "$root"
+  mkdir -p .build
+  xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
+  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme QotaFolio -destination "platform=macOS,arch=$(uname -m)" \
+      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/views.log 2>&1; then
+    grep -E 'error:' .build/views.log >&2 || true
+    echo "tools/views did not build. The whole log is .build/views.log." >&2
+    exit 1
+  fi
+  touch "$tool"
+fi
+
+exec "$tool" "$@"

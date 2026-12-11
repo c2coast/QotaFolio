@@ -13,7 +13,7 @@ public extension UsageRecord {
     ///
     /// A store that does not open, or whose readings do not read, is no store either: the answer is
     /// nil, the accounts are unreadable and nothing polls, as for an unreadable list, and the app
-    /// still starts, so Remove My Data is there to take the folder.
+    /// still starts, so Uninstall is there to take the folder.
     static func opened(store file: URL, legacy: URL, now: @escaping @Sendable () -> Date, log: Logger) async
         -> (recorder: Recorder, history: UsageRecord)? {
         do {

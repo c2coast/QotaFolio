@@ -13,7 +13,9 @@ import Observation
 // `record…` here and `mark…` on `AccountCataloging`.
 @MainActor public protocol AccountAuthorizationStateSink: AnyObject, Sendable {
   func recordConnected(_ id: AccountID, revision: CredentialRevision) async
-  func recordNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?) async }
+  // `refusal` is the provider's refusal of the refresh that ended the sign-in, with every part of the token withheld,
+  // or nil when no refusal ended it, as at the launch's sweep.
+  func recordNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async }
 
 @MainActor public protocol AccountCataloging: AnyObject, Sendable, Observable {
   var accounts: [AccountConfig] { get }             // ordered by displayOrder. Pending-add reservations do NOT appear here

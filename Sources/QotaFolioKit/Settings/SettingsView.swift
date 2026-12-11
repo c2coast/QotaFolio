@@ -4,7 +4,7 @@ import QotaFolioCore
 
 /// The Settings window's tabs, in the order they are shown.
 public enum SettingsTab: String, CaseIterable, Sendable {
-    case general, accounts, alerts, privacy, updates, about
+    case general, health, accounts, alerts, privacy, updates, about
 }
 
 public struct SettingsView: View {
@@ -21,6 +21,7 @@ public struct SettingsView: View {
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
     private let deck: DeckSwitch
+    private let health: HealthBoard
 
     @State private var selectedTab: SettingsTab
 
@@ -38,6 +39,7 @@ public struct SettingsView: View {
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
         deck: DeckSwitch,
+        health: HealthBoard,
         initialTab: SettingsTab = .general
     ) {
         self.updater = updater
@@ -53,6 +55,7 @@ public struct SettingsView: View {
         self.appearance = appearance
         self.stripShows = stripShows
         self.deck = deck
+        self.health = health
         _selectedTab = State(initialValue: initialTab)
     }
 
@@ -80,6 +83,15 @@ public struct SettingsView: View {
                 )
             }
             .tag(SettingsTab.general)
+
+            HealthListView(board: health)
+                .tabItem {
+                    Label(
+                        qfLocalized("settings.tab.health", defaultValue: "Health", comment: "Health Settings tab: what is set up and what stopped working."),
+                        systemImage: "stethoscope"
+                    )
+                }
+                .tag(SettingsTab.health)
 
             SettingsAccountsSection(
                 catalog: catalog,

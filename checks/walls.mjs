@@ -1,4 +1,6 @@
 import { deck } from "./walls-deck.mjs";
+import { health } from "./walls-health.mjs";
+import { install } from "./walls-install.mjs";
 import { providers, signins } from "./walls-providers.mjs";
 
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
@@ -41,6 +43,8 @@ export const walls = [
   },
   ...signins,
   ...deck,
+  ...health,
+  ...install,
   {
     folder: "app/signin/",
     imports: ["Foundation", "QotaFolioCore"],
@@ -72,6 +76,24 @@ export const walls = [
     imports: ["Foundation", "Graph", "Kit", "QotaFolioCore", "SwiftUI"],
     importFix: "The panel's views lay out Kit's value in the design values, and say the card's words from the account and its face, which the old tree's card hands them with the value and the words.",
     calls: pure("The panel's views"),
+  },
+  {
+    folder: "app/views/health/",
+    imports: ["Foundation", "Graph", "Health", "Kit", "Observation", "Panes", "QotaFolioCore", "SwiftUI"],
+    importFix: "The Health list's views show Kit's lines in the design values, and each button does an action the app hands them. They read no fact themselves: the app's side of the Health list, in app/health/host/, reads the facts.",
+    calls: [
+      ...pure("The Health list's views"),
+      { call: "UserDefaults.standard", pattern: /UserDefaults\.standard\b|\.standard\b/g, fix: "The board keeps whether the first steps are over in the defaults it is handed. The app hands it UserDefaults.standard." },
+      { call: "a permission", pattern: /\bAXIsProcessTrusted\w*|\bPaneAccess\b|\bSMAppService\b/g, fix: "A view takes the permission as a line. The app's side of the Health list reads it, and nothing asks by itself." },
+    ],
+  },
+  {
+    folder: "app/views/health/tests/",
+    imports: ["Foundation", "Health", "Kit", "Testing"],
+    importFix: "The board's tests hand it lines made from facts written by hand, and actions that record their press. They need nothing else.",
+    calls: [
+      { call: "UserDefaults.standard", pattern: /UserDefaults\.standard\b|\.standard\b/g, fix: "A test of the board never opens a real defaults domain. Make a suite of its own." },
+    ],
   },
   {
     folder: "app/views/menubar/",

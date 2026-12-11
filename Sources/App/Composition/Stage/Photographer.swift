@@ -10,7 +10,7 @@ import QotaFolioKit
 ///   of the Sonoma wallpaper and the real strip drawn on it at the real bar's geometry.
 /// - `QOTAFOLIO_UI_STRIP=session|week` — which quantity the batteries are drawn to.
 /// - `QOTAFOLIO_UI_HIDE_NAMES=1` — the names blanket is on.
-/// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|accounts|alerts|privacy|updates|about>` — Settings opens on
+/// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|health|accounts|alerts|privacy|updates|about>` — Settings opens on
 ///   that tab, with no backdrop.
 ///
 /// - `QOTAFOLIO_UI_DECK=1` — the lane may show the Deck over iTerm2. A lane shows none without it, because

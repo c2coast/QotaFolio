@@ -83,6 +83,12 @@ public nonisolated struct Room: Sendable {
         SessionWeek(seats[pid]?.session.limits)
     }
 
+    /// The week of each session in the Room that leads a room, as its last post said. A teammate's pane runs on its
+    /// lead's plan, so it adds none. The Health list reads it for the sessions at work on an account QotaFolio cannot see.
+    public var weeks: [SessionWeek] {
+        roots.map { SessionWeek($0.session.limits) }
+    }
+
     public mutating func end(_ pid: Int32) {
         seats[pid] = nil
         number()

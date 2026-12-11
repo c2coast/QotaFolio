@@ -33,6 +33,7 @@ public extension Notification.Name {
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
     private let deck: DeckSwitch
+    private let health: HealthBoard
     private let clock: AppClock
     private let browser: any BrowserOpening
     /// The tab the window opens on the first time. The photographer opens one tab at a time.
@@ -62,6 +63,7 @@ public extension Notification.Name {
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
         deck: DeckSwitch,
+        health: HealthBoard,
         clock: AppClock,
         browser: any BrowserOpening
     ) {
@@ -78,6 +80,7 @@ public extension Notification.Name {
         self.appearance = appearance
         self.stripShows = stripShows
         self.deck = deck
+        self.health = health
         self.clock = clock
         self.browser = browser
         super.init()
@@ -174,6 +177,7 @@ public extension Notification.Name {
                 appearance: appearance,
                 stripShows: stripShows,
                 deck: deck,
+                health: health,
                 initialTab: initialTab
             )
             .environment(\.appClock, clock)

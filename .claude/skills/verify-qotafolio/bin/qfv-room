@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """qfv room: the Room end to end, under the lane's identity, with no app on screen and no plan spent.
 
-  qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>]
+  qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>] [--link]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
 path the lane's `qota socket` prints, with a work log, and runs ten stand-in sessions with the worktree's plugin and the lane's
@@ -15,8 +15,8 @@ A seventh session, after the two casts, runs the room script headless again with
 
 Two casts of tools/standin-casts/ run interactive, and their expected times are the stand-in's: when each agent of the cast
 sent its requests (dump/index.jsonl). room-resume: an agent ends, and some 42 s later, after Claude Code's list has
-forgotten it, a message resumes it by its id. No answer lists it from 2 s after its end to its resume, and an answer lists
-it at work after. room-reload: once an answer lists its long agent at work, this script changes the plugin copy's code on
+forgotten it, a message resumes it by its id. No answer lists it from 2 s after its end to the main loop's request whose answer
+resumes it, and an answer lists it at work after. room-reload: once an answer lists its long agent at work, this script changes the plugin copy's code on
 disk, as a merge into the live checkout does. Claude Code loads the plugin again when the main loop's turn ends, and its
 screen says so; after that, each agent still at work is listed at work, and no answer lists an agent 2 s or more after
 its last request.
@@ -44,16 +44,33 @@ Every time in it moves on by whole days, so its newest reading is less than a da
 because Claude Code drops a limit whose reset has passed. The lane's own `migrate` writes it into the lane's support
 folder, and it is removed when the three sessions end.
 
-Every answer goes to <evidence root>/<time>-<lane>-room-<build>/answers.jsonl, with the hub's work.log, migrate's store.txt,
+With --link, every session gets the plugin as a person's Claude Code does once Connect is pressed: through the link
+~/.claude/skills/qotafolio that the app's connect errand makes in the session's scratch home, into a copy of the lane's
+built bundle in a short folder under /tmp (tools/standin --app). Every check above holds as it does with the worktree's
+plugin. In each session Claude Code lists qotafolio@skills-dir, enabled, its path the link, and the link's real path the
+copy's Contents/Resources/Plugin; and no session writes a file into the bundle. Then the swap, its own phase after the
+suite's hub has stopped, because the hub keys a seat by the caller's process and a proxy in front of it makes every
+session one seat: a second tools/hub at a socket of its own, with its own logs, behind tools/standin-record.py's
+recording proxy at the lane's socket, and the cast room-reload through the link. Once an answer lists its long agent at
+work, the copy is replaced as an update replaces it: the bundle is renamed away, and a copy of the lane's bundle whose
+plugin.json and mod/register.ts say the version <v>+swap is copied into its place. The next post that carries
+plugin "<v>+swap" must come within 15 s of the swap, from the same session and the same Claude Code process, and the
+checks of a reload hold on the session.
+
+Every answer goes to <evidence root>/<time>-<lane>-room-<build>[-link]/answers.jsonl, with the hub's work.log, migrate's store.txt,
 qota's usage-*.txt and each session's index of requests and output beside it. It stops what it started, by pid, removes
 each stand-in's folder under /tmp, and removes the lane's support folder when it made it.
 """
-import json, os, re, select, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
+import json, os, re, runpy, select, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
 
 ROOT, QOTA, EVIDENCE_ROOT, LANE = sys.argv[1:5]
-BUILD = sys.argv[6] if sys.argv[5:6] == ["--build"] and len(sys.argv) == 7 else None
-if len(sys.argv) not in (5, 7) or (len(sys.argv) == 7 and BUILD is None):
-    sys.exit("usage: qfv room [--build <version>]")
+_rest = sys.argv[5:]
+LINK = "--link" in _rest
+_rest = [a for a in _rest if a != "--link"]
+BUILD = _rest[1] if len(_rest) == 2 and _rest[0] == "--build" else None
+if _rest and BUILD is None:
+    sys.exit("usage: qfv room [--build <version>] [--link]")
+LANE_APP = QOTA.split("/Contents/MacOS/")[0]
 
 NO_SESSION = "room: no Claude Code session is in the Room."
 NOT_RUNNING = "QotaFolio is not running. Open it, and the room fills as agents report."
@@ -74,13 +91,15 @@ ENDED = ("finished", "failed", "stopped")  # what a row says of an agent that ha
 RESTING = ENDED + ("idle",)  # what a row says of an agent that is not at work
 FOCUS_SINCE = (2, 1, 333)  # the first build that tells a mod its focus: 2.1.332 says nothing, 2.1.333 does (tools/standin --focus)
 ROW = re.compile(r"^( *)(?:(\d+) )?(.+?) · (.+)$")
-RELOADED = re.compile(r"qotafolio:\s*reloaded")  # what an interactive session's screen says when it loads the plugin again
+RELOADED = re.compile(r"qotafolio:[^\r\n]{0,60}?reloaded")  # what an interactive session's screen says when it loads the plugin again
 # The casts of tools/standin-casts/ that qfv room plays: each agent's description, by its key in the cast.
 RESUME = {"resumed": "Answer two questions in turn"}
 RELOAD = {"early": "Finish before the reload", "short": "Finish soon after the reload", "long": "Work long after the reload"}
 LATE = 2.0  # seconds after an agent's last request by which the room no longer lists it: its end, and the next post
+SWAP_WITHIN = 15.0  # seconds from a swap of the bundle to the first post of the new plugin
+PLUGIN = "Contents/Resources/Plugin"  # the plugin inside a bundle, where the link leads
 
-evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-room-{BUILD or 'pinned'}"
+evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-room-{BUILD or 'pinned'}{'-link' if LINK else ''}"
 os.makedirs(evidence)
 answers_file = open(f"{evidence}/answers.jsonl", "w")
 lock = threading.Lock()
@@ -89,6 +108,8 @@ hub = None
 sessions = []  # each stand-in's Popen and its folder under /tmp
 ran = set()  # the Claude Code builds the sessions ran, as tools/standin says them
 made_support = None
+copy = None  # with --link: the folder under /tmp that holds the copy of the lane's bundle, QotaFolio.app
+linked = []  # with --link: each session's name, whether Claude Code listed the plugin through the link, and why not
 
 
 def say(line=""):
@@ -194,23 +215,48 @@ def tool_answer(folder, tool):
 
 
 def claude_of(standin, folder):
-    """The Claude Code process tools/standin started for the session."""
+    """The Claude Code process tools/standin started for the session: its child that runs claude, whose command
+    always holds --strict-mcp-config, with the worktree's plugin or through the link."""
     table = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout
     for line in table.splitlines():
         pid, ppid, command = line.split(None, 2)
-        if int(ppid) == standin and f"--plugin-dir {folder}/plugin" in command:
+        if int(ppid) == standin and "--strict-mcp-config" in command:
             return int(pid)
     return None
 
 
-def session(script, interactive, limits=None, label=None, focus=False, change_when=None):
+def append_comment(folder):
+    """As a merge into the live checkout changes the code of the plugin that every session loads."""
+    plugin = f"{copy}/QotaFolio.app/{PLUGIN}" if LINK else f"{folder}/plugin"
+    with open(f"{plugin}/mod/register.ts", "a") as f:
+        f.write("\n// qfv room: the code changed on disk while agents work\n")
+
+
+def link_of(name, folder):
+    """With --link: what Claude Code listed in the session's home before it began, held to the link and the copy."""
+    home = f"{folder}/home"
+    try:
+        entry = next((p for p in json.load(open(f"{folder}/plugins.json")) if p.get("id") == "qotafolio@skills-dir"), None)
+    except (OSError, ValueError):
+        entry = None
+    link = f"{home}/.claude/skills/qotafolio"
+    real, want = os.path.realpath(link), os.path.realpath(f"{copy}/QotaFolio.app/{PLUGIN}")
+    why = ("Claude Code does not list qotafolio@skills-dir" if entry is None else
+           "it is not enabled" if entry.get("enabled") is not True else
+           f"its path is {entry.get('installPath')}, not the link" if entry.get("installPath") != link else
+           f"the link leads to {real}, not {want}" if real != want else "")
+    linked.append((name, not why, why, entry))
+
+
+def session(script, interactive, limits=None, label=None, focus=False, change_when=None, change=append_comment):
     """One stand-in session while qota room is asked; every answer, and when the session's process ended. A script
-    `cast <name>` plays that cast. With `change_when`, the description of an agent, the plugin copy's code changes on
-    disk once an answer lists that agent at work, and the time the session's screen says the plugin was loaded again
-    is kept."""
+    `cast <name>` plays that cast. With `change_when`, the description of an agent, `change` runs once an answer lists
+    that agent at work, by default a change of the plugin copy's code on disk, and the time the session's screen says
+    the plugin was loaded again is kept."""
     mode = "interactive" if interactive else "headless"
     name = f"{script.split()[-1]}-{label or mode}"
-    command = [f"{ROOT}/tools/standin", *script.split(), "--plugin", f"{ROOT}/plugin", "--qota", QOTA]
+    plugin = ["--app", f"{copy}/QotaFolio.app"] if LINK else ["--plugin", f"{ROOT}/plugin", "--qota", QOTA]
+    command = [f"{ROOT}/tools/standin", *script.split(), *plugin]
     command += (["--interactive"] if interactive else []) + (["--focus"] if focus else []) + (["--build", BUILD] if BUILD else [])
     command += ["--limits", str(limits)] if limits else []
     begun = time.time()
@@ -229,9 +275,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
             if deep:
                 found["one"].append(ask(deep[0], script=name))
             if change_when and found["changed"] is None and any(r["name"] == change_when and at_work(r) for r in rows(a["out"])):
-                # As a merge into the live checkout changes the code of the plugin that every session loads.
-                with open(f"{folder}/plugin/mod/register.ts", "a") as f:
-                    f.write("\n// qfv room: the code changed on disk while agents work\n")
+                change(folder)
                 found["changed"] = time.time()
             if change_when and found["reloaded"] is None and folder and RELOADED.search(screen(folder)):
                 found["reloaded"] = time.time()
@@ -277,7 +321,10 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
         found["tool"] = tool_answer(folder, script.removesuffix("tool"))
     if folder:
         os.makedirs(f"{evidence}/{name}")
-        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log", "tty.raw"):
+        if LINK:
+            link_of(name, folder)
+        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log", "tty.raw",
+                     "connect.txt", "plugins.json"):
             if os.path.exists(f"{folder}/{part}"):
                 shutil.copy(f"{folder}/{part}", f"{evidence}/{name}/{os.path.basename(part)}")
         shutil.rmtree(folder, ignore_errors=True)
@@ -387,8 +434,13 @@ def judge_resume(s):
     say(f"    the agent ended {iso(ended)}, was resumed {gap:.0f} s later, and ended again {done - resumed:.0f} s after that")
     check("resume: the agent was resumed after Claude Code's list had forgotten it, 40 s or more after its end", gap >= 40,
           f"it was resumed {gap:.0f} s after its end")
-    stale = [a for a, rs in listed(s, description, ended + LATE, resumed) if rs]
-    check(f"resume: no answer from {LATE:.0f} s after its end to its resume lists it", not stale,
+    # The resume begins when the main loop's request whose answer sends the message is answered, which is the first
+    # request of another agent after the end. Claude Code lists the agent again, waiting for the model, before the
+    # agent's own first request reaches the stand-in, so that request is too late a bound for "not yet resumed".
+    others = sorted(t for key, ts in s["requests"].items() if key != "resumed" for t in ts)
+    ordered = next((t for t in others if ended + LATE < t < resumed), resumed)
+    stale = [a for a, rs in listed(s, description, ended + LATE, ordered) if rs]
+    check(f"resume: no answer from {LATE:.0f} s after its end to the request that resumes it lists it", not stale,
           f"{len(stale)} did, as {stale[0]['out'].strip()[:200] if stale else ''!r}")
     back = [(a, rs) for a, rs in listed(s, description, resumed, done) if any(at_work(r) for r in rs)]
     if back:
@@ -397,26 +449,26 @@ def judge_resume(s):
           f"no answer of {len(listed(s, description, resumed, done))} from its resume to its end lists it at work")
 
 
-def judge_reload(s):
+def judge_reload(s, label="reload"):
     """Claude Code loads the plugin again while agents work: the room lists each agent at work, and none that ended."""
-    say(f"--- a reload of the plugin, interactive: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
-    check("reload: the session ran its cast", s["passed"], " / ".join(s["told"][-3:]))
+    say(f"--- a {label} of the plugin, interactive: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check(f"{label}: the session ran its cast", s["passed"], " / ".join(s["told"][-3:]))
     reloaded, ends = s["reloaded"], {key: s["requests"].get(key, [None])[-1] for key in RELOAD}
-    say(f"    the code changed {iso(s['changed']) if s['changed'] else 'never'}; the screen said the plugin was loaded again"
+    say(f"    the {'bundle was swapped' if label == 'swap' else 'code changed'} {iso(s['changed']) if s['changed'] else 'never'}; the screen said the plugin was loaded again"
         f" {iso(reloaded) if reloaded else 'never'}; the agents ended " + ", ".join(f"{k} {iso(t) if t else 'never'}" for k, t in ends.items()))
     working = [k for k, t in ends.items() if reloaded and t and t > reloaded + LATE]
-    check("reload: Claude Code loaded the plugin again while agents were at work", reloaded is not None and len(working) >= 2,
+    check(f"{label}: Claude Code loaded the plugin again while agents were at work", reloaded is not None and len(working) >= 2,
           "the screen never said so" if reloaded is None else f"only {working} worked on after it")
     if reloaded is None:
         return
     for key in working:
         seen = listed(s, RELOAD[key], reloaded, ends[key])
-        check(f"reload: after the reload the room lists {RELOAD[key]} at work", any(at_work(r) for _, rs in seen for r in rs),
+        check(f"{label}: after the reload the room lists {RELOAD[key]} at work", any(at_work(r) for _, rs in seen for r in rs),
               f"no answer of {len(seen)} from the reload to its end lists it at work")
     stale = sorted({r["line"].strip() for key, t in ends.items() if t for _, rs in listed(s, RELOAD[key], t + LATE) for r in rs})
     first = min((t for t in ends.values() if t), default=float("inf"))
     asked = len(listed(s, "", first + LATE))
-    check(f"reload: no answer lists an agent {LATE:.0f} s or more after it ended", not stale,
+    check(f"{label}: no answer lists an agent {LATE:.0f} s or more after it ended", not stale,
           f"{len(stale)} rows were, such as {stale[:2]}")
     say(f"    {asked} answers were asked {LATE:.0f} s or more after the first agent ended")
 
@@ -623,15 +675,15 @@ def judge_team(name, s):
               shown is not None, f"its rows were {seen[:3] or 'none'}")
 
 
-def start_hub(sock):
-    global hub
-    log = open(f"{evidence}/hub.log", "w")
-    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/work.log", "--deck-log", f"{evidence}/deck.log"],
-                           stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+def start_hub(sock, prefix=""):
+    """tools/hub at `sock`, with its logs in the evidence under `prefix`, once its socket is there; or None."""
+    log = open(f"{evidence}/{prefix}hub.log", "w")
+    proc = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/{prefix}work.log", "--deck-log", f"{evidence}/{prefix}deck.log"],
+                            stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     begin = time.time()
-    while not os.path.exists(sock) and hub.poll() is None and time.time() - begin < 600:
+    while not os.path.exists(sock) and proc.poll() is None and time.time() - begin < 600:
         time.sleep(0.2)
-    return os.path.exists(sock)
+    return proc if os.path.exists(sock) else None
 
 
 def raw(sock, path, body=None):
@@ -655,10 +707,10 @@ def raw(sock, path, body=None):
 
 
 def main():
-    global made_support
+    global made_support, hub, copy
     sock = subprocess.run([QOTA, "socket"], capture_output=True, text=True).stdout.strip()
     folder = os.path.dirname(sock)
-    say(f"qfv room: lane {LANE}, build {BUILD or 'pinned'}, socket {sock}")
+    say(f"qfv room: lane {LANE}, build {BUILD or 'pinned'}, socket {sock}" + (", every session through the link" if LINK else ""))
     say(f"evidence {evidence}")
     if os.path.exists(sock):
         check("nothing else answers at the lane's socket", False, f"{sock} is there: the lane's app or another hub runs. Run qfv clean.")
@@ -666,7 +718,12 @@ def main():
     if not os.path.isdir(folder):
         os.makedirs(folder)
         made_support = folder
-    if not start_hub(sock):
+    if LINK:
+        copy = tempfile.mkdtemp(prefix="qfl-", dir="/tmp")
+        subprocess.run(["/usr/bin/ditto", LANE_APP, f"{copy}/QotaFolio.app"], check=True)
+        say(f"    the copy of the lane's bundle: {copy}/QotaFolio.app")
+    hub = start_hub(sock)
+    if hub is None:
         check("tools/hub answers at the lane's socket", False, f"no socket after its start; see {evidence}/hub.log")
         return
     a = ask(script="before")
@@ -715,26 +772,29 @@ def main():
           a["exit"] == 4 and a["err"] == SILENT and took < 4, f"exit {a['exit']} after {took:.1f} s: {a['err'] or a['out'].strip()}")
     a = ask(script="continued")
     check("after kill -CONT it answers again", a["exit"] == 0 and a["out"].strip() == NO_SESSION, f"exit {a['exit']}: {a['err'] or a['out'].strip()}")
-    stop_hub()
+    stop_hub(hub)
     a = ask(script="no hub")
     say(f"    no hub: exit {a['exit']}: {a['err']}")
     check("no hub: exit 2, with its sentence", a["exit"] == 2 and a["err"] == NOT_RUNNING, f"exit {a['exit']}: {a['err'] or a['out'].strip()}")
+    if LINK:
+        link = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-room-link", init_globals=globals())
+        link["swap"](sock)
+        link["judge_link"]()
 
 
-def stop_hub():
-    global hub
-    if hub is None or hub.poll() is not None:
+def stop_hub(proc):
+    if proc is None or proc.poll() is not None:
         return
     for sig in (signal.SIGCONT, signal.SIGTERM):
         try:
-            os.killpg(hub.pid, sig)
+            os.killpg(proc.pid, sig)
         except ProcessLookupError:
             pass
     try:
-        hub.wait(5)
+        proc.wait(5)
     except subprocess.TimeoutExpired:
-        os.killpg(hub.pid, signal.SIGKILL)
-        hub.wait()
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
 
 
 def interrupted(signum, frame):
@@ -758,7 +818,9 @@ finally:
             proc.wait()
         if folder:
             shutil.rmtree(folder, ignore_errors=True)
-    stop_hub()
+    stop_hub(hub)
+    if copy:
+        shutil.rmtree(copy, ignore_errors=True)
     if made_support:
         shutil.rmtree(made_support, ignore_errors=True)
     failed = [c for c in checks if not c[1]]

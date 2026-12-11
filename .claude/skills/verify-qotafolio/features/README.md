@@ -1,6 +1,6 @@
 # QotaFolio verification map
 
-This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Two exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window.
+This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Four exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window; [The Room](./room.md) and [Uninstall](./uninstall.md) launch no app; and [The Health list](./health.md)'s `qfv health` launches no app either.
 
 ## Baseline preconditions
 
@@ -43,11 +43,14 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 | [Add an account](./add-account.md) | The naming step, Cancel, the ChatGPT device-code step, the recovery advisory |
 | [Settings](./settings.md) | Opening Settings, the tabs, strip and appearance choices, account visibility, hidden names |
 | [Alerts](./alerts.md) | "A spent limit is back": one alert when a poll finds a spent limit back, shown once |
-| [The Room](./room.md) | `qota room` on real stand-in sessions three levels deep and a teammate, through the real hub, with no app on screen: `qfv room` |
+| [The Health list](./health.md) | `qota doctor` against a lane that is not running, and against the app's real hub with a stand-in Mac, with no app on screen: `qfv health` |
+| [First steps and the Health tab](./first-steps.md) | The panel's first steps under the cards or the empty state, the cross that closes them for good, and Settings' Health tab with every line, each read through accessibility and held to words written by hand: `qfv steps`, on a launched lane |
+| [The Room](./room.md) | `qota room` on real stand-in sessions three levels deep and a teammate, through the real hub, with no app on screen: `qfv room`. Through the link into the app's bundle, and a swap of the bundle under an open session: `qfv room --link` |
+| [Uninstall](./uninstall.md) | Uninstall's table on a copy of the lane's app: every place made, removed and listed before and after, the bundle in the Trash, with no app on screen: `qfv uninstall` |
 | [The Deck's page](./deck.md) | Every card of every recording asked its questions off screen, the failed card's reason, the time of a push: `make test` and `tools/replay` |
 | [The Deck on a pane](./deck-window.md) | The Deck on a real iTerm2 session's agent rows, on screen: it lies on the rows through a move, a resize, a split, a change of tab, a font change and six agents, and keeps the window's behaviour: it follows, is covered with its window, leaves and returns with it, and never takes the keyboard: `qfv deck`, then `tools/replay --over-iterm` |
 
 ## Not covered by this map yet
 
-- The panel shortcut ⌃⌥Q, the notification centre's own banner, Sparkle updates and Remove My Data. Each needs synthetic keyboard input, the notification centre, the network, or real data. The alert's words and its once-only rule are in [Alerts](./alerts.md).
+- The panel shortcut ⌃⌥Q, the notification centre's own banner, Sparkle updates and the press of Uninstall QotaFolio… in Settings. Each needs synthetic keyboard input, the notification centre, the network, or real data. The table that it runs is in [Uninstall](./uninstall.md). The alert's words and its once-only rule are in [Alerts](./alerts.md).
 - A setup issue, the card of an account whose sign-in vanished while the app ran. No launch starts in that world, because the launch's sweep marks a missing sign-in as needing a sign-in. `CardsTests` holds what the card says then.

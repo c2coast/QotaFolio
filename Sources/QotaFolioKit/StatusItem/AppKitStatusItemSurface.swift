@@ -33,7 +33,7 @@ import QotaFolioCore
         super.init()
 
         // Derived from the bundle identifier, so the name AppKit writes the position under and
-        // the preferences domain "Remove My Data" empties can never drift apart.
+        // the preferences domain "Uninstall QotaFolio…" empties can never drift apart.
         statusItem.autosaveName = AppIdentity.current.statusItemAutosaveName
         statusItem.isVisible = true
 

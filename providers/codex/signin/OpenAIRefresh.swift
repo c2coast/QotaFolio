@@ -24,7 +24,7 @@ nonisolated struct OpenAIRefresh: GrantRefreshing {
   func read(status: Int, body: Data, receivedAt: Date) throws(TokenRefreshError) -> OAuthTokenRefreshDelta {
     guard body.count <= CREDENTIAL_POST_MAX_BYTES else { throw .transient(nil) }
     guard (200..<300).contains(status) else {
-      let refusal = OAuthRefusal(body: body)
+      let refusal = Self.refusal(body)
       let refused = ["invalid_grant", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"]
       if let refusal, refused.contains(where: refusal.isError) { throw .permanent(refusal) }
       throw .transient(refusal)
@@ -58,6 +58,23 @@ nonisolated struct OpenAIRefresh: GrantRefreshing {
       expiresAt: OpenAIIDTokenDecoder.accessExpiry(accessToken),
       account: account
     )
+  }
+
+  /// What OpenAI said when it refused. It writes RFC 6749's flat `error`, as `{"error": "invalid_grant"}`, or its
+  /// API's envelope, whose code and words are inside `error`:
+  /// `{"error": {"message": "Your refresh token has already been used to generate a new access token. Please try
+  /// signing in again.", "type": "invalid_request_error", "param": null, "code": "refresh_token_reused"}}`. Codex reads
+  /// both, `error` as text or `error.code`, and `error_description` or `error.message` (openai/codex,
+  /// `codex-rs/login/src/oauth/error.rs`), and so does this.
+  static func refusal(_ body: Data) -> OAuthRefusal? {
+    if let flat = OAuthRefusal(body: body) { return flat }
+    guard let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+          let envelope = object["error"] as? [String: Any],
+          let code = envelope["code"] as? String, !code.isEmpty else {
+      return nil
+    }
+    let message = envelope["message"] as? String
+    return OAuthRefusal(error: code, description: message?.isEmpty == false ? message : nil)
   }
 
   /// The refresh body's form encoding: letters, digits and `-._~` as they are, a space as `+`, and every other byte

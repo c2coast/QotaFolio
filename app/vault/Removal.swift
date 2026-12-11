@@ -3,7 +3,7 @@ import QotaFolioCore
 
 /// Ending every grant this app holds, for the one caller that means all of them.
 ///
-/// "Remove My Data" needs this and nothing else the vault can do, so this is what it is handed.
+/// "Uninstall QotaFolio…" needs this and nothing else the vault can do, so this is what it is handed.
 /// The vault is where it lives because the vault is the only thing that holds a refresh token,
 /// and a refresh token has no business leaving it — not even to be revoked.
 public nonisolated protocol OwnedGrantEnding: Sendable {
@@ -101,7 +101,7 @@ extension QotaFolioTokenVault {
 
     /// Ends every grant this app holds — on this Mac first, then at each provider that issued one.
     ///
-    /// This is `deleteTokens(for:)` for the whole app, and it is what "Remove My Data" is wired
+    /// This is `deleteTokens(for:)` for the whole app, and it is what "Uninstall QotaFolio…" is wired
     /// to: the button that means "I am done with this app entirely" ends every grant, exactly as
     /// Disconnect ends one.
     ///

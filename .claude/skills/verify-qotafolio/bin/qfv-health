@@ -1,0 +1,205 @@
+#!/usr/bin/python3 -I
+"""qfv health: `qota doctor` end to end, under the lane's identity, with no app on screen.
+
+  qfv-health <root> <lane's qota> <evidence root> <lane>
+
+`qfv health` builds the lane when its build is stale and runs this. It runs the lane's own `qota doctor` four times:
+
+  1. With no hub at the lane's socket: exit 2, and the first line of the list, which says QotaFolio is not running and what to do.
+  2. Against tools/hub with --health, the app's real hub with a stand-in Mac in the place of the app's host: exit 0, and
+     the whole list, line by line, against the text written below by hand. The stand-in Mac has one account signed in
+     and one whose refresh was refused, Claude Code not connected, the Deck on, no permission to read iTerm2's panes, no
+     login item, and no session at work.
+  3. After a session posts the week of a plan that no account of the stand-in has, then after it posts a plan with no
+     weekly limit: the Sessions line says each case. The session's seat is this script's own process.
+  4. Against tools/hub with no health host, as an older app would be: exit 5 and its sentence.
+
+Its expected texts come from the contract and the stand-in Mac written in tools/hub.swift, never from the Health list's own
+code. Every answer goes to <evidence root>/<time>-<lane>-health/answers.jsonl. The last line starts with `health: pass` or
+`health: fail`. It stops what it started, by pid, and removes the lane's support folder when it made it.
+"""
+import json, os, re, shutil, signal, subprocess, sys, time
+
+ROOT, QOTA, EVIDENCE_ROOT, LANE = sys.argv[1:5]
+if len(sys.argv) != 5:
+    sys.exit("usage: qfv health")
+
+STEP = " " * 11 + "Step: "
+PANES = ("needs you  Reading iTerm2's panes: QotaFolio is not allowed to read iTerm2's panes, so the Deck sits over the window, not on the agents' rows.\n"
+         + STEP + "Press Allow… beside Reading iTerm2's panes in QotaFolio's Settings. Turn QotaFolio on in System Settings, under Accessibility."
+         + " If it is on already, remove it with the minus button, then press Allow… again.")
+CLAUDE = ("needs you  Claude Code: Claude Code is not connected to QotaFolio.\n"
+          + STEP + "Press Connect Claude Code in QotaFolio's Settings. After you connect, type /reload-plugins in any Claude Code session that is already open.")
+BETA = ('broken     Account Beta: Beta needs sign-in. Anthropic would not renew it and said: "Refresh token not found or invalid".\n'
+        + STEP + "Sign in to Beta again from QotaFolio's panel.")
+
+
+def stand_in(sessions, summary):
+    """The stand-in Mac's list in the words of the contract, with the Sessions line and the summary given."""
+    return "\n".join([
+        "ok         QotaFolio: QotaFolio stand-in is running.",
+        "ok         Account Alpha: Alpha is signed in.",
+        BETA, CLAUDE, "ok         The Deck: The Deck shows over iTerm2.", PANES, sessions, "", summary,
+    ]) + "\n"
+
+
+NOT_RUNNING = ("needs you  QotaFolio: QotaFolio {version} is not running.\n"
+               + STEP + "Open QotaFolio from the Applications folder, then run qota doctor again.\n\n1 step waits for you.\n")
+STEP_ADD = STEP + "Open QotaFolio from the menu bar and add an account."
+OLDER = "The QotaFolio that is running is older than this qota. Quit it and open it again."
+
+evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-health"
+os.makedirs(evidence)
+checks, hub, made_support = [], None, None
+answers = open(f"{evidence}/answers.jsonl", "w")
+
+
+def say(line=""):
+    print(line, flush=True)
+    with open(f"{evidence}/verdict.txt", "a") as f:
+        f.write(line + "\n")
+
+
+def check(name, ok, why=""):
+    checks.append((name, ok, why))
+    say(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {why}"))
+
+
+def doctor(script):
+    """One `qota doctor`, kept as evidence."""
+    t = time.time()
+    p = subprocess.run([QOTA, "doctor"], capture_output=True, text=True, timeout=20)
+    a = {"t": t, "script": script, "exit": p.returncode, "out": p.stdout, "err": p.stderr.strip()}
+    answers.write(json.dumps(a) + "\n")
+    answers.flush()
+    return a
+
+
+def lines_differ(got, want):
+    """The first line where two texts differ, as one sentence, or empty when they are one text."""
+    g, w = got.split("\n"), want.split("\n")
+    for i in range(max(len(g), len(w))):
+        if (g[i] if i < len(g) else None) != (w[i] if i < len(w) else None):
+            return f"line {i + 1} is {g[i] if i < len(g) else 'missing'!r}, and should be {w[i] if i < len(w) else 'missing'!r}"
+    return ""
+
+
+def start_hub(sock, *flags):
+    global hub
+    log = open(f"{evidence}/hub.log", "a")
+    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock, *flags], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    begin = time.time()
+    while not os.path.exists(sock) and hub.poll() is None and time.time() - begin < 600:
+        time.sleep(0.2)
+    return os.path.exists(sock)
+
+
+def stop_hub():
+    global hub
+    if hub is None or hub.poll() is not None:
+        return
+    try:
+        os.killpg(hub.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        hub.wait(5)
+    except subprocess.TimeoutExpired:
+        os.killpg(hub.pid, signal.SIGKILL)
+        hub.wait()
+
+
+def post(sock, body):
+    """One post as the mod frames it: the status the hub answered."""
+    import socket
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(5)
+        s.connect(sock)
+        sent = json.dumps(body).encode()
+        s.sendall(f"POST /v2/session HTTP/1.1\r\nHost: qotafolio\r\ncontent-type: application/json\r\ncontent-length: {len(sent)}\r\n\r\n".encode() + sent)
+        got = b""
+        while b"\r\n\r\n" not in got:
+            got += s.recv(65536)
+        # The seat is this process's, and a connection closed early would drop nothing: the hub watches the pid.
+        return int(got.split()[1])
+
+
+def main():
+    global made_support
+    sock = subprocess.run([QOTA, "socket"], capture_output=True, text=True).stdout.strip()
+    folder = os.path.dirname(sock)
+    version = subprocess.run([QOTA, "--version"], capture_output=True, text=True).stdout.split()[-1]
+    say(f"qfv health: lane {LANE}, qota {version}, socket {sock}")
+    say(f"evidence {evidence}")
+    if os.path.exists(sock):
+        check("nothing else answers at the lane's socket", False, f"{sock} is there: the lane's app or another hub runs. Run qfv clean.")
+        return
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+        made_support = folder
+
+    a = doctor("no hub")
+    check("no hub: exit 2", a["exit"] == 2, f"exit {a['exit']}")
+    check("no hub: the first line says QotaFolio is not running and what to do, and nothing else is printed",
+          a["out"] == NOT_RUNNING.format(version=version), lines_differ(a["out"], NOT_RUNNING.format(version=version)))
+
+    if not start_hub(sock, "--health"):
+        check("tools/hub --health answers at the lane's socket", False, f"no socket after its start; see {evidence}/hub.log")
+        return
+    a = doctor("whole list")
+    want = stand_in("ok         Sessions: No Claude Code session is at work.", "2 steps wait for you. 1 part stopped working.")
+    check("the hub running: exit 0, and nothing on stderr", a["exit"] == 0 and a["err"] == "", f"exit {a['exit']}: {a['err']}")
+    check("the hub running: every line, in order, as the contract says it", a["out"] == want, lines_differ(a["out"], want))
+    say("".join(f"      {l}\n" for l in a["out"].splitlines()).rstrip("\n"))
+
+    week = (int(time.time()) // 60 + 3 * 1440) * 60
+    iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(week))
+    status = post(sock, {"session": {"id": "qfv-health-1", "limits": [{"kind": "seven_day", "resetsAt": iso}]}, "agents": []})
+    a = doctor("unseen week")
+    want = stand_in("needs you  Sessions: 1 Claude Code session is at work on an account that is not in QotaFolio.\n" + STEP_ADD,
+                    "3 steps wait for you. 1 part stopped working.")
+    check("a session on a week no account has: its line says so, with the step", status == 200 and a["out"] == want,
+          f"post {status}; " + lines_differ(a["out"], want))
+    status = post(sock, {"session": {"id": "qfv-health-2", "limits": [{"kind": "five_hour", "resetsAt": iso}]}, "agents": []})
+    a = doctor("no week")
+    want = stand_in("ok         Sessions: 1 Claude Code session runs on a plan with no weekly limit, so QotaFolio has no week to show.",
+                    "2 steps wait for you. 1 part stopped working.")
+    check("a session on a plan with no weekly limit: its line says so, and asks for nothing", status == 200 and a["out"] == want,
+          f"post {status}; " + lines_differ(a["out"], want))
+
+    stop_hub()
+    a = doctor("hub stopped")
+    check("the hub stopped: exit 2 again", a["exit"] == 2 and a["out"] == NOT_RUNNING.format(version=version), f"exit {a['exit']}")
+
+    if not start_hub(sock):
+        check("tools/hub answers at the lane's socket", False, f"no socket after its start; see {evidence}/hub.log")
+        return
+    a = doctor("older app")
+    check("an app with no health list: exit 5, and its sentence", a["exit"] == 5 and a["err"] == OLDER and a["out"] == "",
+          f"exit {a['exit']}: {a['err'] or a['out'].strip()}")
+
+
+def interrupted(signum, frame):
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGTERM, interrupted)
+signal.signal(signal.SIGINT, interrupted)
+try:
+    main()
+except KeyboardInterrupt:
+    check("the run was not interrupted", False, "it was")
+except Exception as err:
+    import traceback
+    open(f"{evidence}/error.txt", "w").write(traceback.format_exc())
+    check("the run ended as written", False, f"{type(err).__name__}: {err}; see {evidence}/error.txt")
+finally:
+    stop_hub()
+    if made_support:
+        shutil.rmtree(made_support, ignore_errors=True)
+    failed = [c for c in checks if not c[1]]
+    if failed:
+        say(f"health: fail, {len(failed)} of {len(checks)} checks: {failed[0][0]}: {failed[0][2]}")
+    else:
+        say(f"health: pass, {len(checks)} checks, evidence {evidence}")
+    sys.exit(1 if failed else 0)

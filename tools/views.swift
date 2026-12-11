@@ -1,0 +1,249 @@
+import AppKit
+import Health
+import Kit
+import Observation
+import QotaFolioCore
+import QotaFolioModel
+import QotaFolioKit
+import SwiftUI
+
+// The Health list's views and Uninstall's screens drawn into PNG files, on Macs described here, with no window on
+// screen: the panel's first steps and Settings' Health tab, each light and dark, a press of Connect Claude Code through
+// the app's own connection in a scratch home, and Uninstall's confirmation and end. See tools/views for what it writes.
+
+/// A Mac at one moment of being set up, as the Health list reads it.
+struct Moment {
+    let name: String
+    let facts: HealthFacts
+}
+
+let sessions = SessionsFact(count: 0, onUnknownAccount: 0, withoutWeek: 0)
+let work = AccountFact(id: Kit.AccountID("work"), name: "Work", provider: "Anthropic", signedIn: true)
+let moments = [
+    Moment(name: "first-launch", facts: HealthFacts(
+        accounts: [], connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
+        login: .off, sessions: sessions)),
+    Moment(name: "one-step-left", facts: HealthFacts(
+        accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: true, paneNames: ["Accessibility"],
+        login: .off, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
+    Moment(name: "all-set", facts: HealthFacts(
+        accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: true, paneNames: ["Accessibility"],
+        login: .on, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
+    Moment(name: "read-only", facts: HealthFacts(
+        accounts: [], connection: .readOnly, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
+        login: .off, sessions: sessions)),
+    Moment(name: "broken", facts: HealthFacts(
+        accounts: [work, AccountFact(id: Kit.AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
+        connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
+        login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
+    Moment(name: "not-the-release", facts: HealthFacts(
+        accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: false, panesMayAsk: false,
+        paneNames: ["Accessibility"], login: .on, sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0))),
+]
+
+/// The panel's parts that the empty state reads, at a first launch: no account, and nothing at work.
+@MainActor @Observable final class NoAccounts: AccountCataloging, AccountsStoring, AddFlowPresenting {
+    var accounts: [AccountConfig] = []
+    var pendingReservationCount = 0
+    var loadState = CatalogLoadState.loaded
+    var recoveryAdvisory: CatalogRecoveryAdvisory?
+    func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) {}
+    func reserveAddSlot(name: String, provider: AccountProvider) throws -> QotaFolioModel.AccountID { throw CocoaError(.featureUnsupported) }
+    func finalizeAdd(_ pendingID: QotaFolioModel.AccountID, revision: CredentialRevision) throws {}
+    func releaseReservation(_ pendingID: QotaFolioModel.AccountID) {}
+    func remove(_ id: QotaFolioModel.AccountID) {}
+    func rename(_ id: QotaFolioModel.AccountID, to name: String) {}
+    func reorder(_ orderedIDs: [QotaFolioModel.AccountID]) {}
+    func markConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) {}
+    func markNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) {}
+    func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: QotaFolioModel.AccountID) {}
+    func drainPendingCommits() async {}
+
+    var snapshots: [QotaFolioModel.AccountID: UsageSnapshot] = [:]
+    var pollStatus: [QotaFolioModel.AccountID: AccountPollStatus] = [:]
+    var isPanelVisible = true
+    var manualRefresh: ManualRefreshActivity?
+    var usageUpdates = UsageUpdatesState.running
+    var readings: AccountReadings = [:]
+    var askings: AccountAskings = [:]
+    func start() {}
+    func stop() {}
+    func reconcile(accounts: [AccountConfig], reauthenticated: [QotaFolioModel.AccountID: CredentialRevision]) {}
+    func forgetHistory(_ id: QotaFolioModel.AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void) {}
+    func setPanelVisible(_ visible: Bool) {}
+    func reportWork(on accounts: Set<QotaFolioModel.AccountID>) {}
+    func requestRefreshAll() {}
+    func requestRefresh(_ id: QotaFolioModel.AccountID) {}
+
+    var activeFlow: AccountFlowPhase?
+    var activeFlowProvider: AccountProvider?
+    var pendingConnectedAnnouncement: QotaFolioModel.AccountID?
+    func consumeConnectedAnnouncement() -> QotaFolioModel.AccountID? { nil }
+    var addFlowRefusal: AddFlowRefusal?
+    func beginAddFlow() {}
+    func submitAdd(name: String, provider: AccountProvider) -> AddFlowRefusal? { nil }
+    func beginReauth(_ id: QotaFolioModel.AccountID) -> AccountReconnectRefusal? { nil }
+    func cancelActiveFlow(_ reason: FlowDismissalReason) {}
+    func acknowledgeFailure() {}
+    func retryActiveFlow() {}
+    func requestNewDeviceCode() {}
+    func reopenAuthorizationBrowser() {}
+    func removeAccount(_ id: QotaFolioModel.AccountID) -> AccountRemovalRefusal? { nil }
+}
+
+/// The panel's slab, opaque: the glass needs a desktop behind it, and a file has none.
+struct Slab<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let dark = scheme == .dark
+        content
+            .frame(width: Tokens.Panel.width)
+            .background(Tokens.Surface.slabTint(dark: dark, increased: false).color(dark: dark),
+                        in: RoundedRectangle(cornerRadius: Tokens.Panel.radius, style: .continuous))
+            .padding(24)
+    }
+}
+
+/// Draws a view into a PNG at its own size, in a window that is never ordered in.
+@MainActor func draw<V: View>(_ view: V, dark: Bool, to file: URL) throws {
+    let host = NSHostingView(rootView: view.fixedSize())
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    window.backgroundColor = .windowBackgroundColor
+    window.contentView = host
+    for _ in 0..<3 {
+        host.setFrameSize(host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    }
+    let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+    host.cacheDisplay(in: host.bounds, to: rep)
+    try rep.representation(using: .png, properties: [:])!.write(to: file)
+}
+
+@MainActor let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {},
+                            openAtLogin: {}, openLoginItemsSettings: {})
+
+/// Draws a board's Settings tab and, while it has first steps, its panel, light and dark.
+@MainActor func drawBoard(_ board: HealthBoard, name: String, accounts: Bool, into folder: URL) throws {
+    let lines = board.lines ?? []
+    print("\(name): \(HealthLine.summary(of: lines)) First steps: \(board.firstSteps.map(\.id).joined(separator: ", "))")
+    for dark in [false, true] {
+        let look = dark ? "dark" : "light"
+        let settings = folder.appending(path: "\(name)-settings-\(look).png")
+        try draw(HealthListView(board: board).frame(width: 652, height: 520), dark: dark, to: settings)
+        print("  \(settings.path)")
+        guard !board.firstSteps.isEmpty else { continue }
+        let panel = folder.appending(path: "\(name)-panel-\(look).png")
+        if !accounts {
+            let none = NoAccounts()
+            try draw(Slab { VStack(spacing: 0) { EmptyStateView(catalog: none, store: none, addFlow: none, health: board) } },
+                     dark: dark, to: panel)
+        } else {
+            try draw(Slab { FirstStepsView(board: board).padding(Tokens.Panel.padding) }, dark: dark, to: panel)
+        }
+        print("  \(panel.path)")
+    }
+}
+
+/// A first launch whose person presses Connect Claude Code, through the app's own connection and host in a scratch
+/// home, as `AppContainer` wires them. `writable` false makes `~/.claude/skills` a folder he cannot write in.
+@MainActor func pressConnect(name: String, writable: Bool, defaults: UserDefaults, into folder: URL) async throws {
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: scratch) }
+    let home = scratch.appending(path: "home"), app = scratch.appending(path: "Applications/QotaFolio.app")
+    let skills = home.appending(path: ".claude/skills")
+    try FileManager.default.createDirectory(at: skills, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: app.appending(path: "Contents/Resources/Plugin"), withIntermediateDirectories: true)
+    if !writable { try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: skills.path) }
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: skills.path) }
+    let connection = ClaudeCodeConnection(app: app, home: home)
+    let host = HealthHost(version: "1.13.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
+                          claudeCode: { connection.reading() }, login: { .off }, panesAreAllowed: { false },
+                          paneNames: ["Accessibility"])
+    let board = HealthBoard(defaults: defaults, actions: nothing)
+    board.attach(read: { host.lines(weeks: []) }, connectClaudeCode: { connection.connect() })
+    await board.refresh()
+    guard let line = board.lines?.first(where: { $0.part == .claudeCode }) else { throw CocoaError(.featureUnsupported) }
+    await board.press(line)
+    try drawBoard(board, name: name, accounts: false, into: folder)
+}
+
+/// Uninstall as the views read it, held at one state.
+@MainActor @Observable final class HeldUninstall: UninstallPresenting {
+    let state: UninstallPresentationState
+    init(_ state: UninstallPresentationState) { self.state = state }
+    func requestConfirmation() {}
+    func cancelConfirmation() {}
+    func confirmRemoval() {}
+    func showApplicationInFinder() {}
+    func quitAfterRemoval() {}
+}
+
+/// Uninstall's confirmation, as its sheet shows it, and its end in Settings' General tab: everything went, one thing
+/// left, and two.
+@MainActor func drawUninstall(into folder: URL) throws {
+    let ends: [(String, [UninstallStep])] = [
+        ("uninstall-done", []),
+        ("uninstall-left-access", [.accessibilityEntryRemoved]),
+        ("uninstall-left-two", [.accessibilityEntryRemoved, .appMovedToTrash]),
+    ]
+    let release = AppIdentity.productionBundleID
+    print("uninstall:")
+    for dark in [false, true] {
+        let look = dark ? "dark" : "light"
+        let sheet = folder.appending(path: "uninstall-confirm-\(look).png")
+        // A sheet and a tab draw on the window's own background, which a file has not, so it is drawn behind them.
+        try draw(UninstallConfirmation(uninstall: HeldUninstall(.confirmation)).background(Color(nsColor: .windowBackgroundColor)),
+                 dark: dark, to: sheet)
+        print("  \(sheet.path)")
+        for (name, problems) in ends {
+            let end = folder.appending(path: "\(name)-\(look).png")
+            try draw(UninstallFinished(problems: problems, uninstall: HeldUninstall(.finished(problems: problems)), openLoginItems: {},
+                                       identifier: release)
+                        .frame(width: 652, alignment: .topLeading)
+                        .background(Color(nsColor: .windowBackgroundColor)),
+                     dark: dark, to: end)
+            print("  \(end.path)")
+        }
+    }
+}
+
+@MainActor func run(into folder: URL) async throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let domain = "views-tool-\(UUID().uuidString)"
+    defer { UserDefaults().removePersistentDomain(forName: domain) }
+    func fresh() -> UserDefaults {
+        let defaults = UserDefaults(suiteName: domain)!
+        defaults.removePersistentDomain(forName: domain)
+        return defaults
+    }
+    for moment in moments {
+        let board = HealthBoard(defaults: fresh(), actions: nothing, read: { Health.lines(moment.facts) })
+        await board.refresh()
+        try drawBoard(board, name: moment.name, accounts: !moment.facts.accounts.isEmpty, into: folder)
+    }
+    try await pressConnect(name: "connect-pressed", writable: true, defaults: fresh(), into: folder)
+    try await pressConnect(name: "connect-failed", writable: false, defaults: fresh(), into: folder)
+    try drawUninstall(into: folder)
+}
+
+@main
+enum ViewsTool {
+    static func main() {
+        let folder = URL(filePath: CommandLine.arguments.dropFirst().first ?? NSTemporaryDirectory() + "qf-views")
+        MainActor.assumeIsolated { _ = NSApplication.shared.setActivationPolicy(.prohibited) }
+        Task { @MainActor in
+            do {
+                try await run(into: folder)
+                exit(0)
+            } catch {
+                FileHandle.standardError.write(Data("views: \(error)\n".utf8))
+                exit(1)
+            }
+        }
+        RunLoop.main.run()
+    }
+}

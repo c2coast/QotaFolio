@@ -247,7 +247,7 @@ final class Desk {
 @MainActor
 final class Uncatalogued: AccountAuthorizationStateSink {
     func recordConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) async {}
-    func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) async {}
+    func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async {}
 }
 
 /// A log that hears what the endpoint guard tells it, and keeps none of it.

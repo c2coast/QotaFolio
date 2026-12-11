@@ -5,15 +5,19 @@ public struct EmptyStateView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
+    /// The first steps, under the ask for an account, which is the first of them.
+    private let health: HealthBoard
 
     public init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
-        addFlow: any AddFlowPresenting
+        addFlow: any AddFlowPresenting,
+        health: HealthBoard
     ) {
         self.catalog = catalog
         self.store = store
         self.addFlow = addFlow
+        self.health = health
     }
 
     public var body: some View {
@@ -62,8 +66,12 @@ public struct EmptyStateView: View {
             .disabled(catalog.loadState == .unreadable)
             .accessibilityIdentifier(AXIdentifiers.footerAddAccount)
         }
-        .frame(maxWidth: .infinity, minHeight: 220)
+        // Alone, the empty state stands tall; with first steps under it, the steps hold the room.
+        .frame(maxWidth: .infinity, minHeight: health.firstSteps.contains { $0.part != .accounts } ? nil : 220)
         .padding(24)
+
+        FirstStepsView(board: health, elsewhere: [.accounts])
+            .padding([.horizontal, .bottom], PanelMetrics.panelPadding)
 
         PanelFooterView(
             catalog: catalog,

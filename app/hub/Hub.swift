@@ -4,7 +4,7 @@ import Foundation
 import Kit
 
 /// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v2/session`, the whole
-/// Room, and `qota room` and the `room` tool ask `GET /v1/room`. A post of protocol 1, `POST /v1/session`, is answered
+/// Room, and `qota room` and the `room` tool ask `GET /v1/room`, and `qota doctor` asks `GET /v1/health`. A post of protocol 1, `POST /v1/session`, is answered
 /// 410, as is a path in a version the app does not read.
 /// The hub frames the HTTP, learns the caller's process from the kernel, fills a post with what only that process's
 /// command line says (`ClaudeFlags`), watches that process end, and hands Kit's `Room` plain values: the post, the
@@ -30,6 +30,10 @@ public actor Hub {
     private let refused: (@Sendable (SessionPost.Refused) -> Void)?
     /// Told of each change of the Room, with the newest deck of every session.
     private let changed: (@Sendable ([Deck]) -> Void)?
+    /// Writes the Health list's text, given the week of each session in the Room. The app writes it, because
+    /// macOS judges its permissions for each process, and the hub only carries the text. It is asked in a task of its
+    /// own, so the hub's queue never waits for it, and the answer goes out when the task returns.
+    private let health: (@Sendable ([SessionWeek]) async -> String)?
     private var room = Room()
     /// The decks the host was last told of.
     private var decks = Decks()
@@ -37,6 +41,8 @@ public actor Hub {
     private var leaving: (timer: any DispatchSourceTimer, at: Int64)?
     private var listener: (any DispatchSourceRead)?
     private var connections: [Int32: Connection] = [:]
+    /// How many connections the hub has taken: each one's serial number.
+    private var taken: UInt64 = 0
     /// The watch on each process that holds a seat.
     private var watches: [Int32: any DispatchSourceProcess] = [:]
     /// What each process that holds a seat said on its command line, read at its first post.
@@ -48,18 +54,23 @@ public actor Hub {
     /// accepted post and for no post that got 400. `refused` is called on the hub's queue, once for each row an
     /// accepted post skipped. `changed` is called on the hub's queue, in order, after each change of the Room that
     /// changes a deck: a deck made again, one that comes, and one that leaves. Each call holds every session's
-    /// deck, so a reader that misses one loses nothing. Without it the hub makes no deck.
+    /// deck, so a reader that misses one loses nothing. Without it the hub makes no deck. `health` is awaited in a task
+    /// for each `GET /v1/health`, with the week of each session at the time of the ask, and without it the hub answers
+    /// 404 as to a question it does not know. The connection answers its requests in order: one that comes while its
+    /// health is awaited is held until the health is written. A connection that ended meanwhile is written nothing.
     public init(
         socket: URL,
         clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
         zone: TimeZone = .current,
         posted: (@Sendable (SessionWeek) -> Void)? = nil,
         refused: (@Sendable (SessionPost.Refused) -> Void)? = nil,
-        changed: (@Sendable ([Deck]) -> Void)? = nil
+        changed: (@Sendable ([Deck]) -> Void)? = nil,
+        health: (@Sendable ([SessionWeek]) async -> String)? = nil
     ) {
         self.posted = posted
         self.refused = refused
         self.changed = changed
+        self.health = health
         self.socket = socket
         self.clock = clock
         self.zone = zone
@@ -102,6 +113,9 @@ public actor Hub {
         source.resume()
     }
 
+    /// The week of each session in the Room now, which the Health list's views read, as `GET /v1/health` does.
+    public var weeks: [SessionWeek] { room.weeks }
+
     /// Closes every connection, forgets the Room, tells the host that no session has a deck, and removes the
     /// socket's file.
     public func stop() {
@@ -136,7 +150,8 @@ public actor Hub {
             let reader = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
             reader.setEventHandler { @Sendable [weak self] in self?.assumeIsolated { $0.read(fd) } }
             reader.setCancelHandler { @Sendable in close(fd) }
-            connections[fd] = Connection(fd: fd, pid: pid, reader: reader)
+            taken += 1
+            connections[fd] = Connection(serial: taken, fd: fd, pid: pid, reader: reader)
             reader.resume()
         }
     }
@@ -148,9 +163,7 @@ public actor Hub {
             if n > 0 {
                 guard !connection.closing else { continue }
                 do throws(Wire.Refusal) {
-                    for request in try connection.wire.read(chunk[..<n]) {
-                        send(answer(request, from: connection.pid), on: connection)
-                    }
+                    for request in try connection.wire.read(chunk[..<n]) { handle(request, on: connection) }
                 } catch {
                     connection.closing = true
                     send(.refused(error), on: connection)
@@ -162,6 +175,32 @@ public actor Hub {
                 return
             }
         }
+    }
+
+    /// Answers a request at once, except the Health list's, which is awaited off the hub's queue and written when it
+    /// comes, with every request that came after it on the connection held until then, so the answers keep their order.
+    private func handle(_ request: Request, on connection: Connection) {
+        guard !connection.awaiting else { return connection.held.append(request) }
+        guard case .health = Question(request), let health else {
+            return send(answer(request, from: connection.pid), on: connection)
+        }
+        connection.awaiting = true
+        let (fd, serial, weeks) = (connection.fd, connection.serial, room.weeks)
+        Task { [weak self] in
+            let text = await health(weeks)
+            await self?.deliver(.text(text), toFd: fd, serial: serial)
+        }
+    }
+
+    private func deliver(_ response: Response, toFd fd: Int32, serial: UInt64) {
+        // The descriptor, and the object's address, may be another connection's by now: the same serial number, or
+        // nothing is written.
+        guard let connection = connections[fd], connection.serial == serial else { return }
+        connection.awaiting = false
+        send(response, on: connection)
+        let held = connection.held
+        connection.held = []
+        for request in held { handle(request, on: connection) }
     }
 
     private func answer(_ request: Request, from pid: Int32) -> Response {
@@ -184,6 +223,9 @@ public actor Hub {
             return .taken(taken, refused: post.refused)
         case .room(let agent, let width):
             return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
+        case .health:
+            // Only a hub with no host for it gets here: `handle` awaits the host's.
+            return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)
         case .gone:
             return .text("QotaFolio reads POST /v2/session and GET /v1/room.\n", status: 410)
         case .unknown:

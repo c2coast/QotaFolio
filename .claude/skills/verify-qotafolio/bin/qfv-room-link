@@ -1,0 +1,115 @@
+"""qfv room --link: the checks of the link, and the swap of the bundle. qfv-room runs this file with its own globals,
+once the suite's hub has stopped, so `session`, `check`, `judge_reload` and the rest are qfv-room's.
+
+The link. Each session of the run got the plugin through the link that the copy's connect errand made in its scratch home,
+and tools/standin wrote what `claude plugin list --json` said there before the session. In each, Claude Code lists
+qotafolio@skills-dir, enabled, its path the link, and the link's real path the copy's Contents/Resources/Plugin. No
+session wrote a file into the bundle: the copy's plugin holds exactly plugin/'s tracked files, as the build copied them.
+
+The swap. An update replaces the bundle while sessions run, and every open session must load the new plugin by itself.
+A second tools/hub runs at a socket of its own, with its logs under `swap-` in the evidence, and tools/standin-record.py's
+recording proxy stands at the lane's socket in front of it, so posts.jsonl in the evidence's swap/ holds the body of
+every post, with the plugin's version it carries. The cast room-reload runs through the link. Once an answer lists its
+long agent at work, the copy is renamed away and a copy of the lane's bundle, whose plugin.json and mod/register.ts say
+the version <v>+swap, is copied into its place. The first post that carries plugin "<v>+swap" must come within 15 s of
+the swap, from the same session id and the same Claude Code process, and no post after it carries <v>. The checks of a
+reload hold on the same session, with the moment the screen says the plugin was loaded again.
+"""
+
+SWAPPED = "+swap"  # what the new bundle's plugin adds to the version
+
+
+def judge_link():
+    say("--- the link: every session got the plugin through ~/.claude/skills/qotafolio into the copy of the bundle")
+    bad = [f"{name}: {why}" for name, ok, why, _ in linked if not ok]
+    entry = next((e for _, ok, _, e in linked if ok), None)
+    if entry:
+        say(f"    {json.dumps(entry)}")
+    check(f"link: in each of the {len(linked)} sessions, Claude Code lists qotafolio@skills-dir, enabled, its path the link,"
+          " and the link leads to the copy's Contents/Resources/Plugin", linked and not bad, f"{bad[:2] or 'no session ran'}")
+    plugin = f"{copy}/QotaFolio.app/{PLUGIN}"
+    tracked = set(subprocess.run(["git", "-C", f"{ROOT}/plugin", "ls-files", "."], capture_output=True, text=True).stdout.split())
+    carried = {os.path.relpath(f"{d}/{f}", plugin) for d, _, fs in os.walk(plugin) for f in fs}
+    check(f"link: no session wrote a file into the bundle; its plugin holds plugin/'s {len(tracked)} tracked files and no other",
+          tracked and carried == tracked, f"added {sorted(carried - tracked)[:3]}, missing {sorted(tracked - carried)[:3]}")
+
+
+def version_of(app):
+    return json.load(open(f"{app}/{PLUGIN}/.claude-plugin/plugin.json"))["version"]
+
+
+def next_bundle(folder, old):
+    """A copy of the lane's bundle whose plugin says the version <old>+swap, in plugin.json and in the mod's VERSION."""
+    app = f"{folder}/next/QotaFolio.app"
+    subprocess.run(["/usr/bin/ditto", LANE_APP, app], check=True)
+    path = f"{app}/{PLUGIN}/.claude-plugin/plugin.json"
+    manifest = json.load(open(path))
+    manifest["version"] = old + SWAPPED
+    open(path, "w").write(json.dumps(manifest, indent=2) + "\n")
+    path = f"{app}/{PLUGIN}/mod/register.ts"
+    text, n = re.subn(rf"^export const VERSION = '{re.escape(old)}'", f"export const VERSION = '{old}{SWAPPED}'", open(path).read(), flags=re.M)
+    if n != 1:
+        raise SystemExit(f"qfv room: mod/register.ts does not say VERSION = '{old}' once")
+    open(path, "w").write(text)
+    return app
+
+
+def posts_of(folder):
+    try:
+        return [json.loads(line) for line in open(f"{folder}/posts.jsonl")]
+    except OSError:
+        return []
+
+
+def swap(sock):
+    say("--- the swap: the bundle is replaced as an update replaces it, while a session runs through the link")
+    folder = tempfile.mkdtemp(prefix="qfs-", dir="/tmp")
+    proxy = swap_hub = None
+    try:
+        app, old = f"{copy}/QotaFolio.app", version_of(f"{copy}/QotaFolio.app")
+        new = next_bundle(folder, old)
+        swap_hub = start_hub(f"{folder}/hub.sock", prefix="swap-")
+        if swap_hub is None:
+            check("swap: a second tools/hub answers at a socket of its own", False, f"see {evidence}/swap-hub.log")
+            return
+        rec = runpy.run_path(f"{ROOT}/tools/standin-record.py")
+        proxy = rec["serve"](f"{evidence}/swap", sock, f"{folder}/hub.sock")
+        times = {}
+
+        def replace(_):
+            # As an update does: the bundle renamed away, and the new one copied into its place.
+            times["began"] = time.time()
+            os.rename(app, f"{folder}/old.app")
+            subprocess.run(["/usr/bin/ditto", new, app], check=True)
+            times["swapped"] = time.time()
+
+        s = session("cast room-reload", True, label="swap", change_when=RELOAD["long"], change=replace)
+        posts = posts_of(f"{evidence}/swap")
+        swapped = times.get("swapped")
+        want = old + SWAPPED
+        say(f"    {len(posts)} posts; the bundle was renamed away {iso(times['began']) if times else 'never'}"
+            + (f", and the new one was whole {(swapped - times['began']) * 1000:.0f} ms later" if swapped else ""))
+        before = [p for p in posts if swapped and p["at"] / 1000 < times["began"]]
+        first = next((p for p in posts if swapped and p["at"] / 1000 >= swapped and p["body"]["session"].get("plugin") == want), None)
+        ids = {p["body"]["session"]["id"] for p in before}
+        if first:
+            say(f"    the first post with plugin {want} came {first['at'] / 1000 - swapped:.2f} s after the swap")
+        check(f"swap: before the swap the session posts plugin {old}", before and all(p["body"]["session"].get("plugin") == old for p in before),
+              f"{len(before)} posts, versions {sorted({str(p['body']['session'].get('plugin')) for p in before})}")
+        check(f"swap: a post with plugin {want} comes within {SWAP_WITHIN:.0f} s of the swap, from the same session and process",
+              first is not None and first["at"] / 1000 - swapped <= SWAP_WITHIN and first["body"]["session"]["id"] in ids
+              and (s["ended"] is None or s["ended"] > first["at"] / 1000),
+              "the bundle was never swapped" if not swapped else "no post said it" if first is None else
+              f"it came {first['at'] / 1000 - swapped:.2f} s after; session {first['body']['session']['id']} of {sorted(ids)};"
+              f" the process ended {iso(s['ended']) if s['ended'] else 'after'}")
+        stale = [p for p in posts if first and p["at"] > first["at"] and p["body"]["session"].get("plugin") != want]
+        check("swap: no post after it carries another version", first is not None and not stale,
+              f"{len(stale)} did, such as {stale[0]['body']['session'].get('plugin') if stale else None}")
+        judge_reload(s, label="swap")
+    finally:
+        if proxy:
+            proxy()
+        if os.path.exists(sock):
+            os.remove(sock)
+        stop_hub(swap_hub)
+        shutil.rmtree(folder, ignore_errors=True)

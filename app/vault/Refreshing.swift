@@ -99,7 +99,7 @@ extension QotaFolioTokenVault {
             return envelope.token
 
         case .lineageRejected(let revision, let provider, let response, let refusal):
-            await sink.recordNeedsReauthentication(accountID, failedRevision: revision)
+            await sink.recordNeedsReauthentication(accountID, failedRevision: revision, refusal: refusal)
             try accountSurvivedTheReport(accountID, generation: startGeneration)
             emit(
                 operation: .refresh,

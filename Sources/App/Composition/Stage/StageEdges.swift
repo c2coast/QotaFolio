@@ -35,7 +35,8 @@ extension AppEdges {
             screenProbe: StageScreenProbe(),
             launchAtLogin: StageLoginItem(),
             updater: QuietUpdater(settings: StageUpdater(say: say)),
-            legacyFiles: stage.recording.legacyFiles
+            legacyFiles: stage.recording.legacyFiles,
+            claudeHome: claudeHome(identity: identity, environment: environment)
         )
         edges.photography = photography
         return edges

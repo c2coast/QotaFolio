@@ -1,0 +1,249 @@
+#!/usr/bin/python3 -I
+"""qfv uninstall: Uninstall's table on the lane, as Uninstall QotaFolio… runs it, with every place made first and listed before
+and after. No app shows, nothing reaches the owner's own places, and no plan is spent.
+
+  qfv-uninstall <root> <lane's app> <evidence root> <lane> [--access]
+
+`qfv uninstall` builds the lane when its build is stale and runs this. It copies the lane's bundle into a scratch folder
+under /tmp, so the Trash takes the copy and never the build. Then it makes every place the table removes:
+
+- the lane's own places under ~/Library, as the app makes them: its support folder with the store, which the lane's own
+  migrate writes from a catalog of one invented account; its caches folder; its HTTP storage folder and cookies file; and
+  its preferences, which `defaults write` makes as the app's choices in Settings do;
+- Claude Code's link, ~/.claude/skills/qotafolio in a scratch home: tools/standin --app runs the copy's connect errand
+  there, as a press of Connect does, and then a stand-in session that loads the plugin through it;
+- Claude Code's data folder for the plugin, ~/.claude/plugins/data/qotafolio-skills-dir: the session makes it when
+  Claude Code does, and this script makes it by hand, empty, when it does not. The listing says which.
+
+It does not make 1.0.0's container places or the group's, under ~/Library/Containers and ~/Library/Group Containers.
+Only a sandboxed 1.0.0 made them, and macOS guards those folders as other apps' data: a read or a write there from a
+terminal can bring up its question on the owner's screen. The app's own errand reaches them as the app.
+
+Then the copy's uninstall errand runs (Sources/App/Composition/Stage/Errand.swift), with the scratch home as Claude
+Code's. Each place prints QF_GONE or QF_LEFT, the Accessibility entry QF_SKIPPED, and the bundle QF_TRASHED with where it
+went. The listing after must find nothing by the lane's identity: no place of the table, nothing named by the identifier
+in the folders of ~/Library where the app or macOS keeps one, no preferences domain, and the copy gone from its place.
+The owner's ~/.local/bin/qota must lead where it led before, because the command link is the release's alone. Then it
+deletes the trashed copy by the path QF_TRASHED printed, the scratch folder and the stand-in's folder.
+
+What the listing does not read, and why, it prints: the Keychain, the login item, the Accessibility entry, and the
+container places. With --access, and only at the owner's word, the errand also resets the lane's Accessibility entry
+through tccutil, which reaches his privacy settings, and the QF_ACCESS line says what tccutil did.
+
+Each check prints `ok` or `FAIL` and what was not so. The last line starts with `uninstall: pass` or `uninstall: fail`.
+The evidence folder, <evidence root>/<time>-<lane>-uninstall/, holds the listings, the errand's output and the session's.
+"""
+import json, os, plistlib, shutil, signal, subprocess, sys, tempfile, time, uuid
+
+ROOT, LANE_APP, EVIDENCE_ROOT, LANE = sys.argv[1:5]
+ACCESS = sys.argv[5:] == ["--access"]
+if len(sys.argv) not in (5, 6) or (len(sys.argv) == 6 and not ACCESS):
+    sys.exit("usage: qfv uninstall [--access]")
+
+HOME = os.path.expanduser("~")
+ID = plistlib.load(open(f"{LANE_APP}/Contents/Info.plist", "rb"))["CFBundleIdentifier"]
+SUPPORT = f"{HOME}/Library/Application Support/{ID}"
+# The lane's own places that this script makes, as AppIdentity.ownedPlaces lists those outside 1.0.0's container.
+OWN = {"support folder": SUPPORT, "store": f"{SUPPORT}/history.sqlite", "caches": f"{HOME}/Library/Caches/{ID}",
+       "HTTP storage": f"{HOME}/Library/HTTPStorages/{ID}", "cookies": f"{HOME}/Library/HTTPStorages/{ID}.binarycookies",
+       "preferences file": f"{HOME}/Library/Preferences/{ID}.plist"}
+# The folders of ~/Library where the app or macOS keeps a place named by the app's identifier.
+SWEPT = ["Application Support", "Caches", "HTTPStorages", "Preferences", "Saved Application State", "WebKit", "Logs"]
+COMMAND_LINK = f"{HOME}/.local/bin/qota"
+NOT_READ = [
+    "the Keychain: the stage's vault is in memory, so a lane writes no item, and the owner's Keychain is never touched",
+    "the login item: a lane's is the stage's stand-in, which registers nothing with macOS",
+    "the Accessibility entry: macOS's privacy store needs Full Disk Access to read; --access, at the owner's word, resets it",
+    "1.0.0's container places and the group's: macOS guards ~/Library/Containers and ~/Library/Group Containers as other"
+    " apps' data, and only a sandboxed 1.0.0 made them; the errand reads and removes them as the app",
+]
+
+evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-uninstall"
+os.makedirs(evidence)
+checks = []
+
+
+def say(line=""):
+    print(line, flush=True)
+    with open(f"{evidence}/verdict.txt", "a") as f:
+        f.write(line + "\n")
+
+
+def check(name, ok, why=""):
+    checks.append((name, bool(ok), why))
+    say(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {why}"))
+
+
+def domain():
+    """Whether the lane's preferences domain holds anything, as `defaults` reads it through cfprefsd."""
+    return subprocess.run(["/usr/bin/defaults", "read", ID], capture_output=True).returncode == 0
+
+
+def places(home, app):
+    """Every place of the table that a path names, and whether it is there."""
+    found = {name: os.path.lexists(path) for name, path in OWN.items()}
+    found["preferences domain"] = domain()
+    found["Claude Code's link"] = os.path.lexists(f"{home}/.claude/skills/qotafolio")
+    found["Claude Code's data folder"] = os.path.lexists(f"{home}/.claude/plugins/data/qotafolio-skills-dir")
+    found["the app"] = os.path.lexists(app)
+    return found
+
+
+def swept():
+    """Anything in the folders of ~/Library that SWEPT names whose name holds the lane's identifier."""
+    hits = []
+    for folder in SWEPT:
+        try:
+            hits += [f"~/Library/{folder}/{n}" for n in os.listdir(f"{HOME}/Library/{folder}") if ID in n]
+        except OSError:
+            pass
+    return hits
+
+
+def listing(label, home, app):
+    found = places(home, app)
+    lines = [f"{'there' if there else 'none '} {name}" for name, there in found.items()] + [f"there {h}" for h in swept()]
+    open(f"{evidence}/{label}.txt", "w").write("\n".join(lines) + "\n")
+    say(f"--- the places {label} the errand")
+    for line in lines:
+        say(f"    {line}")
+    return found
+
+
+def make_store(store):
+    """The store, as the lane's own migrate writes it from version 1.0.0's catalog of one invented account."""
+    folder = tempfile.mkdtemp(prefix="qfu-store-", dir="/tmp")
+    try:
+        id = str(uuid.uuid4()).upper()
+        json.dump({"schemaVersion": 1, "accounts": [{"id": {"rawValue": id}, "name": "Alpha", "provider": "anthropic",
+                                                     "credentialReference": f"account/{id}", "displayOrder": 0, "status": "connected"}]},
+                  open(f"{folder}/catalog.json", "w"))
+        migrate = f"{os.path.dirname(LANE_APP)}/migrate"  # the lane's own, built beside its app
+        p = subprocess.run([migrate, "--from", folder, "--into", store], capture_output=True, text=True)
+        open(f"{evidence}/store.txt", "w").write(p.stdout + p.stderr)
+        return p.returncode == 0
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def main(scratch, standin):
+    say(f"qfv uninstall: lane {LANE}, {ID}" + (", with the Accessibility entry" if ACCESS else ""))
+    say(f"evidence {evidence}")
+    there = [p for p in OWN.values() if os.path.lexists(p)] + ([f"the domain {ID}"] if domain() else [])
+    if there:
+        check("the lane holds no place before the run", False, f"{there[0]} is there: a launch of the lane left it. Run qfv clean.")
+        return
+    made.append(True)  # from here on, every place of the lane's own is this run's, and the end removes what is left
+    command_link = os.readlink(COMMAND_LINK) if os.path.islink(COMMAND_LINK) else None
+    app = f"{scratch}/QotaFolio.app"
+    subprocess.run(["/usr/bin/ditto", LANE_APP, app], check=True)
+
+    # Claude Code's link and its session, through the copy's connect errand.
+    p = subprocess.Popen([f"{ROOT}/tools/standin", "six", "--app", app], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    told = p.stdout.read()
+    p.wait()
+    standin.append(next((line.split(" ", 1)[1] for line in told.splitlines() if line.startswith("logs ")), None))
+    open(f"{evidence}/session.txt", "w").write(told)
+    check("a stand-in session loaded the plugin through the link that the copy's connect errand made", p.returncode == 0,
+          " / ".join(told.strip().splitlines()[-3:]))
+    if not standin[0]:
+        return
+    home = f"{standin[0]}/home"
+    for part in ("connect.txt", "plugins.json"):
+        if os.path.exists(f"{standin[0]}/{part}"):
+            shutil.copy(f"{standin[0]}/{part}", f"{evidence}/{part}")
+    data = f"{home}/.claude/plugins/data/qotafolio-skills-dir"
+    build = next((line.split()[1].rstrip(",") for line in told.splitlines() if line.startswith("build ")), "?")
+    if os.path.isdir(data):
+        say(f"    Claude Code {build} made its data folder for the plugin in the session")
+    else:
+        os.makedirs(data)
+        say(f"    Claude Code {build} made no data folder for the plugin in the session, so it was made by hand, empty")
+
+    # The lane's own places, as the app makes them.
+    os.makedirs(SUPPORT)
+    stored = make_store(OWN["store"])
+    check("the lane's migrate writes the store", stored, f"see {evidence}/store.txt")
+    os.makedirs(OWN["caches"])
+    open(f"{OWN['caches']}/qfv-uninstall", "w").write("a cache of the lane\n")
+    os.makedirs(OWN["HTTP storage"])
+    open(OWN["cookies"], "wb").write(b"")
+    subprocess.run(["/usr/bin/defaults", "write", ID, "qfvUninstall", "-bool", "YES"], check=True)
+    for _ in range(50):  # cfprefsd writes the file a moment after
+        if os.path.exists(OWN["preferences file"]):
+            break
+        time.sleep(0.1)
+    before = listing("before", home, app)
+    missing = [name for name, is_there in before.items() if not is_there]
+    check("every place is there before the errand", not missing, f"{missing} are not")
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith("QOTAFOLIO_")}
+    env.update({"QOTAFOLIO_ERRAND": "uninstall", "QOTAFOLIO_CLAUDE_HOME": home}, **({"QOTAFOLIO_ERRAND_ACCESS": "1"} if ACCESS else {}))
+    p = subprocess.run([f"{app}/Contents/MacOS/QotaFolio"], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    said = p.stdout.splitlines()
+    open(f"{evidence}/errand.txt", "w").write(p.stdout + p.stderr + f"exit {p.returncode}\n")
+    say(f"--- the errand, exit {p.returncode}")
+    for line in said:
+        say(f"    {line}")
+    gone = {line.split()[1] for line in said if line.startswith("QF_GONE ")}
+    want = {"preferences", "files", "commandLink", "claudeCodeLink", "claudeCodeData", "app"}
+    check("the errand removes every place of the table, and exits 0", p.returncode == 0 and want <= gone,
+          f"exit {p.returncode}; not gone: {sorted(want - gone)}; left: {[l for l in said if l.startswith('QF_LEFT')]}")
+    if ACCESS:
+        access = next((line for line in said if line.startswith("QF_ACCESS ")), None)
+        say(f"    the Accessibility entry: {access or 'no QF_ACCESS line'}")
+        check("the errand resets the Accessibility entry", access is not None and access.split()[1] == "1", access or "no QF_ACCESS line")
+    else:
+        check("the errand leaves the Accessibility entry, as a run without --access must", "QF_SKIPPED accessibility" in said,
+              "it printed no QF_SKIPPED accessibility")
+
+    after = listing("after", home, app)
+    left = [name for name, is_there in after.items() if is_there] + swept()
+    check("the listing after finds nothing by the lane's identity", not left, f"{left} are there")
+    now = os.readlink(COMMAND_LINK) if os.path.islink(COMMAND_LINK) else None
+    check("the owner's ~/.local/bin/qota leads where it led before", now == command_link, f"it led to {command_link}, and now to {now}")
+    trashed = next((line.split(" ", 1)[1] for line in said if line.startswith("QF_TRASHED ")), None)
+    if trashed and trashed.endswith(".app") and "/.Trash/" in trashed and os.path.isdir(trashed):
+        trash.append(trashed)
+        shutil.rmtree(trashed)
+    check("the copy went to the Trash, and is deleted from it", trashed is not None and not os.path.lexists(trashed),
+          "the errand printed no QF_TRASHED" if trashed is None else f"{trashed} is still there")
+    say("--- what the listing does not read")
+    for line in NOT_READ:
+        say(f"    {line}")
+
+
+def interrupted(signum, frame):
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGTERM, interrupted)
+signal.signal(signal.SIGINT, interrupted)
+scratch = tempfile.mkdtemp(prefix="qfu-", dir="/tmp")
+standin, made, trash = [], [], []
+try:
+    main(scratch, standin)
+except KeyboardInterrupt:
+    check("the run was not interrupted", False, "it was")
+except Exception as err:
+    import traceback
+    open(f"{evidence}/error.txt", "w").write(traceback.format_exc())
+    check("the run ended as written", False, f"{type(err).__name__}: {err}; see {evidence}/error.txt")
+finally:
+    shutil.rmtree(scratch, ignore_errors=True)
+    for folder in standin + trash:
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+    if made:  # what a run that stopped before the errand, or an errand that failed, left of the lane's own
+        for path in OWN.values():
+            if os.path.isdir(path):
+                shutil.rmtree(path, ignore_errors=True)
+            elif os.path.lexists(path):
+                os.remove(path)
+        subprocess.run(["/usr/bin/defaults", "delete", ID], capture_output=True)
+    failed = [c for c in checks if not c[1]]
+    if failed:
+        say(f"uninstall: fail, {len(failed)} of {len(checks)} checks: {failed[0][0]}: {failed[0][2]}")
+    else:
+        say(f"uninstall: pass, {len(checks)} checks, evidence {evidence}")
+    sys.exit(1 if failed else 0)

@@ -22,7 +22,8 @@ final class ProductionAppRuntime {
     private let scheduler: AppCandidacyScheduler
 
     private let updater: any AppUpdater
-    private let launchAtLogin: any LoginAtStartupControlling
+    /// The Health list reads it, for the line about opening at login.
+    let launchAtLogin: any LoginAtStartupControlling
 
     private let privacy: ScreenPrivacy
     private let alertPreferences: AlertPreferences
@@ -36,6 +37,11 @@ final class ProductionAppRuntime {
     private let settingsPresenter: SettingsWindowPresenter
     /// The one place that says whether a Deck may be on screen.
     let deckSwitch: DeckSwitch
+    /// The Health list as the panel's first steps and Settings read it. `AppContainer` attaches its reading.
+    let health: HealthBoard
+    /// Connect Claude Code: its state and the press, for Settings, the first steps and the Health list. None for a
+    /// build that connects no Claude Code: a development build or a lane whose launch named no scratch home.
+    let claudeCode: ClaudeCodeConnection?
 
     private var started = false
     #if DEBUG
@@ -151,6 +157,11 @@ final class ProductionAppRuntime {
         #else
         let deckSwitch = DeckSwitch(defaults: .standard)
         #endif
+        // At each launch a link of QotaFolio's is pointed at this app again, so a moved app stays connected.
+        let claudeCode = edges.claudeHome.map { ClaudeCodeConnection(app: Bundle.main.bundleURL, home: $0) }
+        if let kept = claudeCode?.keep() {
+            Logger(subsystem: identity.bundleID, category: "link").notice("~/.claude/skills/qotafolio: \(String(describing: kept), privacy: .public)")
+        }
         #if DEBUG
         // The photographer's choices are set as the person's own, so the Settings pickers show them.
         if let photography = edges.photography {
@@ -169,6 +180,9 @@ final class ProductionAppRuntime {
         )
 
         let settingsRoute = ProductionSettingsRoute()
+        let health = HealthBoard(defaults: .standard, actions: .app(
+            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser
+        ))
         let statusMenu = ProductionStatusMenuController(
             updater: updater.settings,
             store: store,
@@ -200,6 +214,7 @@ final class ProductionAppRuntime {
                     addFlow: addFlow,
                     visibility: visibility,
                     privacy: privacy,
+                    health: health,
                     menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
                 )
                 .environment(\.appClock, clock)
@@ -228,7 +243,7 @@ final class ProductionAppRuntime {
         }
 
         let uninstall = Uninstall(
-            // The vault, not the Keychain store under it. "Remove My Data" ends the grants it
+            // The vault, not the Keychain store under it. "Uninstall QotaFolio…" ends the grants it
             // deletes, and the refresh token that ends one never leaves the vault -- so the vault
             // is what does it, with the same `revokers` dictionary Disconnect already uses.
             credentials: vault,
@@ -242,7 +257,8 @@ final class ProductionAppRuntime {
                 },
                 removeStatusItem: { statusItem.clearSavedStateAndRemove() },
                 quit: { requestApplicationTermination() }
-            )
+            ),
+            claudeHome: edges.claudeHome
         )
 
         let settingsPresenter = SettingsWindowPresenter(
@@ -259,6 +275,7 @@ final class ProductionAppRuntime {
             appearance: appearancePreferences,
             stripShows: stripPreferences,
             deck: deckSwitch,
+            health: health,
             clock: clock,
             browser: browser
         )
@@ -290,7 +307,9 @@ final class ProductionAppRuntime {
             panelController: panelController,
             uninstall: uninstall,
             settingsPresenter: settingsPresenter,
-            deckSwitch: deckSwitch
+            deckSwitch: deckSwitch,
+            health: health,
+            claudeCode: claudeCode
         )
         #if DEBUG
         if let photography = edges.photography {
@@ -326,7 +345,9 @@ final class ProductionAppRuntime {
         panelController: any PanelToggling,
         uninstall: Uninstall,
         settingsPresenter: SettingsWindowPresenter,
-        deckSwitch: DeckSwitch
+        deckSwitch: DeckSwitch,
+        health: HealthBoard,
+        claudeCode: ClaudeCodeConnection?
     ) {
         self.log = log
         self.network = network
@@ -350,6 +371,8 @@ final class ProductionAppRuntime {
         self.uninstall = uninstall
         self.settingsPresenter = settingsPresenter
         self.deckSwitch = deckSwitch
+        self.health = health
+        self.claudeCode = claudeCode
     }
 
     /// The one thing a quit waits for.

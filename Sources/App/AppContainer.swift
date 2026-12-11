@@ -25,10 +25,17 @@ final class AppContainer {
     private init(runtime: ProductionAppRuntime, deckReport: URL? = nil) {
         self.runtime = runtime
         let identity = AppIdentity.current
-        hub = AppHub(socket: identity.hubSocket(home: .homeDirectory), subsystem: identity.bundleID,
-                     posted: { [catalog = runtime.catalog, store = runtime.store] week in
-                         SessionWork.report(week, among: catalog.accounts, to: store)
-                     })
+        let health = Self.health(runtime: runtime, identity: identity)
+        let hub = AppHub(socket: identity.hubSocket(home: .homeDirectory), subsystem: identity.bundleID,
+                         posted: { [catalog = runtime.catalog, store = runtime.store] week in
+                             SessionWork.report(week, among: catalog.accounts, to: store)
+                         },
+                         health: { health.text(weeks: $0) })
+        self.hub = hub
+        // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks. A press of
+        // Connect makes the link, and the board reads the lines again at once, so the line says what the press did.
+        runtime.health.attach(read: { health.lines(weeks: await hub.weeks()) },
+                              connectClaudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.connect() })
         decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
         if decks == nil {
             Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
@@ -36,6 +43,29 @@ final class AppContainer {
         #if DEBUG
         if let decks, let deckReport { self.deckReport = DeckReport(holder: decks, file: deckReport) }
         #endif
+    }
+
+    /// The Health list's side of the app: each fact read where the app keeps it. `qota doctor` asks the hub for its text.
+    private static func health(runtime: ProductionAppRuntime, identity: AppIdentity) -> HealthHost {
+        HealthHost(
+            version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
+            accounts: { [catalog = runtime.catalog] in catalog.accounts },
+            newestReadings: { [store = runtime.store] in store.readings.values.compactMap(\.last) },
+            refusal: { [catalog = runtime.catalog] in catalog.reason(of: $0) },
+            deckIsOn: { [deck = runtime.deckSwitch] in deck.isOn },
+            // A build that connects nothing has no Claude Code line, as one with no login item has none for it.
+            claudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.reading() },
+            // Only the release identity has a login item.
+            login: { [login = runtime.launchAtLogin] in
+                guard identity.bundleID == AppIdentity.productionBundleID else { return nil }
+                login.refresh()
+                return switch login.status {
+                case .enabled: .on
+                case .disabled: .off
+                case .requiresApproval: .waitingForApproval
+                }
+            }
+        )
     }
 
     static func make() async throws -> AppContainer {
