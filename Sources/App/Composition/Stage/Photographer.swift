@@ -15,6 +15,8 @@ import QotaFolioKit
 ///
 /// - `QOTAFOLIO_UI_DECK=1` — the lane may show the Deck over iTerm2. A lane shows none without it, because
 ///   its app runs a hub, and a Deck would appear on the owner's screen.
+/// - `QOTAFOLIO_UI_DECK_REPORT=<file>` — the lane writes what its Decks show into that file, for `qfv deck`:
+///   `DeckReport` says what each line holds.
 ///
 /// It prints `QF_PANEL_RESIZE` for every height the panel takes, and `QF_KEY_EVENT` and `QF_MOUSE_EVENT`
 /// for every key and mouse button the app receives. The stage posts no key, so a `QF_KEY_EVENT` line is
@@ -28,6 +30,7 @@ final class Photographer {
         var namesHiddenByHand = false
         var settingsTab: SettingsTab?
         var showsDeck = false
+        var deckReport: URL?
 
         init(environment: [String: String]) {
             switch environment["QOTAFOLIO_UI_APPEARANCE"] {
@@ -38,6 +41,7 @@ final class Photographer {
             stripShows = environment["QOTAFOLIO_UI_STRIP"].flatMap(StripShows.init(rawValue:))
             namesHiddenByHand = environment["QOTAFOLIO_UI_HIDE_NAMES"] == "1"
             showsDeck = environment["QOTAFOLIO_UI_DECK"] == "1"
+            deckReport = environment["QOTAFOLIO_UI_DECK_REPORT"].map { URL(fileURLWithPath: $0) }
             settingsTab = environment["QOTAFOLIO_UI_OPEN_SETTINGS"].flatMap(SettingsTab.init(rawValue:))
         }
     }

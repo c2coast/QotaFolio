@@ -116,6 +116,10 @@ targets:
       # The Deck's switch: the one place that says whether a Deck may be on screen.
       - path: app/settings/deck
         excludes: ["tests/**"]
+      # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each iTerm2 window
+      # that shows one. Compiled here beside the hub's hold, so the app holds one copy of the Deck's libraries.
+      - path: app/deck/holder
+        excludes: ["tests/**"]
     dependencies:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: Kit, link: true }
@@ -123,6 +127,9 @@ targets:
       - { target: Store, link: true }
       - { target: Hub, link: true }
       - { target: DeckHost, link: true }
+      - { target: DeckPanel, link: true }
+      - { target: DeckWindow, link: true }
+      - { target: ITerm2, link: true }
       - { package: QotaFolioCore, product: QotaFolioCoreXcode }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB }
@@ -586,7 +593,7 @@ targets:
     platform: macOS
     sources:
       - path: app/deck
-        excludes: ["tests/**", "proof/**", "window/**"]
+        excludes: ["tests/**", "proof/**", "window/**", "holder/**"]
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -678,6 +685,7 @@ targets:
         excludes: ["tests/**", "panel/**"]
     dependencies:
       - { target: ITerm2 }
+      - { target: Kit }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -692,6 +700,7 @@ targets:
     dependencies:
       - { target: DeckWindow }
       - { target: ITerm2 }
+      - { target: Kit }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -729,6 +738,24 @@ targets:
       - { target: DeckWindow }
       - { target: ITerm2 }
       - { target: DeckProof }
+      - { target: Kit }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The holder's tests, with no host application: a hand-written Mac and stand-in Decks that are never put on screen.
+  # They compile the holder from source, as the app's framework does.
+  DeckHolderTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/deck/holder
+    dependencies:
+      - { target: DeckPanel }
+      - { target: DeckHost }
+      - { target: DeckWindow }
+      - { target: ITerm2 }
       - { target: Kit }
     settings:
       base:
@@ -927,7 +954,7 @@ targets:
 schemes:
   QotaFolio:
     build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, DeckWindowTests, DeckPanelTests] }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:

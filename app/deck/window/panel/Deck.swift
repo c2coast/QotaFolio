@@ -18,6 +18,11 @@ public final class WindowDeck {
     public let host: DeckHost
     /// The panel's frame on the screen, with the origin at the bottom left of the primary screen.
     public var frame: CGRect { panel.frame }
+    /// Whether the panel is the key window. It never is: a proof reads it.
+    public var isKey: Bool { panel.isKeyWindow }
+    /// Called when a look finds the window off the screen's list: minimized, on another Space, or closed. The holder
+    /// asks iTerm2's windows which.
+    public var windowGone: (@MainActor () -> Void)?
 
     let panel: Panel
     private let mac: Mac
@@ -128,6 +133,7 @@ public final class WindowDeck {
             place()
         case .gone:
             windowFrame = nil
+            windowGone?()
         }
         if windowFrame == nil || !wanted {
             set(.out)

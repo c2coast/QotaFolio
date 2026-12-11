@@ -1,6 +1,7 @@
 import ITerm2
+import Kit
 
-/// A Claude Code session, known by the identity the Room gives it. It is a plain value, so this folder imports no Kit.
+/// A Claude Code session, known by the identity the Room gives it: `Deck.session`.
 public nonisolated struct SessionID: Hashable, Sendable, Comparable {
     public let rawValue: String
 
@@ -11,11 +12,6 @@ public nonisolated struct SessionID: Hashable, Sendable, Comparable {
     public static func < (lhs: SessionID, rhs: SessionID) -> Bool {
         lhs.rawValue < rhs.rawValue
     }
-}
-
-/// Whether a session's pane has the focus, as Claude Code tells the mod. A build that cannot tell says `unknown`.
-public nonisolated enum Focus: Equatable, Sendable {
-    case focused, blurred, unknown
 }
 
 /// What an event is read against: whether iTerm2 is the active app, and iTerm2's front window, which the window list
@@ -77,6 +73,13 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
             focus[session] = nil
             unbind(session)
         }
+    }
+
+    /// A window that iTerm2 no longer has is closed: the binding forgets every window that is not in `open`, the
+    /// windows iTerm2 has now, on screen or not. A closed window's Deck closes, and its sessions bind again when they
+    /// next get the focus. A minimized window, or one on another Space, is still open.
+    public mutating func keep(windows open: Set<WindowNumber>) {
+        order = order.filter { open.contains($0.key) }
     }
 
     /// The session whose cards each window's Deck shows. A window with no entry has no Deck.

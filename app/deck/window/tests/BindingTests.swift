@@ -130,4 +130,20 @@ struct BindingTests {
         _ = run.play(.focus(Self.a, .focused), Self.world(front: Self.w1))
         #expect(run.play(.firstAgent(Self.a), Self.world(front: Self.w2)) == [Self.w1: Self.a])
     }
+
+    @Test("A closed window is forgotten: its Deck goes, the other window's stays, and its session binds again by the focus")
+    func closedWindow() {
+        var run = Run()
+        _ = run.play(.focus(Self.a, .focused), Self.world(front: Self.w1))
+        _ = run.play(.firstAgent(Self.a), Self.world(front: Self.w1))
+        _ = run.play(.focus(Self.b, .focused), Self.world(front: Self.w2))
+        #expect(run.play(.firstAgent(Self.b), Self.world(front: Self.w2)) == [Self.w1: Self.a, Self.w2: Self.b])
+        run.binding.keep(windows: [Self.w2])
+        #expect(run.binding.shown == [Self.w2: Self.b], "w1 is closed; a minimized window would still be in the set")
+        run.binding.keep(windows: [Self.w1, Self.w2])
+        #expect(run.binding.shown == [Self.w2: Self.b], "a window that comes back does not bring its sessions with it")
+        #expect(run.play(.focus(Self.a, .focused), Self.world(front: Self.w1)) == [Self.w1: Self.a, Self.w2: Self.b])
+        run.binding.keep(windows: [])
+        #expect(run.binding.shown == [:], "iTerm2 quit")
+    }
 }

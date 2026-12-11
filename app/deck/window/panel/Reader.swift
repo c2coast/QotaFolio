@@ -37,6 +37,15 @@ public enum WindowReader {
         NSRunningApplication.runningApplications(withBundleIdentifier: ITerm2Identity.bundleID).first?.processIdentifier
     }
 
+    /// Every window iTerm2 has now, on screen or not: a minimized window, one on another Space and one of a hidden
+    /// app are here, and a closed one is not. None when iTerm2 does not run. One read costs about 1.1 ms on this Mac,
+    /// so it is read when a Deck's window leaves the screen, not on a loop.
+    public static func iTerm2Windows() -> Set<WindowNumber> {
+        guard let owner = iTerm2() else { return [] }
+        let info = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]
+        return Set(records(info ?? []).filter { $0.owner == owner }.map(\.number))
+    }
+
     /// iTerm2's front window now, or nil when iTerm2 has no window on screen.
     public static func iTerm2Front() -> WindowRecord? {
         guard let owner = iTerm2() else { return nil }

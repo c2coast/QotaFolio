@@ -64,14 +64,14 @@ export const deck = [
   },
   {
     folder: "app/deck/window/",
-    imports: ["CoreGraphics", "Foundation", "ITerm2"],
-    importFix: "The window's rules are pure: they take what the app reads of the Mac as values, and say what the panel does. The panel, which imports AppKit, is in a folder of its own below this one.",
+    imports: ["CoreGraphics", "Foundation", "ITerm2", "Kit"],
+    importFix: "The window's rules are pure: they take what the app reads of the Mac as values, and Kit's decks and focus, and say what the panel does. The panel, which imports AppKit, is in a folder of its own below this one.",
     calls: rules("The Deck window's rules"),
   },
   {
     folder: "app/deck/window/tests/",
-    imports: ["CoreGraphics", "DeckWindow", "Foundation", "ITerm2", "Testing"],
-    importFix: "The window's rules are tested on values written by hand, on a clock the test gives them, and nothing else.",
+    imports: ["CoreGraphics", "DeckWindow", "Foundation", "ITerm2", "Kit", "Testing"],
+    importFix: "The window's rules are tested on values written by hand, Kit's decks among them, on a clock the test gives them, and nothing else.",
     calls: rules("A test of the Deck window's rules"),
   },
   {
@@ -87,6 +87,25 @@ export const deck = [
     calls: [
       ...panel("A test of the Deck's panel"),
       { call: "an order on screen", pattern: /\.order\s*\(|\borderOut\b|\borderBack\b|\bisVisible\b/g, fix: "A test never orders the panel in or out. Give the Deck a Mac whose order records what it was told." },
+    ],
+  },
+  {
+    folder: "app/deck/holder/",
+    imports: ["AppKit", "DeckPanel", "DeckWindow", "Foundation", "ITerm2", "Kit", "OSLog"],
+    importFix: "The holder reads the hub's decks and the switch as streams it is handed, the binding's rules from DeckWindow, the Mac's front app and window list, and keeps the panel's Decks. It needs nothing of the hub, the settings or the stage.",
+    calls: [
+      ...panel("The holder of the Decks"),
+      { call: "a knob of the stage", pattern: /QOTAFOLIO_\w+|ProcessInfo/g, fix: "The holder knows no stage. A lane's launch hands the report its file." },
+      { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "The holder keeps each Deck's place in the preferences it is handed. The app hands it UserDefaults.standard." },
+    ],
+  },
+  {
+    folder: "app/deck/holder/tests/",
+    imports: ["DeckWindow", "Foundation", "ITerm2", "Kit", "Testing"],
+    importFix: "The holder's tests give it a Mac written by hand and stand-in Decks, and need nothing else.",
+    calls: [
+      ...panel("A test of the holder"),
+      { call: "a real Deck", pattern: /\bWindowDeck\b|\bWindowReader\b|\bNSWorkspace\b/g, fix: "A test of the holder never makes a real Deck or reads the Mac. Hand it a Mac of its own and stand-in Decks." },
     ],
   },
   {
