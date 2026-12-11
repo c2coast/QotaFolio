@@ -1,0 +1,50 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Opus 5.5 · API Usage Billing
+ ▝▝   ▝▝   /private/tmp/qf-standin-cast-2.1.341-h37r6b9s/work
+
+
+❯ Look at the notes two ways.
+
+⏺ Two agents will look.
+
+⏺ 2 background agents launched (↓ to manage)
+   ├ Watch the export run
+   └ Read the exporter code
+
+⏺ Done.
+
+✻ Waiting for 2 background agents to finish
+
+⏺ Agent "Watch the export run" is waiting on its own background work · 0s
+
+⏺ Done.
+
+✻ Waiting for 1 background agent to finish
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · 2 background tasks · ↓ to manage
+
+  ⏺ main
+  ◯ general-purpose  waiting on 1 shell · Watch the export run · since 17:27
+  ◯ general-purpose  Read the exporter code                                                                                                28s · ↓ 8.0k tokens

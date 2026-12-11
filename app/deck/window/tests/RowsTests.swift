@@ -57,6 +57,23 @@ struct RowsTests {
         Case(screen: "agents-6-w41", rows: AgentRows(first: 18, last: 22, rule: 15, namesEnd: 19, timesBegin: 20)),
         // 24 rows of 60 show five: "Check the notes…" is 16 cells from 21, so 37, and the time one space after, 38.
         Case(screen: "agents-6-w60", rows: AgentRows(first: 18, last: 23, rule: 15, namesEnd: 37, timesBegin: 38)),
+        // Three agents with the second selected, "❯" in the first cell of line 48: the same lines, names and times as
+        // `agents-3-w160`, because the selection moves nothing.
+        Case(screen: "selected-3-w160", rows: AgentRows(first: 46, last: 49, rule: 43, namesEnd: 59, timesBegin: 137)),
+        // Six agents with the sixth viewed: the list scrolls by one, so the rows are bravo to foxtrot on 44 to 48, the main
+        // row on 43 reads "◯ main" with "↑ 1 more" at its right, foxtrot's mark is "⏺" under "❯", and line 49, where
+        // "↓ 1 more" was, is blank. The prompt's lower rule is on 40, and the upper on 38 carries foxtrot's name. Every
+        // name is 25 or 27 cells, so they end at 21 + 27 = 48, and every right text, "28s · ↓ 35.0k tokens" and its
+        // like, is 20 cells, so 138. The block keeps line 49: the same as `agents-6-w160`.
+        Case(screen: "viewed-6-w160", rows: AgentRows(first: 43, last: 49, rule: 40, namesEnd: 48, timesBegin: 138)),
+        // Two agents, the first waiting on its shell: main on 47, the agents on 48 and 49, the lower rule on 44. The
+        // waiting row has no time, so its name runs to its end: "waiting on 1 shell · Watch the export run · since
+        // 17:27" is 55 cells from 21, so 76. The other's "28s · ↓ 8.0k tokens" is 19 cells, so 158 - 19 = 139.
+        Case(screen: "shell-w160", rows: AgentRows(first: 47, last: 49, rule: 44, namesEnd: 76, timesBegin: 139)),
+        // The state the owner met: the waiting agent viewed and selected, "❯ ⏺" on 48, and "◯ main" on 47. The upper
+        // rule on 42 carries the agent's name, and the lower is on 44. "since 17:29" is as long as "since 17:27", so the
+        // block is the same as `shell-w160`.
+        Case(screen: "shell-viewed-w160", rows: AgentRows(first: 47, last: 49, rule: 44, namesEnd: 76, timesBegin: 139)),
     ]
 
     @Test("A recorded screen gives its block's lines, the column where the names end and the column where the times begin", arguments: cases)
@@ -103,6 +120,22 @@ struct RowsTests {
         let copy = Array(lines[43...49])
         lines.replaceSubrange(0..<7, with: copy)
         #expect(AgentRows.find(in: lines)?.first == 46)
+    }
+
+    @Test("The viewed mark counts as an agent's only while the main row says that an agent is viewed")
+    func viewedMark() {
+        // The owner's state with "⏺ main" in place of "◯ main": the waiting row's "⏺" and no time read as the transcript's.
+        var lines = Screen.lines("shell-viewed-w160")
+        lines[47] = "  ⏺ main"
+        #expect(AgentRows.find(in: lines) == nil)
+    }
+
+    @Test("A scrolled list keeps the line of \"↓ n more\" only while it is blank")
+    func scrolledFoot() {
+        // The six agents viewed, with text where line 49 was blank: the block is stale.
+        var lines = Screen.lines("viewed-6-w160")
+        lines[49] = "  ⎿  something that was said afterwards"
+        #expect(AgentRows.find(in: lines) == nil)
     }
 
     /// The foot of a pane around one agent row: a prompt's rules, a mode line and the main row.

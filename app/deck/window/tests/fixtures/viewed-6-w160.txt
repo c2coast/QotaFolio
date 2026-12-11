@@ -1,0 +1,50 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Sonnet 5.5 with medium effort · API Usage Billing
+ ▝▝   ▝▝   /private/tmp/qf-standin-cast-2.1.341-morfbp24/work
+
+
+› From main
+❯ Check the notes for foxtrot.
+
+⏺ Looking.
+
+  Running 7 shell commands · 2s…
+  ⎿  $ sleep 4 (3s)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✽ Recombobulating… (28s · ↓ 95.0k tokens)
+  ⎿  Tip: Start small, ask Claude for a plan, and check its edits
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── Check the notes for foxtrot ─
+❯ Message @general-purpose…
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ↑/↓ to select · ctrl+x ctrl+k to stop all agents
+
+  ◯ main                                                                                                                                              ↑ 1 more
+  ◯ general-purpose  Check the notes for bravo                                                                                            28s · ↓ 35.0k tokens
+  ◯ general-purpose  Check the notes for charlie                                                                                          28s · ↓ 50.0k tokens
+  ◯ general-purpose  Check the notes for delta                                                                                            28s · ↓ 65.0k tokens
+  ◯ general-purpose  Check the notes for echo                                                                                             28s · ↓ 80.0k tokens
+❯ ⏺ general-purpose  Check the notes for foxtrot                                                                                          28s · ↓ 95.0k tokens
+
