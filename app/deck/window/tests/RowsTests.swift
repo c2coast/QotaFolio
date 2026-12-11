@@ -103,7 +103,7 @@ struct RowsTests {
     func wideNames() {
         // As the pane's rows give it: the mark and its spaces are 4 cells, "日本語" is three wide characters, each with its
         // space, 6 cells, two spaces, "名前" 4 cells, and ten spaces. So the names end at 4 + 6 + 2 + 4 = 16, and "3s" begins
-        // at 16 + 10 = 26. Counting each wide character as two would have said 22 and 32.
+        // at 16 + 10 = 26.
         let row = "  ◯ " + "日 本 語 " + "  " + "名 前 " + String(repeating: " ", count: 10) + "3s"
         #expect(row.count == 28)
         #expect(AgentRows.find(in: Self.foot(row)) == AgentRows(first: 5, last: 6, rule: 2, namesEnd: 16, timesBegin: 26))

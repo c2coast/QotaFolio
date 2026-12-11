@@ -312,7 +312,6 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
         signals = f"{logs}/work"
         started["tty"] = tty
 
-        # rest: the Deck over the rows, and a quiet minute
         if not wait_for(lambda: latest() and J.deck_of(latest(), ctx["app"]) is not None, 5):
             say("no Deck came onto the window list within 5 s of the first agent")
         else:
@@ -363,7 +362,6 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
                 time.sleep(1.6)
                 if osa_step("tabback", "tab back", f'tell application id "{J.ITERM}" to tell (first tab of (window id {script_id})) to select'):
                     steps["tabback"]["looks"] = looks(steps["tabback"]["done"])
-            # A font that makes the cell clearly different from the one the session has: larger, or smaller when it is already large.
             seen = (J.pane_of(steps["tabback"]["looks"][-1]) if steps.get("tabback") else None) or J.pane_of(first_look)
             font = "Menlo-Regular 11" if seen and seen["cell"][3] >= 24 else "Menlo-Regular 18"
             issue = ms()
@@ -455,7 +453,7 @@ def stop_all(started, evidence, skill, lane):
     if started["window"] is not None:
         window, tty = started["window"], started["tty"] or ""
         try:
-            time.sleep(1.0)  # the session's end first, and then its shells
+            time.sleep(1.0)
             subprocess.run(["/usr/bin/osascript", "-e", f'tell application id "{J.ITERM}"\n  try\n    tell (window id {window})\n      repeat with t in tabs\n        repeat with s in sessions of t\n'
                             f'          try\n            if (tty of s) is not {as_string(tty)} then tell s to write text "exit"\n          end try\n        end repeat\n      end repeat\n    end tell\n  end try\nend tell'],
                            capture_output=True, text=True, timeout=15)

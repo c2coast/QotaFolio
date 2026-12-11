@@ -324,7 +324,7 @@ def run_tty(command, env, work, logs, script, seconds):
             break
         if done is None and complete(logs, script):
             done = time.time()
-        if done and time.time() - done > 1.5:  # a moment for what the session still writes
+        if done and time.time() - done > 1.5:
             reason = "every answer came"
             break
         time.sleep(0.1)

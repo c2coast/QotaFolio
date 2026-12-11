@@ -48,7 +48,6 @@ public final class WindowDeck {
     /// The places kept in the preferences, read anew each time, so two Decks never hold two copies of the one place.
     var memory: DeckMemory { DeckMemory(stored: preferences.data(forKey: DeckMemory.key)) }
 
-    // What the Deck and its hand share.
     var follower = Follower()
     var gesture: Gesture?
     /// Each settle home, so one that was interrupted does not end the drag that interrupted it.

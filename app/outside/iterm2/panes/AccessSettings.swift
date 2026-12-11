@@ -9,7 +9,6 @@ import Foundation
 ///   SecurityPrivacyExtension on 27.2.1, which still carries the anchor `Privacy_Accessibility`.
 /// - From macOS 27.3 Apple's release notes split it into "System & App Protection Override" and "Accessibility".
 ///   Which of the two holds a program that only reads another app's windows is not stated, so the row names both.
-///   The anchor of the new panes was not read, so the old one stands until it is.
 public nonisolated struct AccessSettings: Equatable, Sendable {
     /// The names a person may find the switch under, the likeliest first. One name before macOS 27.3.
     public let paneNames: [String]
