@@ -25,7 +25,7 @@ enum Hand {
             {"id": "\(id)", "kind": "subagent", "parent": "\(parent)", "name": \(q(name)), "description": \(q(description)),
              "type": \(q(type)), "model": \(q(model)), "effort": \(q(effort)), "context": \(context), "status": "\(status)",
              "doing": {"phase": "\(phase)", "since": \(at(started))\(doing.isEmpty ? "" : ", " + doing)}, "startedAt": \(at(started)),
-             "endedAt": \(ended), "failure": \(q(failure)), "answer": null, "lines": [\(lines.joined(separator: ","))]}
+             "endedAt": \(ended), "failure": \(q(failure)), "lines": [\(lines.joined(separator: ","))]}
             """
     }
 

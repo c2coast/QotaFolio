@@ -49,7 +49,7 @@ struct RoomContractTests {
         var room = Room()
         var fresh: [Bool] = []
         func take(_ posts: ArraySlice<Recorded>) {
-            for post in posts { fresh.append(room.take(post.body, from: post.pid, at: post.at)) }
+            for post in posts { fresh.append(room.take(post.body, from: post.pid, at: post.at).fresh) }
         }
 
         // After the 19th post the leaf runs its Bash call, and each agent above it waits on it. 01:25:45 UTC.
@@ -71,23 +71,17 @@ struct RoomContractTests {
 
             """)
 
-        // After the last post every agent has ended but the main loop, which is idle. 01:25:55 UTC.
+        // After the last post every agent has ended but the main loop, which is idle, so the room lists none. 01:25:55 UTC.
         take(posts[19...])
         let end: Int64 = 1_796_865_955_000
         #expect(room.text(for: Self.asker, agent: nil, width: nil, at: end, zone: Self.utc) == """
-            room · work · 01:25:55 · 6 agents: 5 finished, 1 failed
+            room · work · 01:25:55 · no agents
             lead · opus-5-5 medium · 1% · idle · 2s
-              1 chain level one · opus-5-5 medium · 1% · finished 8s ago: "LEVEL-1-FINAL child said:"
-                2 chain level two · sonnet-5-5 low · 1% · finished 9s ago: "LEVEL-2-FINAL child said:"
-                  3 chain level three · haiku-5-5 low · 1% · finished 9s ago: "LEAF-FINAL-ANSWER the leaf finished its tool call."
-              4 fan quick leaf · haiku-5-5 high · 1% · finished 2s ago: "LEAF-FINAL-ANSWER the leaf finished its tool call."
-              5 fan slow sleeper · sonnet-5-5 medium · 1% · finished 5s ago: "SLOW-FINAL slept."
-              6 fan failing one · opus-5-5 medium · ctx – · failed 8s ago: "API Error: 400 QF stand-in refuses this request on purpose"
 
             """)
         #expect(room.text(for: Self.asker, agent: "lead", width: nil, at: end, zone: Self.utc) == """
             lead · opus-5-5 medium · 1% · idle · 2s
-            started at 01:25:38 · its agents: 1 (finished), 4 (finished), 5 (finished), 6 (failed)
+            started at 01:25:38
             01:25:38  from user: QF-ROOM
             01:25:38  Main launches a chain three levels deep.
             01:25:39  launched 1 "chain level one"

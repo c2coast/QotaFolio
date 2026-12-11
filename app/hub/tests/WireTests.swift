@@ -45,16 +45,19 @@ struct WireTests {
         #expect(throws: Wire.Refusal.malformed) { try wire.read(Array("hello\r\n\r\n".utf8)) }
     }
 
-    @Test("The path asks the question: a session's post, the room with its agent and width, another version, or nothing known")
+    @Test("The path asks the question: a session's post in protocol 1 or 2, the room with its agent and width, another version, or nothing known")
     func questions() {
         func asked(_ method: String, _ target: String) -> Question { Question(Request(method: method, target: target, body: Data("{}".utf8))) }
-        #expect(asked("POST", "/v1/session") == .session(Data("{}".utf8)))
+        #expect(asked("POST", "/v1/session") == .session(Data("{}".utf8), whole: false))
+        #expect(asked("POST", "/v2/session") == .session(Data("{}".utf8), whole: true))
         #expect(asked("GET", "/v1/room") == .room(agent: nil, width: nil))
         #expect(asked("GET", "/v1/room?agent=Probe%20the%20socket&width=80") == .room(agent: "Probe the socket", width: 80))
         #expect(asked("GET", "/v1/room?agent=&width=wide") == .room(agent: nil, width: nil))
         #expect(asked("GET", "/v1/room?width=0") == .room(agent: nil, width: 1))
         #expect(asked("GET", "/v1/room?width=-9223372036854775808") == .room(agent: nil, width: 1))
-        #expect(asked("GET", "/v2/room") == .otherVersion)
+        #expect(asked("GET", "/v2/room") == .unknown)
+        #expect(asked("GET", "/v2/session") == .unknown)
+        #expect(asked("GET", "/v3/room") == .otherVersion)
         #expect(asked("POST", "/v17/session") == .otherVersion)
         #expect(asked("GET", "/v1/doctor") == .unknown)
         #expect(asked("GET", "/v1/session") == .unknown)

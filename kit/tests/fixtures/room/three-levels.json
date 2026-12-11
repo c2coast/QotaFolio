@@ -13,7 +13,6 @@
       "doing": { "phase": "ended", "since": 1796913002000, "tool": null, "writing": null },
       "startedAt": 1796912810000, "endedAt": 1796913002000,
       "failure": null,
-      "answer": "The section names three tools that no person asked for. They are tools/new fact, tools/canary and tools/replay. Decision 31 already cut the first. The canary has one user, the lead, and a run of the plugin's tests on the pinned build does its job. The replay serves the Deck page, so it moves to P14.",
       "lines": [ { "t": 1796912990000, "kind": "said", "text": "The section names three tools that no person asked for." } ]
     },
     {
@@ -23,7 +22,7 @@
       "context": { "tokens": 180000, "window": 1000000 },
       "status": "running",
       "doing": { "phase": "waiting", "since": 1796912874000, "tool": null, "writing": null },
-      "startedAt": 1796911200000, "endedAt": null, "failure": null, "answer": null,
+      "startedAt": 1796911200000, "endedAt": null, "failure": null,
       "lines": [ { "t": 1796912500000, "kind": "launched", "agent": "b7e2a9", "text": "Builder: the mod" } ]
     },
     {
@@ -35,7 +34,7 @@
       "doing": { "phase": "writing", "since": 1796913121000, "tool": null,
                  "writing": { "head": "The mod reads the list each second, and posts only the agents that changed. So a quiet session sends nothing at all and",
                               "tail": "So a quiet session sends nothing at all and" } },
-      "startedAt": 1796912500000, "endedAt": null, "failure": null, "answer": null,
+      "startedAt": 1796912500000, "endedAt": null, "failure": null,
       "lines": [
         { "t": 1796912560000, "kind": "ran", "tool": "Grep", "text": "agent.list", "result": "4 files", "ok": true, "ms": 180 },
         { "t": 1796912582000, "kind": "ran", "tool": "Bash", "text": "Run the plugin rule", "result": "exit 0 · 14 lines", "ok": true, "ms": 1200 },
@@ -59,7 +58,7 @@
       "context": { "tokens": 8000, "window": 200000 },
       "status": "running",
       "doing": { "phase": "calling", "since": 1796913123000, "tool": null, "writing": null },
-      "startedAt": 1796913050000, "endedAt": null, "failure": null, "answer": null, "lines": []
+      "startedAt": 1796913050000, "endedAt": null, "failure": null, "lines": []
     },
     {
       "id": "a3f9d2", "kind": "subagent", "parent": "main",
@@ -70,7 +69,7 @@
       "doing": { "phase": "tool", "since": 1796913122000,
                  "tool": { "name": "Bash", "caption": "Run the live room command for this session", "others": 0 },
                  "writing": null },
-      "startedAt": 1796911800000, "endedAt": null, "failure": null, "answer": null, "lines": []
+      "startedAt": 1796911800000, "endedAt": null, "failure": null, "lines": []
     },
     {
       "id": "d1a6b3", "kind": "subagent", "parent": "b7e2a9",
@@ -80,7 +79,7 @@
       "status": "failed",
       "doing": { "phase": "ended", "since": 1796912952000, "tool": null, "writing": null },
       "startedAt": 1796912790000, "endedAt": 1796912952000,
-      "failure": "API Error: 529 overloaded", "answer": null, "lines": []
+      "failure": "API Error: 529 overloaded", "lines": []
     },
     {
       "id": "9e04b1", "kind": "subagent", "parent": "7c3e58",
@@ -89,7 +88,7 @@
       "context": { "tokens": 12000, "window": 200000 },
       "status": "running",
       "doing": { "phase": "thinking", "since": 1796913113000, "tool": null, "writing": null },
-      "startedAt": 1796912100000, "endedAt": null, "failure": null, "answer": null, "lines": []
+      "startedAt": 1796912100000, "endedAt": null, "failure": null, "lines": []
     },
     {
       "id": "0f8b2d", "kind": "subagent", "parent": "7c3e58",
@@ -98,7 +97,7 @@
       "context": { "tokens": 20000, "window": 200000 },
       "status": "waiting",
       "doing": { "phase": "waiting", "since": 1796913085000, "tool": null, "writing": null },
-      "startedAt": 1796912160000, "endedAt": null, "failure": null, "answer": null, "lines": []
+      "startedAt": 1796912160000, "endedAt": null, "failure": null, "lines": []
     },
     {
       "id": "c4d8f0", "kind": "subagent", "parent": "b7e2a9",
@@ -109,7 +108,7 @@
       "doing": { "phase": "tool", "since": 1796913054000,
                  "tool": { "name": "Bash", "caption": "Run tools/standin with three levels of agents", "others": 1 },
                  "writing": null },
-      "startedAt": 1796912600000, "endedAt": null, "failure": null, "answer": null, "lines": []
+      "startedAt": 1796912600000, "endedAt": null, "failure": null, "lines": []
     },
     {
       "id": "7c3e58", "kind": "subagent", "parent": "main",
@@ -118,7 +117,7 @@
       "context": { "tokens": 340000, "window": 1000000 },
       "status": "waiting",
       "doing": { "phase": "waiting", "since": 1796913030000, "tool": null, "writing": null },
-      "startedAt": 1796911920000, "endedAt": null, "failure": null, "answer": null, "lines": []
+      "startedAt": 1796911920000, "endedAt": null, "failure": null, "lines": []
     },
     {
       "id": "6a1e9c", "kind": "subagent", "parent": "0f8b2d",
@@ -129,7 +128,7 @@
       "doing": { "phase": "tool", "since": 1796913119000,
                  "tool": { "name": "WebFetch", "caption": "https://developer.apple.com/documentation/xnu", "others": 0 },
                  "writing": null },
-      "startedAt": 1796912220000, "endedAt": null, "failure": null, "answer": null, "lines": []
+      "startedAt": 1796912220000, "endedAt": null, "failure": null, "lines": []
     }
   ]
 }

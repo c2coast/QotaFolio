@@ -41,7 +41,7 @@ struct RoomRulesTests {
         var room = Room()
         let first = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0))), from: 100, at: Self.at(0))
         let second = room.take(Self.post(Self.alpha, Self.agent("a1", "Read the plan", started: Self.at(1))), from: 100, at: Self.at(1))
-        #expect(first && !second)
+        #expect(first.fresh && !second.fresh)
         #expect(room.text(for: [], agent: nil, width: nil, at: Self.at(2), zone: Self.utc) == """
             room · alpha · 14:02:00 · 1 agent: 1 at work
             lead · opus-5-5 high · 10% · waiting on its agent · 2m00s
@@ -55,7 +55,7 @@ struct RoomRulesTests {
         var room = Room()
         _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), Self.agent("a1", "Read the plan", started: Self.at(1))), from: 100, at: Self.at(1))
         let fresh = room.take(Self.post(Self.beta, Self.main(since: Self.at(5), phase: "thinking"), Self.agent("b1", "Write the hub", started: Self.at(6))), from: 100, at: Self.at(6))
-        #expect(fresh)
+        #expect(fresh.fresh)
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(6), zone: Self.utc) == """
             room · beta · 14:06:00 · 1 agent: 1 at work
             lead · opus-5-5 high · 10% · thinking · 1m00s
@@ -94,26 +94,52 @@ struct RoomRulesTests {
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(1), zone: Self.utc) == "room: no Claude Code session is in the Room.\n")
     }
 
-    @Test("An ended agent stays ten minutes after it ended, and its number is never given again")
+    /// The listing leaves an ended agent out at once. The cards still show it, as finished, until ten minutes after
+    /// its end, and its number is never given again.
+    @Test("An ended agent leaves the listing at once, stays on the cards ten minutes, and its number is never given again")
     func endedLeaves() {
         var room = Room()
-        let done = #", "endedAt": \#(Self.at(3)), "answer": "Done."}"#
+        let done = #", "endedAt": \#(Self.at(3))}"#
         let a1 = Self.agent("a1", "Read the plan", started: Self.at(1)).replacingOccurrences(of: "\"running\"", with: "\"finished\"")
         _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0), phase: "idle"), String(a1.dropLast()) + done,
                                 Self.agent("a2", "Write the hub", started: Self.at(2))), from: 100, at: Self.at(3))
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(12, 59), zone: Self.utc) == """
-            room · alpha · 14:12:59 · 2 agents: 1 at work, 1 finished
+            room · alpha · 14:12:59 · 1 agent: 1 at work
             lead · opus-5-5 high · 10% · waiting on its agent · 12m59s
-              1 Read the plan · sonnet-5-5 medium · 10% · finished 9m ago: "Done."
               2 Write the hub · sonnet-5-5 medium · 10% · thinking · 10m59s
 
             """)
+        #expect(room.cards(for: [100], at: Self.at(12, 59)).cards.map(\.state) == [.finished, .working])
         _ = room.take(Self.post(Self.alpha, Self.agent("a3", "Probe the socket", started: Self.at(13))), from: 100, at: Self.at(13))
+        #expect(room.cards(for: [100], at: Self.at(13)).cards.map(\.state) == [.working, .working])
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(13), zone: Self.utc) == """
             room · alpha · 14:13:00 · 2 agents: 2 at work
             lead · opus-5-5 high · 10% · waiting on 2 of its agents · 13m00s
               2 Write the hub · sonnet-5-5 medium · 10% · thinking · 11m00s
               3 Probe the socket · sonnet-5-5 medium · 10% · thinking · 0s
+
+            """)
+    }
+
+    /// Agent 1 finished, and agent 2, which it launched, still works. Agent 2 lists under the lead, the nearest
+    /// agent above it that is listed, in launch order beside agent 3. Asked alone, it says who launched it.
+    @Test("An agent at work whose parent has ended lists under its nearest listed ancestor")
+    func orphan() {
+        var room = Room()
+        let a1 = Self.agent("a1", "Read the plan", started: Self.at(1)).replacingOccurrences(of: "\"running\"", with: "\"finished\"")
+        _ = room.take(Self.post(Self.alpha, Self.main(since: Self.at(0)), String(a1.dropLast()) + #", "endedAt": \#(Self.at(4))}"#,
+                                Self.agent("a2", "Write the hub", started: Self.at(2), parent: "a1"),
+                                Self.agent("a3", "Probe the socket", started: Self.at(3))), from: 100, at: Self.at(4))
+        #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(5), zone: Self.utc) == """
+            room · alpha · 14:05:00 · 2 agents: 2 at work
+            lead · opus-5-5 high · 10% · waiting on 2 of its agents · 5m00s
+              2 Write the hub · sonnet-5-5 medium · 10% · thinking · 3m00s
+              3 Probe the socket · sonnet-5-5 medium · 10% · thinking · 2m00s
+
+            """)
+        #expect(room.text(for: [100], agent: "2", width: nil, at: Self.at(5), zone: Self.utc) == """
+            2 Write the hub · sonnet-5-5 medium · 10% · thinking · 3m00s
+            launched by 1 at 14:02:00
 
             """)
     }
@@ -132,14 +158,12 @@ struct RoomRulesTests {
             """)
         let done = { (id: String, name: String, started: Int) in
             String(Self.agent(id, name, started: Self.at(started)).replacingOccurrences(of: "\"running\"", with: "\"finished\"").dropLast())
-                + #", "endedAt": \#(Self.at(6)), "answer": "Done."}"#
+                + #", "endedAt": \#(Self.at(6))}"#
         }
         _ = room.take(Self.post(Self.alpha, done("a1", "Read the plan", 1), done("a2", "Write the hub", 2)), from: 100, at: Self.at(6))
         #expect(room.text(for: [100], agent: nil, width: nil, at: Self.at(7), zone: Self.utc) == """
-            room · alpha · 14:07:00 · 2 agents: 2 finished
+            room · alpha · 14:07:00 · no agents
             lead · opus-5-5 high · 10% · idle · 7m00s
-              1 Read the plan · sonnet-5-5 medium · 10% · finished 1m ago: "Done."
-              2 Write the hub · sonnet-5-5 medium · 10% · finished 1m ago: "Done."
 
             """)
     }

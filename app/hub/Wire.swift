@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 
 /// One HTTP request as it came over the socket: its method, its target with any query, and its body.
 nonisolated struct Request: Equatable {
@@ -13,9 +14,9 @@ nonisolated struct Request: Equatable {
 nonisolated struct Wire {
     /// The most a request's head may hold, its blank line included.
     static let headMost = 16 << 10
-    /// The most a body may hold. The mod's post after the app's restart carries every agent, each with its
+    /// The most a body may hold. The post of protocol 1 after the app's restart carries every agent, each with its
     /// hundred lines and its answer, which `ANSWER_MAX` in plugin/mod/room.ts cuts at 20 000 characters: thirty
-    /// agents make 8 MB at the very most, and about 2 MB in English.
+    /// agents make 8 MB at the very most, and about 2 MB in English. A post of protocol 2 carries no answer.
     static let bodyMost = 32 << 20
 
     enum Refusal: Error, Equatable { case malformed, chunked, headTooLarge, bodyTooLarge }
@@ -63,10 +64,11 @@ nonisolated struct Wire {
     }
 }
 
-/// What a request asks, by its method and path. The first segment of the path is the protocol's version.
+/// What a request asks, by its method and path. The first segment of the path is the protocol's version. The app
+/// reads protocols 1 and 2, which differ only in the post: `room` is asked in version 1.
 nonisolated enum Question: Equatable {
-    /// `POST /v1/session`: a session's statement, still to be decoded.
-    case session(Data)
+    /// `POST /v1/session`, or `POST /v2/session`, which says the whole Room: a session's post, still to be decoded.
+    case session(Data, whole: Bool)
     /// `GET /v1/room`, with `agent=<number or name>` and `width=<columns>`, a width below 1 read as 1.
     case room(agent: String?, width: Int?)
     /// A path in a version this app does not read.
@@ -79,9 +81,10 @@ nonisolated enum Question: Equatable {
         let query = parts?.queryItems ?? []
         func value(_ name: String) -> String? { query.last { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 } }
         switch (request.method, segments.first, segments.dropFirst().joined(separator: "/")) {
-        case ("POST", "v1", "session"): self = .session(request.body)
+        case ("POST", "v1", "session"): self = .session(request.body, whole: false)
+        case ("POST", "v2", "session"): self = .session(request.body, whole: true)
         case ("GET", "v1", "room"): self = .room(agent: value("agent"), width: value("width").flatMap { Int($0) }.map { max(1, $0) })
-        case (_, let version?, _) where version != "v1" && version.wholeMatch(of: /v[0-9]+/) != nil: self = .otherVersion
+        case (_, let version?, _) where !["v1", "v2"].contains(version) && version.wholeMatch(of: /v[0-9]+/) != nil: self = .otherVersion
         default: self = .unknown
         }
     }
@@ -95,11 +98,43 @@ nonisolated struct Response: Equatable {
 
     static func text(_ body: String, status: Int = 200) -> Response { Response(status: status, body: body) }
 
+    /// The answer to a post: protocol 1's bytes, or protocol 2's JSON, with sorted keys, as the head of Kit's
+    /// `Said.swift` says it.
+    static func taken(_ taken: Taken, refused: [SessionPost.Refused], whole: Bool) -> Response {
+        guard whole else { return Response(status: 200, body: taken.fresh ? #"{"seat":"new"}"# : "{}", json: true) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        // Strings, a list of them and a flag always encode.
+        let body = try! encoder.encode(WholeAnswer(want: taken.want, refused: refused, older: taken.older))
+        return Response(status: 200, body: String(decoding: body, as: UTF8.self), json: true)
+    }
+
     static func refused(_ refusal: Wire.Refusal) -> Response {
         switch refusal {
         case .malformed, .chunked: .text("QotaFolio reads HTTP/1.1 with each body sized by Content-Length.\n", status: 400)
         case .headTooLarge: .text("A request's head holds at most 16 KB.\n", status: 400)
         case .bodyTooLarge: .text("A request's body holds at most 32 MB.\n", status: 400)
+        }
+    }
+
+    private struct WholeAnswer: Encodable {
+        let want: [String]
+        let refused: [SessionPost.Refused]
+        let older: Bool
+
+        private enum Key: String, CodingKey { case want, refused, older, id, why }
+
+        func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: Key.self)
+            try c.encode(want, forKey: .want)
+            if older { try c.encode(true, forKey: .older) }
+            guard !refused.isEmpty else { return }
+            var rows = c.nestedUnkeyedContainer(forKey: .refused)
+            for row in refused {
+                var r = rows.nestedContainer(keyedBy: Key.self)
+                if let id = row.id { try r.encode(id, forKey: .id) } else { try r.encodeNil(forKey: .id) }
+                try r.encode(row.why, forKey: .why)
+            }
         }
     }
 

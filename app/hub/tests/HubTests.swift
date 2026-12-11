@@ -73,6 +73,38 @@ struct HubTests {
         }
     }
 
+    /// A whole post from the copy of the mod loaded at 5: the main loop; a1, whose lines changed twice and are not
+    /// in the post; a2, whose start is before 1970; and a3, whose lines never changed. Then a post from an older copy,
+    /// loaded at 4, and one from the same copy that says only the main loop.
+    @Test("A whole post's answer is JSON: the agents whose lines the app wants, each row it skipped, and whether it came from an older copy")
+    func wholePosts() async throws {
+        let session = { (loaded: Int) in #"{"id": "s2", "name": "two", "loaded": \#(loaded)}"# }
+        let main = #"{"id": "main", "kind": "main", "status": "running", "startedAt": \#(Self.now - 60_000)}"#
+        let row = { (id: String, started: String, text: Int) in
+            #"{"id": "\#(id)", "kind": "subagent", "parent": "main", "status": "running", "startedAt": \#(started), "text": \#(text)}"#
+        }
+        let first = #"{"session": \#(session(5)), "agents": [\#(main), \#(row("a1", "\(Self.now - 30_000)", 2)), \#(row("a2", "-1", 1)), \#(row("a3", "\(Self.now - 20_000)", 0))]}"#
+        let why = "at agents.2.startedAt, -1.0 is not a time from 1970 to the year 2100 in milliseconds."
+        let skipped = Told<SessionPost.Refused>()
+        try await withHub(at: Self.now, refused: { skipped.add($0) }) { _, socket in
+            let poster = Caller(socket)
+            poster.send(Caller.post(first, whole: true))
+            poster.send(Caller.post(#"{"session": \#(session(4)), "agents": [\#(main)]}"#, whole: true))
+            poster.send(Caller.post(#"{"session": \#(session(5)), "agents": [{"kind": "subagent"}, \#(main)]}"#, whole: true))
+            let heard = poster.answers(3)
+            #expect(heard.prefix(2) == [
+                .answer(status: 200, text: #"{"refused":[{"id":"a2","why":"\#(why)"}],"want":["a1"]}"#),
+                .answer(status: 200, text: #"{"older":true,"want":[]}"#),
+            ])
+            // The third row's why is Foundation's words for a missing key, so only its place is held here.
+            #expect(heard.last?.text.hasPrefix(#"{"refused":[{"id":null,"why":"at agents.0, "#) == true)
+            #expect(heard.last?.text.hasSuffix(#""}],"want":[]}"#) == true)
+            #expect(skipped.all.map(\.id) == ["a2", nil])
+            #expect(skipped.all.first?.why == why)
+            #expect(Hub.askRoom(socket) == .answer(status: 200, text: "room · two · 14:32:05 · no agents\nlead · ? · ctx – · running\n"))
+        }
+    }
+
     @Test("Two posts in one write are both answered: the first finds no seat, the second finds one")
     func twoPostsInOneWrite() async throws {
         try await withHub(at: Self.now) { _, socket in
@@ -98,8 +130,9 @@ struct HubTests {
         }
     }
 
-    /// Each number would overflow the Room's arithmetic, and so end the app, if the post were taken.
-    @Test("A post with a time or a count that cannot be true gets 400, and the room still answers, at any width")
+    /// Each number would overflow the Room's arithmetic, and so end the app, if the row were taken. The row is
+    /// skipped, the post is taken without it, and its answer is as for any other post.
+    @Test("A row with a time or a count that cannot be true is skipped, the post is taken, and the room still answers, at any width")
     func impossibleNumbers() async throws {
         let agents = [
             #"{"id": "a1", "kind": "subagent", "status": "finished", "startedAt": 0, "endedAt": -9223372036854775808}"#,
@@ -107,26 +140,24 @@ struct HubTests {
             #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "lines": [{"t": 0, "kind": "ran", "ms": 1e300}]}"#,
             #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "context": {"tokens": 9223372036854775807, "window": 1}}"#,
         ]
-        try await withHub(at: Self.now) { _, socket in
+        let skipped = Told<SessionPost.Refused>()
+        try await withHub(at: Self.now, refused: { skipped.add($0) }) { _, socket in
             let poster = Caller(socket)
             for agent in agents {
                 poster.send(Caller.post(#"{"session": {"id": "s1", "name": "one"}, "agents": [\#(agent)]}"#))
-                let heard = poster.answers(1)
-                guard case .answer(400, let reason)? = heard.first else {
-                    Issue.record("\(agent) heard \(heard)")
-                    continue
-                }
-                #expect(reason.hasPrefix("The post does not read as a session: at agents.0."))
             }
-            #expect(Hub.askRoom(socket) == .answer(status: 200, text: Self.empty))
-            #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: .seconds(3)) == .answer(status: 200, text: "…\n"))
+            #expect(poster.answers(4).map(\.text) == [#"{"seat":"new"}"#, "{}", "{}", "{}"])
+            #expect(skipped.all.map(\.id) == ["a1", "a1", "a1", "a1"])
+            #expect(Hub.askRoom(socket) == .answer(status: 200, text: "room · one · 14:32:05 · no agents\nlead · ? · ctx – · unknown\n"))
+            #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: .seconds(3)) == .answer(status: 200, text: "…\n…\n"))
         }
     }
 
     @Test("A request in another version gets 410, an unknown question 404, and a chunked body 400 and the end of the connection")
     func refusals() async throws {
         try await withHub(at: Self.now) { _, socket in
-            #expect(Hub.ask(socket, "GET /v2/room", within: .seconds(3)) == .answer(status: 410, text: "QotaFolio reads protocol 1.\n"))
+            #expect(Hub.ask(socket, "GET /v3/room", within: .seconds(3)) == .answer(status: 410, text: "QotaFolio reads protocols 1 and 2.\n"))
+            #expect(Hub.ask(socket, "GET /v2/room", within: .seconds(3)) == .answer(status: 404, text: "QotaFolio has no question GET /v2/room.\n"))
             #expect(Hub.ask(socket, "GET /v1/doctor", within: .seconds(3)) == .answer(status: 404, text: "QotaFolio has no question GET /v1/doctor.\n"))
             let chunked = Caller(socket)
             chunked.send("POST /v1/session HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n")
@@ -188,22 +219,22 @@ struct HubTests {
     }
 
     /// The socket takes about 8 KB of an answer at a time, so an answer of 100 KB to a slow reader is written in
-    /// parts, each when the socket has room again.
+    /// parts, each when the socket has room again. The answer is one agent's last twenty lines, each of 5 008 characters.
     @Test("A long answer reaches a slow reader whole, and the same connection asks again")
     func longAnswerSlowly() async throws {
-        let answer = (1 ... 1000).map { "line \($0): " + String(repeating: "x", count: 90) }
+        let said = (1 ... 20).map { "line \($0): " + String(repeating: "x", count: 5000) }
+        let lines = said.map { #"{"t": \#(Self.now - 10_000), "kind": "said", "text": "\#($0)"}"# }
         let post = """
             {"session": {"id": "s1", "name": "one"}, "agents": [
              {"id": "a1", "kind": "subagent", "parent": "main", "description": "Write the long answer",
               "model": "claude-sonnet-5-5", "effort": "medium", "context": {"tokens": 12000, "window": 200000},
-              "status": "finished", "startedAt": \(Self.now - 60_000), "endedAt": \(Self.now - 10_000),
-              "answer": "\(answer.joined(separator: "\\n"))"}]}
+              "status": "running", "doing": {"phase": "thinking", "since": \(Self.now - 10_000)}, "startedAt": \(Self.now - 60_000),
+              "lines": [\(lines.joined(separator: ","))]}]}
             """
         let expected = """
-            1 Write the long answer · sonnet-5-5 medium · 6% · finished at 14:31:55, after 50s
+            1 Write the long answer · sonnet-5-5 medium · 6% · thinking · 10s
             launched by lead at 14:31:05
-            Its answer:
-            \(answer.joined(separator: "\n"))
+            \(said.map { "14:31:55  " + $0 }.joined(separator: "\n"))
 
             """
         #expect(expected.utf8.count > 100_000)
@@ -220,10 +251,10 @@ struct HubTests {
         }
     }
 
-    /// The most the mod sends in one post, as `plugin/mod/room.ts` and `lines.ts` bound it: thirty agents, each
-    /// with a hundred said lines of 400 characters and an answer cut at 20 000 characters with its closing
-    /// sentence. Each character of a line is one of three bytes, and each of the answer a control character,
-    /// which JSON writes in six. The post is about 7.5 MB.
+    /// The most the mod of protocol 1 sends in one post, as `plugin/mod/room.ts` and `lines.ts` bound it: thirty
+    /// agents, each with a hundred said lines of 400 characters and an answer cut at 20 000 characters with its
+    /// closing sentence. Each character of a line is one of three bytes, and each of the answer a control character,
+    /// which JSON writes in six. The post is about 7.5 MB. The Room reads no answer, and the bytes still arrive.
     @Test("A post of the most the mod sends is taken")
     func largestPost() async throws {
         let line = #"{"t": \#(Self.now), "kind": "said", "text": "\#(String(repeating: "語", count: 400))"}"#
@@ -232,7 +263,7 @@ struct HubTests {
             + #"\n\n[The Room keeps the first 20000 characters of an answer, and this one has 99999.]"#
         let agents = (1 ... 30).map { n in
             #"{"id": "a\#(n)", "kind": "subagent", "parent": "main", "description": "\#(String(repeating: "d", count: 160))","#
-                + #" "status": "finished", "startedAt": \#(Self.now - 60_000), "endedAt": \#(Self.now - 1_000),"#
+                + #" "status": "running", "startedAt": \#(Self.now - 60_000),"#
                 + #" "answer": "\#(answer)", "lines": [\#(lines)]}"#
         }
         let json = #"{"session": {"id": "largest", "name": "largest"}, "agents": [\#(agents.joined(separator: ","))]}"#
@@ -241,7 +272,7 @@ struct HubTests {
             let poster = Caller(socket)
             poster.send(Caller.post(json))
             #expect(poster.answers(1) == [.answer(status: 200, text: #"{"seat":"new"}"#)])
-            #expect(Hub.askRoom(socket).text.hasPrefix("room · largest · 14:32:05 · 30 agents: 30 finished\n"))
+            #expect(Hub.askRoom(socket).text.hasPrefix("room · largest · 14:32:05 · 30 agents: 30 at work\n"))
         }
     }
 

@@ -35,7 +35,8 @@ enum HubTool {
         let changed: (@Sendable ([Deck]) -> Void)? = deckLog.map { log in
             { @Sendable decks in log.add(decks.map { " \($0.session):\($0.focus):\($0.cards.cards.count)" }.joined()) }
         }
-        let hub = Hub(socket: socket, posted: posted, changed: changed)
+        let refused: @Sendable (SessionPost.Refused) -> Void = { row in say("tools/hub: skipped a row of agent \(row.id ?? "with no id"): \(row.why)") }
+        let hub = Hub(socket: socket, posted: posted, refused: refused, changed: changed)
         do {
             try await hub.start()
         } catch {

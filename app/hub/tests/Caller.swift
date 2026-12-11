@@ -23,9 +23,9 @@ final class Caller {
 
     deinit { close(fd) }
 
-    /// A session's post, as the mod sends it.
-    static func post(_ json: String) -> String {
-        "POST /v1/session HTTP/1.1\r\nhost: qotafolio\r\ncontent-type: application/json\r\ncontent-length: \(json.utf8.count)\r\n\r\n" + json
+    /// A session's post, as the mod sends it: protocol 1, or protocol 2 when `whole`.
+    static func post(_ json: String, whole: Bool = false) -> String {
+        "POST /v\(whole ? 2 : 1)/session HTTP/1.1\r\nhost: qotafolio\r\ncontent-type: application/json\r\ncontent-length: \(json.utf8.count)\r\n\r\n" + json
     }
 
     func send(_ text: String) {
@@ -60,7 +60,8 @@ final class Caller {
 /// A hub on a socket in a new temporary folder, at the moment `now` in UTC, stopped and removed after `body`. With
 /// `running`, its clock starts at `now` and runs on with the Mac's.
 func withHub(
-    at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil, changed: (@Sendable ([Deck]) -> Void)? = nil,
+    at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil,
+    refused: (@Sendable (SessionPost.Refused) -> Void)? = nil, changed: (@Sendable ([Deck]) -> Void)? = nil,
     _ body: (Hub, URL) async throws -> Void
 ) async throws {
     let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "hub-\(UUID().uuidString.prefix(8))")
@@ -73,7 +74,7 @@ func withHub(
     } else {
         clock = { now }
     }
-    let hub = Hub(socket: socket, clock: clock, zone: TimeZone(identifier: "UTC")!, posted: posted, changed: changed)
+    let hub = Hub(socket: socket, clock: clock, zone: TimeZone(identifier: "UTC")!, posted: posted, refused: refused, changed: changed)
     do {
         try await hub.start()
         try await body(hub, socket)

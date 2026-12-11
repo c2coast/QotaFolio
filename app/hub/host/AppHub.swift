@@ -22,13 +22,17 @@ public final class AppHub {
     private var starting: Task<Void, Never>?
 
     /// `posted` is called on the main actor for each post the hub accepted, with the week of the session
-    /// that posted.
+    /// that posted. Each row of a post that the hub skipped, because it did not read, is logged.
     public init(socket: URL, subsystem: String, posted: @escaping @MainActor @Sendable (SessionWeek) -> Void = { _ in }) {
+        let log = Logger(subsystem: subsystem, category: "hub")
         // Fed in order from the hub's queue, so the newest value is always the newest deck.
         let (decks, told) = AsyncStream.makeStream(of: [Deck].self, bufferingPolicy: .bufferingNewest(1))
         self.decks = decks
-        hub = Hub(socket: socket, posted: { week in Task { @MainActor in posted(week) } }, changed: { told.yield($0) })
-        log = Logger(subsystem: subsystem, category: "hub")
+        hub = Hub(socket: socket, posted: { week in Task { @MainActor in posted(week) } }, refused: { row in
+            // An agent's id is Claude Code's, and the reason names a field and a number, so neither is private.
+            log.error("The Room skipped a row that did not read, of agent \(row.id ?? "with no id", privacy: .public): \(row.why, privacy: .public)")
+        }, changed: { told.yield($0) })
+        self.log = log
     }
 
     /// Starts the hub on its own queue, and returns at once.
