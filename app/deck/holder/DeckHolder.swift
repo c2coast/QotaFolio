@@ -3,10 +3,11 @@
 //
 // At each value of every session's deck it takes the events between the last value and this one, reads the world
 // once, and feeds them to `DeckBinding`, which says where each Deck lies and whose cards it shows. When a post says
-// that a session's pane has the focus, the holder reads iTerm2's focused pane off the main actor and feeds it to the
-// binding as that session's pane. Then it keeps exactly the Decks the binding names: it makes and shows the Deck of a
-// spot that has none, offers each the newest cards of its session, and closes the Deck of a spot the binding no
-// longer names. A window that iTerm2 no longer has is closed, and the binding forgets it.
+// that a session's lead's own pane has the focus, the holder reads iTerm2's focused pane off the main actor and feeds
+// it to the binding as that session's pane. A teammate's pane with the focus is never read as the lead's. Then it
+// keeps exactly the Decks the binding names: it makes and shows the Deck of a spot that has none, offers each the
+// newest cards of its session, and closes the Deck of a spot the binding no longer names. A window that iTerm2 no
+// longer has is closed, and the binding forgets it.
 //
 // A Deck on a pane reads its pane at its own slow look. The holder asks each such Deck for a read when a post says
 // the focus moved, which is how a change of tab hides it at once, and when its session's count of agents changes.
@@ -123,7 +124,7 @@ public final class DeckHolder {
             let world = outside.world()
             for event in events { binding.apply(event, in: world) }
             if isOn, world.itermIsActive {
-                for case let .focus(session, .focused) in events { readFocusedPane(for: session) }
+                for case let .leadFocus(session, .focused) in events { readFocusedPane(for: session) }
             }
         }
         // A session ends when its window closes, and iTerm2 may keep a closed window for a while to undo the close.
@@ -132,7 +133,12 @@ public final class DeckHolder {
         }
         let counts = held.mapValues { $0.offered?.cards.count }
         settle()
-        let focusMoved = events.contains { if case .focus = $0 { true } else { false } }
+        let focusMoved = events.contains {
+            switch $0 {
+            case .focus, .leadFocus: true
+            default: false
+            }
+        }
         for (spot, kept) in held {
             guard case .pane = spot, let before = counts[spot], focusMoved || before != kept.offered?.cards.count else { continue }
             kept.deck.readPane()
@@ -153,10 +159,10 @@ public final class DeckHolder {
     }
 
     /// Reads iTerm2's focused pane off the main actor, after the reads before it, and gives it to the binding as the
-    /// session's pane. The binding takes it only while the session still says that its pane has the focus. iTerm2 may
-    /// say that the focus is in no pane, and then the session keeps the pane it had. iTerm2 may give no answer, and
-    /// then the session keeps its pane too, and the read is asked again, up to `attempts` times in all, because the
-    /// post that asked for it does not come again.
+    /// session's pane. The binding takes it only while the session still says that its lead's pane has the focus.
+    /// iTerm2 may say that the focus is in no pane, and then the session keeps the pane it had. iTerm2 may give no
+    /// answer, and then the session keeps its pane too, and the read is asked again, up to `attempts` times in all,
+    /// because the post that asked for it does not come again.
     private func readFocusedPane(for session: SessionID) {
         guard let process = outside.iTerm2() else { return }
         let panes = self.panes, before = focusRead

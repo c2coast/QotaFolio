@@ -7,7 +7,7 @@ import Testing
 /// Each expected value is worked out by hand from the script: who has the focus, whose pane was read, who has agents.
 @Suite("Which Decks show on panes")
 struct PaneBindingTests {
-    static let a = SessionID("a"), b = SessionID("b"), t = SessionID("t"), u = SessionID("u")
+    static let a = SessionID("a"), b = SessionID("b"), u = SessionID("u")
     static let w1 = WindowNumber(101), w2 = WindowNumber(102)
     static let p1 = PaneHandle("p1" as NSString), p2 = PaneHandle("p2" as NSString)
     static let here = World(itermIsActive: true, front: w1)
@@ -27,31 +27,45 @@ struct PaneBindingTests {
     @Test("A focus binds a pane: the session's Deck lies on that pane while it has agents")
     func focusBindsAPane() {
         var run = Run()
-        #expect(run.play(.focus(Self.a, .focused), .pane(Self.a, Self.p1)) == [:])
+        #expect(run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p1)) == [:])
         #expect(run.play(.firstAgent(Self.a)) == [.pane(Self.p1): Self.on(Self.w1, Self.a)])
         #expect(run.play(.noAgents(Self.a)) == [:])
         #expect(run.play(.firstAgent(Self.a)) == [.pane(Self.p1): Self.on(Self.w1, Self.a)], "the pane stays the session's")
     }
 
-    @Test("A focus that moves to a teammate's pane or a plain shell hides nothing, and two sessions in two panes each have a Deck")
+    @Test("A focus that moves to a plain shell or to another session's pane hides nothing, and two sessions in two panes each have a Deck")
     func focusElsewhereHidesNothing() {
         var run = Run()
-        _ = run.play(.focus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
+        _ = run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
         // A plain shell takes the focus: only a's blur is posted.
-        #expect(run.play(.focus(Self.a, .blurred)) == [.pane(Self.p1): Self.on(Self.w1, Self.a)])
-        // A teammate's pane takes it, and its session has no agents yet.
-        #expect(run.play(.focus(Self.t, .focused), .pane(Self.t, Self.p2)) == [.pane(Self.p1): Self.on(Self.w1, Self.a)])
-        #expect(run.play(.firstAgent(Self.t)) == [.pane(Self.p1): Self.on(Self.w1, Self.a), .pane(Self.p2): Self.on(Self.w1, Self.t)])
+        #expect(run.play(.focus(Self.a, .blurred), .leadFocus(Self.a, .blurred)) == [.pane(Self.p1): Self.on(Self.w1, Self.a)])
+        // Another session's pane takes it, and that session has no agents yet.
+        #expect(run.play(.focus(Self.b, .focused), .leadFocus(Self.b, .focused), .pane(Self.b, Self.p2))
+            == [.pane(Self.p1): Self.on(Self.w1, Self.a)])
+        #expect(run.play(.firstAgent(Self.b)) == [.pane(Self.p1): Self.on(Self.w1, Self.a), .pane(Self.p2): Self.on(Self.w1, Self.b)])
         // a gets the focus back: nothing moves.
-        #expect(run.play(.focus(Self.t, .blurred), .focus(Self.a, .focused), .pane(Self.a, Self.p1))
-            == [.pane(Self.p1): Self.on(Self.w1, Self.a), .pane(Self.p2): Self.on(Self.w1, Self.t)])
+        #expect(run.play(.focus(Self.b, .blurred), .leadFocus(Self.b, .blurred), .focus(Self.a, .focused), .leadFocus(Self.a, .focused),
+                         .pane(Self.a, Self.p1))
+            == [.pane(Self.p1): Self.on(Self.w1, Self.a), .pane(Self.p2): Self.on(Self.w1, Self.b)])
+    }
+
+    @Test("A teammate's pane with the focus is its lead's room's focus, and never the lead's pane")
+    func teammateKeepsTheLeadsPane() {
+        var run = Run()
+        _ = run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
+        // The person clicks into the teammate's pane, p2. The lead posts its blur first, then the teammate its focus,
+        // so the room's focus goes out and comes back while the lead's stays out. A read then finds p2.
+        #expect(run.play(.focus(Self.a, .blurred), .leadFocus(Self.a, .blurred), .focus(Self.a, .focused), .pane(Self.a, Self.p2))
+            == [.pane(Self.p1): Self.on(Self.w1, Self.a)])
+        // Back in the lead's pane, the read finds p1.
+        #expect(run.play(.leadFocus(Self.a, .focused), .pane(Self.a, Self.p1)) == [.pane(Self.p1): Self.on(Self.w1, Self.a)])
     }
 
     @Test("A pane read after the session's focus moved on is not the session's, and it keeps the window's rule")
     func lateReadIsDropped() {
         var run = Run()
         // The focus moves on before the read lands: what was read is another pane, and it is not taken.
-        #expect(run.play(.focus(Self.a, .focused), .firstAgent(Self.a), .focus(Self.a, .blurred), .pane(Self.a, Self.p2))
+        #expect(run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .firstAgent(Self.a), .focus(Self.a, .blurred), .leadFocus(Self.a, .blurred), .pane(Self.a, Self.p2))
             == [.window(Self.w1): Self.on(Self.w1, Self.a)])
         // A read for a session that is bound nowhere is not taken either.
         #expect(run.play(.pane(Self.b, Self.p2)) == [.window(Self.w1): Self.on(Self.w1, Self.a)])
@@ -60,13 +74,13 @@ struct PaneBindingTests {
     @Test("A pane is one session's: the newest claim takes it, and the other session keeps the window's rule")
     func newestClaimTakesThePane() {
         var run = Run()
-        _ = run.play(.focus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
+        _ = run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
         // b's read found the same pane: a's read was the wrong one, and a has no pane now. b was the last to have the
         // focus, and it has a pane, so the window has no Deck of its own.
-        #expect(run.play(.focus(Self.a, .blurred), .focus(Self.b, .focused), .pane(Self.b, Self.p1), .firstAgent(Self.b))
+        #expect(run.play(.focus(Self.a, .blurred), .leadFocus(Self.a, .blurred), .focus(Self.b, .focused), .leadFocus(Self.b, .focused), .pane(Self.b, Self.p1), .firstAgent(Self.b))
             == [.pane(Self.p1): Self.on(Self.w1, Self.b)])
         // a gets the focus back and its own pane is read.
-        #expect(run.play(.focus(Self.b, .blurred), .focus(Self.a, .focused), .pane(Self.a, Self.p2))
+        #expect(run.play(.focus(Self.b, .blurred), .leadFocus(Self.b, .blurred), .focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p2))
             == [.pane(Self.p1): Self.on(Self.w1, Self.b), .pane(Self.p2): Self.on(Self.w1, Self.a)])
     }
 
@@ -74,12 +88,12 @@ struct PaneBindingTests {
     func neverKnown() {
         var run = Run()
         // a says its focus, and the app may not read panes: no pane comes.
-        #expect(run.play(.focus(Self.a, .focused), .firstAgent(Self.a)) == [.window(Self.w1): Self.on(Self.w1, Self.a)])
+        #expect(run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .firstAgent(Self.a)) == [.window(Self.w1): Self.on(Self.w1, Self.a)])
         // u says unknown and binds at its first agent in w2, where no session says its focus.
-        #expect(run.play(.focus(Self.u, .unknown), .firstAgent(Self.u), in: World(itermIsActive: true, front: Self.w2))
+        #expect(run.play(.focus(Self.u, .unknown), .leadFocus(Self.u, .unknown), .firstAgent(Self.u), in: World(itermIsActive: true, front: Self.w2))
             == [.window(Self.w1): Self.on(Self.w1, Self.a), .window(Self.w2): Self.on(Self.w2, Self.u)])
         // b's pane is known in w1: its Deck is on its pane, and w1's own Deck goes, because b had the focus last.
-        #expect(run.play(.focus(Self.a, .blurred), .focus(Self.b, .focused), .pane(Self.b, Self.p1), .firstAgent(Self.b))
+        #expect(run.play(.focus(Self.a, .blurred), .leadFocus(Self.a, .blurred), .focus(Self.b, .focused), .leadFocus(Self.b, .focused), .pane(Self.b, Self.p1), .firstAgent(Self.b))
             == [.pane(Self.p1): Self.on(Self.w1, Self.b), .window(Self.w2): Self.on(Self.w2, Self.u)])
     }
 
@@ -87,15 +101,15 @@ struct PaneBindingTests {
     func movesAndEnds() {
         var run = Run()
         let second = World(itermIsActive: true, front: Self.w2)
-        _ = run.play(.focus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
+        _ = run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), .pane(Self.a, Self.p1), .firstAgent(Self.a))
         // Its tab went to w2: until a new read, its Deck is on the pane it had, in w2.
-        #expect(run.play(.focus(Self.a, .focused), in: second) == [.pane(Self.p1): Self.on(Self.w2, Self.a)])
+        #expect(run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused), in: second) == [.pane(Self.p1): Self.on(Self.w2, Self.a)])
         run.binding.keep(windows: [Self.w1])
         #expect(run.binding.shown == [:], "w2 closed")
         // a binds again by the focus, and no pane is read for it: its old pane is forgotten.
-        #expect(run.play(.focus(Self.a, .focused)) == [.window(Self.w1): Self.on(Self.w1, Self.a)])
+        #expect(run.play(.focus(Self.a, .focused), .leadFocus(Self.a, .focused)) == [.window(Self.w1): Self.on(Self.w1, Self.a)])
         _ = run.play(.pane(Self.a, Self.p1))
-        #expect(run.play(.ended(Self.a), .focus(Self.a, .focused), .firstAgent(Self.a)) == [.window(Self.w1): Self.on(Self.w1, Self.a)],
+        #expect(run.play(.ended(Self.a), .focus(Self.a, .focused), .leadFocus(Self.a, .focused), .firstAgent(Self.a)) == [.window(Self.w1): Self.on(Self.w1, Self.a)],
                 "an ended session's pane goes with it")
     }
 }

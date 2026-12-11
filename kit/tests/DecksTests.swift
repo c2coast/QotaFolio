@@ -51,6 +51,23 @@ struct DecksTests {
         #expect(focus() == ["pane": .unknown, "solo": .focused], "a pane whose lead ended leads a room of its own")
     }
 
+    @Test("The lead's focus is the lead seat's alone: a teammate's pane with the focus is the room's, not the lead's")
+    func leadFocus() {
+        var room = Room()
+        func focus() -> [String] {
+            room.decks(after: Decks(), at: Hand.at(60)).all.map { "\($0.session) \($0.focus) \($0.leadFocus)" }
+        }
+        _ = room.take(Self.post("lead", focus: "focused"), from: 10, at: Hand.at(1))
+        _ = room.take(Self.post("pane", lead: "lead", member: "mate", focus: "blurred"), from: 11, at: Hand.at(1))
+        #expect(focus() == ["lead focused focused"])
+        // The person clicks into the teammate's pane: the lead says blurred, the teammate focused.
+        _ = room.take(Self.post("lead", focus: "blurred"), from: 10, at: Hand.at(2))
+        _ = room.take(Self.post("pane", lead: "lead", member: "mate", focus: "focused"), from: 11, at: Hand.at(2))
+        #expect(focus() == ["lead focused blurred"])
+        _ = room.take(Self.post("lead"), from: 10, at: Hand.at(3))
+        #expect(focus() == ["lead focused unknown"], "a lead that says nothing of its focus")
+    }
+
     /// Each change of the Room that a deck could miss: a post, a focus, a pane that joins, a new agent, an agent that
     /// leaves, a seat that ends, and a new session in a process that held another.
     @Test("The decks made after the last are always the decks made anew")

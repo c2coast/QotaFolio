@@ -27,15 +27,17 @@ public nonisolated struct World: Equatable, Sendable {
 }
 
 public nonisolated enum SessionEvent: Equatable, Sendable {
-    /// A session's pane gets or loses the focus, or its build cannot tell.
+    /// A session's room gets or loses the focus: the lead's pane or a teammate's, or its build cannot tell.
     case focus(SessionID, Focus)
+    /// The lead's own pane gets or loses the focus, or its build cannot tell.
+    case leadFocus(SessionID, Focus)
     /// A session has its first agent, after having none.
     case firstAgent(SessionID)
     /// A session has no agents left.
     case noAgents(SessionID)
     /// A session ends.
     case ended(SessionID)
-    /// iTerm2's focused pane, read after the session said that its pane has the focus.
+    /// iTerm2's focused pane, read after the session said that its lead's pane has the focus.
     case pane(SessionID, PaneHandle)
 }
 
@@ -67,8 +69,9 @@ public nonisolated struct Shown: Hashable, Sendable, Comparable {
 ///   session that says its focus is bound there: a build that cannot tell, or a session with no terminal, never takes
 ///   the Deck from a session that can. A session that is bound to a window and gets the focus in another is bound to
 ///   the other.
-/// - A session's pane is iTerm2's focused pane, read after the session said that its pane has the focus. The read
-///   counts only while the session still says so, and a pane is one session's: the newest session to claim it has it.
+/// - A session's pane is its lead's: iTerm2's focused pane, read after the session said that its lead's own pane has
+///   the focus. A teammate's pane with the focus is the room's focus and never the session's pane. The read counts
+///   only while the session still says so, and a pane is one session's: the newest session to claim it has it.
 ///   A session keeps its pane until it ends, its window closes, or another pane is read for it.
 /// - A session whose pane is known has a Deck on that pane while it has agents. The focus elsewhere hides nothing:
 ///   two sessions at work in two panes of one window each have a Deck. Whether the pane is on screen is the Deck's
@@ -83,6 +86,7 @@ public nonisolated struct Shown: Hashable, Sendable, Comparable {
 ///   says its pane has the focus has not come yet.
 public nonisolated struct DeckBinding: Equatable, Sendable {
     private var focus: [SessionID: Focus] = [:]
+    private var leadFocus: [SessionID: Focus] = [:]
     private var working: Set<SessionID> = []
     /// For each window the sessions bound to it, from the one that had the focus longest ago to the one that last had it.
     private var order: [WindowNumber: [SessionID]] = [:]
@@ -96,6 +100,8 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
         case let .focus(session, state):
             focus[session] = state
             if state == .focused, world.itermIsActive, let window = world.front { bind(session, to: window) }
+        case let .leadFocus(session, state):
+            leadFocus[session] = state
         case let .firstAgent(session):
             working.insert(session)
             if focus[session, default: .unknown] == .unknown, let window = world.front,
@@ -107,9 +113,10 @@ public nonisolated struct DeckBinding: Equatable, Sendable {
         case let .ended(session):
             working.remove(session)
             focus[session] = nil
+            leadFocus[session] = nil
             unbind(session)
         case let .pane(session, pane):
-            guard focus[session] == .focused, order.values.contains(where: { $0.contains(session) }) else { return }
+            guard leadFocus[session] == .focused, order.values.contains(where: { $0.contains(session) }) else { return }
             panes = panes.filter { $0.value != pane }
             panes[session] = pane
         }

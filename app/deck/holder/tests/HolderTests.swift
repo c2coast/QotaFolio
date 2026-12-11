@@ -54,8 +54,8 @@ struct HolderTests {
     }
 
     /// A session's deck with `agents` working cards.
-    static func deck(_ session: String, _ focus: Focus = .unknown, agents: Int) -> Deck {
-        Deck(session: session, focus: focus, cards: Cards(cards: (0..<agents).map { n in
+    static func deck(_ session: String, _ focus: Focus = .unknown, lead: Focus? = nil, agents: Int) -> Deck {
+        Deck(session: session, focus: focus, leadFocus: lead, cards: Cards(cards: (0..<agents).map { n in
             Card(key: "\(session)/\(n)", name: "agent \(n)", label: Label("opus", "high"), context: nil, state: .working,
                  transcript: [], family: nil)
         }))
