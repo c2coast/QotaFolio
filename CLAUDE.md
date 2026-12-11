@@ -54,7 +54,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 - **A cast** is a stand-in session written as a script: a file `tools/standin-casts/<name>.py`. `tools/standin cast <name> --record recordings/room/<name>` plays it and makes the recording of the Room of the same name. `tools/standin-casts/README.md` says which rule of the cards each case is for.
 - **The frozen record** is `kit/tests/fixtures/usage-history.json`: nine days of the owner's two accounts. **The prototype** and **the chart page** are the web prototypes that the Engine and the graph follow. Their answers on the record are frozen in the same folder, and nothing in this repository writes them.
 - **A rule** is a node test in `checks/` that reads the source. **A wall** is a rule about one folder: the modules its Swift may import, and the calls it may not make. A new wall, or a new call a wall refuses, is a row in `checks/walls.mjs`. The walls of the providers' folders are derived from the folders, in `checks/walls-providers.mjs`. The walls of the Deck's folders and of iTerm2's are in `checks/walls-deck.mjs`. Any other new rule is a file `checks/<name>.test.mjs`. **A breach** prints as `file:line` and then the fix.
-- **A hostless test** puts nothing on screen and leaves the login Keychain alone.
+- **A hostless test** puts nothing on screen, leaves the login Keychain alone, and writes no preferences into `~/Library/Preferences`: a suite of `UserDefaults` in a test is named by a path in the temporary folder.
 
 ## The rules
 
