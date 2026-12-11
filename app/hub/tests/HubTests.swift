@@ -98,8 +98,9 @@ struct HubTests {
         }
     }
 
-    /// Each number would overflow the Room's arithmetic, and so end the app, if the post were taken.
-    @Test("A post with a time or a count that cannot be true gets 400, and the room still answers, at any width")
+    /// Each number would overflow the Room's arithmetic, and so end the app, if the row were taken. The row is
+    /// skipped, the post is taken without it, and its answer is as for any other post.
+    @Test("A row with a time or a count that cannot be true is skipped, the post is taken, and the room still answers, at any width")
     func impossibleNumbers() async throws {
         let agents = [
             #"{"id": "a1", "kind": "subagent", "status": "finished", "startedAt": 0, "endedAt": -9223372036854775808}"#,
@@ -111,15 +112,10 @@ struct HubTests {
             let poster = Caller(socket)
             for agent in agents {
                 poster.send(Caller.post(#"{"session": {"id": "s1", "name": "one"}, "agents": [\#(agent)]}"#))
-                let heard = poster.answers(1)
-                guard case .answer(400, let reason)? = heard.first else {
-                    Issue.record("\(agent) heard \(heard)")
-                    continue
-                }
-                #expect(reason.hasPrefix("The post does not read as a session: at agents.0."))
             }
-            #expect(Hub.askRoom(socket) == .answer(status: 200, text: Self.empty))
-            #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: .seconds(3)) == .answer(status: 200, text: "…\n"))
+            #expect(poster.answers(4).map(\.text) == [#"{"seat":"new"}"#, "{}", "{}", "{}"])
+            #expect(Hub.askRoom(socket) == .answer(status: 200, text: "room · one · 14:32:05 · no agents\nlead · ? · ctx – · unknown\n"))
+            #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: .seconds(3)) == .answer(status: 200, text: "…\n…\n"))
         }
     }
 

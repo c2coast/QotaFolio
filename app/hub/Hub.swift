@@ -150,7 +150,7 @@ public actor Hub {
             do {
                 post = try JSONDecoder().decode(SessionPost.self, from: body)
             } catch {
-                return .text("The post does not read as a session: \(Self.reason(error))\n", status: 400)
+                return .text("The post does not read as a session: \(SessionPost.reason(error))\n", status: 400)
             }
             let said = flags[pid] ?? ClaudeFlags(ProcessTable.arguments(of: pid) ?? [])
             flags[pid] = said
@@ -166,18 +166,6 @@ public actor Hub {
         case .unknown:
             return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)
         }
-    }
-
-    /// What in a post did not decode, in one line.
-    private static func reason(_ error: any Error) -> String {
-        guard let error = error as? DecodingError else { return "it is not JSON." }
-        let context: DecodingError.Context? = switch error {
-        case .typeMismatch(_, let c), .valueNotFound(_, let c), .keyNotFound(_, let c), .dataCorrupted(let c): c
-        @unknown default: nil
-        }
-        guard let context else { return "it is not a session." }
-        let at = context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
-        return (at.isEmpty ? "" : "at \(at), ") + context.debugDescription
     }
 
     // MARK: - Writing

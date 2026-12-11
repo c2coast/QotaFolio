@@ -20,6 +20,61 @@ public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
     /// The agents that changed since the session's last post that the app answered, each whole.
     public var agents: [AgentSaid]
+    /// The rows of `agents` that did not decode, in order: each is left out of `agents`.
+    public var refused: [Refused] = []
+
+    /// A row that did not decode: its id when that reads as a string, and why, in one line.
+    public struct Refused: Sendable, Equatable {
+        public var id: String?
+        public var why: String
+
+        public init(id: String?, why: String) {
+            (self.id, self.why) = (id, why)
+        }
+    }
+
+    private enum Key: String, CodingKey { case session, agents }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        session = try c.decode(SessionSaid.self, forKey: .session)
+        agents = []
+        for row in try c.decode([Row].self, forKey: .agents) {
+            switch row {
+            case .said(let agent): agents.append(agent)
+            case .refused(let row): refused.append(row)
+            }
+        }
+    }
+
+    /// One element of `agents`, which always decodes: as the agent it says, or as why it does not read.
+    private enum Row: Decodable {
+        case said(AgentSaid)
+        case refused(Refused)
+
+        private enum Key: String, CodingKey { case id }
+
+        init(from decoder: any Decoder) {
+            do {
+                self = .said(try AgentSaid(from: decoder))
+            } catch {
+                let id = try? decoder.container(keyedBy: Key.self).decode(String.self, forKey: .id)
+                self = .refused(Refused(id: id, why: SessionPost.reason(error)))
+            }
+        }
+    }
+
+    /// What in a post or a row did not decode, in one line: where, and why.
+    public static func reason(_ error: any Error) -> String {
+        guard let error = error as? DecodingError else { return "it is not JSON." }
+        let context: DecodingError.Context? = switch error {
+        case .typeMismatch(_, let c), .valueNotFound(_, let c), .keyNotFound(_, let c), .dataCorrupted(let c): c
+        @unknown default: nil
+        }
+        guard let context else { return "it is not a session." }
+        let at = context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
+        return (at.isEmpty ? "" : "at \(at), ") + context.debugDescription
+    }
 }
 
 public nonisolated struct SessionSaid: Decodable, Sendable, Equatable {
