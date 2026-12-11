@@ -2,7 +2,8 @@
 // cards-5 where its agent has failed, in light and in dark, at the four rectangles of the Deck and at the Deck's
 // smallest sizes, with motion reduced.
 // Every card is asked the questions of questions.js, and each capture's count of "no" on each question is held to
-// budget.json beside this file. The count may only fall: more than the budget fails, and fewer says to lower it.
+// budget.json beside this file. The count may only fall while the recordings stand: more than the budget fails, and fewer says to lower it.
+// budget.json says what happens when a recording is made again.
 // A question that must be yes has a budget of zero, unless the budget names it. The host refuses no request, and
 // no window of the test's own is on screen.
 import DeckHost
