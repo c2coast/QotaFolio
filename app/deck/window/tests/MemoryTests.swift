@@ -85,4 +85,47 @@ struct MemoryTests {
         #expect(Self.bytes(memory) == #"{"places":{"window":{"dx":-12.5,"dy":0.25,"height":120,"width":400.75}}}"#)
         #expect(DeckMemory(stored: memory.stored) == memory)
     }
+
+    static let both = #"{"places":{"pane":{"dx":277,"dy":2,"height":100,"width":1310},"window":{"dx":50,"dy":20,"height":120,"width":400}}}"#
+    static let panePlace = PlaceTests.place(277, 2, 1310, 100)
+
+    @Test("A value written before the pane kind existed reads with no place against a pane, and keeps its window place")
+    func beforeThePaneKind() {
+        var memory = DeckMemory(stored: Data(Self.window.utf8))
+        #expect(memory[.pane] == nil)
+        #expect(memory[.window] == Self.ownerPlace)
+        #expect(Self.bytes(memory) == Self.window)
+        memory[.pane] = Self.panePlace
+        #expect(Self.bytes(memory) == Self.both)
+    }
+
+    @Test("Both kinds are stored side by side, and each is read back from the bytes")
+    func bothKinds() {
+        var memory = DeckMemory()
+        memory[.window] = Self.ownerPlace
+        memory[.pane] = Self.panePlace
+        #expect(Self.bytes(memory) == Self.both)
+        let back = DeckMemory(stored: Data(Self.both.utf8))
+        #expect(back[.window] == Self.ownerPlace)
+        #expect(back[.pane] == Self.panePlace)
+        #expect(back == memory)
+    }
+
+    @Test("Forgetting the place against the pane leaves the place against the window, and the other way round")
+    func kindsAreIndependent() {
+        var memory = DeckMemory(stored: Data(Self.both.utf8))
+        memory[.pane] = nil
+        #expect(Self.bytes(memory) == Self.window)
+        memory = DeckMemory(stored: Data(Self.both.utf8))
+        memory[.window] = nil
+        #expect(Self.bytes(memory) == #"{"places":{"pane":{"dx":277,"dy":2,"height":100,"width":1310}}}"#)
+    }
+
+    @Test("The pane kind and a kind this build does not know are kept together")
+    func paneBesideUnknownKind() {
+        let stored = #"{"places":{"pane":{"dx":277,"dy":2,"height":100,"width":1310},"room":{"id":"x"},"window":{"dx":50,"dy":20,"height":120,"width":400}}}"#
+        let memory = DeckMemory(stored: Data(stored.utf8))
+        #expect(memory[.pane] == Self.panePlace)
+        #expect(Self.bytes(memory) == stored)
+    }
 }

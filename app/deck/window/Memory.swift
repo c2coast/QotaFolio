@@ -1,10 +1,12 @@
 import Foundation
 
 /// What the app keeps of the places the owner gave the Deck: one place for each kind of reference the Deck is given
-/// against, and `window` is the only kind now. A kind is a way to say where the Deck sits, so a place stays in force
-/// when the thing it was given against changes: a window is a different window after iTerm2 restarts, and
-/// "where he left it" means the same place in any iTerm2 window. A kind this build does not know, such as `room`, is
-/// kept and written back as it was found, so a later build and this one share the one value without a migration.
+/// against, `window` and `pane`. A kind is a way to say where the Deck sits, so a place stays in force when the
+/// thing it was given against changes: a window is a different window after iTerm2 restarts, and "where he left it"
+/// means the same place in any iTerm2 window. A place against a pane is the offset from the pane's bottom centre,
+/// and a Deck whose pane is not known keeps the place it has against its window. A kind this build does not know,
+/// such as `room`, is kept and written back as it was found, so a later build and this one share the one value
+/// without a migration.
 ///
 /// It is one value for the app's preferences, under `key`: JSON with sorted keys, so the same memory is always the
 /// same bytes, `{"places":{"window":{"dx":50,"dy":20,"height":120,"width":400}}}`. A kind with no place is at home.
@@ -15,6 +17,7 @@ public nonisolated struct DeckMemory: Equatable, Sendable {
     /// The kinds of reference this build knows.
     public enum Reference: String, Sendable, CaseIterable, Hashable {
         case window
+        case pane
     }
 
     private var places: [Reference: Place] = [:]
