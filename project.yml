@@ -655,7 +655,7 @@ targets:
     platform: macOS
     sources:
       - path: app/outside/iterm2
-        excludes: ["tests/**"]
+        excludes: ["tests/**", "panes/**"]
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
@@ -668,6 +668,37 @@ targets:
     sources:
       - app/outside/iterm2/tests
     dependencies:
+      - { target: ITerm2 }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The reader of panes: iTerm2's panes from its Accessibility tree. It reads a pane's frame, its first cell and its
+  # visible rows, and never acts. It is the one code in the new tree that calls Accessibility, and a rule holds it.
+  # The part that tells the text into rows is pure and has its tests. The rest runs only with the person's switch.
+  Panes:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: app/outside/iterm2/panes
+        excludes: ["tests/**"]
+    dependencies:
+      - { target: ITerm2 }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
+  # The reader's pure parts, with no host application and no permission: the names of System Settings' pane for each
+  # macOS, and the rows told from the text iTerm2 gives.
+  PanesTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/outside/iterm2/panes/tests
+    dependencies:
+      - { target: Panes }
       - { target: ITerm2 }
     settings:
       base:
@@ -952,10 +983,26 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # tools/panes: iTerm2's windows and panes as the reader of panes reads them. The app scheme builds it, and the
+  # script tools/panes builds it through the scheme of the same name. Not `panes`: Xcode takes a target's name
+  # without its case, and the library is Panes.
+  panes-tool:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/panes.swift
+    dependencies:
+      - { target: Panes }
+      - { target: ITerm2 }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all } }
+    test: { targets: [KitTests, GraphTests, AppTests, HubTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }
   migrate:
@@ -966,3 +1013,5 @@ schemes:
     build: { targets: { hub-tool: all } }
   replay:
     build: { targets: { replay: all } }
+  panes-tool:
+    build: { targets: { panes-tool: all } }

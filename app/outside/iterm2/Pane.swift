@@ -11,8 +11,11 @@ public nonisolated struct Pane: Equatable, Sendable {
     public let bounds: CGRect
     /// The first visible cell: its origin is where the grid starts, and its size is one cell's.
     public let firstCell: CGRect
-    /// The visible rows of the grid, the top row first, one string for each row. A row holds its text as iTerm2
-    /// says it, and a blank row is an empty string or spaces.
+    /// The visible rows of the grid, the top row first, one string for each row, so that there are as many strings
+    /// as the grid has rows. A blank row is an empty string or spaces, and a cell that nothing wrote is a space.
+    /// A `Character` of a row is one cell, so its offset in the row is its column, and a wide character is followed
+    /// by a space for its second cell. The array is empty when iTerm2's text cannot be told into rows exactly, as
+    /// when a line wraps: `bounds` and `firstCell` still hold.
     public let lines: [String]
 
     public init(bounds: CGRect, firstCell: CGRect, lines: [String]) {
