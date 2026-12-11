@@ -16,7 +16,7 @@ struct HealthRow: View {
     let press: @MainActor () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             if showsState {
                 Image(systemName: glyph)
                     .font(Tokens.Typography.glyph.font)
@@ -25,32 +25,39 @@ struct HealthRow: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .font(Tokens.Typography.title.font)
-                Text(line.says)
-                    .font(Tokens.Typography.body.font)
-                    .foregroundStyle(.secondary)
-                if let words = line.step?.words {
-                    Text(words)
-                        .font(Tokens.Typography.caption.font)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 2)
+                HStack(alignment: .center, spacing: 8) {
+                    // The name is the row's one element, which says the whole line, as VoiceOver and qfv read it.
+                    Text(name)
+                        .font(Tokens.Typography.title.font)
+                        .accessibilityLabel(showsState ? "\(name), \(line.state.word)" : name)
+                        .accessibilityValue([line.says, line.step?.words].compactMap { $0 }.joined(separator: " "))
+                        .accessibilityIdentifier("\(identifier).\(line.id)")
+                    Spacer(minLength: 8)
+                    if let action = line.step?.action {
+                        // The button keeps its full target, and lends the row only its drawn height, so the line's
+                        // name and its sentence stay together.
+                        Button(action.label, action: press)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .frame(minHeight: PanelMetrics.hitTarget)
+                            .padding(.vertical, -10)
+                            .accessibilityIdentifier("\(identifier).\(line.id).step")
+                    }
                 }
+                Group {
+                    Text(line.says)
+                        .font(Tokens.Typography.body.font)
+                    if let words = line.step?.words {
+                        Text(words)
+                            .font(Tokens.Typography.caption.font)
+                            .padding(.top, 2)
+                    }
+                }
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
             }
-            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(showsState ? "\(name), \(line.state.word)" : name)
-            .accessibilityValue([line.says, line.step?.words].compactMap { $0 }.joined(separator: " "))
-            .accessibilityIdentifier("\(identifier).\(line.id)")
-
-            if let action = line.step?.action {
-                Button(action.label, action: press)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .frame(minHeight: PanelMetrics.hitTarget)
-                    .accessibilityIdentifier("\(identifier).\(line.id).step")
-            }
         }
         .accessibilityElement(children: .contain)
     }

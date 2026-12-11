@@ -59,7 +59,7 @@ public struct FirstStepsView: View {
                 HealthRow(line: line, showsState: false, identifier: "qotafolio.firstSteps") {
                     Task { await board.press(line) }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 10)
                 .transition(.opacity)
             }
         }

@@ -1052,9 +1052,29 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
+  # tools/views: the Health list's views drawn into PNG files, on Macs it describes, with no window on screen. It
+  # links the app's framework, which carries Kit and Health, so it compiles against their modules and links neither.
+  # Only the app scheme builds it: the framework links its packages as the app embeds them only in that scheme.
+  views-tool:
+    type: tool
+    platform: macOS
+    sources:
+      - tools/views.swift
+    dependencies:
+      - { target: QotaFolioKit }
+      - { target: Kit, link: false }
+      - { target: Health, link: false }
+      - { target: Graph, link: false }
+      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        SKIP_INSTALL: "YES"
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path"
+
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all } }
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: all } }
     test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }
