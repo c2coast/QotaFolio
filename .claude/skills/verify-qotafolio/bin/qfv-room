@@ -10,7 +10,7 @@ roomtool script. While each runs, it asks `qota room` four times a second, and `
 three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
 text with the session's agents in it. In the team script the lead launches a teammate in a pane, the session runs /clear,
 which gives the lead a new session id, and the lead launches a second teammate: each must be listed under the lead with
-its pane's own model. Each line the hub logs for these four says `unknown`.
+its pane's own model, the first in an answer after the /clear. Each line the hub logs for these four says `unknown`.
 A seventh session, after the two casts, runs the room script headless again with --limits, and the hub must log its week, as below.
 
 Two casts of tools/standin-casts/ run interactive, and their expected times are the stand-in's: when each agent of the cast
@@ -606,6 +606,9 @@ def judge_team(name, s):
         found = []  # each answer that lists the teammate so; shown: the first in which it is at work
         for a in (a for a in s["all"] if a["exit"] == 0):
             rs = rows(a["out"])
+            # leafmate counts only in an answer after the /clear, one that lists latemate: its lead's post must name it still.
+            if mate == "leafmate" and not any(r["name"] == "latemate" for r in rs):
+                continue
             for i, r in enumerate(rs):
                 up = next((u for u in reversed(rs[:i]) if u["indent"] < r["indent"]), None)  # the row it hangs under
                 if (r["name"] == mate and up is not None and up["name"] == "lead" and r["indent"] == up["indent"] + 2
@@ -615,8 +618,8 @@ def judge_team(name, s):
         if shown:
             show(shown["out"])
         seen = sorted({r["line"].strip() for a in s["all"] for r in rows(a["out"]) if r["name"] == mate})
-        when = "before" if mate == "leafmate" else "after"
-        check(f"{name}: {mate}, launched {when} the lead's /clear, is under its lead, with the pane's own {' or '.join(sorted(want)) or '?'}, a context share and what it is doing",
+        when = "launched before the lead's /clear, is under its lead after it" if mate == "leafmate" else "launched after the lead's /clear, is under its lead"
+        check(f"{name}: {mate}, {when}, with the pane's own {' or '.join(sorted(want)) or '?'}, a context share and what it is doing",
               shown is not None, f"its rows were {seen[:3] or 'none'}")
 
 

@@ -5,7 +5,8 @@ import Foundation
 /// it for the text of `room`. It holds nothing on disk and reads no clock.
 ///
 /// - One seat for each process. A new session id on the same process replaces the seat. A session lives in one
-///   seat. Claude Code tells a mod of no new session at `/clear` or a resume, so a seat keeps its first id through them.
+///   seat. A post names its session's first id for as long as the process lives: Claude Code gives a session a new id
+///   at a `/clear`, and tells the mod nothing.
 /// - A post says every agent its session has, in the one protocol, 2, that the head of `Said.swift` says. Its rows
 ///   become the seat's agents, and a row it does not name leaves at once, unless that agent had ended. A row that
 ///   does not read changes nothing: the agent it names keeps the row held. A row with no `lines` keeps the lines
@@ -17,9 +18,9 @@ import Foundation
 ///   `nextLeave`. A seat leaves when its process ends.
 /// - Each agent gets a number in launch order, never reused in the room. The main loop is `lead`.
 /// - A teammate in a pane of its own posts from its own seat, which names its id in its team. Its lead is the seat
-///   whose post names a pane of that id, and its room is its lead's: its main loop fills the lead's entry for it, and
-///   its agents print under that entry and draw their numbers from the lead's room. A pane no seat names leads a room
-///   of its own.
+///   whose post has a row of kind `pane` with that id, and its room is its lead's: its main loop fills the lead's entry for it, and
+///   its agents print under that entry and draw their numbers from the lead's room. A teammate that no seat's post
+///   names leads a room of its own.
 public nonisolated struct Room: Sendable {
     private var seats: [Int32: Seat] = [:]
     /// The numbers given in each room, by the session id of the room's lead seat.

@@ -110,8 +110,9 @@ public nonisolated struct SessionSaid: Sendable, Equatable {
     public var cwd: String?
     public var claudeCode: String?
     public var plugin: String?
-    /// Set only by a teammate in a pane of its own: its id in its team, `<name>@<team>`, which is the id its lead's post
-    /// gives it. The lead's session id is no key for it: Claude Code changes that id at a `/clear` and tells a mod nothing.
+    /// Set only for a teammate in a pane of its own, by the hub from the teammate's command line, `--agent-id`: its id in
+    /// its team, `<name>@<team>`, which is the id its lead's post gives its row. The lead's session id is no key for it:
+    /// Claude Code changes that id at a `/clear` and tells a mod nothing.
     public var teammate: String?
     /// The plan's limits as Claude Code last read them, once an answer carried them.
     public var limits: [LimitSaid]?

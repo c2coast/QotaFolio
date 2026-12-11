@@ -173,7 +173,7 @@ test("a row that holds half an emoji is posted as a body that holds none", async
   assert.equal(row(posts(state)[0], "a1").description, "half � of one");
 });
 
-test("a session started again, as after /clear, retires the Room it had: only the new session posts", async () => {
+test("a session started again in this copy of the mod retires the Room it had: only the new session posts", async () => {
   let started = 0;
   const state = mac({ run: no, fetch: answers(), session: { id: async () => `session-${++started}` } });
   await begin(state);

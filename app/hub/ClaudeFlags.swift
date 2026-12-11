@@ -11,8 +11,8 @@ import Kit
 ///   shows in no argument, so the Room keeps the first name.
 /// - `--agent-id <name>@<team>`: a teammate in a pane of its own, which its lead starts as a new process. It is
 ///   the teammate's id in its team, the id the lead's own post gives the teammate, and it is how the Room finds the
-///   lead. The same command line's `--parent-session-id` is not: it is the id the lead had at the launch, and Claude
-///   Code gives the lead a new one at a `/clear`, which the lead's posts do not follow.
+///   lead. The Room does not find the lead by the same command line's `--parent-session-id`. That flag is the id the
+///   lead had at the launch, and Claude Code gives the lead a new id at a `/clear` that the lead's posts never name.
 ///
 /// Each is read in the form `--flag value` and in the form `--flag=value`. When a flag comes twice, the last
 /// one counts, as Claude Code reads it.

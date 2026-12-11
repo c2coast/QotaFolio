@@ -43,8 +43,8 @@ export async function usageText($: any): Promise<string> {
   return 'refused' in said ? said.refused : said.out
 }
 
-/** This process's Room and its way to the app. Claude Code raises no `session.start` at `/clear` or a resume, so both
- * outlive them, and the posts keep the session's first id. */
+/** This process's Room and its way to the app. Claude Code raises no `session.start` at a `/clear`, so both outlive
+ * it, and the posts keep the session's first id. */
 let hub: Hub | undefined
 
 /** When this copy of the mod started. Claude Code loads a new copy when the plugin's code changes on disk, and the
