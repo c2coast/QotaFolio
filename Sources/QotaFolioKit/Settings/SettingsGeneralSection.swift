@@ -1,3 +1,4 @@
+import Panes
 import SwiftUI
 import QotaFolioCore
 
@@ -11,6 +12,8 @@ public struct SettingsGeneralSection: View {
 
     @State private var showsConfirmation = false
     @State private var copiedTerminalPath = false
+    @State private var readsPanes = PaneAccess.isAllowed
+    @Environment(\.openURL) private var openURL
 
     public init(
         launchAtLogin: any LoginAtStartupControlling,
@@ -26,6 +29,58 @@ public struct SettingsGeneralSection: View {
         self.appearance = appearance
         self.stripShows = stripShows
         self.deck = deck
+    }
+
+    /// The ask to read iTerm2's panes: a button that brings up the system's own question, the word that the app is
+    /// allowed once it is, and the pane of System Settings for this macOS, which a second button opens. Nothing here
+    /// asks by itself, and the row looks at the answer once a second while it is on screen.
+    private var paneAccessRow: some View {
+        let settings = AccessSettings.current
+        return VStack(alignment: .leading, spacing: 6) {
+            LabeledContent {
+                if readsPanes {
+                    Label(
+                        qfLocalized("settings.deck.panes.allowed", defaultValue: "Allowed", comment: "Shown when the app may read iTerm2's panes."),
+                        systemImage: "checkmark.circle.fill"
+                    )
+                    .foregroundStyle(.secondary)
+                } else {
+                    Button(qfLocalized("settings.deck.panes.allow", defaultValue: "Allow…", comment: "Brings up the system's question to let the app read iTerm2's panes.")) {
+                        PaneAccess.ask()
+                        readsPanes = PaneAccess.isAllowed
+                    }
+                }
+            } label: {
+                Text(qfLocalized("settings.deck.panes", defaultValue: "Place the Deck on the agents' rows", comment: "The row that lets the app read iTerm2's panes, so the Deck sits over Claude Code's agent rows."))
+                Text(qfLocalized(
+                    "settings.deck.panes.hint",
+                    defaultValue: "The Deck then sits over each agent's time and tokens, in the pane it runs in.",
+                    comment: "One line under the row that lets the app read iTerm2's panes, saying what it is for."
+                ))
+            }
+            .accessibilityIdentifier(SettingsAXIdentifiers.deckPanes)
+
+            HStack(alignment: .firstTextBaseline) {
+                Text(qfLocalized(
+                    "settings.deck.panes.where",
+                    defaultValue: "The switch is in System Settings → Privacy & Security → \(settings.paneNames.joined(separator: " or ")).",
+                    comment: "Where the person allows the app to read iTerm2's panes. The argument is the name of the pane of System Settings, or two names joined by 'or'."
+                ))
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button(qfLocalized("settings.deck.panes.open", defaultValue: "Open System Settings…", comment: "Opens System Settings at the pane where the app is allowed to read iTerm2's panes.")) {
+                    openURL(settings.address)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .task {
+            while !Task.isCancelled {
+                readsPanes = PaneAccess.isAllowed
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     public var body: some View {
@@ -164,6 +219,8 @@ public struct SettingsGeneralSection: View {
                 ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+                paneAccessRow
             }
 
             Section(

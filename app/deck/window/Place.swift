@@ -71,10 +71,4 @@ public nonisolated enum Home {
         let width = max(window.width * share, 1)
         return Place(dx: window.width / 2 - margin - width / 2, dy: margin, width: width, height: height)!
     }
-
-    /// Whether a frame dropped here lies within the snap of the home frame, so that it settles there and the
-    /// memory forgets its place.
-    public static func snaps(_ frame: CGRect, in surroundings: Surroundings) -> Bool {
-        snaps(frame, home: place(in: surroundings.window).frame(in: surroundings))
-    }
 }

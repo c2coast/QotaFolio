@@ -6,11 +6,15 @@
 // Each line is one JSON object, with `t` in milliseconds since 1970:
 // - `{"t":…, "kind":"decks", "decks":[{"session":"…","cards":3}]}`: each value of every session's deck, before the
 //   holder takes it. A session missing from a line has ended.
-// - `{"t":…, "kind":"held", "decks":[{"window":…,"session":"…","frame":[x,y,w,h],"cards":3,"key":false}]}`: ten times a
-//   second, every Deck the holder holds. The frame has its origin at the bottom left of the primary screen. `cards` is
-//   how many cards the page holds, or null before it answers.
+// - `{"t":…, "kind":"held", "decks":[{"window":…,"over":"pane","session":"…","frame":[x,y,w,h],"shown":true,
+//   "cards":3,"key":false}]}`: ten times a second, every Deck the holder holds. `over` is `pane` for a Deck on its
+//   session's pane and `window` for a Deck over its window. The frame has its origin at the bottom left of the
+//   primary screen. `shown` says whether the panel is ordered in: a Deck whose pane is in a tab that is not selected
+//   is held and out. `cards` is how many cards the page holds, or null before it answers.
 import DeckPanel
+import DeckWindow
 import Foundation
+import ITerm2
 import Kit
 
 @MainActor
@@ -54,15 +58,16 @@ public final class DeckReport {
     private func tick() {
         guard !asking else { return }
         asking = true
-        let held = holder.held.sorted { $0.key < $1.key }
+        let held = holder.held.values.sorted { ($0.window, $0.session) < ($1.window, $1.session) }
         Task {
             var decks: [[String: Any]] = []
-            for (window, kept) in held {
+            for kept in held {
                 guard let deck = kept.deck as? WindowDeck else { continue }
                 let count = try? await deck.host.ask("return document.querySelectorAll('[data-card]').length", as: Int.self)
                 let frame = deck.frame
-                decks.append(["window": window.rawValue, "session": kept.session.rawValue,
-                              "frame": [frame.minX, frame.minY, frame.width, frame.height],
+                decks.append(["window": kept.window.rawValue, "over": deck.pane == nil ? "window" : "pane",
+                              "session": kept.session.rawValue,
+                              "frame": [frame.minX, frame.minY, frame.width, frame.height], "shown": deck.isShown,
                               "cards": count.map { $0 as Any } ?? NSNull(), "key": deck.isKey])
             }
             write(["kind": "held", "decks": decks])

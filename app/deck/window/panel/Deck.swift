@@ -1,45 +1,71 @@
-// One real Deck over one iTerm2 window: the panel, the page in it, and the loops that keep it over its window. Its
-// holder gives it the window, the page's folder, a preferences store and the newest cards, and says when it shows.
-// It knows nothing of the hub or of Kit's cards: any value that encodes to the page's cards will do.
+// One real Deck over one iTerm2 window, or over one pane of it: the panel, the page in it, and the loops that keep
+// it there. Its holder gives it the window, the pane when its session's pane is known, the page's folder, a
+// preferences store and the newest cards, and says when it shows. It knows nothing of the hub or of Kit's cards: any
+// value that encodes to the page's cards will do.
 //
 // The rules are DeckWindow's, and the Deck feeds them what it reads and draws what they say: `Follower` says when
-// to look at the window, `Place` and `Home` where the Deck sits, `Gesture` what a press does, `DeckLevel` where the
-// panel is among the windows, `Push` which cards go to the page and when, and `DeckMemory` what is kept.
+// to look at the window, `Anchor` and `PaneReading` what the Deck lies on, `Place` and `Home` where it sits on it,
+// `Gesture` what a press does, `DeckLevel` where the panel is among the windows, `Push` which cards go to the page
+// and when, and `DeckMemory` what is kept. The owner's hand is in `Hand.swift`.
 import AppKit
 import DeckHost
 import DeckWindow
 import Foundation
 import ITerm2
 
+/// The pane a Deck lies on, with the reader of panes that reads it. The Deck never calls Accessibility itself.
+public struct DeckPane: Sendable {
+    public let pane: PaneHandle
+    public let reader: any PaneSource
+
+    public init(_ pane: PaneHandle, reader: any PaneSource) {
+        self.pane = pane
+        self.reader = reader
+    }
+}
+
 @MainActor
 public final class WindowDeck {
     public let window: WindowNumber
+    /// The pane the Deck lies on, or nil for a Deck over its window.
+    public let pane: DeckPane?
     /// The page's host. The holder pushes cards through `offer`; a proof may time the host itself.
     public let host: DeckHost
     /// The panel's frame on the screen, with the origin at the bottom left of the primary screen.
     public var frame: CGRect { panel.frame }
     /// Whether the panel is the key window. It never is: a proof reads it.
     public var isKey: Bool { panel.isKeyWindow }
+    /// Whether the Deck ordered its panel in: its window and its pane are on screen and its holder wants it.
+    public var isShown: Bool { order != .out }
     /// Called when a look finds the window off the screen's list: minimized, on another Space, or closed. The holder
     /// asks iTerm2's windows which.
     public var windowGone: (@MainActor () -> Void)?
 
     let panel: Panel
-    private let mac: Mac
-    private let preferences: UserDefaults
-    private var loops: Loops?
+    let mac: Mac
+    let preferences: UserDefaults
+    var loops: Loops?
     /// The places kept in the preferences, read anew each time, so two Decks never hold two copies of the one place.
-    private var memory: DeckMemory { DeckMemory(stored: preferences.data(forKey: DeckMemory.key)) }
+    var memory: DeckMemory { DeckMemory(stored: preferences.data(forKey: DeckMemory.key)) }
 
-    private(set) var follower = Follower()
+    // What the Deck and its hand share.
+    var follower = Follower()
+    var gesture: Gesture?
+    /// Each settle home, so one that was interrupted does not end the drag that interrupted it.
+    var settles = 0
+    var settling = false
+
     private(set) var push = Push<Pushed>()
     private(set) var smallest = Smallest(CGSize(width: 1, height: 1))
     private(set) var look: Look
-    private(set) var gesture: Gesture?
     /// Where the panel is now, as the Deck last ordered it.
     private(set) var order = Order.out
     /// The window's frame at the last look, or nil when it is not on screen.
-    private var windowFrame: CGRect?
+    private(set) var windowFrame: CGRect?
+    /// The pane as the last read found it, or nil before the first read and while the pane is not on screen.
+    private(set) var reading: PaneReading?
+    /// The read of the pane in flight. Tests wait on it.
+    private(set) var asking: Task<Void, Never>?
     private var owner: pid_t = 0
     private var wanted = false
     private var loaded = false
@@ -47,9 +73,6 @@ public final class WindowDeck {
     private var loads = 0
     /// Whether the page has drawn a push since it was loaded. The panel shows nothing until it has.
     private var drawn = false
-    /// Each settle home, so one that was interrupted does not end the drag that interrupted it.
-    private var settles = 0
-    private var settling = false
     /// When the page's process last ended.
     private var lastEnd: Duration?
 
@@ -58,14 +81,16 @@ public final class WindowDeck {
     private(set) var reloading: Task<Void, Never>?
     private(set) var pushed = 0
 
-    /// A Deck over the iTerm2 window `window`, drawing the page in `page`, keeping its place in `preferences`.
-    public convenience init(window: WindowNumber, page: URL, preferences: UserDefaults) {
-        self.init(window: window, page: page, preferences: preferences, mac: .live)
+    /// A Deck over the iTerm2 window `window`, or over `pane` in it, drawing the page in `page`, keeping its place in
+    /// `preferences`.
+    public convenience init(window: WindowNumber, pane: DeckPane? = nil, page: URL, preferences: UserDefaults) {
+        self.init(window: window, pane: pane, page: page, preferences: preferences, mac: .live)
         loops = Loops(deck: self)
     }
 
-    init(window: WindowNumber, page: URL, preferences: UserDefaults, mac: Mac) {
+    init(window: WindowNumber, pane: DeckPane? = nil, page: URL, preferences: UserDefaults, mac: Mac) {
         self.window = window
+        self.pane = pane
         self.mac = mac
         self.preferences = preferences
         look = mac.look()
@@ -96,12 +121,14 @@ public final class WindowDeck {
         wanted = true
         follower.deck(shown: true)
         follow()
+        readPane()
     }
 
-    /// The holder wants no Deck. Nothing runs while it is hidden.
+    /// The holder wants no Deck. Nothing runs while it is hidden, and the pane is read anew when it shows.
     public func hide() {
         wanted = false
         follower.deck(shown: false)
+        reading = nil
         set(.out)
         loops?.update()
     }
@@ -114,11 +141,46 @@ public final class WindowDeck {
         panel.close()
     }
 
-    // MARK: - Following the window
+    // MARK: - Following the window and the pane
 
     /// Whether the Deck needs a display frame: something moves, or cards wait to be pushed to a page on screen.
     var wantsFrames: Bool { follower.rate == .frame || push.wantsFrame }
     var wantsLoops: Bool { wanted }
+
+    /// What the Deck lies on now: nothing while its window is not on screen, and, for a Deck over a pane, nothing
+    /// until a read finds the pane on screen. A Deck with nothing to lie on is out.
+    var anchor: Anchor? {
+        guard let windowFrame else { return nil }
+        guard pane != nil else { return .window(windowFrame) }
+        let height = mac.primaryHeight()
+        return reading?.anchor(window: Self.bounds(windowFrame, primaryHeight: height), primaryHeight: height)
+    }
+
+    /// The visible frame of the screen the window is on, or nil while it is not on screen.
+    var screen: CGRect? { windowFrame.map(mac.visibleFrame) }
+
+    /// Reads the Deck's pane again, off the main actor, while the Deck is wanted and its window is on screen, unless a
+    /// read is in flight. The Deck reads at its show and at each slow look, and the holder asks for a read when a post
+    /// says the focus moved or the count of agents changed. A read finds the pane, or finds it is not on screen: a
+    /// tab that is not selected, or a pane that closed. A Deck over its window reads nothing.
+    public func readPane() {
+        guard let pane, asking == nil, wanted, let windowFrame else { return }
+        let window = Self.bounds(windowFrame, primaryHeight: mac.primaryHeight())
+        asking = Task { [weak self] in
+            let found = await Task.detached { pane.reader.read(pane.pane) }.value
+            guard let self else { return }
+            asking = nil
+            seen(found.map { PaneReading(pane: $0, window: window) })
+        }
+    }
+
+    private func seen(_ new: PaneReading?) {
+        guard wanted, new != reading else { return }
+        reading = new
+        place()
+        arrange(mac.windows())
+        loops?.update()
+    }
 
     /// A look at the window, on the slow timer or the display link: where it is, and where the Deck is among the
     /// windows.
@@ -137,18 +199,25 @@ public final class WindowDeck {
             windowFrame = nil
             windowGone?()
         }
-        if windowFrame == nil || !wanted {
-            set(.out)
-        } else if gesture == nil, !settling {
-            let covered = WindowList(records, owner: owner).covers(panel.frame, above: window, primaryHeight: height)
-            set(.at(DeckLevel.of(itermIsActive: mac.itermIsActive(), covered: covered, window: window)))
-        }
+        arrange(records)
         loops?.update()
     }
 
-    /// The slow timer: a look, and a push if one waits, in case the panel gets no display frames while it is covered.
+    /// Orders the panel in at its level, or out while it has nothing to lie on or its holder wants no Deck.
+    private func arrange(_ records: [WindowRecord]) {
+        if anchor == nil || !wanted {
+            set(.out)
+        } else if gesture == nil, !settling {
+            let covered = WindowList(records, owner: owner).covers(panel.frame, above: window, primaryHeight: mac.primaryHeight())
+            set(.at(DeckLevel.of(itermIsActive: mac.itermIsActive(), covered: covered, window: window)))
+        }
+    }
+
+    /// The slow timer: a look, a read of the pane, and a push if one waits, in case the panel gets no display frames
+    /// while it is covered.
     func tick() {
         follow()
+        readPane()
         pump()
     }
 
@@ -179,18 +248,15 @@ public final class WindowDeck {
         try? await host.setLook(now)
     }
 
-    /// Sets the Deck's frame from its place against the window, unless the owner moves it.
-    private func place() {
-        guard let windowFrame, gesture == nil, !settling else { return }
-        panel.setFrame(whole(placed.frame(in: surroundings(windowFrame))), display: true)
+    /// Sets the Deck's frame from its place against what it lies on, or at home there, unless the owner moves it.
+    func place() {
+        guard let anchor, let screen, gesture == nil, !settling else { return }
+        panel.setFrame(whole(anchor.frame(memory[anchor.reference], screen: screen, smallest: smallest)), display: true)
     }
 
-    private var placed: Place {
-        memory[.window] ?? Home.place(in: windowFrame ?? .zero)
-    }
-
-    private func surroundings(_ window: CGRect) -> Surroundings {
-        Surroundings(window: window, screen: mac.visibleFrame(window), smallest: smallest)
+    /// A frame with its origin at the bottom left, in the window list's space, with its origin at the top left.
+    static func bounds(_ frame: CGRect, primaryHeight: Double) -> CGRect {
+        CGRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
     }
 
     private func set(_ new: Order) {
@@ -243,98 +309,6 @@ public final class WindowDeck {
             }
             push.pageReloaded()
             pump()
-        }
-    }
-}
-
-// MARK: - The owner's hand
-
-extension WindowDeck: GripHolder {
-    /// How long the Deck takes to settle home when let go near it, and when sent home by a double-click, on a curve
-    /// that starts fast and lands softly with no bounce: no force was applied, so nothing overshoots.
-    static let settle = (letGo: 0.18, home: 0.2)
-    static let curve = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
-
-    func grab(_ zone: Zone, clicks: Int) {
-        stopSettle()
-        if clicks >= 2 {
-            remember(nil)
-            settleHome(over: Self.settle.home)
-            return
-        }
-        follower.ownerDrag(true)
-        gesture = Gesture(zone: zone, mouse: mac.mouse(), start: panel.frame)
-        loops?.update()
-    }
-
-    func drag() {
-        guard let gesture else { return }
-        panel.setFrame(gesture.frame(mouse: mac.mouse(), smallest: smallest), display: true)
-    }
-
-    func letGo() {
-        guard let held = gesture else { return }
-        gesture = nil
-        guard let windowFrame else {
-            follower.ownerDrag(false)
-            return
-        }
-        let place = held.place(letGoAt: panel.frame, in: surroundings(windowFrame), current: placed)
-        remember(place)
-        if place == nil { settleHome(over: Self.settle.letGo) } else { follower.ownerDrag(false) }
-        loops?.update()
-    }
-
-    func canShrink(from zone: Zone) -> Bool {
-        let size = panel.frame.size
-        return smallest.allows(CGSize(width: size.width - (zone.xSide == 0 ? 0 : 1), height: size.height - (zone.ySide == 0 ? 0 : 1)))
-    }
-
-    /// Keeps the place, or forgets it when the Deck is at home, in the holder's preferences.
-    private func remember(_ place: Place?) {
-        var memory = self.memory
-        memory[.window] = place
-        preferences.set(memory.stored, forKey: DeckMemory.key)
-    }
-
-    /// Moves the Deck to its home frame, at once under less motion. The follower stands still until it lands.
-    private func settleHome(over duration: Double) {
-        guard let windowFrame else { return }
-        let home = whole(Home.place(in: windowFrame).frame(in: surroundings(windowFrame)))
-        if look.lessMotion {
-            panel.setFrame(home, display: true)
-            follower.ownerDrag(false)
-            loops?.update()
-            return
-        }
-        settles += 1
-        let settle = settles
-        settling = true
-        follower.ownerDrag(true)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = duration
-            context.timingFunction = Self.curve
-            panel.animator().setFrame(home, display: true)
-        } completionHandler: { [weak self] in
-            Task { @MainActor in self?.settled(settle) }
-        }
-    }
-
-    private func settled(_ settle: Int) {
-        guard settle == settles, settling else { return }
-        settling = false
-        follower.ownerDrag(false)
-        loops?.update()
-    }
-
-    /// A press while the Deck settles takes it where it is on the screen: the settle ends at once.
-    private func stopSettle() {
-        guard settling else { return }
-        settles += 1
-        settling = false
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0
-            panel.animator().setFrame(panel.frame, display: false)
         }
     }
 }

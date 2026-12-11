@@ -11,7 +11,7 @@ import ITerm2
 ///
 /// It keeps no state, so it is a value and can be read from any actor. A call waits on iTerm2 for a quarter of a
 /// second at most, and iTerm2 answers on its own main thread, so a caller reads off the main actor and at a slow
-/// look, four times a second at most, and reads `bounds(of:)` alone for the frames of a drag.
+/// look, four times a second at most.
 public nonisolated struct LivePanes: PaneSource {
     public init() {}
 
@@ -22,6 +22,8 @@ public nonisolated struct LivePanes: PaneSource {
         return focused.handle
     }
 
+    /// The pane's bounds alone, which cost less than a whole read. Nothing when the pane is gone. The Deck follows a
+    /// drag of the window through the window list and does not call it; `tools/panes --time` times it.
     public func bounds(of pane: PaneHandle) -> CGRect? {
         Element(pane)?.frame
     }

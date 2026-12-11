@@ -1,0 +1,127 @@
+import DeckWindow
+import Foundation
+import ITerm2
+import Kit
+import Testing
+
+/// iTerm2's focused pane as a test sets it. It counts each read of it. It reads no pane, because the holder's Decks
+/// are stand-ins and a Deck reads its own pane.
+final class HandFocus: PaneSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var pane: PaneHandle?
+    private var count = 0
+
+    var focused: PaneHandle? {
+        get { lock.withLock { pane } }
+        set { lock.withLock { pane = newValue } }
+    }
+
+    var reads: Int { lock.withLock { count } }
+
+    func focusedPane(processID: pid_t) -> PaneHandle? {
+        lock.withLock {
+            count += 1
+            return pane
+        }
+    }
+
+    func read(_ pane: PaneHandle) -> Pane? { nil }
+}
+
+/// The holder with panes: the Mac and the stand-in Decks of `HolderTests`, and iTerm2's focused pane set by hand. A
+/// session's first post says its focus with no agents, as a session's start does. Each expected list is worked out by
+/// hand from the posts: whose pane has the focus at each, and who has agents.
+@Suite("The holder of the Decks on panes")
+@MainActor
+struct PaneHolderTests {
+    typealias T = HolderTests
+    static let p1 = PaneHandle("p1" as NSString), p2 = PaneHandle("p2" as NSString)
+
+    /// Takes a value and waits for the reads of the focused pane that it started.
+    static func take(_ holder: DeckHolder, _ decks: [Deck]) async {
+        holder.take(decks)
+        await holder.focusRead?.value
+    }
+
+    @Test("A focus binds the focused pane: the first agent makes a Deck on it, and more agents ask it to read its pane")
+    func focusBindsAPane() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        holder.take([T.deck("a", .focused, agents: 2)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+        #expect(mac.made.map(\.window) == [T.w1])
+        #expect(mac.made.map(\.pane) == [Self.p1])
+        holder.take([T.deck("a", .focused, agents: 3)])
+        #expect(mac.made[0].said == ["show", "offer 2", "offer 3", "read"])
+    }
+
+    @Test("A change of tab posts a blur, which asks the Deck to read its pane, and the Deck stays held for the return")
+    func tabLeavesAndReturns() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        holder.take([T.deck("a", .focused, agents: 2)])
+        mac.panes.focused = nil
+        await Self.take(holder, [T.deck("a", .blurred, agents: 2)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 2)])
+        #expect(mac.made.count == 1)
+        #expect(mac.made[0].said == ["show", "offer 2", "read", "read"])
+    }
+
+    @Test("Two sessions in two panes of one window each have a Deck, and a teammate's pane taking the focus hides neither")
+    func twoPanes() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        holder.take([T.deck("a", .focused, agents: 2)])
+        // The teammate's pane is split off and takes the focus; its session starts, then has an agent.
+        mac.panes.focused = Self.p2
+        await Self.take(holder, [T.deck("a", .blurred, agents: 2), T.deck("t", .focused, agents: 0)])
+        holder.take([T.deck("a", .blurred, agents: 2), T.deck("t", .focused, agents: 1)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1), .pane(Self.p2)])
+        #expect(mac.made.map(\.window) == [T.w1, T.w1])
+        #expect(mac.made.map(\.said) == [["show", "offer 2", "read"], ["show", "offer 1"]])
+        // A plain shell takes the focus: t blurs, and both Decks stay.
+        await Self.take(holder, [T.deck("a", .blurred, agents: 2), T.deck("t", .blurred, agents: 1)])
+        #expect(Set(holder.held.keys) == [.pane(Self.p1), .pane(Self.p2)])
+        #expect(mac.made.allSatisfy { !$0.said.contains("close") })
+    }
+
+    @Test("A session whose pane is never read keeps its Deck over the window, and its end closes the Deck on a pane")
+    func neverKnownAndEnded() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(true)
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        holder.take([T.deck("a", .focused, agents: 2)])
+        #expect(Set(holder.held.keys) == [.window(T.w1)])
+        #expect(mac.made.map(\.pane) == [nil])
+        #expect(mac.panes.reads == 1, "one read of the focused pane, at the post that said a's pane has the focus")
+        mac.panes.focused = Self.p2
+        mac.world = World(itermIsActive: true, front: T.w2)
+        await Self.take(holder, [T.deck("a", .focused, agents: 2), T.deck("b", .focused, agents: 0)])
+        holder.take([T.deck("a", .focused, agents: 2), T.deck("b", .focused, agents: 1)])
+        #expect(Set(holder.held.keys) == [.window(T.w1), .pane(Self.p2)])
+        holder.take([T.deck("a", .focused, agents: 2)])
+        #expect(Set(holder.held.keys) == [.window(T.w1)])
+        #expect(mac.made.map(\.said) == [["show", "offer 2"], ["show", "offer 1", "close"]])
+    }
+
+    @Test("No pane is read while the switch is off, or at a focus while iTerm2 is not the active app")
+    func readsNothing() async {
+        let mac = T.Mac(), holder = mac.holder()
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        #expect(mac.panes.reads == 0)
+        holder.turn(true)
+        mac.world = World(itermIsActive: false, front: T.w1)
+        await Self.take(holder, [T.deck("a", .blurred, agents: 0)])
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        #expect(mac.panes.reads == 0)
+    }
+}

@@ -13,6 +13,11 @@ struct PlaceTests {
         Surroundings(window: window, screen: screen, smallest: smallest)
     }
 
+    /// Home over the window of `around`, as shown: the home place's frame there.
+    static func home(_ around: Surroundings) -> CGRect {
+        Home.place(in: around.window).frame(in: around)
+    }
+
     static func place(_ dx: Double, _ dy: Double, _ width: Double, _ height: Double) -> Place {
         Place(dx: dx, dy: dy, width: width, height: height)!
     }
@@ -92,20 +97,20 @@ struct PlaceTests {
     @Test("A drop within 14 points of home in the centre, the bottom, the width and the height snaps home, and 14 does not")
     func snaps() {
         let home = CGRect(x: 414, y: 116, width: 670, height: 180)
-        #expect(Home.snaps(CGRect(x: 418, y: 120, width: 664, height: 185), in: Self.around()))
-        #expect(Home.snaps(home, in: Self.around()))
+        #expect(Home.snaps(CGRect(x: 418, y: 120, width: 664, height: 185), home: Self.home(Self.around())))
+        #expect(Home.snaps(home, home: Self.home(Self.around())))
         // The centre is 749 as home's is, and the width is 14 off: not within.
-        #expect(!Home.snaps(CGRect(x: 407, y: 116, width: 684, height: 180), in: Self.around()))
-        #expect(!Home.snaps(home.offsetBy(dx: 14, dy: 0), in: Self.around()))
-        #expect(!Home.snaps(home.offsetBy(dx: 0, dy: -14), in: Self.around()))
-        #expect(Home.snaps(home.offsetBy(dx: 13.9, dy: 13.9), in: Self.around()))
+        #expect(!Home.snaps(CGRect(x: 407, y: 116, width: 684, height: 180), home: Self.home(Self.around())))
+        #expect(!Home.snaps(home.offsetBy(dx: 14, dy: 0), home: Self.home(Self.around())))
+        #expect(!Home.snaps(home.offsetBy(dx: 0, dy: -14), home: Self.home(Self.around())))
+        #expect(Home.snaps(home.offsetBy(dx: 13.9, dy: 13.9), home: Self.home(Self.around())))
     }
 
     @Test("Home is the frame as shown: grown by the smallest size, so a drop at what the owner sees snaps")
     func snapsToShownHome() {
         let around = Self.around(smallest: Smallest(CGSize(width: 300, height: 200)))
         // The home size 670 by 180 grows to 670 by 200 and the Deck is as shown at 414,116.
-        #expect(Home.snaps(CGRect(x: 414, y: 116, width: 670, height: 200), in: around))
-        #expect(!Home.snaps(CGRect(x: 414, y: 116, width: 670, height: 180), in: around))
+        #expect(Home.snaps(CGRect(x: 414, y: 116, width: 670, height: 200), home: Self.home(around)))
+        #expect(!Home.snaps(CGRect(x: 414, y: 116, width: 670, height: 180), home: Self.home(around)))
     }
 }

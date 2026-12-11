@@ -102,8 +102,8 @@ export const deck = [
   },
   {
     folder: "app/deck/holder/",
-    imports: ["AppKit", "DeckPanel", "DeckWindow", "Foundation", "ITerm2", "Kit", "OSLog"],
-    importFix: "The holder reads the hub's decks and the switch as streams it is handed, the binding's rules from DeckWindow, the Mac's front app and window list, and keeps the panel's Decks. It needs nothing of the hub, the settings or the stage.",
+    imports: ["AppKit", "DeckPanel", "DeckWindow", "Foundation", "ITerm2", "Kit", "OSLog", "Panes"],
+    importFix: "The holder reads the hub's decks and the switch as streams it is handed, the binding's rules from DeckWindow, the Mac's front app and window list, and iTerm2's panes through the reader of panes, and keeps the panel's Decks. It needs nothing of the hub, the settings or the stage.",
     calls: [
       ...panel("The holder of the Decks"),
       { call: "a knob of the stage", pattern: /QOTAFOLIO_\w+|ProcessInfo/g, fix: "The holder knows no stage. A lane's launch hands the report its file." },

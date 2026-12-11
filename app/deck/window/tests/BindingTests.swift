@@ -16,7 +16,21 @@ struct BindingTests {
         var binding = DeckBinding()
         mutating func play(_ event: SessionEvent, _ world: World) -> [WindowNumber: SessionID] {
             binding.apply(event, in: world)
-            return binding.shown
+            return shown
+        }
+
+        /// Each window's Deck and the session it shows. These cases read no pane, so every Deck is over its window,
+        /// and a Deck over a pane is an issue.
+        var shown: [WindowNumber: SessionID] {
+            var windows: [WindowNumber: SessionID] = [:]
+            for (spot, deck) in binding.shown {
+                guard case let .window(window) = spot, window == deck.window else {
+                    Issue.record("a Deck that is not over its window: \(spot)")
+                    continue
+                }
+                windows[window] = deck.session
+            }
+            return windows
         }
     }
 
@@ -69,7 +83,7 @@ struct BindingTests {
             _ = run.play(.focus(session, .focused), here)
             _ = run.play(.firstAgent(session), here)
         }
-        #expect(run.binding.shown == [Self.w1: Self.b])
+        #expect(run.shown == [Self.w1: Self.b])
         #expect(run.play(.ended(Self.b), here) == [Self.w1: Self.a])
         #expect(run.play(.ended(Self.a), here) == [:])
         // A session that was never bound ends with no effect.
@@ -95,7 +109,7 @@ struct BindingTests {
         var run = Run()
         _ = run.play(.firstAgent(Self.a), Self.world(front: Self.w1))
         // a said nothing, so it counts as unknown and bound at its first agent.
-        #expect(run.binding.shown == [Self.w1: Self.a])
+        #expect(run.shown == [Self.w1: Self.a])
         var other = Run()
         _ = other.play(.focus(Self.b, .blurred), Self.world(front: Self.w1))
         #expect(other.play(.firstAgent(Self.b), Self.world(front: Self.w1)) == [:])
@@ -150,11 +164,11 @@ struct BindingTests {
         _ = run.play(.focus(Self.b, .focused), Self.world(front: Self.w2))
         #expect(run.play(.firstAgent(Self.b), Self.world(front: Self.w2)) == [Self.w1: Self.a, Self.w2: Self.b])
         run.binding.keep(windows: [Self.w2])
-        #expect(run.binding.shown == [Self.w2: Self.b], "w1 is closed; a minimized window would still be in the set")
+        #expect(run.shown == [Self.w2: Self.b], "w1 is closed; a minimized window would still be in the set")
         run.binding.keep(windows: [Self.w1, Self.w2])
-        #expect(run.binding.shown == [Self.w2: Self.b], "a window that comes back does not bring its sessions with it")
+        #expect(run.shown == [Self.w2: Self.b], "a window that comes back does not bring its sessions with it")
         #expect(run.play(.focus(Self.a, .focused), Self.world(front: Self.w1)) == [Self.w1: Self.a, Self.w2: Self.b])
         run.binding.keep(windows: [])
-        #expect(run.binding.shown == [:], "iTerm2 quit")
+        #expect(run.shown == [:], "iTerm2 quit")
     }
 }
