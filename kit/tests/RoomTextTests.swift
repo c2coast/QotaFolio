@@ -3,15 +3,15 @@ import Kit
 import Testing
 
 /// A session three levels deep with ten agents, asked at 14:32:05 UTC on 10 December 2026. The post is
-/// `fixtures/room/three-levels.json`, written by hand, its agents in no particular order. Every text below is
-/// written out by hand from it, and four choices make the examples agree with one another:
+/// `fixtures/room/three-levels.json`, written by hand, its agents in no particular order. Eight agents are at work,
+/// agent 8 failed and agent 9 finished, so `room` lists eight. Every text below is written out by hand from it, and
+/// three choices make the examples agree with one another:
 ///
-/// - Agent 9 starts at 14:26:50, between agents 8 and 10, because numbers follow launch order. So it
-///   finished "after 3m12s".
-/// - Agent 8 failed at 14:29:12, the time of its parent's line, so the list says "2m ago".
+/// - Agent 9 starts at 14:26:50, between agents 8 and 10, because numbers follow launch order. So 10 is 10
+///   though two agents before it have ended.
+/// - Agent 8 failed at 14:29:12, the time of its parent's line that says so.
 /// - The block agent 6 is writing reads "changed. So a quiet…", so that its first sentence is the one the
 ///   list quotes.
-/// - Agent 9's answer reads "asked for. They are…", for the same reason.
 @Suite("The Room's text, three levels deep")
 struct RoomTextTests {
     static let now: Int64 = 1_796_913_125_000
@@ -30,7 +30,7 @@ struct RoomTextTests {
     }
 
     static let list = """
-        room · qotafolio-c6 · 14:32:05 · 10 agents: 8 at work, 1 finished, 1 failed
+        room · qotafolio-c6 · 14:32:05 · 8 agents: 8 at work
         lead · fable-5-2 xhigh · 18% · waiting on 3 of its agents · 4m11s
           1 Reader: the Room as built · opus-5-5 high · 21% · running Bash "Run the live room command for this session" · 3s
           2 Builder: the hub · opus-5-5 high · 34% · waiting on 2 of its agents · 1m35s
@@ -39,13 +39,11 @@ struct RoomTextTests {
               5 Look up LOCAL_PEERPID · haiku-5 low · 2% · running WebFetch "https://developer.apple.com/documentation/xnu" · 6s
           6 Builder: the mod · opus-5-5 high · 46% · writing "The mod reads the list each second, and posts only the agents that changed." · 4s
             7 Record a stand-in session · sonnet-5-5 medium · 13% · running Bash "Run tools/standin with three levels of agents" and 1 more · 1m11s
-            8 Run the canary on 2.1.341 · sonnet-5-5 medium · 8% · failed 2m ago: "API Error: 529 overloaded"
             10 Count the bytes of a request · sonnet-5-5 medium · 4% · waiting for the model · 2s
-          9 Review the plan's P11 section · opus-5-5 high · 15% · finished 2m ago: "The section names three tools that no person asked for."
 
         """
 
-    @Test("room lists every agent under the agent that launched it, numbered in launch order")
+    @Test("room lists every agent that has not ended under the agent that launched it, numbered in launch order")
     func room() {
         #expect(Self.ask(nil) == Self.list)
     }
@@ -54,7 +52,7 @@ struct RoomTextTests {
     func atWork() {
         #expect(Self.ask("6") == """
             6 Builder: the mod · opus-5-5 high · 46% · writing · 4s
-            launched by lead at 14:21:40 · its agents: 7, 8 (failed), 10
+            launched by lead at 14:21:40 · its agents: 7, 10
             14:22:40  Grep "agent.list" → 4 files
             14:23:02  Bash "Run the plugin rule" → exit 0 · 14 lines · 1s
             14:23:20  launched 7 "Record a stand-in session"
@@ -73,35 +71,22 @@ struct RoomTextTests {
             """)
     }
 
-    @Test("room 9 gives a finished agent's whole answer")
-    func finished() {
-        #expect(Self.ask("9") == """
-            9 Review the plan's P11 section · opus-5-5 high · 15% · finished at 14:30:02, after 3m12s
-            launched by lead at 14:26:50
-            Its answer:
-            The section names three tools that no person asked for. They are tools/new fact, tools/canary and tools/replay. Decision 31 already cut the first. The canary has one user, the lead, and a run of the plugin's tests on the pinned build does its job. The replay serves the Deck page, so it moves to P14.
-
-            """)
+    @Test("An agent that has ended is not found, by its number or its name, and the answer is the list")
+    func ended() {
+        let none = { (query: String) in "room: no agent here matches \"\(query)\". Name one by its number:\n" + Self.list }
+        #expect(Self.ask("9") == none("9"))
+        #expect(Self.ask("8") == none("8"))
+        #expect(Self.ask("canary") == none("canary"))
     }
 
     @Test("An agent is named by its name or description too, whole or in part, in any case")
     func byName() {
-        #expect(Self.ask("review the plan's p11 section") == Self.ask("9"))
-        #expect(Self.ask("canary").hasPrefix("8 Run the canary on 2.1.341 · sonnet-5-5 medium · 8% · failed at 14:29:12, after 2m42s\n"))
+        #expect(Self.ask("builder: THE MOD") == Self.ask("6"))
+        #expect(Self.ask("socket path").hasPrefix("3 Probe the socket path length · sonnet-5-5 medium · 6% · thinking · 12s\n"))
         #expect(Self.ask("lead") == """
             lead · fable-5-2 xhigh · 18% · waiting on 3 of its agents · 4m11s
-            started at 14:00:00 · its agents: 1, 2, 6, 9 (finished)
+            started at 14:00:00 · its agents: 1, 2, 6
             14:21:40  launched 6 "Builder: the mod"
-
-            """)
-    }
-
-    @Test("A failed agent gives its lines and why it failed")
-    func failed() {
-        #expect(Self.ask("8") == """
-            8 Run the canary on 2.1.341 · sonnet-5-5 medium · 8% · failed at 14:29:12, after 2m42s
-            launched by 6 at 14:26:30
-            Why it failed: API Error: 529 overloaded
 
             """)
     }
@@ -126,7 +111,7 @@ struct RoomTextTests {
     func width() {
         let text = Self.room.text(for: [4242], agent: nil, width: 60, at: Self.now, zone: Self.utc)
         #expect(text.split(separator: "\n").prefix(4).joined(separator: "\n") == """
-            room · qotafolio-c6 · 14:32:05 · 10 agents: 8 at work, 1 fi…
+            room · qotafolio-c6 · 14:32:05 · 8 agents: 8 at work
             lead · fable-5-2 xhigh · 18% · waiting on 3 of its agents ·…
               1 Reader: the Room as built · opus-5-5 high · 21% · runni…
               2 Builder: the hub · opus-5-5 high · 34% · waiting on 2 o…
@@ -135,7 +120,7 @@ struct RoomTextTests {
 
     @Test("The clock is the asker's zone")
     func zone() {
-        let york = Self.room.text(for: [4242], agent: "9", width: nil, at: Self.now, zone: TimeZone(identifier: "America/New_York")!)
-        #expect(york.hasPrefix("9 Review the plan's P11 section · opus-5-5 high · 15% · finished at 09:30:02, after 3m12s\nlaunched by lead at 09:26:50\n"))
+        let york = Self.room.text(for: [4242], agent: "6", width: nil, at: Self.now, zone: TimeZone(identifier: "America/New_York")!)
+        #expect(york.hasPrefix("6 Builder: the mod · opus-5-5 high · 46% · writing · 4s\nlaunched by lead at 09:21:40 · its agents: 7, 10\n09:22:40  "))
     }
 }

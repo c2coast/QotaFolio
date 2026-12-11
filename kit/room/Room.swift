@@ -285,7 +285,6 @@ extension AgentSaid {
     init(id: String, kind: Kind, name: String?, status: Status, startedAt: Int64) {
         self.init(
             id: id, kind: kind, parent: nil, name: name, description: nil, type: nil, model: nil, effort: nil,
-            context: nil, status: status, doing: nil, startedAt: startedAt, endedAt: nil, failure: nil,
-            answer: nil, lines: nil)
+            context: nil, status: status, doing: nil, startedAt: startedAt, endedAt: nil, failure: nil, lines: nil)
     }
 }

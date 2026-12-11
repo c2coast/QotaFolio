@@ -189,22 +189,22 @@ struct HubTests {
     }
 
     /// The socket takes about 8 KB of an answer at a time, so an answer of 100 KB to a slow reader is written in
-    /// parts, each when the socket has room again.
+    /// parts, each when the socket has room again. The answer is one agent's last twenty lines, each of 5 008 characters.
     @Test("A long answer reaches a slow reader whole, and the same connection asks again")
     func longAnswerSlowly() async throws {
-        let answer = (1 ... 1000).map { "line \($0): " + String(repeating: "x", count: 90) }
+        let said = (1 ... 20).map { "line \($0): " + String(repeating: "x", count: 5000) }
+        let lines = said.map { #"{"t": \#(Self.now - 10_000), "kind": "said", "text": "\#($0)"}"# }
         let post = """
             {"session": {"id": "s1", "name": "one"}, "agents": [
              {"id": "a1", "kind": "subagent", "parent": "main", "description": "Write the long answer",
               "model": "claude-sonnet-5-5", "effort": "medium", "context": {"tokens": 12000, "window": 200000},
-              "status": "finished", "startedAt": \(Self.now - 60_000), "endedAt": \(Self.now - 10_000),
-              "answer": "\(answer.joined(separator: "\\n"))"}]}
+              "status": "running", "doing": {"phase": "thinking", "since": \(Self.now - 10_000)}, "startedAt": \(Self.now - 60_000),
+              "lines": [\(lines.joined(separator: ","))]}]}
             """
         let expected = """
-            1 Write the long answer · sonnet-5-5 medium · 6% · finished at 14:31:55, after 50s
+            1 Write the long answer · sonnet-5-5 medium · 6% · thinking · 10s
             launched by lead at 14:31:05
-            Its answer:
-            \(answer.joined(separator: "\n"))
+            \(said.map { "14:31:55  " + $0 }.joined(separator: "\n"))
 
             """
         #expect(expected.utf8.count > 100_000)
@@ -221,10 +221,10 @@ struct HubTests {
         }
     }
 
-    /// The most the mod sends in one post, as `plugin/mod/room.ts` and `lines.ts` bound it: thirty agents, each
-    /// with a hundred said lines of 400 characters and an answer cut at 20 000 characters with its closing
-    /// sentence. Each character of a line is one of three bytes, and each of the answer a control character,
-    /// which JSON writes in six. The post is about 7.5 MB.
+    /// The most the mod of protocol 1 sends in one post, as `plugin/mod/room.ts` and `lines.ts` bound it: thirty
+    /// agents, each with a hundred said lines of 400 characters and an answer cut at 20 000 characters with its
+    /// closing sentence. Each character of a line is one of three bytes, and each of the answer a control character,
+    /// which JSON writes in six. The post is about 7.5 MB. The Room reads no answer, and the bytes still arrive.
     @Test("A post of the most the mod sends is taken")
     func largestPost() async throws {
         let line = #"{"t": \#(Self.now), "kind": "said", "text": "\#(String(repeating: "語", count: 400))"}"#
@@ -233,7 +233,7 @@ struct HubTests {
             + #"\n\n[The Room keeps the first 20000 characters of an answer, and this one has 99999.]"#
         let agents = (1 ... 30).map { n in
             #"{"id": "a\#(n)", "kind": "subagent", "parent": "main", "description": "\#(String(repeating: "d", count: 160))","#
-                + #" "status": "finished", "startedAt": \#(Self.now - 60_000), "endedAt": \#(Self.now - 1_000),"#
+                + #" "status": "running", "startedAt": \#(Self.now - 60_000),"#
                 + #" "answer": "\#(answer)", "lines": [\#(lines)]}"#
         }
         let json = #"{"session": {"id": "largest", "name": "largest"}, "agents": [\#(agents.joined(separator: ","))]}"#
@@ -242,7 +242,7 @@ struct HubTests {
             let poster = Caller(socket)
             poster.send(Caller.post(json))
             #expect(poster.answers(1) == [.answer(status: 200, text: #"{"seat":"new"}"#)])
-            #expect(Hub.askRoom(socket).text.hasPrefix("room · largest · 14:32:05 · 30 agents: 30 finished\n"))
+            #expect(Hub.askRoom(socket).text.hasPrefix("room · largest · 14:32:05 · 30 agents: 30 at work\n"))
         }
     }
 

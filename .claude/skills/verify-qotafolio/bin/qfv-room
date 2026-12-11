@@ -20,8 +20,7 @@ Then it asks through a hub that kill -STOP holds, then continues, then stops, an
 
 Each check prints `ok` or `FAIL` and what was not so. Its expected values come from the stand-in and the seeded store,
 never from the Room or the usage text: the agents its scripts launch, the model and effort of each agent's own requests
-in its dump, the sentence it refuses QF-FAIL with, the reset that --limits gives, and the store's account whose week
-that is. The sentences of qota's exits are the contract's. The last line starts with `room: pass` or `room: fail`.
+in its dump, the reset that --limits gives, and the store's account whose week that is. The sentences of qota's exits are the contract's. The last line starts with `room: pass` or `room: fail`.
 
 The store is the frozen record, kit/tests/fixtures/usage-history.json, as version 1.0.0's files with a catalog of
 three accounts: Alpha holds the record's account A, and Beta and Gamma each hold its account B, so they share a week.
@@ -43,17 +42,18 @@ if len(sys.argv) not in (5, 7) or (len(sys.argv) == 7 and BUILD is None):
 NO_SESSION = "room: no Claude Code session is in the Room."
 NOT_RUNNING = "QotaFolio is not running. Open it, and the room fills as agents report."
 SILENT = "QotaFolio did not answer within 3 seconds."
-REFUSAL = "QF stand-in refuses this request on purpose"  # what tools/standin-model.py answers QF-FAIL with
-# Each agent the stand-in's scripts launch, by the description it gives, and the script its requests carry.
+# Each agent the stand-in's scripts launch that works long enough to be asked about, by the description it gives, and
+# the script its requests carry. The room script's "fan failing one" ends at its first request, and the room lists
+# only agents that have not ended, so no answer need show it.
 ROOM = {"lead": "QF-ROOM", "chain level one": "QF-DEPTH 2", "chain level two": "QF-DEPTH 1",
-        "chain level three": "QF-DEPTH 0", "fan quick leaf": "QF-LEAF", "fan slow sleeper": "QF-SLOW 3",
-        "fan failing one": "QF-FAIL"}
+        "chain level three": "QF-DEPTH 0", "fan quick leaf": "QF-LEAF", "fan slow sleeper": "QF-SLOW 3"}
 TEAM = {"lead": "QF-TEAM", "leafmate": "QF-LEAF"}
 CHAIN = ["lead", "chain level one", "chain level two", "chain level three"]
 MARK = "this session's account"  # what the usage text's heading says of the session's account
 # The frozen record's accounts as the seeded store holds them: each name, and the record's account it holds.
 STORE = {"Alpha": "A", "Beta": "B", "Gamma": "B"}
-ENDED = ("finished", "failed", "stopped", "idle")
+ENDED = ("finished", "failed", "stopped")  # what a row says of an agent that has ended
+RESTING = ENDED + ("idle",)  # what a row says of an agent that is not at work
 ROW = re.compile(r"^( *)(?:(\d+) )?(.+?) · (.+)$")
 
 evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-room-{BUILD or 'pinned'}"
@@ -233,9 +233,8 @@ def judge_room(name, s):
 
     def whole(agent, r):
         """The row says the model and effort of the agent's own requests, a context share, and what it is doing."""
-        share = r"\d+%|ctx –" if agent == "fan failing one" else r"\d+%"  # no request of it was ever answered
         return (len(r["fields"]) >= 3 and r["fields"][0] in s["dials"].get(ROOM[agent], set())
-                and re.fullmatch(share, r["fields"][1]) is not None and r["fields"][2] != "")
+                and re.fullmatch(r"\d+%", r["fields"][1]) is not None and r["fields"][2] != "")
 
     # Three levels in one answer, each two spaces under its parent. Shown: the one with the most of them at work.
     chains = []
@@ -244,7 +243,7 @@ def judge_room(name, s):
         if all(n in rs for n in CHAIN):
             ordered = [rs[n] for n in CHAIN]
             if all(ordered[i + 1]["indent"] == ordered[i]["indent"] + 2 for i in range(3)):
-                chains.append((sum(len(r["fields"]) > 2 and not r["fields"][2].startswith(ENDED) for r in ordered), a))
+                chains.append((sum(len(r["fields"]) > 2 and not r["fields"][2].startswith(RESTING) for r in ordered), a))
     chain = max(chains, key=lambda c: c[0])[1] if chains else None
     if chain:
         show(chain["out"])
@@ -256,12 +255,9 @@ def judge_room(name, s):
         want = " or ".join(sorted(s["dials"].get(script, set()))) or "?"
         check(f"{name}: {agent} shows {want}, a context share and what it is doing", any(whole(agent, r) for r in seen),
               f"its rows were {sorted({' · '.join(r['fields']) for r in seen})[:3] or 'none'}")
-    failed = [r for a in answers for r in rows(a["out"])
-              if r["name"] == "fan failing one" and len(r["fields"]) > 2 and r["fields"][2].startswith("failed")]
-    if failed:
-        show(failed[-1]["line"])
-    check(f"{name}: the agent that fails says why", any(REFUSAL in r["fields"][2] for r in failed),
-          f"no row of fan failing one says \"{REFUSAL}\"; its last was {failed[-1]['line'] if failed else 'never failed'}")
+    ended = sorted({r["line"].strip() for a in answers for r in rows(a["out"])
+                    if len(r["fields"]) > 2 and r["fields"][2].startswith(ENDED)})
+    check(f"{name}: no answer of {len(answers)} lists an agent that has ended", answers and not ended, f"{ended[:3] or 'no answer'}")
     one = [a for a in s["one"] if a["exit"] == 0 and len(a["out"].splitlines()) >= 3]
     lines = None
     for a in one:
@@ -285,7 +281,7 @@ def judge_room(name, s):
                     if k["indent"] <= r["indent"]:
                         break
                     kids.append(k)
-                if any(len(k["fields"]) > 2 and not k["fields"][2].startswith(ENDED) for k in kids):
+                if any(len(k["fields"]) > 2 and not k["fields"][2].startswith(RESTING) for k in kids):
                     idle.append(r["line"])
     check(f"{name}: a parent with an agent at work never reads idle", not idle, f"{idle[:2]}")
     gone = s["gone"]
@@ -445,7 +441,7 @@ def judge_team(name, s):
             if (r["name"] == "leafmate" and i > 0 and rs[i - 1]["name"] == "lead" and r["indent"] == rs[i - 1]["indent"] + 2
                     and len(r["fields"]) >= 3 and r["fields"][0] in want and re.fullmatch(r"\d+%", r["fields"][1])
                     and r["fields"][2] != ""):
-                found.append((not r["fields"][2].startswith(ENDED), -a["t"], a))
+                found.append((not r["fields"][2].startswith(RESTING), -a["t"], a))
     shown = max(found, key=lambda f: f[:2])[2] if found else None
     if shown:
         show(shown["out"])

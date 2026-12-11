@@ -79,8 +79,6 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
     public var endedAt: Int64?
     /// Why it failed or stopped, in words.
     public var failure: String?
-    /// The final answer, whole.
-    public var answer: String?
     /// The last 100 lines, oldest first.
     public var lines: [Line]?
 
@@ -154,7 +152,7 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
 
 extension AgentSaid {
     private enum Key: String, CodingKey {
-        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, answer, lines
+        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, lines
     }
 
     public init(from decoder: any Decoder) throws {
@@ -166,7 +164,7 @@ extension AgentSaid {
             effort: try text(.effort), context: try c.decodeIfPresent(Context.self, forKey: .context),
             status: try c.decode(Status.self, forKey: .status), doing: try c.decodeIfPresent(Doing.self, forKey: .doing),
             startedAt: try c.time(.startedAt), endedAt: try c.timeIfPresent(.endedAt), failure: try text(.failure),
-            answer: try text(.answer), lines: try c.decodeIfPresent([Line].self, forKey: .lines))
+            lines: try c.decodeIfPresent([Line].self, forKey: .lines))
     }
 }
 

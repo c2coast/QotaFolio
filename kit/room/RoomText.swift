@@ -1,7 +1,9 @@
 import Foundation
 
 extension Room {
-    /// The text of `room`, or of `room <agent>` when `agent` is set.
+    /// The text of `room`, or of `room <agent>` when `agent` is set. Both know only the agents that have not ended:
+    /// an ended agent keeps its number while the seat holds it, and the cards still show it, but `room` neither
+    /// lists, counts nor finds it.
     ///
     /// - `ancestors`: the asker's process and its ancestors, nearest first. The asker's room is the room
     ///   of the first seat among them. With none, `room` prints every room, the most recently active
@@ -16,12 +18,32 @@ extension Room {
         if blocks.isEmpty {
             out = ["room: no Claude Code session is in the Room."]
         } else if let agent {
-            out = words.answer(agent, in: blocks[0])
+            out = words.answer(agent, in: blocks[0], listed: blocks[0].listed)
         } else {
-            out = blocks.map { words.list($0).joined(separator: "\n") }
+            out = blocks.map { words.list($0.listed).joined(separator: "\n") }
         }
         if let width { out = out.map { $0.split(separator: "\n", omittingEmptySubsequences: false).map { clip(String($0), width) }.joined(separator: "\n") } }
         return out.joined(separator: "\n\n") + "\n"
+    }
+}
+
+extension Block {
+    /// The block as `room` says it: the lead, and each agent that has not ended under its nearest ancestor that
+    /// has not ended, the lead when none has. A chain of parents that loops is read as reaching the lead.
+    var listed: Block {
+        var out = Block(session: session, lastPost: lastPost, root: root)
+        out.alias = alias
+        for var entry in entries.values where entry.key == root || !entry.agent.status.ended {
+            var up = parents[entry.key]
+            var seen: Set<AgentRef> = [entry.key]
+            while let key = up, key != root, entries[key]?.agent.status.ended == true, seen.insert(key).inserted {
+                up = parents[key]
+            }
+            entry.parent = up.flatMap { seen.contains($0) ? nil : $0 } ?? (entry.key == root ? nil : root)
+            out.add(entry)
+        }
+        out.link()
+        return out
     }
 }
 
@@ -46,11 +68,13 @@ private nonisolated struct RoomWords {
 
     // MARK: - room
 
+    /// The lead, then each agent that has not ended, under its nearest ancestor that is listed. `block` is the
+    /// listed block.
     func list(_ block: Block) -> [String] {
         [header(block)] + block.tree.map { row($0.entry, in: block, depth: $0.depth, listed: true) }
     }
 
-    /// "room · qotafolio-c6 · 14:32:05 · 10 agents: 8 at work, 1 finished, 1 failed"
+    /// "room · qotafolio-c6 · 14:32:05 · 8 agents: 7 at work, 1 idle"
     func header(_ block: Block) -> String {
         let session = block.session
         let name = session.name ?? session.cwd.map { URL(filePath: $0).lastPathComponent } ?? String(session.id.prefix(8))
@@ -59,8 +83,6 @@ private nonisolated struct RoomWords {
         let kinds: [(String, (Entry) -> Bool)] = [
             ("at work", { !$0.agent.status.ended && ($0.agent.status != .idle || self.waitingOnOwn($0, in: block) > 0) }),
             ("idle", { $0.agent.status == .idle && self.waitingOnOwn($0, in: block) == 0 }),
-            ("finished", { $0.agent.status == .finished }), ("failed", { $0.agent.status == .failed }),
-            ("stopped", { $0.agent.status == .stopped }),
         ]
         for (word, says) in kinds {
             let n = agents.filter(says).count
@@ -92,15 +114,10 @@ private nonisolated struct RoomWords {
         return context.percent.map { "\($0)%" } ?? thousands(tokens)
     }
 
+    /// What it is doing, and for how long. Only a lead can have ended here, and it says only that.
     func doing(_ entry: Entry, in block: Block, listed: Bool) -> String {
         let a = entry.agent
-        if a.status.ended {
-            guard let endedAt = a.endedAt else { return a.status.rawValue }
-            guard listed else { return "\(a.status.rawValue) at \(clock(endedAt)), after \(duration(endedAt - a.startedAt))" }
-            let said = (a.status == .finished ? a.answer : a.failure).map(firstSentence) ?? ""
-            return "\(a.status.rawValue) \(ago(endedAt))" + (said.isEmpty ? "" : ": \"\(said)\"")
-        }
-        guard let doing = a.doing else { return a.status.rawValue }
+        guard !a.status.ended, let doing = a.doing else { return a.status.rawValue }
         return phrase(doing, of: entry, in: block, listed: listed) + " · " + duration(now - doing.since)
     }
 
@@ -148,10 +165,11 @@ private nonisolated struct RoomWords {
 
     // MARK: - room <agent>
 
-    /// The agent the query names, or what Claude can do next when it names none or several.
-    func answer(_ query: String, in block: Block) -> [String] {
+    /// The agent the query names, or what Claude can do next when it names none or several. `room` is the whole
+    /// block, and `block` the listed one.
+    func answer(_ query: String, in room: Block, listed block: Block) -> [String] {
         let found = matches(query, in: block)
-        if found.count == 1 { return [agent(found[0], in: block).joined(separator: "\n")] }
+        if found.count == 1 { return [agent(found[0], in: block, room: room).joined(separator: "\n")] }
         let quoted = "\"\(clean(query))\""
         if found.isEmpty {
             return ["room: no agent here matches \(quoted). Name one by its number:\n" + list(block).joined(separator: "\n")]
@@ -171,27 +189,19 @@ private nonisolated struct RoomWords {
         return whole.isEmpty ? all.dropFirst().filter { words($0).contains { $0.contains(want) } } : whole
     }
 
-    /// One agent: its row, who launched it and its agents, then its whole answer once it finished, or
-    /// else its last lines.
-    func agent(_ entry: Entry, in block: Block) -> [String] {
+    /// One agent: its row, who launched it and its agents that are listed, then its last lines. Who launched it,
+    /// and each agent its lines name, is read in the whole room, so an agent that has ended is named by its number.
+    func agent(_ entry: Entry, in block: Block, room: Block) -> [String] {
         let a = entry.agent
         var out = [row(entry, in: block, depth: 0, listed: false)]
-        var second = block.parent(of: entry).map { "launched by \(label(short: $0)) at \(clock(a.startedAt))" }
+        var second = room.parent(of: entry).map { "launched by \(label(short: $0)) at \(clock(a.startedAt))" }
             ?? "started at \(clock(a.startedAt))"
-        let kids = block.kids(of: entry).map { kid in
-            label(short: kid) + (kid.agent.status.ended ? " (\(kid.agent.status.rawValue))" : "")
-        }
+        let kids = block.kids(of: entry).map { label(short: $0) }
         if !kids.isEmpty { second += " · its agents: " + kids.joined(separator: ", ") }
         out.append(second)
-        if a.status.ended, let answer = a.answer, !answer.isEmpty {
-            return out + ["Its answer:", cleanBlock(answer)]
-        }
-        out += (a.lines ?? []).suffix(Self.window).map { "\(clock($0.t))  \(said($0.what, home: entry.home, in: block))" }
+        out += (a.lines ?? []).suffix(Self.window).map { "\(clock($0.t))  \(said($0.what, home: entry.home, in: room))" }
         if let doing = a.doing, doing.phase == .writing, !a.status.ended, let head = doing.writing?.head, !clean(head).isEmpty {
             out.append("\(clock(doing.since))  writing: \(clean(head))")
-        }
-        if a.status.ended, let failure = a.failure, !failure.isEmpty {
-            out.append("Why it \(a.status.rawValue): \(clean(failure))")
         }
         return out
     }
@@ -232,12 +242,6 @@ private nonisolated struct RoomWords {
         return [c.hour ?? 0, c.minute ?? 0, c.second ?? 0].map { $0 < 10 ? "0\($0)" : "\($0)" }.joined(separator: ":")
     }
 
-    /// "40s ago", "2m ago".
-    func ago(_ ms: Int64) -> String {
-        let s = max(0, (now - ms) / 1000)
-        return s < 60 ? "\(s)s ago" : "\(s / 60)m ago"
-    }
-
     /// "12s", "4m11s", "1h05m".
     func duration(_ ms: Int64) -> String {
         let s = max(0, ms / 1000)
@@ -258,17 +262,6 @@ private nonisolated struct RoomWords {
 /// Another agent's words, safe to print into a Claude's context: one line, with `<` and `>` turned away.
 private func clean(_ text: String) -> String {
     unmarked(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-}
-
-/// A whole answer, safe to print: its lines kept, with `<` and `>` turned away.
-private func cleanBlock(_ text: String) -> String {
-    text.split(separator: "\n", omittingEmptySubsequences: false)
-        .map { line in
-            var line = unmarked(String(line))
-            while line.last?.isWhitespace == true { line.removeLast() }
-            return line
-        }
-        .joined(separator: "\n").trimmingCharacters(in: .newlines)
 }
 
 /// The text with `<` and `>` turned to `‹` and `›`, and each control character to a space.
