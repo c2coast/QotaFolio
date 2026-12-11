@@ -1,6 +1,6 @@
 # The Deck's page
 
-The Deck draws one card for each agent of a Claude Code session: its name, its model and effort, how full its context is, what it is doing, and its own agents at its foot. The page in `deck/` draws Kit's cards in a web view. Its window is not built yet, so the page is proven off screen: a recording of `recordings/room/` is played through Kit into the page, in a web view that no window holds, and every card is asked the questions of `app/deck/proof/questions.js`. That file says what each question asks and what "drawn whole" means.
+The Deck draws one card for each agent of a Claude Code session: its name, its model and effort, how full its context is, what it is doing, and its own agents at its foot. The page in `deck/` draws Kit's cards in a web view. The page is proven off screen here: a recording of `recordings/room/` is played through Kit into the page, in a web view that no window holds, and every card is asked the questions of `app/deck/proof/questions.js`. That file says what each question asks and what "drawn whole" means. [deck-window.md](deck-window.md) proves the Deck's panel over an iTerm2 window.
 
 ## Sub-features
 
@@ -11,7 +11,7 @@ The Deck draws one card for each agent of a Claude Code session: its name, its m
 
 ## How to get to it (user POV)
 
-- The Deck has no window yet. A person sees the page in the pictures `tools/replay --draw` writes, on the stand-in's grey.
+- A person sees the Deck over an iTerm2 window, and the page alone in the pictures `tools/replay --draw` writes, on the stand-in's grey.
 
 ## Driving it with make test and tools/replay
 
@@ -28,7 +28,7 @@ Preconditions:
 
 ## Gotchas
 
-- Nothing appears on screen. The tool fails if a window of its own is on screen at its end.
+- Nothing appears on screen, except with `--over-iterm`. The tool fails if a window of its own is on screen at its end.
 - Motion is reduced in every drawing, so each card is final at once. Motion is proven on screen with the window.
 - A unit the page cuts on purpose, such as one sentence taller than its card, is a "no" on `live`, and the budget holds it. Only a fall in a count is good news.
 - `--perf` leaves out painting, the bridge from the app, and the Room's taking of the posts. A page off screen that waits on timers is slowed, so the run is short, and yields through a message.

@@ -17,17 +17,17 @@ When a Claude Code session in iTerm2 has agents, the Deck, a strip of one card f
 ## How to get to it (user POV)
 
 - Start a Claude Code session with QotaFolio's plugin in an iTerm2 window, and ask it for work that launches agents. The Deck appears over the window.
-- Drag the iTerm2 window, switch to another app, minimize the window, and quit the session. The Deck follows each.
+- Drag the iTerm2 window, switch to another app, minimize the window, and quit the session. The Deck follows the window, steps back behind another app, leaves and returns with the window, and leaves when the session ends.
 
 ## Driving it with qfv
 
 Preconditions:
 
 - The owner has said yes. Nothing may be typed for about a minute. The Mac is awake and its screen is unlocked, iTerm2 runs, and no instance of the lane runs. `qfv deck` refuses each of these with a line that starts `deck: fail`.
-- The lead is the only one who builds in the worktree. `qfv deck` builds the lane when its build is stale, and a build writes `QotaFolio.xcodeproj`.
+- One agent builds in the worktree at a time. `qfv deck` builds the lane when its build is stale, and a build writes `QotaFolio.xcodeproj`.
 - The first run may show macOS's own question, whether the terminal may control iTerm2 and Finder. The owner answers Allow once.
 
-The lead runs these three, in this order, and each at the owner's word.
+Run these three, in this order, and each at the owner's word.
 
 1. **`QFV_LANE=<lane> "$Q" deck`.** Its first line says that nobody must type. It starts the lane's app on a usage recording (`mixed` unless you name another), with `QOTAFOLIO_UI_DECK=1` and `QOTAFOLIO_UI_DECK_REPORT` set to a file in the evidence folder. It opens one iTerm2 window at a size it chooses, well inside the main screen's visible frame, and runs in it the cast `deck-hold` of `tools/standin-casts/`: three agents at work for about 40 s, headless, with the worktree's plugin and the lane's `qota`. It samples the window list and the frontmost app 20 times a second. At the first agent it checks the Deck's place and its three cards, moves the window by 70 and 50, activates Finder, activates iTerm2, minimizes the window and restores it, one after another, and then waits for the session to end. It prints a line for each of eleven checks, `ok` or `FAIL`, with what it saw. The last line starts with `deck: pass` or `deck: fail`. It takes about a minute.
 2. **`tools/replay cards-3 --over-iterm 60`.** The owner's own hands for 60 s: drag, resize and double-click the Deck. Its last lines print the Deck's frame and kept place, and `replay: pass`.
@@ -48,9 +48,9 @@ What each check holds, and its words:
 
 - **The window's id.** The id of an iTerm2 window in AppleScript is an integer, and iTerm2's dictionary says it is for `screencapture -l`, so it is the window server's number. `qfv deck` checks that against the window list. When the id is not on the list, it takes the one new iTerm2 window as the window, and says so on its second line.
 - **The new window takes iTerm2's keyboard.** The session is headless, so its focus is unknown, and it binds at its first agent to iTerm2's front window. That is the new window, and `qfv deck` activates iTerm2 once it has opened it. A key pressed in that minute goes to iTerm2.
-- **What it closes.** Only the window it opened, by its id, and the session in it, by pid. It quits the lane's app as `qfv stop` does, and a quit from the status item opens the panel for an instant. It does this also when it is interrupted. It keeps the evidence: `verdict.txt`, `samples.jsonl`, `report.jsonl`, `osascript.log`, `steps.json` and `standin.txt`, in `.artifacts/verify/<run>/`.
+- **What it closes.** Only the window it opened, by its id, and the session in it, by pid. It quits the lane's app as `qfv stop` does, and a quit from the status item opens the panel for an instant. It does this also when it is interrupted. Run `qfv clean` after it, as after every run, to remove the lane's store and preferences. It keeps the evidence: `verdict.txt`, `samples.jsonl`, `report.jsonl`, `osascript.log`, `steps.json` and `standin.txt`, in `.artifacts/verify/<run>/`.
 - **The cast.** `cards-3` holds its longest agent for about 13 s, which is too short for six steps with a second of watching each. `deck-hold` is the same three agents, held for about 40 s. It has no recording.
 - **A failed run on the window list.** A `FAIL` line says the frames, the frontmost apps and the places it saw. `samples.jsonl` holds every sample, and `report.jsonl` every line of the app.
-- **The change of tab.** The plan's live proof names a change of tab. `qfv deck` has no tab step: its session is headless and says no focus, so a change of tab changes nothing it can see. The owner's hand holds it, with a real session in each tab.
+- **The change of tab.** `qfv deck` has no tab step: its session is headless and says no focus, so a change of tab changes nothing it can see. The owner's hand holds it, with a real session in each tab.
 - **What it cannot hold.** The Deck's look, the cursor, the glass over the terminal, the feel of a drag, and the owner's own hands. The second and third commands above hold those.
 - **The selftest.** `/usr/bin/python3 -I .claude/skills/verify-qotafolio/bin/qfv-deck --selftest` runs the checks on lists written by hand and touches nothing of the Mac. Run it after any change to `qfv-deck`.
