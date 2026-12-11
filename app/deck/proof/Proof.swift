@@ -20,15 +20,18 @@ public enum Proof {
     }
 
     /// The recording's cards after the post, drawn in the page at the size and the look, with motion reduced, so
-    /// each card is final at once, and asked every question. With `picture`, the picture of the page on the
-    /// stand-in's ground.
+    /// each card is final at once, and asked every question. With `first`, only that many of its first cards, for a
+    /// count that no recording has. With `picture`, the picture of the page on the stand-in's ground.
     @MainActor
-    public static func draw(_ recording: Recording, after post: Int, size: CGSize, look: Look, picture: Bool = false) async throws -> Drawn {
+    public static func draw(
+        _ recording: Recording, after post: Int, first: Int? = nil, size: CGSize, look: Look, picture: Bool = false
+    ) async throws -> Drawn {
         var look = look
         look.lessMotion = true
         let host = DeckHost(folder: page, size: size, look: look)
         try await host.load()
-        let cards = recording.cards(after: post)
+        let all = recording.cards(after: post)
+        let cards = First(cards: Array(all.cards.prefix(first ?? all.cards.count)))
         try await host.show(cards)
         let asked: Asked = try await host.ask(try script("questions.js"), ["cards": cards, "reasons": recording.reasons(after: post)])
         let png = picture ? ground(try await host.picture(), look: look) : nil
@@ -60,6 +63,11 @@ public enum Proof {
             .filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
             .map { "layer \($0[kCGWindowLayer as String] ?? "?") bounds \($0[kCGWindowBounds as String] ?? "?")" }
     }
+}
+
+/// Kit's cards, or the first of them, as the page reads them.
+struct First: Encodable {
+    let cards: [Card]
 }
 
 /// What questions.js answers.

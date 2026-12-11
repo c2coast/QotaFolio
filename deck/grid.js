@@ -29,11 +29,16 @@ const rectOf = (columns, rows, { pad, gap, minCard }) => ({
   height: 2 * pad + rows * minCard.height + (rows - 1) * gap,
 });
 
+// The smallest rectangle of each exact shape of a step, from one column to one row. A rectangle that holds one of them
+// gives every card of the step at least the smallest size. No two of them hold each other: more columns are wider and
+// shorter. The Deck's window is allowed every size that holds one, so a wide strip and a tall block are both allowed.
+export function smallestRects(step, { pad, gap, minCard }) {
+  return columnsOf(step).map((columns) => rectOf(columns, step / columns, { pad, gap, minCard }));
+}
+
 // The smallest rectangle a step fits in: of every exact shape of the step, the one of least area.
-// A rectangle that size or larger gives every card of the step at least the smallest size.
-export function smallestRect(step, { pad, gap, minCard }) {
-  const shapes = columnsOf(step).map((columns) => rectOf(columns, step / columns, { pad, gap, minCard }));
-  return shapes.reduce((best, shape) => (shape.width * shape.height < best.width * best.height ? shape : best));
+export function smallestRect(step, options) {
+  return smallestRects(step, options).reduce((best, shape) => (shape.width * shape.height < best.width * best.height ? shape : best));
 }
 
 // `penalty(cardWidth, cardHeight) -> number`, optional, adds to a shape's score what the card's own plan finds wrong

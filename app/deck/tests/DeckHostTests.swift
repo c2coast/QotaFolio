@@ -1,5 +1,6 @@
 // The host draws the page as the Deck needs it: the modules run, a value arrives whole, the four sizes lay out,
 // the look reaches the page, and a picture is clear where the page is clear, at two pixels to the point.
+import AppKit
 import DeckHost
 import Foundation
 import Testing
@@ -13,6 +14,31 @@ struct DeckHostTests {
         try await host.show(Shown.three)
         let names: [String] = try await host.ask("return [...document.querySelectorAll('.card')].map((n) => n.textContent)")
         #expect(names == Shown.three.cards.map(\.name))
+    }
+
+    @Test("show hands back what the page's show answers")
+    func showAnswers() async throws {
+        struct Drawn: Decodable, Equatable { let drawn: Int }
+        let host = try await Page.host()
+        #expect(try await host.show(Shown.three, answer: Drawn.self) == Drawn(drawn: 3))
+    }
+
+    @Test("When the page's process ends, the host tells its owner, refuses calls, and loads again")
+    func pageEnds() async throws {
+        let host = try await Page.host()
+        try await host.show(Shown.three)
+        var told = 0
+        host.pageEnded = { told += 1 }
+        // The page's process ends as the system ends it when it takes back memory: killed. WebKit names it only through
+        // the web view's private key, which this test reads.
+        let process = try #require(host.view.value(forKey: "_webProcessIdentifier") as? Int32)
+        try #require(process > 0 && kill(process, SIGKILL) == 0)
+        for _ in 0..<200 where told == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(told == 1)
+        await #expect(throws: DeckHostError.notLoaded) { try await host.run("return 1") }
+        try await host.load()
+        let shown: Shown? = try await host.ask("return (await import('./deck.js')).shown")
+        #expect(shown == nil)
     }
 
     @Test("A value arrives whole: a boolean is still a boolean, a missing value is missing, and text is as it was")

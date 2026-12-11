@@ -6,6 +6,8 @@ import WebKit
 @MainActor
 final class Navigator: NSObject {
     private(set) var refused: [Refusal] = []
+    /// Called when the web content process ends.
+    var ended: (@MainActor () -> Void)?
     private var waiting: CheckedContinuation<Void, any Error>?
 
     /// Waits for the navigation that `start` begins. A wait still open when another begins, or when its task is
@@ -51,6 +53,7 @@ extension Navigator: WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         end(.failure(DeckHostError.pageEnded))
+        ended?()
     }
 }
 

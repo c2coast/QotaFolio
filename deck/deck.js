@@ -1,11 +1,11 @@
 // The Deck: one card for each agent of the session, in an exact grid that fills the page.
-// The app calls `show(cards)` with Kit's cards, as their JSON or its value, as often as thirty times a second. The page
+// The app calls `show(cards)` with Kit's cards, as their JSON or its value, at most once a display frame. The page
 // redraws only the cards whose value or size changed. Motion is CSS and never waited on: a card fades in through
 // `@starting-style`, fades out and is removed, and when the grid changes shape the cards travel together to their new
 // places. A value that changes moves nothing. Under `data-motion="reduce"` on the root nothing moves at all.
 import { drawCard, penaltyOf, headOf } from "./card.js";
 import { el } from "./dom.js";
-import { createGrid, shownCards } from "./grid.js";
+import { createGrid, shownCards, smallestRects, stepFor } from "./grid.js";
 import { measureOf } from "./text/measure.js";
 import { grid, motion } from "./tokens.js";
 
@@ -116,11 +116,20 @@ function draw(list) {
 }
 
 // The one way in. `value` is Kit's cards: `{ cards: [...] }`, or its JSON. The Deck draws at most its largest step of them,
-// as `shownCards` in grid.js chooses.
+// as `shownCards` in grid.js chooses. It answers the smallest sizes of the Deck for the cards it now shows: the smallest
+// rectangle of each exact shape of their step, at the card that still says its name. The Deck's window holds one of them.
 export function show(value) {
   const parsed = typeof value === "string" ? JSON.parse(value) : value;
   shown = shownCards(parsed?.cards ?? [], grid.steps[grid.steps.length - 1]);
   draw(shown);
+  return { smallest: smallestOf(shown.length) };
 }
+
+const smallestOf = (count) =>
+  smallestRects(stepFor(count, grid.steps), {
+    pad: grid.padding,
+    gap: grid.gap,
+    minCard: { width: grid.namedCardWidth, height: grid.namedCardHeight },
+  }).map(({ width, height }) => ({ width, height }));
 
 addEventListener("resize", () => draw(shown));

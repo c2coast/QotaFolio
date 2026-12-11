@@ -24,6 +24,8 @@ export const grid = {
   gap: 8,
   smallestCardWidth: 60,
   smallestCardHeight: 30,
+  namedCardWidth: 92,
+  namedCardHeight: 46,
   steps: [3, 5, 8, 10, 12, 15, 18, 20],
   familyShare: 0.56,
   readingWidth: 48,

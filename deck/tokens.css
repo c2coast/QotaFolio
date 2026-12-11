@@ -34,6 +34,8 @@
   --qf-deck-grid-gap: 8px;
   --qf-deck-grid-smallest-card-width: 60px;
   --qf-deck-grid-smallest-card-height: 30px;
+  --qf-deck-grid-named-card-width: 92px;
+  --qf-deck-grid-named-card-height: 46px;
   --qf-deck-grid-family-share: 0.56;
   --qf-deck-grid-reading-width: 48;
 

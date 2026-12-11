@@ -21,6 +21,9 @@ public final class DeckHost {
     /// load ends in well under a second, and only a page that waits on something that never comes reaches this.
     public var patience: Duration = .seconds(10)
     public private(set) var look: Look
+    /// Called when the page's web content process ends, such as when the system takes back its memory. The page is
+    /// gone then, and every call but `load()` throws `notLoaded` until the owner loads it again.
+    public var pageEnded: (@MainActor () -> Void)?
     /// The view to put in a window. It is a plain view on purpose: the page is reached only through the host.
     public var view: NSView { webView }
 
@@ -41,6 +44,11 @@ public final class DeckHost {
         webView = WKWebView(frame: CGRect(origin: .zero, size: Self.whole(size)), configuration: configuration)
         webView.navigationDelegate = navigator
         webView.uiDelegate = navigator
+        navigator.ended = { [weak self] in
+            guard let self else { return }
+            loaded = false
+            pageEnded?()
+        }
         // The page draws on clear wherever it paints nothing, so the Deck shows what is under its window, and a
         // picture is clear there. The public `underPageBackgroundColor` colours only the area past the page's
         // edges, and the view still paints white under the page; `drawsBackground` is the one switch for that,
@@ -95,6 +103,12 @@ public final class DeckHost {
     /// Hands a value to the entry module's `show`, as the JSON it encodes to, and ends when `show` has returned.
     public func show(_ value: some Encodable) async throws {
         try await perform("show", "const m = await import(module); await m.show(value)", ["module": Self.module, "value": value], in: .page)
+    }
+
+    /// Hands a value to `show`, and decodes what `show` answers.
+    public func show<Answer: Decodable>(_ value: some Encodable, answer: Answer.Type) async throws -> Answer {
+        let answer = try await perform("show", "const m = await import(module); return await m.show(value)", ["module": Self.module, "value": value], in: .page)
+        return try JSONDecoder().decode(Answer.self, from: Data((answer ?? "null").utf8))
     }
 
     /// Runs a script in the page and decodes its answer. The script is the body of an async function: it may
