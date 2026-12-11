@@ -3,8 +3,8 @@ import Dispatch
 import Foundation
 import Kit
 
-/// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v1/session`, and
-/// `qota room` and the `room` tool ask `GET /v1/room`. The hub frames the HTTP, learns the caller's process
+/// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v2/session`, the whole
+/// Room, or `POST /v1/session`, the agents that changed, and `qota room` and the `room` tool ask `GET /v1/room`. The hub frames the HTTP, learns the caller's process
 /// from the kernel, fills a post with what only that process's command line says (`ClaudeFlags`), watches that
 /// process end, and hands Kit's `Room` plain values: the post, the process, its ancestors and the time on
 /// the Mac's clock. The Room's rules and its text are Kit's. Nothing is
@@ -22,6 +22,8 @@ public actor Hub {
     private let zone: TimeZone
     /// Told of each accepted post, after the Room took it, with the week of the session that posted.
     private let posted: (@Sendable (SessionWeek) -> Void)?
+    /// Told of each row of a post that did not decode, which the Room took the post without.
+    private let refused: (@Sendable (SessionPost.Refused) -> Void)?
     private var room = Room()
     private var listener: (any DispatchSourceRead)?
     private var connections: [Int32: Connection] = [:]
@@ -33,14 +35,17 @@ public actor Hub {
     private var chunk = [UInt8](repeating: 0, count: 64 << 10)
 
     /// `clock` and `zone` are the Mac's, except in a test. `posted` is called on the hub's queue, once for each
-    /// accepted post and for no post that got 400.
+    /// accepted post and for no post that got 400. `refused` is called on the hub's queue, once for each row an
+    /// accepted post skipped.
     public init(
         socket: URL,
         clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
         zone: TimeZone = .current,
-        posted: (@Sendable (SessionWeek) -> Void)? = nil
+        posted: (@Sendable (SessionWeek) -> Void)? = nil,
+        refused: (@Sendable (SessionPost.Refused) -> Void)? = nil
     ) {
         self.posted = posted
+        self.refused = refused
         self.socket = socket
         self.clock = clock
         self.zone = zone
@@ -145,7 +150,7 @@ public actor Hub {
 
     private func answer(_ request: Request, from pid: Int32) -> Response {
         switch Question(request) {
-        case .session(let body):
+        case .session(let body, let whole):
             var post: SessionPost
             do {
                 post = try JSONDecoder().decode(SessionPost.self, from: body)
@@ -155,14 +160,16 @@ public actor Hub {
             let said = flags[pid] ?? ClaudeFlags(ProcessTable.arguments(of: pid) ?? [])
             flags[pid] = said
             post.session = said.fill(post.session)
+            post.whole = whole
             let taken = room.take(post, from: pid, at: clock())
             watch(pid)
             posted?(room.week(of: pid))
-            return Response(status: 200, body: taken.fresh ? #"{"seat":"new"}"# : "{}", json: true)
+            post.refused.forEach { refused?($0) }
+            return .taken(taken, refused: post.refused, whole: whole)
         case .room(let agent, let width):
             return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
         case .otherVersion:
-            return .text("QotaFolio reads protocol 1.\n", status: 410)
+            return .text("QotaFolio reads protocols 1 and 2.\n", status: 410)
         case .unknown:
             return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)
         }

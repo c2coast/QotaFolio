@@ -73,6 +73,38 @@ struct HubTests {
         }
     }
 
+    /// A whole post from the copy of the mod loaded at 5: the main loop; a1, whose lines changed twice and are not
+    /// in the post; a2, whose start is before 1970; and a3, whose lines never changed. Then a post from an older copy,
+    /// loaded at 4, and one from the same copy that says only the main loop.
+    @Test("A whole post's answer is JSON: the agents whose lines the app wants, each row it skipped, and whether it came from an older copy")
+    func wholePosts() async throws {
+        let session = { (loaded: Int) in #"{"id": "s2", "name": "two", "loaded": \#(loaded)}"# }
+        let main = #"{"id": "main", "kind": "main", "status": "running", "startedAt": \#(Self.now - 60_000)}"#
+        let row = { (id: String, started: String, text: Int) in
+            #"{"id": "\#(id)", "kind": "subagent", "parent": "main", "status": "running", "startedAt": \#(started), "text": \#(text)}"#
+        }
+        let first = #"{"session": \#(session(5)), "agents": [\#(main), \#(row("a1", "\(Self.now - 30_000)", 2)), \#(row("a2", "-1", 1)), \#(row("a3", "\(Self.now - 20_000)", 0))]}"#
+        let why = "at agents.2.startedAt, -1.0 is not a time from 1970 to the year 2100 in milliseconds."
+        let skipped = Skipped()
+        try await withHub(at: Self.now, refused: { skipped.add($0) }) { _, socket in
+            let poster = Caller(socket)
+            poster.send(Caller.post(first, whole: true))
+            poster.send(Caller.post(#"{"session": \#(session(4)), "agents": [\#(main)]}"#, whole: true))
+            poster.send(Caller.post(#"{"session": \#(session(5)), "agents": [{"kind": "subagent"}, \#(main)]}"#, whole: true))
+            let heard = poster.answers(3)
+            #expect(heard.prefix(2) == [
+                .answer(status: 200, text: #"{"refused":[{"id":"a2","why":"\#(why)"}],"want":["a1"]}"#),
+                .answer(status: 200, text: #"{"older":true,"want":[]}"#),
+            ])
+            // The third row's why is Foundation's words for a missing key, so only its place is held here.
+            #expect(heard.last?.text.hasPrefix(#"{"refused":[{"id":null,"why":"at agents.0, "#) == true)
+            #expect(heard.last?.text.hasSuffix(#""}],"want":[]}"#) == true)
+            #expect(skipped.all.map(\.id) == ["a2", nil])
+            #expect(skipped.all.first?.why == why)
+            #expect(Hub.askRoom(socket) == .answer(status: 200, text: "room · two · 14:32:05 · no agents\nlead · ? · ctx – · running\n"))
+        }
+    }
+
     @Test("Two posts in one write are both answered: the first finds no seat, the second finds one")
     func twoPostsInOneWrite() async throws {
         try await withHub(at: Self.now) { _, socket in
@@ -108,12 +140,14 @@ struct HubTests {
             #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "lines": [{"t": 0, "kind": "ran", "ms": 1e300}]}"#,
             #"{"id": "a1", "kind": "subagent", "status": "running", "startedAt": 0, "context": {"tokens": 9223372036854775807, "window": 1}}"#,
         ]
-        try await withHub(at: Self.now) { _, socket in
+        let skipped = Skipped()
+        try await withHub(at: Self.now, refused: { skipped.add($0) }) { _, socket in
             let poster = Caller(socket)
             for agent in agents {
                 poster.send(Caller.post(#"{"session": {"id": "s1", "name": "one"}, "agents": [\#(agent)]}"#))
             }
             #expect(poster.answers(4).map(\.text) == [#"{"seat":"new"}"#, "{}", "{}", "{}"])
+            #expect(skipped.all.map(\.id) == ["a1", "a1", "a1", "a1"])
             #expect(Hub.askRoom(socket) == .answer(status: 200, text: "room · one · 14:32:05 · no agents\nlead · ? · ctx – · unknown\n"))
             #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: .seconds(3)) == .answer(status: 200, text: "…\n…\n"))
         }
@@ -122,7 +156,8 @@ struct HubTests {
     @Test("A request in another version gets 410, an unknown question 404, and a chunked body 400 and the end of the connection")
     func refusals() async throws {
         try await withHub(at: Self.now) { _, socket in
-            #expect(Hub.ask(socket, "GET /v2/room", within: .seconds(3)) == .answer(status: 410, text: "QotaFolio reads protocol 1.\n"))
+            #expect(Hub.ask(socket, "GET /v3/room", within: .seconds(3)) == .answer(status: 410, text: "QotaFolio reads protocols 1 and 2.\n"))
+            #expect(Hub.ask(socket, "GET /v2/room", within: .seconds(3)) == .answer(status: 404, text: "QotaFolio has no question GET /v2/room.\n"))
             #expect(Hub.ask(socket, "GET /v1/doctor", within: .seconds(3)) == .answer(status: 404, text: "QotaFolio has no question GET /v1/doctor.\n"))
             let chunked = Caller(socket)
             chunked.send("POST /v1/session HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n")

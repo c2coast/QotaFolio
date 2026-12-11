@@ -16,7 +16,8 @@ stand-in sends the limits of an account: the week of one account in the store, a
 account has. The hub's work log must say each session's week from the first line that says it, within 1 s of its first
 answer, and may say `unknown` before that line. The `usage` tool's text must
 mark the one account, and no account in the other two, as the lane's own `qota usage` says it with the week set.
-Then it asks through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 2.
+Then it asks through a hub that kill -STOP holds, then continues, then stops, and sends one request of protocol 3,
+which the app does not read.
 
 Each check prints `ok` or `FAIL` and what was not so. Its expected values come from the stand-in and the seeded store,
 never from the Room or the usage text: the agents its scripts launch, the model and effort of each agent's own requests
@@ -516,9 +517,9 @@ def main():
     usage_sessions(f"{folder}/history.sqlite")
 
     say("--- the cases")
-    status, body = raw(sock, "/v2/room")
-    check("a request of protocol 2 gets 410", status == 410, f"it got {status}: {body}")
-    say(f"    GET /v2/room: {status} {body}")
+    status, body = raw(sock, "/v3/room")
+    check("a request of protocol 3 gets 410", status == 410, f"it got {status}: {body}")
+    say(f"    GET /v3/room: {status} {body}")
     os.kill(hub.pid, signal.SIGSTOP)
     a = ask(script="stopped")
     os.kill(hub.pid, signal.SIGCONT)

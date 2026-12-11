@@ -22,7 +22,7 @@ enum HubTool {
         let socket = URL(filePath: arguments[0])
         let workLog = log.map { WorkLog(path: $0) }
         let posted: (@Sendable (SessionWeek) -> Void)? = workLog.map { workLog in { @Sendable week in workLog.add(week) } }
-        let hub = Hub(socket: socket, posted: posted)
+        let hub = Hub(socket: socket, posted: posted, refused: { row in say("tools/hub: skipped a row of agent \(row.id ?? "with no id"): \(row.why)") })
         do {
             try await hub.start()
         } catch {
