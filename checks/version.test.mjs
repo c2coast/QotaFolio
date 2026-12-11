@@ -1,5 +1,5 @@
 // Version 1.0.0 is build 100. Its updater refuses an update whose build number is not a whole number
-// (ProductionSparkleUpdateDelegate), and Sparkle offers only a build above the one running. The build number
+// (the delegate in app/updates/sparkle/), and Sparkle offers only a build above the one running. The build number
 // is CURRENT_PROJECT_VERSION, which becomes CFBundleVersion and the appcast's sparkle:version.
 import { lineAt, read, report } from "./tree.mjs";
 

@@ -23,15 +23,10 @@ public struct SettingsUpdatesSection: View {
     @ViewBuilder private var controls: some View {
         Section {
             Toggle(
-                qfLocalized("settings.updates.checkAutomatically", defaultValue: "Automatically check for updates", comment: "Sparkle automatic update-check preference."),
-                isOn: updater.checksBinding()
+                qfLocalized("settings.updates.automatic", defaultValue: "Update QotaFolio automatically", comment: "The one update switch: on, QotaFolio looks every hour and installs a new version with no question."),
+                isOn: Binding(get: { updater.isAutomatic }, set: { updater.isAutomatic = $0 })
             )
-
-            Toggle(
-                qfLocalized("settings.updates.downloadAutomatically", defaultValue: "Automatically download and install updates", comment: "Sparkle automatic update-download preference."),
-                isOn: updater.downloadsBinding()
-            )
-            .disabled(!updater.automaticallyChecksForUpdates)
+            .accessibilityIdentifier("qotafolio.settings.updates.automatic")
         }
 
         Section {
