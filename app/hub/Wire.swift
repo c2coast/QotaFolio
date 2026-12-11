@@ -104,6 +104,7 @@ nonisolated struct Response: Equatable {
         guard whole else { return Response(status: 200, body: taken.fresh ? #"{"seat":"new"}"# : "{}", json: true) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        // Strings, a list of them and a flag always encode.
         let body = try! encoder.encode(WholeAnswer(want: taken.want, refused: refused, older: taken.older))
         return Response(status: 200, body: String(decoding: body, as: UTF8.self), json: true)
     }

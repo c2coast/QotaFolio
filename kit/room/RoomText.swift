@@ -18,9 +18,9 @@ extension Room {
         if blocks.isEmpty {
             out = ["room: no Claude Code session is in the Room."]
         } else if let agent {
-            out = words.answer(agent, in: blocks[0], listed: blocks[0].listed)
+            out = words.answer(agent, in: blocks[0])
         } else {
-            out = blocks.map { words.list($0.listed).joined(separator: "\n") }
+            out = blocks.map { words.list($0).joined(separator: "\n") }
         }
         if let width { out = out.map { $0.split(separator: "\n", omittingEmptySubsequences: false).map { clip(String($0), width) }.joined(separator: "\n") } }
         return out.joined(separator: "\n\n") + "\n"
@@ -68,10 +68,10 @@ private nonisolated struct RoomWords {
 
     // MARK: - room
 
-    /// The lead, then each agent that has not ended, under its nearest ancestor that is listed. `block` is the
-    /// listed block.
-    func list(_ block: Block) -> [String] {
-        [header(block)] + block.tree.map { row($0.entry, in: block, depth: $0.depth, listed: true) }
+    /// The lead, then each agent that has not ended, under its nearest ancestor that is listed.
+    func list(_ room: Block) -> [String] {
+        let block = room.listed
+        return [header(block)] + block.tree.map { row($0.entry, in: block, depth: $0.depth, listed: true) }
     }
 
     /// "room · qotafolio-c6 · 14:32:05 · 8 agents: 7 at work, 1 idle"
@@ -166,12 +166,13 @@ private nonisolated struct RoomWords {
     // MARK: - room <agent>
 
     /// The agent the query names, or what Claude can do next when it names none or several.
-    func answer(_ query: String, in room: Block, listed block: Block) -> [String] {
+    func answer(_ query: String, in room: Block) -> [String] {
+        let block = room.listed
         let found = matches(query, in: block)
         if found.count == 1 { return [agent(found[0], in: block, room: room).joined(separator: "\n")] }
         let quoted = "\"\(clean(query))\""
         if found.isEmpty {
-            return ["room: no agent here matches \(quoted). Name one by its number:\n" + list(block).joined(separator: "\n")]
+            return ["room: no agent here matches \(quoted). Name one by its number:\n" + list(room).joined(separator: "\n")]
         }
         let rows = found.map { "  " + row($0, in: block, depth: 0, listed: true) }
         return ["room: \(found.count) agents match \(quoted). Name one by its number:\n" + rows.joined(separator: "\n")]
