@@ -34,7 +34,7 @@ extension AppEdges {
             alertCenter: PrintingAlertCenter(say: say),
             screenProbe: StageScreenProbe(),
             launchAtLogin: StageLoginItem(),
-            updater: updater(environment: environment),
+            updates: updates(environment: environment),
             legacyFiles: stage.recording.legacyFiles,
             claudeHome: claudeHome(identity: identity, environment: environment)
         )
@@ -59,15 +59,15 @@ extension AppEdges {
     /// The stage reaches no network, and Sparkle reads its feed from the bundle. So the real updater runs only in a
     /// bundle whose feed is on this Mac's loopback, as `qfv update` patches its scratch copy, and a lane whose bundle
     /// names any other feed refuses to start.
-    private static func updater(environment: [String: String]) -> any SettingsUpdating {
-        guard let asked = environment["QOTAFOLIO_UPDATER"] else { return StageUpdater(say: say) }
+    private static func updates(environment: [String: String]) -> AppUpdates {
+        guard let asked = environment["QOTAFOLIO_UPDATER"] else { return .standIn(StageUpdater(say: say)) }
         guard asked == "sparkle" else { refuse("QOTAFOLIO_UPDATER is sparkle or unset, not \(asked).") }
         let feed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String
         guard let feed, URL(string: feed)?.host == "127.0.0.1" else {
             refuse("QOTAFOLIO_UPDATER=sparkle runs the real updater, and a lane reaches no network: the bundle's feed "
                 + "must be on 127.0.0.1, as qfv update writes it into its copy, and it is \(feed ?? "missing").")
         }
-        return Updater()
+        return .sparkle(Updater())
     }
 
     /// One line on the stage's output, at once.

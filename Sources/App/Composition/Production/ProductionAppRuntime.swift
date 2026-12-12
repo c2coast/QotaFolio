@@ -142,8 +142,8 @@ final class ProductionAppRuntime {
         let panelShortcut = GlobalShortcutStore()
 
         // What Settings and the menu show, and the updater behind it, which only the release identity has.
-        let updates = edges.updater
-        let updater = updates as? Updater
+        let updates = edges.updates.shown
+        let updater = edges.updates.updater
         let launchAtLogin = edges.launchAtLogin
 
         // The privacy blanket and the alerts. Both keep their preferences in the app's own

@@ -17,7 +17,7 @@
 "tools/" = ["swift", "node"]
 "recordings/" = ["swift", "node"]
 "Makefile" = []
-"docs/" = []
+"docs/" = ["node"]
 "LICENSE" = []
 ".ci.toml" = []
 ".gitignore" = []

@@ -26,7 +26,7 @@ METHOD="developer-id"
 # so they live outside the repository. `ship.env.example` beside this script shows the
 # shape; every step but health and triage refuses to run until the real file is there.
 SETTINGS="${QOTAFOLIO_SHIP_ENV:-$HOME/.config/qotafolio/ship.env}"
-KEY_PATH= KEY_ID= ISSUER= TEAM= SPARKLE_ACCOUNT= REPO_SLUG= SPARKLE_KEY_FILE= FEED_URL=
+KEY_PATH= KEY_ID= ISSUER= TEAM= SPARKLE_ACCOUNT= REPO_SLUG= FEED_URL=
 if [ -f "$SETTINGS" ]; then
     # shellcheck source=/dev/null
     . "$SETTINGS"
@@ -300,8 +300,8 @@ ship() {
     if [ "$METHOD" = "developer-id" ]; then
         notarize; package; notes; appcast; draft
     else
-        say "rehearsal: notarization, packaging and the draft wait for the developer-id export"
-        notes; appcast
+        # The appcast signs a zip, which only the notarized app is packaged into, and signs with the release's own key.
+        say "rehearsal: notarization, packaging, the notes, the appcast and the draft wait for the developer-id export"
     fi
 }
 

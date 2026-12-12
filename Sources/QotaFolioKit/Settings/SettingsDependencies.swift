@@ -14,6 +14,8 @@ public nonisolated enum UpdateCheckAvailability: Equatable, Sendable {
     /// The updater is not running: Sparkle refused the app's update configuration at launch.
     /// Nothing sits behind the update controls, so the controls are not offered.
     case unavailable
+    /// A development build, which has no updater, so that it never replaces itself with the release.
+    case notInThisBuild
     /// The updater is running and is already busy with a check.
     case busy
     /// The updater is running and idle. A check can start now.

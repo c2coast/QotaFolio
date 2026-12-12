@@ -9,7 +9,7 @@ import SwiftUI
 
 // The Health list's views and Uninstall's screens drawn into PNG files, on Macs described here, with no window on
 // screen: the panel's first steps and Settings' Health tab, each light and dark, a press of Connect Claude Code through
-// the app's own connection in a scratch home, and Uninstall's confirmation and end. See tools/views for what it writes.
+// the app's own connection in a scratch home, Uninstall's confirmation and end, and Settings' Updates tab. See tools/views for what it writes.
 
 /// A Mac at one moment of being set up, as the Health list reads it.
 struct Moment {
@@ -240,6 +240,33 @@ struct Slab<Content: View>: View {
     }
 }
 
+/// The updater as Settings' Updates tab reads it, held at one state.
+@MainActor @Observable final class HeldUpdater: SettingsUpdating {
+    let updateCheckAvailability: UpdateCheckAvailability
+    var isAutomatic: Bool
+    init(_ availability: UpdateCheckAvailability, automatic: Bool) { (updateCheckAvailability, isAutomatic) = (availability, automatic) }
+    func checkForUpdates() {}
+}
+
+/// Settings' Updates tab as its window shows it: the switch on, as it is by default, and off; an updater that did not
+/// start; and a development build, which has none.
+@MainActor func drawUpdates(into folder: URL) throws {
+    let states: [(String, UpdateCheckAvailability, Bool)] = [
+        ("updates-on", .ready, true), ("updates-off", .ready, false),
+        ("updates-unavailable", .unavailable, false), ("updates-development", .notInThisBuild, false),
+    ]
+    print("updates:")
+    for dark in [false, true] {
+        for (name, availability, automatic) in states {
+            let file = folder.appending(path: "\(name)-\(dark ? "dark" : "light").png")
+            let tab = TabView { SettingsUpdatesSection(updater: HeldUpdater(availability, automatic: automatic))
+                .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") } }
+            try draw(tab.scenePadding().frame(width: 700, height: 260).background(Color(nsColor: .windowBackgroundColor)), dark: dark, to: file)
+            print("  \(file.path)")
+        }
+    }
+}
+
 @MainActor func run(into folder: URL) async throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let domain = "views-tool-\(UUID().uuidString)"
@@ -257,6 +284,7 @@ struct Slab<Content: View>: View {
     try await pressConnect(name: "connect-pressed", writable: true, defaults: fresh(), into: folder)
     try await pressConnect(name: "connect-failed", writable: false, defaults: fresh(), into: folder)
     try drawUninstall(into: folder)
+    try drawUpdates(into: folder)
 }
 
 @main

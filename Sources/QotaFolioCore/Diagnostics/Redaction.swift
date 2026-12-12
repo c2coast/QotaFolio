@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-public nonisolated enum DiagOperation: String, Sendable { case performStore, refresh, revoke, profileGET, deviceAuthStart, deviceAuthPoll, exchange, keychainRead, keychainWrite, catalogLoad, catalogPersist, reconcile, quiesce, updateCheck, endpointAdmission }
+public nonisolated enum DiagOperation: String, Sendable { case performStore, refresh, revoke, profileGET, deviceAuthStart, deviceAuthPoll, exchange, keychainRead, keychainWrite, catalogLoad, catalogPersist, reconcile, quiesce, endpointAdmission }
 
 public nonisolated enum DiagOutcome: String, Sendable { case ok, transient, permanent, refused, contractViolation }
 

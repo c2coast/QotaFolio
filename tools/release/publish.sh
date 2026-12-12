@@ -64,17 +64,15 @@ PY
 #
 # The feed holds one item, this version's zip. The public feed is always "the latest release's
 # appcast", and a copy that is many versions behind is offered the newest build directly, so no
-# older item is needed. SPARKLE_KEY_FILE, which only a rehearsal sets, signs with a key file
-# instead of the Keychain's key.
+# older item is needed.
 appcast() {
     say "generating the appcast"
     require_notes
-    local cast_dir="$OUT/appcast" sign=(--account "$SPARKLE_ACCOUNT")
-    [ -z "$SPARKLE_KEY_FILE" ] || { sign=(--ed-key-file "$SPARKLE_KEY_FILE"); say "rehearsal: signing with the key file $SPARKLE_KEY_FILE"; }
+    local cast_dir="$OUT/appcast"
     rm -rf "$cast_dir"; mkdir -p "$cast_dir"
     ln "$ZIP" "$cast_dir/" 2>/dev/null || cp "$ZIP" "$cast_dir/"
     cp "$NOTES_SRC" "$cast_dir/QotaFolio-$VERSION.md"
-    sparkle_tool generate_appcast "${sign[@]}" \
+    sparkle_tool generate_appcast --account "$SPARKLE_ACCOUNT" \
         --download-url-prefix "https://github.com/$REPO_SLUG/releases/download/v$VERSION/" \
         --link "https://github.com/$REPO_SLUG" --embed-release-notes \
         -o "$OUT/appcast.xml" "$cast_dir" > "$(log appcast)" 2>&1 \

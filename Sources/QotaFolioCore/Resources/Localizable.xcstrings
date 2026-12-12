@@ -2845,6 +2845,18 @@
         }
       }
     },
+    "settings.updates.development": {
+      "comment": "Shown in place of the update controls in a development build, which has no updater.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a development build of QotaFolio. It does not update itself, so that it never replaces itself with the release."
+          }
+        }
+      }
+    },
     "settings.updates.unavailable": {
       "comment": "Shown in place of the update controls when the updater could not start.",
       "extractionState": "manual",

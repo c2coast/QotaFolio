@@ -25,9 +25,9 @@ A release is two commands, with the work of a phase behind them: the phase's pul
 
 [`ship.sh`](../../tools/release/ship.sh) names its steps in its own header, one sentence each, and says where the artifacts land. The steps that make a release public are in [`publish.sh`](../../tools/release/publish.sh). Who signs and where it publishes are facts about a Mac, not about the source, so they live in `~/.config/qotafolio/ship.env`; [`ship.env.example`](../../tools/release/ship.env.example) is that file with each setting explained. This page is the why behind those steps.
 
-**Nothing publishes itself.** The last step writes `go.sh` and stops; a person runs it. The lane's own rule, `checks/release.test.mjs`, runs it all on a scratch tree: the refusals, the tag and the publishing calls, with no network and nothing real.
+**Nothing publishes itself.** The last step writes `go.sh` and stops; a person runs it. The lane's own rules, `checks/release.test.mjs` and `checks/release-go.test.mjs`, run it all on a scratch tree: the refusals, the tag and the publishing calls, with no network and nothing real.
 
-A rehearsal runs the mechanics with the local development certificate: `ship.sh ship --method development` stops after the appcast, and notarizes, packages and drafts nothing. Setting `SPARKLE_KEY_FILE` in `ship.env` to a throwaway key file makes the appcast step sign with it and read no Keychain, so a rehearsal never touches the real signing key. A real release leaves it empty.
+A rehearsal runs the mechanics with the local development certificate: `ship.sh ship --method development` stops after `verify`, and notarizes, packages, signs no appcast and drafts nothing.
 
 ## Cloud-managed signing
 
