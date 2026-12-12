@@ -7,7 +7,7 @@ description: Drive the real QotaFolio macOS menu-bar app and its `qota` command 
 
 QotaFolio is a menu-bar app. A user touches it in three places: the batteries in the menu bar, the panel that opens under them, and the Settings window. A fourth surface is `qota`, the command-line tool inside the app bundle. This skill builds a Debug copy of the app, starts it on the stage over a recording of invented accounts, drives it through the accessibility API, and keeps the evidence.
 
-One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health`, `steps`, `uninstall` and `deck`, which print their checks, and `update`, which prints its checks too. Start every session with:
+One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health`, `steps`, `uninstall`, `deck` and `update`, which print their checks. Start every session with:
 
 ```bash
 Q="$(git rev-parse --show-toplevel)/.claude/skills/verify-qotafolio/bin/qfv"

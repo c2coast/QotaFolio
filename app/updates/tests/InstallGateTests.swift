@@ -8,10 +8,10 @@ struct InstallGateTests {
         var count = 0
     }
 
-    func offered(after moments: [(panelOpen: Bool, appActive: Bool)] = []) -> (InstallGate, Installs) {
+    func offered(after moments: [(inUse: Bool, appActive: Bool)] = []) -> (InstallGate, Installs) {
         var gate = InstallGate()
         let installs = Installs()
-        for moment in moments { gate.see(panelOpen: moment.panelOpen, appActive: moment.appActive) }
+        for moment in moments { gate.see(inUse: moment.inUse, appActive: moment.appActive) }
         gate.offer { installs.count += 1 }
         return (gate, installs)
     }
@@ -29,26 +29,35 @@ struct InstallGateTests {
     @Test func `with the panel open, it waits until the panel closes`() {
         var (gate, installs) = offered(after: [(true, false)])
         #expect(installs.count == 0)
-        gate.see(panelOpen: true, appActive: false)
+        gate.see(inUse: true, appActive: false)
         #expect(installs.count == 0)
-        gate.see(panelOpen: false, appActive: false)
+        gate.see(inUse: false, appActive: false)
         #expect(installs.count == 1)
     }
 
     @Test func `with QotaFolio the active app, it waits until another app is`() {
         var (gate, installs) = offered(after: [(false, true)])
         #expect(installs.count == 0)
-        gate.see(panelOpen: false, appActive: false)
+        gate.see(inUse: false, appActive: false)
         #expect(installs.count == 1)
     }
 
     @Test func `with both, it waits until neither holds`() {
         var (gate, installs) = offered(after: [(true, true)])
-        gate.see(panelOpen: false, appActive: true)
+        gate.see(inUse: false, appActive: true)
         #expect(installs.count == 0)
-        gate.see(panelOpen: true, appActive: false)
+        gate.see(inUse: true, appActive: false)
         #expect(installs.count == 0)
-        gate.see(panelOpen: false, appActive: false)
+        gate.see(inUse: false, appActive: false)
+        #expect(installs.count == 1)
+    }
+
+    /// A sign-in waits on the person in the browser, which is the active app, with the panel closed.
+    @Test func `while a sign-in waits in the browser, it waits until the sign-in is over`() {
+        var (gate, installs) = offered(after: [(true, false)])
+        gate.see(inUse: true, appActive: false)
+        #expect(installs.count == 0)
+        gate.see(inUse: false, appActive: false)
         #expect(installs.count == 1)
     }
 
@@ -61,13 +70,13 @@ struct InstallGateTests {
     /// waits for the person's own quit, which Sparkle installs at, and the gate never calls it again.
     @Test func `after the install was called, a quit that is cancelled is followed by no second install`() {
         var (gate, installs) = offered(after: [(false, true)])
-        gate.see(panelOpen: false, appActive: false)
+        gate.see(inUse: false, appActive: false)
         #expect(installs.count == 1)
         // The quit is cancelled, and the person goes on: into Settings, to another app, the panel open and closed.
-        gate.see(panelOpen: false, appActive: true)
-        gate.see(panelOpen: false, appActive: false)
-        gate.see(panelOpen: true, appActive: false)
-        gate.see(panelOpen: false, appActive: false)
+        gate.see(inUse: false, appActive: true)
+        gate.see(inUse: false, appActive: false)
+        gate.see(inUse: true, appActive: false)
+        gate.see(inUse: false, appActive: false)
         #expect(installs.count == 1)
     }
 }

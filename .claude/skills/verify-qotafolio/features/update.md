@@ -1,6 +1,6 @@
 # Updates
 
-QotaFolio installs each new version by itself, with no question and no window. Sparkle looks every hour, downloads and prepares the new version, and hands the app the install. The app installs at once unless the person is using its panel or windows, and then at the first moment he is not. Sparkle quits the app through its own quit, swaps the bundle, and starts the new version. An open Claude Code session loads the new plugin by itself. `qfv update` shows all of this on a scratch copy of a lane's build, under the real Sparkle, before a version goes to the public feed.
+QotaFolio installs each new version by itself, with no question and no window. Sparkle looks every hour, downloads and prepares the new version, and hands the app the install. The app installs at once unless the person is using its panel or windows, or a sign-in waits on him in the browser, and then at the first moment none holds. Sparkle quits the app through its own quit, swaps the bundle, and starts the new version. An open Claude Code session loads the new plugin by itself. `qfv update` shows all of this on a scratch copy of a lane's build, under the real Sparkle, before a version goes to the public feed.
 
 ## Sub-features
 
@@ -22,6 +22,7 @@ Preconditions:
 
 - The owner's word for the run, every time: a second QotaFolio status item appears in his menu bar in each pass, and its panel opens by itself for about half a minute in the second pass, and for a second at each quit. It takes about two minutes. It never activates an app, never types and never moves a window, so he may work in another window.
 - The screen is unlocked: `ioreg -n Root -d1 -a | grep -c CGSSessionScreenIsLocked` prints 0. With a locked screen the gate does not run, and the last line says `update: not tried`.
+- The menu bar has room for one more status item. A narrow menu bar, such as a remote display's, hides a new item, and then the gate fails with "no status item in 30 s" and the quit falls back to SIGTERM. When the installed app's own status item is not in the accessibility tree, `qfv-ax find <its pid> id=qotafolio.statusItem` says so, and the run would fail the same way.
 - The terminal that runs `qfv` has Accessibility: `"$Q" doctor` says so. The gate and the quit press the status item through it.
 - No other run of `qfv update` is going. The verb runs on its own lane, `update`, whatever `QFV_LANE` says.
 

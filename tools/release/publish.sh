@@ -4,7 +4,7 @@
 # helpers these functions use. A person runs `ship.sh <step>`, never this file.
 
 # What the update window and the release page say of this version: one tracked file for each
-# version, two or three plain sentences a person reads, and no release without one.
+# version, a short plain paragraph a person reads, and no release without one.
 NOTES_SRC="$ROOT/docs/release/notes/$VERSION.md"
 
 # The public feed, whose newest build the preflight reads.
@@ -13,9 +13,15 @@ feed_url() { printf '%s' "${FEED_URL:-https://github.com/$REPO_SLUG/releases/lat
 require_notes() {
     local where="docs/release/notes/$VERSION.md"
     [ -f "$NOTES_SRC" ] \
-        || fail "version $VERSION has no release notes: write $where, two or three plain sentences that say what this version brings a person, and commit it"
+        || fail "version $VERSION has no release notes: write $where, a short plain paragraph that says what this version brings a person, and commit it"
     grep '[^[:space:]]' "$NOTES_SRC" >/dev/null || fail "$where is empty: say what version $VERSION brings a person"
     ! grep '{{' "$NOTES_SRC" >/dev/null || fail "$where holds a {{placeholder}}: the notes are the words a person reads, as written"
+}
+
+# A release is built from a commit, and go.sh tags it, so the archive refuses a tree with changes that are not in it.
+require_clean_tree() {
+    [ -z "$(git -C "$ROOT" status --porcelain)" ] \
+        || fail "the tree has uncommitted changes: a release is built from a commit, and go.sh tags it, so commit them first"
 }
 
 # --- preflight: refuses at the start what would fail after the archive and the notarization.
@@ -23,8 +29,7 @@ preflight() {
     say "checking that $VERSION ($BUILD) can be released"
     require_notes
     if [ "$METHOD" = "developer-id" ]; then
-        [ -z "$(git -C "$ROOT" status --porcelain)" ] \
-            || fail "the tree has uncommitted changes: a release is built from a commit, and go.sh tags it, so commit them first"
+        require_clean_tree
         local url published
         url="$(feed_url)"
         published=$(curl -fsSL --max-time 30 "$url" | sed -n 's/.*<sparkle:version>\([0-9][0-9]*\)<.*/\1/p' | sort -n | tail -1) || true
@@ -114,9 +119,9 @@ PY
 # --- draft: writes the go-day commands and stops, because the word is the owner's.
 #
 # go.sh makes the tag too, at the commit that was built, so a release that is never published
-# leaves no tag behind. It runs from the primary checkout, whose branch is `main`, and it
-# refuses unless that commit is on main. Run again after a failure it finishes the same release:
-# the tag, the push and an unpublished draft are each found where they were left.
+# leaves no tag behind. It refuses unless that commit is on origin's main, and pushes only the
+# tag. Run again after a failure it finishes the same release: the tag, its push and an
+# unpublished draft are each found where they were left, and the release's text is set again.
 #
 # Everything go-day needs is written here rather than added to the file afterwards. A
 # generated file that has to be edited by hand loses that edit the next time it is
@@ -136,22 +141,20 @@ draft() {
     cat > "$OUT/go.sh" <<GO
 #!/bin/bash
 # QotaFolio $VERSION ($BUILD): the commands that publish this release, in order. They tag the
-# commit the lane built, push main and the tag, and publish $REPO_SLUG's release as the latest,
-# which is the feed every copy reads.
+# commit the lane built, push the tag, and publish $REPO_SLUG's release as the latest, which is
+# the feed every copy reads.
 set -euo pipefail
 cd "$primary"
 COMMIT=$built
 TAG=v$VERSION
-test "\$(git rev-parse --abbrev-ref HEAD)" = main || { echo "not on main"; exit 1; }
-test -z "\$(git status --porcelain)" || { echo "the tree is not clean"; exit 1; }
-git merge-base --is-ancestor "\$COMMIT" HEAD || { echo "the commit that was built, \$COMMIT, is not on main"; exit 1; }
+git fetch -q origin main
+git merge-base --is-ancestor "\$COMMIT" origin/main || { echo "the commit that was built, \$COMMIT, is not on origin's main"; exit 1; }
 if git rev-parse -q --verify "refs/tags/\$TAG" >/dev/null; then
     test "\$(git rev-parse "\$TAG^{commit}")" = "\$COMMIT" || { echo "\$TAG already names another commit"; exit 1; }
 else
     git tag -a "\$TAG" -m "QotaFolio $VERSION ($BUILD)" "\$COMMIT"
 fi
-git push origin main
-git push origin "\$TAG"
+git push origin "refs/tags/\$TAG"
 
 # Drafted first so every asset is in place before anyone is told the release exists.
 if gh release view "\$TAG" --repo $REPO_SLUG >/dev/null 2>&1; then
@@ -162,7 +165,7 @@ else
     gh release create "\$TAG" --repo $REPO_SLUG --draft --verify-tag --title "QotaFolio $VERSION" \\
         --notes-file "$OUT/release-page.md" "$ZIP" "$OUT/appcast.xml" "$OUT/dSYMs.zip"
 fi
-gh release edit "\$TAG" --repo $REPO_SLUG --draft=false --latest
+gh release edit "\$TAG" --repo $REPO_SLUG --notes-file "$OUT/release-page.md" --draft=false --latest
 GO
     chmod +x "$OUT/go.sh"
     (cd "$ARCHIVE/dSYMs" && ditto -c -k --sequesterRsrc . "$OUT/dSYMs.zip")

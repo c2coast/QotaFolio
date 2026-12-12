@@ -20,7 +20,7 @@ report(
   notes.flatMap((p) => {
     const text = read(p);
     if (!NOTES.test(p)) return [`${p}:1 is not named <version>.md. Name it by the version it is for, such as 1.14.0.md.`];
-    if (!text.trim()) return [`${p}:1 is empty. Say in two or three plain sentences what the version brings a person.`];
+    if (!text.trim()) return [`${p}:1 is empty. Say in a short plain paragraph what the version brings a person.`];
     if (/^#|\{\{/m.test(text)) return [`${p}:1 holds a heading or a placeholder. The notes are the words a person reads, as written.`];
     if (text.length > 900) return [`${p}:1 is ${text.length} characters. A person reads it in a small window: say less.`];
     return [];
@@ -47,6 +47,10 @@ test("the preflight passes for a clean commit whose build is above the feed's, a
 
   writeFileSync(join(tree, "stray"), "x");
   assert.match(lane("preflight").stderr, /uncommitted changes/);
+  // The archive records the commit that go.sh tags, so it refuses the same tree when it is run on its own.
+  const archive = lane("archive");
+  assert.equal(archive.status, 1);
+  assert.match(archive.stderr, /uncommitted changes/);
 });
 
 test("the notes step puts this version's notes, and nothing else, into the update's notes and the release page", () => {

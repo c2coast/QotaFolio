@@ -116,6 +116,7 @@ health() {
 # --- archive: archives Release for macOS with the project's own settings, in this Mac's turn (only the xcodebuild holds it).
 archive() {
     say "archiving $VERSION ($BUILD)"
+    [ "$METHOD" != "developer-id" ] || require_clean_tree
     git -C "$ROOT" rev-parse HEAD > "$OUT/commit"
     (cd "$ROOT" && xcodegen generate --no-env --spec project.yml --project . --project-root . >/dev/null)
     "$ROOT/tools/in-turn" "tools/release/ship.sh archive" \

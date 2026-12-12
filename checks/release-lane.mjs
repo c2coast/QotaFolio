@@ -25,6 +25,7 @@ export function scratch({ withNotes = true } = {}) {
   git(tree, "remote", "add", "origin", join(dir, "remote.git"));
   git(tree, "add", "-A");
   git(tree, "commit", "-q", "-m", "release 1.14.0");
+  git(tree, "push", "-q", "origin", "main");
   const out = join(tree, ".artifacts/release/1.14.0-240");
   mkdirSync(join(out, "QotaFolio.xcarchive/dSYMs"), { recursive: true });
   writeFileSync(join(out, "QotaFolio.xcarchive/dSYMs/a"), "a");
@@ -37,7 +38,22 @@ export function scratch({ withNotes = true } = {}) {
     ["KEY_PATH=x", "KEY_ID=x", "ISSUER=x", "TEAM=x", "SPARKLE_ACCOUNT=x", "REPO_SLUG=scratch/QotaFolio", `FEED_URL=file://${join(dir, "feed.xml")}`].join("\n"),
   );
   mkdirSync(join(dir, "bin"));
-  writeFileSync(join(dir, "bin/gh"), `#!/bin/bash\necho "$*" >> "${dir}/gh.log"\n[ "$1 $2" = "release view" ] && exit 1\nexit 0\n`);
+  // A gh that writes down each call and keeps one release's state in a file: none, a draft (true) or published
+  // (false). With the file fail-edit present, publishing fails, as a network that drops halfway would.
+  writeFileSync(
+    join(dir, "bin/gh"),
+    [
+      "#!/bin/bash",
+      `echo "$*" >> "${dir}/gh.log"`,
+      `state="${dir}/release.state"`,
+      'case "$1 $2" in',
+      '  "release view") [ -f "$state" ] || exit 1; [[ "$*" == *--json* ]] && cat "$state"; exit 0;;',
+      '  "release create") echo true > "$state";;',
+      `  "release edit") [ -f "${dir}/fail-edit" ] && exit 1; echo false > "$state";;`,
+      "esac",
+      "exit 0",
+    ].join("\n") + "\n",
+  );
   chmodSync(join(dir, "bin/gh"), 0o755);
   const env = { ...process.env, HOME: dir, QOTAFOLIO_SHIP_ENV: join(dir, "ship.env"), PATH: `${join(dir, "bin")}:${process.env.PATH}` };
   const lane = (...args) => spawnSync("bash", [join(tree, "tools/release/ship.sh"), ...args], { env, encoding: "utf8" });

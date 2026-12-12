@@ -29,7 +29,7 @@ public final class Updater: SettingsUpdating {
     @ObservationIgnored private var gate = InstallGate()
     @ObservationIgnored private let controller: SPUStandardUpdaterController
     @ObservationIgnored private let delegate: Delegate
-    @ObservationIgnored private var panelOpen: @MainActor () -> Bool = { false }
+    @ObservationIgnored private var inUse: @MainActor () -> Bool = { false }
     @ObservationIgnored private var watches: [NSKeyValueObservation] = []
     @ObservationIgnored private var notices: [any NSObjectProtocol] = []
     @ObservationIgnored private var started = false
@@ -48,16 +48,16 @@ public final class Updater: SettingsUpdating {
         delegate.updater = self
     }
 
-    /// Starts Sparkle, and watches the person's use of QotaFolio for the install's moment: the panel through the
-    /// function it is handed, which an observation tracks, and the app's activation through AppKit's notices.
+    /// Starts Sparkle, and watches the person's use of QotaFolio for the install's moment: the panel and a sign-in
+    /// through the function it is handed, which an observation tracks, and the app's activation through AppKit's notices.
     ///
     /// It starts through `SPUUpdater.start()`, which throws, and never through the controller's `startUpdater()`,
     /// which shows a modal alert one second later when it fails. A failure is a fault in the bundle, which the
     /// person cannot act on, so the updater keeps Sparkle's words for the Health list and shows nothing.
-    public func start(panelOpen: @escaping @MainActor () -> Bool) {
+    public func start(inUse: @escaping @MainActor () -> Bool) {
         guard !started else { return }
         started = true
-        self.panelOpen = panelOpen
+        self.inUse = inUse
         agree(automatic)
         do {
             try controller.updater.start()
@@ -79,7 +79,7 @@ public final class Updater: SettingsUpdating {
                 MainActor.assumeIsolated { self?.see() }
             }
         }
-        watchPanel()
+        watchUse()
         refresh()
     }
 
@@ -108,6 +108,9 @@ public final class Updater: SettingsUpdating {
     // MARK: - What Sparkle tells
 
     fileprivate func offer(_ install: @escaping () -> Void) {
+        // The person's moment as it is now, not as the last notice said it: a panel opened in this turn of the run loop
+        // has not been seen yet.
+        see()
         gate.offer(install)
     }
 
@@ -126,13 +129,13 @@ public final class Updater: SettingsUpdating {
 
     private func see() {
         guard started else { return }
-        gate.see(panelOpen: panelOpen(), appActive: NSApp.isActive)
+        gate.see(inUse: inUse(), appActive: NSApp.isActive)
     }
 
-    private func watchPanel() {
+    private func watchUse() {
         guard started else { return }
-        withObservationTracking { _ = panelOpen() } onChange: { [weak self] in
-            Task { @MainActor in self?.watchPanel() }
+        withObservationTracking { _ = inUse() } onChange: { [weak self] in
+            Task { @MainActor in self?.watchUse() }
         }
         see()
     }

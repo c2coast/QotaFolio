@@ -38,7 +38,7 @@ Use **Settings → General → Uninstall QotaFolio…**, especially on a shared 
 
 ## Trust
 
-Releases are Developer ID-signed, notarized, stapled, and update through an EdDSA-signed Sparkle feed. The public update key ships in this repository; the private key does not. The quota endpoints are not documented public APIs and can change without notice; QotaFolio fails closed and waits for a reviewed update rather than silently changing hosts or schemas.
+Releases are Developer ID-signed, notarized, stapled, and update through an EdDSA-signed Sparkle feed. The public update key ships in this repository; the private key does not. QotaFolio looks for a new version every hour, and installs it by itself while you are not using it. **Settings → Updates → Update QotaFolio automatically** turns that off. The quota endpoints are not documented public APIs and can change without notice; QotaFolio fails closed and waits for a reviewed update rather than silently changing hosts or schemas.
 
 QotaFolio is an independent product and is not affiliated with, endorsed by, or sponsored by Anthropic or OpenAI.
 

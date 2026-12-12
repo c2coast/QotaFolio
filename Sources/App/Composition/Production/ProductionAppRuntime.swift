@@ -393,7 +393,9 @@ final class ProductionAppRuntime {
     func start() {
         guard !started else { return }
         started = true
-        updater?.start(panelOpen: { [store] in store.isPanelVisible })
+        // The person uses QotaFolio while its panel is open, and while a sign-in waits on him in the browser, which is
+        // then the active app: an install would quit the app under the sign-in.
+        updater?.start(inUse: { [store, accountLifecycle] in store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
         // The blanket watches for a shared screen from here on; the deliverer watches the
