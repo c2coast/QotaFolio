@@ -106,8 +106,10 @@ struct Slab<Content: View>: View {
     }
 }
 
-/// Draws a view into a PNG at its own size, in a window that is never ordered in.
-@MainActor func draw<V: View>(_ view: V, dark: Bool, to file: URL) throws {
+/// Draws a view into a PNG at its own size, in a window that is never ordered in, and says whether it wrote the file.
+/// With `toEnd`, it scrolls each scroll view in the view to its end, and writes the file only when one of them holds
+/// more than it shows.
+@MainActor @discardableResult func draw<V: View>(_ view: V, dark: Bool, to file: URL, toEnd: Bool = false) throws -> Bool {
     let host = NSHostingView(rootView: view.fixedSize())
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -118,9 +120,33 @@ struct Slab<Content: View>: View {
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
     }
+    if toEnd {
+        let scrolled = scrollViews(in: host).filter { scroll in
+            guard let document = scroll.documentView else { return false }
+            let hidden = document.frame.height - scroll.contentView.bounds.height
+            guard hidden > 1 else { return false }
+            document.scroll(NSPoint(x: 0, y: document.isFlipped ? hidden : 0))
+            return true
+        }
+        guard !scrolled.isEmpty else { return false }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    }
     let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
     host.cacheDisplay(in: host.bounds, to: rep)
     try rep.representation(using: .png, properties: [:])!.write(to: file)
+    return true
+}
+
+@MainActor func scrollViews(in view: NSView) -> [NSScrollView] {
+    view.subviews.flatMap { ($0 as? NSScrollView).map { [$0] } ?? scrollViews(in: $0) }
+}
+
+/// Settings' Health tab as its window shows it: in a tab view, at the size `SettingsView` gives the window's content.
+@MainActor func settingsTab(_ board: HealthBoard) -> some View {
+    TabView { HealthListView(board: board).tabItem { Label("Health", systemImage: "stethoscope") } }
+        .scenePadding()
+        .frame(width: 700, height: 520)
+        .background(Color(nsColor: .windowBackgroundColor))
 }
 
 @MainActor let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {},
@@ -133,8 +159,11 @@ struct Slab<Content: View>: View {
     for dark in [false, true] {
         let look = dark ? "dark" : "light"
         let settings = folder.appending(path: "\(name)-settings-\(look).png")
-        try draw(HealthListView(board: board).frame(width: 652, height: 520), dark: dark, to: settings)
+        try draw(settingsTab(board), dark: dark, to: settings)
         print("  \(settings.path)")
+        // The tab's list scrolls when its lines are more than the window shows, and then its end is drawn too.
+        let end = folder.appending(path: "\(name)-settings-end-\(look).png")
+        if try draw(settingsTab(board), dark: dark, to: end, toEnd: true) { print("  \(end.path)") }
         guard !board.firstSteps.isEmpty else { continue }
         let panel = folder.appending(path: "\(name)-panel-\(look).png")
         if !accounts {

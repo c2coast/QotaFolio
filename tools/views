@@ -13,10 +13,12 @@
 #
 #   tools/views [folder]
 #
-# It writes <moment>-settings-<light|dark>.png, <moment>-panel-<light|dark>.png and uninstall-<screen>-<light|dark>.png
+# It writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png, <moment>-panel-<light|dark>.png and uninstall-<screen>-<light|dark>.png
 # into the folder, or into $TMPDIR/qf-views, and prints, for each moment, the summary, the first steps and each file's path.
 # The panel's glass needs a desktop behind it, which a file has not, so the slab is drawn opaque in its tint, and the
-# first launch is the real empty state with its footer. Settings' tab is drawn at the size of the tab's content.
+# first launch is the real empty state with its footer. Settings' tab is drawn as its window shows it, in a tab view at
+# the window's size, whose tab bar a file draws with no label. Its list scrolls when its lines are more than the window
+# shows, and the -settings-end picture is then the list scrolled to its end.
 #
 # The tool is the project's target `views-tool`, which links the app's framework. Only the app scheme builds that
 # framework as the app links it, so this script builds the app scheme into .build/DerivedData, where make test builds
