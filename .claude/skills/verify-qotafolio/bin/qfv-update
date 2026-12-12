@@ -2,6 +2,7 @@
 """qfv update: QotaFolio installs a new version of itself, under the real Sparkle, on a scratch copy of a lane's build.
 
   qfv-update <root> <lane's app> <evidence root> <lane> <tools> [--dry] [--locked]
+  qfv-update --selftest
 
 `qfv update` builds the lane `update` when its build is stale and runs this. Two scratch copies of the lane's bundle are
 made in a folder under /tmp: N, as built, and N+1, whose build number is one higher, whose version's last number is one
@@ -53,11 +54,13 @@ says so.
 It removes the lane's preferences, support folder, caches and HTTP storage before and after, the scratch folder, and
 the LaunchServices records of the scratch copies, the privacy record of any prompt the run caused, and stops every
 process it started. The last line starts with
-`update: pass`, `update: fail`, or `update: not tried` when the gate could not run.
+`update: pass`, `update: fail`, or `update: not tried` when the gate could not run: on a locked screen, or with no
+room in the menu bar for N's status item. Every check that ran must still hold. The exit status is 0, 1 or 3.
 """
 import glob, hashlib, http.server, json, os, plistlib, re, runpy, select, shutil, signal, subprocess, sys, tempfile, threading, time
 
-ROOT, LANE_APP, EVIDENCE_ROOT, LANE, TOOLS = sys.argv[1:6]
+SELFTEST = sys.argv[1:] == ["--selftest"]
+ROOT, LANE_APP, EVIDENCE_ROOT, LANE, TOOLS = sys.argv[1:6] if not SELFTEST else ("", "", tempfile.mkdtemp(prefix="qfu-selftest-"), "update", "")
 DRY, LOCKED = "--dry" in sys.argv[6:], "--locked" in sys.argv[6:]
 SKILL_BIN = os.path.dirname(os.path.realpath(__file__))
 BUNDLE_ID = f"net.c2coast.QotaFolio.dev.{LANE}"
@@ -82,6 +85,8 @@ evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-update{'-dr
 os.makedirs(evidence)
 transcript = open(f"{evidence}/update.txt", "w")
 failures, started = [], []
+# The passes that could not be tried, each with why: a reason in the Mac's state, never a check that ran and did not hold.
+untried = []
 
 
 def say(line=""):
@@ -448,10 +453,19 @@ def pass_gate(staged, feed, watch, build):
     launched = time.time()
     run("/usr/bin/open", "-g", INSTALLED)
     first = wait_for(lambda: watch.apps(launched), 20, 0.1)
-    if not first or ax("wait", str(first[0]), "id=qotafolio.statusItem", "30", seconds=40).returncode != 0:
-        check("N runs with its status item", False, "no status item in 30 s")
+    if not first:
+        check("N runs at the scratch path", False, "no process after 20 s")
         return None
     n = first[0]
+    if ax("wait", str(n), "id=qotafolio.statusItem", "30", seconds=40).returncode != 0:
+        # A menu bar with no room, as a remote display's, hides a new item, and accessibility then has none to press.
+        # The run cannot tell that from an item that is missing, because macOS 27 draws menu extras with no window
+        # of the app's: qfv launch is what fails a build whose item never appears.
+        untried.append("the gate needs N's status item, and none was in the accessibility tree in 30 s,"
+                       " as when the menu bar has no room for it")
+        say(f"--- the gate: not tried: {untried[-1]}")
+        end(n)
+        return None
     ax("press", str(n), "id=qotafolio.statusItem")
     opened = ax("wait", str(n), "id=qotafolio.panel", "5").returncode == 0
     check("the panel opens at a press of the status item", opened, "no panel in 5 s")
@@ -563,7 +577,8 @@ def main():
         front = wait_for(lambda: watch.samples, 5) and watch.samples[-1]["front"]
         n1 = pass_update(f"{scratch}/N/QotaFolio.app", feed, watch, old, new, build)
         if LOCKED:
-            say("--- the gate: not run, because the screen is locked")
+            untried.append("the gate needs an unlocked screen")
+            say(f"--- the gate: not tried: {untried[-1]}")
         elif n1 is not None:
             pass_gate(f"{scratch}/N/QotaFolio.app", feed, watch, build)
         sparkle_pids = set(watch.sparkle())
@@ -646,10 +661,50 @@ def cleanup():
         f" launchd jobs removed: {jobs or 'none'}")
 
 
+def verdict(failed, not_tried):
+    """The last line and the exit status, as tools/replay gives them: 1 when a check ran and did not hold, 3 when every
+    check that ran held and a pass could not be tried, and 0 when everything ran and held."""
+    if failed:
+        return 1, f"update: fail: {len(failed)} checks failed: {'; '.join(failed)}"
+    if not_tried:
+        return 3, f"update: not tried: {'; '.join(not_tried)}; every other check passed"
+    return 0, "update: pass"
+
+
+def selftest():
+    """The gate's judge and the verdict on stand-ins: no app opens, nothing is pressed and nothing shows. A gate whose N
+    runs with no status item is not tried and fails no check; a gate whose N never runs fails."""
+    global ax, end, install, clear_lane, deck_off, run, wait_for
+    ended = []
+    install = clear_lane = deck_off = lambda *a: None
+    run = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
+    wait_for = lambda test, seconds, step=0.05: test()
+    ax = lambda *a, seconds=20: subprocess.CompletedProcess(a, 1, "", "not found")
+    end = ended.append
+    feed = type("Held", (), {"hold": lambda self: None})()
+    stand = lambda pids: type("Stand", (), {"apps": lambda self, since: pids})()
+    wrong = []
+    pass_gate("N", feed, stand([4242]), 241)
+    if failures or len(untried) != 1 or ended != [4242] or verdict(failures, untried)[0] != 3:
+        wrong.append(f"N with no status item: failures {failures}, untried {untried}, ended {ended}")
+    untried.clear()
+    pass_gate("N", feed, stand([]), 241)
+    if failures != ["N runs at the scratch path"] or untried or verdict(failures, ["x"])[0] != 1:
+        wrong.append(f"N that never runs: failures {failures}, untried {untried}")
+    if [verdict([], [])[0], verdict(["a"], [])[0], verdict([], ["b"])[0]] != [0, 1, 3]:
+        wrong.append("the verdict's exit statuses are not 0 for a pass, 1 for a fail and 3 for not tried")
+    shutil.rmtree(scratch, ignore_errors=True)
+    shutil.rmtree(EVIDENCE_ROOT, ignore_errors=True)
+    print("update selftest: " + ("fail\n  " + "\n  ".join(wrong) if wrong else "pass"))
+    sys.exit(1 if wrong else 0)
+
+
 def interrupted(signum, frame):
     raise KeyboardInterrupt
 
 
+if SELFTEST:
+    selftest()
 signal.signal(signal.SIGTERM, interrupted)
 try:
     main()
@@ -659,10 +714,6 @@ except SystemExit as stop:
     say(str(stop))
     failures.append("stopped")
     cleanup()
-if failures:
-    say(f"update: fail: {len(failures)} checks failed: {'; '.join(failures)}")
-elif LOCKED:
-    say("update: not tried: the gate needs an unlocked screen; every other check passed")
-else:
-    say("update: pass")
-sys.exit(1 if failures else 0)
+status, line = verdict(failures, untried)
+say(line)
+sys.exit(status)
