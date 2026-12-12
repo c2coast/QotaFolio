@@ -7,7 +7,7 @@ description: Drive the real QotaFolio macOS menu-bar app and its `qota` command 
 
 QotaFolio is a menu-bar app. A user touches it in three places: the batteries in the menu bar, the panel that opens under them, and the Settings window. A fourth surface is `qota`, the command-line tool inside the app bundle. This skill builds a Debug copy of the app, starts it on the stage over a recording of invented accounts, drives it through the accessibility API, and keeps the evidence.
 
-One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health`, `steps`, `uninstall` and `deck`, which print their checks. Start every session with:
+One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health`, `steps`, `uninstall` and `deck`, which print their checks, and `update`, which prints its checks too. Start every session with:
 
 ```bash
 Q="$(git rev-parse --show-toplevel)/.claude/skills/verify-qotafolio/bin/qfv"
@@ -24,9 +24,10 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - While it runs, the lane holds the panel shortcut ⌃⌥Q, the same keys the installed app uses. Its log shows `QF_HOTKEY register … status=0` from the launch on.
 - On the stage the open panel never takes the keyboard, as a person's does, so nothing the owner types lands in it. Nothing in `qfv` needs it: `qfv ax` presses, types and scrolls through accessibility.
 - Every press that opens the panel, a menu or Settings shows that window on his screen. So does `qfv reopen`. So does `qfv steps`, which opens the panel and then Settings on his screen, and presses the first steps' cross.
+- `qfv update` puts a second status item in his menu bar in each of its two passes, opens its panel by itself for about half a minute in the second, and for a second at each quit. It needs his word each time.
 - `qfv deck` opens a new iTerm2 window with a session in it and the Deck on the session's agent rows, and for about two and a half minutes moves it, resizes it, splits it, opens a second tab, changes the session's font, covers it with Finder, minimizes it and restores it. The new window takes iTerm2's keyboard throughout. Run it only at the owner's word, and with nobody touching the keyboard or the mouse.
 
-`build`, `list`, `doctor`, `help`, `log`, `room`, `health` and `uninstall` show nothing, so run them at any time. `uninstall --access` shows nothing either, but it changes the owner's privacy settings, so run it only at his word. Keep runs short, and end every run with `qfv clean`.
+`build`, `list`, `doctor`, `help`, `log`, `room`, `health`, `uninstall` and `update --dry` show nothing, so run them at any time. `uninstall --access` shows nothing either, but it changes the owner's privacy settings, so run it only at his word. Keep runs short, and end every run with `qfv clean`.
 
 ## How lanes keep apart
 
@@ -98,6 +99,15 @@ With `--link`, each session gets the plugin as a person's Claude Code does once 
 ```
 
 `deck` needs the owner's word and a Mac on which nobody may touch the keyboard or the mouse. It refuses a locked screen, a running lane and a Mac with no iTerm2. It opens one iTerm2 window, runs a stand-in session of the cast `deck-place` on the window's own terminal, and holds from outside the app, by the system's window list and by a second read of the pane through `tools/panes`, that the Deck lies on the agent rows as the window moves, is resized, splits, changes tab and font and gets six agents, and where it stands as the window is covered, minimized and restored. It also holds the app's CPU over a quiet minute and its reads of the panes. It prints a line for each check, not JSON. [features/deck-window.md](features/deck-window.md) is its recipe.
+
+## Updates
+
+```bash
+"$Q" update --dry            # the feed, its signatures and the plugin's reload through the link, nothing on screen
+"$Q" update                  # ON SCREEN: a scratch copy installs the next build by itself under the real Sparkle; last line update: pass, fail or not tried
+```
+
+`update` needs the owner's word each time. It runs on its own lane, `update`. A second status item appears in his menu bar in each of its two passes, and in the second its panel opens by itself for about half a minute; it never activates an app, types or moves a window. It makes two scratch copies of the lane's build under `/tmp`, N and N+1, each with a feed on 127.0.0.1, a throwaway key and `QOTAFOLIO_UPDATER=sparkle` in its `LSEnvironment`, signed again by the build's own identity, and opens N through LaunchServices. It holds the install, the quit, the socket, the plugin's reload in an open stand-in session, the Health line, and the gate with the panel open. It prints a line for each check, not JSON. [features/update.md](features/update.md) is its recipe. End with `QFV_LANE=update "$Q" clean`.
 
 ## Doctor
 

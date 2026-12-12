@@ -1,0 +1,668 @@
+#!/usr/bin/python3 -I
+"""qfv update: QotaFolio installs a new version of itself, under the real Sparkle, on a scratch copy of a lane's build.
+
+  qfv-update <root> <lane's app> <evidence root> <lane> <tools> [--dry] [--locked]
+
+`qfv update` builds the lane `update` when its build is stale and runs this. Two scratch copies of the lane's bundle are
+made in a folder under /tmp: N, as built, and N+1, whose build number is one higher, whose version's last number is one
+higher, and whose plugin says the version <v>+update in plugin.json and in mod/register.ts, written fresh so Claude Code
+sees them change. In each copy's Info.plist the feed is a server of this run on 127.0.0.1, the key is a throwaway made
+by qfv-key for this run, and LSEnvironment holds the recording face, copied into the scratch folder, and
+QOTAFOLIO_UPDATER=sparkle, the knob that gives a
+lane the real Updater (Sources/App/Composition/Stage/StageEdges.swift), because Sparkle's relaunch goes through
+LaunchServices and carries no environment. Each copy's mod posts to a witness socket in the scratch folder, which
+writes each post down and hands it to the app's own socket: tools/standin-record.py's recording proxy. The Info.plist
+is sealed, so each copy is signed again, with the identity that signed the lane's build, found by the hash of the
+build's own leaf certificate. Ad hoc will not do: Sparkle's Autoupdate is signed by the team, and it refuses an XPC
+peer that is not, so an ad-hoc app cannot talk to its own installer. A team-signed app and installer is also the
+release's path: Sparkle then swaps the bundle atomically. N+1 is zipped, and generate_appcast signs the zip and the
+feed with the throwaway key, reading no Keychain.
+
+The feed server holds a request for the feed until the run lets it go, so the run chooses when Sparkle learns of N+1.
+
+The first pass, the update. N is copied to <scratch>/Applications/QotaFolio.app and opened through LaunchServices in the
+background (open -g); its Sparkle asks for the feed at once, and the server holds the request. Once N's socket is
+there, a stand-in Claude Code session plays the cast room-reload through the link that N's connect errand makes in
+the session's scratch home (tools/standin --app; the errand runs before the lease, so it never rings N). Once N's hub
+has answered the session's first post, and qota doctor has read N's Health list, the feed is let go. The checks:
+  1. within 120 s of N's opening, the process at the scratch path is a new pid whose bundle says N+1;
+  2. no window of the app's pids or of Sparkle's appeared, from N's opening to the quit, other than at the status
+     item's layer;
+  3. the front app is never the lane's app nor Sparkle's, nor a system agent that puts a question to the person, at any
+     sample of the run, ten a second; and tccd prompted for no privacy service on behalf of the lane or Sparkle. An app
+     opened through LaunchServices answers for itself to macOS's privacy rules, so a copy that read the recording in a
+     worktree on the Desktop asked for the Desktop: that is why the recording is copied;
+  4. the session's first post with N+1's plugin version reaches N+1's hub within 15 s of the swap, from the same
+     session, and every post before the swap said N's version;
+  5. at N's exit, seen by kqueue, its socket's file is gone, and N+1 makes a socket of its own;
+  6. qota doctor through the scratch copy says the line for updates as automatic, on N and on N+1.
+The second pass, the gate, needs an unlocked screen. N is put back at the path, with the lane's preferences cleared,
+so its Sparkle looks at once. Once its status item is there, the status item is pressed through accessibility and the
+panel opens; then the feed is let go. From the download of the zip, the version stays N for 30 s while the panel is
+open, and Sparkle's Updater.app waits; then the status item is pressed again and the panel closes, and N+1 runs within
+10 s of that.
+
+Each copy of N+1 is quit through the panel's own Quit, as qfv quit does: a quit event from another program would need
+the person's consent to automate the app. Nothing here activates an app, types, or moves a window.
+
+With --dry nothing is put on screen: no app is opened. tools/hub stands at the lane's socket, the session runs, the
+feed and its signatures are read back with sign_update, and the bundle is swapped by hand once the session posts, as
+qfv room --link does; the plugin's checks hold the same way. With --locked the gate does not run, and the last line
+says so.
+
+It removes the lane's preferences, support folder, caches and HTTP storage before and after, the scratch folder, and
+the LaunchServices records of the scratch copies, the privacy record of any prompt the run caused, and stops every
+process it started. The last line starts with
+`update: pass`, `update: fail`, or `update: not tried` when the gate could not run.
+"""
+import glob, hashlib, http.server, json, os, plistlib, re, runpy, select, shutil, signal, subprocess, sys, tempfile, threading, time
+
+ROOT, LANE_APP, EVIDENCE_ROOT, LANE, TOOLS = sys.argv[1:6]
+DRY, LOCKED = "--dry" in sys.argv[6:], "--locked" in sys.argv[6:]
+SKILL_BIN = os.path.dirname(os.path.realpath(__file__))
+BUNDLE_ID = f"net.c2coast.QotaFolio.dev.{LANE}"
+HOME = os.path.expanduser("~")
+SUPPORT = f"{HOME}/Library/Application Support/{BUNDLE_ID}"
+LANE_SOCKET = f"{SUPPORT}/hub.sock"
+PLUGIN = "Contents/Resources/Plugin"
+AX, WINDOWS = f"{TOOLS}/qfv-ax", f"{TOOLS}/qfv-windows"
+SPARKLE_BIN = LANE_APP.split("/Build/Products/")[0] + "/SourcePackages/artifacts/sparkle/Sparkle/bin"
+LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+WITHIN_LAUNCH, POST_WITHIN, GATE_HOLD, GATE_AFTER, FEED_HOLD = 120, 15, 30, 10, 55
+UPDATES_LINE = "ok         Updates: QotaFolio looks for a new version every hour and installs it by itself."
+
+scratch = os.path.realpath(tempfile.mkdtemp(prefix="qfu-", dir="/tmp"))
+INSTALLED = f"{scratch}/Applications/QotaFolio.app"
+# The copies read their recording from the scratch folder. Opened through LaunchServices, an app answers for itself to
+# macOS's privacy rules, and a worktree on the Desktop would make it ask the person for the Desktop.
+RECORDING = f"{scratch}/recording/face"
+STDOUT = f"{scratch}/n.stdout"
+WITNESS = f"{scratch}/w.sock"
+evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-update{'-dry' if DRY else ''}"
+os.makedirs(evidence)
+transcript = open(f"{evidence}/update.txt", "w")
+failures, started = [], []
+
+
+def say(line=""):
+    print(line, flush=True)
+    transcript.write(line + "\n")
+    transcript.flush()
+
+
+def check(name, ok, why=""):
+    say(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok or not why else f": {why}"))
+    if not ok:
+        failures.append(name)
+
+
+def run(*command, **kw):
+    return subprocess.run(command, capture_output=True, text=True, **kw)
+
+
+def wait_for(test, seconds, step=0.05):
+    end = time.time() + seconds
+    while time.time() < end:
+        found = test()
+        if found:
+            return found
+        time.sleep(step)
+    return test()
+
+
+# --- The lane's places, and the copies ---------------------------------------------------------------------------
+
+def clear_lane():
+    """The lane's preferences, with Sparkle's last look and the updater's floor, its support folder, caches and HTTP
+    storage, so a copy of N looks at once and nothing of an earlier pass is read."""
+    run("/usr/bin/defaults", "delete", BUNDLE_ID)
+    for place in (f"{HOME}/Library/Preferences/{BUNDLE_ID}.plist", f"{HOME}/Library/HTTPStorages/{BUNDLE_ID}.binarycookies"):
+        if os.path.exists(place):
+            os.remove(place)
+    for place in (SUPPORT, f"{HOME}/Library/Caches/{BUNDLE_ID}", f"{HOME}/Library/HTTPStorages/{BUNDLE_ID}",
+                  f"{HOME}/Library/Saved Application State/{BUNDLE_ID}.savedState"):
+        shutil.rmtree(place, ignore_errors=True)
+
+
+def deck_off():
+    run("/usr/bin/defaults", "write", BUNDLE_ID, "settings.deck.showOverITerm2.v1", "-bool", "false")
+
+
+def patch_text(path, old, new):
+    text = open(path).read()
+    if text.count(old) != 1:
+        raise SystemExit(f"qfv update: {path} does not hold {old!r} once")
+    open(path, "w").write(text.replace(old, new))
+
+
+def signer():
+    """The identity that signed the lane's build, by the SHA-1 of its leaf certificate, as codesign names one."""
+    os.makedirs(f"{scratch}/cert")
+    run("/usr/bin/codesign", "-d", f"--extract-certificates={scratch}/cert/c", LANE_APP, check=True)
+    return hashlib.sha1(open(f"{scratch}/cert/c0", "rb").read()).hexdigest().upper()
+
+
+def make_copy(dest, feed, key, identity, build=None, short=None, plugin=None):
+    """A copy of the lane's bundle at `dest`: its feed, its key and its environment, its mod's posts to the witness,
+    and with `build`, the next version's numbers and plugin. Signed again by the build's own identity."""
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    run("/usr/bin/ditto", LANE_APP, dest, check=True)
+    info = f"{dest}/Contents/Info.plist"
+    values = plistlib.load(open(info, "rb"))
+    values.update(SUFeedURL=feed, SUPublicEDKey=key, LSEnvironment={"QOTAFOLIO_RECORDING": RECORDING, "QOTAFOLIO_UPDATER": "sparkle"})
+    if build:
+        values.update(CFBundleVersion=str(build), CFBundleShortVersionString=short)
+    plistlib.dump(values, open(info, "wb"))
+    patch_text(f"{dest}/{PLUGIN}/mod/hub.ts", "socketPath: socket.path,", f"socketPath: {json.dumps(WITNESS)},")
+    if plugin:
+        old = version_of(dest)
+        manifest = json.load(open(f"{dest}/{PLUGIN}/.claude-plugin/plugin.json"))
+        manifest["version"] = plugin
+        open(f"{dest}/{PLUGIN}/.claude-plugin/plugin.json", "w").write(json.dumps(manifest, indent=2) + "\n")
+        patch_text(f"{dest}/{PLUGIN}/mod/register.ts", f"export const VERSION = '{old}'", f"export const VERSION = '{plugin}'")
+    # A Debug build's programs search the build folder last for a library the bundle lacks. In the worktree that folder
+    # can be on the Desktop, where a copy opened through LaunchServices would ask the person, so the copy forgets it.
+    sign = ["/usr/bin/codesign", "--force", "--sign", identity, "--preserve-metadata=entitlements,flags,runtime", "--timestamp=none"]
+    for binary in glob.glob(f"{dest}/Contents/MacOS/*"):
+        paths = re.findall(r"^ +path (\S+) \(offset", run("/usr/bin/otool", "-l", binary).stdout, re.M)
+        for path in [p for p in paths if p.startswith(ROOT)]:
+            run("/usr/bin/install_name_tool", "-delete_rpath", path, binary, check=True)
+        if any(p.startswith(ROOT) for p in paths) and not binary.endswith("/QotaFolio"):
+            run(*sign, binary, check=True)
+    signed = run(*sign, dest)
+    verified = run("/usr/bin/codesign", "--verify", "--deep", "--strict", dest)
+    if signed.returncode or verified.returncode:
+        raise SystemExit(f"qfv update: {dest} did not sign: {signed.stderr.strip()} {verified.stderr.strip()}")
+
+
+def version_of(app):
+    return json.load(open(f"{app}/{PLUGIN}/.claude-plugin/plugin.json"))["version"]
+
+
+def build_of(app):
+    try:
+        return plistlib.load(open(f"{app}/Contents/Info.plist", "rb")).get("CFBundleVersion")
+    except (OSError, plistlib.InvalidFileException):
+        return None
+
+
+# --- The feed, the witness and what the run watches ---------------------------------------------------------------
+
+class Feed:
+    """The feed and the zip on 127.0.0.1. A request for the feed waits until `release`, or FEED_HOLD seconds."""
+
+    def __init__(self, folder):
+        self.gate, self.log, feed = threading.Event(), [], self
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(s, *a, **k):
+                super().__init__(*a, directory=folder, **k)
+
+            def log_message(s, *a):
+                pass
+
+            def do_GET(s):
+                feed.log.append((time.time(), "asked", s.path))
+                if s.path.split("?")[0].endswith(".xml"):
+                    feed.gate.wait(FEED_HOLD)
+                super().do_GET()
+                feed.log.append((time.time(), "served", s.path))
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def hold(self):
+        self.gate = threading.Event()
+
+    def served(self, suffix, since):
+        return next((t for t, what, path in self.log if what == "served" and path.endswith(suffix) and t >= since), None)
+
+
+class Watch:
+    """Ten times a second: the processes of the lane and of Sparkle, the build at the scratch path and the lane's
+    socket. And ten times a second from qfv-windows: the windows on screen and the front app."""
+
+    def __init__(self):
+        self.procs, self.builds, self.sockets, self.samples, self.stop = {}, [], [], [], threading.Event()
+        self.main = f"{INSTALLED}/Contents/MacOS/QotaFolio"
+        threading.Thread(target=self.loop, daemon=True).start()
+        self.sampler = subprocess.Popen([WINDOWS, "sample", "10"], stdout=subprocess.PIPE, text=True)
+        started.append(self.sampler)
+        threading.Thread(target=self.read_samples, daemon=True).start()
+
+    def loop(self):
+        while not self.stop.is_set():
+            now = time.time()
+            for line in run("/bin/ps", "-axo", "pid=,command=").stdout.splitlines():
+                pid, _, command = line.strip().partition(" ")
+                if (scratch in command or f"/{BUNDLE_ID}/" in command) and int(pid) not in self.procs:
+                    self.procs[int(pid)] = (now, command)
+            build = build_of(INSTALLED)
+            if not self.builds or self.builds[-1][1] != build:
+                self.builds.append((now, build))
+            inode = os.stat(LANE_SOCKET).st_ino if os.path.exists(LANE_SOCKET) else None
+            if not self.sockets or self.sockets[-1][1] != inode:
+                self.sockets.append((now, inode))
+            self.stop.wait(0.1)
+
+    def read_samples(self):
+        for line in self.sampler.stdout:
+            try:
+                self.samples.append(json.loads(line))
+            except ValueError:
+                pass
+
+    def apps(self, since=0.0):
+        """The app's main processes at the scratch path, by pid, in the order they were first seen."""
+        return [pid for pid, (t, c) in sorted(self.procs.items(), key=lambda p: p[1][0])
+                if t >= since and (c == self.main or c.startswith(self.main + " ")) and alive(pid)]
+
+    def sparkle(self):
+        return {pid: c for pid, (_, c) in self.procs.items() if re.search(r"Autoupdate|Updater\.app|sparkle", c, re.I)}
+
+    def swapped(self, build, since=0.0):
+        return next((t for t, b in self.builds if b == build and t >= since), None)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def exit_of(pid, seen):
+    """Waits in a thread for `pid` to end, then keeps when, and whether the lane's socket was there at that moment."""
+    def wait():
+        kq = select.kqueue()
+        try:
+            kq.control([select.kevent(pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD | select.KQ_EV_ONESHOT, select.KQ_NOTE_EXIT)], 0)
+            kq.control(None, 1, 600)
+        except OSError:
+            pass
+        seen.update(t=time.time(), socket=os.stat(LANE_SOCKET).st_ino if os.path.exists(LANE_SOCKET) else None)
+    threading.Thread(target=wait, daemon=True).start()
+
+
+def posts():
+    try:
+        return [json.loads(line) for line in open(f"{evidence}/witness/posts.jsonl")]
+    except OSError:
+        return []
+
+
+def doctor(name):
+    p = run(f"{INSTALLED}/Contents/MacOS/qota", "doctor", timeout=30)
+    open(f"{evidence}/{name}.txt", "w").write(f"exit {p.returncode}\n{p.stdout}{p.stderr}")
+    return p.returncode, p.stdout
+
+
+def ax(*args, seconds=20):
+    try:
+        return run(AX, *args, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, 124, "", "timed out")
+
+
+def quit_by_panel(pid):
+    """The panel's own Quit, as qfv quit presses it. The quit reaches the app's applicationShouldTerminate. A copy that
+    has just started has no status item yet, so the press waits for it."""
+    if ax("wait", str(pid), "id=qotafolio.statusItem", "20", seconds=30).returncode != 0:
+        return False
+    ax("press", str(pid), "id=qotafolio.statusItem")
+    for item in ("id=qotafolio.footer.more", "id=qotafolio.footer.quit"):
+        if ax("wait", str(pid), item, "5").returncode != 0:
+            return False
+        ax("press", str(pid), item)
+    return wait_for(lambda: not alive(pid), 10, 0.1)
+
+
+def end(pid):
+    """A copy still running at the end: its own Quit, and a signal only when Quit cannot be reached."""
+    if pid and alive(pid) and not quit_by_panel(pid):
+        say(f"    pid {pid} did not quit through its panel; it is sent SIGTERM")
+        os.kill(pid, signal.SIGTERM)
+        wait_for(lambda: not alive(pid), 5, 0.1) or os.kill(pid, signal.SIGKILL)
+
+
+def session(app):
+    """tools/standin's cast room-reload through the link that the copy's connect errand makes, interactive."""
+    proc = subprocess.Popen([f"{ROOT}/tools/standin", "cast", "room-reload", "--interactive", "--app", app],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    started.append(proc)
+    first = proc.stdout.readline()
+    folder = first.split(" ", 1)[1].strip() if first.startswith("logs ") else None
+    told = [first]
+    threading.Thread(target=lambda: told.extend(proc.stdout), daemon=True).start()
+    return proc, folder, told
+
+
+def keep_session(proc, folder, told):
+    try:
+        proc.wait(120)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(10)
+    open(f"{evidence}/session.txt", "w").write("".join(told))
+    if folder and os.path.isdir(folder):
+        os.makedirs(f"{evidence}/session", exist_ok=True)
+        for part in ("connect.txt", "plugins.json", "tty.raw", "dump/finals.log", "model.err"):
+            if os.path.exists(f"{folder}/{part}"):
+                shutil.copy(f"{folder}/{part}", f"{evidence}/session/{os.path.basename(part)}")
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# --- The two passes -----------------------------------------------------------------------------------------------
+
+def install(staged):
+    shutil.rmtree(INSTALLED, ignore_errors=True)
+    run("/usr/bin/ditto", staged, INSTALLED, check=True)
+
+
+def judge_plugin(old, new, swap_at):
+    """Check 4, on the witness's posts."""
+    all_posts = posts()
+    before = [p for p in all_posts if swap_at and p["at"] / 1000 < swap_at and p["answer"] is not None]
+    first = next((p for p in all_posts if swap_at and p["at"] / 1000 >= swap_at and p["answer"] is not None
+                  and p["body"]["session"].get("plugin") == new), None)
+    ids = {p["body"]["session"]["id"] for p in before}
+    say(f"    {len(all_posts)} posts reached a hub; {len(before)} before the swap")
+    check(f"before the swap, every post the hub took said plugin {old}",
+          before and all(p["body"]["session"].get("plugin") == old for p in before),
+          f"versions {sorted({str(p['body']['session'].get('plugin')) for p in before})}")
+    late = first and first["at"] / 1000 - swap_at
+    check(f"the session's first post with plugin {new} reached a hub within {POST_WITHIN} s of the swap, from the same session",
+          first is not None and late <= POST_WITHIN and first["body"]["session"]["id"] in ids,
+          "no post said it" if first is None else f"{late:.2f} s after, session {first['body']['session']['id']} of {sorted(ids)}")
+    if first:
+        say(f"    it came {late:.2f} s after the swap")
+
+
+def pass_update(staged, feed, watch, old, new, build):
+    say("--- the update: N opens, a session runs through the link, and the feed is let go once N's hub answers it")
+    clear_lane()
+    deck_off()
+    install(staged)
+    feed.hold()
+    launched = time.time()
+    run("/usr/bin/open", "-g", "--stdout", STDOUT, "--stderr", STDOUT, INSTALLED)
+    first = wait_for(lambda: watch.apps(launched), 60, 0.1)
+    if not first:
+        check("N runs at the scratch path", False, f"no process after 60 s; see {evidence}/n.stdout")
+        return None
+    n = first[0]
+    gone = {}
+    exit_of(n, gone)
+    hub = wait_for(lambda: os.path.exists(LANE_SOCKET), 30, 0.1)
+    say(f"    N is pid {n}, build {build_of(INSTALLED)}: it ran {watch.procs[n][0] - launched:.1f} s after open,"
+        f" and its socket was there {time.time() - launched:.1f} s after" if hub else "    N made no socket in 30 s")
+    proc, folder, told = session(INSTALLED)
+    answered = wait_for(lambda: any(p["answer"] is not None for p in posts()), 50, 0.2)
+    check("N's hub answers the session's post through the link", answered, "no post was answered in 50 s")
+    code, text = doctor("doctor-n")
+    check("qota doctor on N says the line for updates as automatic", code in (0, 1) and UPDATES_LINE in text.splitlines(),
+          f"exit {code}: {[l for l in text.splitlines() if 'Updates' in l] or text.strip()[-200:]}")
+    feed.gate.set()
+    say(f"    the feed was let go {time.time() - launched:.1f} s after N opened")
+    swap_at = wait_for(lambda: watch.swapped(str(build), launched), WITHIN_LAUNCH - (time.time() - launched), 0.1)
+    n1 = wait_for(lambda: [p for p in watch.apps(launched) if p != n and build_of(INSTALLED) == str(build)], 15, 0.1)
+    took = n1 and watch.procs[n1[0]][0] - launched
+    check(f"within {WITHIN_LAUNCH} s of N's opening, the process at the scratch path is a new pid whose bundle says {build}",
+          bool(n1) and took <= WITHIN_LAUNCH, "it never came" if not n1 else f"it came {took:.1f} s after")
+    if n1:
+        say(f"    N+1 is pid {n1[0]}: N exited {gone.get('t', 0) - launched:.2f} s after it opened, the bundle was swapped"
+            f" by {swap_at - launched:.2f} s, and N+1 ran at {took:.2f} s")
+    check("at N's exit its socket's file was gone", gone and gone["socket"] is None,
+          "N never exited" if not gone else f"the file with inode {gone['socket']} was still there")
+    socket_of_n1 = wait_for(lambda: [i for t, i in watch.sockets if gone and t > gone["t"] and i], 20, 0.1)
+    check("N+1 made a socket of its own", bool(socket_of_n1), "no socket after N's exit")
+    keep_session(proc, folder, told)
+    judge_plugin(old, new, swap_at)
+    if n1:
+        code, text = doctor("doctor-n1")
+        check("qota doctor on N+1 says the line for updates as automatic", code in (0, 1) and UPDATES_LINE in text.splitlines(),
+              f"exit {code}: {[l for l in text.splitlines() if 'Updates' in l] or text.strip()[-200:]}")
+    quitting = time.time()
+    judge_windows(launched, quitting)
+    end(n1[0] if n1 else n)
+    return n1
+
+
+def judge_windows(since, until):
+    """Check 2: no window of the lane's processes or of Sparkle's, other than at the status item's layer."""
+    ours = set(watch.procs)
+    seen = [(s["t"], w) for s in watch.samples if since * 1000 <= s["t"] <= until * 1000
+            for w in s["windows"] if w["pid"] in ours and w["layer"] != 25]
+    check("no window of the app's pids or of Sparkle's appeared, other than the status item",
+          not seen, f"{len(seen)} samples, the first {seen[0][1]} of {watch.procs[seen[0][1]['pid']][1][-80:]}" if seen else "")
+
+
+def pass_gate(staged, feed, watch, build):
+    say("--- the gate: N opens, its panel is opened, and the feed is let go")
+    clear_lane()
+    deck_off()
+    install(staged)
+    feed.hold()
+    launched = time.time()
+    run("/usr/bin/open", "-g", INSTALLED)
+    first = wait_for(lambda: watch.apps(launched), 20, 0.1)
+    if not first or ax("wait", str(first[0]), "id=qotafolio.statusItem", "30", seconds=40).returncode != 0:
+        check("N runs with its status item", False, "no status item in 30 s")
+        return None
+    n = first[0]
+    ax("press", str(n), "id=qotafolio.statusItem")
+    opened = ax("wait", str(n), "id=qotafolio.panel", "5").returncode == 0
+    check("the panel opens at a press of the status item", opened, "no panel in 5 s")
+    feed.gate.set()
+    zip_at = wait_for(lambda: feed.served(".zip", launched), 40, 0.1)
+    check("Sparkle downloads N+1 while the panel is open", zip_at, "no download of the zip in 40 s")
+    if not opened or not zip_at:
+        return n
+    held, waiting, panel = True, False, True
+    while time.time() < zip_at + GATE_HOLD:
+        held = held and alive(n) and build_of(INSTALLED) != str(build)
+        waiting = waiting or any(alive(p) for p, c in watch.sparkle().items() if "Updater.app" in c)
+        panel = panel and ax("find", str(n), "id=qotafolio.panel").returncode == 0
+        time.sleep(0.5)
+    check(f"with the panel open, the version stays N for {GATE_HOLD} s after the download", held and panel,
+          "the panel closed by itself" if not panel else "N+1 came while the panel was open")
+    say(f"    Sparkle's Updater.app {'waited' if waiting else 'was not seen'} while the panel was open")
+    ax("press", str(n), "id=qotafolio.statusItem")
+    closed = time.time()
+    n1 = wait_for(lambda: [p for p in watch.apps(launched) if p != n and build_of(INSTALLED) == str(build)], 30, 0.1)
+    took = n1 and watch.procs[n1[0]][0] - closed
+    check(f"N+1 runs within {GATE_AFTER} s of the panel closing", bool(n1) and took <= GATE_AFTER,
+          "it never came" if not n1 else f"it came {took:.1f} s after")
+    end(n1[0] if n1 else n)
+    return n1
+
+
+def pass_dry(staged_next, feed, old, new, build):
+    """Everything but the app and Sparkle: the feed read back, and the session through the link while tools/hub
+    stands at the lane's socket and the bundle is swapped by hand."""
+    say("--- dry: the feed, its signatures, and the session through the link with the bundle swapped by hand")
+    clear_lane()
+    os.makedirs(SUPPORT)
+    install(f"{scratch}/N/QotaFolio.app")
+    feed.gate.set()
+    xml = run("/usr/bin/curl", "-fsS", f"http://127.0.0.1:{feed.port}/appcast.xml").stdout
+    zip_name = re.search(r'url="http://127\.0\.0\.1:\d+/([^"]+)"', xml)
+    signature = re.search(r'sparkle:edSignature="([^"]+)"', xml)
+    check(f"the feed offers build {build} at this run's server", f"<sparkle:version>{build}</sparkle:version>" in xml and zip_name, xml[:300])
+    verified = run(f"{SPARKLE_BIN}/sign_update", "--verify", "--ed-key-file", f"{scratch}/key/private.txt", f"{scratch}/feed/appcast.xml")
+    check("sign_update holds the feed's own signature to the throwaway key", verified.returncode == 0, verified.stderr.strip())
+    if zip_name and signature:
+        zipped = run(f"{SPARKLE_BIN}/sign_update", "--verify", "--ed-key-file", f"{scratch}/key/private.txt",
+                     f"{scratch}/feed/{zip_name[1]}", signature[1])
+        check("sign_update holds the zip's signature to the throwaway key", zipped.returncode == 0, zipped.stderr.strip())
+    hub = subprocess.Popen([f"{ROOT}/tools/hub", LANE_SOCKET], stdout=open(f"{evidence}/hub.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
+    started.append(hub)
+    if not wait_for(lambda: os.path.exists(LANE_SOCKET), 600, 0.2):
+        check("tools/hub answers at the lane's socket", False, f"see {evidence}/hub.log")
+        return
+    proc, folder, told = session(INSTALLED)
+    wait_for(lambda: any(p["answer"] is not None for p in posts()), 90, 0.2)
+    time.sleep(2)
+    began = time.time()
+    os.rename(INSTALLED, f"{scratch}/old.app")
+    run("/usr/bin/ditto", staged_next, INSTALLED, check=True)
+    keep_session(proc, folder, told)
+    judge_plugin(old, new, began)
+
+
+def lsregistered():
+    dump = run(LSREGISTER, "-dump").stdout
+    # The scratch copies, and the copies of Updater.app that Sparkle's launcher makes in the lane's cache.
+    return sorted({m for m in re.findall(r"^path:\s+(.*?)(?: \(0x[0-9a-f]+\))?$", dump, re.M)
+                   if m.startswith(scratch) or "/qfu-" in m or f"/Caches/{BUNDLE_ID}/" in m})
+
+
+def main():
+    global watch
+    global begun
+    begun = time.time()
+    say(f"qfv update: lane {LANE}, {BUNDLE_ID}, scratch {scratch}" + (", dry" if DRY else ""))
+    say(f"evidence {evidence}")
+    old_build = int(build_of(LANE_APP))
+    build = old_build + 1
+    short = plistlib.load(open(f"{LANE_APP}/Contents/Info.plist", "rb"))["CFBundleShortVersionString"]
+    parts = short.split(".")
+    next_short = ".".join(parts[:-1] + [str(int(parts[-1]) + 1)]) if parts[-1].isdigit() else short + ".1"
+    old = version_of(LANE_APP)
+    new = old + "+update"
+    shutil.copytree(f"{ROOT}/recordings/usage/face", RECORDING)
+    os.makedirs(f"{scratch}/key")
+    os.makedirs(f"{scratch}/feed")
+    if not os.path.exists(f"{TOOLS}/qfv-key") or os.path.getmtime(f"{SKILL_BIN}/qfv-key.swift") > os.path.getmtime(f"{TOOLS}/qfv-key"):
+        run("/usr/bin/swiftc", "-O", f"{SKILL_BIN}/qfv-key.swift", "-o", f"{TOOLS}/qfv-key", check=True)
+    key = run(f"{TOOLS}/qfv-key", f"{scratch}/key", check=True).stdout.strip()
+    feed = Feed(f"{scratch}/feed")
+    url = f"http://127.0.0.1:{feed.port}/appcast.xml"
+    identity = signer()
+    make_copy(f"{scratch}/N/QotaFolio.app", url, key, identity)
+    make_copy(f"{scratch}/N1/QotaFolio.app", url, key, identity, build=build, short=next_short, plugin=new)
+    run("/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", f"{scratch}/N1/QotaFolio.app",
+        f"{scratch}/feed/QotaFolio-{build}.zip", check=True)
+    os.makedirs(f"{scratch}/home")
+    made = run(f"{SPARKLE_BIN}/generate_appcast", "--ed-key-file", f"{scratch}/key/private.txt",
+               "--download-url-prefix", f"http://127.0.0.1:{feed.port}/", f"{scratch}/feed", env={**os.environ, "HOME": f"{scratch}/home"})
+    check("generate_appcast signs the zip and the feed with the throwaway key", made.returncode == 0
+          and "sparkle:edSignature" in open(f"{scratch}/feed/appcast.xml").read(), (made.stdout + made.stderr).strip()[-300:])
+    shutil.copy(f"{scratch}/feed/appcast.xml", f"{evidence}/appcast.xml")
+    say(f"    N is build {old_build}, {short}, plugin {old}; N+1 is build {build}, {next_short}, plugin {new}; feed {url}")
+    rec = runpy.run_path(f"{ROOT}/tools/standin-record.py")
+    rec["Server"].handle_error = lambda self, request, address: None  # a post while no app answers: the mod tries again
+    stop_witness = rec["serve"](f"{evidence}/witness", WITNESS, LANE_SOCKET)
+    try:
+        if DRY:
+            pass_dry(f"{scratch}/N1/QotaFolio.app", feed, old, new, build)
+            return
+        watch = Watch()
+        front = wait_for(lambda: watch.samples, 5) and watch.samples[-1]["front"]
+        n1 = pass_update(f"{scratch}/N/QotaFolio.app", feed, watch, old, new, build)
+        if LOCKED:
+            say("--- the gate: not run, because the screen is locked")
+        elif n1 is not None:
+            pass_gate(f"{scratch}/N/QotaFolio.app", feed, watch, build)
+        sparkle_pids = set(watch.sparkle())
+        shown = [w for s in watch.samples for w in s["windows"] if w["pid"] in sparkle_pids]
+        check("no window of Sparkle's processes appeared in either pass", not shown, f"{len(shown)} samples, the first {shown[:1]}")
+        questions = asked(begun)
+        check("macOS asked the person nothing for the lane's app or Sparkle's: tccd prompted for no service", not questions,
+              f"it prompted for {sorted(questions)}; their records are reset at the end")
+        mine = [s for s in watch.samples if s["front"]["bundle"] in ASKERS or s["front"]["bundle"] == BUNDLE_ID
+                or "sparkle" in s["front"]["bundle"].lower()]
+        check("the front app was never the lane's app, Sparkle's, nor a system agent that asks the person something",
+              watch.samples and not mine,
+              f"{len(mine)} of {len(watch.samples)} samples, the first at {mine[0]['t']}" if mine else "no sample was read")
+        say(f"    the front app before the run: {front and front['bundle']}; after: {watch.samples[-1]['front']['bundle'] if watch.samples else None}")
+        sparkle = sorted({c.split(' ')[0].split('/Contents/')[0].rsplit('/', 1)[-1] for c in watch.sparkle().values()})
+        say(f"    Sparkle's processes: {sparkle}")
+        json.dump({str(p): v for p, v in watch.procs.items()}, open(f"{evidence}/processes.json", "w"), indent=1)
+        json.dump({"builds": watch.builds, "sockets": watch.sockets}, open(f"{evidence}/path.json", "w"), indent=1)
+        with open(f"{evidence}/windows.jsonl", "w") as f:
+            f.writelines(json.dumps(s) + "\n" for s in watch.samples)
+    finally:
+        stop_witness()
+        json.dump(feed.log, open(f"{evidence}/feed.json", "w"), indent=1)
+        cleanup()
+
+
+watch = None
+cleaned = False
+begun = time.time()
+# The system's agents that put a question in front of the person: a privacy prompt, a password, an app that cannot open.
+ASKERS = {"com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.CoreServicesUIAgent", "com.apple.coreservices.uiagent"}
+
+
+def asked(since):
+    """The privacy services tccd prompted the person for, on behalf of the lane's identity or Sparkle's, since then."""
+    out = run("/usr/bin/log", "show", "--start", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(since - 1)), "--style", "compact",
+              "--predicate", 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"').stdout
+    return {m for line in out.splitlines() if BUNDLE_ID in line or "org.sparkle-project" in line
+            for m in re.findall(r"service=kTCCService(\w+)", line)}
+
+
+def cleanup():
+    global cleaned
+    if cleaned:
+        return
+    cleaned = True
+    if watch:
+        watch.stop.set()
+    for proc in started:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM) if proc.args[0].endswith(("standin", "hub")) else proc.terminate()
+                proc.wait(10)
+            except (OSError, subprocess.TimeoutExpired):
+                proc.kill()
+    for line in run("/bin/ps", "-axo", "pid=,command=").stdout.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if command.startswith(f"{INSTALLED}/Contents/MacOS/QotaFolio"):
+            end(int(pid))
+    if watch and watch.procs:
+        # What the lane's processes and Sparkle's logged, with Sparkle's info lines: why an install did or did not go.
+        pids = ", ".join(map(str, watch.procs))
+        log = run("/usr/bin/log", "show", "--last", "10m", "--info", "--style", "compact", "--predicate",
+                  f'processID IN {{{pids}}} AND (subsystem BEGINSWITH "org.sparkle-project" OR subsystem == "{BUNDLE_ID}" OR messageType == error)')
+        open(f"{evidence}/unified.log", "w").write(log.stdout)
+    for path in lsregistered():
+        run(LSREGISTER, "-u", path)
+    jobs = [l.split()[-1] for l in run("/bin/launchctl", "list").stdout.splitlines() if BUNDLE_ID in l]
+    for job in jobs:
+        run("/bin/launchctl", "remove", job)
+    for service in asked(begun):
+        run("/usr/bin/tccutil", "reset", service, BUNDLE_ID)
+        say(f"    the lane's record for {service}, which the run's prompt made, is reset")
+    if os.path.exists(STDOUT):
+        shutil.copy(STDOUT, f"{evidence}/n.stdout")
+    clear_lane()
+    shutil.rmtree(scratch, ignore_errors=True)
+    left = [p for p in (scratch, SUPPORT, f"{HOME}/Library/Preferences/{BUNDLE_ID}.plist", f"{HOME}/Library/Caches/{BUNDLE_ID}") if os.path.exists(p)]
+    say(f"--- left on this Mac: {left or 'nothing'}; LaunchServices records of the scratch copies: {lsregistered() or 'none'};"
+        f" launchd jobs removed: {jobs or 'none'}")
+
+
+def interrupted(signum, frame):
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGTERM, interrupted)
+try:
+    main()
+except KeyboardInterrupt:
+    failures.append("interrupted")
+except SystemExit as stop:
+    say(str(stop))
+    failures.append("stopped")
+    cleanup()
+if failures:
+    say(f"update: fail: {len(failures)} checks failed: {'; '.join(failures)}")
+elif LOCKED:
+    say("update: not tried: the gate needs an unlocked screen; every other check passed")
+else:
+    say("update: pass")
+sys.exit(1 if failures else 0)

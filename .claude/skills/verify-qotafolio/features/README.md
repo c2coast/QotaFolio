@@ -1,6 +1,6 @@
 # QotaFolio verification map
 
-This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Four exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window; [The Room](./room.md) and [Uninstall](./uninstall.md) launch no app; and [The Health list](./health.md)'s `qfv health` launches no app either.
+This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Five exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window; [The Room](./room.md) and [Uninstall](./uninstall.md) launch no app; [Updates](./update.md) runs `qfv update`, which opens its own scratch copies; and [The Health list](./health.md)'s `qfv health` launches no app either.
 
 ## Baseline preconditions
 
@@ -49,8 +49,9 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 | [Uninstall](./uninstall.md) | Uninstall's table on a copy of the lane's app: every place made, removed and listed before and after, the bundle in the Trash, with no app on screen: `qfv uninstall` |
 | [The Deck's page](./deck.md) | Every card of every recording asked its questions off screen, the failed card's reason, the time of a push: `make test` and `tools/replay` |
 | [The Deck on a pane](./deck-window.md) | The Deck on a real iTerm2 session's agent rows, on screen: it lies on the rows through a move, a resize, a split, a change of tab, a font change and six agents, and keeps the window's behaviour: it follows, is covered with its window, leaves and returns with it, and never takes the keyboard: `qfv deck`, then `tools/replay --over-iterm` |
+| [Updates](./update.md) | A scratch copy of the lane's build installs the next build by itself under the real Sparkle, with no window and no question, through its own quit, with its socket and a session's plugin following, and waits while its panel is open, on screen at the owner's word: `qfv update`. Its feed, signatures and the plugin's reload, with nothing on screen: `qfv update --dry` |
 
 ## Not covered by this map yet
 
-- The panel shortcut ⌃⌥Q, the notification centre's own banner, Sparkle updates and the press of Uninstall QotaFolio… in Settings. Each needs synthetic keyboard input, the notification centre, the network, or real data. The table that it runs is in [Uninstall](./uninstall.md). The alert's words and its once-only rule are in [Alerts](./alerts.md).
+- The panel shortcut ⌃⌥Q, the notification centre's own banner, Sparkle's own windows for a person who switched updates off, and the press of Uninstall QotaFolio… in Settings. Each needs synthetic keyboard input, the notification centre, the network, or real data. The table that it runs is in [Uninstall](./uninstall.md). The alert's words and its once-only rule are in [Alerts](./alerts.md).
 - A setup issue, the card of an account whose sign-in vanished while the app ran. No launch starts in that world, because the launch's sweep marks a missing sign-in as needing a sign-in. `CardsTests` holds what the card says then.
