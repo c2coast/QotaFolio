@@ -22,10 +22,9 @@ public nonisolated enum UpdateCheckAvailability: Equatable, Sendable {
 
 @MainActor public protocol SettingsUpdating: AnyObject, Observable {
     var updateCheckAvailability: UpdateCheckAvailability { get }
-    var automaticallyChecksForUpdates: Bool { get }
-    var automaticallyDownloadsUpdates: Bool { get }
-    func checksBinding() -> Binding<Bool>
-    func downloadsBinding() -> Binding<Bool>
+    /// "Update QotaFolio automatically": on, it looks every hour and installs what it finds with no question. Off, it
+    /// looks only when the person presses "Check for Updates…".
+    var isAutomatic: Bool { get set }
     func checkForUpdates()
 }
 

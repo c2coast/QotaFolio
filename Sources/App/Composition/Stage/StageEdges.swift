@@ -34,7 +34,7 @@ extension AppEdges {
             alertCenter: PrintingAlertCenter(say: say),
             screenProbe: StageScreenProbe(),
             launchAtLogin: StageLoginItem(),
-            updater: QuietUpdater(settings: StageUpdater(say: say)),
+            updater: StageUpdater(say: say),
             legacyFiles: stage.recording.legacyFiles,
             claudeHome: claudeHome(identity: identity, environment: environment)
         )
@@ -61,19 +61,5 @@ extension AppEdges {
         FileHandle.standardError.write(Data("QotaFolio: \(reason)\n".utf8))
         exit(EX_USAGE)
     }
-}
-
-/// The stage's updater, which never starts.
-@MainActor
-private final class QuietUpdater: AppUpdater {
-    let settings: any SettingsUpdating
-
-    init(settings: any SettingsUpdating) {
-        self.settings = settings
-    }
-
-    func start() {}
-
-    func stop() {}
 }
 #endif

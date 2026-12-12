@@ -138,6 +138,10 @@ targets:
         excludes: ["tests/**"]
       - path: app/link
         excludes: ["tests/**"]
+      # The updater: Sparkle as the app runs it, in sparkle/, the one code that imports Sparkle, and beside it the pure
+      # rules of when an install happens and whether this copy updates itself, which AppTests compiles without Sparkle.
+      - path: app/updates
+        excludes: ["tests/**"]
     dependencies:
       # XcodeGen does not link a static library into a framework unless it is asked.
       - { target: ClaudeCode, link: true }
@@ -973,6 +977,9 @@ targets:
       # app framework's.
       - app/views/health/HealthBoard.swift
       - app/views/health/tests
+      # The updater's pure rules, with their tests. Its Sparkle wiring is the app framework's.
+      - path: app/updates
+        excludes: ["sparkle/**"]
     dependencies:
       - { package: QotaFolioCore, product: QotaFolioCore }
       - { package: GRDB, product: GRDB }
