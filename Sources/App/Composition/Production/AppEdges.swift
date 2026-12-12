@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import QotaFolioCore
 import QotaFolioKit
 
@@ -17,8 +18,9 @@ struct AppEdges {
     let alertCenter: any AlertCenter
     let screenProbe: any ScreenWatcherProbing
     let launchAtLogin: any LoginAtStartupControlling
-    /// What Settings' Updates tab and the menu show. The Mac's is `Updater`, Sparkle as the app runs it, and only it
-    /// starts and says whether this copy updates itself. The stage's shows the tab and asks no server.
+    /// What Settings' Updates tab and the menu show. The release identity's is `Updater`, Sparkle as the app runs it,
+    /// and only it starts and says whether this copy updates itself. A development build's is `NoUpdater`, and the
+    /// stage's shows the tab and asks no server.
     let updater: any SettingsUpdating
     /// The folder of version 1.0.0's files, which the migration reads until one has finished.
     let legacyFiles: URL
@@ -46,7 +48,9 @@ struct AppEdges {
             // Only the release identity has a login item: a development build never opens at login.
             launchAtLogin: SMAppServiceLoginAtStartupAdapter(
                 source: identity.bundleID == AppIdentity.productionBundleID ? MainAppLoginItemServiceSource() : NoLoginItemServiceSource()),
-            updater: Updater(),
+            // Only the release identity updates itself, as only it has a login item: a development build would replace
+            // itself with the public release, in silence, when the release's build is the higher.
+            updater: identity.bundleID == AppIdentity.productionBundleID ? Updater() as any SettingsUpdating : NoUpdater(),
             legacyFiles: identity.legacyFilesFolder(home: .homeDirectory),
             claudeHome: claudeHome(identity: identity, environment: ProcessInfo.processInfo.environment)
         )
@@ -62,4 +66,13 @@ struct AppEdges {
         #endif
         return nil
     }
+}
+
+/// The updater of a development build, which never updates itself: Settings' Updates tab says that this copy cannot
+/// update itself, the menu's "Check for Updates…" is off, and the Health list has no line for updates.
+@MainActor @Observable
+final class NoUpdater: SettingsUpdating {
+    let updateCheckAvailability = UpdateCheckAvailability.unavailable
+    var isAutomatic = false
+    func checkForUpdates() {}
 }
