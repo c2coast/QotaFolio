@@ -14,15 +14,18 @@ public nonisolated struct HealthFacts: Equatable, Sendable {
     public var panesMayAsk: Bool
     /// The names of the pane of System Settings where a person allows the app, for this macOS.
     public var paneNames: [String]
+    /// Whether QotaFolio updates itself, as the updater says, or nil for a build that has no updater.
+    public var updating: Updating?
     /// Nil for an identity that has no login item.
     public var login: LoginFact?
     public var sessions: SessionsFact
 
     public init(
         accounts: [AccountFact], connection: Connection?, connectFailure: String? = nil, deckIsOn: Bool, panesAreAllowed: Bool,
-        panesMayAsk: Bool = true, paneNames: [String], login: LoginFact?, sessions: SessionsFact
+        panesMayAsk: Bool = true, paneNames: [String], updating: Updating? = nil, login: LoginFact?, sessions: SessionsFact
     ) {
         self.panesMayAsk = panesMayAsk
+        self.updating = updating
         (self.accounts, self.connection, self.connectFailure, self.deckIsOn, self.panesAreAllowed, self.paneNames, self.login, self.sessions)
             = (accounts, connection, connectFailure, deckIsOn, panesAreAllowed, paneNames, login, sessions)
     }
@@ -30,12 +33,13 @@ public nonisolated struct HealthFacts: Equatable, Sendable {
 
 /// The Health list.
 public nonisolated enum Health {
-    /// The list a view shows: every line but the app's, in the order of `HealthLine.Part`. The lines for Claude Code
-    /// and for the login item are there only for a build that has them.
+    /// The list a view shows: every line but the app's, in the order of `HealthLine.Part`. The lines for Claude Code,
+    /// for updates and for the login item are there only for a build that has them.
     public static func lines(_ facts: HealthFacts) -> [HealthLine] {
         AccountLines.lines(facts.accounts)
             + [ClaudeCodeLine.line(facts.connection, failure: facts.connectFailure)].compactMap { $0 }
             + [DeckLine.line(isOn: facts.deckIsOn), PanesLine.line(isAllowed: facts.panesAreAllowed, mayAsk: facts.panesMayAsk, paneNames: facts.paneNames)]
+            + [UpdatesLine.line(facts.updating)].compactMap { $0 }
             + [LoginLine.line(facts.login)].compactMap { $0 }
             + [SessionsLine.line(facts.sessions)]
     }

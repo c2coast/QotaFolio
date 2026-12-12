@@ -22,20 +22,20 @@ let work = AccountFact(id: Kit.AccountID("work"), name: "Work", provider: "Anthr
 let moments = [
     Moment(name: "first-launch", facts: HealthFacts(
         accounts: [], connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
-        login: .off, sessions: sessions)),
+        updating: .automatic, login: .off, sessions: sessions)),
     Moment(name: "one-step-left", facts: HealthFacts(
         accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: true, paneNames: ["Accessibility"],
-        login: .off, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
+        updating: .off, login: .off, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
     Moment(name: "all-set", facts: HealthFacts(
         accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: true, paneNames: ["Accessibility"],
-        login: .on, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
+        updating: .automatic, login: .on, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
     Moment(name: "read-only", facts: HealthFacts(
         accounts: [], connection: .readOnly, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
-        login: .off, sessions: sessions)),
+        updating: .readOnly, login: .off, sessions: sessions)),
     Moment(name: "broken", facts: HealthFacts(
         accounts: [work, AccountFact(id: Kit.AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
         connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
-        login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
+        updating: .failing("The update feed did not answer."), login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
     Moment(name: "not-the-release", facts: HealthFacts(
         accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: false, panesMayAsk: false,
         paneNames: ["Accessibility"], login: .on, sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0))),
@@ -124,7 +124,7 @@ struct Slab<Content: View>: View {
 }
 
 @MainActor let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {},
-                            openAtLogin: {}, openLoginItemsSettings: {})
+                            updateAutomatically: {}, openAtLogin: {}, openLoginItemsSettings: {})
 
 /// Draws a board's Settings tab and, while it has first steps, its panel, light and dark.
 @MainActor func drawBoard(_ board: HealthBoard, name: String, accounts: Bool, into folder: URL) throws {

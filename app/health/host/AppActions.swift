@@ -12,7 +12,8 @@ extension HealthActions {
         catalog: any AccountCataloging,
         deck: DeckSwitch,
         launchAtLogin: any LoginAtStartupControlling,
-        browser: any BrowserOpening
+        browser: any BrowserOpening,
+        updateAutomatically: @escaping @MainActor () -> Void = {}
     ) -> HealthActions {
         HealthActions(
             addAccount: { addFlow.beginAddFlow() },
@@ -28,6 +29,7 @@ extension HealthActions {
                 PaneAccess.ask()
                 Task { _ = await browser.open(AccessSettings.current.address) }
             },
+            updateAutomatically: updateAutomatically,
             openAtLogin: { launchAtLogin.enabledBinding().wrappedValue = true },
             openLoginItemsSettings: { launchAtLogin.openLoginItemsSettings() }
         )

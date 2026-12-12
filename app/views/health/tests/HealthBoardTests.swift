@@ -32,6 +32,7 @@ struct HealthBoardTests {
             connectClaudeCode: { presses.all.append("not attached") },
             turnDeckOn: { presses.all.append("turnDeckOn") },
             allowPanes: { presses.all.append("allowPanes") },
+            updateAutomatically: { presses.all.append("updateAutomatically") },
             openAtLogin: { presses.all.append("openAtLogin") },
             openLoginItemsSettings: { presses.all.append("openLoginItemsSettings") }
         )
@@ -132,6 +133,23 @@ struct HealthBoardTests {
             "accounts.H1: signIn H1", "accounts.H2: signIn H2", "claudeCode: connectClaudeCode", "deck: turnDeckOn", "panes: allowPanes",
             "login: openLoginItemsSettings", "sessions: addAccount",
         ])
+    }
+
+    @Test("Updates switched off offers its button, which turns updates on, and the line is no first step")
+    func updatesButton() async throws {
+        let domain = Domain()
+        defer { domain.remove() }
+        let presses = Presses()
+        var facts = Self.firstLaunch
+        facts.accounts = [AccountFact(id: AccountID("W"), name: "Work", provider: "Anthropic", signedIn: true)]
+        (facts.connection, facts.panesAreAllowed, facts.login, facts.updating) = (.connected, true, .on, .off)
+        let board = Self.board(domain.defaults, presses, Mac(facts))
+        await board.refresh()
+        #expect(board.firstSteps.isEmpty)
+        let line = try #require(board.lines?.first { $0.part == .updates })
+        #expect(line.step?.action?.label == "Turn On")
+        await board.press(line)
+        #expect(presses.all == ["updateAutomatically"])
     }
 
     @Test("A step with no button does nothing when it is pressed")

@@ -4,7 +4,9 @@
 # set up; one step left; everything set up; an app run from a disk image, which cannot connect Claude Code; and a part
 # broken: a sign-in that ended, a link to another copy of the app, a Deck turned off and a session at work on an
 # account that is not in QotaFolio; and a build under the release's identifier that is not the signed release, which never
-# asks to read iTerm2's panes. Then a first launch whose person presses Connect Claude Code through the app's own
+# asks to read iTerm2's panes. The line for updates is drawn in each of its four states, in the moments where a person would meet
+# them: on at a first launch and when all is set, switched off at one step left, from a disk image at read-only, and failing at broken.
+# Then a first launch whose person presses Connect Claude Code through the app's own
 # connection and host in a scratch home, once where the link is made and once where ~/.claude/skills cannot be
 # written. Then Uninstall's confirmation, and its end with nothing left, one thing left and two. A moment whose first
 # steps are over draws no panel.
