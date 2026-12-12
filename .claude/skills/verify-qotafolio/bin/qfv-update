@@ -458,8 +458,9 @@ def pass_gate(staged, feed, watch, build):
         return None
     n = first[0]
     if ax("wait", str(n), "id=qotafolio.statusItem", "30", seconds=40).returncode != 0:
-        # The first pass ran this same build to its end, so a missing item is the menu bar's room: a narrow one, as a
-        # remote display's is, hides a new item, and accessibility then has no item to press.
+        # A menu bar with no room, as a remote display's, hides a new item, and accessibility then has none to press.
+        # The run cannot tell that from an item that is missing, because macOS 27 draws menu extras with no window
+        # of the app's: qfv launch is what fails a build whose item never appears.
         untried.append("the gate needs N's status item, and none was in the accessibility tree in 30 s,"
                        " as when the menu bar has no room for it")
         say(f"--- the gate: not tried: {untried[-1]}")
