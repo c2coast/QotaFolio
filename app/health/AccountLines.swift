@@ -33,7 +33,7 @@ public nonisolated enum AccountLines {
             guard !account.signedIn else {
                 return HealthLine(part: .accounts, subject: subject, title: "Account", says: "\(account.name) is signed in.", state: .ok)
             }
-            let said = account.reason.map { " \(account.provider) would not renew it and said: \"\($0)\"." } ?? ""
+            let said = account.reason.map { " \(account.provider) would not renew it and said: \(quoted($0))" } ?? ""
             return HealthLine(
                 part: .accounts, subject: subject, title: "Account", says: "\(account.name) needs sign-in.\(said)", state: .broken,
                 step: .init(.signIn)

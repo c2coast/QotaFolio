@@ -106,7 +106,7 @@ struct ListTests {
             "1 step waits for you.",
         ])
         #expect(updatesText(.failing("The update feed did not answer.")) == [
-            #"broken     Updates: QotaFolio cannot look for a new version. The updater said: "The update feed did not answer."."#,
+            #"broken     Updates: QotaFolio cannot look for a new version. The updater said: "The update feed did not answer.""#,
             "           Step: If this goes on, download QotaFolio again to get future versions.",
             "1 part stopped working.",
         ])

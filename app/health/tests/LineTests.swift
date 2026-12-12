@@ -38,6 +38,9 @@ struct LineTests {
              nil, "signIn"],
             ["ok", "Home is signed in.", nil, nil],
         ])
+        // Words with an end of their own end the sentence, and no period follows the quote.
+        let ended = AccountLines.lines([AccountFact(id: AccountID("L"), name: "Lab", provider: "OpenAI", signedIn: false, reason: "The token expired.")])
+        #expect(ended.first?.says == #"Lab needs sign-in. OpenAI would not renew it and said: "The token expired.""#)
     }
 
     @Test("With no account, one line asks for one")
@@ -132,9 +135,15 @@ struct LineTests {
             "Quit QotaFolio, move it to the Applications folder, and open it from there.", nil,
         ])
         #expect(say(UpdatesLine.line(.failing("The update feed did not answer."))) == [
-            "broken", #"QotaFolio cannot look for a new version. The updater said: "The update feed did not answer."."#,
+            "broken", #"QotaFolio cannot look for a new version. The updater said: "The update feed did not answer.""#,
             "If this goes on, download QotaFolio again to get future versions.", nil,
         ])
+        #expect(say(UpdatesLine.line(.failing("The network connection was lost\n"))) == [
+            "broken", #"QotaFolio cannot look for a new version. The updater said: "The network connection was lost"."#,
+            "If this goes on, download QotaFolio again to get future versions.", nil,
+        ])
+        #expect(UpdatesLine.line(.failing("Is the server down?"))?.says
+            == #"QotaFolio cannot look for a new version. The updater said: "Is the server down?""#)
         #expect(say(UpdatesLine.line(.failing(""))) == [
             "broken", "QotaFolio cannot look for a new version.",
             "If this goes on, download QotaFolio again to get future versions.", nil,

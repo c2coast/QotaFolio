@@ -26,7 +26,7 @@ public nonisolated enum UpdatesLine {
                 .init(words: "Quit QotaFolio, move it to the Applications folder, and open it from there.")
             )
         case .failing(let words)?:
-            let said = words.isEmpty ? "" : " The updater said: \"\(words)\"."
+            let said = words.allSatisfy(\.isWhitespace) ? "" : " The updater said: \(quoted(words))"
             return make(
                 "QotaFolio cannot look for a new version.\(said)", .broken,
                 .init(words: "If this goes on, download QotaFolio again to get future versions.")
