@@ -13,7 +13,7 @@ extension HealthActions {
         deck: DeckSwitch,
         launchAtLogin: any LoginAtStartupControlling,
         browser: any BrowserOpening,
-        updateAutomatically: @escaping @MainActor () -> Void = {}
+        updateAutomatically: @escaping @MainActor () -> Void
     ) -> HealthActions {
         HealthActions(
             addAccount: { addFlow.beginAddFlow() },

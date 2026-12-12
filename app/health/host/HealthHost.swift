@@ -32,7 +32,7 @@ public struct HealthHost {
         refusal: @escaping @MainActor (QotaFolioModel.AccountID) -> String?,
         deckIsOn: @escaping @MainActor () -> Bool,
         claudeCode: @escaping @MainActor () -> (connection: Connection, failure: String?)?,
-        updating: @escaping @MainActor () -> Updating? = { nil },
+        updating: @escaping @MainActor () -> Updating?,
         login: @escaping @MainActor () -> LoginFact?,
         panesAreAllowed: @escaping @MainActor () -> Bool = { PaneAccess.isAllowed },
         panesMayAsk: Bool = PaneAccess.mayAsk,

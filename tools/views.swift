@@ -161,7 +161,7 @@ struct Slab<Content: View>: View {
     defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: skills.path) }
     let connection = ClaudeCodeConnection(app: app, home: home)
     let host = HealthHost(version: "1.13.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
-                          claudeCode: { connection.reading() }, login: { .off }, panesAreAllowed: { false },
+                          claudeCode: { connection.reading() }, updating: { .automatic }, login: { .off }, panesAreAllowed: { false },
                           paneNames: ["Accessibility"])
     let board = HealthBoard(defaults: defaults, actions: nothing)
     board.attach(read: { host.lines(weeks: []) }, connectClaudeCode: { connection.connect() })

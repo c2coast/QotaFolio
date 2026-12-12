@@ -26,6 +26,7 @@ struct HealthHostTests {
             refusal: refusal,
             deckIsOn: { false },
             claudeCode: { (.notConnected, nil) },
+            updating: { nil },
             login: { .waitingForApproval },
             panesAreAllowed: { false },
             paneNames: ["Accessibility"]
@@ -62,8 +63,6 @@ struct HealthHostTests {
         #expect(host(.off).lines(weeks: []).map(\.id) == ["accounts", "deck", "panes", "updates", "sessions"])
         #expect(host(nil).facts(weeks: []).updating == nil)
         #expect(host(nil).lines(weeks: []).map(\.id) == ["accounts", "deck", "panes", "sessions"])
-        // The host the app has today passes no closure for updates, and has no line for it.
-        #expect(Self.host().facts(weeks: []).updating == nil)
     }
 
     @Test("A text that is one list: the app's line, then each part, in the order of the parts")

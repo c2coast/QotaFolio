@@ -21,7 +21,7 @@ public struct HealthActions {
         connectClaudeCode: @escaping @MainActor () -> Void,
         turnDeckOn: @escaping @MainActor () -> Void,
         allowPanes: @escaping @MainActor () -> Void,
-        updateAutomatically: @escaping @MainActor () -> Void = {},
+        updateAutomatically: @escaping @MainActor () -> Void,
         openAtLogin: @escaping @MainActor () -> Void,
         openLoginItemsSettings: @escaping @MainActor () -> Void
     ) {

@@ -22,7 +22,8 @@ final class ProductionAppRuntime {
     private let scheduler: AppCandidacyScheduler
 
     /// Sparkle, as the app runs it: whether this copy updates itself, `updating()`, and the switch, `isAutomatic`.
-    /// None for a build with no updater: a lane, whose edges show the Updates tab and ask no server.
+    /// Only the release identity has one. A development build and a lane have none, and their Updates tab is shown by
+    /// a stand-in that asks no server.
     let updater: Updater?
     /// The Health list reads it, for the line about opening at login.
     let launchAtLogin: any LoginAtStartupControlling
@@ -140,7 +141,9 @@ final class ProductionAppRuntime {
         // installed with the status item below.
         let panelShortcut = GlobalShortcutStore()
 
+        // What Settings and the menu show, and the updater behind it, which only the release identity has.
         let updates = edges.updater
+        let updater = updates as? Updater
         let launchAtLogin = edges.launchAtLogin
 
         // The privacy blanket and the alerts. Both keep their preferences in the app's own
@@ -183,7 +186,8 @@ final class ProductionAppRuntime {
 
         let settingsRoute = ProductionSettingsRoute()
         let health = HealthBoard(defaults: .standard, actions: .app(
-            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser
+            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser,
+            updateAutomatically: { updater?.isAutomatic = true }
         ))
         let statusMenu = ProductionStatusMenuController(
             updater: updates,
@@ -297,8 +301,7 @@ final class ProductionAppRuntime {
             accountLifecycle: accountLifecycle,
             visibility: visibility,
             scheduler: scheduler,
-            // The stage's stand-in shows the Updates tab and nothing else.
-            updater: updates as? Updater,
+            updater: updater,
             launchAtLogin: launchAtLogin,
             privacy: privacy,
             alertPreferences: alertPreferences,

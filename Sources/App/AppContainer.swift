@@ -55,6 +55,8 @@ final class AppContainer {
             deckIsOn: { [deck = runtime.deckSwitch] in deck.isOn },
             // A build that connects nothing has no Claude Code line, as one with no login item has none for it.
             claudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.reading() },
+            // Only the release identity has an updater, and a build with none has no line for updates.
+            updating: { [updater = runtime.updater] in updater?.updating() },
             // Only the release identity has a login item.
             login: { [login = runtime.launchAtLogin] in
                 guard identity.bundleID == AppIdentity.productionBundleID else { return nil }
