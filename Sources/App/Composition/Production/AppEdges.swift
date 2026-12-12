@@ -1,5 +1,5 @@
 import AppKit
-import Sparkle
+import Observation
 import QotaFolioCore
 import QotaFolioKit
 
@@ -18,7 +18,8 @@ struct AppEdges {
     let alertCenter: any AlertCenter
     let screenProbe: any ScreenWatcherProbing
     let launchAtLogin: any LoginAtStartupControlling
-    let updater: any AppUpdater
+    /// The updater, or what Settings shows in a build that has none.
+    let updates: AppUpdates
     /// The folder of version 1.0.0's files, which the migration reads until one has finished.
     let legacyFiles: URL
     /// The home folder whose Claude Code the app connects, `~/.claude/skills/qotafolio`: the person's own for the
@@ -32,7 +33,7 @@ struct AppEdges {
 
     /// The Mac's own: URLSession, the login Keychain under the identity's service, the workspace,
     /// the system's notifications, the window server, the login item, Sparkle and the Mac's clock.
-    static func mac(identity: AppIdentity, log: ProductionRedactingLogger) -> AppEdges {
+    static func mac(identity: AppIdentity) -> AppEdges {
         AppEdges(
             clock: .mac,
             network: CancellableURLSessionTransport(),
@@ -45,7 +46,9 @@ struct AppEdges {
             // Only the release identity has a login item: a development build never opens at login.
             launchAtLogin: SMAppServiceLoginAtStartupAdapter(
                 source: identity.bundleID == AppIdentity.productionBundleID ? MainAppLoginItemServiceSource() : NoLoginItemServiceSource()),
-            updater: SparkleUpdater(log: log),
+            // Only the release identity updates itself, as only it has a login item: a development build would replace
+            // itself with the public release, in silence, when the release's build is the higher.
+            updates: identity.bundleID == AppIdentity.productionBundleID ? .sparkle(Updater()) : .standIn(NoUpdater()),
             legacyFiles: identity.legacyFilesFolder(home: .homeDirectory),
             claudeHome: claudeHome(identity: identity, environment: ProcessInfo.processInfo.environment)
         )
@@ -63,38 +66,34 @@ struct AppEdges {
     }
 }
 
-/// The updater as the runtime runs it: what Settings and the menu show of it, and when it starts and
-/// stops watching.
+/// What a build has for updates. The release identity has the updater, Sparkle as the app runs it, which starts, says
+/// whether this copy updates itself and has a line in the Health list. A development build and a lane have none, and
+/// Settings' Updates tab and the menu show a stand-in that asks no server: a development build's `NoUpdater`, and the
+/// stage's `StageUpdater`. A lane whose launch sets `QOTAFOLIO_UPDATER=sparkle` has the updater, as the release has.
 @MainActor
-protocol AppUpdater: AnyObject {
-    var settings: any SettingsUpdating { get }
-    func start()
-    func stop()
+enum AppUpdates {
+    case sparkle(Updater)
+    case standIn(any SettingsUpdating)
+
+    /// What Settings' Updates tab and the menu show.
+    var shown: any SettingsUpdating {
+        switch self {
+        case .sparkle(let updater): updater
+        case .standIn(let shown): shown
+        }
+    }
+
+    var updater: Updater? {
+        guard case .sparkle(let updater) = self else { return nil }
+        return updater
+    }
 }
 
-/// Sparkle: the controller, its delegate and the source Settings reads, kept together for as long as
-/// the app runs.
-@MainActor
-final class SparkleUpdater: AppUpdater {
-    private let delegate: ProductionSparkleUpdateDelegate
-    private let controller: SPUStandardUpdaterController
-    private let source: ProductionSparkleControllerSource
-    private let adapter: SparkleSettingsAdapter
-
-    init(log: ProductionRedactingLogger) {
-        delegate = ProductionSparkleUpdateDelegate()
-        controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: delegate, userDriverDelegate: nil)
-        source = ProductionSparkleControllerSource(controller: controller, log: log)
-        adapter = SparkleSettingsAdapter(source: source)
-    }
-
-    var settings: any SettingsUpdating { adapter }
-
-    func start() {
-        source.start()
-    }
-
-    func stop() {
-        adapter.cancelObservation()
-    }
+/// The updater of a development build, which never updates itself, so it never replaces itself with the release:
+/// Settings' Updates tab says so, the menu's "Check for Updates…" is off, and the Health list has no line for updates.
+@MainActor @Observable
+final class NoUpdater: SettingsUpdating {
+    let updateCheckAvailability = UpdateCheckAvailability.notInThisBuild
+    var isAutomatic = false
+    func checkForUpdates() {}
 }

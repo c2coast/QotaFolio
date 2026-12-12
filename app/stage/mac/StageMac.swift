@@ -67,20 +67,11 @@ public nonisolated struct PrintingBrowser: BrowserOpening {
 /// The updater: ready, and a check that is said and asks no server.
 @MainActor @Observable public final class StageUpdater: SettingsUpdating {
     public var updateCheckAvailability: UpdateCheckAvailability = .ready
-    public private(set) var automaticallyChecksForUpdates = true
-    public private(set) var automaticallyDownloadsUpdates = false
+    public var isAutomatic = true
     @ObservationIgnored private let say: @Sendable (String) -> Void
 
     public init(say: @escaping @Sendable (String) -> Void) {
         self.say = say
-    }
-
-    public func checksBinding() -> Binding<Bool> {
-        Binding(get: { self.automaticallyChecksForUpdates }, set: { self.automaticallyChecksForUpdates = $0 })
-    }
-
-    public func downloadsBinding() -> Binding<Bool> {
-        Binding(get: { self.automaticallyDownloadsUpdates }, set: { self.automaticallyDownloadsUpdates = $0 })
     }
 
     public func checkForUpdates() {

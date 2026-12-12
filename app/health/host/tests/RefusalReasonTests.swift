@@ -30,7 +30,7 @@ struct RefusalReasonTests {
 
         let host = HealthHost(
             version: "1.13.0", accounts: { catalog.accounts }, newestReadings: { [] }, refusal: { catalog.reason(of: $0) },
-            deckIsOn: { true }, claudeCode: { nil }, login: { nil }, panesAreAllowed: { true }, paneNames: ["Accessibility"]
+            deckIsOn: { true }, claudeCode: { nil }, updating: { nil }, login: { nil }, panesAreAllowed: { true }, paneNames: ["Accessibility"]
         )
         return try #require(host.lines(weeks: []).first { $0.part == .accounts })
     }

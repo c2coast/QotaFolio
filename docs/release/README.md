@@ -1,15 +1,34 @@
 # Releasing QotaFolio
 
-One script does the whole lane:
+A release is two commands, run after the change has landed on `main` and the owner has said to publish it. Publishing changes the public update feed. A copy with automatic updates on installs the release within the hour. A copy on 1.0.0 looks once a day and asks with Sparkle's window.
 
-```bash
-tools/release/ship.sh health   # is this Mac ready?
-tools/release/ship.sh ship     # archive → … → draft
-```
+## Making a release
 
-[`ship.sh`](../../tools/release/ship.sh) names its steps in its own header, one sentence each, and says where the artifacts land. Who signs and where it publishes are facts about a Mac, not about the source, so they live in `~/.config/qotafolio/ship.env`; [`ship.env.example`](../../tools/release/ship.env.example) is that file with each setting explained. The version is `project.yml`'s `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` — bump them there and nowhere else. This page is the why behind those steps.
+1. **Name the version.** Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, and nowhere else. The build number must be above the one the public feed offers, or no copy updates.
+2. **Write its notes.** Write `docs/release/notes/<version>.md`: a short plain paragraph that says what the version brings a person. Sparkle's update window shows it to a person whose copy asks before it installs: anyone on 1.0.0, and anyone who switched automatic updates off. That person is offered only the newest build, so the notes stand alone and say what a person on 1.0.0 gets. The release page shows them too. Write for the person, not for the builder. A version with no notes file cannot be released.
+3. **Commit both, and land them on `main`.** A release is built from a commit, and `go.sh` tags that commit.
+4. **Run the lane** from a checkout of that commit, with nothing uncommitted:
 
-**Nothing publishes itself.** The last step writes `go.sh` and stops; a person runs it.
+   ```bash
+   tools/release/ship.sh health   # is this Mac ready?
+   tools/release/ship.sh ship     # preflight → archive → export → verify → notarize → package → notes → appcast → draft
+   ```
+
+   `ship` refuses at its start, before the long steps, when the version has no notes, when the tree has uncommitted changes, or when the public feed already offers this build or a higher one. `archive` refuses uncommitted changes on its own too. `ship` ends by printing `go.sh`, and publishes nothing.
+5. **Prove the update, when the change touched the updater.** At the owner's word, run the verify skill's `qfv update`, whose recipe is `.claude/skills/verify-qotafolio/features/update.md`.
+6. **Publish it, on the owner's word:**
+
+   ```bash
+   bash .artifacts/release/<version>-<build>/go.sh
+   ```
+
+   `go.sh` fetches origin's `main` and refuses unless the commit that was built is on it. It makes the annotated tag `v<version>` at that commit, pushes the tag and nothing else, drafts the GitHub release with the zip, the appcast and the debug symbols, and then publishes it as the latest with this version's release page. If it stops halfway, run it again: it finds the tag and an unpublished draft where they were left, and sets the draft's files and text again. It refuses a tag that names another commit, and a release that is already published.
+
+[`ship.sh`](../../tools/release/ship.sh) names its steps in its own header, one sentence each, and says where the artifacts land. The steps that make a release public are in [`publish.sh`](../../tools/release/publish.sh). Who signs and where it publishes are facts about a Mac, not about the source, so they live in `~/.config/qotafolio/ship.env`; [`ship.env.example`](../../tools/release/ship.env.example) is that file with each setting explained. This page is the why behind those steps.
+
+**Nothing publishes itself.** The last step writes `go.sh` and stops; a person runs it. The lane's own rules, `checks/release.test.mjs` and `checks/release-go.test.mjs`, run it all on a scratch tree: the refusals, the tag and the publishing calls, with no network and nothing real.
+
+A rehearsal runs the mechanics with the local development certificate. `ship.sh ship --method development` checks the notes, archives, exports and verifies, and then stops. It does not notarize, package, sign an appcast or draft a release.
 
 ## Cloud-managed signing
 
@@ -27,4 +46,8 @@ Notarizing sends the signed app to Apple, which scans it and records that this e
 
 ## The appcast
 
-The appcast is the update feed Sparkle reads: an XML file listing each version, its download URL, its length and its signature. The app ships `SUPublicEDKey` in its `Info.plist`; the matching private EdDSA key lives in the login Keychain of the Mac that releases, and it never travels. Sparkle refuses any download whose signature that public key does not verify, so an update cannot be substituted even by whoever controls the download host. Publishing an update is therefore: bump the version, run the lane, and attach the new zip and `appcast.xml` to the release — the app's feed URL reads the latest release's appcast asset.
+The appcast is the update feed Sparkle reads: an XML file listing each version, its download URL, its length, its signature and its notes. The app ships `SUPublicEDKey` in its `Info.plist`; the matching private EdDSA key lives in the login Keychain of the Mac that releases, and it never travels. Sparkle refuses any download whose signature that public key does not verify, so an update cannot be substituted even by whoever controls the download host.
+
+The app's feed URL is `releases/latest/download/appcast.xml`, which GitHub answers with the appcast of the newest published release. So each appcast holds exactly one item, the new zip with its notes: a copy that is many versions behind is offered the newest build directly, and no older item or delta is needed. The lane checks that the file holds one item, for this version and this build, with this version's notes inside it, and that the signature verifies against the key the app ships with. It also reads the exported app's `Info.plist` and refuses a build whose feed, key or update settings are not the ones decided.
+
+Publishing makes the release the latest, with `--latest`, and changes the feed at once. A published release is therefore the one thing in the lane that cannot be taken back quietly. Sparkle offers only a build above the one that runs, so a repeated build number would reach nobody: the preflight refuses it.

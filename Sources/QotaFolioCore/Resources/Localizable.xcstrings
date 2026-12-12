@@ -2821,14 +2821,14 @@
         }
       }
     },
-    "settings.updates.checkAutomatically": {
-      "comment": "Sparkle automatic update-check preference.",
+    "settings.updates.automatic": {
+      "comment": "The one update switch: on, QotaFolio looks every hour and installs a new version with no question.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatically check for updates"
+            "value": "Update QotaFolio automatically"
           }
         }
       }
@@ -2845,14 +2845,14 @@
         }
       }
     },
-    "settings.updates.downloadAutomatically": {
-      "comment": "Sparkle automatic update-download preference.",
+    "settings.updates.development": {
+      "comment": "Shown in place of the update controls in a development build, which has no updater.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatically download and install updates"
+            "value": "This is a development build of QotaFolio. It does not update itself, so that it never replaces itself with the release."
           }
         }
       }

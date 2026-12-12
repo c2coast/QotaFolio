@@ -9,7 +9,7 @@ import SwiftUI
 
 // The Health list's views and Uninstall's screens drawn into PNG files, on Macs described here, with no window on
 // screen: the panel's first steps and Settings' Health tab, each light and dark, a press of Connect Claude Code through
-// the app's own connection in a scratch home, and Uninstall's confirmation and end. See tools/views for what it writes.
+// the app's own connection in a scratch home, Uninstall's confirmation and end, and Settings' Updates tab. See tools/views for what it writes.
 
 /// A Mac at one moment of being set up, as the Health list reads it.
 struct Moment {
@@ -22,20 +22,20 @@ let work = AccountFact(id: Kit.AccountID("work"), name: "Work", provider: "Anthr
 let moments = [
     Moment(name: "first-launch", facts: HealthFacts(
         accounts: [], connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
-        login: .off, sessions: sessions)),
+        updating: .automatic, login: .off, sessions: sessions)),
     Moment(name: "one-step-left", facts: HealthFacts(
         accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: true, paneNames: ["Accessibility"],
-        login: .off, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
+        updating: .off, login: .off, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
     Moment(name: "all-set", facts: HealthFacts(
         accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: true, paneNames: ["Accessibility"],
-        login: .on, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
+        updating: .automatic, login: .on, sessions: SessionsFact(count: 2, onUnknownAccount: 0, withoutWeek: 0))),
     Moment(name: "read-only", facts: HealthFacts(
         accounts: [], connection: .readOnly, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
-        login: .off, sessions: sessions)),
+        updating: .readOnly, login: .off, sessions: sessions)),
     Moment(name: "broken", facts: HealthFacts(
         accounts: [work, AccountFact(id: Kit.AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
         connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
-        login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
+        updating: .failing("The update feed did not answer."), login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
     Moment(name: "not-the-release", facts: HealthFacts(
         accounts: [work], connection: .connected, deckIsOn: true, panesAreAllowed: false, panesMayAsk: false,
         paneNames: ["Accessibility"], login: .on, sessions: SessionsFact(count: 1, onUnknownAccount: 0, withoutWeek: 0))),
@@ -106,8 +106,10 @@ struct Slab<Content: View>: View {
     }
 }
 
-/// Draws a view into a PNG at its own size, in a window that is never ordered in.
-@MainActor func draw<V: View>(_ view: V, dark: Bool, to file: URL) throws {
+/// Draws a view into a PNG at its own size, in a window that is never ordered in, and says whether it wrote the file.
+/// With `toEnd`, it scrolls each scroll view in the view to its end, and writes the file only when one of them holds
+/// more than it shows.
+@MainActor @discardableResult func draw<V: View>(_ view: V, dark: Bool, to file: URL, toEnd: Bool = false) throws -> Bool {
     let host = NSHostingView(rootView: view.fixedSize())
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -118,13 +120,37 @@ struct Slab<Content: View>: View {
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
     }
+    if toEnd {
+        let scrolled = scrollViews(in: host).filter { scroll in
+            guard let document = scroll.documentView else { return false }
+            let hidden = document.frame.height - scroll.contentView.bounds.height
+            guard hidden > 1 else { return false }
+            document.scroll(NSPoint(x: 0, y: document.isFlipped ? hidden : 0))
+            return true
+        }
+        guard !scrolled.isEmpty else { return false }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    }
     let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
     host.cacheDisplay(in: host.bounds, to: rep)
     try rep.representation(using: .png, properties: [:])!.write(to: file)
+    return true
+}
+
+@MainActor func scrollViews(in view: NSView) -> [NSScrollView] {
+    view.subviews.flatMap { ($0 as? NSScrollView).map { [$0] } ?? scrollViews(in: $0) }
+}
+
+/// Settings' Health tab as its window shows it: in a tab view, at the size `SettingsView` gives the window's content.
+@MainActor func settingsTab(_ board: HealthBoard) -> some View {
+    TabView { HealthListView(board: board).tabItem { Label("Health", systemImage: "stethoscope") } }
+        .scenePadding()
+        .frame(width: 700, height: 520)
+        .background(Color(nsColor: .windowBackgroundColor))
 }
 
 @MainActor let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {},
-                            openAtLogin: {}, openLoginItemsSettings: {})
+                            updateAutomatically: {}, openAtLogin: {}, openLoginItemsSettings: {})
 
 /// Draws a board's Settings tab and, while it has first steps, its panel, light and dark.
 @MainActor func drawBoard(_ board: HealthBoard, name: String, accounts: Bool, into folder: URL) throws {
@@ -133,8 +159,11 @@ struct Slab<Content: View>: View {
     for dark in [false, true] {
         let look = dark ? "dark" : "light"
         let settings = folder.appending(path: "\(name)-settings-\(look).png")
-        try draw(HealthListView(board: board).frame(width: 652, height: 520), dark: dark, to: settings)
+        try draw(settingsTab(board), dark: dark, to: settings)
         print("  \(settings.path)")
+        // The tab's list scrolls when its lines are more than the window shows, and then its end is drawn too.
+        let end = folder.appending(path: "\(name)-settings-end-\(look).png")
+        if try draw(settingsTab(board), dark: dark, to: end, toEnd: true) { print("  \(end.path)") }
         guard !board.firstSteps.isEmpty else { continue }
         let panel = folder.appending(path: "\(name)-panel-\(look).png")
         if !accounts {
@@ -161,7 +190,7 @@ struct Slab<Content: View>: View {
     defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: skills.path) }
     let connection = ClaudeCodeConnection(app: app, home: home)
     let host = HealthHost(version: "1.13.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
-                          claudeCode: { connection.reading() }, login: { .off }, panesAreAllowed: { false },
+                          claudeCode: { connection.reading() }, updating: { .automatic }, login: { .off }, panesAreAllowed: { false },
                           paneNames: ["Accessibility"])
     let board = HealthBoard(defaults: defaults, actions: nothing)
     board.attach(read: { host.lines(weeks: []) }, connectClaudeCode: { connection.connect() })
@@ -211,6 +240,33 @@ struct Slab<Content: View>: View {
     }
 }
 
+/// The updater as Settings' Updates tab reads it, held at one state.
+@MainActor @Observable final class HeldUpdater: SettingsUpdating {
+    let updateCheckAvailability: UpdateCheckAvailability
+    var isAutomatic: Bool
+    init(_ availability: UpdateCheckAvailability, automatic: Bool) { (updateCheckAvailability, isAutomatic) = (availability, automatic) }
+    func checkForUpdates() {}
+}
+
+/// Settings' Updates tab as its window shows it: the switch on, as it is by default, and off; an updater that did not
+/// start; and a development build, which has none.
+@MainActor func drawUpdates(into folder: URL) throws {
+    let states: [(String, UpdateCheckAvailability, Bool)] = [
+        ("updates-on", .ready, true), ("updates-off", .ready, false),
+        ("updates-unavailable", .unavailable, false), ("updates-development", .notInThisBuild, false),
+    ]
+    print("updates:")
+    for dark in [false, true] {
+        for (name, availability, automatic) in states {
+            let file = folder.appending(path: "\(name)-\(dark ? "dark" : "light").png")
+            let tab = TabView { SettingsUpdatesSection(updater: HeldUpdater(availability, automatic: automatic))
+                .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") } }
+            try draw(tab.scenePadding().frame(width: 700, height: 260).background(Color(nsColor: .windowBackgroundColor)), dark: dark, to: file)
+            print("  \(file.path)")
+        }
+    }
+}
+
 @MainActor func run(into folder: URL) async throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let domain = "views-tool-\(UUID().uuidString)"
@@ -228,6 +284,7 @@ struct Slab<Content: View>: View {
     try await pressConnect(name: "connect-pressed", writable: true, defaults: fresh(), into: folder)
     try await pressConnect(name: "connect-failed", writable: false, defaults: fresh(), into: folder)
     try drawUninstall(into: folder)
+    try drawUpdates(into: folder)
 }
 
 @main

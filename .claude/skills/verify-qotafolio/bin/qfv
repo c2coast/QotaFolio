@@ -5,7 +5,7 @@
 # name the app owns from it and the signing team: its group, its preferences domain, its Keychain
 # service and the support folder that holds its single-instance lease. So the installed app (net.c2coast.QotaFolio) and a
 # developer's own `.dev` build are never touched.
-# Every subcommand prints JSON on stdout, except room, health, steps, uninstall and deck, which print their checks and a verdict. Run `qfv help`.
+# Every subcommand prints JSON on stdout, except room, health, steps, uninstall, deck and update, which print their checks and a verdict. Run `qfv help`.
 set -euo pipefail
 
 SKILL_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -378,9 +378,28 @@ cmd_deck() {  # the Deck over a real iTerm2 window, on screen; it prints its che
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-deck" "$ROOT" "$APP/Contents/MacOS/QotaFolio" "$RUN" "$EVIDENCE_ROOT" "$LANE" "$TOOLS" "$SKILL_BIN" "$recording"
 }
 
+cmd_update() {  # QotaFolio updates itself under the real Sparkle, on scratch copies of the lane update's build; last a line update: pass|fail|not tried
+  REPORTED=1   # qfv-update prints the answer
+  # The proof has a lane of its own, so no state of another lane's runs, and no container of an older build, meets it.
+  [ "$LANE" = update ] || exec env QFV_LANE=update "$SKILL_BIN/qfv" update "$@"
+  local arg flags=()
+  for arg in "$@"; do case "$arg" in --dry) flags+=(--dry);; *) echo "update: fail: usage: qfv update [--dry]"; return 64;; esac; done
+  [ -z "$(our_pid)" ] || { echo "update: fail: a $LANE instance runs; run QFV_LANE=$LANE qfv clean first"; return 3; }
+  ! pgrep -f '/qfu-[^/]*/Applications/QotaFolio.app/Contents/MacOS/QotaFolio' >/dev/null \
+    || { echo "update: fail: a copy of an earlier qfv update still runs from /tmp/qfu-*; quit it first"; return 3; }
+  compile_ax
+  compile_windows >/dev/null || { echo "update: fail: qfv-windows did not compile; see $TOOLS/qfv-windows.compile.log"; return 1; }
+  if [ ${#flags[@]} -eq 0 ] && [ "$("$WINDOWS" lock | field locked)" != false ]; then flags+=(--locked); fi
+  if [ ! -x "$APP/Contents/MacOS/QotaFolio" ] || [ "$(cat "$STATE/build.stamp" 2>/dev/null)" != "$(source_stamp)" ]; then
+    echo "building the $LANE lane"
+    (cmd_build) >/dev/null || { echo "update: fail: the $LANE lane did not build; see $STATE/build.json, and build.stderr beside it for the turn"; return 1; }
+  fi
+  exec /usr/bin/python3 -I "$SKILL_BIN/qfv-update" "$ROOT" "$APP" "$EVIDENCE_ROOT" "$LANE" "$TOOLS" ${flags[@]+"${flags[@]}"}
+}
+
 cmd_help() {
   cat <<EOF
-qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room, health, steps, uninstall and deck.
+qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room, health, steps, uninstall, deck and update.
   qfv build                               xcodegen + Debug build of the lane, about 30 s cold
   qfv list                                the recordings, from recordings/usage/
   qfv launch <recording> [QOTAFOLIO_UI_X=v ...]   start the stage on a recording; prints its accounts' ids
@@ -413,6 +432,10 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
                                           --access also resets the lane's Accessibility entry: only at the owner's word
   qfv steps                               the panel's first steps and Settings' Health tab, read through accessibility on the running lane; last line steps: pass|fail
   qfv deck [recording]                    the Deck on a real iTerm2 pane, ON SCREEN, about 2.5 minutes, nobody may type; last line deck: pass|fail
+  qfv update [--dry]                      ON SCREEN: a scratch copy of the lane update's build installs N+1 by itself under the
+                                          real Sparkle, then waits while its panel is open; about two minutes; last line
+                                          update: pass|fail|not tried. --dry shows nothing: the feed, its signatures, and
+                                          the session through the link with the bundle swapped by hand
 Selectors: id=<AXIdentifier>, role=<AXRole>, label=<substring>, nth=<k>, joined by &.
 Evidence: $EVIDENCE_ROOT/<run>/ ; latest run: $EVIDENCE_ROOT/latest
 EOF
@@ -441,6 +464,7 @@ case "$sub" in
   steps) cmd_steps "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
   deck) cmd_deck "$@" ;;
+  update) cmd_update "$@" ;;
   help|-h|--help) cmd_help ;;
   *) die "unknown subcommand '$sub'; run qfv help" 64 ;;
 esac

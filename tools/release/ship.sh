@@ -2,7 +2,8 @@
 # QotaFolio release lane. Each step is one sentence; `ship` runs them in order.
 #
 #   ship.sh health                 Says whether everything the lane needs is present.
-#   ship.sh ship                   archive → export → verify → notarize+staple the app → package → notes → appcast → draft
+#   ship.sh ship                   preflight → archive → export → verify → notarize+staple the app → package → notes → appcast → draft
+#   ship.sh preflight              Refuses a release that would fail late: no notes, a dirty tree, a build the feed already has.
 #   ship.sh <step>                 Runs one step against the current output directory.
 #   ship.sh triage <crash-file>    Reads a crash against the kept dSYMs, or prints the last notary log.
 #
@@ -12,18 +13,20 @@
 # Connect API key cannot cloud-sign a Developer ID identity, so that export
 # authenticates with the Apple ID signed into Xcode and the key notarizes only.
 #
-# Nothing here creates a repository, pushes a commit, or publishes a release:
-# `draft` writes go.sh and stops. That file runs on the owner's word alone.
+# Nothing here creates a repository, pushes a commit, makes a tag or publishes a release:
+# `draft` writes go.sh and stops. That file tags, pushes and publishes, and runs on the
+# owner's word alone. The steps that make a release public (preflight, notes, appcast and
+# draft) are in publish.sh, beside this file.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 METHOD="developer-id"
 
 # Who signs the app and where it publishes are facts about a Mac, not about the source,
 # so they live outside the repository. `ship.env.example` beside this script shows the
 # shape; every step but health and triage refuses to run until the real file is there.
-SETTINGS="$HOME/.config/qotafolio/ship.env"
-KEY_PATH= KEY_ID= ISSUER= TEAM= SPARKLE_ACCOUNT= REPO_SLUG=
+SETTINGS="${QOTAFOLIO_SHIP_ENV:-$HOME/.config/qotafolio/ship.env}"
+KEY_PATH= KEY_ID= ISSUER= TEAM= SPARKLE_ACCOUNT= REPO_SLUG= FEED_URL=
 if [ -f "$SETTINGS" ]; then
     # shellcheck source=/dev/null
     . "$SETTINGS"
@@ -37,6 +40,8 @@ ARCHIVE="$OUT/QotaFolio.xcarchive"
 APP="$OUT/export/QotaFolio.app"
 DMG="$OUT/QotaFolio-$VERSION.dmg"
 ZIP="$OUT/QotaFolio-$VERSION.zip"
+# shellcheck source=tools/release/publish.sh
+. "$ROOT/tools/release/publish.sh"
 AUTH=(-authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
 
 # The settings a step cannot proceed without; health reports them instead of refusing.
@@ -111,6 +116,8 @@ health() {
 # --- archive: archives Release for macOS with the project's own settings, in this Mac's turn (only the xcodebuild holds it).
 archive() {
     say "archiving $VERSION ($BUILD)"
+    [ "$METHOD" != "developer-id" ] || require_clean_tree
+    git -C "$ROOT" rev-parse HEAD > "$OUT/commit"
     (cd "$ROOT" && xcodegen generate --no-env --spec project.yml --project . --project-root . >/dev/null)
     "$ROOT/tools/in-turn" "tools/release/ship.sh archive" \
         xcodebuild -project "$ROOT/QotaFolio.xcodeproj" -scheme QotaFolio -configuration Release \
@@ -187,7 +194,8 @@ verify() {
     fi
     "$ROOT/tools/release/no-stage.sh" "$APP" || fail "the shipped app carries what only a Debug build may"
     "$ROOT/tools/release/plugin-copy.sh" "$APP" || fail "the plugin the app carries is not plugin/'s tracked files"
-    say "verified: $expect, no sandbox, entitlements intact, versions agree, the plugin as tracked"
+    verify_updates "$APP"
+    say "verified: $expect, no sandbox, entitlements intact, versions agree, the plugin as tracked, the update keys as decided"
 }
 
 # --- notarize: submits the app to Apple, staples its ticket, and hears Gatekeeper's ruling.
@@ -267,87 +275,6 @@ staple() {
     say "image notarized ($id), stapled, and validated"
 }
 
-# --- appcast: signs the update feed with the EdDSA key and proves the signature.
-appcast() {
-    say "generating the appcast"
-    local cast_dir="$OUT/appcast"
-    rm -rf "$cast_dir"; mkdir -p "$cast_dir"
-    ln "$ZIP" "$cast_dir/" 2>/dev/null || cp "$ZIP" "$cast_dir/"
-    [ -f "$OUT/notes.md" ] && cp "$OUT/notes.md" "$cast_dir/QotaFolio-$VERSION.md"
-    sparkle_tool generate_appcast --account "$SPARKLE_ACCOUNT" \
-        --download-url-prefix "https://github.com/$REPO_SLUG/releases/download/v$VERSION/" \
-        --link "https://github.com/$REPO_SLUG" --embed-release-notes \
-        -o "$OUT/appcast.xml" "$cast_dir" > "$(log appcast)" 2>&1 \
-        || fail "generate_appcast failed; read $OUT/logs/appcast.log"
-    verify_appcast_signature
-    say "appcast signed and verified against the published key"
-}
-
-# The enclosure's EdDSA signature, checked against the public key the app ships with.
-verify_appcast_signature() {
-    local sig pub
-    sig=$(sed -n 's/.*edSignature="\([^"]*\)".*/\1/p' "$OUT/appcast.xml" | head -1)
-    pub=$(plist_value "$ROOT/Sources/Info.plist" SUPublicEDKey)
-    [ -n "$sig" ] || fail "the appcast carries no EdDSA signature"
-    python3 - "$sig" "$pub" "$ZIP" <<'PY' || fail "the appcast signature does not verify against SUPublicEDKey"
-import base64, subprocess, sys, tempfile
-sig, pub, archive = sys.argv[1:]
-spki = bytes.fromhex("302a300506032b6570032100") + base64.b64decode(pub)
-with tempfile.NamedTemporaryFile(suffix=".der") as key, tempfile.NamedTemporaryFile() as raw:
-    key.write(spki); key.flush()
-    raw.write(base64.b64decode(sig)); raw.flush()
-    sys.exit(subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", key.name,
-                             "-keyform", "DER", "-rawin", "-in", archive, "-sigfile", raw.name],
-                            capture_output=True).returncode)
-PY
-}
-
-# --- notes: renders the release notes and the release-page text beside the artifacts.
-notes() {
-    say "writing the notes"
-    sed -e "s/{{VERSION}}/$VERSION/g" -e "s/{{BUILD}}/$BUILD/g" \
-        "$ROOT/docs/release/RELEASE_NOTES.template.md" > "$OUT/notes.md"
-    sed -e "s/{{VERSION}}/$VERSION/g" -e "s/{{SHA256}}/$(shasum -a 256 "$ZIP" | cut -d' ' -f1)/g" \
-        "$ROOT/docs/release/RELEASE-PAGE.md" > "$OUT/release-page.md"
-    say "written: notes.md, release-page.md"
-}
-
-# --- draft: writes the go-day commands and stops, because the word is the owner's.
-#
-# The push runs from the primary checkout, whose branch is `main` — a public repository
-# should lead with main, not with the branch a release happened to be built on. The main
-# working tree is asked for rather than named, so the file is right on any machine.
-#
-# Everything go-day needs is written here rather than added to the file afterwards. A
-# generated file that has to be edited by hand loses that edit the next time it is
-# generated, and the next time is the next release.
-draft() {
-    say "writing go.sh (nothing runs today)"
-    local primary
-    primary=$(git -C "$ROOT" worktree list --porcelain | sed -n '1s/^worktree //p')
-    cat > "$OUT/go.sh" <<GO
-#!/bin/bash
-# QotaFolio $VERSION ($BUILD) — the commands that publish this release, in order.
-# Run from the primary checkout, on main, with the release committed and tagged and
-# origin pointing at $REPO_SLUG.
-set -euo pipefail
-cd "$primary"
-test "\$(git rev-parse --abbrev-ref HEAD)" = main || { echo "not on main"; exit 1; }
-test -z "\$(git status --porcelain)" || { echo "the tree is not clean"; exit 1; }
-git push origin main
-git push origin v$VERSION
-
-# Drafted first so every asset is in place before anyone is told the release exists.
-gh release create v$VERSION --draft --title "QotaFolio $VERSION" --notes-file "$OUT/release-page.md" \\
-    "$ZIP" "$OUT/appcast.xml" "$OUT/dSYMs.zip"
-gh release edit v$VERSION --draft=false
-GO
-    chmod +x "$OUT/go.sh"
-    (cd "$ARCHIVE/dSYMs" && ditto -c -k --sequesterRsrc . "$OUT/dSYMs.zip")
-    say "prepared: $OUT/go.sh"
-    sed -n '5,99p' "$OUT/go.sh"
-}
-
 # --- triage: reads a crash with the kept dSYMs, or shows the last notary log.
 triage() {
     if [ $# -ge 1 ] && [ -f "$1" ]; then
@@ -370,12 +297,12 @@ sparkle_tool() {
 }
 
 ship() {
-    archive; export_app; verify
+    preflight; archive; export_app; verify
     if [ "$METHOD" = "developer-id" ]; then
         notarize; package; notes; appcast; draft
     else
-        say "rehearsal: notarization, packaging and the draft wait for the developer-id export"
-        notes; appcast
+        # The appcast signs a zip, which only the notarized app is packaged into, and signs with the release's own key.
+        say "rehearsal: notarization, packaging, the notes, the appcast and the draft wait for the developer-id export"
     fi
 }
 
@@ -392,9 +319,10 @@ main() {
         health) health;;
         triage) triage "$@";;
         export) require_settings; export_app "$@";;
-        archive|verify|package|dmg|notarize|staple|appcast|notes|draft|ship)
+        archive|verify|package|dmg|notarize|staple|appcast|notes|draft|preflight|ship)
             require_settings; "$cmd" "$@";;
-        *) fail "unknown step: $cmd (health archive export verify notarize package appcast notes draft ship triage; dmg and staple build an optional disk image)";;
+        *) fail "unknown step: $cmd (health preflight archive export verify notarize package notes appcast draft ship triage; dmg and staple build an optional disk image)";;
     esac
 }
-main "$@"
+# Sourced, the file only defines its steps, so a test can call one.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then main "$@"; fi

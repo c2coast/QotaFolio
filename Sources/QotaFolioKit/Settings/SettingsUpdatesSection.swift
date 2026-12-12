@@ -13,6 +13,8 @@ public struct SettingsUpdatesSection: View {
             switch updater.updateCheckAvailability {
             case .unavailable:
                 Section { SettingsUpdatesUnavailableNotice() }
+            case .notInThisBuild:
+                Section { SettingsUpdatesDevelopmentNotice() }
             case .busy, .ready:
                 controls
             }
@@ -23,15 +25,10 @@ public struct SettingsUpdatesSection: View {
     @ViewBuilder private var controls: some View {
         Section {
             Toggle(
-                qfLocalized("settings.updates.checkAutomatically", defaultValue: "Automatically check for updates", comment: "Sparkle automatic update-check preference."),
-                isOn: updater.checksBinding()
+                qfLocalized("settings.updates.automatic", defaultValue: "Update QotaFolio automatically", comment: "The one update switch: on, QotaFolio looks every hour and installs a new version with no question."),
+                isOn: Binding(get: { updater.isAutomatic }, set: { updater.isAutomatic = $0 })
             )
-
-            Toggle(
-                qfLocalized("settings.updates.downloadAutomatically", defaultValue: "Automatically download and install updates", comment: "Sparkle automatic update-download preference."),
-                isOn: updater.downloadsBinding()
-            )
-            .disabled(!updater.automaticallyChecksForUpdates)
+            .accessibilityIdentifier("qotafolio.settings.updates.automatic")
         }
 
         Section {
@@ -76,5 +73,24 @@ struct SettingsUpdatesUnavailableNotice: View {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("qotafolio.settings.updates.unavailable")
+    }
+}
+
+/// The one sentence a development build shows in place of the update controls. It has no updater, so that it never
+/// replaces itself with the release, and nothing is wrong.
+struct SettingsUpdatesDevelopmentNotice: View {
+    var body: some View {
+        Label(
+            qfLocalized(
+                "settings.updates.development",
+                defaultValue: "This is a development build of QotaFolio. It does not update itself, so that it never replaces itself with the release.",
+                comment: "Shown in place of the update controls in a development build, which has no updater."
+            ),
+            systemImage: "hammer"
+        )
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("qotafolio.settings.updates.development")
     }
 }

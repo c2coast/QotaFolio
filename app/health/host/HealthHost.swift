@@ -17,6 +17,8 @@ public struct HealthHost {
     let deckIsOn: @MainActor () -> Bool
     /// The connection and why the last press of Connect failed, or nil for a build that connects nothing.
     let claudeCode: @MainActor () -> (connection: Connection, failure: String?)?
+    /// Whether QotaFolio updates itself, or nil for a build that has no updater.
+    let updating: @MainActor () -> Updating?
     /// The login item, or nil for an identity that has none.
     let login: @MainActor () -> LoginFact?
     let panesAreAllowed: @MainActor () -> Bool
@@ -30,13 +32,15 @@ public struct HealthHost {
         refusal: @escaping @MainActor (QotaFolioModel.AccountID) -> String?,
         deckIsOn: @escaping @MainActor () -> Bool,
         claudeCode: @escaping @MainActor () -> (connection: Connection, failure: String?)?,
+        updating: @escaping @MainActor () -> Updating?,
         login: @escaping @MainActor () -> LoginFact?,
         panesAreAllowed: @escaping @MainActor () -> Bool = { PaneAccess.isAllowed },
         panesMayAsk: Bool = PaneAccess.mayAsk,
         paneNames: [String] = AccessSettings.current.paneNames
     ) {
         (self.version, self.accounts, self.newestReadings, self.refusal) = (version, accounts, newestReadings, refusal)
-        (self.deckIsOn, self.claudeCode, self.login, self.panesAreAllowed, self.paneNames) = (deckIsOn, claudeCode, login, panesAreAllowed, paneNames)
+        (self.deckIsOn, self.claudeCode, self.updating, self.login, self.panesAreAllowed, self.paneNames)
+            = (deckIsOn, claudeCode, updating, login, panesAreAllowed, paneNames)
         self.panesMayAsk = panesMayAsk
     }
 
@@ -52,7 +56,7 @@ public struct HealthHost {
         return HealthFacts(
             accounts: said, connection: link?.connection, connectFailure: link?.failure, deckIsOn: deckIsOn(),
             panesAreAllowed: panesAreAllowed(), panesMayAsk: panesMayAsk, paneNames: paneNames,
-            login: login(), sessions: SessionsFact(weeks: weeks, accounts: kept, newest: newestReadings())
+            updating: updating(), login: login(), sessions: SessionsFact(weeks: weeks, accounts: kept, newest: newestReadings())
         )
     }
 

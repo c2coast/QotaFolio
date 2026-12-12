@@ -21,7 +21,10 @@ final class ProductionAppRuntime {
     private let visibility: PersistedAccountVisibilityController
     private let scheduler: AppCandidacyScheduler
 
-    private let updater: any AppUpdater
+    /// Sparkle, as the app runs it: whether this copy updates itself, `updating()`, and the switch, `isAutomatic`.
+    /// Only the release identity has one. A development build and a lane have none, and their Updates tab is shown by
+    /// a stand-in that asks no server.
+    let updater: Updater?
     /// The Health list reads it, for the line about opening at login.
     let launchAtLogin: any LoginAtStartupControlling
 
@@ -51,7 +54,7 @@ final class ProductionAppRuntime {
     /// The app on the Mac's own edges.
     static func make() async throws -> ProductionAppRuntime {
         let log = ProductionRedactingLogger()
-        return try await make(on: .mac(identity: .current, log: log), log: log)
+        return try await make(on: .mac(identity: .current), log: log)
     }
 
     /// The app on the edges it is handed. Everything above them is the same code, whichever they are.
@@ -138,7 +141,9 @@ final class ProductionAppRuntime {
         // installed with the status item below.
         let panelShortcut = GlobalShortcutStore()
 
-        let updater = edges.updater
+        // What Settings and the menu show, and the updater behind it, which only the release identity has.
+        let updates = edges.updates.shown
+        let updater = edges.updates.updater
         let launchAtLogin = edges.launchAtLogin
 
         // The privacy blanket and the alerts. Both keep their preferences in the app's own
@@ -181,10 +186,11 @@ final class ProductionAppRuntime {
 
         let settingsRoute = ProductionSettingsRoute()
         let health = HealthBoard(defaults: .standard, actions: .app(
-            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser
+            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser,
+            updateAutomatically: { updater?.isAutomatic = true }
         ))
         let statusMenu = ProductionStatusMenuController(
-            updater: updater.settings,
+            updater: updates,
             store: store,
             privacy: privacy,
             openSettings: settingsRoute.openSettings
@@ -262,7 +268,7 @@ final class ProductionAppRuntime {
         )
 
         let settingsPresenter = SettingsWindowPresenter(
-            updater: updater.settings,
+            updater: updates,
             launchAtLogin: launchAtLogin,
             catalog: catalog,
             addFlow: accountLifecycle,
@@ -333,7 +339,7 @@ final class ProductionAppRuntime {
         accountLifecycle: AccountLifecycleCoordinator,
         visibility: PersistedAccountVisibilityController,
         scheduler: AppCandidacyScheduler,
-        updater: any AppUpdater,
+        updater: Updater?,
         launchAtLogin: any LoginAtStartupControlling,
         privacy: ScreenPrivacy,
         alertPreferences: AlertPreferences,
@@ -387,7 +393,9 @@ final class ProductionAppRuntime {
     func start() {
         guard !started else { return }
         started = true
-        updater.start()
+        // The person uses QotaFolio while its panel is open, and while a sign-in waits on him in the browser, which is
+        // then the active app: an install would quit the app under the sign-in.
+        updater?.start(inUse: { [store, accountLifecycle] in store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
         // The blanket watches for a shared screen from here on; the deliverer watches the
@@ -466,7 +474,7 @@ final class ProductionAppRuntime {
         }
 
         visibility.cancelObservation()
-        updater.stop()
+        updater?.stop()
         statusItem.remove()
     }
 

@@ -11,6 +11,7 @@ public struct HealthActions {
     public var connectClaudeCode: @MainActor () -> Void
     public var turnDeckOn: @MainActor () -> Void
     public var allowPanes: @MainActor () -> Void
+    public var updateAutomatically: @MainActor () -> Void
     public var openAtLogin: @MainActor () -> Void
     public var openLoginItemsSettings: @MainActor () -> Void
 
@@ -20,12 +21,14 @@ public struct HealthActions {
         connectClaudeCode: @escaping @MainActor () -> Void,
         turnDeckOn: @escaping @MainActor () -> Void,
         allowPanes: @escaping @MainActor () -> Void,
+        updateAutomatically: @escaping @MainActor () -> Void,
         openAtLogin: @escaping @MainActor () -> Void,
         openLoginItemsSettings: @escaping @MainActor () -> Void
     ) {
         (self.addAccount, self.signIn, self.connectClaudeCode, self.turnDeckOn)
             = (addAccount, signIn, connectClaudeCode, turnDeckOn)
-        (self.allowPanes, self.openAtLogin, self.openLoginItemsSettings) = (allowPanes, openAtLogin, openLoginItemsSettings)
+        (self.allowPanes, self.updateAutomatically) = (allowPanes, updateAutomatically)
+        (self.openAtLogin, self.openLoginItemsSettings) = (openAtLogin, openLoginItemsSettings)
     }
 
     @MainActor func perform(_ action: HealthLine.Step.Action, subject: HealthLine.Subject?) {
@@ -35,6 +38,7 @@ public struct HealthActions {
         case .connectClaudeCode: connectClaudeCode()
         case .turnDeckOn: turnDeckOn()
         case .allowPanes: allowPanes()
+        case .updateAutomatically: updateAutomatically()
         case .openAtLogin: openAtLogin()
         case .openLoginItemsSettings: openLoginItemsSettings()
         }

@@ -8,8 +8,8 @@
   1. With no hub at the lane's socket: exit 2, and the first line of the list, which says QotaFolio is not running and what to do.
   2. Against tools/hub with --health, the app's real hub with a stand-in Mac in the place of the app's host: exit 0, and
      the whole list, line by line, against the text written below by hand. The stand-in Mac has one account signed in
-     and one whose refresh was refused, Claude Code not connected, the Deck on, no permission to read iTerm2's panes, no
-     login item, and no session at work.
+     and one whose refresh was refused, Claude Code not connected, the Deck on, no permission to read iTerm2's panes, updates
+     on, no login item, and no session at work.
   3. After a session posts the week of a plan that no account of the stand-in has, then after it posts a plan with no
      weekly limit: the Sessions line says each case. The session's seat is this script's own process.
   4. Against tools/hub with no health host, as an older app would be: exit 5 and its sentence.
@@ -30,6 +30,7 @@ PANES = ("needs you  Reading iTerm2's panes: QotaFolio is not allowed to read iT
          + " If it is on already, remove it with the minus button, then press Allow… again.")
 CLAUDE = ("needs you  Claude Code: Claude Code is not connected to QotaFolio.\n"
           + STEP + "Press Connect Claude Code in QotaFolio's Settings. After you connect, type /reload-plugins in any Claude Code session that is already open.")
+UPDATES = "ok         Updates: QotaFolio looks for a new version every hour and installs it by itself."
 BETA = ('broken     Account Beta: Beta needs sign-in. Anthropic would not renew it and said: "Refresh token not found or invalid".\n'
         + STEP + "Sign in to Beta again from QotaFolio's panel.")
 
@@ -39,7 +40,7 @@ def stand_in(sessions, summary):
     return "\n".join([
         "ok         QotaFolio: QotaFolio stand-in is running.",
         "ok         Account Alpha: Alpha is signed in.",
-        BETA, CLAUDE, "ok         The Deck: The Deck shows over iTerm2.", PANES, sessions, "", summary,
+        BETA, CLAUDE, "ok         The Deck: The Deck shows over iTerm2.", PANES, UPDATES, sessions, "", summary,
     ]) + "\n"
 
 

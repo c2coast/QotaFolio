@@ -26,10 +26,10 @@ struct ConnectTests {
     func board(_ connection: ClaudeCodeConnection?) -> HealthBoard {
         let host = HealthHost(
             version: "1.12.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
-            claudeCode: { connection?.reading() }, login: { nil }, panesAreAllowed: { true }, paneNames: ["Accessibility"]
+            claudeCode: { connection?.reading() }, updating: { nil }, login: { nil }, panesAreAllowed: { true }, paneNames: ["Accessibility"]
         )
         let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {},
-                                    openAtLogin: {}, openLoginItemsSettings: {})
+                                    updateAutomatically: {}, openAtLogin: {}, openLoginItemsSettings: {})
         let board = HealthBoard(defaults: UserDefaults(suiteName: root.appending(path: "preferences").path)!, actions: nothing)
         board.attach(read: { host.lines(weeks: []) }, connectClaudeCode: { connection?.connect() })
         return board

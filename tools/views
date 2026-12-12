@@ -4,17 +4,22 @@
 # set up; one step left; everything set up; an app run from a disk image, which cannot connect Claude Code; and a part
 # broken: a sign-in that ended, a link to another copy of the app, a Deck turned off and a session at work on an
 # account that is not in QotaFolio; and a build under the release's identifier that is not the signed release, which never
-# asks to read iTerm2's panes. Then a first launch whose person presses Connect Claude Code through the app's own
+# asks to read iTerm2's panes. The line for updates is drawn in each of its four states, in the moments where a person would meet
+# them: on at a first launch and when all is set, switched off at one step left, from a disk image at read-only, and failing at broken.
+# Then a first launch whose person presses Connect Claude Code through the app's own
 # connection and host in a scratch home, once where the link is made and once where ~/.claude/skills cannot be
-# written. Then Uninstall's confirmation, and its end with nothing left, one thing left and two. A moment whose first
+# written. Then Uninstall's confirmation, and its end with nothing left, one thing left and two. Then Settings' Updates
+# tab: the switch on and off, an updater that did not start, and a development build. A moment whose first
 # steps are over draws no panel.
 #
 #   tools/views [folder]
 #
-# It writes <moment>-settings-<light|dark>.png, <moment>-panel-<light|dark>.png and uninstall-<screen>-<light|dark>.png
+# It writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png, <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png
 # into the folder, or into $TMPDIR/qf-views, and prints, for each moment, the summary, the first steps and each file's path.
 # The panel's glass needs a desktop behind it, which a file has not, so the slab is drawn opaque in its tint, and the
-# first launch is the real empty state with its footer. Settings' tab is drawn at the size of the tab's content.
+# first launch is the real empty state with its footer. Settings' tab is drawn as its window shows it, in a tab view at
+# the window's size, whose tab bar a file draws with no label. Its list scrolls when its lines are more than the window
+# shows, and the -settings-end picture is then the list scrolled to its end.
 #
 # The tool is the project's target `views-tool`, which links the app's framework. Only the app scheme builds that
 # framework as the app links it, so this script builds the app scheme into .build/DerivedData, where make test builds

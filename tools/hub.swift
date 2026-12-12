@@ -78,7 +78,7 @@ enum HubTool {
                 AccountFact(id: AccountID("alpha"), name: "Alpha", provider: "Anthropic", signedIn: true),
                 AccountFact(id: AccountID("beta"), name: "Beta", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid"),
             ],
-            connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"], login: nil,
+            connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"], updating: .automatic, login: nil,
             sessions: SessionsFact(weeks: weeks, accounts: accounts, newest: [])
         )
         return Health.text(facts, version: "stand-in")
