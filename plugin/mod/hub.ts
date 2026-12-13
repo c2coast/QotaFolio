@@ -6,6 +6,7 @@
 
 import { runQota, type Words } from './qota.ts'
 import type { Room } from './room.ts'
+import { costOf, spentOf } from './spent.ts'
 import type { Listed, Statement } from './statement.ts'
 
 export const POST_MS = 300 // a post's wait: a paused app holds every exit for its timeout
@@ -100,11 +101,16 @@ export function listedOf(list: unknown, t: number): Listed[] {
     window: count(a.contextWindowSize),
     startedAt: time(a.startTime) ?? t,
     lastAt: time(a.lastRequest?.at),
+    ...cost(a.cost?.usd),
   }))
 }
 
 /** A teammate has an address in its team, and one in a pane of its own has it as its id. */
 export const kindOf = (teammateId: unknown, id: string): Listed['kind'] => (!teammateId ? 'subagent' : teammateId === id ? 'pane' : 'teammate')
+const cost = (v: unknown): { cost?: number } => {
+  const usd = costOf(v)
+  return usd === null ? {} : { cost: usd }
+}
 const text = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 export const word = (v: unknown): string | null => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null)
 const count = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000_000 ? (v as number) : null)
@@ -207,13 +213,14 @@ async function post($: any, hub: Hub): Promise<void> {
   if (hub.off) return // retired while it waited
   const asked = Date.now() // an agent launched while the list is on its way is not in it
   const list = await $.agent.list()
+  const spent = await spentOf($) // just after the list, so that the agents' costs and the total are of one moment
   if (hub.off) return
   const now = Date.now()
   hub.earliest = now + GAP_MS
   hub.changed = false
   hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
   const agents = hub.room.statements(hub.want)
-  const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }) }
+  const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }), ...spent }
   let answer: { status: number; text: string }
   try {
     answer = await $.http.fetch('http://qotafolio/v2/session', {
@@ -274,7 +281,7 @@ function answerOf(answer: { status: number; text: string }): { want: string[]; o
 /** The post's body, the one place it is made. Every string in it is made well formed first, each half of a pair of
  * units becoming U+FFFD, because the app's decoder refuses a row for one half emoji, and the text can come from Claude
  * Code already broken. Claude Code 2.1.332 and 2.1.334 both have toWellFormed. */
-function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus }; agents: Statement[] }): string {
+function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus; cost?: number; conversation?: string }; agents: Statement[] }): string {
   return JSON.stringify(post, (_, value) => (typeof value === 'string' ? value.toWellFormed() : value))
 }
 

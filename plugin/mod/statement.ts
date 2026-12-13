@@ -41,6 +41,7 @@ export type Statement = {
   endedAt: number | null
   failure: string | null
   text: number
+  cost?: number // dollars: the list entry's cost, there only when the entry says one
   lines?: Line[]
 }
 
@@ -61,6 +62,7 @@ export type Listed = {
   window: number | null
   startedAt: number
   lastAt: number | null
+  cost?: number // dollars, as the entry says them; left out when it has none or the app cannot read it
 }
 
 export type Usage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; model?: string }

@@ -174,12 +174,15 @@ test("a row that holds half an emoji is posted as a body that holds none", async
 });
 
 test("a session started again in this copy of the mod retires the Room it had: only the new session posts", async () => {
+  // Every post also reads the conversation's id, so the id follows the starts and not the calls.
   let started = 0;
-  const state = mac({ run: no, fetch: answers(), session: { id: async () => `session-${++started}` } });
+  const state = mac({ run: no, fetch: answers(), session: { id: async () => `session-${started}` } });
+  started++;
   await begin(state);
   await spawn(state, "a1");
   await settle();
   const before = posts(state).length;
+  started++;
   await begin(state);
   await drain(state);
   const after = posts(state).slice(before).map((p) => p.body.session.id);
