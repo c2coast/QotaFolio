@@ -34,7 +34,7 @@ A routine `codex login` elsewhere can invalidate QotaFolio's own ChatGPT grant; 
 
 ## Uninstalling
 
-Use **Settings → General → Uninstall QotaFolio…**, especially on a shared Mac. It removes everything QotaFolio put on this Mac for the current macOS user: the sign-ins it holds, your account list with its history, your settings, its update files, its `~/.local/bin/qota` link, its link in Claude Code's skills folder, and its entry under Privacy & Security. It then moves itself to the Trash and quits. Your provider accounts are untouched: nothing is cancelled or deleted at Anthropic or OpenAI. If a part does not go, QotaFolio names it and says how to remove it by hand.
+Use **Settings → General → Uninstall QotaFolio…**, especially on a shared Mac. It removes everything QotaFolio put on this Mac for the current macOS user: the sign-ins it holds, your account list with its history and its record of your Claude Code sessions' work, your settings, its update files, its `~/.local/bin/qota` link, its link in Claude Code's skills folder, and its entry under Privacy & Security. It then moves itself to the Trash and quits. Your provider accounts are untouched: nothing is cancelled or deleted at Anthropic or OpenAI. If a part does not go, QotaFolio names it and says how to remove it by hand.
 
 ## Trust
 
