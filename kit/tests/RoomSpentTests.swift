@@ -139,6 +139,40 @@ struct RoomSpentTests {
         #expect(Self.spent(seat.post(800, "c1", 0.24, Self.agent("aec322", Self.sonnet, 0.07)), [Self.sonnet: 0.0083]))
     }
 
+    /// The app starts while a Haiku agent, launched at 0:00, is idle and off Claude Code's list, at $3.30. Its seat's first
+    /// post, at 0:10, says $5.00. At 1:00 the agent is resumed: the list says it at $3.30 again, and the conversation at
+    /// $5.30, so the main loop spent the $0.30. At 2:00 the agent says $3.45 and the conversation $5.50.
+    @Test("An agent at work before the seat's memory began, which no post named, is read from the cost it first says")
+    func agentBeforeTheStart() {
+        var seat = Seat(pid: 100, session: "s")
+        #expect(seat.post(10, "c1", 5.0) == Taken())
+        #expect(Self.spent(seat.post(60, "c1", 5.3, Self.agent("old", Self.haiku, 3.3, started: 0)), [Self.opus: 0.3]))
+        #expect(Self.spent(seat.post(120, "c1", 5.5, Self.agent("old", Self.haiku, 3.45, started: 0)), [Self.haiku: 0.15, Self.opus: 0.05]))
+    }
+
+    /// A `/resume` at 0:50 swaps in c1's stored $2.00. An agent of c1, launched at 0:01 and not on the list then, is
+    /// resumed and says $1.50 at 1:20, with the conversation at $2.10; at 1:30 it says $1.55, with the conversation at $2.20.
+    @Test("After a /resume, an agent of the resumed conversation that no post named is read from the cost it first says")
+    func agentBeforeTheResume() {
+        var seat = Seat(pid: 100, session: "s")
+        _ = seat.post(1, "c2", 0.4)
+        #expect(seat.post(50, "c1", 2.0) == Taken())
+        #expect(Self.spent(seat.post(80, "c1", 2.1, Self.agent("old", Self.haiku, 1.5, started: 1)), [Self.opus: 0.1]))
+        #expect(Self.spent(seat.post(90, "c1", 2.2, Self.agent("old", Self.haiku, 1.55, started: 1)), [Self.haiku: 0.05, Self.opus: 0.05]))
+    }
+
+    /// a1 ends at 1:00 at $0.05, and Claude Code keeps it on its list, as an interactive session does. Its row leaves the
+    /// Room at 11:00, and the posts at 11:40 and 11:41 still name it, ended at 1:00.
+    @Test("An ended agent that the list still names after its row left the Room is not finished again")
+    func endedLongAgo() {
+        var seat = Seat(pid: 100, session: "s")
+        _ = seat.post(1, "c1", 0.1, Self.agent("a1", Self.sonnet, 0.02))
+        let ended = Self.agent("a1", Self.sonnet, 0.05, "finished", ended: 60)
+        #expect(Self.spent(seat.post(60, "c1", 0.2, ended), [Self.sonnet: 0.03, Self.opus: 0.07], finished: [Self.run("a1", Self.sonnet, started: 1, ended: 60, 0.05)]))
+        #expect(seat.post(700, "c1", 0.2, ended) == Taken())
+        #expect(seat.post(701, "c1", 0.2, ended) == Taken())
+    }
+
     @Test("A failed agent at $0, and one that says no cost, finish nothing and spend nothing")
     func failedAgent() {
         var seat = Seat(pid: 100, session: "s")

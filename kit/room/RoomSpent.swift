@@ -8,9 +8,14 @@ import Foundation
 ///   when either post says no conversation or no cost, when the conversation is another, or when its cost fell. That is
 ///   the first post of a process or of the app, a `/clear`, a `/resume`, which swaps in the resumed conversation's stored
 ///   total, and a copy of the mod that says costs taking over from one that did not. Otherwise the conversation's rise is
-///   shared out: each agent the post names, but the main loop, gets the rise of its own cost under its model, from 0 for
-///   an agent the seat did not hold or held with no cost, and 0 when its cost fell; the main loop gets what is left,
-///   under its own model. So the dollars of a post always add up to the conversation's rise.
+///   shared out: each agent the post names, but the main loop, gets the rise of its own cost under its model, and 0 when
+///   its cost fell; the main loop gets what is left, under its own model. So the dollars of a post always add up to the
+///   conversation's rise.
+/// - **Where an agent's rise starts.** From the cost the seat last held for it. An agent no post of the conversation has
+///   named yet starts from 0 when it started after the seat's memory began, because everything it cost is in the rises
+///   the seat has seen. One that started before, at work while the app was not running or in a conversation a `/resume`
+///   brought back, starts from the cost it first says, because its past is in no rise the seat has seen: its part of that
+///   post falls to the main loop.
 /// - **What is left may be below zero.** The mod reads the agents' costs a moment before the conversation's, so one post
 ///   can give an agent a rise that the conversation's total held a post earlier. The next post evens it out, so it is not
 ///   clamped.
@@ -23,8 +28,10 @@ import Foundation
 /// - **A part with no model** stays in what is left, and the main loop's part with no model is not kept. A part of less
 ///   than a billionth of a dollar either way is what subtracting two totals leaves, and is nothing.
 /// - **The finished agents** are each agent the post says has ended, failed or stopped included, that the seat did not
-///   hold as ended, with a cost above zero and a model, and with its end never before its start, which the record holds.
-///   An agent that is resumed and ends again is finished again.
+///   hold as ended and that ended less than ten minutes before, with a cost above zero and a model, and with its end never
+///   before its start, which the record holds. Claude Code can list an ended agent until the session ends, and the seat
+///   lets its row go after ten minutes, so the age keeps such an agent from being finished at every post. An agent that is
+///   resumed and ends again is finished again.
 extension Seat {
     /// What `post`, which this seat has just taken, spent since the seat as it was, `before`, and the cost each agent
     /// says, kept for the next post. Nil when it spent nothing.
@@ -33,8 +40,8 @@ extension Seat {
         let finished = rows.compactMap { run($0, endedBefore: before?.agents[$0.id]?.status.ended ?? false, at: now) }
         let week: ResetTime? = if case .resets(let time) = SessionWeek(session.limits) { time } else { nil }
         let spent = Spent(at: Self.date(now), week: week, dollars: before.map { dollars(of: rows, since: $0) } ?? [:], finished: finished)
-        if session.conversation != before?.session.conversation { costs = [:] }
-        for row in rows { costs[row.id] = row.cost ?? costs[row.id] }
+        if session.conversation != before?.session.conversation { (costs, costsSince) = ([:], now) }
+        for row in rows { costs[row.id] = row.cost ?? costs[row.id] ?? 0 }
         return spent.isEmpty ? nil : spent
     }
 
@@ -45,8 +52,9 @@ extension Seat {
         var parts: [String: Double] = [:]
         var left = total - was
         for row in rows {
-            guard let model = row.model, let cost = row.cost else { continue }
-            let part = max(0, cost - (before.costs[row.id] ?? 0))
+            guard let model = row.model, let cost = row.cost,
+                  let was = before.costs[row.id] ?? (row.startedAt >= before.costsSince ? 0 : nil) else { continue }
+            let part = max(0, cost - was)
             parts[model, default: 0] += part
             left -= part
         }
@@ -56,7 +64,7 @@ extension Seat {
 
     /// The agent's run, when this post first says that it ended.
     private func run(_ row: AgentSaid, endedBefore: Bool, at now: Int64) -> AgentRun? {
-        guard row.status.ended, !endedBefore, let cost = row.cost, cost > 0, let model = row.model else { return nil }
+        guard row.status.ended, !endedBefore, !row.gone(at: now), let cost = row.cost, cost > 0, let model = row.model else { return nil }
         let end = max(row.endedAt ?? now, row.startedAt)
         return AgentRun(agent: row.id, model: model, effort: row.effort, startedAt: Self.date(row.startedAt), endedAt: Self.date(end), dollars: cost)
     }

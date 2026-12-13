@@ -220,6 +220,8 @@ nonisolated struct Seat: Sendable {
     var lastPost: Int64
     /// The cost each agent last said in the present conversation, kept after its row leaves: `RoomSpent.swift` reads it.
     var costs: [String: Double] = [:]
+    /// When that memory began: the seat's first post of the present conversation. Set with `costs`.
+    var costsSince: Int64 = 0
     /// The Room's count of changes when this seat last changed.
     var revision = 0
 
