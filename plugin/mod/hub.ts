@@ -262,7 +262,8 @@ async function post($: any, hub: Hub, ending = false): Promise<void> {
     hub.off = true // a newer copy of the mod posts this session now
     return
   }
-  if (answer.status === 200) hub.room.take({ t: Date.now(), ev: 'answered', agents: agents.map(a => a.id) })
+  // The agents whose end this post said: one the list let go after the post was made is still to be said.
+  if (answer.status === 200) hub.room.take({ t: Date.now(), ev: 'answered', agents: agents.filter(a => a.endedAt !== null).map(a => a.id) })
   if (read.want.length > 0) {
     hub.want = new Set(read.want)
     hub.changed = hub.urgent = true

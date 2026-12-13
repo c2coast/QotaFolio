@@ -143,3 +143,25 @@ test("the session's end makes one last post, with the cost as it is then, before
   assert.equal(before, 0.30402, "the end step runs after a post that says the last turn's cost");
   assert.deepEqual(posts(state).at(-1).body.agents.map((a) => a.id), ["main"], "the last post says the agents of the list taken before");
 });
+
+test("an agent whose end comes while a post that says it at work is on its way is said ended in a post after it", async () => {
+  // The cast cards-8 on Claude Code 2.1.346, headless: owners ends while the post that says it at work at $0.20032 is on
+  // its way, inside its report the list holds it at $0.30048, and the next report's list no longer names it. The answer
+  // to the post on its way does not let its last entry go, because that post did not say its end.
+  const held = [];
+  const fetch = () => new Promise((answer) => held.push(() => answer({ status: 200, text: '{"want":[]}' })));
+  const list = [entry("owners", { cost: { usd: 0.20032 } }), entry("tickets", { cost: { usd: 4.00864 } })];
+  const state = mac({ run: no, fetch, list });
+  await begin(state);
+  assert.equal(held.length, 1, "a post is on its way");
+  state.list[0].cost = { usd: 0.30048 };
+  await hook("agent.report")(state.$, { agentId: "owners", status: "completed", text: "done" }, async (e) => (state.list.splice(0, 1), e));
+  await hook("agent.report")(state.$, { agentId: "tickets", status: "completed", text: "done" }, async (e) => e);
+  for (let i = 0; i < 5; i++) {
+    while (held.length) held.shift()();
+    await flush(state);
+  }
+  const ended = posts(state).map((p) => row(p, "owners")).filter((a) => a?.status === "finished");
+  assert.ok(ended.length > 0, "a post says the end of owners");
+  assert.equal(ended[0].cost, 0.30048);
+});
