@@ -226,7 +226,7 @@ struct HubTests {
     @Test("The hub refuses a socket's path over 103 bytes, and removes the socket's file when it stops")
     func theSocketsFile() async throws {
         let long = URL(filePath: "/tmp/" + String(repeating: "p", count: 99))
-        await #expect(throws: HubError.tooLong(path: long.path, bytes: 104)) { try await Hub(socket: long).start() }
+        await #expect(throws: HubError.tooLong(path: long.path, bytes: 104)) { try await Hub(socket: long, spent: { _ in }).start() }
         try await withHub(at: Self.now) { hub, socket in
             #expect(FileManager.default.fileExists(atPath: socket.path))
             await hub.stop()
@@ -293,7 +293,7 @@ struct HubTests {
     @Test("A hub that cannot bind says that bind failed, and why")
     func bindFails() async {
         let socket = URL(filePath: NSTemporaryDirectory()).appending(path: "no-folder-\(getpid())/h.sock")
-        await #expect(throws: HubError.failed(call: "bind", errno: ENOENT)) { try await Hub(socket: socket).start() }
+        await #expect(throws: HubError.failed(call: "bind", errno: ENOENT)) { try await Hub(socket: socket, spent: { _ in }).start() }
     }
 
     @Test("A question to a socket nobody listens on hears that the app is not running")

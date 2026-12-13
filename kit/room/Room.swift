@@ -17,6 +17,8 @@ import Foundation
 /// - An ended agent leaves ten minutes after it ended: at the next post, or when the hub calls `leave(at:)` at
 ///   `nextLeave`. A seat leaves when its process ends.
 /// - Each agent gets a number in launch order, never reused in the room. The main loop is `lead`.
+/// - A post that says costs says what it spent since the seat's post before it, in `Taken.spent`, by the rule at the
+///   head of `RoomSpent.swift`.
 /// - A teammate in a pane of its own posts from its own seat, which names its id in its team. Its lead is the seat
 ///   whose post has a row of kind `pane` with that id, and its room is its lead's: its main loop fills the lead's entry for it, and
 ///   its agents print under that entry and draw their numbers from the lead's room. A teammate that no seat's post
@@ -33,19 +35,21 @@ public nonisolated struct Room: Sendable {
 
     public init() {}
 
-    /// Keeps what a session said, and says what the hub answers.
+    /// Keeps what a session said, and says what the hub answers and what the post spent.
     public mutating func take(_ post: SessionPost, from pid: Int32, at now: Int64) -> Taken {
         let fresh = seats[pid]?.session.id != post.session.id
         if !fresh, let loaded = seats[pid]?.session.loaded, post.session.loaded ?? -1 < loaded { return Taken(older: true) }
+        let before = fresh ? nil : seats[pid]
         if fresh {
             seats = seats.filter { $0.value.session.id != post.session.id }
             seats[pid] = Seat(session: post.session, lastPost: now)
         }
         let want = seats[pid]?.replace(with: post, at: now) ?? []
+        let spent = seats[pid]?.spent(by: post, since: before, at: now)
         touch(pid)
         _ = drop(at: now)
         number()
-        return Taken(want: want)
+        return Taken(want: want, spent: spent)
     }
 
     /// Lets go of every agent that ended ten minutes or more before `now`. True when one left.
@@ -193,15 +197,17 @@ public nonisolated struct Room: Sendable {
     }
 }
 
-/// What the Room did with a post, which the hub answers with.
+/// What the Room did with a post, which the hub answers with, and what the post spent, which the hub hands its host.
 public nonisolated struct Taken: Sendable, Equatable {
     /// The agents whose lines the seat lacks, in the post's order. The mod's next post carries their lines.
     public var want: [String]
     /// The post came from a copy of the mod older than the seat's, and changed nothing.
     public var older: Bool
+    /// What the post spent since the seat's post before it. Nil when it spent nothing, and for an older copy's post.
+    public var spent: Spent?
 
-    public init(want: [String] = [], older: Bool = false) {
-        (self.want, self.older) = (want, older)
+    public init(want: [String] = [], older: Bool = false, spent: Spent? = nil) {
+        (self.want, self.older, self.spent) = (want, older, spent)
     }
 }
 
