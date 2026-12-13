@@ -62,11 +62,17 @@ const LATEST = 4_102_444_800_000 // 1 January 2100, the latest time the app read
 /** Holds the session's limits and posts them when they change. An answer that carries none, such as an
  * error's, keeps the last ones. */
 export function noteLimits($: any, hub: Hub, rateLimits: unknown): void {
-  const limits = limitsOf(rateLimits)
-  if (limits.length === 0 || JSON.stringify(limits) === JSON.stringify(hub.limits)) return
-  hub.limits = limits
+  if (!holdLimits(hub, rateLimits)) return
   hub.changed = true
   kick($, hub)
+}
+
+/** Keeps the limits that `rateLimits` holds, and says whether they changed. An empty list keeps the last ones. */
+function holdLimits(hub: Hub, rateLimits: unknown): boolean {
+  const limits = limitsOf(rateLimits)
+  if (limits.length === 0 || JSON.stringify(limits) === JSON.stringify(hub.limits)) return false
+  hub.limits = limits
+  return true
 }
 
 /** Whether the session's terminal pane has the focus, as Claude Code says it: the engine's state `focus`. */
@@ -225,8 +231,11 @@ async function post($: any, hub: Hub): Promise<void> {
   // At a `-p` run's end Claude Code has no list to give, also to a post that a turn's end made just before: the post
   // says the agents of the list taken before, and the posts go on, so the session's end still makes its last.
   const list = await $.agent.list().catch(() => null)
-  const spent = await spentOf($) // just after the list, so that the agents' costs and the total are of one moment
+  const { spent, rateLimits } = await spentOf($) // just after the list, so that the agents' costs and the total are of one moment
   if (hub.off) return
+  // The week from the same read as the cost: a first turn's agents spend before its turn ends and says the limits, and
+  // a post with a cost and no week would lose its dollars. This post carries them, so nothing more is posted for them.
+  holdLimits(hub, rateLimits)
   const now = Date.now()
   hub.earliest = now + GAP_MS
   hub.changed = false

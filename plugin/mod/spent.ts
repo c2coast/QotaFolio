@@ -13,11 +13,13 @@ export function costOf(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MOST ? v : null
 }
 
-/** What the session has spent as of now: the dollars of its present conversation and that conversation's id. Both
- * are read just after Claude Code's list, so that the agents' costs and the total are of nearly the same moment. A
- * session whose usage does not say a cost, or whose id cannot be read, says nothing: the id goes only with the cost. */
-export async function spentOf($: any): Promise<{ cost?: number; conversation?: string }> {
+/** What the session says of itself as of now, from one read of its usage: what it has spent, the dollars of its present
+ * conversation and that conversation's id, and the limits Claude Code holds at that moment. It is read just after
+ * Claude Code's list, so that the agents' costs and the total are of nearly the same moment, and the limits come from
+ * the same read as the cost, so that a post that says a cost says the week it falls in whenever Claude Code knows it.
+ * A session whose usage does not say a cost, or whose id cannot be read, says no spend: the id goes only with the cost. */
+export async function spentOf($: any): Promise<{ spent: { cost?: number; conversation?: string }; rateLimits: unknown }> {
   const [usage, id] = await Promise.all([$.session.usage().catch(() => undefined), $.session.id().catch(() => undefined)])
   const cost = costOf(usage?.cost?.usd)
-  return cost !== null && typeof id === 'string' && id !== '' ? { cost, conversation: id } : {}
+  return { spent: cost !== null && typeof id === 'string' && id !== '' ? { cost, conversation: id } : {}, rateLimits: usage?.rateLimits }
 }

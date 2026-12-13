@@ -85,7 +85,30 @@ test("the start asks for the session's usage once for the window and the limits,
   await spawn(state, "a1");
   await flush(state);
   assert.equal(asked, 1 + state.calls.fetch.length, "after the start, one read of usage for each post and no more");
-  assert.deepEqual(state.calls.fetch.at(-1).body.session.limits, first.session.limits, "the limits are those the start and the measures said: a post's read of usage does not change them");
+  assert.deepEqual(state.calls.fetch.at(-1).body.session.limits, first.session.limits, "the same limits as the start's: the post's read of usage says them too");
+});
+
+test("a first turn's agent spends before any measure: the post that says the cost says the week from the same read", async () => {
+  // A new session knows no week until its first answer, and session.measure comes only at the turn's end. Here the
+  // start's read says no cost and no limits; then the first answer comes back, with $0.25 and the limits, and the main
+  // loop launches an agent before the turn ends. Worked out by hand: that agent's post says cost 0.25 and the week.
+  let answered = false;
+  const state = mac({
+    run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }),
+    fetch: async () => ({ status: 200, text: '{"want":[]}' }),
+    session: { usage: async () => (answered ? { cost: { usd: 0.25 }, rateLimits: rate(WEEK) } : { cost: { usd: 0 }, rateLimits: [] }) },
+  });
+  await begin(state);
+  await flush(state);
+  assert.equal(state.calls.fetch.at(-1).body.session.limits, undefined, "no answer yet: no limits");
+  answered = true;
+  await spawn(state, "a1");
+  await flush(state);
+  const post = state.calls.fetch.at(-1).body.session;
+  assert.equal(post.cost, 0.25);
+  assert.deepEqual(post.limits, [{ kind: "five_hour", resetsAt: FIVE }, { kind: "seven_day", resetsAt: WEEK }]);
+  await answer(state);
+  assert.equal(state.calls.run.at(-1).init.env.QOTA_SESSION_WEEK, WEEK, "the usage tool has the week the post learned");
 });
 
 test("a usage that throws at once leaves the session's start whole", async () => {
