@@ -1,7 +1,7 @@
 // The lane's scratch tree, which release.test.mjs and release-go.test.mjs run the lane's own scripts on. The two files
 // run side by side, so make check waits for the slower of them and not for both.
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,9 +15,13 @@ export function scratch({ withNotes = true } = {}) {
   const tree = join(dir, "tree");
   mkdirSync(join(tree, "tools/release"), { recursive: true });
   mkdirSync(join(tree, "docs/release/notes"), { recursive: true });
-  for (const f of ["ship.sh", "publish.sh", "no-stage.sh", "plugin-copy.sh"]) cpSync(new URL(`../tools/release/${f}`, import.meta.url), join(tree, "tools/release", f));
+  for (const f of ["ship.sh", "publish.sh", "sparkle.sh", "no-stage.sh", "plugin-copy.sh"]) cpSync(new URL(`../tools/release/${f}`, import.meta.url), join(tree, "tools/release", f));
   cpSync(new URL("../docs/release/RELEASE-PAGE.md", import.meta.url), join(tree, "docs/release/RELEASE-PAGE.md"));
-  writeFileSync(join(tree, "project.yml"), 'settings:\n  MARKETING_VERSION: "1.14.0"\n  CURRENT_PROJECT_VERSION: "240"\n');
+  const sparkle = readFileSync(new URL("../tools/release/sparkle.sh", import.meta.url), "utf8").match(/^SPARKLE_VERSION=(\S+)$/m)[1];
+  writeFileSync(
+    join(tree, "project.yml"),
+    `packages:\n  Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: ${sparkle} }\nsettings:\n  MARKETING_VERSION: "1.14.0"\n  CURRENT_PROJECT_VERSION: "240"\n`,
+  );
   if (withNotes) writeFileSync(join(tree, "docs/release/notes/1.14.0.md"), "Updates now arrive by themselves.\n");
   git(dir, "init", "-q", "--bare", "remote.git");
   writeFileSync(join(tree, ".gitignore"), ".artifacts/\n");
@@ -55,6 +59,22 @@ export function scratch({ withNotes = true } = {}) {
     ].join("\n") + "\n",
   );
   chmodSync(join(dir, "bin/gh"), 0o755);
+  // A security that reads no Keychain: the key's item is the file key-item, the keychain's dump is the file dump,
+  // and each dump is written down. A codesign that names the code hash in the file cdhash.
+  writeFileSync(
+    join(dir, "bin/security"),
+    [
+      "#!/bin/bash",
+      'case "$1" in',
+      `  find-generic-password) cat "${dir}/key-item" 2>/dev/null || exit 44;;`,
+      `  dump-keychain) echo "$*" >> "${dir}/dumps.log"; cat "${dir}/dump" 2>/dev/null;;`,
+      "  *) exit 1;;",
+      "esac",
+    ].join("\n") + "\n",
+  );
+  writeFileSync(join(dir, "bin/codesign"), `#!/bin/bash\n[ -f "${dir}/cdhash" ] && echo "CDHash=$(cat "${dir}/cdhash")" >&2\nexit 0\n`);
+  for (const f of ["security", "codesign"]) chmodSync(join(dir, "bin", f), 0o755);
+  writeFileSync(join(dir, "key-item"), 'keychain: "/tmp/scratch.keychain-db"\n    "acct"<blob>="x"\n');
   const env = { ...process.env, HOME: dir, QOTAFOLIO_SHIP_ENV: join(dir, "ship.env"), PATH: `${join(dir, "bin")}:${process.env.PATH}` };
   const lane = (...args) => spawnSync("bash", [join(tree, "tools/release/ship.sh"), ...args], { env, encoding: "utf8" });
   const go = () => spawnSync("bash", [join(out, "go.sh")], { env, encoding: "utf8", cwd: tree });

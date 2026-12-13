@@ -30,12 +30,19 @@ preflight() {
     require_notes
     if [ "$METHOD" = "developer-id" ]; then
         require_clean_tree
+        require_sparkle_pin
         local url published
         url="$(feed_url)"
         published=$(curl -fsSL --max-time 30 "$url" | sed -n 's/.*<sparkle:version>\([0-9][0-9]*\)<.*/\1/p' | sort -n | tail -1) || true
         [ -n "$published" ] || fail "the public feed at $url did not answer with a build, so the lane cannot tell whether build $BUILD is new"
         [ "$BUILD" -gt "$published" ] \
             || fail "the public feed already offers build $published, and a copy updates only to a higher build: raise CURRENT_PROJECT_VERSION in project.yml above $published"
+        # The owner hears of a Keychain question before the archive, not when the appcast step meets it.
+        local item verdict=0
+        item=$(security find-generic-password -l "$SPARKLE_LABEL" -a "$SPARKLE_ACCOUNT" 2>/dev/null || true)
+        [ -n "$item" ] || fail "the update-signing key is not in the login Keychain, so the appcast step cannot sign"
+        signing_verdict "$item" || verdict=$?
+        [ "$verdict" = 0 ] || say "before the appcast step: $(signing_words "$verdict")"
     fi
     say "ready: the notes are written and $VERSION ($BUILD) is new"
 }
@@ -77,7 +84,9 @@ appcast() {
     rm -rf "$cast_dir"; mkdir -p "$cast_dir"
     ln "$ZIP" "$cast_dir/" 2>/dev/null || cp "$ZIP" "$cast_dir/"
     cp "$NOTES_SRC" "$cast_dir/QotaFolio-$VERSION.md"
-    sparkle_tool generate_appcast --account "$SPARKLE_ACCOUNT" \
+    local tool
+    tool=$(generate_appcast_path) || exit 1
+    "$tool" --account "$SPARKLE_ACCOUNT" \
         --download-url-prefix "https://github.com/$REPO_SLUG/releases/download/v$VERSION/" \
         --link "https://github.com/$REPO_SLUG" --embed-release-notes \
         -o "$OUT/appcast.xml" "$cast_dir" > "$(log appcast)" 2>&1 \

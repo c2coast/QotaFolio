@@ -42,6 +42,8 @@ DMG="$OUT/QotaFolio-$VERSION.dmg"
 ZIP="$OUT/QotaFolio-$VERSION.zip"
 # shellcheck source=tools/release/publish.sh
 . "$ROOT/tools/release/publish.sh"
+# shellcheck source=tools/release/sparkle.sh
+. "$ROOT/tools/release/sparkle.sh"
 AUTH=(-authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
 
 # The settings a step cannot proceed without; health reports them instead of refusing.
@@ -87,17 +89,23 @@ health() {
     fi
     [ -f "$KEY_PATH" ] && check ok asc_key "The App Store Connect key is in place." \
         || check fail asc_key "The App Store Connect key file is missing."
-    security find-generic-password -l "Private key for signing Sparkle updates" -a "$SPARKLE_ACCOUNT" >/dev/null 2>&1 \
-        && check ok sparkle_key "The update-signing key is in the Keychain." \
+    # The key's item and its access list are read, and the key itself never is.
+    local item pub declared
+    item=$(security find-generic-password -l "$SPARKLE_LABEL" -a "$SPARKLE_ACCOUNT" 2>/dev/null || true)
+    [ -n "$item" ] && check ok sparkle_key "The update-signing key is in the Keychain." \
         || check fail sparkle_key "The update-signing key is not in the Keychain."
-    local pub declared
-    pub=$(sparkle_tool generate_keys -p --account "$SPARKLE_ACCOUNT" 2>/dev/null || true)
+    pub=$(item_public_key <<<"$item")
     declared=$(plist_value "$ROOT/Sources/Info.plist" SUPublicEDKey)
     if [ -n "$pub" ] && [ "$pub" = "$declared" ]; then
-        check ok key_match "The app's update key matches the signing key."
+        check ok key_match "The signing key's item names the app's update key."
     else
         printf 'DETAIL|key_match|keychain=%s info_plist=%s\n' "${pub:-unreadable}" "$declared"
-        check fail key_match "The app's update key does not match the signing key."
+        check fail key_match "The signing key's item does not name the app's update key."
+    fi
+    if [ -n "$item" ]; then
+        local verdict=0
+        signing_verdict "$item" || verdict=$?
+        check "$([ "$verdict" = 0 ] && echo ok || echo warn)" signing "$(signing_words "$verdict")"
     fi
     security find-identity -p codesigning -v 2>/dev/null | grep "Developer ID Application" >/dev/null \
         && check ok dev_id "A local Developer ID identity exists." \
@@ -287,14 +295,6 @@ triage() {
 
 # --- helpers
 plist_value() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null; }
-sparkle_tool() {
-    local tool="$1"; shift
-    local bin
-    bin=$(find "$DERIVED/SourcePackages/artifacts/sparkle" -name "$tool" -type f 2>/dev/null | head -1)
-    [ -n "$bin" ] || bin=$(find "$HOME/Library/Developer/Xcode/DerivedData" -path "*artifacts/sparkle*" -name "$tool" -type f 2>/dev/null | head -1)
-    [ -n "$bin" ] || fail "Sparkle's $tool is not on disk; run archive once to resolve packages"
-    "$bin" "$@"
-}
 
 ship() {
     preflight; archive; export_app; verify
