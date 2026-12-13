@@ -11,6 +11,13 @@ session's rate limits, so a plugin learns them. With none, no answer carries the
 Every request body is saved whole as <folder>/<k>.json, and one line per request goes to
 <folder>/index.jsonl with its time, model, effort and script, and in a cast the key of the agent it plays. Each final answer, and each refusal, adds
 its first word to <folder>/finals.log: that is how tools/standin knows a session ended as its script says.
+Each answer that says its usage whole adds a line to <folder>/usage.jsonl: the request's number, the model it was
+asked as, and the input and output tokens the answer said, with no cache tokens. That is the stand-in's own record of
+what Claude Code was told it spent, which the proof of the record prices by hand.
+
+With QF_FIRST_WAIT=<seconds> in its environment, a request that comes within that many seconds of the first is taken
+only when they have passed, as a real model's first answer takes a moment. A headless session's plugin makes its first
+post in that time, and the record counts from a session's first post, so nothing is spent before it.
 
 The first user text of a loop that holds `QF-` picks the script:
 
@@ -42,6 +49,8 @@ WEEK = int(sys.argv[3]) if len(sys.argv) > 3 else None
 os.makedirs(DUMP, exist_ok=True)
 lock = threading.Lock()
 counter = 0
+FIRST_WAIT = float(os.environ.get("QF_FIRST_WAIT") or 0)
+first_at = None
 
 # The dials the stand-in asks for on each agent it launches, when the Agent tool takes them.
 DIALS = {
@@ -167,7 +176,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        global counter
+        global counter, first_at
+        if FIRST_WAIT:
+            with lock:
+                first_at = first_at or time.time()
+            time.sleep(max(0.0, first_at + FIRST_WAIT - time.time()))
         n = int(self.headers.get("content-length") or 0)
         raw = self.rfile.read(n) or b"{}"
         try:
@@ -185,6 +198,7 @@ class Handler(BaseHTTPRequestHandler):
         line = script_line(body)
         turns = assistant_turns(body)
         tools = body.get("tools", []) or []
+        self.k = k
         self.model = body.get("model") or "claude-opus-5-5"
         self.input_tokens = len(raw) // 4
         with open(os.path.join(DUMP, f"{k:03d}.json"), "wb") as f:
@@ -193,6 +207,7 @@ class Handler(BaseHTTPRequestHandler):
             f.write(json.dumps({"k": k, "t": time.time(), "script": line[:80], "assistant_turns": turns, "model": body.get("model"),
                                 "effort": (body.get("output_config") or {}).get("effort"), "cast": PLAY["cast_key"](body)}) + "\n")
         if not body.get("stream", False):
+            self.spent(1)
             return self.send_json(200, {"id": "msg_qf", "type": "message", "role": "assistant", "model": self.model,
                                         "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "stop_sequence": None,
                                         "usage": {"input_tokens": self.input_tokens, "output_tokens": 1}})
@@ -282,7 +297,12 @@ class Handler(BaseHTTPRequestHandler):
             "content": [], "stop_reason": None, "stop_sequence": None,
             "usage": {"input_tokens": self.input_tokens, "output_tokens": 1, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}})
 
+    def spent(self, out):
+        with lock, open(os.path.join(DUMP, "usage.jsonl"), "a") as f:
+            f.write(json.dumps({"k": self.k, "model": self.model, "input": self.input_tokens, "output": out}) + "\n")
+
     def finish(self, stop, out=20):
+        self.spent(out)
         self.event("message_delta", {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None}, "usage": {"output_tokens": out}})
         self.event("message_stop", {"type": "message_stop"})
 

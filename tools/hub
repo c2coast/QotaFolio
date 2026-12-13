@@ -3,7 +3,7 @@
 # file. A Claude Code session, the mod and qota room can then be proved with no app on screen: the mod posts to
 # the path, and `curl --unix-socket <path> http://qotafolio/v1/room` asks the room as qota does.
 #
-#   tools/hub <socket path> [--work-log <file>] [--deck-log <file>]
+#   tools/hub <socket path> [--work-log <file>] [--deck-log <file>] [--store <file>]
 #
 # --work-log writes one line for each post the hub accepts: epoch milliseconds, a space, and the session's week
 # as a word. The words are Kit's `SessionWeek.word`: `unknown` before the session's limits are read, `none` when
@@ -12,6 +12,9 @@
 # --deck-log writes one line for each change the hub tells the app of: epoch milliseconds, then for each session's
 # deck a space and `<session id>:<focus>:<count of cards>`. A change that leaves no deck is the time alone. The
 # file is made new at the start.
+#
+# --store keeps what each post spent in a store at that path, made new at the start, through the Recorder's add, as
+# the app keeps it. Read its tables spend and agentRun with sqlite3 once the hub has stopped.
 #
 # A socket's path holds at most 103 bytes, so give a short one, such as /tmp/qf-hub/hub.sock. A file at the path
 # is removed first. Without a log, the hub keeps the Room in memory and writes nothing.
@@ -24,8 +27,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tool="$root/.build/DerivedData/Build/Products/Release/hub-tool"
 
 newer() {
-  find "$root/kit" "$root/app/hub" "$root/tools/hub.swift" "$root/project.yml" \
-    \( -path "$root/kit/tests" -o -path "$root/app/hub/tests" \) -prune -o \
+  find "$root/kit" "$root/app/hub" "$root/app/recorder" "$root/tools/hub.swift" "$root/project.yml" \
+    \( -path "$root/kit/tests" -o -path "$root/app/hub/tests" -o -path "$root/app/recorder/tests" \) -prune -o \
     \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
 }
 

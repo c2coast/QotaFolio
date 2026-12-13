@@ -16,6 +16,9 @@ final class ProductionAppRuntime {
     private let vault: QotaFolioTokenVault
 
     let store: AccountsStore
+    /// The store's record, which keeps what each post of the Room spent. None when the store did not open: then nothing
+    /// is kept, and the Room runs as before.
+    let record: UsageRecord?
     private let accountLifecycle: AccountLifecycleCoordinator
 
     private let visibility: PersistedAccountVisibilityController
@@ -298,6 +301,7 @@ final class ProductionAppRuntime {
             catalog: catalog,
             vault: vault,
             store: store,
+            record: record?.history,
             accountLifecycle: accountLifecycle,
             visibility: visibility,
             scheduler: scheduler,
@@ -336,6 +340,7 @@ final class ProductionAppRuntime {
         catalog: AccountCatalog,
         vault: QotaFolioTokenVault,
         store: AccountsStore,
+        record: UsageRecord?,
         accountLifecycle: AccountLifecycleCoordinator,
         visibility: PersistedAccountVisibilityController,
         scheduler: AppCandidacyScheduler,
@@ -361,6 +366,7 @@ final class ProductionAppRuntime {
         self.catalog = catalog
         self.vault = vault
         self.store = store
+        self.record = record
         self.accountLifecycle = accountLifecycle
         self.visibility = visibility
         self.scheduler = scheduler

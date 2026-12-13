@@ -3,7 +3,8 @@ internal import GRDB
 import Kit
 
 /// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole,
-/// every asking and how it ended, the spans the app watched, and each migration from version 1.0.0.
+/// every asking and how it ended, the spans the app watched, what Claude Code work cost and each agent that
+/// finished, and each migration from version 1.0.0.
 ///
 /// Every write runs on the store's own queue, GRDB's writer, and the calls are `async`, so a caller on
 /// the main actor waits without blocking it. A read-only store, as `qota` and the tools open it, reads
@@ -281,6 +282,29 @@ public nonisolated final class Recorder: Sendable {
             try db.execute(sql: """
                 CREATE TABLE identityInDoubt (
                   account TEXT PRIMARY KEY NOT NULL
+                ) STRICT;
+                """)
+        }
+        // What Claude Code work cost, and each agent that finished. Their own tables, with no foreign key to
+        // `account`: 1.4.0 rewrites the account table whole at each write, and the record keeps the
+        // session's week and no account, so an account signed in later still has its earlier spend.
+        migrator.registerMigration("4") { db in
+            try db.execute(sql: """
+                CREATE TABLE spend (
+                  minute INTEGER NOT NULL,
+                  week INTEGER NOT NULL,
+                  model TEXT NOT NULL,
+                  usd REAL NOT NULL,
+                  PRIMARY KEY (minute, week, model)
+                ) STRICT;
+
+                CREATE TABLE agentRun (
+                  agent TEXT PRIMARY KEY NOT NULL,
+                  model TEXT NOT NULL,
+                  effort TEXT,
+                  startedAt REAL NOT NULL,
+                  endedAt REAL NOT NULL CHECK (endedAt >= startedAt),
+                  usd REAL NOT NULL CHECK (usd > 0)
                 ) STRICT;
                 """)
         }

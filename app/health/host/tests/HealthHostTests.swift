@@ -94,7 +94,7 @@ struct HealthHostTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
         let host = Self.host()
-        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", health: { host.text(weeks: $0) })
+        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in }, health: { host.text(weeks: $0) })
         hub.start()
         // The ask blocks until the main actor answers, so it runs off the main actor.
         let heard = await Task.detached {

@@ -6,6 +6,7 @@
 
 import { runQota, type Words } from './qota.ts'
 import type { Room } from './room.ts'
+import { costOf, spentOf } from './spent.ts'
 import type { Listed, Statement } from './statement.ts'
 
 export const POST_MS = 300 // a post's wait: a paused app holds every exit for its timeout
@@ -61,11 +62,17 @@ const LATEST = 4_102_444_800_000 // 1 January 2100, the latest time the app read
 /** Holds the session's limits and posts them when they change. An answer that carries none, such as an
  * error's, keeps the last ones. */
 export function noteLimits($: any, hub: Hub, rateLimits: unknown): void {
-  const limits = limitsOf(rateLimits)
-  if (limits.length === 0 || JSON.stringify(limits) === JSON.stringify(hub.limits)) return
-  hub.limits = limits
+  if (!holdLimits(hub, rateLimits)) return
   hub.changed = true
   kick($, hub)
+}
+
+/** Keeps the limits that `rateLimits` holds, and says whether they changed. An empty list keeps the last ones. */
+function holdLimits(hub: Hub, rateLimits: unknown): boolean {
+  const limits = limitsOf(rateLimits)
+  if (limits.length === 0 || JSON.stringify(limits) === JSON.stringify(hub.limits)) return false
+  hub.limits = limits
+  return true
 }
 
 /** Whether the session's terminal pane has the focus, as Claude Code says it: the engine's state `focus`. */
@@ -100,11 +107,16 @@ export function listedOf(list: unknown, t: number): Listed[] {
     window: count(a.contextWindowSize),
     startedAt: time(a.startTime) ?? t,
     lastAt: time(a.lastRequest?.at),
+    ...cost(a.cost?.usd),
   }))
 }
 
 /** A teammate has an address in its team, and one in a pane of its own has it as its id. */
 export const kindOf = (teammateId: unknown, id: string): Listed['kind'] => (!teammateId ? 'subagent' : teammateId === id ? 'pane' : 'teammate')
+const cost = (v: unknown): { cost?: number } => {
+  const usd = costOf(v)
+  return usd === null ? {} : { cost: usd }
+}
 const text = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 export const word = (v: unknown): string | null => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null)
 const count = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000_000 ? (v as number) : null)
@@ -198,6 +210,28 @@ export function retire(hub: Hub): void {
   hub.timer = hub.tick = null
 }
 
+/** The session's last post, at its end: the post in flight is answered, then one more goes at once, so the cost as it is
+ * now reaches the app. It is the flight while it goes, so no other post overtakes it. Each post waits POST_MS at most,
+ * inside the one bound Claude Code gives the end's hooks. */
+export async function last($: any, hub: Hub): Promise<void> {
+  while (hub.flight) await hub.flight
+  if (hub.off) return
+  for (const timer of [hub.timer, hub.tick]) timer?.cancel()
+  hub.timer = hub.tick = null
+  const flight = post($, hub)
+  hub.flight = flight.then(
+    () => {
+      hub.flight = null
+      kick($, hub)
+    },
+    () => {
+      hub.flight = null
+      hub.off = true // as kick's post: a fault the post did not meet would meet the next post too
+    },
+  )
+  await flight
+}
+
 /** One post: Claude Code's list, then the whole Room, then the app's answer, which says the lines it lacks. An answered
  * post is told to the Room, which then lets go of an agent the list let go once a post has said its end. */
 async function post($: any, hub: Hub): Promise<void> {
@@ -206,14 +240,20 @@ async function post($: any, hub: Hub): Promise<void> {
   const session = await hub.session
   if (hub.off) return // retired while it waited
   const asked = Date.now() // an agent launched while the list is on its way is not in it
-  const list = await $.agent.list()
+  // At a `-p` run's end Claude Code has no list to give, also to a post that a turn's end made just before: the post
+  // says the agents of the list taken before, and the posts go on, so the session's end still makes its last.
+  const list = await $.agent.list().catch(() => null)
+  const { spent, rateLimits } = await spentOf($) // just after the list, so that the agents' costs and the total are of one moment
   if (hub.off) return
+  // The week from the same read as the cost: a first turn's agents spend before its turn ends and says the limits, and
+  // a post with a cost and no week would lose its dollars. This post carries them, so nothing more is posted for them.
+  holdLimits(hub, rateLimits)
   const now = Date.now()
   hub.earliest = now + GAP_MS
   hub.changed = false
-  hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
+  if (list) hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
   const agents = hub.room.statements(hub.want)
-  const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }) }
+  const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }), ...spent }
   let answer: { status: number; text: string }
   try {
     answer = await $.http.fetch('http://qotafolio/v2/session', {
@@ -244,7 +284,8 @@ async function post($: any, hub: Hub): Promise<void> {
     hub.off = true // a newer copy of the mod posts this session now
     return
   }
-  if (answer.status === 200) hub.room.take({ t: Date.now(), ev: 'answered', agents: agents.map(a => a.id) })
+  // The agents whose end this post said: one the list let go after the post was made is still to be said.
+  if (answer.status === 200) hub.room.take({ t: Date.now(), ev: 'answered', agents: agents.filter(a => a.endedAt !== null).map(a => a.id) })
   if (read.want.length > 0) {
     hub.want = new Set(read.want)
     hub.changed = hub.urgent = true
@@ -274,7 +315,7 @@ function answerOf(answer: { status: number; text: string }): { want: string[]; o
 /** The post's body, the one place it is made. Every string in it is made well formed first, each half of a pair of
  * units becoming U+FFFD, because the app's decoder refuses a row for one half emoji, and the text can come from Claude
  * Code already broken. Claude Code 2.1.332 and 2.1.334 both have toWellFormed. */
-function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus }; agents: Statement[] }): string {
+function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus; cost?: number; conversation?: string }; agents: Statement[] }): string {
   return JSON.stringify(post, (_, value) => (typeof value === 'string' ? value.toWellFormed() : value))
 }
 

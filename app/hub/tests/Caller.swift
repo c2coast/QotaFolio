@@ -60,7 +60,7 @@ final class Caller {
 /// A hub on a socket in a new temporary folder, at the moment `now` in UTC, stopped and removed after `body`. With
 /// `running`, its clock starts at `now` and runs on with the Mac's.
 func withHub(
-    at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil,
+    at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil, spent: @escaping @Sendable (Spent) -> Void = { _ in },
     refused: (@Sendable (SessionPost.Refused) -> Void)? = nil, changed: (@Sendable ([Deck]) -> Void)? = nil,
     health: (@Sendable ([SessionWeek]) async -> String)? = nil,
     _ body: (Hub, URL) async throws -> Void
@@ -75,7 +75,7 @@ func withHub(
     } else {
         clock = { now }
     }
-    let hub = Hub(socket: socket, clock: clock, zone: TimeZone(identifier: "UTC")!, posted: posted, refused: refused, changed: changed, health: health)
+    let hub = Hub(socket: socket, clock: clock, zone: TimeZone(identifier: "UTC")!, posted: posted, spent: spent, refused: refused, changed: changed, health: health)
     do {
         try await hub.start()
         try await body(hub, socket)
@@ -115,7 +115,7 @@ extension Heard {
     }
 }
 
-/// What a hub's `posted` or `changed` closure was called with, in order.
+/// What a hub's `posted`, `spent` or `changed` closure was called with, in order.
 final class Told<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [Value] = []

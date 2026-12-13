@@ -334,8 +334,8 @@ export const walls = [
   },
   {
     folder: "app/collector/tests/",
-    imports: ["Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Store", "Synchronization", "Testing"],
-    importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and record into a store in a temporary folder through the Collector's own record, which logs. They need nothing else.",
+    imports: ["Foundation", "GRDB", "Kit", "OSLog", "QotaFolioCore", "QotaFolioModel", "Store", "Synchronization", "Testing"],
+    importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and record into a store in a temporary folder through the Collector's own record, which logs. They read a table that no reader reads yet through GRDB. They need nothing else.",
     calls: [
       { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of the Collector hands it a transport that answers as the test says, and reaches no server." },

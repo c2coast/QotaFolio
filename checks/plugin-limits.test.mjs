@@ -69,7 +69,7 @@ test("a reset time that moves alone is posted, and a list with no seven_day wind
   assert.deepEqual(state.calls.run.at(-1).init.env, {}, "a list with no week gives no week");
 });
 
-test("the start asks for the session's usage once, and its first post carries the session and the limits that usage held", async () => {
+test("the start asks for the session's usage once for the window and the limits, and each post asks again for the cost", async () => {
   let asked = 0;
   const state = mac({
     run: async () => assert.fail("no usage asked"),
@@ -77,10 +77,38 @@ test("the start asks for the session's usage once, and its first post carries th
     session: { usage: async () => (asked++, { context: { window: 1000000 }, rateLimits: rate(WEEK) }) },
   });
   await begin(state);
-  assert.equal(asked, 1, "one call at the start reads both the window and the limits");
+  // One call at the start reads both the window and the limits, and the first post reads usage once more, for its cost.
+  assert.equal(asked, 2, "the start's one call, and the first post's");
   const first = state.calls.fetch[0].body;
   assert.deepEqual(first.session.limits, [{ kind: "five_hour", resetsAt: FIVE }, { kind: "seven_day", resetsAt: WEEK }]);
   assert.equal(first.session.id, "session-1");
+  await spawn(state, "a1");
+  await flush(state);
+  assert.equal(asked, 1 + state.calls.fetch.length, "after the start, one read of usage for each post and no more");
+  assert.deepEqual(state.calls.fetch.at(-1).body.session.limits, first.session.limits, "the same limits as the start's: the post's read of usage says them too");
+});
+
+test("a first turn's agent spends before any measure: the post that says the cost says the week from the same read", async () => {
+  // A new session knows no week until its first answer, and session.measure comes only at the turn's end. Here the
+  // start's read says no cost and no limits; then the first answer comes back, with $0.25 and the limits, and the main
+  // loop launches an agent before the turn ends. Worked out by hand: that agent's post says cost 0.25 and the week.
+  let answered = false;
+  const state = mac({
+    run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }),
+    fetch: async () => ({ status: 200, text: '{"want":[]}' }),
+    session: { usage: async () => (answered ? { cost: { usd: 0.25 }, rateLimits: rate(WEEK) } : { cost: { usd: 0 }, rateLimits: [] }) },
+  });
+  await begin(state);
+  await flush(state);
+  assert.equal(state.calls.fetch.at(-1).body.session.limits, undefined, "no answer yet: no limits");
+  answered = true;
+  await spawn(state, "a1");
+  await flush(state);
+  const post = state.calls.fetch.at(-1).body.session;
+  assert.equal(post.cost, 0.25);
+  assert.deepEqual(post.limits, [{ kind: "five_hour", resetsAt: FIVE }, { kind: "seven_day", resetsAt: WEEK }]);
+  await answer(state);
+  assert.equal(state.calls.run.at(-1).init.env.QOTA_SESSION_WEEK, WEEK, "the usage tool has the week the post learned");
 });
 
 test("a usage that throws at once leaves the session's start whole", async () => {

@@ -102,6 +102,17 @@ public final class UsageRecord {
         }
     }
 
+    /// Keeps what a post of the Room spent, outside the chain and off the main actor: the hub's host calls it in a task
+    /// of its own for each post, and the Recorder only adds, so two posts kept in either order leave the same rows. A
+    /// write that fails, as after `close()`, is logged and costs that post's dollars alone.
+    public nonisolated func keep(_ spent: Spent) async {
+        do {
+            try await recorder.add(spent)
+        } catch {
+            log.error("The store did not keep what a post spent: \(String(describing: error), privacy: .public)")
+        }
+    }
+
     /// Removes an account's history from the store, its readings, its askings and their answers, and
     /// from what is published. It takes its place in the chain at the call, so every asking recorded after the
     /// call goes in after the forgetting, and it waits for `after` before it deletes. `then` runs once
