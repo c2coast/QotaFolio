@@ -135,9 +135,12 @@ test("the session's end makes one last post, with the cost as it is then, before
   const state = mac({ run: no, fetch: replied, session: { usage: async () => ({ context: { window: 1000000 }, cost: { usd } }) } });
   await begin(state);
   await flush(state);
-  usd = 0.304020;
-  // At a `-p` run's end Claude Code 2.1.341 has no list to give, and the usage is still there.
+  // At a `-p` run's end Claude Code 2.1.341 has no list to give, and the usage is still there: also to the post that the
+  // main loop's last turn makes just before the session's end.
   state.$.agent.list = async () => { throw new Error("qotafolio: $.agent.list is not available in this mode: no session is bound"); };
+  await hook("turn.complete")(state.$, {}, async (e) => e);
+  await flush(state);
+  usd = 0.304020;
   let before = null;
   await hook("session.end")(state.$, { reason: "other", sessionId: "session-1" }, async (e) => ((before = posts(state).at(-1)?.body.session.cost), e));
   assert.equal(before, 0.30402, "the end step runs after a post that says the last turn's cost");
