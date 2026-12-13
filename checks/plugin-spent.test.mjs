@@ -112,3 +112,34 @@ test("an agent that finished keeps its cost in the post that says its end, after
   assert.equal(last.cost, 0.0961);
   assert.equal(last.status, "finished");
 });
+
+test("an agent whose last request came back after the post before its report is posted ended at the cost its list entry has inside the report", async () => {
+  // aec322 of Claude Code 2.1.341's run: $0.0617 at the post before its report, then its last request, then the report,
+  // inside which the list holds it at $0.0961, whole. A headless session's list lets it go just after, so no post's own
+  // read of the list sees $0.0961, and the post that says the end has it from the read inside the report.
+  const list = [entry("aec322", { cost: { usd: 0.0617 } })];
+  const state = mac({ run: no, fetch: replied, list });
+  await begin(state);
+  state.list[0].cost = { usd: 0.0961 };
+  // The report reaches its loop, and the list lets the agent go.
+  await hook("agent.report")(state.$, { agentId: "aec322", status: "completed", text: "done" }, async (e) => ((state.list.length = 0), e));
+  await flush(state);
+  const ended = posts(state).map((p) => row(p, "aec322")).filter((a) => a?.status === "finished");
+  assert.ok(ended.length > 0, "a post says the end");
+  assert.deepEqual([...new Set(ended.map((a) => a.cost))], [0.0961]);
+});
+
+test("the session's end makes one last post, with the cost as it is then, before Claude Code's own end step", async () => {
+  // A `-p` run's last answer came to $0.05466, and the run ends just after it: no event between posts the new total.
+  let usd = 0.249360;
+  const state = mac({ run: no, fetch: replied, session: { usage: async () => ({ context: { window: 1000000 }, cost: { usd } }) } });
+  await begin(state);
+  await flush(state);
+  usd = 0.304020;
+  // At a `-p` run's end Claude Code 2.1.341 has no list to give, and the usage is still there.
+  state.$.agent.list = async () => { throw new Error("qotafolio: $.agent.list is not available in this mode: no session is bound"); };
+  let before = null;
+  await hook("session.end")(state.$, { reason: "other", sessionId: "session-1" }, async (e) => ((before = posts(state).at(-1)?.body.session.cost), e));
+  assert.equal(before, 0.30402, "the end step runs after a post that says the last turn's cost");
+  assert.deepEqual(posts(state).at(-1).body.agents.map((a) => a.id), ["main"], "the last post says the agents of the list taken before");
+});

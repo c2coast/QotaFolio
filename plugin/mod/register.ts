@@ -11,7 +11,7 @@
 // pane has the focus. It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
 // stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
-import { ask, hubOf, kick, kindOf, noteFocus, noteLimits, retire, word, type Hub, type Session } from './hub.ts'
+import { ask, hubOf, kick, kindOf, last, listedOf, noteFocus, noteLimits, retire, word, type Hub, type Session } from './hub.ts'
 import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
@@ -104,6 +104,14 @@ function start($: any, cwd: string): void {
     noteFocus($, started, pane.focus)
   }, () => {})
   kick($, started)
+}
+
+/** Claude Code's list inside an agent's report, which still holds the agent with its whole cost. A headless session's
+ * list lets the agent go just after, and the posts then say its end from this entry, so its cost is not one request short. */
+async function listedAtReport($: any): Promise<void> {
+  const asked = Date.now()
+  const list = await $.agent.list().catch(() => null)
+  if (Array.isArray(list)) take($, { t: asked, ev: 'roster', agents: listedOf(list, Date.now()) })
 }
 
 /** The results of an agent's calls that just ended, from its transcript, folded into their lines. */
@@ -271,6 +279,7 @@ export function register(on: any) {
   on('agent.report', async ($: any, e: any, next: any) => {
     const status = STATUS[e.status as keyof typeof STATUS] ?? 'stopped'
     if (status !== 'finished') await failure($, e.agentId).catch(() => {})
+    await listedAtReport($)
     take($, { t: Date.now(), ev: 'report', agent: e.agentId, status, text: String(e.text ?? '') })
     return next(e)
   })
@@ -294,6 +303,13 @@ export function register(on: any) {
       ...numbers({ before: done?.tokensBefore, after: done?.tokensAfter }),
     })
     return done
+  })
+
+  // The session ends: a `-p` run that is done, an exit, a /clear or a resume. Its last turn's dollars come into the
+  // session's cost as the run ends, so one last post carries them, before Claude Code's own end step swaps or exits.
+  on('session.end', async ($: any, e: any, next: any) => {
+    if (hub) await last($, hub).catch(() => {})
+    return next(e)
   })
 }
 

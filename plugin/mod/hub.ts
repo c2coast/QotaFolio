@@ -204,21 +204,32 @@ export function retire(hub: Hub): void {
   hub.timer = hub.tick = null
 }
 
+/** The session's last post, at its end: the post in flight is answered, then one more goes at once, so the cost as it is
+ * now reaches the app. Each post waits POST_MS at most, inside the one bound Claude Code gives the end's hooks. */
+export async function last($: any, hub: Hub): Promise<void> {
+  while (hub.flight) await hub.flight
+  if (hub.off) return
+  for (const timer of [hub.timer, hub.tick]) timer?.cancel()
+  hub.timer = hub.tick = null
+  await post($, hub, true)
+}
+
 /** One post: Claude Code's list, then the whole Room, then the app's answer, which says the lines it lacks. An answered
  * post is told to the Room, which then lets go of an agent the list let go once a post has said its end. */
-async function post($: any, hub: Hub): Promise<void> {
+async function post($: any, hub: Hub, ending = false): Promise<void> {
   const socket = await reach($, hub, ASK_AGAIN_MS)
   if ('refused' in socket) return
   const session = await hub.session
   if (hub.off) return // retired while it waited
   const asked = Date.now() // an agent launched while the list is on its way is not in it
-  const list = await $.agent.list()
+  // At a `-p` run's end Claude Code has no list to give: the last post says the agents of the list taken before.
+  const list = ending ? await $.agent.list().catch(() => null) : await $.agent.list()
   const spent = await spentOf($) // just after the list, so that the agents' costs and the total are of one moment
   if (hub.off) return
   const now = Date.now()
   hub.earliest = now + GAP_MS
   hub.changed = false
-  hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
+  if (list) hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
   const agents = hub.room.statements(hub.want)
   const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }), ...spent }
   let answer: { status: number; text: string }

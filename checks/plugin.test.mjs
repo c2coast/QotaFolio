@@ -35,6 +35,7 @@ test("the module's hooks: its two tools, Agent's description, the Room's watch o
     "agent.report null",
     "session.receive null",
     "session.compact null",
+    "session.end null",
   ]);
   for (const h of hooks) assert.ok(KNOWN_ON_OLDEST.has(h.event), `${h.event} is not known to Claude Code 2.1.332.`);
 });
