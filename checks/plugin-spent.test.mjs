@@ -147,6 +147,26 @@ test("the session's end makes one last post, with the cost as it is then, before
   assert.deepEqual(posts(state).at(-1).body.agents.map((a) => a.id), ["main"], "the last post says the agents of the list taken before");
 });
 
+test("the session's last post is the one post on its way: a change while it waits goes after it", async () => {
+  // Two posts on their way at once can reach the app in either order, and a cost that seems to fall starts the app's
+  // reading over, so the rise between the two would count twice. The session ends while a post waits for the app; the
+  // last post goes once it is answered, and an agent launched meanwhile is posted only after the last is answered.
+  const held = [];
+  const fetch = () => new Promise((answer) => held.push(() => answer({ status: 200, text: '{"want":[]}' })));
+  const state = mac({ run: no, fetch });
+  await begin(state);
+  assert.equal(held.length, 1, "a post is on its way");
+  const ended = hook("session.end")(state.$, { reason: "other", sessionId: "session-1" }, async (e) => e);
+  held.shift()();
+  await settle();
+  assert.equal(held.length, 1, "the last post is on its way");
+  await spawn(state, "a1");
+  await flush(state);
+  assert.equal(held.length, 1, "no second post goes while the last one is on its way");
+  held.shift()();
+  await ended;
+});
+
 test("an agent whose end comes while a post that says it at work is on its way is said ended in a post after it", async () => {
   // The cast cards-8 on Claude Code 2.1.346, headless: owners ends while the post that says it at work at $0.20032 is on
   // its way, inside its report the list holds it at $0.30048, and the next report's list no longer names it. The answer

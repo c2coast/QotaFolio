@@ -211,13 +211,25 @@ export function retire(hub: Hub): void {
 }
 
 /** The session's last post, at its end: the post in flight is answered, then one more goes at once, so the cost as it is
- * now reaches the app. Each post waits POST_MS at most, inside the one bound Claude Code gives the end's hooks. */
+ * now reaches the app. It is the flight while it goes, so no other post overtakes it. Each post waits POST_MS at most,
+ * inside the one bound Claude Code gives the end's hooks. */
 export async function last($: any, hub: Hub): Promise<void> {
   while (hub.flight) await hub.flight
   if (hub.off) return
   for (const timer of [hub.timer, hub.tick]) timer?.cancel()
   hub.timer = hub.tick = null
-  await post($, hub)
+  const flight = post($, hub)
+  hub.flight = flight.then(
+    () => {
+      hub.flight = null
+      kick($, hub)
+    },
+    () => {
+      hub.flight = null
+      hub.off = true // as kick's post: a fault the post did not meet would meet the next post too
+    },
+  )
+  await flight
 }
 
 /** One post: Claude Code's list, then the whole Room, then the app's answer, which says the lines it lacks. An answered
