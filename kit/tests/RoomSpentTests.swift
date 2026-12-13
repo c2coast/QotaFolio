@@ -126,6 +126,19 @@ struct RoomSpentTests {
         #expect(Self.spent(second, [Self.sonnet: 0.0261], finished: [Self.run("aec322", Self.sonnet, started: 1, ended: 290, 0.0961)]))
     }
 
+    /// aec322 ends at $0.0617 at 1:00 and leaves Claude Code's list. Its row leaves the Room ten minutes after its end, at
+    /// 11:00, and it is resumed at 13:20 at $0.07, while the conversation rises from $0.2317 to $0.24. The rise of
+    /// $0.0083 is all the agent's: had it been read against $0, Sonnet would get $0.07 and the main loop −$0.0617.
+    @Test("An agent resumed after its row left the Room is read against the cost it last said")
+    func resumedLong() {
+        var seat = Seat(pid: 100, session: "s")
+        _ = seat.post(1, "c1", 0.2, Self.agent("aec322", Self.sonnet, 0.03))
+        _ = seat.post(60, "c1", 0.2317, Self.agent("aec322", Self.sonnet, 0.0617, "finished", ended: 60))
+        #expect(seat.post(100, "c1", 0.2317) == Taken())
+        #expect(seat.post(700, "c1", 0.2317) == Taken())
+        #expect(Self.spent(seat.post(800, "c1", 0.24, Self.agent("aec322", Self.sonnet, 0.07)), [Self.sonnet: 0.0083]))
+    }
+
     @Test("A failed agent at $0, and one that says no cost, finish nothing and spend nothing")
     func failedAgent() {
         var seat = Seat(pid: 100, session: "s")

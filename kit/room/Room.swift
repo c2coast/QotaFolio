@@ -45,7 +45,7 @@ public nonisolated struct Room: Sendable {
             seats[pid] = Seat(session: post.session, lastPost: now)
         }
         let want = seats[pid]?.replace(with: post, at: now) ?? []
-        let spent = seats[pid]?.spent(by: post, since: before, at: now)
+        let spent = seats[pid]?.spend(post, since: before, at: now)
         touch(pid)
         _ = drop(at: now)
         number()
@@ -218,6 +218,8 @@ nonisolated struct Seat: Sendable {
     /// The count of changes to its lines that each agent's held lines came with, by id. None is 0.
     var counts: [String: Int] = [:]
     var lastPost: Int64
+    /// The cost each agent last said in the present conversation, kept after its row leaves: `RoomSpent.swift` reads it.
+    var costs: [String: Double] = [:]
     /// The Room's count of changes when this seat last changed.
     var revision = 0
 

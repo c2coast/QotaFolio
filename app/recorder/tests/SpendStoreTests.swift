@@ -76,34 +76,38 @@ struct SpendStoreTests {
         #expect(try await runs(recorder) == [RunRow(agent: "a1", model: "claude-opus-5-5", effort: "high", startedAt: 1_764_000_000, endedAt: 1_764_000_600, usd: 2)])
     }
 
-    @Test("An agent that finishes twice keeps the larger cost and the later end, in either order")
+    @Test("An agent that finishes twice keeps the run that ended first, whole, in either order")
     func finishesTwice() async throws {
-        // Resumed and finished again: later and dearer. Then a `/clear` read its cost as less: later and cheaper.
+        // Resumed and finished again: later and dearer, with the wait between its runs in its span. Then a `/clear` read
+        // its cost from zero: later and cheaper. The same end said again with a larger cost keeps the larger.
         let first = run("a1", effort: "high", end: 100, usd: 1.5)
         let dearer = run("a1", effort: "low", end: 300, usd: 2.5)
         let cheaper = run("a1", effort: "low", end: 500, usd: 0.5)
+        let again = run("a1", effort: "high", end: 100, usd: 1.75)
         let other = run("a2", effort: nil, end: 50, usd: 0.25, model: "claude-sonnet-5-5")
         let start = 1_764_000_000.0
-        for order in [[first, dearer], [dearer, first]] {
-            let recorder = try fresh()
-            for one in order { try await recorder.add(Spent(at: t, week: week, dollars: [:], finished: [one])) }
-            #expect(try await runs(recorder) == [RunRow(agent: "a1", model: "claude-opus-5-5", effort: "low", startedAt: start, endedAt: start + 300, usd: 2.5)])
-        }
-        for order in [[dearer, cheaper], [cheaper, dearer]] {
+        for order in [[first, dearer, cheaper], [cheaper, dearer, first], [dearer, first, cheaper]] {
             let recorder = try fresh()
             for one in order { try await recorder.add(Spent(at: t, week: week, dollars: [:], finished: [one, other])) }
             #expect(try await runs(recorder) == [
-                RunRow(agent: "a1", model: "claude-opus-5-5", effort: "low", startedAt: start, endedAt: start + 500, usd: 2.5),
+                RunRow(agent: "a1", model: "claude-opus-5-5", effort: "high", startedAt: start, endedAt: start + 100, usd: 1.5),
                 RunRow(agent: "a2", model: "claude-sonnet-5-5", effort: nil, startedAt: start, endedAt: start + 50, usd: 0.25),
             ])
         }
+        for order in [[first, again], [again, first]] {
+            let recorder = try fresh()
+            for one in order { try await recorder.add(Spent(at: t, week: week, dollars: [:], finished: [one])) }
+            #expect(try await runs(recorder).map(\.usd) == [1.75])
+        }
     }
 
-    @Test("A post with nothing in it writes nothing, and an agent that cost nothing is left out")
+    @Test("A post with nothing in it writes nothing, and one the table refuses keeps nothing of itself")
     func nothing() async throws {
         let recorder = try fresh()
         try await recorder.add(Spent(at: t, week: week, dollars: [:], finished: []))
-        try await recorder.add(Spent(at: t, week: week, dollars: [:], finished: [run("a1", effort: nil, end: 10, usd: 0)]))
+        await #expect(throws: (any Error).self) {
+            try await recorder.add(Spent(at: t, week: week, dollars: ["claude-opus-5-5": 1], finished: [run("a1", effort: nil, end: 10, usd: 0)]))
+        }
         #expect(try await spend(recorder) == [])
         #expect(try await runs(recorder) == [])
     }

@@ -366,13 +366,13 @@ private extension KeyedDecodingContainer {
         try contains(key) && !decodeNil(forKey: key) ? time(key) : nil
     }
 
-    /// A count of tokens or of tools: from 0 to a thousand million.
     /// A sum of dollars: a finite number from 0 to a million, or nil for anything else, which refuses nothing.
     func dollarsIfSaid(_ key: Key) -> Double? {
         guard let n = (try? decodeIfPresent(Double.self, forKey: key)) ?? nil, n.isFinite, n >= 0, n <= 1_000_000 else { return nil }
         return n
     }
 
+    /// A count of tokens or of tools: from 0 to a thousand million.
     func countIfPresent(_ key: Key) throws -> Int? {
         guard let n = try decodeIfPresent(Int.self, forKey: key) else { return nil }
         guard n >= 0, n <= 1_000_000_000 else {

@@ -38,7 +38,8 @@ public nonisolated struct Spent: Sendable, Equatable {
 }
 
 /// One finished agent: what the price of an agent-hour is worked out from. An agent that is resumed and
-/// finishes again says a later end and a larger cost under the same id, and the record keeps the larger.
+/// finishes again says a later end and a larger cost under the same id, and the record keeps the run that
+/// ended first, whose cost and time belong together.
 public nonisolated struct AgentRun: Sendable, Equatable {
     /// Claude Code's id of the agent.
     public var agent: String

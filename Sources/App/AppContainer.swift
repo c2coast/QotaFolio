@@ -19,7 +19,7 @@ final class AppContainer {
     #endif
 
     /// Each post the hub takes reports its session's work: the accounts its week falls on are asked as soon as
-    /// their newest reading is 180 seconds old. A lane joins its hub the same way, as the stage is the real
+    /// their newest reading is 180 seconds old. What a post spent goes into the store's record. A lane joins its hub the same way, as the stage is the real
     /// wiring on a recording: the lane's socket is its own and no link names it, and its store asks the
     /// recording's player, never the network.
     private init(runtime: ProductionAppRuntime, deckReport: URL? = nil) {
@@ -30,7 +30,7 @@ final class AppContainer {
                          posted: { [catalog = runtime.catalog, store = runtime.store] week in
                              SessionWork.report(week, among: catalog.accounts, to: store)
                          },
-                         spent: { _ in },
+                         spent: { [record = runtime.record] in await record?.keep($0) },
                          health: { health.text(weeks: $0) })
         self.hub = hub
         // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks. A press of

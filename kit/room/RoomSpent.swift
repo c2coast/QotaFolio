@@ -2,7 +2,7 @@ import Foundation
 
 /// What one accepted post of a seat spent since the seat's accepted post before it: the rule the head of `Spent.swift`
 /// names. A post says running totals, the conversation's `cost` and each agent's, and the seat holds the post before it
-/// whole, so the rule reads the two and keeps nothing of its own.
+/// whole, so the rule reads the two, and keeps only the cost each agent last said, which outlives the agent's row.
 ///
 /// - **The dollars.** Nothing is spent, and the post is the baseline the next one is read against, when the seat is new,
 ///   when either post says no conversation or no cost, when the conversation is another, or when its cost fell. That is
@@ -14,8 +14,10 @@ import Foundation
 /// - **What is left may be below zero.** The mod reads the agents' costs a moment before the conversation's, so one post
 ///   can give an agent a rise that the conversation's total held a post earlier. The next post evens it out, so it is not
 ///   clamped.
-/// - **An agent the post does not name gets nothing.** An ended agent's row stays held, so its cost is still read against
-///   when it is resumed. Any other rise of an agent the post does not name falls to the main loop.
+/// - **An agent the post does not name gets nothing**, and any rise of it falls to the main loop. The seat keeps the cost
+///   each agent last said in the conversation, also after its row leaves the Room ten minutes after its end, so an agent
+///   resumed at any time is read against what it had spent. A new conversation starts that memory over, as Claude Code
+///   starts every agent's cost over.
 /// - **A teammate in a pane of its own** is a process with a seat and a conversation of its own, so its own posts say
 ///   what it spent. Its lead's row for it carries no cost, and gets nothing.
 /// - **A part with no model** stays in what is left, and the main loop's part with no model is not kept. A part of less
@@ -24,12 +26,15 @@ import Foundation
 ///   hold as ended, with a cost above zero and a model, and with its end never before its start, which the record holds.
 ///   An agent that is resumed and ends again is finished again.
 extension Seat {
-    /// What `post`, which this seat has just taken, spent since the seat as it was, `before`. Nil when it spent nothing.
-    func spent(by post: SessionPost, since before: Seat?, at now: Int64) -> Spent? {
+    /// What `post`, which this seat has just taken, spent since the seat as it was, `before`, and the cost each agent
+    /// says, kept for the next post. Nil when it spent nothing.
+    mutating func spend(_ post: SessionPost, since before: Seat?, at now: Int64) -> Spent? {
         let rows = post.agents.compactMap { agents[$0.id] }.filter { $0.id != "main" }
         let finished = rows.compactMap { run($0, endedBefore: before?.agents[$0.id]?.status.ended ?? false, at: now) }
         let week: ResetTime? = if case .resets(let time) = SessionWeek(session.limits) { time } else { nil }
         let spent = Spent(at: Self.date(now), week: week, dollars: before.map { dollars(of: rows, since: $0) } ?? [:], finished: finished)
+        if session.conversation != before?.session.conversation { costs = [:] }
+        for row in rows { costs[row.id] = row.cost ?? costs[row.id] }
         return spent.isEmpty ? nil : spent
     }
 
@@ -41,7 +46,7 @@ extension Seat {
         var left = total - was
         for row in rows {
             guard let model = row.model, let cost = row.cost else { continue }
-            let part = max(0, cost - (before.agents[row.id]?.cost ?? 0))
+            let part = max(0, cost - (before.costs[row.id] ?? 0))
             parts[model, default: 0] += part
             left -= part
         }
