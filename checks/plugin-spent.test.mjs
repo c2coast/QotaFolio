@@ -1,0 +1,114 @@
+// The mod says what the session and its agents have cost, in dollars, in the post it already sends: `session.cost` and
+// `session.conversation` from the session's usage and id, read just after Claude Code's list, and `cost` on the row of
+// each agent whose list entry says one. Each is there only when known, and a cost goes only as a finite number from 0
+// to 1,000,000: the app reads anything else as not said. It runs on the harness of plugin.test.mjs. Each expected value
+// is worked out by hand from the figures a test gives, Claude Code 2.1.341's own, and kit/room/Spent.swift holds the
+// rule the app takes differences by.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { entry, hook, mac, settle, begin, spawn } from "./plugin-harness.mjs";
+
+const no = async () => assert.fail("no usage asked");
+const replied = async () => ({ status: 200, text: '{"want":[]}' });
+const flush = async (state) => {
+  for (let i = 0; i < 5; i++) {
+    await settle();
+    for (const fire of state.calls.timers.splice(0)) fire();
+  }
+  await settle();
+};
+const posts = (state) => state.calls.fetch.filter((f) => f.url.endsWith("/v2/session"));
+const row = (post, id) => post.body.agents.find((a) => a.id === id);
+const usage = (usd) => async () => ({ context: { window: 1000000 }, cost: { usd } });
+
+test("a post carries the session's cost and its conversation, and an agent's row the cost of its list entry", async () => {
+  // The three costs of Claude Code 2.1.341's run: the main loop and two agents came to 0.606140 together.
+  const list = [entry("a1", { cost: { usd: 0.030278 } }), entry("a2", { cost: { usd: 0.0015226 } })];
+  const state = mac({ run: no, fetch: replied, list, session: { usage: usage(0.606140) } });
+  await begin(state);
+  const [post] = posts(state);
+  assert.equal(post.body.session.cost, 0.60614);
+  assert.equal(post.body.session.conversation, "session-1");
+  assert.equal(row(post, "a1").cost, 0.030278);
+  assert.equal(row(post, "a2").cost, 0.0015226);
+  assert.ok(!("cost" in row(post, "main")), "the main loop's own part is the app's to take, by subtraction");
+});
+
+test("a post with no cost says none: no key on the session, none on a row", async () => {
+  // A teammate in a pane of its own has no cost in the list, and a build may give a usage with none.
+  const list = [entry("a1"), entry("a2", { cost: undefined })];
+  const state = mac({ run: no, fetch: replied, list });
+  await begin(state);
+  const [post] = posts(state);
+  assert.ok(!("cost" in post.body.session) && !("conversation" in post.body.session), JSON.stringify(post.body.session));
+  assert.ok(post.body.agents.every((a) => !("cost" in a)), "no row has a cost");
+  assert.deepEqual(post.body.agents.map((a) => a.id), ["main", "a1", "a2"]);
+});
+
+test("a cost that is not a finite number from 0 to 1,000,000 is left out, and refuses no row and no post", async () => {
+  const bad = [Infinity, -Infinity, NaN, -0.01, 1_000_000.01, "1.5", null, {}, true];
+  for (const value of bad) {
+    const state = mac({ run: no, fetch: replied, list: [entry("a1", { cost: { usd: value } }), entry("a2", { cost: { usd: 0.5 } })], session: { usage: usage(value) } });
+    await begin(state);
+    const [post] = posts(state);
+    const what = String(value);
+    assert.ok(post, `no post for ${what}`);
+    assert.ok(!("cost" in post.body.session) && !("conversation" in post.body.session), `a session cost of ${what} was sent`);
+    assert.ok(!("cost" in row(post, "a1")), `an agent's cost of ${what} was sent`);
+    assert.equal(row(post, "a2").cost, 0.5, "the other row still says its cost");
+  }
+});
+
+test("the ends of the range go: 0 and 1,000,000", async () => {
+  const state = mac({ run: no, fetch: replied, list: [entry("a1", { cost: { usd: 0 } }), entry("a2", { cost: { usd: 1_000_000 } })], session: { usage: usage(1_000_000) } });
+  await begin(state);
+  const [post] = posts(state);
+  assert.equal(post.body.session.cost, 1_000_000);
+  assert.equal(row(post, "a1").cost, 0);
+  assert.equal(row(post, "a2").cost, 1_000_000);
+});
+
+test("the conversation goes with the cost only: an id or a usage that cannot be read at the post leaves both out, and the post goes on", async () => {
+  const gone = () => Promise.reject(new Error("no such call in this build"));
+  // The start reads the id and the usage once, as it always did; it is the post's own read that fails.
+  const once = (first, later) => { let reads = 0; return async () => (++reads === 1 ? first : later()); };
+  const sessions = [
+    { id: once("session-1", gone), usage: usage(1.5) },
+    { id: async () => "session-1", usage: once({ context: { window: 1000000 } }, gone) },
+  ];
+  for (const session of sessions) {
+    const state = mac({ run: no, fetch: replied, session });
+    await begin(state);
+    const [post] = posts(state);
+    assert.ok(post, "the post went");
+    assert.ok(!("cost" in post.body.session) && !("conversation" in post.body.session), JSON.stringify(post.body.session));
+    assert.equal(post.body.session.id, "session-1");
+  }
+});
+
+test("a conversation that changes between two posts is said as it is at each post, with the cost of that conversation", async () => {
+  // The total was 0.3948 after a /clear and one turn; a /resume of the first conversation swapped in its stored 0.6064
+  // and the turn after it made 0.6729. The id at each post is the one the session has then.
+  let now = { id: "conv-clear", usd: 0.3948 };
+  const state = mac({ run: no, fetch: replied, session: { id: async () => now.id, usage: async () => ({ context: { window: 1000000 }, cost: { usd: now.usd } }) } });
+  await begin(state);
+  now = { id: "conv-first", usd: 0.6729 };
+  await spawn(state, "a1");
+  await flush(state);
+  const all = posts(state).map((p) => [p.body.session.id, p.body.session.conversation, p.body.session.cost]);
+  assert.deepEqual(all[0], ["conv-clear", "conv-clear", 0.3948]);
+  assert.deepEqual(all.at(-1), ["conv-clear", "conv-first", 0.6729], "the post names its session's first id, and the conversation it is in now");
+});
+
+test("an agent that finished keeps its cost in the post that says its end, after the list has let it go", async () => {
+  const list = [entry("a1", { cost: { usd: 0.0961 } })];
+  const state = mac({ run: no, fetch: replied, list });
+  await begin(state);
+  await hook("agent.report")(state.$, { agentId: "a1", status: "completed", text: "done" }, async (e) => e);
+  state.list.length = 0; // Claude Code lets the agent go from its list
+  await flush(state);
+  const last = row(posts(state).at(-1), "a1");
+  assert.ok(last, "the ended agent is still in a post");
+  assert.equal(last.cost, 0.0961);
+  assert.equal(last.status, "finished");
+});

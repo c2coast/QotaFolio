@@ -16,7 +16,7 @@ import { NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
 
-export const VERSION = '1.2.0' // the plugin's version, as .claude-plugin/plugin.json says it
+export const VERSION = '1.3.0' // the plugin's version, as .claude-plugin/plugin.json says it
 
 export const SENTENCE =
   "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit."

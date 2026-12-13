@@ -69,7 +69,7 @@ test("a reset time that moves alone is posted, and a list with no seven_day wind
   assert.deepEqual(state.calls.run.at(-1).init.env, {}, "a list with no week gives no week");
 });
 
-test("the start asks for the session's usage once, and its first post carries the session and the limits that usage held", async () => {
+test("the start asks for the session's usage once for the window and the limits, and each post asks again for the cost", async () => {
   let asked = 0;
   const state = mac({
     run: async () => assert.fail("no usage asked"),
@@ -77,10 +77,15 @@ test("the start asks for the session's usage once, and its first post carries th
     session: { usage: async () => (asked++, { context: { window: 1000000 }, rateLimits: rate(WEEK) }) },
   });
   await begin(state);
-  assert.equal(asked, 1, "one call at the start reads both the window and the limits");
+  // One call at the start reads both the window and the limits, and the first post reads usage once more, for its cost.
+  assert.equal(asked, 2, "the start's one call, and the first post's");
   const first = state.calls.fetch[0].body;
   assert.deepEqual(first.session.limits, [{ kind: "five_hour", resetsAt: FIVE }, { kind: "seven_day", resetsAt: WEEK }]);
   assert.equal(first.session.id, "session-1");
+  await spawn(state, "a1");
+  await flush(state);
+  assert.equal(asked, 1 + state.calls.fetch.length, "after the start, one read of usage for each post and no more");
+  assert.deepEqual(state.calls.fetch.at(-1).body.session.limits, first.session.limits, "the limits are those the start and the measures said: a post's read of usage does not change them");
 });
 
 test("a usage that throws at once leaves the session's start whole", async () => {

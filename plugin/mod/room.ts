@@ -355,7 +355,7 @@ export class Room {
         id: l.id, kind: l.kind, parent: l.parent, name: l.name, description: l.description, type: l.type,
         model: l.model, effort: l.effort, context: contextOf(l.tokens, l.window), status, doing, startedAt: l.startedAt,
         endedAt, failure: endedAt !== null ? (a?.failure ?? null) : null, text: a?.text ?? 0,
-        ...(lines ? { lines: copy(a?.lines ?? []) } : {}),
+        ...(l.cost !== undefined ? { cost: l.cost } : {}), ...(lines ? { lines: copy(a?.lines ?? []) } : {}),
       })
     }
     return rows
