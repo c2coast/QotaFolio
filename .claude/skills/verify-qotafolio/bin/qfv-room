@@ -12,6 +12,9 @@ text with the session's agents in it. In the team script the lead launches a tea
 which gives the lead a new session id, and the lead launches a second teammate: each must be listed under the lead with
 its pane's own model, the first in an answer after the /clear. Each line the hub logs for these four says `unknown`.
 A seventh session, after the two casts, runs the room script headless again with --limits, and the hub must log its week, as below.
+The hub keeps what each post spent in a store of its own, spend.sqlite in the evidence, as the app keeps it, and that
+session's dollars must be what the stand-in sent, priced by hand: by model in the week's rows, and each agent in its own
+row, to a cent (qfv-room-spent says how).
 
 Two casts of tools/standin-casts/ run interactive, and their expected times are the stand-in's: when each agent of the cast
 sent its requests (dump/index.jsonl). room-resume: an agent ends, and some 42 s later, after Claude Code's list has
@@ -248,7 +251,7 @@ def link_of(name, folder):
     linked.append((name, not why, why, entry))
 
 
-def session(script, interactive, limits=None, label=None, focus=False, change_when=None, change=append_comment):
+def session(script, interactive, limits=None, label=None, focus=False, change_when=None, change=append_comment, env=None):
     """One stand-in session while qota room is asked; every answer, and when the session's process ended. A script
     `cast <name>` plays that cast. With `change_when`, the description of an agent, `change` runs once an answer lists
     that agent at work, by default a change of the plugin copy's code on disk, and the time the session's screen says
@@ -260,7 +263,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
     command += (["--interactive"] if interactive else []) + (["--focus"] if focus else []) + (["--build", BUILD] if BUILD else [])
     command += ["--limits", str(limits)] if limits else []
     begun = time.time()
-    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, **(env or {})})
     first = proc.stdout.readline()
     folder = first.split(" ", 1)[1].strip() if first.startswith("logs ") else None
     sessions.append((proc, folder))
@@ -323,7 +326,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
         os.makedirs(f"{evidence}/{name}")
         if LINK:
             link_of(name, folder)
-        for part in ("dump/index.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log", "tty.raw",
+        for part in ("dump/index.jsonl", "dump/usage.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log", "tty.raw",
                      "connect.txt", "plugins.json"):
             if os.path.exists(f"{folder}/{part}"):
                 shutil.copy(f"{folder}/{part}", f"{evidence}/{name}/{os.path.basename(part)}")
@@ -678,7 +681,8 @@ def judge_team(name, s):
 def start_hub(sock, prefix=""):
     """tools/hub at `sock`, with its logs in the evidence under `prefix`, once its socket is there; or None."""
     log = open(f"{evidence}/{prefix}hub.log", "w")
-    proc = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/{prefix}work.log", "--deck-log", f"{evidence}/{prefix}deck.log"],
+    proc = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/{prefix}work.log", "--deck-log", f"{evidence}/{prefix}deck.log",
+                             "--store", f"{evidence}/{prefix}spend.sqlite"],
                             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     begin = time.time()
     while not os.path.exists(sock) and proc.poll() is None and time.time() - begin < 600:
@@ -748,10 +752,14 @@ def main():
     # The room script again, with the limits of an account whose week resets three days on, at a whole minute: its
     # agents post all through the session, so every line after the first answer has a week to say.
     week = (int(time.time()) // 60 + 3 * 1440) * 60
-    s = session("room", False, limits=week, label="limits")
+    # The stand-in holds its first answer a second, as a real model takes a moment, so that the plugin's first post, from
+    # which the record counts, comes before anything is spent.
+    s = session("room", False, limits=week, label="limits", env={"QF_FIRST_WAIT": "1"})
     say(f"--- the room script, headless, --limits {week}, {iso(week)}: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
     check("room limits: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
     judge_week("room limits", s, week)
+    spent = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-room-spent")
+    spent["judge"](check, say, "room limits", f"{evidence}/spend.sqlite", f"{evidence}/room-limits", week, *s["span"])
 
     usage_sessions(f"{folder}/history.sqlite")
 

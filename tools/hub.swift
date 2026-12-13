@@ -20,6 +20,10 @@ import Kit
 /// `--deck-log <file>` writes one line for each change the hub tells its host of: the Mac's time in epoch
 /// milliseconds, then for each session's deck a space, its session id, its focus and its count of cards, joined by
 /// `:`. A change that leaves no deck is the time alone.
+///
+/// `--store <file>` keeps what each post spent in a store at that path, made new, through the Recorder's `add(_:)`, as
+/// the app keeps it: its `spend` and `agentRun` tables can then be read with `sqlite3`. Every write is in the store
+/// when the tool has stopped.
 @main
 enum HubTool {
     static func main() async {
@@ -28,12 +32,12 @@ enum HubTool {
         var rest = arguments.dropFirst()
         let health = rest.last == "--health"
         if health { rest = rest.dropLast() }
-        while rest.count >= 2, let flag = rest.first, ["--work-log", "--deck-log"].contains(flag), logs[flag] == nil {
+        while rest.count >= 2, let flag = rest.first, ["--work-log", "--deck-log", "--store"].contains(flag), logs[flag] == nil {
             logs[flag] = rest.dropFirst().first
             rest = rest.dropFirst(2)
         }
         guard let path = arguments.first, !path.hasPrefix("-"), rest.isEmpty else {
-            say("usage: tools/hub <socket path> [--work-log <file>] [--deck-log <file>] [--health]")
+            say("usage: tools/hub <socket path> [--work-log <file>] [--deck-log <file>] [--store <file>] [--health]")
             exit(64)
         }
         let socket = URL(filePath: path)
@@ -44,7 +48,24 @@ enum HubTool {
             { @Sendable decks in log.add(decks.map { " \($0.session):\($0.focus):\($0.cards.cards.count)" }.joined()) }
         }
         let refused: @Sendable (SessionPost.Refused) -> Void = { row in say("tools/hub: skipped a row of agent \(row.id ?? "with no id"): \(row.why)") }
-        let hub = Hub(socket: socket, posted: posted, spent: { _ in }, refused: refused, changed: changed, health: health ? standInHealth : nil)
+        let recorder: Recorder?
+        do {
+            recorder = try logs["--store"].map { path in
+                for file in [path, path + "-wal", path + "-shm"] { try? FileManager.default.removeItem(atPath: file) }
+                return try Recorder(file: URL(filePath: path))
+            }
+        } catch {
+            say("tools/hub: the store did not open: \(error)")
+            exit(1)
+        }
+        // One writer, in the order the hub hands them, so that the stop can wait for the last.
+        let (spends, spent) = AsyncStream.makeStream(of: Spent.self)
+        let keeping = Task {
+            for await one in spends {
+                do { try await recorder?.add(one) } catch { say("tools/hub: the store did not keep what a post spent: \(error)") }
+            }
+        }
+        let hub = Hub(socket: socket, posted: posted, spent: { spent.yield($0) }, refused: refused, changed: changed, health: health ? standInHealth : nil)
         do {
             try await hub.start()
         } catch {
@@ -63,6 +84,9 @@ enum HubTool {
         say("tools/hub: answering on \(socket.path), pid \(getpid()). Ctrl-C stops it.")
         for await _ in stops { break }
         await hub.stop()
+        spent.finish()
+        await keeping.value
+        try? recorder?.close()
         sources.forEach { $0.cancel() }
         say("tools/hub: stopped, and the socket's file is removed.")
     }

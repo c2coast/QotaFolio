@@ -1,0 +1,102 @@
+#!/usr/bin/python3 -I
+"""What a stand-in session spent, as the store kept it and as the stand-in model sent it.
+
+  qfv-room-spent <store> <stand-in's dump folder> <week, epoch seconds> [<from> <to>, epoch seconds]
+
+The store is the one `tools/hub --store` keeps, through the Recorder's add, as the app keeps it. The dump folder is the
+stand-in model's: dump/usage.jsonl says the tokens each of its answers said, and dump/index.jsonl which agent asked, by its
+key in a cast or its script, with the model and the effort its request carried. Claude Code prices those tokens by the
+table below, which the design report measured (.claude/research/ground-p18-2026-12-13.md, section 3), so what the stand-in
+sent, priced by hand, is the expected value, and nothing of the Room's or the store's code makes it.
+
+It holds two things. The spend rows of the session's week, summed by model, equal what the stand-in sent on each model,
+to a cent. And each agent that spent has one agentRun row that started in the span from <from> to <to>, with the model and
+the effort of its own requests and a cost equal to its own requests' price, to a cent; an agent that spent nothing, as one
+refused at its first request, has none. Run alone, it prints each figure side by side, and its last line is `spent: pass`
+or `spent: fail`. qfv room loads it and calls `judge(check, say, ...)` on its session with the limits.
+"""
+import json, sqlite3, sys
+from collections import defaultdict
+
+# Dollars per million tokens, input and output, as Claude Code prices a request of each model. The stand-in sends no
+# cache tokens. Haiku costs more above 200,000 input tokens, which this table does not price.
+PRICES = {"claude-fable-5-2": (8, 40), "claude-opus-5-5": (4, 20), "claude-sonnet-5-5": (2, 10), "claude-haiku-5-5": (0.1, 0.5)}
+CENT = 0.01
+
+
+def lines(path):
+    try:
+        return [json.loads(line) for line in open(path) if line.strip()]
+    except OSError:
+        return []
+
+
+def sent(dump):
+    """What the stand-in sent: dollars by model, and each agent's requests, model, last effort and dollars, by its key.
+    The main loop's key is that of the session's first request."""
+    index = {r["k"]: r for r in lines(f"{dump}/index.jsonl")}
+    by_model, agents = defaultdict(float), {}
+    main = None
+    for u in lines(f"{dump}/usage.jsonl"):
+        assert "haiku" not in u["model"] or u["input"] < 200_000, f"request {u['k']} is Haiku's at {u['input']} input tokens, which the table does not price"
+        price = PRICES[u["model"]]
+        usd = (u["input"] * price[0] + u["output"] * price[1]) / 1_000_000
+        by_model[u["model"]] += usd
+        r = index[u["k"]]
+        key = r.get("cast") or r["script"]
+        main = main or key
+        a = agents.setdefault(key, {"models": set(), "effort": None, "usd": 0.0, "requests": 0})
+        a["models"].add(u["model"])
+        a["effort"] = r["effort"]
+        a["usd"] += usd
+        a["requests"] += 1
+    agents.pop(main, None)
+    return dict(by_model), agents
+
+
+def kept(store, week, since, until):
+    """What the store kept: the week's dollars by model, and the agents that started in the span."""
+    db = sqlite3.connect(f"file:{store}?mode=ro", uri=True)
+    try:
+        by_model = dict(db.execute("SELECT model, sum(usd) FROM spend WHERE week = ? GROUP BY model", (week,)).fetchall())
+        runs = [dict(zip(("agent", "model", "effort", "startedAt", "endedAt", "usd"), row)) for row in db.execute(
+            "SELECT agent, model, effort, startedAt, endedAt, usd FROM agentRun WHERE startedAt BETWEEN ? AND ? ORDER BY startedAt",
+            (since, until)).fetchall()]
+    finally:
+        db.close()
+    return by_model, runs
+
+
+def judge(check, say, name, store, dump, week, since=0.0, until=4e9):
+    week = round(week / 60) * 60  # the store keeps the reset to the minute
+    sent_models, agents = sent(dump)
+    kept_models, runs = kept(store, week, since, until)
+    say(f"    {name}: dollars by model, as the store kept them and as the stand-in sent them")
+    for model in sorted(set(sent_models) | set(kept_models)):
+        say(f"      {model}: kept {kept_models.get(model, 0):.6f}, sent {sent_models.get(model, 0):.6f}")
+    say(f"      in all: kept {sum(kept_models.values()):.6f}, sent {sum(sent_models.values()):.6f}")
+    off = {m: round(kept_models.get(m, 0) - sent_models.get(m, 0), 6) for m in set(sent_models) | set(kept_models)}
+    check(f"{name}: the week's spend rows, by model, are what the stand-in sent, to a cent",
+          sent_models and all(abs(d) < CENT for d in off.values()), f"kept less the sent, by model: {off}" if sent_models else "the stand-in sent no usage")
+    spent = {key: a for key, a in agents.items() if a["usd"] > 0}
+    left = list(runs)
+    say(f"    {name}: each agent, as the store kept it and as its own requests were sent")
+    for key, a in sorted(spent.items()):
+        match = next((r for r in left if {r["model"]} == a["models"] and r["effort"] == a["effort"] and abs(r["usd"] - a["usd"]) < CENT), None)
+        if match:
+            left.remove(match)
+        say(f"      {key}: sent {a['requests']} requests on {'/'.join(sorted(a['models']))} {a['effort']}, {a['usd']:.6f}; "
+            + (f"kept {match['agent']} {match['model']} {match['effort']}, {match['usd']:.6f}, {match['endedAt'] - match['startedAt']:.1f} s" if match else "kept no such row"))
+        check(f"{name}: agent {key} has its agentRun row, with its model, its effort and its cost to a cent", match is not None,
+              f"rows of the span: {[(r['model'], r['effort'], round(r['usd'], 6)) for r in runs]}")
+    check(f"{name}: no agentRun row is of an agent that did not spend", not left, f"left over: {left}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (4, 6):
+        sys.exit(__doc__.split("\n\n")[1])
+    results = []
+    judge(lambda n, ok, why="": (results.append(ok), print(f"{'ok  ' if ok else 'FAIL'} {n}" + ("" if ok else f": {why}"))),
+          print, "session", sys.argv[1], sys.argv[2], int(sys.argv[3]), *(float(a) for a in sys.argv[4:]))
+    print(f"spent: {'pass' if all(results) else 'fail'}")
+    sys.exit(0 if all(results) else 1)

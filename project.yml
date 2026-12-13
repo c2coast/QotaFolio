@@ -1080,10 +1080,15 @@ targets:
     platform: macOS
     sources:
       - tools/hub.swift
+      # The Recorder, compiled from its source as AppTests compiles it, so --store keeps through the app's own add. The
+      # library Store would bring a second GRDB when the tool's own scheme builds it, which does not link.
+      - path: app/recorder
+        excludes: ["tests/**"]
     dependencies:
       - { target: Hub }
       - { target: Health }
       - { target: Kit }
+      - { package: GRDB, product: GRDB }
     settings:
       base:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
