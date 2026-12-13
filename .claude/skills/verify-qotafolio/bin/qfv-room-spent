@@ -1,13 +1,14 @@
 #!/usr/bin/python3 -I
 """What a stand-in session spent, as the store kept it and as the stand-in model sent it.
 
-  qfv-room-spent <store> <stand-in's dump folder> <week, epoch seconds> [<from> <to>, epoch seconds]
+  qfv-room-spent <store> <stand-in's dump folder> <week, epoch seconds> [<from> <to>, epoch seconds] [--agents <key>,...]
 
 The store is the one `tools/hub --store` keeps, through the Recorder's add, as the app keeps it. The dump folder is the
 stand-in model's: dump/usage.jsonl says the tokens each of its answers said, and dump/index.jsonl which agent asked, by its
 key in a cast or its script, with the model and the effort its request carried. Claude Code prices those tokens by the
 table below, which the design report measured (.claude/research/ground-p18-2026-12-13.md, section 3), so what the stand-in
-sent, priced by hand, is the expected value, and nothing of the Room's or the store's code makes it.
+sent, priced by hand, is the expected value, and nothing of the Room's or the store's code makes it. The agents are the
+keys --agents names, by default every key of a cast but its main loop's; every other request is the main loop's.
 
 It holds two things. The spend rows of the session's week, summed by model, equal what the stand-in sent on each model,
 to a cent. And each agent that spent has one agentRun row that started in the span from <from> to <to>, with the model and
@@ -19,8 +20,11 @@ import json, sqlite3, sys
 from collections import defaultdict
 
 # Dollars per million tokens, input and output, as Claude Code prices a request of each model. The stand-in sends no
-# cache tokens. Haiku costs more above 200,000 input tokens, which this table does not price.
+# cache tokens. A Haiku request of more than 100,000 input tokens costs five times as much, its output too: measured on
+# 2.1.332 and 2.1.346 with the design report's method, at 100,000, 100,001, 105,000 and 300,000 tokens. The others cost
+# the same up to 300,000.
 PRICES = {"claude-fable-5-2": (8, 40), "claude-opus-5-5": (4, 20), "claude-sonnet-5-5": (2, 10), "claude-haiku-5-5": (0.1, 0.5)}
+LONG = {"claude-haiku-5-5": (100_000, 5)}
 CENT = 0.01
 
 
@@ -31,26 +35,29 @@ def lines(path):
         return []
 
 
-def sent(dump):
-    """What the stand-in sent: dollars by model, and each agent's requests, model, last effort and dollars, by its key.
-    The main loop's key is that of the session's first request."""
+def priced(u):
+    above, times = LONG.get(u["model"], (None, 1))
+    times = times if above is not None and u["input"] > above else 1
+    return (u["input"] * PRICES[u["model"]][0] + u["output"] * PRICES[u["model"]][1]) * times / 1_000_000
+
+
+def sent(dump, keys=None):
+    """What the stand-in sent: dollars by model, and each agent's requests, model, last effort and dollars, by its key."""
     index = {r["k"]: r for r in lines(f"{dump}/index.jsonl")}
+    keys = keys if keys is not None else {r["cast"] for r in index.values() if r.get("cast") and r["cast"] != "main"}
     by_model, agents = defaultdict(float), {}
-    main = None
     for u in lines(f"{dump}/usage.jsonl"):
-        assert "haiku" not in u["model"] or u["input"] < 200_000, f"request {u['k']} is Haiku's at {u['input']} input tokens, which the table does not price"
-        price = PRICES[u["model"]]
-        usd = (u["input"] * price[0] + u["output"] * price[1]) / 1_000_000
+        usd = priced(u)
         by_model[u["model"]] += usd
         r = index[u["k"]]
         key = r.get("cast") or r["script"]
-        main = main or key
+        if key not in keys:
+            continue
         a = agents.setdefault(key, {"models": set(), "effort": None, "usd": 0.0, "requests": 0})
         a["models"].add(u["model"])
         a["effort"] = r["effort"]
         a["usd"] += usd
         a["requests"] += 1
-    agents.pop(main, None)
     return dict(by_model), agents
 
 
@@ -67,9 +74,9 @@ def kept(store, week, since, until):
     return by_model, runs
 
 
-def judge(check, say, name, store, dump, week, since=0.0, until=4e9):
+def judge(check, say, name, store, dump, week, since=0.0, until=4e9, agents=None):
     week = round(week / 60) * 60  # the store keeps the reset to the minute
-    sent_models, agents = sent(dump)
+    sent_models, agents = sent(dump, agents)
     kept_models, runs = kept(store, week, since, until)
     say(f"    {name}: dollars by model, as the store kept them and as the stand-in sent them")
     for model in sorted(set(sent_models) | set(kept_models)):
@@ -93,10 +100,15 @@ def judge(check, say, name, store, dump, week, since=0.0, until=4e9):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 6):
+    args = sys.argv[1:]
+    keys = None
+    if "--agents" in args:
+        i = args.index("--agents")
+        keys, args = set(args[i + 1].split(",")), args[:i] + args[i + 2:]
+    if len(args) not in (3, 5):
         sys.exit(__doc__.split("\n\n")[1])
     results = []
     judge(lambda n, ok, why="": (results.append(ok), print(f"{'ok  ' if ok else 'FAIL'} {n}" + ("" if ok else f": {why}"))),
-          print, "session", sys.argv[1], sys.argv[2], int(sys.argv[3]), *(float(a) for a in sys.argv[4:]))
+          print, "session", args[0], args[1], int(args[2]), *(float(a) for a in args[3:]), agents=keys)
     print(f"spent: {'pass' if all(results) else 'fail'}")
     sys.exit(0 if all(results) else 1)

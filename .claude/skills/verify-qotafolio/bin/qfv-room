@@ -759,7 +759,8 @@ def main():
     check("room limits: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
     judge_week("room limits", s, week)
     spent = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-room-spent")
-    spent["judge"](check, say, "room limits", f"{evidence}/spend.sqlite", f"{evidence}/room-limits", week, *s["span"])
+    spent["judge"](check, say, "room limits", f"{evidence}/spend.sqlite", f"{evidence}/room-limits", week, *s["span"],
+                   agents=set(ROOM.values()) - {ROOM["lead"]})
 
     usage_sessions(f"{folder}/history.sqlite")
 
