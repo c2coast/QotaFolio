@@ -13,7 +13,7 @@ struct AppHubTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
-        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests")
+        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in })
         hub.start()
         hub.start()
         #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
@@ -24,7 +24,7 @@ struct AppHubTests {
 
     @Test("A hub that cannot start leaves the app running, and stops as one that started")
     func cannotStart() async {
-        let hub = AppHub(socket: URL(filePath: "/tmp/" + String(repeating: "p", count: 99)), subsystem: "net.c2coast.QotaFolio.tests")
+        let hub = AppHub(socket: URL(filePath: "/tmp/" + String(repeating: "p", count: 99)), subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in })
         hub.start()
         await hub.stop()
     }
@@ -36,7 +36,7 @@ struct AppHubTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
         let told = Told<SessionWeek>()
-        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", posted: { told.add($0) })
+        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", posted: { told.add($0) }, spent: { _ in })
         hub.start()
         #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
         let poster = Caller(socket)
@@ -54,7 +54,7 @@ struct AppHubTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
-        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests")
+        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in })
         var decks = hub.decks.makeAsyncIterator()
         hub.start()
         #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })

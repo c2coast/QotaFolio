@@ -42,6 +42,12 @@ import Foundation
 ///
 /// The session may carry `focus`: whether its terminal pane has the focus, `focused` or `blurred`, as Claude Code
 /// tells the mod. Left out, it is not known, as on a build of Claude Code before 2.1.333, which does not say.
+///
+/// The session may carry `cost`, the dollars its present conversation has spent as Claude Code prices them, and with it
+/// `conversation`, that conversation's id, which changes at a `/clear` and a `/resume`. A row of `agents` may carry
+/// `cost`, the dollars that agent has spent from its start. Each is a running total that `Room` turns into what a post
+/// spent. A cost that is not a number from 0 to a million, and a conversation that is not a string, read as not said and
+/// refuse nothing, because the record must never cost the Room a post.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
     /// Every agent of the session, each whole.
@@ -120,10 +126,14 @@ public nonisolated struct SessionSaid: Sendable, Equatable {
     public var focus: Focus?
     /// When the copy of the mod that posts started.
     public var loaded: Int64?
+    /// The dollars the present conversation has spent, as Claude Code says them at the post.
+    public var cost: Double?
+    /// The present conversation's id, which Claude Code changes at a `/clear` and a `/resume`.
+    public var conversation: String?
 }
 
 extension SessionSaid: Decodable {
-    private enum Key: String, CodingKey { case id, name, cwd, claudeCode, plugin, teammate, limits, focus, loaded }
+    private enum Key: String, CodingKey { case id, name, cwd, claudeCode, plugin, teammate, limits, focus, loaded, cost, conversation }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
@@ -133,6 +143,8 @@ extension SessionSaid: Decodable {
         limits = try c.decodeIfPresent([LimitSaid].self, forKey: .limits)
         focus = try c.decodeIfPresent(Focus.self, forKey: .focus)
         loaded = try c.timeIfPresent(.loaded)
+        cost = c.dollarsIfSaid(.cost)
+        conversation = (try? c.decodeIfPresent(String.self, forKey: .conversation)) ?? nil
     }
 }
 
@@ -185,6 +197,8 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
     public var text: Int?
     /// The last 100 lines, oldest first.
     public var lines: [Line]?
+    /// The dollars it has spent from its start, as Claude Code says them. A teammate in a pane of its own says none.
+    public var cost: Double?
 
     public enum Kind: String, Sendable, LenientWord { case main, subagent, teammate, pane, unknown }
 
@@ -256,7 +270,7 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
 
 extension AgentSaid {
     private enum Key: String, CodingKey {
-        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, text, lines
+        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, text, lines, cost
     }
 
     public init(from decoder: any Decoder) throws {
@@ -268,7 +282,7 @@ extension AgentSaid {
             effort: try text(.effort), context: try c.decodeIfPresent(Context.self, forKey: .context),
             status: try c.decode(Status.self, forKey: .status), doing: try c.decodeIfPresent(Doing.self, forKey: .doing),
             startedAt: try c.time(.startedAt), endedAt: try c.timeIfPresent(.endedAt), failure: try text(.failure),
-            text: try c.countIfPresent(.text), lines: try c.decodeIfPresent([Line].self, forKey: .lines))
+            text: try c.countIfPresent(.text), lines: try c.decodeIfPresent([Line].self, forKey: .lines), cost: c.dollarsIfSaid(.cost))
     }
 }
 
@@ -353,6 +367,12 @@ private extension KeyedDecodingContainer {
     }
 
     /// A count of tokens or of tools: from 0 to a thousand million.
+    /// A sum of dollars: a finite number from 0 to a million, or nil for anything else, which refuses nothing.
+    func dollarsIfSaid(_ key: Key) -> Double? {
+        guard let n = (try? decodeIfPresent(Double.self, forKey: key)) ?? nil, n.isFinite, n >= 0, n <= 1_000_000 else { return nil }
+        return n
+    }
+
     func countIfPresent(_ key: Key) throws -> Int? {
         guard let n = try decodeIfPresent(Int.self, forKey: key) else { return nil }
         guard n >= 0, n <= 1_000_000_000 else {

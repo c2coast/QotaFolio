@@ -105,7 +105,7 @@ struct SessionWorkTests {
         let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", posted: { week in
             SessionWork.report(week, among: accounts, to: desk.store)
             told.count += 1
-        })
+        }, spent: { _ in })
         hub.start()
         do {
             try await body(desk, servers) { text in

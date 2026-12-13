@@ -30,6 +30,7 @@ final class AppContainer {
                          posted: { [catalog = runtime.catalog, store = runtime.store] week in
                              SessionWork.report(week, among: catalog.accounts, to: store)
                          },
+                         spent: { _ in },
                          health: { health.text(weeks: $0) })
         self.hub = hub
         // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks. A press of

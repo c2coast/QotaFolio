@@ -10,6 +10,7 @@ import Kit
 /// command line says (`ClaudeFlags`), watches that process end, and hands Kit's `Room` plain values: the post, the
 /// process, its ancestors and the time on the Mac's clock. The Room's rules, its text and its decks are Kit's. Nothing is written but the socket's file.
 ///
+/// It tells its host what each post it takes spent, as Kit's `Room` reads it from the post's running totals.
 /// It tells its host of every change of the Room, with the newest deck of every session: a post it takes, a
 /// process that ends, its own stop, and an ended agent that leaves ten minutes after it ended, for which it keeps
 /// one timer, because Kit reads no clock.
@@ -26,6 +27,8 @@ public actor Hub {
     private let zone: TimeZone
     /// Told of each accepted post, after the Room took it, with the week of the session that posted.
     private let posted: (@Sendable (SessionWeek) -> Void)?
+    /// Told of what each accepted post spent, when it spent something.
+    private let spent: @Sendable (Spent) -> Void
     /// Told of each row of a post that did not decode, which the Room took the post without.
     private let refused: (@Sendable (SessionPost.Refused) -> Void)?
     /// Told of each change of the Room, with the newest deck of every session.
@@ -51,8 +54,9 @@ public actor Hub {
     private var chunk = [UInt8](repeating: 0, count: 64 << 10)
 
     /// `clock` and `zone` are the Mac's, except in a test. `posted` is called on the hub's queue, once for each
-    /// accepted post and for no post that got 400. `refused` is called on the hub's queue, once for each row an
-    /// accepted post skipped. `changed` is called on the hub's queue, in order, after each change of the Room that
+    /// accepted post and for no post that got 400. `spent` is called on the hub's queue with what an accepted post
+    /// spent, stamped with `clock`, and not for a post that spent nothing or came from an older copy of the mod.
+    /// `refused` is called on the hub's queue, once for each row an accepted post skipped. `changed` is called on the hub's queue, in order, after each change of the Room that
     /// changes a deck: a deck made again, one that comes, and one that leaves. Each call holds every session's
     /// deck, so a reader that misses one loses nothing. Without it the hub makes no deck. `health` is awaited in a task
     /// for each `GET /v1/health`, with the week of each session at the time of the ask, and without it the hub answers
@@ -63,11 +67,13 @@ public actor Hub {
         clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
         zone: TimeZone = .current,
         posted: (@Sendable (SessionWeek) -> Void)? = nil,
+        spent: @escaping @Sendable (Spent) -> Void,
         refused: (@Sendable (SessionPost.Refused) -> Void)? = nil,
         changed: (@Sendable ([Deck]) -> Void)? = nil,
         health: (@Sendable ([SessionWeek]) async -> String)? = nil
     ) {
         self.posted = posted
+        self.spent = spent
         self.refused = refused
         self.changed = changed
         self.health = health
@@ -218,6 +224,7 @@ public actor Hub {
             let taken = room.take(post, from: pid, at: clock())
             watch(pid)
             posted?(room.week(of: pid))
+            if let told = taken.spent { spent(told) }
             post.refused.forEach { refused?($0) }
             roomChanged()
             return .taken(taken, refused: post.refused)

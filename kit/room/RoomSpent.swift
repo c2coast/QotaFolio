@@ -1,0 +1,60 @@
+import Foundation
+
+/// What one accepted post of a seat spent since the seat's accepted post before it: the rule the head of `Spent.swift`
+/// names. A post says running totals, the conversation's `cost` and each agent's, and the seat holds the post before it
+/// whole, so the rule reads the two and keeps nothing of its own.
+///
+/// - **The dollars.** Nothing is spent, and the post is the baseline the next one is read against, when the seat is new,
+///   when either post says no conversation or no cost, when the conversation is another, or when its cost fell. That is
+///   the first post of a process or of the app, a `/clear`, a `/resume`, which swaps in the resumed conversation's stored
+///   total, and a copy of the mod that says costs taking over from one that did not. Otherwise the conversation's rise is
+///   shared out: each agent the post names, but the main loop, gets the rise of its own cost under its model, from 0 for
+///   an agent the seat did not hold or held with no cost, and 0 when its cost fell; the main loop gets what is left,
+///   under its own model. So the dollars of a post always add up to the conversation's rise.
+/// - **What is left may be below zero.** The mod reads the agents' costs a moment before the conversation's, so one post
+///   can give an agent a rise that the conversation's total held a post earlier. The next post evens it out, so it is not
+///   clamped.
+/// - **An agent the post does not name gets nothing.** An ended agent's row stays held, so its cost is still read against
+///   when it is resumed. Any other rise of an agent the post does not name falls to the main loop.
+/// - **A teammate in a pane of its own** is a process with a seat and a conversation of its own, so its own posts say
+///   what it spent. Its lead's row for it carries no cost, and gets nothing.
+/// - **A part with no model** stays in what is left, and the main loop's part with no model is not kept. A part of less
+///   than a billionth of a dollar either way is what subtracting two totals leaves, and is nothing.
+/// - **The finished agents** are each agent the post says has ended, failed or stopped included, that the seat did not
+///   hold as ended, with a cost above zero and a model, and with its end never before its start, which the record holds.
+///   An agent that is resumed and ends again is finished again.
+extension Seat {
+    /// What `post`, which this seat has just taken, spent since the seat as it was, `before`. Nil when it spent nothing.
+    func spent(by post: SessionPost, since before: Seat?, at now: Int64) -> Spent? {
+        let rows = post.agents.compactMap { agents[$0.id] }.filter { $0.id != "main" }
+        let finished = rows.compactMap { run($0, endedBefore: before?.agents[$0.id]?.status.ended ?? false, at: now) }
+        let week: ResetTime? = if case .resets(let time) = SessionWeek(session.limits) { time } else { nil }
+        let spent = Spent(at: Self.date(now), week: week, dollars: before.map { dollars(of: rows, since: $0) } ?? [:], finished: finished)
+        return spent.isEmpty ? nil : spent
+    }
+
+    /// The conversation's rise since `before`, by model.
+    private func dollars(of rows: [AgentSaid], since before: Seat) -> [String: Double] {
+        guard let conversation = session.conversation, conversation == before.session.conversation,
+              let total = session.cost, let was = before.session.cost, total >= was else { return [:] }
+        var parts: [String: Double] = [:]
+        var left = total - was
+        for row in rows {
+            guard let model = row.model, let cost = row.cost else { continue }
+            let part = max(0, cost - (before.agents[row.id]?.cost ?? 0))
+            parts[model, default: 0] += part
+            left -= part
+        }
+        if let model = agents["main"]?.model { parts[model, default: 0] += left }
+        return parts.filter { abs($0.value) >= 1e-9 }
+    }
+
+    /// The agent's run, when this post first says that it ended.
+    private func run(_ row: AgentSaid, endedBefore: Bool, at now: Int64) -> AgentRun? {
+        guard row.status.ended, !endedBefore, let cost = row.cost, cost > 0, let model = row.model else { return nil }
+        let end = max(row.endedAt ?? now, row.startedAt)
+        return AgentRun(agent: row.id, model: model, effort: row.effort, startedAt: Self.date(row.startedAt), endedAt: Self.date(end), dollars: cost)
+    }
+
+    private static func date(_ milliseconds: Int64) -> Date { Date(timeIntervalSince1970: TimeInterval(milliseconds) / 1000) }
+}
