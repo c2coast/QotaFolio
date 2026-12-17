@@ -159,7 +159,7 @@ struct HubTests {
             }
             #expect(skipped.all.map(\.id) == ["a1", "a1", "a1", "a1"])
             #expect(Hub.askRoom(socket) == .answer(status: 200, text: "room · one · 14:32:05 · no agents\nlead · ? · ctx – · unknown\n"))
-            #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: .seconds(3)) == .answer(status: 200, text: "…\n…\n"))
+            #expect(Hub.ask(socket, "GET /v1/room?width=-9223372036854775808", within: hung) == .answer(status: 200, text: "…\n…\n"))
         }
     }
 
@@ -172,9 +172,9 @@ struct HubTests {
             old.send(Caller.post(Self.twoAgents, to: "/v1/session"))
             #expect(old.answers(1) == [gone])
             #expect(Hub.askRoom(socket) == .answer(status: 200, text: Self.empty))
-            #expect(Hub.ask(socket, "GET /v3/room", within: .seconds(3)) == gone)
-            #expect(Hub.ask(socket, "GET /v2/room", within: .seconds(3)) == .answer(status: 404, text: "QotaFolio has no question GET /v2/room.\n"))
-            #expect(Hub.ask(socket, "GET /v1/doctor", within: .seconds(3)) == .answer(status: 404, text: "QotaFolio has no question GET /v1/doctor.\n"))
+            #expect(Hub.ask(socket, "GET /v3/room", within: hung) == gone)
+            #expect(Hub.ask(socket, "GET /v2/room", within: hung) == .answer(status: 404, text: "QotaFolio has no question GET /v2/room.\n"))
+            #expect(Hub.ask(socket, "GET /v1/doctor", within: hung) == .answer(status: 404, text: "QotaFolio has no question GET /v1/doctor.\n"))
             let chunked = Caller(socket)
             chunked.send("POST /v2/session HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n")
             #expect(chunked.answers(2) == [
@@ -194,10 +194,10 @@ struct HubTests {
             child.standardOutput = FileHandle.nullDevice
             try child.run()
             input.fileHandleForWriting.write(Data(Caller.post(Self.session("child-1", named: "child")).utf8))
-            #expect(try await within(.seconds(2)) { Hub.askRoom(socket).text.hasPrefix("room · child · ") })
+            #expect(try await within { Hub.askRoom(socket).text.hasPrefix("room · child · ") })
             await end(child)
             let ended = ContinuousClock.now
-            #expect(try await within(.seconds(1)) { Hub.askRoom(socket).text == Self.empty })
+            #expect(try await within { Hub.askRoom(socket).text == Self.empty })
             #expect(ended.duration(to: .now) < .seconds(1))
         }
     }

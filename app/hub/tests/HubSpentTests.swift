@@ -50,12 +50,12 @@ struct HubSpentTests {
         let told = Told<Spent>()
         let hub = await AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { told.add($0) })
         await hub.start()
-        #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
+        #expect(try await within { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
         let poster = Caller(socket)
         poster.send(Caller.post(Self.post(loaded: 5, cost: 0.5, a1: 0.125, ended: false)))
         poster.send(Caller.post(Self.post(loaded: 5, cost: 0.75, a1: 0.25, ended: true)))
         #expect(poster.answers(2).count == 2)
-        #expect(try await within(.seconds(2)) { told.all.map(\.dollars) == [Self.expected.dollars] })
+        #expect(try await within { told.all.map(\.dollars) == [Self.expected.dollars] })
         await hub.stop()
     }
 }

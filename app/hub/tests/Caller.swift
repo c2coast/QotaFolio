@@ -3,6 +3,10 @@ import Foundation
 @testable import Hub
 import Kit
 
+/// How long a wait for the hub lasts before it means hung. Each thing waited for takes milliseconds on a quiet Mac.
+/// Two checks running at once on this Mac slow it some times over, never to thirty seconds.
+let hung: Duration = .seconds(30)
+
 /// A caller of the hub that writes the bytes it is given and reads the answers that come back.
 final class Caller {
     let fd: Int32
@@ -33,11 +37,11 @@ final class Caller {
         _ = bytes.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
     }
 
-    /// The next `count` answers, or as many as came within three seconds. A closed connection reads as `.notRunning`.
+    /// The next `count` answers, or as many as came before the wait means hung. A closed connection reads as `.notRunning`.
     /// `slowly` reads a kilobyte at a time, a millisecond apart, so the hub's socket fills and it writes in parts.
     func answers(_ count: Int, slowly: Bool = false) -> [Heard] {
         var heard: [Heard] = []
-        let end = ContinuousClock.now + .seconds(3)
+        let end = ContinuousClock.now + hung
         var chunk = [UInt8](repeating: 0, count: 64 << 10)
         while heard.count < count {
             if let (answer, used) = Hub.answer(in: received) {
@@ -98,9 +102,9 @@ func end(_ child: Process) async {
     }
 }
 
-/// True once `holds` is true, asked every 10 ms for at most `limit`.
-func within(_ limit: Duration, _ holds: () -> Bool) async throws -> Bool {
-    let end = ContinuousClock.now + limit
+/// True once `holds` is true, asked every 10 ms until the wait means hung.
+func within(_ holds: () -> Bool) async throws -> Bool {
+    let end = ContinuousClock.now + hung
     while ContinuousClock.now < end {
         if holds() { return true }
         try await Task.sleep(for: .milliseconds(10))

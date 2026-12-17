@@ -96,15 +96,13 @@ struct HealthHostTests {
         let host = Self.host()
         let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in }, health: { host.text(weeks: $0) })
         hub.start()
-        // The ask blocks until the main actor answers, so it runs off the main actor.
-        let heard = await Task.detached {
-            var heard = Hub.askHealth(socket)
-            for _ in 0 ..< 200 where heard == .notRunning {
-                try? await Task.sleep(for: .milliseconds(10))
-                heard = Hub.askHealth(socket)
-            }
-            return heard
-        }.value
+        // The ask blocks until the main actor answers, so it runs off the main actor. The hub listens a moment after
+        // its start, so a refused ask is asked again until it is heard; the test's time limit means hung.
+        var heard = await Task.detached { Hub.askHealth(socket) }.value
+        while heard == .notRunning {
+            try await Task.sleep(for: .milliseconds(10))
+            heard = await Task.detached { Hub.askHealth(socket) }.value
+        }
         #expect(heard == .answer(status: 200, text: host.text(weeks: [])))
         await hub.stop()
     }

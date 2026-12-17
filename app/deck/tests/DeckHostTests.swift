@@ -23,7 +23,7 @@ struct DeckHostTests {
         #expect(try await host.show(Shown.three, answer: Drawn.self) == Drawn(drawn: 3))
     }
 
-    @Test("When the page's process ends, the host tells its owner, refuses calls, and loads again")
+    @Test("When the page's process ends, the host tells its owner, refuses calls, and loads again", .timeLimit(.minutes(1)))
     func pageEnds() async throws {
         let host = try await Page.host()
         try await host.show(Shown.three)
@@ -33,7 +33,7 @@ struct DeckHostTests {
         // the web view's private key, which this test reads.
         let process = try #require(host.view.value(forKey: "_webProcessIdentifier") as? Int32)
         try #require(process > 0 && kill(process, SIGKILL) == 0)
-        for _ in 0..<200 where told == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        while told == 0 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(told == 1)
         await #expect(throws: DeckHostError.notLoaded) { try await host.run("return 1") }
         try await host.load()
