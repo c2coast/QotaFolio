@@ -94,6 +94,7 @@ test("a leaf's lines: its brief, its prose, its tool folded to a count with its 
   ]);
   const ran = leaf.lines[2];
   assert.deepEqual({ tool: ran.tool, result: ran.result, ok: ran.ok }, { tool: "Bash", result: "exit 0 · 1 line", ok: true });
+  // The times are the recording's, read from events.jsonl, so these bounds read no clock of this run.
   assert.ok(ran.ms >= 1000 && ran.ms < 2500, `sleep 1 took ${ran.ms} ms`);
   const slept = by("fan slow sleeper").lines.find((l) => l.kind === "ran");
   assert.deepEqual([slept.text, slept.result], ["slow sleep 3 seconds", "exit 0 · 0 lines"]);

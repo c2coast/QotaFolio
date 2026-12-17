@@ -47,9 +47,9 @@ struct HubDecksTests {
             child.standardOutput = FileHandle.nullDevice
             try child.run()
             input.fileHandleForWriting.write(Data(Caller.post(HubTests.session("child-1", named: "child")).utf8))
-            #expect(try await within(.seconds(2)) { Self.shown(told) == [["child-1 unknown "]] })
+            #expect(try await within { Self.shown(told) == [["child-1 unknown "]] })
             await end(child)
-            #expect(try await within(.seconds(1)) { Self.shown(told) == [["child-1 unknown "], []] })
+            #expect(try await within { Self.shown(told) == [["child-1 unknown "], []] })
         }
     }
 
@@ -83,8 +83,10 @@ struct HubDecksTests {
             #expect(poster.answers(1).count == 1)
             #expect(Self.shown(told) == [["s1 unknown s1/a1"]])
             let posted = ContinuousClock.now
-            let left = try await within(.seconds(2)) { Self.shown(told) == [["s1 unknown s1/a1"], ["s1 unknown "]] }
+            let left = try await within { Self.shown(told) == [["s1 unknown s1/a1"], ["s1 unknown "]] }
             #expect(left, "\(Self.shown(told))")
+            // The timer is set for 300 ms from the post. A timer set for another moment, or none, misses by minutes;
+            // a busy Mac fires a timer late by milliseconds, so one second is right.
             #expect(posted.duration(to: .now) < .seconds(1))
         }
     }

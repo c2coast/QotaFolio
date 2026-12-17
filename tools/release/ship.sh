@@ -121,14 +121,13 @@ health() {
     [ "$bad" -eq 0 ]
 }
 
-# --- archive: archives Release for macOS with the project's own settings, in this Mac's turn (only the xcodebuild holds it).
+# --- archive: archives Release for macOS with the project's own settings.
 archive() {
     say "archiving $VERSION ($BUILD)"
     [ "$METHOD" != "developer-id" ] || require_clean_tree
     git -C "$ROOT" rev-parse HEAD > "$OUT/commit"
     (cd "$ROOT" && xcodegen generate --no-env --spec project.yml --project . --project-root . >/dev/null)
-    "$ROOT/tools/in-turn" "tools/release/ship.sh archive" \
-        xcodebuild -project "$ROOT/QotaFolio.xcodeproj" -scheme QotaFolio -configuration Release \
+    xcodebuild -project "$ROOT/QotaFolio.xcodeproj" -scheme QotaFolio -configuration Release \
         -destination 'generic/platform=macOS' -derivedDataPath "$DERIVED" \
         -archivePath "$ARCHIVE" -allowProvisioningUpdates "${AUTH[@]}" archive \
         > "$(log archive)" 2>&1 || { grep -E 'error:' "$OUT/logs/archive.log" >&2 || true; fail "archive did not build; read $OUT/logs/archive.log"; }

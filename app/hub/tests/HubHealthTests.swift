@@ -43,7 +43,7 @@ struct HubHealthTests {
         try await withHub(at: HubTests.now, health: { weeks in asked.add(weeks); await gate.wait(); return "late\n" }) { hub, socket in
             let caller = Caller(socket)
             caller.send("GET /v1/health HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
-            #expect(try await within(.seconds(2)) { !asked.all.isEmpty })
+            #expect(try await within { !asked.all.isEmpty })
             await hub.stop()
             gate.open()
             #expect(caller.answers(1) == [.notRunning])
@@ -68,7 +68,7 @@ struct HubHealthTests {
             do {
                 let leaving = Caller(socket)
                 leaving.send("GET /v1/health HTTP/1.1\r\nhost: qotafolio\r\n\r\n")
-                #expect(try await within(.seconds(2)) { !asked.all.isEmpty })
+                #expect(try await within { !asked.all.isEmpty })
             }
             // The hub reads the close and drops the connection, so the system may give its descriptor to the next.
             try await Task.sleep(for: .milliseconds(50))

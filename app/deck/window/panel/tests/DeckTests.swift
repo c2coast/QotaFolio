@@ -90,7 +90,7 @@ struct DeckTests {
         world.end()
     }
 
-    @Test("When the page's process ends, the Deck loads it again and pushes the newest cards")
+    @Test("When the page's process ends, the Deck loads it again and pushes the newest cards", .timeLimit(.minutes(1)))
     func pageEnds() async throws {
         let world = World()
         let deck = world.deck()
@@ -103,7 +103,7 @@ struct DeckTests {
         // The page's process killed, as the system ends it when it takes back memory.
         let process = try #require(deck.host.view.value(forKey: "_webProcessIdentifier") as? Int32)
         try #require(process > 0 && kill(process, SIGKILL) == 0)
-        for _ in 0..<200 where deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
+        while deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
         await deck.reloading?.value
         await deck.pushing?.value
         let shown: Int = try await deck.host.ask("return document.querySelectorAll('[data-card]').length")
@@ -127,13 +127,13 @@ struct DeckTests {
         try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
         let process = try #require(deck.host.view.value(forKey: "_webProcessIdentifier") as? Int32)
         try #require(process > 0 && kill(process, SIGKILL) == 0)
-        for _ in 0..<200 where deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
+        while deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
         await deck.reloading?.value
         #expect(deck.order == .out)
         world.end()
     }
 
-    @Test("A page whose process ends again within ten seconds is not loaded again, and the Deck leaves the screen")
+    @Test("A page whose process ends again within ten seconds is not loaded again, and the Deck leaves the screen", .timeLimit(.minutes(1)))
     func pageEndsTwice() async throws {
         let world = World()
         let deck = world.deck()
@@ -144,14 +144,14 @@ struct DeckTests {
         await deck.pushing?.value
         let first = try #require(deck.host.view.value(forKey: "_webProcessIdentifier") as? Int32)
         try #require(first > 0 && kill(first, SIGKILL) == 0)
-        for _ in 0..<200 where deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
+        while deck.reloading == nil { try await Task.sleep(for: .milliseconds(10)) }
         let reload = deck.reloading
         await reload?.value
         #expect(deck.order == .at(.floating), "the first end loads the page again")
         world.time += .seconds(9)
         let second = try #require(deck.host.view.value(forKey: "_webProcessIdentifier") as? Int32)
         try #require(second > 0 && second != first && kill(second, SIGKILL) == 0)
-        for _ in 0..<200 where deck.order != .out { try await Task.sleep(for: .milliseconds(10)) }
+        while deck.order != .out { try await Task.sleep(for: .milliseconds(10)) }
         #expect(deck.order == .out)
         #expect(deck.reloading == reload, "the second end loads nothing")
         world.end()

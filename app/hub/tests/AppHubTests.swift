@@ -16,7 +16,7 @@ struct AppHubTests {
         let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in })
         hub.start()
         hub.start()
-        #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
+        #expect(try await within { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
         await hub.stop()
         #expect(!FileManager.default.fileExists(atPath: socket.path))
         #expect(Hub.askRoom(socket) == .notRunning)
@@ -38,11 +38,11 @@ struct AppHubTests {
         let told = Told<SessionWeek>()
         let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", posted: { told.add($0) }, spent: { _ in })
         hub.start()
-        #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
+        #expect(try await within { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
         let poster = Caller(socket)
         poster.send(Caller.post(HubTests.limits(#"[{"kind": "seven_day", "resetsAt": "2026-12-13T10:00:00Z"}]"#)))
         #expect(poster.answers(1).count == 1)
-        #expect(try await within(.seconds(2)) { told.all == [.resets(HubTests.week)] })
+        #expect(try await within { told.all == [.resets(HubTests.week)] })
         await hub.stop()
     }
 
@@ -57,7 +57,7 @@ struct AppHubTests {
         let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in })
         var decks = hub.decks.makeAsyncIterator()
         hub.start()
-        #expect(try await within(.seconds(2)) { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
+        #expect(try await within { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
         var children: [(Process, Pipe)] = []
         for id in ["s1", "s2", "s3"] {
             let child = Process()
@@ -69,7 +69,7 @@ struct AppHubTests {
             try child.run()
             input.fileHandleForWriting.write(Data(Caller.post(HubTests.session(id, named: id)).utf8))
             children.append((child, input))
-            #expect(try await within(.seconds(2)) { Hub.askRoom(socket).text.contains("room · \(id) · ") })
+            #expect(try await within { Hub.askRoom(socket).text.contains("room · \(id) · ") })
         }
         let late = await decks.next()
         #expect(late?.map(\.session) == ["s1", "s2", "s3"], "the two values before it were dropped, and nothing they held is lost")

@@ -31,7 +31,7 @@ struct SessionWorkTests {
         try await Self.joined { desk, servers, post in
             let recorded = try Self.recorded(1)
             #expect(await post(recorded) == 200)
-            #expect(await Self.within(.seconds(1)) { Self.marked(desk.store.askings[Self.work]) })
+            #expect(await Self.within { Self.marked(desk.store.askings[Self.work]) })
             await desk.settled()
             #expect(servers.asked == [Self.work: 2, Self.home: 1, Self.codex: 1])
         }
@@ -46,7 +46,7 @@ struct SessionWorkTests {
             let recorded = try Self.recorded(0)
             #expect(recorded.contains(limits))
             #expect(await post(recorded.replacingOccurrences(of: limits, with: "")) == 200)
-            #expect(await Self.within(.seconds(1)) {
+            #expect(await Self.within {
                 Self.marked(desk.store.askings[Self.work]) && Self.marked(desk.store.askings[Self.home])
             })
             await desk.settled()
@@ -97,7 +97,7 @@ struct SessionWorkTests {
         let desk = try await opened(servers, accounts: accounts, file: folder.appending(path: "history.sqlite"))
         desk.store.start()
         await desk.settled()
-        #expect(await within(.seconds(5)) { desk.store.readings.values.filter { !$0.isEmpty }.count == 3 })
+        #expect(await within { desk.store.readings.values.filter { !$0.isEmpty }.count == 3 })
         servers.clock.advance(by: .seconds(200))
 
         let told = Told()
@@ -111,7 +111,7 @@ struct SessionWorkTests {
             try await body(desk, servers) { text in
                 let before = told.count
                 let status = await Task.detached { Self.post(text, to: socket) }.value
-                #expect(await Self.within(.seconds(1)) { told.count > before }, "the hub handed the main actor no week")
+                #expect(await Self.within { told.count > before }, "the hub handed the main actor no week")
                 return status
             }
         } catch {
@@ -149,9 +149,13 @@ struct SessionWorkTests {
         return Desk(store: store, file: file)
     }
 
-    /// True once `holds` is true, asked every 2 ms for at most `limit`.
-    static func within(_ limit: Duration, _ holds: () -> Bool) async -> Bool {
-        let end = ContinuousClock.now + limit
+    /// How long a wait for the hub or the store lasts before it means hung. Each thing waited for takes milliseconds
+    /// on a quiet Mac. Two checks running at once on this Mac slow it some times over, never to thirty seconds.
+    nonisolated static let hung: Duration = .seconds(30)
+
+    /// True once `holds` is true, asked every 2 ms until the wait means hung.
+    static func within(_ holds: () -> Bool) async -> Bool {
+        let end = ContinuousClock.now + hung
         while ContinuousClock.now < end {
             if holds() { return true }
             try? await Task.sleep(for: .milliseconds(2))
@@ -160,9 +164,9 @@ struct SessionWorkTests {
     }
 
     /// Posts `json` as the mod does, and returns the answer's status. The hub binds its socket on its own queue
-    /// after its start, so a refused connection is tried again for up to two seconds.
+    /// after its start, so a refused connection is tried again until the wait means hung.
     nonisolated static func post(_ json: String, to socket: URL) -> Int? {
-        let end = ContinuousClock.now + .seconds(2)
+        let end = ContinuousClock.now + hung
         var fd: Int32 = -1
         while fd < 0, ContinuousClock.now < end {
             fd = connected(socket)
