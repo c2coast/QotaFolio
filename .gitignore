@@ -25,6 +25,23 @@ __pycache__/
 /.claude/*
 !/.claude/skills/
 
+# >>> claude-runtime (managed) >>>
+# Claude Code harness scratch: per-machine, regenerated each session, none of it user-authored config.
+# The same block sits in every workspace repo's .gitignore; a change to it is made in each of them.
+**/.claude/settings.local.json
+**/.claude/scheduled_tasks.lock
+**/.claude/scheduled_tasks.json
+**/.claude/routines/.state/
+**/.claude/worktrees/
+**/.claude/checkpoints/
+**/.claude/mailbox/
+**/.claude/agent-registry.json
+**/.claude/agent-memory-local
+**/.claude/first-run
+**/.claude/assistant-daemon-state.json
+**/.claude/plans/
+# <<< claude-runtime (managed) <<<
+
 # An interactive Claude Code session writes these into a writable plugin folder.
 plugin/.claude-plugin/types/
 plugin/tsconfig.json
