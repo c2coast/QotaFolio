@@ -8,18 +8,35 @@ import Foundation
 /// "Wed 9:00 PM". A day's name tells one day only within six days of today, so a time seven days
 /// or more from today says its date too: "Wed 3 Dec 21:00". The words are English, so their days
 /// and months are the Gregorian calendar's, whatever calendar the person keeps.
+///
+/// It carries the person's locale too, which decides the clock and how the sentences spell money and
+/// a count.
 public struct TimeWords: Sendable {
     /// The Gregorian calendar in the person's time zone.
     public let calendar: Calendar
     public let twelveHour: Bool
-    /// The moment the words are said at. Only its day is read.
+    public let locale: Locale
+    /// The moment the words are said at.
     public let now: Date
 
-    public init(timeZone: TimeZone, twelveHour: Bool = false, now: Date) {
+    /// The person's words: the clock is the one his locale keeps.
+    public init(locale: Locale, timeZone: TimeZone, now: Date) {
+        let twelveHour = switch locale.hourCycle {
+        case .oneToTwelve, .zeroToEleven: true
+        case .zeroToTwentyThree, .oneToTwentyFour: false
+        @unknown default: false
+        }
+        self.init(timeZone: timeZone, twelveHour: twelveHour, locale: locale, now: now)
+    }
+
+    /// Words on a clock that the caller names, as a test and a tool take them. Money is spelled as in
+    /// the United States unless the caller names a locale.
+    public init(timeZone: TimeZone, twelveHour: Bool = false, locale: Locale = Locale(identifier: "en_US"), now: Date) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         self.calendar = calendar
         self.twelveHour = twelveHour
+        self.locale = locale
         self.now = now
     }
 
