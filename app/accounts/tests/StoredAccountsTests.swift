@@ -124,4 +124,21 @@ struct StoredAccountsTests {
         ])
         #expect(await Self.loaded(recorder).1.map(\.name) == ["Work", "Home", "Studio"])
     }
+
+    /// `qfv id` prints an account's id in lower case, and the verify skill's recipes press the buttons by it.
+    @Test("Each button of an account is found by the account's id in lower case")
+    func identifiersInLowerCase() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([Self.kept(Self.home, "Home", order: 0)])
+        let home = try #require(await Self.loaded(recorder).1.first).id
+        #expect(AXIdentifiers.accountSummary(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.summary")
+        #expect(AXIdentifiers.accountMoreActions(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moreActions")
+        #expect(AXIdentifiers.accountReauthenticate(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.reauthenticate")
+        #expect(AXIdentifiers.accountReconnectRefusal(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.reconnectRefusal")
+        #expect(AXIdentifiers.accountRetry(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.retry")
+        #expect(AXIdentifiers.accountOpenSettings(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.openSettings")
+        #expect(AXIdentifiers.accountMoveUp(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveUp")
+        #expect(AXIdentifiers.accountMoveDown(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveDown")
+        #expect(SettingsAXIdentifiers.accountActions(home) == "qotafolio.settings.account.00000000-0000-4000-8000-00000000000b.actions")
+    }
 }
