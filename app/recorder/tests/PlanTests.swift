@@ -4,8 +4,8 @@ import Kit
 @testable import Store
 import Testing
 
-/// What a launch, a poll and `qota status` cost: the readings they need, and never the whole store.
-/// Each statement they run is put to SQLite's query planner, which must find a reading's limits
+/// What a launch, a poll, `qota status` and the record of work cost: the readings they need, and never the whole
+/// store. Each statement they run is put to SQLite's query planner, which must find a reading's limits
 /// through the reading's key, never by reading a table of limits whole. The planner has no statistics
 /// of a store the app writes, so it chooses for this small store the plan it chooses for a year's.
 @Suite("What the store's readers read")
@@ -13,7 +13,7 @@ struct PlanTests {
     let account = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
     let t = Date(timeIntervalSince1970: 1_764_000_000)
 
-    @Test("A launch, a poll and qota status find each reading's limits by its key, and read no table of limits whole")
+    @Test("A launch, a poll, qota status and the record of work find each reading's limits by its key, and read no table of limits whole")
     func noLimitTableWhole() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)
         // A reading eight days before the newest, so the week and the reading before it both count.
@@ -32,10 +32,10 @@ struct PlanTests {
             }
             defer { db.trace(options: [], nil) }
             let counts = [try Recorder.newestReadings(db).count, try Recorder.recentReadings(of: account, db).count,
-                          try Recorder.newestAskings(db).count]
+                          try Recorder.newestAskings(db).count, try Recorder.work(since: t - 30 * 86400, db).readings.joined().count]
             return (run, counts)
         }
-        #expect(counts == [1, 2, 1])
+        #expect(counts == [1, 2, 1, 2])
 
         let reads = run.filter { $0.uppercased().hasPrefix("SELECT") }
         #expect(reads.contains { $0.contains("labelledLimit") })
