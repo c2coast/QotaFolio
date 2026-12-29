@@ -256,9 +256,9 @@ function project(all) {
     ...all.map((p) => `      - { target: ${p.module}, link: true }`),
     "  AppTests:",
     "    sources:",
-    ...all.map((p) => `      - providers/${p.folder}/signin`),
+    ...all.map((p) => `      - providers/${p.folder}/signin/tests`),
     "    dependencies:",
-    ...all.map((p) => `      - { target: ${p.module} }`),
+    ...all.map((p) => `      - { target: ${p.module}, link: false }`),
     ...list("capture", (p) => `      - { target: ${p.module} }`),
     "",
   ].join("\n");

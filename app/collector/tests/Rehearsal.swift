@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// One account's pace played through a script, as the account's loop plays it in the app: when the pace says an

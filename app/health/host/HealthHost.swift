@@ -34,8 +34,8 @@ public struct HealthHost {
         claudeCode: @escaping @MainActor () -> (connection: Connection, failure: String?)?,
         updating: @escaping @MainActor () -> Updating?,
         login: @escaping @MainActor () -> LoginFact?,
-        panesAreAllowed: @escaping @MainActor () -> Bool = { PaneAccess.isAllowed },
-        panesMayAsk: Bool = PaneAccess.mayAsk,
+        panesAreAllowed: @escaping @MainActor () -> Bool,
+        panesMayAsk: Bool = true,
         paneNames: [String] = AccessSettings.current.paneNames
     ) {
         (self.version, self.accounts, self.newestReadings, self.refusal) = (version, accounts, newestReadings, refusal)

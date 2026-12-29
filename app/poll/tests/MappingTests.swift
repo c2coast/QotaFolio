@@ -1,10 +1,11 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Store
 import Testing
 
-/// A poll's reading as the Engine reads it, and a poll's failure in Kit's words and in the store. Each
+/// A poll's reading as the Engine reads it, and how a poll ended in Kit's words and in the store. Each
 /// expected value is worked by hand.
 @Suite("A poll in the store")
 struct MappingTests {
@@ -34,31 +35,38 @@ struct MappingTests {
         #expect(limits.map { $0.resets?.instant } == resets)
     }
 
-    @Test("Each reason a poll fails for is one reason for no reading, and a poll that did not fail has none")
-    func eachFailure() {
-        let phases: [(AccountPollPhase, NoReading?)] = [
-            (.stale(.rateLimited(retryAt: t)), .rateLimited),
-            (.stale(.rateLimited(retryAt: nil)), .rateLimited),
-            (.stale(.temporarilyUnavailable), .unavailable),
-            (.stale(.invalidPayload), .unreadableAnswer),
-            (.stale(.authorizationRejectedAfterRefresh), .signInRefused),
-            (.stale(.storageTemporarilyUnavailable), .keychainUnavailable),
-            (.stale(.credentialUnreadable), .signInUnreadable),
-            (.configurationFailure, .misconfigured),
-            (.suspendedForReauthentication, .needsSignIn),
-            (.current, nil),
-            (.waitingForFirstSnapshot, nil),
+    /// Two ends have no line, because each stops a Debug build where it stands: a 401 that took no refresh, and a vault
+    /// that is storing a sign-in.
+    @Test("Each way an asking ends is one outcome the store keeps, and an account removed while it was asked keeps none")
+    func eachEnd() {
+        let revision = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000B1")!)
+        let ends: [(FlightOutcome, Asking.Outcome?)] = [
+            (.success(reading: sent, attemptedAt: t), .reading(sent)),
+            (.providerFailure(error: .rateLimited(retryAfter: .seconds(600)), attemptedAt: t), .noReading(.rateLimited)),
+            (.providerFailure(error: .rateLimited(retryAfter: nil), attemptedAt: t), .noReading(.rateLimited)),
+            (.providerFailure(error: .temporarilyUnavailable, attemptedAt: t), .noReading(.unavailable)),
+            (.providerFailure(error: .invalidPayload, attemptedAt: t), .noReading(.unreadableAnswer)),
+            (.providerFailure(error: .configuration, attemptedAt: t), .noReading(.misconfigured)),
+            (.vaultFailure(error: .temporarilyUnavailable, attemptedAt: nil), .noReading(.unavailable)),
+            (.vaultFailure(error: .storageTemporarilyUnavailable, attemptedAt: nil), .noReading(.keychainUnavailable)),
+            (.vaultFailure(error: .credentialUnavailable, attemptedAt: nil), .noReading(.misconfigured)),
+            (.vaultFailure(error: .credentialCorrupt, attemptedAt: nil), .noReading(.signInUnreadable)),
+            (.vaultFailure(error: .providerMismatch, attemptedAt: nil), .noReading(.misconfigured)),
+            (.vaultFailure(error: .reauthenticationRequired(failedRevision: revision), attemptedAt: t), .noReading(.needsSignIn)),
+            (.vaultFailure(error: .accountRemoved, attemptedAt: nil), nil),
+            (.authorizationRejected(revision: revision, attemptedAt: t), .noReading(.signInRefused)),
+            (.temporaryFailure(attemptedAt: nil), .noReading(.unavailable)),
         ]
-        for (phase, reason) in phases {
-            #expect(NoReading(phase) == reason, "\(phase)")
+        for (end, outcome) in ends {
+            #expect(Ending(end).outcome == outcome, "\(end)")
         }
     }
 
     @Test("A failed poll is an asking with no reading and no number")
     func aFailedPoll() async throws {
-        let asking = try #require(Asking(account: id, at: t, trigger: .manual, took: .milliseconds(850), reading: nil, phase: .stale(.invalidPayload)))
+        let outcome = try #require(Ending(.providerFailure(error: .invalidPayload, attemptedAt: t)).outcome)
+        let asking = Asking(account: Kit.AccountID(id), at: t, trigger: .init(PollTrigger.manual), took: .milliseconds(850), outcome: outcome)
         #expect(asking == Asking(account: kit, at: t, trigger: .manual, took: .milliseconds(850), outcome: .noReading(.unreadableAnswer)))
-        #expect(Asking(account: id, at: t, trigger: .manual, took: .zero, reading: nil, phase: .current) == nil)
 
         let recorder = try Recorder(file: try LegacyFolder().store)
         try await recorder.record(asking, answer: Data("<html>".utf8))

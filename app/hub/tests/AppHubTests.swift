@@ -1,6 +1,7 @@
 import Foundation
 @testable import Hub
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// The app's hold on the hub, as `AppContainer` uses it: start beside the runtime, stop at an ordinary termination.

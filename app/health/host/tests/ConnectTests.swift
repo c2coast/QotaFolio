@@ -2,6 +2,7 @@ import Foundation
 import Health
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// What a person sees when he presses Connect Claude Code: the board, the host and the connection wired as

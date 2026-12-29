@@ -2,6 +2,7 @@ import Foundation
 import Health
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Store
 import Testing
 

@@ -27,7 +27,7 @@ export const updates = [
   },
   {
     folder: "app/updates/tests/",
-    imports: ["Foundation", "Kit", "Testing"],
+    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
     importFix: "The rules' tests hand them moments and looks written by hand, and need nothing else: no Sparkle and no AppKit.",
     calls: [],
   },

@@ -135,7 +135,7 @@ final class ProductionAppRuntime {
 
         // The panel's global shortcut: ⌃⌥Q until the person records another. What it fires is
         // installed with the status item below.
-        let panelShortcut = GlobalShortcutStore()
+        let panelShortcut = GlobalShortcutStore(defaults: .standard, center: HotKeyCenter())
 
         // What Settings and the menu show, and the updater behind it, which only the release identity has.
         let updates = edges.updates.shown
@@ -143,13 +143,13 @@ final class ProductionAppRuntime {
         let launchAtLogin = edges.launchAtLogin
 
         // The alerts' preferences are in the app's own defaults domain, beside the account visibility.
-        let alertPreferences = AlertPreferences()
+        let alertPreferences = AlertPreferences(defaults: .standard)
         // Which appearance QotaFolio's own windows wear. Not the application's: the menu-bar
         // batteries follow the bar they sit in, and `AppearancePreferences` says why.
-        let appearancePreferences = AppearancePreferences()
+        let appearancePreferences = AppearancePreferences(defaults: .standard)
         // Which quantity the menu-bar batteries are drawn to: what this session lets you spend,
         // or what the week still holds.
-        let stripPreferences = StripPreferences()
+        let stripPreferences = StripPreferences(defaults: .standard)
         // A lane's app runs a hub too, so a lane shows no Deck unless its launch asks.
         #if DEBUG
         let deckSwitch = DeckSwitch(defaults: .standard, allowedHere: edges.photography?.showsDeck ?? true)
@@ -175,7 +175,8 @@ final class ProductionAppRuntime {
             catalog: catalog,
             preferences: alertPreferences,
             center: edges.alertCenter,
-            clock: clock
+            clock: clock,
+            defaults: .standard
         )
 
         let settingsRoute = ProductionSettingsRoute()

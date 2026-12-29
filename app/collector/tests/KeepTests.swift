@@ -2,6 +2,7 @@ import Foundation
 internal import GRDB
 import Kit
 import OSLog
+@testable import QotaFolioKit
 @testable import Store
 import Testing
 

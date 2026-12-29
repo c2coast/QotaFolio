@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// Claude's refresh request and the reading of its answer. Every expected value is worked by hand: a JSON body with

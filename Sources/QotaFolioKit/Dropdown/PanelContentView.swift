@@ -233,32 +233,11 @@ public struct PanelContentView: View {
 
     private func announceManualRefreshIfNeeded() {
         guard store.isPanelVisible,
-              case .some(.completed(let id, _)) = store.manualRefresh,
+              case .some(.completed(let id, let read)) = store.manualRefresh,
               lastManualRefreshAnnouncementID != id
         else { return }
         lastManualRefreshAnnouncementID = id
 
-        let visibleAccounts = presentedAccounts
-        guard !visibleAccounts.isEmpty else {
-            AccessibilityAnnouncer.announce("Refresh completed. No accounts are visible.")
-            return
-        }
-
-        let unavailable = visibleAccounts.count { account in
-            guard let status = store.pollStatus[account.id] else { return true }
-            return switch status.phase {
-            case .current:
-                false
-            case .waitingForFirstSnapshot, .stale, .suspendedForReauthentication, .configurationFailure:
-                true
-            }
-        }
-        if unavailable == 0 {
-            AccessibilityAnnouncer.announce("Usage updated")
-        } else {
-            AccessibilityAnnouncer.announce(
-                "Refresh completed with \(unavailable.formatted()) accounts unavailable; cached data shown"
-            )
-        }
+        AccessibilityAnnouncer.announce(RefreshSentence.after(shown: presentedAccounts.map(\.id), read: read))
     }
 }

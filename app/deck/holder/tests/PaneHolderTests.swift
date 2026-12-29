@@ -2,6 +2,7 @@ import DeckWindow
 import Foundation
 import ITerm2
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// iTerm2's focused pane as a test sets it: a pane, or gone when the focus is in no pane. The next `silent` reads of

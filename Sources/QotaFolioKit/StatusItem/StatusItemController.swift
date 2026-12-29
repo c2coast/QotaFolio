@@ -42,7 +42,7 @@ import QotaFolioCore
         store: any AccountsStoring,
         visibility: any AccountVisibilityControlling,
         scheduler: any CandidacyScheduling,
-        surface: any StatusItemSurface = AppKitStatusItemSurface(),
+        surface: any StatusItemSurface,
         stripShows: StripPreferences? = nil
     ) {
         self.catalog = catalog

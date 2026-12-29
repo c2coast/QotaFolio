@@ -15,7 +15,7 @@ struct LegacyFolder {
     }
 
     /// The polls, in order, as the app recorded them: each into the trace and as the account's last snapshot.
-    func writeBooks(_ polls: [(QotaFolioModel.AccountID, UsageSnapshot)]) throws {
+    func writeBooks(_ polls: [SentReading]) throws {
         try write("usage-history.json", LegacyBooks.trace(polls))
         try write("usage-snapshots.json", LegacyBooks.snapshots(polls))
     }
@@ -60,71 +60,53 @@ enum LegacyBooks {
         return try JSONSerialization.data(withJSONObject: ["schemaVersion": 1, "accounts": rows], options: [.sortedKeys])
     }
 
-    static func trace(_ polls: [(QotaFolioModel.AccountID, UsageSnapshot)]) throws -> Data {
-        var order: [QotaFolioModel.AccountID] = [], by: [QotaFolioModel.AccountID: [UsageSnapshot]] = [:]
-        for (account, snapshot) in polls {
-            if by[account] == nil { order.append(account) }
-            by[account, default: []].append(snapshot)
-        }
-        let accounts: [[String: Any]] = order.map { account in
-            let snapshots = by[account]!
-            let weekAtOpen = snapshots[0].weekly.map { basisPoints($0.usedPercent) }
-            let windows: [[String: Any]] = snapshots[0].readings.map { reading in
-                precondition(reading.scope == nil, "the hand-written trace keeps the account's own limits")
-                let (key, length): (String, Int) = switch reading.period {
-                case .session: ("session", 5 * 3600)
-                case .weekly: ("weekly", 7 * 86400)
-                case .other: preconditionFailure("the hand-written trace keeps the session and the week")
-                }
-                let samples = snapshots.map { snapshot in
-                    (seconds(snapshot.fetchedAt), basisPoints(snapshot.readings.first { $0.id == reading.id }!.window.usedPercent))
-                }
+    static func trace(_ polls: [SentReading]) throws -> Data {
+        let accounts: [[String: Any]] = byAccount(polls).map { polls in
+            let weekAtOpen = used(.week, in: polls[0])
+            let windows: [[String: Any]] = polls[0].limits.map { limit in
+                let (key, length) = window(limit.kind)
+                let samples = polls.map { (seconds($0.at), used(limit.kind, in: $0)!) }
                 var window: [String: Any] = [
                     "completed": [Any](), "key": key, "period": [key: [String: Any]()],
                     "lastObservedAt": samples.last!.0, "lastUsedBasisPoints": samples.last!.1,
                     "occurrenceMaximumUsedBasisPoints": samples.map(\.1).max()!,
                     "sampleTimes": samples.map(\.0), "sampleUsedBasisPoints": samples.map(\.1),
                 ]
-                if let reset = reading.window.resetsAt.map(seconds) {
+                if let reset = limit.resets.map(seconds) {
                     window["currentResetsAt"] = reset
                     window["currentOpenedAt"] = reset - length
                 }
                 if let weekAtOpen { window["weeklyUsedBasisPointsAtOpen"] = weekAtOpen }
                 return window
             }
-            return ["account": ["rawValue": account.rawValue.uuidString], "lastRecordedAt": seconds(snapshots.last!.fetchedAt), "windows": windows]
+            return ["account": ["rawValue": polls[0].account.rawValue], "lastRecordedAt": seconds(polls.last!.at), "windows": windows]
         }
         return try JSONSerialization.data(withJSONObject: ["schemaVersion": 1, "accounts": accounts], options: [.sortedKeys])
     }
 
-    static func snapshots(_ polls: [(QotaFolioModel.AccountID, UsageSnapshot)]) throws -> Data {
-        var order: [QotaFolioModel.AccountID] = [], last: [QotaFolioModel.AccountID: UsageSnapshot] = [:]
-        for (account, snapshot) in polls {
-            if last[account] == nil { order.append(account) }
-            last[account] = snapshot
-        }
-        let accounts: [[String: Any]] = order.map { account in
-            let snapshot = last[account]!
+    /// Each account's last poll. A reading does not say its provider, which the app reads from the catalog, so every
+    /// poll here is written as Anthropic's.
+    static func snapshots(_ polls: [SentReading]) throws -> Data {
+        let accounts: [[String: Any]] = byAccount(polls).map { polls in
+            let poll = polls.last!
             var entry: [String: Any] = [
-                "account": ["rawValue": account.rawValue.uuidString], "fetchedAt": seconds(snapshot.fetchedAt),
-                "provider": snapshot.provider.rawValue,
-                "readings": snapshot.readings.map { reading in
-                    var limit: [String: Any] = ["period": period(reading.period), "usedPercent": reading.window.usedPercent]
-                    if let scope = reading.scope { limit["scope"] = scope }
-                    if let reset = reading.window.resetsAt { limit["resetsAt"] = seconds(reset) }
-                    if let severity = reading.window.severity { limit["severity"] = "\(severity)" }
-                    return limit
+                "account": ["rawValue": poll.account.rawValue], "fetchedAt": seconds(poll.at), "provider": "anthropic",
+                "readings": poll.limits.map { limit in
+                    var reading: [String: Any] = ["period": [window(limit.kind).key: [String: Any]()], "usedPercent": limit.used]
+                    if let reset = limit.resets { reading["resetsAt"] = seconds(reset) }
+                    if let severity = limit.severity { reading["severity"] = severity.rawValue }
+                    return reading
                 },
             ]
-            if let plan = snapshot.planName { entry["planName"] = plan }
-            if let extra = snapshot.extraUsage {
+            if let plan = poll.plan { entry["planName"] = plan }
+            if let extra = poll.extraUsage {
                 var value: [String: Any] = ["isEnabled": extra.isEnabled, "usedCredits": extra.usedCredits]
                 if let limit = extra.monthlyLimit { value["monthlyLimit"] = limit }
                 if let utilization = extra.utilization { value["utilization"] = utilization }
                 if let currency = extra.currency { value["currency"] = currency }
                 entry["extraUsage"] = value
             }
-            if let credits = snapshot.credits {
+            if let credits = poll.credits {
                 entry["credits"] = credits.dollars.map { ["count": credits.count, "dollars": $0] } ?? ["count": credits.count]
             }
             return entry
@@ -132,16 +114,32 @@ enum LegacyBooks {
         return try JSONSerialization.data(withJSONObject: ["schemaVersion": 1, "accounts": accounts], options: [.sortedKeys])
     }
 
-    static func period(_ period: UsagePeriod) -> [String: Any] {
-        switch period {
-        case .session: ["session": [String: Any]()]
-        case .weekly: ["weekly": [String: Any]()]
-        case .other(let seconds): ["other": ["seconds": seconds]]
+    /// Each account's polls in order, the accounts in the order they were first polled.
+    private static func byAccount(_ polls: [SentReading]) -> [[SentReading]] {
+        polls.reduce(into: []) { accounts, poll in
+            if let index = accounts.firstIndex(where: { $0[0].account == poll.account }) {
+                accounts[index].append(poll)
+            } else {
+                accounts.append([poll])
+            }
         }
     }
 
+    /// 1.0.0's word for a limit, and the seconds its window lasts.
+    private static func window(_ kind: Limit.Kind) -> (key: String, length: Int) {
+        switch kind {
+        case Limit.Kind(model: nil, period: .session): ("session", 5 * 3600)
+        case .week: ("weekly", 7 * 86400)
+        default: preconditionFailure("the hand-written books keep the account's own session and week")
+        }
+    }
+
+    /// How much of a limit a poll says is used, in hundredths of a percent.
+    private static func used(_ kind: Limit.Kind, in poll: SentReading) -> Int? {
+        poll.limits.first { $0.kind == kind }.map { Int(($0.used * 100).rounded()) }
+    }
+
     static func seconds(_ date: Date) -> Int { Int(date.timeIntervalSince1970.rounded(.down)) }
-    static func basisPoints(_ percent: Double) -> Int { Int((percent * 100).rounded()) }
 }
 
 /// Two accounts of a person upgrading: one connected, named by its provider, with three polls twenty
@@ -161,22 +159,20 @@ enum Upgrade {
     ]
 
     /// The week resets three days on and a second, as a provider sends it; the session four hours on.
-    static func poll(_ k: Int) -> UsageSnapshot {
-        UsageSnapshot(
-            provider: .anthropic,
-            readings: [
-                UsageReading(scope: nil, period: .session, window: UsageWindow(usedPercent: 10 + 2 * Double(k), resetsAt: start + 4 * 3600, severity: nil)),
-                UsageReading(scope: nil, period: .weekly, window: UsageWindow(usedPercent: 40 + 1.5 * Double(k), resetsAt: start + 3 * 86400 + 1,
-                                                                              severity: k == 2 ? .warning : .normal)),
+    static func poll(_ k: Int, of account: QotaFolioModel.AccountID = work) -> SentReading {
+        SentReading(
+            account: Kit.AccountID(account), at: start + Double(k) * 1200,
+            limits: [
+                .init(kind: Limit.Kind(model: nil, period: .session), used: 10 + 2 * Double(k), resets: start + 4 * 3600),
+                .init(kind: .week, used: 40 + 1.5 * Double(k), resets: start + 3 * 86400 + 1, severity: k == 2 ? .warning : .normal),
             ],
-            planName: "Max 5x",
-            extraUsage: ExtraUsage(isEnabled: true, monthlyLimit: 50, usedCredits: 12.5, utilization: 25, currency: "USD"),
-            credits: UsageCredits(count: 7, dollars: 0.7),
-            fetchedAt: start + Double(k) * 1200)
+            plan: "Max 5x",
+            extraUsage: SentReading.ExtraUsage(isEnabled: true, monthlyLimit: 50, usedCredits: 12.5, utilization: 25, currency: "USD"),
+            credits: SentReading.Credits(count: 7, dollars: 0.7))
     }
 
     static func write(into folder: LegacyFolder) throws {
         try folder.writeCatalog(accounts)
-        try folder.writeBooks((0..<3).map { (work, poll($0)) })
+        try folder.writeBooks((0..<3).map { poll($0) })
     }
 }

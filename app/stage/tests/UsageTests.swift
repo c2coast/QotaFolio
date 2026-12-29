@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// `qota usage` on the recordings: each runs through the launch the app runs, as `CardsTests` runs it,

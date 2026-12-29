@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// A sign-in's item as version 1.4.0 writes it. The owner's sign-ins are such items, so the vault

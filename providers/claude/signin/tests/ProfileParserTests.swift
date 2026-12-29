@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// Whose account a Claude grant is, read from the profile's answer. The account's uuid is its identity, which

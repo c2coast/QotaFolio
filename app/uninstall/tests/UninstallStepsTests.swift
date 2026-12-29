@@ -1,4 +1,5 @@
 import Foundation
+@testable import QotaFolioKit
 import Testing
 
 /// What a person reads at Uninstall's end for each thing it could not remove: what is still on the Mac, and how he

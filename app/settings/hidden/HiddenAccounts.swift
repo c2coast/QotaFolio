@@ -5,7 +5,7 @@ import QotaFolioModel
 ///
 /// The app keeps the list in its preferences domain, and `qota` reads that domain by its name. Both read the key and
 /// the list's shape here, so the two cannot drift apart. Version 1.0.0 wrote the same key in the same shape.
-nonisolated enum HiddenAccounts {
+public nonisolated enum HiddenAccounts {
     static let key = "settings.accountVisibility.hiddenAccountIDs.v1"
 
     /// The ids in a stored list. A string that is not an id is skipped.
@@ -19,12 +19,12 @@ nonisolated enum HiddenAccounts {
     }
 
     /// The hidden ids in the domain of `defaults`.
-    static func ids(in defaults: UserDefaults) -> Set<AccountID> {
+    public static func ids(in defaults: UserDefaults) -> Set<AccountID> {
         ids(stored: defaults.stringArray(forKey: key))
     }
 
     /// Stores `ids` in the domain of `defaults`.
-    static func store(_ ids: Set<AccountID>, in defaults: UserDefaults) {
+    public static func store(_ ids: Set<AccountID>, in defaults: UserDefaults) {
         defaults.set(stored(ids), forKey: key)
     }
 }

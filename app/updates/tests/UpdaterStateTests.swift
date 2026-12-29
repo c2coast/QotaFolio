@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// Whether this copy updates itself, from what the updater holds, at moments counted by hand from a start at noon.

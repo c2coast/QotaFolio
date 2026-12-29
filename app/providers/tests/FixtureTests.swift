@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// Every provider's fixtures: each raw answer in `providers/<name>/fixtures/`, with the status it came

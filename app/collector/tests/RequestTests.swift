@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// The usage request each provider's account sends is the request version 1.4.0 sent, header for header.

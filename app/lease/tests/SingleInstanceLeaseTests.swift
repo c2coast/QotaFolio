@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+@testable import QotaFolioKit
 import Testing
 
 /// The lease on a temporary folder, with a real lock. `flock` locks belong to an open file, not to a process,

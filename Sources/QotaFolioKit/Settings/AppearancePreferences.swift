@@ -36,7 +36,7 @@ public enum QotaFolioAppearance: String, CaseIterable, Sendable {
     private var selection: QotaFolioAppearance
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
         selection = defaults.string(forKey: Self.key)
             .flatMap(QotaFolioAppearance.init(rawValue:)) ?? .system

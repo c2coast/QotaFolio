@@ -1,4 +1,5 @@
 import Foundation
+@testable import QotaFolioKit
 import Testing
 
 /// The switch on invented defaults, each a file of its own in the test's folder in the temporary folder, so that no

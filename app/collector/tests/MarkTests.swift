@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// A session's report of work through the store: the real loops, the real record and scripted servers, on a clock
@@ -126,12 +127,9 @@ struct MarkTests {
         await desk.settled()
         servers.clock.advance(by: .seconds(200))
         desk.store.requestRefreshAll()
-        #expect(desk.store.manualRefresh == .inProgress(id: 1, total: 2))
+        #expect(desk.store.manualRefresh == .inProgress(id: 1))
         await desk.settled()
-        guard case .completed(id: 1, _) = desk.store.manualRefresh else {
-            Issue.record("the Refresh did not tick once both askings ended: \(String(describing: desk.store.manualRefresh))")
-            return
-        }
+        #expect(desk.store.manualRefresh == .completed(id: 1, read: [Polls.claude, Polls.codex]))
         servers.clock.advance(by: .seconds(5))
         try await Self.until { desk.store.manualRefresh == nil }
         let kept = try await desk.answered()
@@ -150,7 +148,7 @@ struct MarkTests {
 
         servers.clock.advance(by: .seconds(1))
         try await Self.until { desk.store.askings[Polls.claude] != nil }
-        #expect(desk.phase(Polls.claude) == .stale(.temporarilyUnavailable))
+        #expect(desk.last(Polls.claude) == .noReading(.unavailable))
         #expect(desk.store.loops[Polls.claude]?.asking == nil)
         #expect(desk.store.askings[Polls.claude] == Asking(account: AskingTests.claude, at: Polls.moment, trigger: .accountAdded,
                                                            took: .seconds(300), outcome: .noReading(.unavailable)))

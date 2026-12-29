@@ -100,7 +100,7 @@ import SwiftUI
             visibility: visibility, uninstall: HeldUninstall(.idle), alertPreferences: alerts,
             alerts: AlertDeliverer(store: store, catalog: catalog, preferences: alerts, center: PrintingAlertCenter(say: { _ in }),
                                    clock: clock, defaults: defaults),
-            panelShortcut: GlobalShortcutStore(defaults: defaults),
+            panelShortcut: GlobalShortcutStore(defaults: defaults, center: HotKeyCenter()),
             appearance: AppearancePreferences(defaults: defaults), stripShows: StripPreferences(defaults: defaults),
             deck: DeckSwitch(defaults: defaults), health: health, initialTab: tab
         )

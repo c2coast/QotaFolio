@@ -1,4 +1,5 @@
 import Foundation
+@testable import QotaFolioKit
 import Testing
 
 /// The page's folder in a bundle made in a temporary folder.

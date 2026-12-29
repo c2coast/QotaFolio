@@ -15,7 +15,7 @@ export function scratch({ withNotes = true } = {}) {
   const tree = join(dir, "tree");
   mkdirSync(join(tree, "tools/release"), { recursive: true });
   mkdirSync(join(tree, "docs/release/notes"), { recursive: true });
-  for (const f of ["ship.sh", "publish.sh", "sparkle.sh", "no-stage.sh", "plugin-copy.sh"]) cpSync(new URL(`../tools/release/${f}`, import.meta.url), join(tree, "tools/release", f));
+  for (const f of ["ship.sh", "publish.sh", "sparkle.sh", "no-stage.sh", "libraries.sh", "plugin-copy.sh"]) cpSync(new URL(`../tools/release/${f}`, import.meta.url), join(tree, "tools/release", f));
   cpSync(new URL("../docs/release/RELEASE-PAGE.md", import.meta.url), join(tree, "docs/release/RELEASE-PAGE.md"));
   const sparkle = readFileSync(new URL("../tools/release/sparkle.sh", import.meta.url), "utf8").match(/^SPARKLE_VERSION=(\S+)$/m)[1];
   writeFileSync(

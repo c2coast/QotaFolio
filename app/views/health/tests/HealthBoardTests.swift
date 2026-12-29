@@ -1,6 +1,7 @@
 import Foundation
 import Health
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// What a person sees of the Health list and what its buttons do, on the board the panel and Settings read, with

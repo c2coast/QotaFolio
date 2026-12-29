@@ -83,15 +83,8 @@ nonisolated struct DisplayVisibility: Equatable, Sendable {
         attendSoon(.wake)
     }
 
-    /// A refusal's wait is kept by the poll clock; the panel shows when it ends by the wall, so a changed wall
-    /// clock says it again. A reset is a wall time, so every account decides again.
+    /// A reset is a wall time, so a changed wall clock decides again for every account.
     func handleSystemClockChange() {
-        let now = clock.now()
-        for id in loops.keys {
-            guard case .stale(.rateLimited) = loops[id]?.phase, let until = loops[id]?.pace.backoffUntil, now < until else { continue }
-            loops[id]?.phase = .stale(.rateLimited(retryAt: clock.wallDate(for: until)))
-            publish(id)
-        }
         scheduleAll()
     }
 

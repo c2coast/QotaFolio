@@ -23,11 +23,11 @@ targets:
       - { target: CodexProvider, link: true }
   AppTests:
     sources:
-      - providers/claude/signin
-      - providers/codex/signin
+      - providers/claude/signin/tests
+      - providers/codex/signin/tests
     dependencies:
-      - { target: ClaudeProvider }
-      - { target: CodexProvider }
+      - { target: ClaudeProvider, link: false }
+      - { target: CodexProvider, link: false }
   capture:
     dependencies:
       - { target: ClaudeProvider }

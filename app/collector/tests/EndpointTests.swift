@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// The endpoint guard admits each provider's usage request and each address its `provider.json` names, and

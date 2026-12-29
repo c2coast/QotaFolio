@@ -13,7 +13,7 @@ struct LegacyBooksTests {
 
     @Test("The trace and the snapshots are the documents 1.0.0 wrote")
     func asWritten() throws {
-        let polls = (0..<3).map { (Upgrade.work, Upgrade.poll($0)) }
+        let polls = (0..<3).map { Upgrade.poll($0) }
         #expect(try Self.document(LegacyBooks.trace(polls)) == Self.document(Data(Self.trace.utf8)))
         #expect(try Self.document(LegacyBooks.snapshots(polls)) == Self.document(Data(Self.snapshots.utf8)))
     }

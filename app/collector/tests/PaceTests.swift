@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// Each provider is asked at its own pace, the pace version 1.4.0 asked it at. Every expected value was worked

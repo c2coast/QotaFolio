@@ -5,7 +5,7 @@ import Foundation
 /// Version 1.0.0 ran in the App Sandbox, so macOS kept its settings in a file inside its container. A process
 /// outside the sandbox with the same identifier is served the home domain, which does not hold them. So the
 /// carry copies the container's whole domain into the home domain, once, and leaves a marker there.
-nonisolated enum LegacySettings {
+public nonisolated enum LegacySettings {
     /// Set in the home domain when the carry is done. An empty home domain cannot be the marker: a stale home
     /// file can exist from a build that ran outside the sandbox long ago.
     static let markerKey = "legacy.settingsCarried.v1"
@@ -44,7 +44,7 @@ nonisolated enum LegacySettings {
 
     /// Carries the old file into `domain` of `defaults`, once. Returns how many keys the domain holds after
     /// a write, or nil when the carry wrote nothing.
-    static func carry(from file: URL, into defaults: UserDefaults, domain: String) throws -> Int? {
+    public static func carry(from file: URL, into defaults: UserDefaults, domain: String) throws -> Int? {
         let home = defaults.persistentDomain(forName: domain) ?? [:]
         guard let next = try carried(home: home, legacy: { try read(file) }) else { return nil }
         defaults.setPersistentDomain(next, forName: domain)
