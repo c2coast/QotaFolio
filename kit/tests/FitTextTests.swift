@@ -80,7 +80,7 @@ struct FitTextTests {
         ("6 opus high 60", "6 Opus agents at high, 60 minutes each"),
         ("1 opus xhigh 1", "1 Opus agent at xhigh, 1 minute"),
         ("1 opus xhigh 4 opus high 1 sonnet medium", "1 Opus agent at xhigh, 4 Opus agents at high and 1 Sonnet agent at medium"),
-        ("6 opus high 60 1 haiku low 5", "6 Opus agents at high (60 minutes each) and 1 Haiku agent at low (5 minutes)"),
+        ("6 opus high 60 1 haiku low 5", "6 Opus agents at high, 60 minutes each, and 1 Haiku agent at low, 5 minutes"),
     ])
     func `the launch is said in the first line`(launch: String, said: String) throws {
         #expect(try FitWorld.work().text(launch).hasPrefix("QotaFolio's projection at Wed 3 Dec 12:00 (Europe/London) for \(said). Each percent"))
@@ -88,9 +88,9 @@ struct FitTextTests {
 
     /// One agent of $3 beside 1,000 of the same is a tenth of a percent of the launch.
     @Test func `a group's share of the launch, for one agent first and for a share under one`() throws {
-        #expect(try FitWorld.work().ending("1 opus high 1 opus high")[0]
+        #expect(try FitWorld.work().shares("1 opus high 1 opus high")
             == "Of what the launch takes, 1 Opus agent at high is 50% and 1 Opus agent at high 50%.")
-        #expect(try FitWorld.work().ending("1000 opus high 1 opus high")[0]
+        #expect(try FitWorld.work().shares("1000 opus high 1 opus high")
             == "Of what the launch takes, 1000 Opus agents at high are 100% and 1 Opus agent at high under 1%.")
     }
 
@@ -101,7 +101,7 @@ struct FitTextTests {
         #expect(try world.rows("Work", "10 opus high 1 haiku low") == ["Weekly, takes about 1%, rarely more than 3%. 81% is left until Fri 13:00, so it fits."])
         #expect(try world.ending("10 opus high 1 haiku low")[0] == "1 Haiku agent at low is not in these figures: fewer than five Haiku agents are on record.")
         #expect(try world.ending("10 opus high 2 haiku low 20")[0]
-            == "2 Haiku agents at low (20 minutes each) are not in these figures: fewer than five Haiku agents that ran 10 minutes or more are on record.")
+            == "2 Haiku agents at low are not in these figures: fewer than five Haiku agents that ran 10 minutes or more are on record.")
     }
 
     /// Fable's limit rose once, so no piece of it is whole, and Fable's agents have dollars and no price.
@@ -144,8 +144,8 @@ struct FitTextTests {
     @Test func `each average is said once, with the fallback and the length`() throws {
         var world = FitWorld.work()
         world.ran(4, "claude-opus-5-5", "max", minutes: 0.2, dollars: 15)
-        #expect(try world.ending("2 opus high 3 opus high")[1] == Self.source("average of the latest 50 Opus agents at high (about 8 min each)"))
-        #expect(try world.ending("2 opus high 3 opus max")[1] == Self.source("averages of the latest 50 Opus agents at high (about 8 min each)"
+        #expect(try world.ending("2 opus high 3 opus high")[0] == Self.source("average of the latest 50 Opus agents at high (about 8 min each)"))
+        #expect(try world.ending("2 opus high 3 opus max")[0] == Self.source("averages of the latest 50 Opus agents at high (about 8 min each)"
             + " and the latest 50 Opus agents at any effort (about 8 min each), as fewer than five at max are on record"))
         #expect(try world.ending("2 opus max 5")[0]
             == Self.source("average of the latest 50 Opus agents at any effort that ran 2.5 minutes or more, as fewer than five at max ran that long"))

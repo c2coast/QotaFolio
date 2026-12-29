@@ -69,9 +69,13 @@ struct FitWorld {
         return try #require(blocks.first { $0[0].hasPrefix(name + " (") }).dropFirst().map { String($0.dropFirst(2)) }
     }
 
-    /// The paragraph after the accounts.
+    /// The last paragraph, and the one before it of a launch of several groups: each group's share.
     func ending(_ launch: String) throws -> [String] {
         try #require(try text(launch).components(separatedBy: "\n\n").last).components(separatedBy: "\n")
+    }
+
+    func shares(_ launch: String) throws -> String? {
+        try text(launch).components(separatedBy: "\n\n").dropLast().last
     }
 
     static func week(_ minutes: Int) -> SessionWeek { .resets(ResetTime(time(minutes))) }
@@ -125,6 +129,7 @@ struct FitTests {
           Fable, takes about 10%, rarely more than 30%. 74% is left until Fri 13:00, so it fits.
 
         Of what the launch takes, 100 Opus agents at high are 67% and 10 Fable agents at high 33%.
+
         The figures come from this person's own record of work: the averages of the latest 50 Opus agents at high (about 8 min each) and the latest 14 Fable agents at high (about 7 min each), at what a percent of each account has lately taken. The higher figure is three times the likely one. This session's own turns come on top.
         \(Self.closing)
         """)

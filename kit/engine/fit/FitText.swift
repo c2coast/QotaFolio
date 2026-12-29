@@ -118,21 +118,13 @@ public enum FitText {
 
     /// "6 Opus agents at high, 60 minutes each", or several groups as a list.
     private static func said(_ launch: FanOut) -> String {
-        guard launch.groups.count == 1, let group = launch.groups.first else { return list(launch.groups.map(name)) }
-        return agents(group) + (length(group).map { ", " + $0 } ?? "")
-    }
-
-    /// A group among others: "4 Opus agents at high", "4 Opus agents at high (60 minutes each)".
-    private static func name(_ group: FanOut.Group) -> String {
-        agents(group) + (length(group).map { " (\($0))" } ?? "")
+        list(launch.groups.map { group in
+            agents(group) + (group.minutes.map { ", " + minutes(Double($0)) + (group.count == 1 ? "" : " each") } ?? "")
+        })
     }
 
     private static func agents(_ group: FanOut.Group) -> String {
         "\(group.count) \(group.family.name) \(group.count == 1 ? "agent" : "agents") at \(group.effort.rawValue)"
-    }
-
-    private static func length(_ group: FanOut.Group) -> String? {
-        group.minutes.map { minutes(Double($0)) + (group.count == 1 ? "" : " each") }
     }
 
     /// Each group's share of the launch, when there are several.
@@ -141,13 +133,13 @@ public enum FitText {
         let points = projection.parts.map { projection.points($0, on: account) }
         let whole = points.reduce(0, +)
         let said = zip(projection.parts, points).enumerated().map { i, part in
-            name(part.0.group) + (i > 0 ? " " : part.0.group.count == 1 ? " is " : " are ") + percent(100 * part.1 / whole)
+            agents(part.0.group) + (i > 0 ? " " : part.0.group.count == 1 ? " is " : " are ") + percent(100 * part.1 / whole)
         }
-        return ["Of what the launch takes, \(list(said))."]
+        return ["Of what the launch takes, \(list(said)).", ""]
     }
 
     private static func leftOut(_ group: FanOut.Group, _ why: Projection.Missing) -> String {
-        let name = name(group) + (group.count == 1 ? " is" : " are") + " not in these figures: "
+        let name = agents(group) + (group.count == 1 ? " is" : " are") + " not in these figures: "
         return switch why {
         case .agents: name + "fewer than five \(group.family.name) agents\(longEnough(group)) are on record."
         case .price: name + "too little \(group.family.name) work is on record to say what it takes of an account."
@@ -189,9 +181,11 @@ public enum FitText {
         minutes < 0.5 ? "under 1 min" : "about \(Whole.points(minutes)) min"
     }
 
-    /// "a", "a and b", "a, b and c".
+    /// "a", "a and b", "a, b and c". A comma stands before the "and" too when an item before it holds one.
     private static func list(_ items: [String]) -> String {
-        items.count < 2 ? items.joined() : items.dropLast().joined(separator: ", ") + " and " + items[items.count - 1]
+        guard let last = items.last, items.count > 1 else { return items.joined() }
+        let first = items.dropLast()
+        return first.joined(separator: ", ") + (first.contains { $0.contains(",") } ? ", and " : " and ") + last
     }
 }
 
