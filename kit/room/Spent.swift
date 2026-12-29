@@ -1,8 +1,9 @@
 import Foundation
 
 /// What one post of a seat spent since the seat's post before it, in dollars as Claude Code prices the work.
-/// The hub makes one from each post it takes and hands it to its host, and the Recorder keeps it: the dollars
-/// in `spend`, added to the row of their minute, week and model, and each finished agent in `agentRun`.
+/// The hub makes one from each post it takes and hands it to its host, and the Recorder keeps the one that says a
+/// week: the dollars in `spend`, added to the row of their minute, week and model, and each finished agent in
+/// `agentRun`.
 ///
 /// Claude Code says running totals: the conversation's cost and each agent's cost. A total starts over at a
 /// `/clear` and in a new process, and an in-process `/resume` swaps it for the resumed conversation's stored
@@ -15,8 +16,8 @@ import Foundation
 public nonisolated struct Spent: Sendable, Equatable {
     /// The hub's time at the post.
     public var at: Date
-    /// When the session's all-models week resets. Nil for a session that has said no such week, whose
-    /// dollars are then not kept.
+    /// When the session's all-models week resets. Nil for a session that has said no such week, of whose
+    /// post the record keeps nothing: no dollars and no finished agent.
     public var week: ResetTime?
     /// The dollars, by the model that spent them, as Claude Code names it. An agent's part is under its own
     /// model, and the main loop's part, the conversation's rise less its agents', under the main loop's.
@@ -37,9 +38,9 @@ public nonisolated struct Spent: Sendable, Equatable {
     public var isEmpty: Bool { dollars.isEmpty && finished.isEmpty }
 }
 
-/// One finished agent: what the price of an agent-hour is worked out from. An agent that is resumed and
-/// finishes again says a later end and a larger cost under the same id, and the record keeps the run that
-/// ended first, whose cost and time belong together.
+/// One finished agent: the cost of its run is what a launch of agents like it is judged by. An agent that is
+/// resumed and finishes again says a later end and a larger cost under the same id, and the record keeps the
+/// run that ended first, whose cost and time belong together.
 public nonisolated struct AgentRun: Sendable, Equatable {
     /// Claude Code's id of the agent.
     public var agent: String

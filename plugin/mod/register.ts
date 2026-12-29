@@ -1,9 +1,10 @@
 // QotaFolio's plugin. It gives Claude two tools and adds one sentence to the Agent tool's description:
 //
-// - `usage`, whose answer is what the app's `qota usage` prints;
+// - `usage`, whose answer is what the app's `qota usage` prints: what each account has left, or, given the agents of
+//   a launch, the share of each Claude account's week that the launch takes;
 // - `room`, whose answer is the app's Room: every agent of this session that has not ended, with its model, its
 //   effort, its context and what it is doing now;
-// - the sentence that asks Claude to read `usage` before it launches agents.
+// - the sentence that asks Claude to pass the plan of a large launch to `usage`.
 //
 // For the Room, Claude Code's own list of agents says who exists and in what state, and hub.ts reads it before each
 // post. The hooks here feed the Room's notes of what only the stream says (room.ts): each agent's phase, its tool's
@@ -12,19 +13,49 @@
 // stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
 
 import { ask, hubOf, kick, kindOf, last, listedOf, noteFocus, noteLimits, retire, word, type Hub, type Session } from './hub.ts'
-import { NOT_INSTALLED, runQota } from './qota.ts'
+import { launchWords, NOT_INSTALLED, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
 
-export const VERSION = '1.3.0' // the plugin's version, as .claude-plugin/plugin.json says it
+export const VERSION = '1.4.0' // the plugin's version, as .claude-plugin/plugin.json says it
 
 export const SENTENCE =
-  "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit."
+  "Before a large launch, a workflow or about ten agents or more, pass its plan to the `usage` tool, each group's count, model and effort: it projects the share of each Claude account's week the plan takes, from this person's own record of work."
 
 export const DESCRIPTION =
-  "Shows how much usage each of the user's AI accounts has left, from the QotaFolio app: each limit's " +
-  'percent used, when it resets, the forecast, and how old the reading is. Read it before work that ' +
-  'will spend a lot, such as launching several agents, and when the user asks which account has room.'
+  "Shows how much usage each of the user's AI accounts has left, from the QotaFolio app. Given `agents`, a " +
+  "launch you are planning, it projects the share of each Claude account's week that the launch takes, from what the " +
+  "user's own agents have cost, and says whether it fits in what is left. One call answers one launch, so a " +
+  'second call with a lighter launch compares the two. It is useful before work that spends a lot, and when ' +
+  'the user asks which account has room.'
+
+/** The usage tool's input: a launch, in the groups that Kit's `FanOut` reads, kit/engine/fit/FanOut.swift. */
+const USAGE_INPUT = {
+  type: 'object',
+  properties: {
+    agents: {
+      type: 'array',
+      description:
+        'The launch to project: one group for each model and effort, counting the agents that those agents launch ' +
+        'too. Leave it out to read what each account has left.',
+      items: {
+        type: 'object',
+        properties: {
+          count: { type: 'integer', minimum: 1, description: 'How many agents are in the group.' },
+          model: { type: 'string', enum: ['fable', 'opus', 'sonnet', 'haiku'], description: 'The model they run on.' },
+          effort: { type: 'string', enum: ['low', 'medium', 'high', 'xhigh', 'max'], description: 'The effort they run at.' },
+          minutes: {
+            type: 'integer',
+            minimum: 1,
+            description:
+              "How long each is expected to run. Give it only when somebody named a length: without it the figure stands on the user's usual agents.",
+          },
+        },
+        required: ['count', 'model', 'effort'],
+      },
+    },
+  },
+}
 
 export const ROOM_DESCRIPTION =
   'Shows every agent of this session that has not ended, its own agents and theirs too, with each one’s model, ' +
@@ -35,11 +66,13 @@ export const ROOM_DESCRIPTION =
 export const TOOL = 'mcp__qotafolio__usage'
 export const ROOM_TOOL = 'mcp__qotafolio__room'
 
-/** The usage tool's text: what `qota usage` printed, or the one sentence that says why there is none. */
-export async function usageText($: any): Promise<string> {
+/** The usage tool's text: what `qota usage` printed, or the one sentence that says why there is none. `agents` is
+ * the call's input, a launch as Claude sent it. */
+export async function usageText($: any, agents?: unknown): Promise<string> {
   // The week this session's account resets, so that the app can say which account the session runs on.
   const week = hub?.limits?.find(l => l.kind === 'seven_day')?.resetsAt
-  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage' }, week ? { QOTA_SESSION_WEEK: week } : {})
+  const env: Record<string, string> = week ? { QOTA_SESSION_WEEK: week } : {}
+  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage' }, env, launchWords(agents))
   return 'refused' in said ? said.refused : said.out
 }
 
@@ -164,10 +197,10 @@ export function register(on: any) {
       $.tool.register({
         name: 'usage',
         description: DESCRIPTION,
-        inputSchema: { type: 'object', properties: {} },
+        inputSchema: USAGE_INPUT,
         isReadOnly: true,
         isConcurrencySafe: true,
-        searchHint: 'usage limits accounts plan quota left resets forecast',
+        searchHint: 'usage limits accounts plan quota left resets forecast launch fit',
       }),
       $.tool.register({
         name: 'room',
@@ -201,7 +234,7 @@ export function register(on: any) {
     return next(e)
   })
 
-  on('tool.call', { tool: TOOL }, async ($: any) => ({ result: await usageText($) }))
+  on('tool.call', { tool: TOOL }, async ($: any, e: any) => ({ result: await usageText($, e?.agents) }))
 
   on('tool.call', { tool: ROOM_TOOL }, async ($: any, e: any) => {
     const agent = typeof e?.agent === 'string' || typeof e?.agent === 'number' ? String(e.agent).trim() : ''

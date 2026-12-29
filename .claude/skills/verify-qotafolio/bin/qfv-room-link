@@ -13,7 +13,7 @@ every post, with the plugin's version it carries. The cast room-reload runs thro
 long agent at work, the copy is renamed away and a copy of the lane's bundle, whose plugin.json and mod/register.ts say
 the version <v>+swap, is copied into its place. The first post that carries plugin "<v>+swap" must come within 15 s of
 the swap, from the same session id and the same Claude Code process, and no post after it carries <v>. The checks of a
-reload hold on the same session, with the moment the screen says the plugin was loaded again.
+reload hold on the same session, with the moment Claude Code says the plugin was loaded again.
 """
 
 SWAPPED = "+swap"  # what the new bundle's plugin adds to the version

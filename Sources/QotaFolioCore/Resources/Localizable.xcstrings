@@ -2174,13 +2174,13 @@
       }
     },
     "settings.alerts.help": {
-      "comment": "Explains what the app's alerts say and that they carry no actions.",
+      "comment": "Explains the app's one alert, that a spent limit is back, and that it carries no actions.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An alert is one sentence in a notification: an account running out before its reset, a window that has just reset, or part of a week that will expire unused. Nothing in it asks you to do anything."
+            "value": "An alert is one sentence in a notification: a limit you had spent is back, by its reset or by a banked reset. Nothing in it asks you to do anything."
           }
         }
       }
@@ -2534,13 +2534,13 @@
       }
     },
     "settings.privacy.leaves": {
-      "comment": "One sentence on what leaves the Mac: only the provider requests.",
+      "comment": "What leaves the Mac: the requests to the providers and the look for a new version.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "QotaFolio sends nothing anywhere except its own requests to Anthropic and OpenAI for your usage, made with your sign-in. No analytics, no telemetry, no third parties."
+            "value": "QotaFolio sends nothing anywhere except its requests to Anthropic and OpenAI about your sign-ins and usage, and to GitHub, where it looks for a new version of itself every hour. With automatic updates turned off, it looks only when you press Check for Updates… in Settings. No analytics and no telemetry."
           }
         }
       }
@@ -2642,13 +2642,13 @@
       }
     },
     "settings.strip.hint": {
-      "comment": "One line under the menu-bar battery picker, naming both quantities, saying each is drawn on its own and that the Control follows the choice.",
+      "comment": "One line under the menu-bar battery picker, naming both quantities and what an account with no session shows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This session is what this five-hour session still holds; this week is what the week still holds. Each is drawn on its own; the words say both. The Control shows the same figure."
+            "value": "This week is what the week still holds. This session is what an open five-hour session still holds; an account with none shows its week."
           }
         }
       }
@@ -2810,13 +2810,13 @@
       }
     },
     "settings.uninstall.entry": {
-      "comment": "Open the data-removal confirmation.",
+      "comment": "Open the confirmation that removes QotaFolio and everything it put on this Mac.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove My Data…"
+            "value": "Uninstall QotaFolio…"
           }
         }
       }

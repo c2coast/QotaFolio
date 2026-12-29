@@ -5,11 +5,14 @@ import Kit
 nonisolated extension Recorder {
     /// Keeps what one post of a seat spent, in one transaction.
     ///
+    /// A `Spent` with no week keeps nothing, neither its dollars nor its finished agents: its session never
+    /// said which week it spends from. A session on a local model says no week, and Claude Code prices a
+    /// model it does not know at Opus's rates, so what such a session says it cost is no plan's spend.
+    ///
     /// Each part of `dollars` is added to the row of its minute, week and model, so every write is an
     /// addition and two writes in either order leave the same rows. The minute is the whole minutes since
-    /// 1970 of `at`, and the week is the session's reset in whole seconds. A `Spent` with no week keeps
-    /// no dollars: its session never said which week it spends from. A part below zero is kept as it is,
-    /// because the next post evens it out.
+    /// 1970 of `at`, and the week is the session's reset in whole seconds. A part below zero is kept as it
+    /// is, because the next post evens it out.
     ///
     /// Each finished agent is kept under its id, as the run that ended first: its model, its effort, its
     /// start, its end and its cost, whole. An agent that is resumed ends again with a cost that holds both
@@ -18,16 +21,15 @@ nonisolated extension Recorder {
     /// two writes in either order leave the same row. Kit's `Room` makes every value this keeps, and the
     /// table's checks refuse a cost that is not above zero and an end before its start.
     public func add(_ spent: Spent) async throws {
+        guard let week = spent.week else { return }
         try await db.write { db in
-            if let week = spent.week {
-                let minute = Int64((spent.at.timeIntervalSince1970 / 60).rounded(.down))
-                let reset = Int64(week.instant.timeIntervalSince1970.rounded())
-                for (model, usd) in spent.dollars.sorted(by: { $0.key < $1.key }) {
-                    try db.execute(sql: """
-                        INSERT INTO spend (minute, week, model, usd) VALUES (?, ?, ?, ?)
-                        ON CONFLICT (minute, week, model) DO UPDATE SET usd = usd + excluded.usd
-                        """, arguments: [minute, reset, model, usd])
-                }
+            let minute = Int64((spent.at.timeIntervalSince1970 / 60).rounded(.down))
+            let reset = Int64(week.instant.timeIntervalSince1970.rounded())
+            for (model, usd) in spent.dollars.sorted(by: { $0.key < $1.key }) {
+                try db.execute(sql: """
+                    INSERT INTO spend (minute, week, model, usd) VALUES (?, ?, ?, ?)
+                    ON CONFLICT (minute, week, model) DO UPDATE SET usd = usd + excluded.usd
+                    """, arguments: [minute, reset, model, usd])
             }
             for run in spent.finished {
                 try db.execute(sql: """

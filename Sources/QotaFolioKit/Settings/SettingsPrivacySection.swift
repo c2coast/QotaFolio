@@ -51,8 +51,8 @@ public struct SettingsPrivacySection: View {
             Section {
                 Text(qfLocalized(
                     "settings.privacy.leaves",
-                    defaultValue: "QotaFolio sends nothing anywhere except its own requests to Anthropic and OpenAI for your usage, made with your sign-in. No analytics, no telemetry, no third parties.",
-                    comment: "One sentence on what leaves the Mac: only the provider requests."
+                    defaultValue: "QotaFolio sends nothing anywhere except its requests to Anthropic and OpenAI about your sign-ins and usage, and to GitHub, where it looks for a new version of itself every hour. With automatic updates turned off, it looks only when you press Check for Updates… in Settings. No analytics and no telemetry.",
+                    comment: "What leaves the Mac: the requests to the providers and the look for a new version."
                 ))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(SettingsAXIdentifiers.privacyLeaves)

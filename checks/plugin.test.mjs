@@ -47,12 +47,35 @@ test("the plugin's files name that one module, the name qotafolio and the versio
   assert.equal(json(".claude-plugin/plugin.json").version, VERSION);
 });
 
-test("the tools are registered once each: usage with no input, room with one optional agent", async () => {
+// The input of `usage` without its words: a launch, as Kit's `FanOut` reads it, kit/engine/fit/FanOut.swift.
+const LAUNCH = {
+  type: "object",
+  properties: {
+    agents: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          count: { type: "integer", minimum: 1 },
+          model: { type: "string", enum: ["fable", "opus", "sonnet", "haiku"] },
+          effort: { type: "string", enum: ["low", "medium", "high", "xhigh", "max"] },
+          minutes: { type: "integer", minimum: 1 },
+        },
+        required: ["count", "model", "effort"],
+      },
+    },
+  },
+};
+const wordless = (schema) => JSON.parse(JSON.stringify(schema, (key, value) => (key === "description" ? undefined : value)));
+
+test("the tools are registered once each: usage with one optional launch of agents, room with one optional agent", async () => {
   const state = mac({ run: async () => assert.fail("only qota socket runs at the session's start") });
   await hooks[0].hook(state.$, { cwd: "/work" }, async (e) => e);
   assert.deepEqual(state.calls.registered.map((t) => t.name), ["usage", "room"]);
   const [usage, room] = state.calls.registered;
-  assert.deepEqual(usage.inputSchema, { type: "object", properties: {} });
+  assert.deepEqual(wordless(usage.inputSchema), LAUNCH);
+  const { agents } = usage.inputSchema.properties;
+  for (const [name, field] of Object.entries({ agents, ...agents.items.properties })) assert.ok(field.description, `usage says nothing of ${name}.`);
   assert.deepEqual(Object.keys(room.inputSchema.properties), ["agent"]);
   assert.equal(room.inputSchema.required, undefined);
 });
@@ -116,7 +139,7 @@ test("Agent's description ends with the sentence, after whatever was there", asy
   assert.deepEqual(bare, { description: SENTENCE, isDeferred: true });
   assert.equal(
     SENTENCE,
-    "Before you launch two or more agents, call the `usage` tool first. It shows how much each of the user's accounts has left, and a launch that does not fit stops at the limit.",
+    "Before a large launch, a workflow or about ten agents or more, pass its plan to the `usage` tool, each group's count, model and effort: it projects the share of each Claude account's week the plan takes, from this person's own record of work.",
   );
 });
 

@@ -68,12 +68,12 @@ struct SpendStoreTests {
         #expect(try await spend(recorder) == [SpendRow(minute: minute, week: weekSeconds, model: "claude-opus-5-5", usd: 0.75)])
     }
 
-    @Test("A post with no week keeps its finished agents and no dollars")
+    @Test("A post with no week keeps neither its dollars nor its finished agents")
     func noWeek() async throws {
         let recorder = try fresh()
         try await recorder.add(Spent(at: t, week: nil, dollars: ["claude-opus-5-5": 3], finished: [run("a1", effort: "high", end: 600, usd: 2)]))
         #expect(try await spend(recorder) == [])
-        #expect(try await runs(recorder) == [RunRow(agent: "a1", model: "claude-opus-5-5", effort: "high", startedAt: 1_764_000_000, endedAt: 1_764_000_600, usd: 2)])
+        #expect(try await runs(recorder) == [])
     }
 
     @Test("An agent that finishes twice keeps the run that ended first, whole, in either order")
