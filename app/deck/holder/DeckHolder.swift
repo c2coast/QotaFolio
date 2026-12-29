@@ -20,6 +20,10 @@
 // session and holds no Deck for it. The read it left out is made when the Deck may show again: of the focused pane when
 // the session's lead last said that its pane has the focus, else the guess, when the binding wants one. With every
 // session's Deck off, or with no session at work, it holds no Deck, and so no panel, no loop and no read of a pane.
+//
+// A press of a Deck's hide button goes to the app as the process that runs the Deck's session, and the holder does
+// nothing else: the app turns the switch, and the switch's next value closes the Deck. The hub may know no start of a
+// session's process. Then nothing names that session to the switch, and its Deck has no hide button.
 import AppKit
 import DeckPanel
 import DeckWindow
@@ -33,6 +37,8 @@ import Panes
 @MainActor
 protocol HeldDeck: AnyObject {
     var windowGone: (@MainActor () -> Void)? { get set }
+    /// Nil for a Deck that has no hide button.
+    var hidePressed: (@MainActor () -> Void)? { get set }
     func load() async throws
     func offer(_ cards: some Encodable & Sendable)
     func show()
@@ -75,14 +81,18 @@ public final class DeckHolder {
     private var choices: DeckChoices?
     private var last: [Deck] = []
     private let outside: Outside
+    /// Turns off the Deck of the session that this process runs, as `/deck off` typed there does.
+    private let hide: @MainActor (ProcessStamp) -> Void
     private let log: Logger
     private var reading: [Task<Void, Never>] = []
     /// The reads of the focused pane, one after another, so that the binding takes them in the order of the posts.
     /// Tests wait on the last.
     private(set) var focusRead: Task<Void, Never>?
 
-    /// The holder of the app: each Deck draws the page in `page` and keeps its place in `preferences`.
-    public convenience init(page: URL, preferences: UserDefaults, subsystem: String) {
+    /// The holder of the app: each Deck draws the page in `page` and keeps its place in `preferences`. `hide` takes a
+    /// press of a Deck's hide button: it turns the Deck of the session that the process runs off in the switch, whose
+    /// next value closes it.
+    public convenience init(page: URL, preferences: UserDefaults, subsystem: String, hide: @escaping @MainActor (ProcessStamp) -> Void) {
         self.init(outside: Outside(
             world: {
                 DeckWindow.World(itermIsActive: ITerm2Identity.isITerm2(NSWorkspace.shared.frontmostApplication?.bundleIdentifier),
@@ -92,11 +102,12 @@ public final class DeckHolder {
             iTerm2: WindowReader.iTerm2,
             panes: LivePanes(),
             make: { window, pane in WindowDeck(window: window, pane: pane, page: page, preferences: preferences) }),
-            subsystem: subsystem)
+            subsystem: subsystem, hide: hide)
     }
 
-    init(outside: Outside, subsystem: String = "DeckHolder") {
+    init(outside: Outside, subsystem: String = "DeckHolder", hide: @escaping @MainActor (ProcessStamp) -> Void) {
         self.outside = outside
+        self.hide = hide
         panes = CountedPanes(outside.panes)
         log = Logger(subsystem: subsystem, category: "deck")
     }
@@ -254,14 +265,19 @@ public final class DeckHolder {
             held[spot] = nil
             gone.deck.close()
         }
-        let newest = Dictionary(last.map { (SessionID($0.session), $0.cards) }, uniquingKeysWith: { _, newer in newer })
+        let newest = Dictionary(last.map { (SessionID($0.session), $0) }, uniquingKeysWith: { _, newer in newer })
         for (spot, deck) in shown.sorted(by: { $0.value < $1.value }) {
-            guard let cards = newest[deck.session] else { continue }
+            guard let now = newest[deck.session] else { continue }
             var kept = held[spot] ?? open(spot, deck)
             kept.session = deck.session
-            if kept.offered != cards {
-                kept.deck.offer(cards)
-                kept.offered = cards
+            if let process = now.process {
+                kept.deck.hidePressed = { [hide] in hide(process) }
+            } else {
+                kept.deck.hidePressed = nil
+            }
+            if kept.offered != now.cards {
+                kept.deck.offer(now.cards)
+                kept.offered = now.cards
             }
             held[spot] = kept
         }

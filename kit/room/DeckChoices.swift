@@ -1,5 +1,6 @@
 /// Whether each session's Deck may be on screen: what Settings says for every session, and the sessions a person
-/// turned against it by typing `/deck`. A Deck that may show still shows only while its session has agents.
+/// turned against it by typing `/deck` or with the hide button on the Deck. A Deck that may show still shows only while
+/// its session has agents.
 ///
 /// A session is its Claude Code process, by its stamp, so a choice lasts exactly as long as that Claude Code: through
 /// a `/clear`, a reload of the plugin and a restart of the app. A choice is kept only as a session's place in

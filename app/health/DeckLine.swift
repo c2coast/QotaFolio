@@ -2,7 +2,7 @@ import Foundation
 import Kit
 
 /// The line for the Deck's switch, "Show the Deck over iTerm2", which is `DeckSwitch.isOn`: the default for every
-/// session. A session whose Deck a person turned with `/deck` changes nothing here.
+/// session. A session whose own Deck a person turned off or on changes nothing here.
 public nonisolated enum DeckLine {
     public static func line(isOn: Bool) -> HealthLine {
         guard isOn else {

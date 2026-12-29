@@ -1,6 +1,7 @@
 // The Deck's switch: the one place that says whether each session's Deck may be on screen, and the one place that
 // tells when that changes. Settings' "Show the Deck over iTerm2" writes `wanted`, the default for every session, and
-// `/deck` typed in a Claude Code session is a `press`, which turns that session's Deck against the default or back.
+// `/deck` typed in a Claude Code session is a `press`, which turns that session's Deck against the default or back. So
+// is the hide button on a Deck, which says what `/deck off` says.
 // Kit's `DeckChoices` holds the two and their rule. Whoever shows the Decks listens to `changes()` and shows the Deck
 // of a session only while the newest value says that it may.
 //
@@ -50,7 +51,8 @@ public final class DeckSwitch {
     /// Whether a Deck shows by default here: what he chose, and a lane's leave.
     public var isOn: Bool { choices.byDefault && allowedHere }
 
-    /// Takes what a person typed after `/deck` in the session of this process, and returns the sentence he reads.
+    /// Takes what a person typed after `/deck` in the session of this process, and returns the sentence he reads. The
+    /// hide button on that session's Deck says `off`, and he reads no sentence: the Deck goes.
     public func press(_ word: DeckWord, for process: ProcessStamp) -> String {
         var next = choices
         next.keep { stamp($0.pid) == $0 }

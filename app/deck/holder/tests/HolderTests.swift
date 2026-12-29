@@ -31,6 +31,7 @@ struct HolderTests {
         let window: WindowNumber
         let pane: PaneHandle?
         var windowGone: (@MainActor () -> Void)?
+        var hidePressed: (@MainActor () -> Void)?
         var said: [String] = []
 
         init(_ window: WindowNumber, _ pane: PaneHandle? = nil) {
@@ -45,13 +46,15 @@ struct HolderTests {
         func readPane() { said.append("read") }
     }
 
-    /// iTerm2 as the test sets it, its panes answered by hand, and every Deck the holder made, in order.
+    /// iTerm2 as the test sets it, its panes answered by hand, every Deck the holder made, in order, and the processes
+    /// whose Deck a press of a hide button asked the app to turn off.
     @MainActor
     final class Mac {
         var world = World(itermIsActive: true, front: HolderTests.w1)
         var windows: Set<WindowNumber> = [HolderTests.w1, HolderTests.w2]
         let panes = HandFocus()
         var made: [StandIn] = []
+        var hidden: [ProcessStamp] = []
 
         func holder() -> DeckHolder {
             DeckHolder(outside: .init(
@@ -63,7 +66,7 @@ struct HolderTests {
                     let deck = StandIn(window, pane?.pane)
                     self.made.append(deck)
                     return deck
-                }))
+                }), hide: { self.hidden.append($0) })
         }
     }
 
@@ -150,6 +153,35 @@ struct HolderTests {
         #expect(mac.made.dropFirst(2).map(\.said) == [["show", "offer 3"]])
         holder.turn(.off(but: "a"))
         #expect(Set(holder.held.keys) == [.window(Self.w1)], "with the default off, a's Deck is the only one")
+    }
+
+    @Test("A press of a Deck's hide button names the session whose cards it shows, and the Deck goes when the switch says so")
+    func hidePress() {
+        let mac = Mac(), holder = mac.holder()
+        holder.turn(.on)
+        holder.take([Self.deck("a", .focused, agents: 1)])
+        mac.made[0].hidePressed?()
+        #expect(mac.hidden == [ProcessStamp(running: "a")])
+        #expect(Set(holder.held.keys) == [.window(Self.w1)], "the holder hides nothing by itself")
+        // The focus moves the window's one Deck to b, and its button with it.
+        holder.take([Self.deck("a", .blurred, agents: 1), Self.deck("b", .focused, agents: 2)])
+        mac.made[0].hidePressed?()
+        #expect(mac.hidden == [ProcessStamp(running: "a"), ProcessStamp(running: "b")])
+        holder.turn(.on(but: "b"))
+        #expect(holder.held.isEmpty)
+        #expect(mac.made.map(\.said) == [["show", "offer 1", "offer 2", "close"]])
+    }
+
+    @Test("A session whose process has no known start has a Deck with no hide button")
+    func noStampNoButton() {
+        let mac = Mac(), holder = mac.holder()
+        holder.turn(.on)
+        let named = Self.deck("b", .focused, agents: 1)
+        holder.take([Deck(session: "b", process: nil, focus: .focused, leadFocus: nil, cards: named.cards)])
+        #expect(mac.made.count == 1)
+        #expect(mac.made[0].hidePressed == nil)
+        holder.take([named])
+        #expect(mac.made[0].hidePressed != nil, "the hub read the start later")
     }
 
     /// Both sessions lie in w1, whose Deck is the one of the session that last had the focus there.
