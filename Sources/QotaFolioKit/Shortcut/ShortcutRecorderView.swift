@@ -30,7 +30,7 @@ struct ShortcutRecorderView: View {
                 Button {
                     store.set(nil)
                 } label: {
-                    Text(qfLocalized("settings.shortcut.clear", defaultValue: "Clear", comment: "Removes the panel shortcut."))
+                    Text("Clear")
                 }
                 .accessibilityIdentifier("qotafolio.settings.shortcut.clear")
             }
@@ -40,35 +40,19 @@ struct ShortcutRecorderView: View {
 
     private var buttonTitle: String {
         if isRecording {
-            return qfLocalized(
-                "settings.shortcut.recording",
-                defaultValue: "Type a shortcut…",
-                comment: "Shown on the shortcut control while it waits for a keystroke."
-            )
+            return "Type a shortcut…"
         }
         guard let shortcut = store.shortcut else {
-            return qfLocalized(
-                "settings.shortcut.none",
-                defaultValue: "Record Shortcut",
-                comment: "Shown on the shortcut control when no shortcut is set."
-            )
+            return "Record Shortcut"
         }
         return shortcut.display
     }
 
     private var accessibilityText: String {
         guard let shortcut = store.shortcut else {
-            return qfLocalized(
-                "settings.shortcut.ax.none",
-                defaultValue: "No panel shortcut. Activate to record one.",
-                comment: "VoiceOver label for the shortcut control when no shortcut is set."
-            )
+            return "No panel shortcut. Activate to record one."
         }
-        return qfLocalized(
-            "settings.shortcut.ax.current",
-            defaultValue: "Panel shortcut: \(shortcut.display). Activate to record a different one.",
-            comment: "VoiceOver label for the shortcut control. The argument is the current key combination."
-        )
+        return "Panel shortcut: \(shortcut.display). Activate to record a different one."
     }
 
     private func startRecording() {

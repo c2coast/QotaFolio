@@ -40,52 +40,43 @@ public struct RenamePrompt: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(qfLocalized("rename.heading", defaultValue: "Rename account", comment: "Rename-account sheet title."))
+            Text("Rename account")
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
 
-            TextField(
-                qfLocalized("rename.field", defaultValue: "Account name", comment: "Account display-name field label."),
-                text: $name
-            )
-            .textFieldStyle(.roundedBorder)
-            .focused($nameFocused)
-            .accessibilityIdentifier(AXIdentifiers.renameField)
+            TextField("Account name", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .focused($nameFocused)
+                .accessibilityIdentifier(AXIdentifiers.renameField)
 
             AccountPromptCaption(
                 refusalReason: refusalReason,
                 blockedReason: blockedReason,
                 validationReason: trimmedName.isEmpty
-                    ? qfLocalized("rename.empty", defaultValue: "Enter an account name.", comment: "Inline validation for an empty account name.")
+                    ? "Enter an account name."
                     : nil
             )
 
             HStack {
                 Spacer()
-                Button(
-                    qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation."),
-                    action: cancel
-                )
-                .keyboardShortcut(.cancelAction)
-                .frame(minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.renameCancel)
+                Button("Cancel", action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                    .frame(minHeight: PanelMetrics.hitTarget)
+                    .accessibilityIdentifier(AXIdentifiers.renameCancel)
 
-                Button(
-                    qfLocalized("action.save", defaultValue: "Save", comment: "Save an edited account name."),
-                    action: { save(trimmedName) }
-                )
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .frame(minHeight: PanelMetrics.hitTarget)
-                .disabled(trimmedName.isEmpty || blockedReason != nil)
-                // A refused press outranks a closed admission here, the way it does on the card's
-                // Reconnect: both can be true at once, and the refusal is the newer fact and the
-                // one the user just asked for. The sentence sits on the element VoiceOver is
-                // still focused on after the press, so the answer announced at the press can be
-                // heard again without going looking for the caption.
-                .help(refusalReason ?? blockedReason ?? "")
-                .accessibilityHint(refusalReason ?? blockedReason ?? "")
-                .accessibilityIdentifier(AXIdentifiers.renameSave)
+                Button("Save", action: { save(trimmedName) })
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .frame(minHeight: PanelMetrics.hitTarget)
+                    .disabled(trimmedName.isEmpty || blockedReason != nil)
+                    // A refused press outranks a closed admission here, the way it does on the card's
+                    // Reconnect: both can be true at once, and the refusal is the newer fact and the
+                    // one the user just asked for. The sentence sits on the element VoiceOver is
+                    // still focused on after the press, so the answer announced at the press can be
+                    // heard again without going looking for the caption.
+                    .help(refusalReason ?? blockedReason ?? "")
+                    .accessibilityHint(refusalReason ?? blockedReason ?? "")
+                    .accessibilityIdentifier(AXIdentifiers.renameSave)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

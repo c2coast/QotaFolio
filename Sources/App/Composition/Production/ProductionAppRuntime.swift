@@ -8,13 +8,9 @@ import QotaFolioKit
 @MainActor
 final class ProductionAppRuntime {
     private let log: ProductionRedactingLogger
-    private let network: any CancellableHTTPTransport
-    private let endpointGuard: ProviderEndpointGuard
 
     /// `AppContainer` reads this and `store` to join each session's post to the Collector, through `SessionWork`.
     let catalog: AccountCatalog
-    private let vault: QotaFolioTokenVault
-
     let store: AccountsStore
     /// The store's record, which keeps what each post of the Room spent. None when the store did not open: then nothing
     /// is kept, and the Room runs as before.
@@ -22,7 +18,6 @@ final class ProductionAppRuntime {
     private let accountLifecycle: AccountLifecycleCoordinator
 
     private let visibility: PersistedAccountVisibilityController
-    private let scheduler: AppCandidacyScheduler
 
     /// Sparkle, as the app runs it: whether this copy updates itself, `updating()`, and the switch, `isAutomatic`.
     /// Only the release identity has one. A development build and a lane have none, and their Updates tab is shown by
@@ -31,16 +26,14 @@ final class ProductionAppRuntime {
     /// The Health list reads it, for the line about opening at login.
     let launchAtLogin: any LoginAtStartupControlling
 
-    private let privacy: ScreenPrivacy
-    private let alertPreferences: AlertPreferences
     private let alerts: AlertDeliverer
+    /// Held here and read nowhere: `openSettings` captures the route weakly, and the menu's items point at their
+    /// controller weakly.
     private let settingsRoute: ProductionSettingsRoute
     private let statusMenu: ProductionStatusMenuController
-    private let statusSurface: AppKitStatusItemSurface
     private let statusItem: StatusItemController
     private let panelController: any PanelToggling
     private let uninstall: Uninstall
-    private let settingsPresenter: SettingsWindowPresenter
     /// The one place that says whether a Deck may be on screen.
     let deckSwitch: DeckSwitch
     /// The Health list as the panel's first steps and Settings read it. `AppContainer` attaches its reading.
@@ -55,13 +48,13 @@ final class ProductionAppRuntime {
     #endif
 
     /// The app on the Mac's own edges.
-    static func make() async throws -> ProductionAppRuntime {
+    static func make() async -> ProductionAppRuntime {
         let log = ProductionRedactingLogger()
-        return try await make(on: .mac(identity: .current), log: log)
+        return await make(on: .mac(identity: .current), log: log)
     }
 
     /// The app on the edges it is handed. Everything above them is the same code, whichever they are.
-    static func make(on edges: AppEdges, log: ProductionRedactingLogger) async throws -> ProductionAppRuntime {
+    static func make(on edges: AppEdges, log: ProductionRedactingLogger) async -> ProductionAppRuntime {
         // Every provider request goes through here. Nothing addressed anywhere but the endpoints
         // named in `ProviderTransportEndpoint` reaches the network, and the guard says so out
         // loud when it refuses one.
@@ -149,9 +142,7 @@ final class ProductionAppRuntime {
         let updater = edges.updates.updater
         let launchAtLogin = edges.launchAtLogin
 
-        // The privacy blanket and the alerts. Both keep their preferences in the app's own
-        // defaults domain, beside the account visibility.
-        let privacy = ScreenPrivacy(probe: edges.screenProbe)
+        // The alerts' preferences are in the app's own defaults domain, beside the account visibility.
         let alertPreferences = AlertPreferences()
         // Which appearance QotaFolio's own windows wear. Not the application's: the menu-bar
         // batteries follow the bar they sit in, and `AppearancePreferences` says why.
@@ -195,7 +186,6 @@ final class ProductionAppRuntime {
         let statusMenu = ProductionStatusMenuController(
             updater: updates,
             store: store,
-            privacy: privacy,
             openSettings: settingsRoute.openSettings
         )
         let statusSurface = AppKitStatusItemSurface(rightClickMenu: statusMenu.menu)
@@ -205,7 +195,6 @@ final class ProductionAppRuntime {
             visibility: visibility,
             scheduler: scheduler,
             surface: statusSurface,
-            privacy: privacy,
             stripShows: stripPreferences
         )
         let panelController = MenuBarPanelController(
@@ -222,7 +211,6 @@ final class ProductionAppRuntime {
                     store: store,
                     addFlow: addFlow,
                     visibility: visibility,
-                    privacy: privacy,
                     health: health,
                     menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
                 )
@@ -279,7 +267,6 @@ final class ProductionAppRuntime {
             uninstall: uninstall,
             alertPreferences: alertPreferences,
             alerts: alerts,
-            privacy: privacy,
             panelShortcut: panelShortcut,
             appearance: appearancePreferences,
             stripShows: stripPreferences,
@@ -296,27 +283,19 @@ final class ProductionAppRuntime {
 
         let runtime = ProductionAppRuntime(
             log: log,
-            network: edges.network,
-            endpointGuard: endpointGuard,
             catalog: catalog,
-            vault: vault,
             store: store,
             record: record?.history,
             accountLifecycle: accountLifecycle,
             visibility: visibility,
-            scheduler: scheduler,
             updater: updater,
             launchAtLogin: launchAtLogin,
-            privacy: privacy,
-            alertPreferences: alertPreferences,
             alerts: alerts,
             settingsRoute: settingsRoute,
             statusMenu: statusMenu,
-            statusSurface: statusSurface,
             statusItem: statusItem,
             panelController: panelController,
             uninstall: uninstall,
-            settingsPresenter: settingsPresenter,
             deckSwitch: deckSwitch,
             health: health,
             claudeCode: claudeCode
@@ -326,7 +305,7 @@ final class ProductionAppRuntime {
             panelController.takesKeyboardFocus = false
             runtime.photographer = Photographer(
                 options: photography, statusSurface: statusSurface, statusItem: statusItem,
-                settingsPresenter: settingsPresenter, privacy: privacy
+                settingsPresenter: settingsPresenter
             )
         }
         #endif
@@ -335,53 +314,37 @@ final class ProductionAppRuntime {
 
     private init(
         log: ProductionRedactingLogger,
-        network: any CancellableHTTPTransport,
-        endpointGuard: ProviderEndpointGuard,
         catalog: AccountCatalog,
-        vault: QotaFolioTokenVault,
         store: AccountsStore,
         record: UsageRecord?,
         accountLifecycle: AccountLifecycleCoordinator,
         visibility: PersistedAccountVisibilityController,
-        scheduler: AppCandidacyScheduler,
         updater: Updater?,
         launchAtLogin: any LoginAtStartupControlling,
-        privacy: ScreenPrivacy,
-        alertPreferences: AlertPreferences,
         alerts: AlertDeliverer,
         settingsRoute: ProductionSettingsRoute,
         statusMenu: ProductionStatusMenuController,
-        statusSurface: AppKitStatusItemSurface,
         statusItem: StatusItemController,
         panelController: any PanelToggling,
         uninstall: Uninstall,
-        settingsPresenter: SettingsWindowPresenter,
         deckSwitch: DeckSwitch,
         health: HealthBoard,
         claudeCode: ClaudeCodeConnection?
     ) {
         self.log = log
-        self.network = network
-        self.endpointGuard = endpointGuard
         self.catalog = catalog
-        self.vault = vault
         self.store = store
         self.record = record
         self.accountLifecycle = accountLifecycle
         self.visibility = visibility
-        self.scheduler = scheduler
         self.updater = updater
         self.launchAtLogin = launchAtLogin
-        self.privacy = privacy
-        self.alertPreferences = alertPreferences
         self.alerts = alerts
         self.settingsRoute = settingsRoute
         self.statusMenu = statusMenu
-        self.statusSurface = statusSurface
         self.statusItem = statusItem
         self.panelController = panelController
         self.uninstall = uninstall
-        self.settingsPresenter = settingsPresenter
         self.deckSwitch = deckSwitch
         self.health = health
         self.claudeCode = claudeCode
@@ -404,9 +367,8 @@ final class ProductionAppRuntime {
         updater?.start(inUse: { [store, accountLifecycle] in store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
-        // The blanket watches for a shared screen from here on; the deliverer watches the
-        // readings and asks the system for permission only when an alert is first due.
-        privacy.start()
+        // The deliverer watches the readings from here on, and asks the system for permission only
+        // when an alert is first due.
         alerts.start()
         #if DEBUG
         photographer?.start()
@@ -450,7 +412,6 @@ final class ProductionAppRuntime {
     func beginOrdinaryTermination() async {
         guard started else { return }
         started = false
-        privacy.stop()
         #if DEBUG
         photographer?.stop()
         #endif

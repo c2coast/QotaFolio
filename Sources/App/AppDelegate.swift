@@ -1,6 +1,4 @@
 import AppKit
-import Dispatch
-import Synchronization
 import QotaFolioCore
 import QotaFolioKit
 
@@ -121,20 +119,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         startupTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            do {
-                let container = try await AppContainer.make()
-                guard !Task.isCancelled, self.terminationTask == nil else { return }
-                self.container = container
-                container.start()
-                if self.revealIsPending {
-                    self.revealIsPending = false
-                    container.revealPrimarySurface()
-                }
-            } catch is CancellationError {
-                return
-            } catch {
-                self.presentLaunchFailure(error.localizedDescription)
-                requestApplicationTermination()
+            let container = await AppContainer.make()
+            guard !Task.isCancelled, self.terminationTask == nil else { return }
+            self.container = container
+            container.start()
+            if self.revealIsPending {
+                self.revealIsPending = false
+                container.revealPrimarySurface()
             }
         }
     }

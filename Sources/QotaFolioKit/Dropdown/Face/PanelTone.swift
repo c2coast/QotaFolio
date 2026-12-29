@@ -9,9 +9,6 @@ nonisolated enum PanelMetrics {
     static let cardRadius: CGFloat = panelRadius - panelPadding
     static let cardPadding: CGFloat = Tokens.Panel.cardPadding
     static let cardGap: CGFloat = PanelLayout.cardGap
-    static let barHeight: CGFloat = Tokens.Panel.barHeight
-    static let nameColumn: CGFloat = Tokens.Panel.nameColumn
-    static let percentColumn: CGFloat = Tokens.Panel.percentColumn
     static let markSize: CGFloat = Tokens.Panel.markSize
     static let hitTarget: CGFloat = Tokens.Panel.hitTarget
     static let glyphWell: CGFloat = Tokens.Panel.glyphWell

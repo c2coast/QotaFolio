@@ -1,6 +1,5 @@
 import Health
 import Kit
-import QotaFolioCore
 import SwiftUI
 
 /// Settings' Health tab: every line of the Health list, each with its state and the step's button when it has one,
@@ -28,13 +27,9 @@ public struct HealthListView: View {
                     Text(HealthLine.summary(of: lines))
                         .accessibilityIdentifier("qotafolio.health.summary")
                 } footer: {
-                    Text(qfLocalized(
-                        "settings.health.terminal",
-                        defaultValue: "qota doctor prints the same list in Terminal.",
-                        comment: "One line under the Health list, naming the command that prints it."
-                    ))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text("qota doctor prints the same list in Terminal.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

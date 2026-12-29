@@ -277,9 +277,9 @@ private nonisolated func titledRows(
 public nonisolated func windowLengthName(_ period: UsagePeriod) -> String {
     switch period {
     case .session:
-        return qfLocalized("window.session", defaultValue: "Session", comment: "The provider's short rolling quota window — five hours at both providers today.")
+        return "Session"
     case .weekly:
-        return qfLocalized("window.weekly", defaultValue: "Weekly", comment: "Weekly quota window.")
+        return "Weekly"
     case .other(let seconds):
         // `Duration.seconds(_:)` traps on a Double it cannot represent, so the value is
         // bounded here as well as at the parser. `UsagePeriod` is a public type with a

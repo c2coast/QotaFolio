@@ -27,13 +27,8 @@ final class UserDefaultsAccountVisibilityPreferenceStore: AccountVisibilityPrefe
     }
 }
 
-@MainActor
-protocol AccountVisibilityProjecting: AccountVisibilityControlling {
-    func visibleAccounts(from accounts: [AccountConfig]) -> [AccountConfig]
-}
-
 @MainActor @Observable
-final class PersistedAccountVisibilityController: AccountVisibilityProjecting {
+final class PersistedAccountVisibilityController: AccountVisibilityControlling {
     private(set) var hiddenAccountIDs: Set<AccountID>
 
     @ObservationIgnored private let catalog: any AccountCataloging
@@ -109,10 +104,6 @@ final class PersistedAccountVisibilityController: AccountVisibilityProjecting {
             get: { self.isVisible(accountID) },
             set: { self.setVisible($0, for: accountID) }
         )
-    }
-
-    func visibleAccounts(from accounts: [AccountConfig]) -> [AccountConfig] {
-        accounts.filter { isVisible($0.id) }
     }
 
     func cancelObservation() {

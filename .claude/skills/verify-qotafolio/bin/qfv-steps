@@ -33,7 +33,7 @@ ACCOUNTS = {  # from each recording's says.txt: (name, signed in once the launch
     "states": [("Personal", True), ("Attilus", True), ("Work", True), ("Spare", False)],
     "mixed": [("Personal Claude", True), ("Work ChatGPT", True), ("Research Claude", True), ("Family ChatGPT", False), ("Archive Claude", True)],
 }
-TABS = ["General", "Health", "Accounts", "Alerts", "Privacy", "Updates", "About"]
+TABS = ["General", "Health", "Accounts", "Alerts", "Updates", "About"]
 PLATE, CLOSE_LABEL, TITLE = "qotafolio.firstSteps", "Close the first steps", "First steps"
 FOOTER = "qota doctor prints the same list in Terminal."
 BROWSER = "Privacy_Accessibility"

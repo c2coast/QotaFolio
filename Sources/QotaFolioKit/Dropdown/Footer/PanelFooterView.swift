@@ -8,9 +8,9 @@ import QotaFolioCore
 /// Apple's own menu-bar panels keep one entry at the bottom. No sentence about the accounts
 /// lives here; the cards say everything there is to say about them.
 public struct PanelFooterView: View {
-    private let catalog: (any AccountCataloging)?
+    private let catalog: any AccountCataloging
     private let store: any AccountsStoring
-    private let addFlow: (any AddFlowPresenting)?
+    private let addFlow: any AddFlowPresenting
     private let hasAccount: Bool
     private let showsAddButton: Bool
 
@@ -33,42 +33,22 @@ public struct PanelFooterView: View {
         self.showsAddButton = showsAddButton
     }
 
-    public init(store: any AccountsStoring, hasAccount: Bool) {
-        self.catalog = nil
-        self.store = store
-        self.addFlow = nil
-        self.hasAccount = hasAccount
-        self.showsAddButton = false
-    }
-
     public var body: some View {
         HStack(alignment: .center, spacing: 8) {
             if let updated = lastUpdated {
                 let clock = TimeWords(locale: locale, timeZone: style.timeZone, now: appClock.now()).day(updated)
-                Text(qfLocalized(
-                    "footer.updated",
-                    defaultValue: "Updated \(clock)",
-                    comment: "Quiet footer note: the day and time of the newest reading across the accounts."
-                ))
-                .font(Tokens.Typography.captionFigures.font)
-                .foregroundStyle(.secondary)
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                .accessibilityLabel(qfLocalized(
-                    "footer.updated.ax",
-                    defaultValue: "Readings updated at \(clock)",
-                    comment: "VoiceOver label for the footer's updated time. The argument is a day and a clock time."
-                ))
+                Text(verbatim: "Updated \(clock)")
+                    .font(Tokens.Typography.captionFigures.font)
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .accessibilityLabel(Text(verbatim: "Readings updated at \(clock)"))
             }
 
             Spacer(minLength: 4)
 
-            if showsAddButton, let addFlow {
-                PanelChromeButton(
-                    symbol: "plus",
-                    label: qfLocalized("footer.addAccount", defaultValue: "Add Account…", comment: "Button that opens the add-account flow, in the panel footer and in Settings."),
-                    help: addHelp
-                ) {
+            if showsAddButton {
+                PanelChromeButton(symbol: "plus", label: "Add Account…", help: addHelp) {
                     addFlow.beginAddFlow()
                 }
                 .keyboardShortcut("n", modifiers: .command)
@@ -85,15 +65,6 @@ public struct PanelFooterView: View {
         .padding(.top, 6)
         .padding(.bottom, 10)
         .contentShape(Rectangle())
-        // Nobody asked for this. The engine closed itself, every quota froze, and the control
-        // that looks like it could fix it went dead — so a VoiceOver user is told, in the same
-        // sentence the menu carries as its help.
-        .onChange(of: store.usageUpdates) { _, current in
-            guard store.isPanelVisible,
-                  let presentation = UsageUpdatesPresentation.make(current)
-            else { return }
-            AccessibilityAnnouncer.announce(presentation.reason)
-        }
     }
 
     /// Refresh, Settings and Quit behind one button.
@@ -103,14 +74,12 @@ public struct PanelFooterView: View {
                 store.requestRefreshAll()
             }
             .keyboardShortcut("r", modifiers: .command)
-            // One decision, taken once. `requestRefreshAll` returns without doing anything once
-            // the engine has closed itself, and it says nothing when it does.
-            .disabled(refreshAvailability != .available)
+            .disabled(!store.canRefresh(hasAccount: hasAccount))
             .accessibilityIdentifier(AXIdentifiers.footerRefresh)
 
             Divider()
 
-            Button(qfLocalized("footer.settings", defaultValue: "Settings…", comment: "Footer menu item that opens QotaFolio Settings.")) {
+            Button("Settings…") {
                 openSettings()
             }
             .keyboardShortcut(",", modifiers: .command)
@@ -118,7 +87,7 @@ public struct PanelFooterView: View {
 
             Divider()
 
-            Button(qfLocalized("footer.quit", defaultValue: "Quit QotaFolio", comment: "Button that quits QotaFolio, in the panel footer and on the screen shown when the account list cannot be read.")) {
+            Button("Quit QotaFolio") {
                 requestQotaFolioTermination()
             }
             .keyboardShortcut("q", modifiers: .command)
@@ -132,10 +101,8 @@ public struct PanelFooterView: View {
         .frame(width: PanelMetrics.hitTarget, height: PanelMetrics.hitTarget)
         .contentShape(Rectangle())
         .padding(.vertical, -6)
-        // The tooltip says why refreshing is dead when it is dead; VoiceOver reads the same
-        // words as the element's help.
-        .help(moreHelp)
-        .accessibilityLabel(qfLocalized("footer.more.ax", defaultValue: "More: Refresh, Settings, Quit", comment: "VoiceOver label for the footer's actions menu."))
+        .help("Refresh, Settings, Quit")
+        .accessibilityLabel("More: Refresh, Settings, Quit")
         .accessibilityIdentifier(AXIdentifiers.footerMore)
     }
 
@@ -144,40 +111,16 @@ public struct PanelFooterView: View {
         store.snapshots.values.map(\.fetchedAt).max()
     }
 
-    private var isRefreshing: Bool {
-        if case .some(.inProgress) = store.manualRefresh { return true }
-        return false
-    }
-
-    private var refreshAvailability: UsageRefreshAvailability {
-        usageRefreshAvailability(
-            updates: store.usageUpdates,
-            manualRefresh: store.manualRefresh,
-            hasRefreshableAccount: hasAccount
-        )
-    }
-
-    private var moreHelp: String {
-        if let reason = updatesHaltedReason { return reason }
-        return qfLocalized("footer.more.help", defaultValue: "Refresh, Settings, Quit", comment: "Tooltip for the footer's actions menu.")
-    }
-
-    private var updatesHaltedReason: String? {
-        guard refreshAvailability == .halted else { return nil }
-        return UsageUpdatesPresentation.make(store.usageUpdates)?.reason
-    }
-
     /// The item describes the work, not the affordance.
     private var refreshLabel: String {
-        if isRefreshing {
-            return qfLocalized("footer.refresh.busy", defaultValue: "Refreshing…", comment: "Refresh menu item while a manual refresh is in flight.")
+        if store.isRefreshing {
+            return "Refreshing…"
         }
-        return qfLocalized("footer.refreshNow", defaultValue: "Refresh Now", comment: "Footer menu item that refreshes every account.")
+        return "Refresh Now"
     }
 
     private var addBlocked: Bool {
-        guard let catalog, let addFlow else { return false }
-        return renderableFlow(addFlow.activeFlow) != nil
+        renderableFlow(addFlow.activeFlow) != nil
             || occupancy(
                 accountCount: catalog.accounts.count,
                 pendingReservationCount: catalog.pendingReservationCount
@@ -186,18 +129,13 @@ public struct PanelFooterView: View {
     }
 
     private var addHelp: String {
-        if let catalog,
-           occupancy(
-               accountCount: catalog.accounts.count,
-               pendingReservationCount: catalog.pendingReservationCount
-           ) >= qotaFolioMaximumAccounts {
-            return qfLocalized(
-                "footer.addAccount.atCap",
-                defaultValue: "Remove an account before adding another.",
-                comment: "Tooltip on Add Account when all slots are occupied."
-            )
+        if occupancy(
+            accountCount: catalog.accounts.count,
+            pendingReservationCount: catalog.pendingReservationCount
+        ) >= qotaFolioMaximumAccounts {
+            return "Remove an account before adding another."
         }
-        return qfLocalized("footer.tooltip.addAccount", defaultValue: "Add an account (⌘N)", comment: "Tooltip for starting the add-account flow.")
+        return "Add an account (⌘N)"
     }
 }
 

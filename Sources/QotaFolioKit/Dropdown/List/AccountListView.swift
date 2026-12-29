@@ -6,8 +6,7 @@ import QotaFolioCore
 ///
 /// The list owns what is shared between cards: which one is hovered, which one is open, which
 /// one has the keyboard, the carry that reorders them, and the prompt that replaces them while
-/// a rename or a removal waits for an answer. It runs the panel's one clock and, because a card's
-/// height follows its content, it measures itself and tells the panel when that changes.
+/// a rename or a removal waits for an answer. It runs the panel's one clock.
 public struct AccountListView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
@@ -15,9 +14,6 @@ public struct AccountListView: View {
     private let visibility: any AccountVisibilityControlling
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.requestPanelResize) private var requestPanelResize
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var clock
@@ -32,7 +28,6 @@ public struct AccountListView: View {
     @State private var hovered: AccountID?
     @State private var expanded: AccountID?
     @State private var rowHeights: [AccountID: Double] = [:]
-    @State private var listHeight: Double = 0
     /// The card being carried, and where it would land if let go now.
     @State private var lift: Lift?
     @FocusState private var focusedCard: AccountID?
@@ -97,16 +92,6 @@ public struct AccountListView: View {
                         Double(proxy.size.height)
                     } action: { rowHeights[account.id] = $0 }
             }
-        }
-        // The card's own height report. This is the content whose height moves: a window the
-        // provider added, a state line that came or went, an instrument opened. Measured, not
-        // described, so there is one derivation of the height and nothing to keep in step with it.
-        .onGeometryChange(for: Double.self) { proxy in
-            Double(proxy.size.height)
-        } action: { height in
-            guard height != listHeight else { return }
-            listHeight = height
-            requestPanelResize()
         }
         .onChange(of: store.isPanelVisible) { _, visible in
             // Each visit starts the same way: focus on the first card, ring hidden, nothing carried.
@@ -357,11 +342,7 @@ public struct AccountListView: View {
 
         guard let position = orderedVisibleIDs.firstIndex(of: movedAccount.id) else { return true }
         AccessibilityAnnouncer.announce(
-            qfLocalized(
-                "announce.moved",
-                defaultValue: "Moved \(movedAccount.name) to position \(position + 1) of \(orderedVisibleIDs.count)",
-                comment: "VoiceOver announcement after account reorder."
-            )
+            "Moved \(movedAccount.name) to position \((position + 1).formatted()) of \(orderedVisibleIDs.count.formatted())"
         )
         return true
     }

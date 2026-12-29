@@ -4,7 +4,7 @@ import QotaFolioCore
 
 /// The Settings window's tabs, in the order they are shown.
 public enum SettingsTab: String, CaseIterable, Sendable {
-    case general, health, accounts, alerts, privacy, updates, about
+    case general, health, accounts, alerts, updates, about
 }
 
 public struct SettingsView: View {
@@ -16,7 +16,6 @@ public struct SettingsView: View {
     private let uninstall: any UninstallPresenting
     private let alertPreferences: AlertPreferences
     private let alerts: AlertDeliverer
-    private let privacy: ScreenPrivacy
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
@@ -34,7 +33,6 @@ public struct SettingsView: View {
         uninstall: any UninstallPresenting,
         alertPreferences: AlertPreferences,
         alerts: AlertDeliverer,
-        privacy: ScreenPrivacy,
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
@@ -50,7 +48,6 @@ public struct SettingsView: View {
         self.uninstall = uninstall
         self.alertPreferences = alertPreferences
         self.alerts = alerts
-        self.privacy = privacy
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
@@ -77,19 +74,13 @@ public struct SettingsView: View {
                 deck: deck
             )
             .tabItem {
-                Label(
-                    qfLocalized("settings.tab.general", defaultValue: "General", comment: "General Settings tab."),
-                    systemImage: "gearshape"
-                )
+                Label("General", systemImage: "gearshape")
             }
             .tag(SettingsTab.general)
 
             HealthListView(board: health)
                 .tabItem {
-                    Label(
-                        qfLocalized("settings.tab.health", defaultValue: "Health", comment: "Health Settings tab: what is set up and what stopped working."),
-                        systemImage: "stethoscope"
-                    )
+                    Label("Health", systemImage: "stethoscope")
                 }
                 .tag(SettingsTab.health)
 
@@ -99,46 +90,25 @@ public struct SettingsView: View {
                 visibility: visibility
             )
             .tabItem {
-                Label(
-                    qfLocalized("settings.tab.accounts", defaultValue: "Accounts", comment: "Accounts Settings tab."),
-                    systemImage: "person.2"
-                )
+                Label("Accounts", systemImage: "person.2")
             }
             .tag(SettingsTab.accounts)
 
             SettingsAlertsSection(catalog: catalog, preferences: alertPreferences, alerts: alerts)
                 .tabItem {
-                    Label(
-                        qfLocalized("settings.tab.alerts", defaultValue: "Alerts", comment: "Alerts Settings tab."),
-                        systemImage: "bell"
-                    )
+                    Label("Alerts", systemImage: "bell")
                 }
                 .tag(SettingsTab.alerts)
 
-            SettingsPrivacySection(privacy: privacy)
-                .tabItem {
-                    Label(
-                        qfLocalized("settings.tab.privacy", defaultValue: "Privacy", comment: "Privacy Settings tab."),
-                        systemImage: "hand.raised"
-                    )
-                }
-                .tag(SettingsTab.privacy)
-
             SettingsUpdatesSection(updater: updater)
                 .tabItem {
-                    Label(
-                        qfLocalized("settings.tab.updates", defaultValue: "Updates", comment: "Updates Settings tab."),
-                        systemImage: "arrow.triangle.2.circlepath"
-                    )
+                    Label("Updates", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .tag(SettingsTab.updates)
 
             AboutView()
                 .tabItem {
-                    Label(
-                        qfLocalized("settings.tab.about", defaultValue: "About", comment: "About Settings tab."),
-                        systemImage: "info.circle"
-                    )
+                    Label("About", systemImage: "info.circle")
                 }
                 .tag(SettingsTab.about)
         }
@@ -175,14 +145,8 @@ public struct SettingsView: View {
         guard let accountID = addFlow.consumeConnectedAnnouncement() else { return }
 
         let accountName = catalog.accounts.first(where: { $0.id == accountID })?.name
-            ?? qfLocalized("account.generic", defaultValue: "Account", comment: "Generic account name used only if a connected row is not yet visible.")
+            ?? "Account"
         AccessibilityAnnouncer.layoutChanged()
-        AccessibilityAnnouncer.announce(
-            qfLocalized(
-                "announce.connected",
-                defaultValue: "\(accountName) connected",
-                comment: "VoiceOver announcement after an account successfully connects."
-            )
-        )
+        AccessibilityAnnouncer.announce("\(accountName) connected")
     }
 }

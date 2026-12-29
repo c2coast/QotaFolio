@@ -25,7 +25,7 @@ public struct CatalogUnreadableView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 Label {
-                    Text(qfLocalized("catalog.unreadable.title", defaultValue: "Account list unavailable", comment: "Global error title when the saved account catalog is unreadable."))
+                    Text("Account list unavailable")
                         .font(.title3.weight(.semibold))
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -46,10 +46,7 @@ public struct CatalogUnreadableView: View {
                     Button {
                         openSettings()
                     } label: {
-                        Label(
-                            qfLocalized("action.openSettings", defaultValue: "Open Settings", comment: "Open QotaFolio Settings."),
-                            systemImage: "gearshape"
-                        )
+                        Label("Open Settings", systemImage: "gearshape")
                     }
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
                     .accessibilityIdentifier(AXIdentifiers.footerSettings)
@@ -59,10 +56,7 @@ public struct CatalogUnreadableView: View {
                     Button {
                         requestQotaFolioTermination()
                     } label: {
-                        Label(
-                            qfLocalized("footer.quit", defaultValue: "Quit QotaFolio", comment: "Button that quits QotaFolio, in the panel footer and on the screen shown when the account list cannot be read."),
-                            systemImage: "power"
-                        )
+                        Label("Quit QotaFolio", systemImage: "power")
                     }
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
                     .accessibilityIdentifier(AXIdentifiers.footerQuit)
@@ -76,10 +70,6 @@ public struct CatalogUnreadableView: View {
     /// The catalog-axis sentence. The advisory row below it carries the credential-axis one, so
     /// neither repeats the other.
     var explanation: String {
-        qfLocalized(
-            "catalog.unreadable.body",
-            defaultValue: "QotaFolio couldn't read its saved accounts. Nothing has been deleted. Quit and reopen QotaFolio to try again. If the list still can't be read, Settings has the option to remove QotaFolio and start over.",
-            comment: "Guidance when the saved account list cannot be read. Reopening reads it again; removing QotaFolio deletes the saved sign-ins, so it comes last."
-        )
+        "QotaFolio couldn't read its saved accounts. Nothing has been deleted. Quit and reopen QotaFolio to try again. If the list still can't be read, Settings has the option to remove QotaFolio and start over."
     }
 }

@@ -1,13 +1,7 @@
 import QotaFolioCore
 
 @MainActor public protocol StatusItemSurface: AnyObject {
-    /// `colourless` is the privacy blanket: the batteries in ink alone, as Differentiate Without
-    /// Colour draws them, so a shared screen shows levels and no provider.
-    func apply(
-        _ strip: Strip,
-        appearance: MenuBarAppearance,
-        colourless: Bool
-    )
+    func apply(_ strip: Strip, appearance: MenuBarAppearance)
     var currentAppearance: MenuBarAppearance { get }
     /// Whether macOS actually put the item on the bar. Answered only after a first `apply`,
     /// because the window it is read from does not exist until then.

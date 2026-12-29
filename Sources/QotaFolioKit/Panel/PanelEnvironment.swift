@@ -16,18 +16,7 @@ private struct SettingsIsPresentingAddFlowKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-private struct NamesHiddenKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 public extension EnvironmentValues {
-    /// Whether account names are off the panel — the screen is shared, or the person asked.
-    /// A card then calls its account by the provider (`presentedAccountName`).
-    var namesHidden: Bool {
-        get { self[NamesHiddenKey.self] }
-        set { self[NamesHiddenKey.self] = newValue }
-    }
-
     /// Whether the surface rendering this view is on screen.
     ///
     /// Read this to decide whether a per-second re-render is worth running. It is not the same
@@ -68,7 +57,6 @@ public struct PanelRoot<Content: View>: View {
     private let addFlow: any AddFlowPresenting
     private let accountPrompt: AccountPromptState
     private let openSettingsAction: OpenSettings
-    private let requestContentResize: @MainActor () -> Void
     /// The flow's other surface, looked up on every render rather than captured once.
     ///
     /// A closure, because this root is a struct built before the composition root has a Settings
@@ -87,7 +75,6 @@ public struct PanelRoot<Content: View>: View {
         addFlow: any AddFlowPresenting,
         accountPrompt: AccountPromptState,
         openSettings: @escaping OpenSettings,
-        requestContentResize: @escaping @MainActor () -> Void,
         settingsAddFlowSurface: @escaping @MainActor () -> (any SettingsAddFlowPresenting)? = { nil },
         @ViewBuilder content: @escaping @MainActor (
             any AccountCataloging,
@@ -100,7 +87,6 @@ public struct PanelRoot<Content: View>: View {
         self.addFlow = addFlow
         self.accountPrompt = accountPrompt
         self.openSettingsAction = openSettings
-        self.requestContentResize = requestContentResize
         self.settingsAddFlowSurface = settingsAddFlowSurface
         self.content = content
     }
@@ -123,14 +109,9 @@ public struct PanelRoot<Content: View>: View {
             // gives it back. Both surfaces stay live and only one of them draws the flow.
             .environment(\.settingsIsPresentingAddFlow, settingsIsPresentingAddFlow)
             .environment(\.openQotaFolioSettings, openSettingsAction)
-            // The card list measures its own height and asks through this when it changes.
-            .environment(\.requestPanelResize, requestContentResize)
             // The panel's own prompt, handed to the whole subtree from the object that owns the
             // panel's lifetime. Nothing below has to carry it, and nothing below outlives it.
             .environment(accountPrompt)
-            .onChange(of: structure) { _, _ in
-                requestContentResize()
-            }
             // Everything the panel draws is cut to the slab's outline, so a card scrolled to
             // the top edge is cut by the glass's curve rather than poking a square corner out
             // past it. The clip is on the content, not on the window's layer: the material
@@ -170,24 +151,5 @@ public struct PanelRoot<Content: View>: View {
     /// Whether the Settings window has the flow, asked fresh on every render.
     private var settingsIsPresentingAddFlow: Bool {
         settingsAddFlowSurface()?.settingsIsPresentingAddFlow ?? false
-    }
-
-    /// The value the open panel re-measures itself on.
-    private var structure: PanelStructure {
-        PanelStructure(
-            loadState: catalog.loadState,
-            accountIDs: catalog.accounts.map(\.id),
-            hasAdvisory: catalog.recoveryAdvisory != nil,
-            // The step the panel is drawing, which is `.none` while the Settings sheet has the
-            // flow. Measured from the flow itself, the panel would size itself for an add step
-            // that is on screen in another window.
-            flowStep: PanelFlowStep(
-                panelPresentsAddFlow(
-                    addFlow.activeFlow,
-                    settingsIsPresentingAddFlow: settingsIsPresentingAddFlow
-                ) ? addFlow.activeFlow : nil
-            ),
-            promptStep: accountPrompt.step
-        )
     }
 }

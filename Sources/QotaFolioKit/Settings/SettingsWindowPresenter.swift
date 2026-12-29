@@ -3,12 +3,6 @@ import Observation
 import SwiftUI
 import QotaFolioCore
 
-public extension Notification.Name {
-    nonisolated static let qotaFolioUninstallRecoveryPresentationRequested = Notification.Name(
-        "net.c2coast.QotaFolio.uninstallRecovery.presentSettings"
-    )
-}
-
 @MainActor @Observable public final class SettingsWindowPresenter: NSObject, NSWindowDelegate, SettingsAddFlowPresenting {
     /// The menu-bar panel, handed here by the composition root.
     ///
@@ -28,7 +22,6 @@ public extension Notification.Name {
     private let uninstall: any UninstallPresenting
     private let alertPreferences: AlertPreferences
     private let alerts: AlertDeliverer
-    private let privacy: ScreenPrivacy
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
@@ -46,9 +39,6 @@ public extension Notification.Name {
     /// panel that read it would keep drawing whatever it saw the last time it happened to render.
     public private(set) var windowIsOnScreen = false
 
-    /// The Settings window this presenter owns.
-    var presentedWindow: NSWindow? { controller?.window }
-
     public init(
         updater: any SettingsUpdating,
         launchAtLogin: any LoginAtStartupControlling,
@@ -58,7 +48,6 @@ public extension Notification.Name {
         uninstall: any UninstallPresenting,
         alertPreferences: AlertPreferences,
         alerts: AlertDeliverer,
-        privacy: ScreenPrivacy,
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
@@ -75,7 +64,6 @@ public extension Notification.Name {
         self.uninstall = uninstall
         self.alertPreferences = alertPreferences
         self.alerts = alerts
-        self.privacy = privacy
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
@@ -85,17 +73,6 @@ public extension Notification.Name {
         self.browser = browser
         super.init()
         watchAppearance()
-
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(presentForUninstallRecovery(_:)),
-            name: .qotaFolioUninstallRecoveryPresentationRequested,
-            object: nil
-        )
-    }
-
-    @objc private func presentForUninstallRecovery(_ notification: Notification) {
-        present()
     }
 
     /// True while the Settings window has the add-account flow on screen.
@@ -159,7 +136,7 @@ public extension Notification.Name {
             backing: .buffered,
             defer: false
         )
-        window.title = qfLocalized("settings.window.title", defaultValue: "QotaFolio Settings", comment: "Title of the AppKit-owned Settings window.")
+        window.title = "QotaFolio Settings"
         window.isReleasedWhenClosed = false
         window.preventsApplicationTerminationWhenModal = false
         window.contentView = NSHostingView(
@@ -172,7 +149,6 @@ public extension Notification.Name {
                 uninstall: uninstall,
                 alertPreferences: alertPreferences,
                 alerts: alerts,
-                privacy: privacy,
                 panelShortcut: panelShortcut,
                 appearance: appearance,
                 stripShows: stripShows,

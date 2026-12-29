@@ -128,7 +128,7 @@ final class Launched {
         let cards = visible.map { account in
             let face = AccountFace.make(account: account, snapshot: polling.snapshots[account.id], status: polling.pollStatus[account.id])
             let now = AccountNow(readings: polling.readings[account.id] ?? [], asked: polling.askings[account.id], words: words)
-            let said = CardWords(account: account, face: face, now: now, words: words, namesHidden: false)
+            let said = CardWords(account: account, face: face, now: now, words: words)
             return Says.Card(label: said.label, value: said.value)
         }
         let list: String = switch catalog.loadState {

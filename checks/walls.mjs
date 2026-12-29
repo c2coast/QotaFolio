@@ -81,7 +81,7 @@ export const walls = [
   },
   {
     folder: "app/views/health/",
-    imports: ["Foundation", "Graph", "Health", "Kit", "Observation", "Panes", "QotaFolioCore", "SwiftUI"],
+    imports: ["Foundation", "Graph", "Health", "Kit", "Observation", "Panes", "SwiftUI"],
     importFix: "The Health list's views show Kit's lines in the design values, and each button does an action the app hands them. They read no fact themselves: the app's side of the Health list, in app/health/host/, reads the facts.",
     calls: [
       ...pure("The Health list's views"),
@@ -367,7 +367,7 @@ export const walls = [
     imports: ["Foundation", "Observation", "QotaFolioCore", "SwiftUI"],
     importFix: "The stage's stand-ins say what they were asked, and reach nothing of the Mac's.",
     calls: [
-      { call: "the Mac", pattern: /\b(NSWorkspace|UNUserNotificationCenter|SMAppService|SPU\w+|URLSession\w*|KeychainTokenStore|SkyLightScreenWatcherProbe)\b/g, fix: "A stand-in of the stage says what it was asked, and never asks the Mac." },
+      { call: "the Mac", pattern: /\b(NSWorkspace|UNUserNotificationCenter|SMAppService|SPU\w+|URLSession\w*|KeychainTokenStore)\b/g, fix: "A stand-in of the stage says what it was asked, and never asks the Mac." },
     ],
   },
   {

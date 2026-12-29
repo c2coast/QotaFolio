@@ -6,29 +6,13 @@ import QotaFolioCore
 public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> String {
     switch refusal {
     case .accountLimitReached:
-        qfLocalized(
-            "auth.add.refused.limit",
-            defaultValue: "QotaFolio holds five accounts. Remove one before you add another.",
-            comment: "Shown on the add-account naming step when the five-account maximum refused the new account."
-        )
+        "QotaFolio holds five accounts. Remove one before you add another."
     case .accountChangesAreClosed:
-        qfLocalized(
-            "auth.add.refused.finishingQuit",
-            defaultValue: "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted.",
-            comment: "Shown on the add-account naming step when a quit holds account changes closed. Nothing is being deleted."
-        )
+        "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
-        qfLocalized(
-            "auth.add.refused.unreadable",
-            defaultValue: "QotaFolio cannot read your account list right now. This account was not added.",
-            comment: "Shown on the add-account naming step when the account list could not be read."
-        )
+        "QotaFolio cannot read your account list right now. This account was not added."
     case .accountCouldNotBeReserved:
-        qfLocalized(
-            "auth.add.refused.notReserved",
-            defaultValue: "QotaFolio could not start adding this account. Press Continue again in a moment.",
-            comment: "Shown on the add-account naming step when reserving a place for the new account failed for an unexpected reason."
-        )
+        "QotaFolio could not start adding this account. Press Continue again in a moment."
     }
 }
 
@@ -64,6 +48,9 @@ public struct NameProviderStep: View {
 
     @FocusState private var nameFocused: Bool
 
+    /// The step's heading, which VoiceOver also speaks when the step arrives.
+    nonisolated static let heading = "Add an account"
+
     public init(
         name: Binding<String>,
         provider: Binding<AccountProvider>,
@@ -80,24 +67,17 @@ public struct NameProviderStep: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(qfLocalized("auth.add.heading", defaultValue: "Add an account", comment: "Heading for the add-account naming step."))
+            Text(Self.heading)
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AXIdentifiers.authHeading)
 
-            TextField(
-                qfLocalized("auth.name.label", defaultValue: "Account name", comment: "Display-name field in the add-account flow."),
-                text: $name,
-                prompt: Text(qfLocalized("auth.name.placeholder", defaultValue: "For example, Personal or Work", comment: "Account display-name example."))
-            )
-            .textFieldStyle(.roundedBorder)
-            .focused($nameFocused)
-            .accessibilityIdentifier(AXIdentifiers.authNameField)
+            TextField("Account name", text: $name, prompt: Text("For example, Personal or Work"))
+                .textFieldStyle(.roundedBorder)
+                .focused($nameFocused)
+                .accessibilityIdentifier(AXIdentifiers.authNameField)
 
-            Picker(
-                qfLocalized("auth.provider.label", defaultValue: "Provider", comment: "Provider picker label in the add-account flow."),
-                selection: $provider
-            ) {
+            Picker("Provider", selection: $provider) {
                 ForEach(AccountProvider.allCases, id: \.self) { provider in
                     providerChoice(provider)
                         .tag(provider)
@@ -122,30 +102,24 @@ public struct NameProviderStep: View {
                 .accessibilityIdentifier(AXIdentifiers.authError)
 
             HStack {
-                Button(
-                    qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation."),
-                    action: cancel
-                )
-                .keyboardShortcut(.cancelAction)
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.authCancel)
+                Button("Cancel", action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+                    .accessibilityIdentifier(AXIdentifiers.authCancel)
 
                 Spacer()
 
-                Button(
-                    qfLocalized("action.continue", defaultValue: "Continue", comment: "Continue to provider sign-in."),
-                    action: continueAction
-                )
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .disabled(trimmedName.isEmpty)
-                // The sentence, on the element VoiceOver is still focused on after the press.
-                // The announcement is heard once, at the moment of the press; this is how the
-                // user hears it again without going looking for the caption.
-                .help(refusalReason ?? "")
-                .accessibilityHint(refusalReason ?? "")
-                .accessibilityIdentifier(AXIdentifiers.authContinue)
+                Button("Continue", action: continueAction)
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+                    .disabled(trimmedName.isEmpty)
+                    // The sentence, on the element VoiceOver is still focused on after the press.
+                    // The announcement is heard once, at the moment of the press; this is how the
+                    // user hears it again without going looking for the caption.
+                    .help(refusalReason ?? "")
+                    .accessibilityHint(refusalReason ?? "")
+                    .accessibilityIdentifier(AXIdentifiers.authContinue)
             }
         }
         .onAppear { nameFocused = true }

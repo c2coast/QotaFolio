@@ -71,20 +71,20 @@ final class AppContainer {
         )
     }
 
-    static func make() async throws -> AppContainer {
+    static func make() async -> AppContainer {
         #if DEBUG
         // A lane runs the stage and nothing else: the real wiring on a recording, which never builds
         // the edges that reach the network and the login Keychain.
         if let lane = Lane.name(of: AppIdentity.current.bundleID) {
             let edges = await AppEdges.stage(lane: lane, identity: .current, environment: ProcessInfo.processInfo.environment)
             carryLegacySettings(identity: .current)
-            return AppContainer(runtime: try await ProductionAppRuntime.make(on: edges, log: ProductionRedactingLogger()),
+            return AppContainer(runtime: await ProductionAppRuntime.make(on: edges, log: ProductionRedactingLogger()),
                                 deckReport: edges.photography?.deckReport)
         }
         #endif
         carryLegacySettings(identity: .current)
         keepCommandLink(identity: .current)
-        return AppContainer(runtime: try await ProductionAppRuntime.make())
+        return AppContainer(runtime: await ProductionAppRuntime.make())
     }
 
     /// Keeps the command link for the release identity and logs its outcome.

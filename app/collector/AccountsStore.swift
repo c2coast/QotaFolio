@@ -27,13 +27,6 @@ import QotaFolioCore
     /// Each account's newest asking, as the record last published it.
     public private(set) var askings: AccountAskings = [:]
 
-    /// Whether quota updates are still running for this run of the app.
-    ///
-    /// Nothing can stop them. An asking that fails is asked again later, so there is no state in which
-    /// the app is alive and its numbers are frozen for good: this answers `.running` for the life of
-    /// the process.
-    public var usageUpdates: UsageUpdatesState { .running }
-
     @ObservationIgnored var loops: [AccountID: AccountLoop] = [:]
     @ObservationIgnored var world = World()
     @ObservationIgnored private(set) var isRunning = false

@@ -15,8 +15,6 @@ public struct PanelContentView: View {
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
     private let visibility: any AccountVisibilityControlling
-    /// The privacy blanket, when the app has one. Read in `body`, so the names come and go with it.
-    private let privacy: ScreenPrivacy?
     /// Whether macOS put the batteries on the bar. Read in `body`; a refusal draws one sentence.
     private let menuBarPlacement: () -> MenuBarPlacement
     /// The Health list, whose first steps the panel shows under the cards, or under the ask for a first account.
@@ -36,7 +34,6 @@ public struct PanelContentView: View {
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
         visibility: any AccountVisibilityControlling,
-        privacy: ScreenPrivacy? = nil,
         health: HealthBoard,
         menuBarPlacement: @escaping () -> MenuBarPlacement = { .placed }
     ) {
@@ -44,7 +41,6 @@ public struct PanelContentView: View {
         self.store = store
         self.addFlow = addFlow
         self.visibility = visibility
-        self.privacy = privacy
         self.menuBarPlacement = menuBarPlacement
         self.health = health
     }
@@ -57,7 +53,6 @@ public struct PanelContentView: View {
             }
             content
         }
-        .environment(\.namesHidden, privacy?.isBlanketed ?? false)
         .accessibilityElement(children: .contain)
         // The first steps read the Health list while the panel shows and they are not over.
         .task(id: store.isPanelVisible && !health.firstStepsAreOver) {
@@ -177,37 +172,22 @@ public struct PanelContentView: View {
         VStack(spacing: 0) {
             VStack(spacing: 16) {
                 VStack(spacing: 8) {
-                    Text(qfLocalized(
-                        "visibility.empty.title",
-                        defaultValue: "No visible accounts",
-                        comment: "Defensive panel state when configured accounts exist but every account is hidden."
-                    ))
-                    .font(.title3.weight(.semibold))
+                    Text("No visible accounts")
+                        .font(.title3.weight(.semibold))
 
-                    Text(qfLocalized(
-                        "visibility.empty.body",
-                        defaultValue: "Your accounts remain connected. Open Settings to show an account in the panel and status strip.",
-                        comment: "Explains that hidden accounts remain configured and directs the user to Settings."
-                    ))
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text("Your accounts remain connected. Open Settings to show an account in the panel and status strip.")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
 
                 Button {
                     openSettings()
                 } label: {
-                    Label(
-                        qfLocalized(
-                            "visibility.empty.action",
-                            defaultValue: "Open Settings…",
-                            comment: "Opens Settings from the defensive no-visible-accounts panel state."
-                        ),
-                        systemImage: "gearshape"
-                    )
-                    .frame(minWidth: 160, minHeight: PanelMetrics.hitTarget)
+                    Label("Open Settings…", systemImage: "gearshape")
+                        .frame(minWidth: 160, minHeight: PanelMetrics.hitTarget)
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -227,7 +207,7 @@ public struct PanelContentView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .controlSize(.small)
-            Text(qfLocalized("catalog.loading", defaultValue: "Loading accounts…", comment: "Startup placeholder while the account catalog loads."))
+            Text("Loading accounts…")
                 .font(.body)
                 .foregroundStyle(.secondary)
         }
@@ -246,15 +226,9 @@ public struct PanelContentView: View {
         guard visibility.isVisible(accountID) else { return }
 
         let accountName = catalog.accounts.first(where: { $0.id == accountID })?.name
-            ?? qfLocalized("account.generic", defaultValue: "Account", comment: "Generic account name used only if a connected row is not yet visible.")
+            ?? "Account"
         AccessibilityAnnouncer.layoutChanged()
-        AccessibilityAnnouncer.announce(
-            qfLocalized(
-                "announce.connected",
-                defaultValue: "\(accountName) connected",
-                comment: "VoiceOver announcement after an account successfully connects."
-            )
-        )
+        AccessibilityAnnouncer.announce("\(accountName) connected")
     }
 
     private func announceManualRefreshIfNeeded() {
@@ -266,13 +240,7 @@ public struct PanelContentView: View {
 
         let visibleAccounts = presentedAccounts
         guard !visibleAccounts.isEmpty else {
-            AccessibilityAnnouncer.announce(
-                qfLocalized(
-                    "announce.refreshNoVisibleAccounts",
-                    defaultValue: "Refresh completed. No accounts are visible.",
-                    comment: "VoiceOver announcement after a manual refresh when the defensive zero-visible state is active."
-                )
-            )
+            AccessibilityAnnouncer.announce("Refresh completed. No accounts are visible.")
             return
         }
 
@@ -286,16 +254,10 @@ public struct PanelContentView: View {
             }
         }
         if unavailable == 0 {
-            AccessibilityAnnouncer.announce(
-                qfLocalized("announce.usageUpdated", defaultValue: "Usage updated", comment: "VoiceOver announcement after a successful manual refresh cohort.")
-            )
+            AccessibilityAnnouncer.announce("Usage updated")
         } else {
             AccessibilityAnnouncer.announce(
-                qfLocalized(
-                    "announce.refreshUnavailable",
-                    defaultValue: "Refresh completed with \(unavailable) accounts unavailable; cached data shown",
-                    comment: "VoiceOver announcement after a manual refresh with unavailable accounts."
-                )
+                "Refresh completed with \(unavailable.formatted()) accounts unavailable; cached data shown"
             )
         }
     }

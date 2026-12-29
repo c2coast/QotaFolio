@@ -44,7 +44,7 @@ public struct UninstallConfirmation: View {
                 Spacer()
 
                 // Escape cancels, and Return does nothing: an action that cannot be taken back is never the default.
-                Button(qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation.")) {
+                Button("Cancel") {
                     uninstall.cancelConfirmation()
                 }
                 .keyboardShortcut(.cancelAction)
@@ -137,7 +137,7 @@ public struct UninstallFinished: View {
                 Button {
                     uninstall.quitAfterRemoval()
                 } label: {
-                    Text(qfLocalized("uninstall.quit", defaultValue: "Quit QotaFolio", comment: "Quit the app after it is uninstalled."))
+                    Text("Quit QotaFolio")
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)

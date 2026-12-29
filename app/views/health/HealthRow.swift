@@ -1,7 +1,6 @@
 import Graph
 import Health
 import Kit
-import QotaFolioCore
 import SwiftUI
 
 /// One line of the Health list as a row: the part's name, what is true now, the words beside its step, and the step's

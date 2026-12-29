@@ -64,7 +64,6 @@ let moments = [
     var pollStatus: [QotaFolioModel.AccountID: AccountPollStatus] = [:]
     var isPanelVisible = true
     var manualRefresh: ManualRefreshActivity?
-    var usageUpdates = UsageUpdatesState.running
     var readings: AccountReadings = [:]
     var askings: AccountAskings = [:]
     func start() {}

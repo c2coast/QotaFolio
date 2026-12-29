@@ -38,7 +38,6 @@ struct AccountCard: View {
     @Environment(AccountPromptState.self) private var panelQuestions: AccountPromptState?
     @Environment(\.openQotaFolioSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.namesHidden) private var namesHidden
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -97,7 +96,7 @@ struct AccountCard: View {
     /// The header and the rows, spoken as one sentence. The actions menu floats beside the
     /// header as its own element, and the state's affordance sits under the rows as another.
     private func summary(_ now: AccountNow?, _ words: TimeWords) -> some View {
-        let said = CardWords(account: account, face: face, now: now, words: words, namesHidden: namesHidden)
+        let said = CardWords(account: account, face: face, now: now, words: words)
         return VStack(alignment: .leading, spacing: 8) {
             header(note: said.note)
             if case .windows = face.body, let now {
@@ -116,8 +115,8 @@ struct AccountCard: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(
             isExpanded
-                ? qfLocalized("face.hint.collapse", defaultValue: "Closes the account's history. The actions menu can move it up or down.", comment: "VoiceOver hint on an open account card: what activating does, and that the card can be reordered from its actions menu.")
-                : qfLocalized("face.hint.expand", defaultValue: "Opens the account's history. The actions menu can move it up or down.", comment: "VoiceOver hint on a closed account card: what activating does, and that the card can be reordered from its actions menu.")
+                ? "Closes the account's history. The actions menu can move it up or down."
+                : "Opens the account's history. The actions menu can move it up or down."
         )
         .accessibilityAction { toggleExpanded() }
         .accessibilityIdentifier(AXIdentifiers.accountSummary(account.id))
@@ -135,7 +134,7 @@ struct AccountCard: View {
                     .frame(width: PanelMetrics.markSize, height: PanelMetrics.markSize)
                     .opacity(face.isSpent ? 0.7 : 1)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(presentedAccountName(account, namesHidden: namesHidden))
+                    Text(account.name)
                         .font(Tokens.Typography.title.font)
                         .lineLimit(1)
                         .contentTransition(.opacity)
@@ -191,7 +190,7 @@ struct AccountCard: View {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityHidden(true)
-                stateText(failed ?? qfLocalized("face.waiting", defaultValue: "Waiting for the first reading", comment: "State line on an account that is connected and has not answered yet."))
+                stateText(failed ?? "Waiting for the first reading")
                 Spacer(minLength: 0)
             }
             .padding(.top, 1)
@@ -199,9 +198,9 @@ struct AccountCard: View {
             setupIssueLine
         case .noReading:
             HStack(spacing: 8) {
-                stateText(failed ?? qfLocalized("face.noReading", defaultValue: "No reading", comment: "State line on an account the provider answered nothing usable for."))
+                stateText(failed ?? "No reading")
                 Spacer(minLength: 8)
-                Button(qfLocalized("action.retry", defaultValue: "Retry", comment: "Retry refreshing one account.")) {
+                Button("Retry") {
                     store.requestRefresh(account.id)
                 }
                 .buttonStyle(.bordered)
@@ -220,9 +219,9 @@ struct AccountCard: View {
     /// button is the state's own affordance, not advice.
     private var signInLine: some View {
         HStack(spacing: 8) {
-            stateText(failed ?? qfLocalized("face.needsSignIn", defaultValue: "Needs sign-in", comment: "State line on an account whose grant has lapsed."))
+            stateText(failed ?? "Needs sign-in")
             Spacer(minLength: 8)
-            Button(qfLocalized("face.signIn", defaultValue: "Sign In…", comment: "Button on an account whose grant has lapsed; starts the sign-in again.")) {
+            Button("Sign In…") {
                 reconnect()
             }
             .buttonStyle(.bordered)
@@ -237,9 +236,9 @@ struct AccountCard: View {
 
     private var setupIssueLine: some View {
         HStack(spacing: 8) {
-            stateText(failed ?? qfLocalized("face.setupIssue", defaultValue: "Setup issue", comment: "State line on an account that cannot be polled until it is repaired."))
+            stateText(failed ?? "Setup issue")
             Spacer(minLength: 8)
-            Button(qfLocalized("face.openSettings", defaultValue: "Open Settings…", comment: "Button on an account with a setup issue; opens QotaFolio Settings.")) {
+            Button("Open Settings…") {
                 openSettings()
             }
             .buttonStyle(.bordered)

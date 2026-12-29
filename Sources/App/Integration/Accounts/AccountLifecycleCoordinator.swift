@@ -128,7 +128,6 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private let log: any RedactingLog
     /// Where "whose account is this grant?" is answered, per provider.
     @ObservationIgnored private let makeIdentitySource: @Sendable (AccountProvider) -> any ProviderIdentityFetching
-    @ObservationIgnored private let phaseDidProject: @MainActor @Sendable (AccountFlowPhase) -> Void
 
     @ObservationIgnored private var context: FlowContext?
     @ObservationIgnored private var flowTask: Task<Void, Never>?
@@ -159,8 +158,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         browser: any BrowserOpening,
         monotonic: any MonotonicClock,
         log: any RedactingLog,
-        makeIdentitySource: @escaping @Sendable (AccountProvider) -> any ProviderIdentityFetching,
-        phaseDidProject: @escaping @MainActor @Sendable (AccountFlowPhase) -> Void = { _ in }
+        makeIdentitySource: @escaping @Sendable (AccountProvider) -> any ProviderIdentityFetching
     ) {
         self.catalog = catalog
         self.store = store
@@ -170,7 +168,6 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         self.monotonic = monotonic
         self.log = log
         self.makeIdentitySource = makeIdentitySource
-        self.phaseDidProject = phaseDidProject
     }
 
     func consumeConnectedAnnouncement() -> AccountID? {
@@ -764,7 +761,6 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     private func deliverPhase(_ phase: AccountFlowPhase, from channelID: UInt64) {
         guard openPhaseChannel == channelID else { return }
         setPhase(phase)
-        phaseDidProject(phase)
     }
 
     private func closePhaseChannel(_ channel: Channel) {
@@ -775,7 +771,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// Writes a reported phase into the live flow, except the one that is not a state.
     ///
     /// `.connected` is transient by declaration — see the case's own comment in `AuthFlow.swift`.
-    /// It is reported and projected like every other phase, and it is never left in `activeFlow`,
+    /// It is reported like every other phase, and it is never left in `activeFlow`,
     /// because the finalize that follows it appends the row and sets the announcement, and those
     /// two together are the success signal. A `.connected` sitting in the flow would be a success
     /// step drawn over the account list it just added to.

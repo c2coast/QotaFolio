@@ -20,7 +20,6 @@ import QotaFolioCore
     /// highlight and its dismissal monitor from it — only the position is unavailable.
     func showUnanchored(from button: NSStatusBarButton)
     func hide(reason: PanelDismissReason)
-    func requestContentResize()
 }
 
 public nonisolated enum PanelDismissReason: Equatable, Sendable {

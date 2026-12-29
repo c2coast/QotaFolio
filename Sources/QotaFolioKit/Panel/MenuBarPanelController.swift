@@ -106,7 +106,6 @@ nonisolated func surfaceHoldingAddFlow(
     /// panel's residue. This one is how the controller finds its way back on screen when a browser
     /// hands an authorization back to a panel the user had closed in the meantime.
     private weak var lastAnchorButton: NSStatusBarButton?
-    private var resizeQueued = false
 
     /// Where the panel's appearance comes from, asked afresh every time the panel is shown.
     ///
@@ -221,11 +220,6 @@ nonisolated func surfaceHoldingAddFlow(
         addFlowSurface == .thisPanel
     }
 
-    /// The panel window this controller owns.
-    var panelWindow: MenuBarPanel {
-        panel
-    }
-
     /// Whether the process-wide event monitors are installed right now.
     ///
     /// This is deliberately not the same question as `isPanelShown`. A `.transient` panel is taken
@@ -298,9 +292,6 @@ nonisolated func surfaceHoldingAddFlow(
             addFlow: addFlow,
             accountPrompt: accountPrompt,
             openSettings: openSettingsAction,
-            requestContentResize: { [weak self] in
-                self?.requestContentResize()
-            },
             settingsAddFlowSurface: { [weak self] in
                 self?.settingsAddFlowSurface
             },
@@ -528,20 +519,6 @@ nonisolated func surfaceHoldingAddFlow(
         anchorButton?.highlight(false)
         anchorButton?.window?.makeFirstResponder(anchorButton)
         anchorButton = nil
-    }
-
-    /// The content saying it has changed height. Nothing follows it: the window is the room the
-    /// panel was given and stands still, and the shadow is the material's own and travels with
-    /// the glass. The seam is the path a card's growth takes, and what it holds is that the
-    /// window ignores it.
-    public func requestContentResize() {
-        guard !resizeQueued else { return }
-        resizeQueued = true
-
-        Task { @MainActor [weak self] in
-            await Task.yield()
-            self?.resizeQueued = false
-        }
     }
 
     /// Puts the window where the panel goes, at the full height the panel is allowed.

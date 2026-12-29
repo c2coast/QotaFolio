@@ -114,9 +114,6 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         seen = Set(seenKeys)
     }
 
-    /// The keys this deliverer has handled, for whoever asks.
-    public var deliveredKeys: Set<String> { seen }
-
     public func start() {
         guard !started else { return }
         started = true
