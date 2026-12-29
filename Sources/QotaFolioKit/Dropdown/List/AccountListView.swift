@@ -1,3 +1,4 @@
+import AppKit
 import struct Kit.TimeWords
 import SwiftUI
 import QotaFolioCore
@@ -12,6 +13,8 @@ public struct AccountListView: View {
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
     private let visibility: any AccountVisibilityControlling
+    /// The list's scrolling, asked to show a card as it opens. None where the prompt stands in the list's place.
+    private let scroll: CardScroll?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -24,6 +27,7 @@ public struct AccountListView: View {
     /// and never torn down — and the next visit would open on a destructive question the user
     /// never asked.
     @Environment(AccountPromptState.self) private var accountPrompt
+    @Environment(CardDensityChoice.self) private var densityChoice
 
     @State private var hovered: AccountID?
     @State private var expanded: AccountID?
@@ -43,6 +47,17 @@ public struct AccountListView: View {
         var gap: Int
     }
 
+    /// Where a card rests in the list, and what it rests as. The list scrolls to show a card when it opens, when the
+    /// density changes around it while it is open, and when an arrow key brings the keyboard to it, which is at once
+    /// and not a motion. A poll that moves a card scrolls nothing.
+    private struct Resting: Equatable {
+        let opened: Bool
+        let hasKeyboard: Bool
+        let density: CardDensity
+        let top: Double
+        let bottom: Double
+    }
+
     /// Whether the keyboard has spoken since the panel opened or the pointer last moved.
     ///
     /// Focus lands on the first card when the panel opens, and the Mac's own rule is to draw
@@ -50,20 +65,27 @@ public struct AccountListView: View {
     /// the first arrow key shows it where focus already is, the next ones move it, and the
     /// pointer's return hides it again.
     @State private var keyboardFocusVisible = false
+    /// Where the pointer lay when the keyboard last spoke. A list that scrolls or grows under a pointer lying still
+    /// brings another card beneath it, and that is not the pointer's return.
+    @State private var pointerAtKey: CGPoint?
     /// Each account's `AccountNow`, built at the present once per minute of the panel's clock and once
     /// per change of the account, its readings or its newest asking, so a hover or a carry runs no Engine.
     @State private var nows = AccountNows()
 
-    public init(
+    init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
-        visibility: any AccountVisibilityControlling
+        visibility: any AccountVisibilityControlling,
+        scroll: CardScroll? = nil,
+        opened: AccountID? = nil
     ) {
         self.catalog = catalog
         self.store = store
         self.addFlow = addFlow
         self.visibility = visibility
+        self.scroll = scroll
+        _expanded = State(initialValue: opened)
     }
 
     public var body: some View {
@@ -85,12 +107,26 @@ public struct AccountListView: View {
 
     private func rowsContent() -> some View {
         let accounts = presentedAccounts
-        return VStack(spacing: PanelMetrics.cardGap) {
+        return VStack(spacing: density.cardGap) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
                 card(account: account, index: index, of: accounts)
                     .onGeometryChange(for: Double.self) { proxy in
                         Double(proxy.size.height)
                     } action: { rowHeights[account.id] = $0 }
+                    // The frame a card will rest at comes here once, with the change that moved it, and not on each frame
+                    // of its motion. The first time, `before` is `now`: a card can be open from the start.
+                    .onGeometryChange(for: Resting.self) { [
+                        opened = expanded == account.id, hasKeyboard = keyboardFocusVisible && focusedCard == account.id, density
+                    ] proxy in
+                        let frame = proxy.frame(in: .panelList)
+                        return Resting(opened: opened, hasKeyboard: hasKeyboard, density: density, top: frame.minY, bottom: frame.maxY)
+                    } action: { before, now in
+                        if now.opened, before == now || !before.opened || before.density != now.density {
+                            show(now, animation: PanelMotion.card(reduceMotion: reduceMotion))
+                        } else if now.hasKeyboard, !before.hasKeyboard {
+                            show(now, animation: nil)
+                        }
+                    }
             }
         }
         .onChange(of: store.isPanelVisible) { _, visible in
@@ -106,6 +142,10 @@ public struct AccountListView: View {
         }
     }
 
+    private func show(_ card: Resting, animation: Animation?) {
+        scroll?.show(card.top...card.bottom, margin: PanelMetrics.panelPadding, maxHeight: PanelLayout.preferredMaxHeight, animation: animation)
+    }
+
     /// One account's card, said at the present. The time is read here, beside the store's readings and
     /// askings, so a poll that changes them builds the card again at a moment no earlier than the poll.
     private func card(account: AccountConfig, index: Int, of accounts: [AccountConfig]) -> some View {
@@ -116,26 +156,10 @@ public struct AccountListView: View {
             now: nows.now(account, readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
             words: words,
             store: store,
-            addFlow: addFlow,
-            isExpanded: expanded == account.id,
+            face: CardFace(density, isOpened: expanded == account.id),
             isHovered: hovered == account.id,
             toggleExpanded: { toggle(account.id) },
-            actions: MoreActionsMenu(
-                account: account,
-                canMoveUp: index > 0,
-                canMoveDown: index < accounts.count - 1,
-                mutationBlocked: catalog.loadState == .unreadable,
-                blockedReason: nil,
-                flowBlocked: renderableFlow(addFlow.activeFlow) != nil,
-                rename: { accountPrompt.ask(.rename(account.id)) },
-                // The menu's `reconnect` answers, so this closure carries the answer out rather
-                // than discarding it. The menu records it against the row it belongs to.
-                reconnect: { addFlow.beginReauth(account.id) },
-                moveUp: { move(account: account, toGap: index - 1, in: accounts) },
-                moveDown: { move(account: account, toGap: index + 2, in: accounts) },
-                remove: { accountPrompt.ask(.remove(account.id)) },
-                isRaised: hovered == account.id
-            ),
+            actions: actions(account, at: index, of: accounts),
             chrome: chrome,
             liftChanged: { translation in carry(account, at: index, of: accounts, by: translation) },
             liftEnded: { translation in drop(account, at: index, of: accounts, after: translation) }
@@ -166,17 +190,16 @@ public struct AccountListView: View {
         }
         .onHover { inside in
             hovered = inside ? account.id : (hovered == account.id ? nil : hovered)
-            if inside { keyboardFocusVisible = false }
+            if inside, NSEvent.mouseLocation != pointerAtKey { keyboardFocusVisible = false }
         }
         .focusable()
         .focusEffectDisabled()
         .focused($focusedCard, equals: account.id)
         .onMoveCommand { direction in
             // The first arrow shows the ring where focus already is; the next ones move it.
-            guard keyboardFocusVisible else {
-                keyboardFocusVisible = true
-                return
-            }
+            let wasVisible = keyboardFocusVisible
+            showKeyboardFocus()
+            guard wasVisible else { return }
             switch direction {
             case .down:
                 if index + 1 < accounts.count { focusedCard = accounts[index + 1].id }
@@ -186,16 +209,34 @@ public struct AccountListView: View {
                 break
             }
         }
-        .onKeyPress(.return) {
-            keyboardFocusVisible = true
+        .onKeyPress(keys: [.return, .space], phases: .down) { press in
+            // Control-Return is macOS's own key for the menu a right-click opens.
+            guard !press.modifiers.contains(.control) else { return .ignored }
+            showKeyboardFocus()
             toggle(account.id)
             return .handled
         }
-        .onKeyPress(.space) {
-            keyboardFocusVisible = true
-            toggle(account.id)
-            return .handled
-        }
+    }
+
+    private func showKeyboardFocus() {
+        keyboardFocusVisible = true
+        pointerAtKey = NSEvent.mouseLocation
+    }
+
+    private func actions(_ account: AccountConfig, at index: Int, of accounts: [AccountConfig]) -> AccountActions {
+        AccountActions(
+            account: account,
+            canMoveUp: index > 0,
+            canMoveDown: index < accounts.count - 1,
+            mutationBlocked: catalog.loadState == .unreadable,
+            flowBlocked: renderableFlow(addFlow.activeFlow) != nil,
+            rename: { accountPrompt.ask(.rename(account.id)) },
+            // A press that starts no sign-in has an answer, and the card it was made on prints it.
+            reconnect: { recordReconnectAnswer(addFlow.beginReauth(account.id), for: account.id, in: accountPrompt) },
+            moveUp: { move(account: account, toGap: index - 1, in: accounts) },
+            moveDown: { move(account: account, toGap: index + 2, in: accounts) },
+            remove: { accountPrompt.ask(.remove(account.id)) }
+        )
     }
 
     /// Opens one card's instrument, or closes it. One card at a time: the panel is a glance
@@ -254,6 +295,8 @@ public struct AccountListView: View {
         }
     }
 
+    private var density: CardDensity { densityChoice.density }
+
     private var presentedAccounts: [AccountConfig] {
         projectedVisibleAccounts(catalog.accounts, using: visibility)
     }
@@ -284,7 +327,7 @@ public struct AccountListView: View {
             from: index,
             translation: Double(translation),
             heights: heights,
-            gap: Double(PanelMetrics.cardGap)
+            gap: density.cardGap
         )
         lift = Lift(id: account.id, index: index, translation: translation, gap: gap)
     }
@@ -309,7 +352,7 @@ public struct AccountListView: View {
     private func partingOffset(index: Int) -> CGFloat {
         guard let lift, let carried = rowHeights[lift.id] else { return 0 }
         let target = lift.gap > lift.index ? lift.gap - 1 : lift.gap
-        let step = CGFloat(carried) + PanelMetrics.cardGap
+        let step = carried + density.cardGap
         if target > lift.index, index > lift.index, index <= target { return -step }
         if target < lift.index, index >= target, index < lift.index { return step }
         return 0

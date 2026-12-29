@@ -56,6 +56,7 @@ public struct PanelRoot<Content: View>: View {
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
     private let accountPrompt: AccountPromptState
+    private let cardDensity: CardDensityChoice
     private let openSettingsAction: OpenSettings
     /// The flow's other surface, looked up on every render rather than captured once.
     ///
@@ -74,6 +75,7 @@ public struct PanelRoot<Content: View>: View {
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
         accountPrompt: AccountPromptState,
+        cardDensity: CardDensityChoice,
         openSettings: @escaping OpenSettings,
         settingsAddFlowSurface: @escaping @MainActor () -> (any SettingsAddFlowPresenting)? = { nil },
         @ViewBuilder content: @escaping @MainActor (
@@ -86,6 +88,7 @@ public struct PanelRoot<Content: View>: View {
         self.store = store
         self.addFlow = addFlow
         self.accountPrompt = accountPrompt
+        self.cardDensity = cardDensity
         self.openSettingsAction = openSettings
         self.settingsAddFlowSurface = settingsAddFlowSurface
         self.content = content
@@ -112,6 +115,8 @@ public struct PanelRoot<Content: View>: View {
             // The panel's own prompt, handed to the whole subtree from the object that owns the
             // panel's lifetime. Nothing below has to carry it, and nothing below outlives it.
             .environment(accountPrompt)
+            // How tall the cards are: the list lays them out by it, and the footer's menu sets it.
+            .environment(cardDensity)
             // Everything the panel draws is cut to the slab's outline, so a card scrolled to
             // the top edge is cut by the glass's curve rather than poking a square corner out
             // past it. The clip is on the content, not on the window's layer: the material

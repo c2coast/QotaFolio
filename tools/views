@@ -3,6 +3,7 @@
 #
 #   tools/views [folder]
 #   tools/views <panel|settings|add-account|all> <recording> [folder]
+#   tools/views panel <recording> [folder] [--compact] [--open <n>]
 #
 # The first form draws the Health list's views and Uninstall's screens on Macs it describes: the panel's first steps and
 # Settings' Health tab at six moments of a Mac being set up: a first launch, with nothing set up; one step left;
@@ -27,6 +28,11 @@
 #                failed sign-in, on the panel and on Settings' sheet.
 #   all          these three, and none of the first form's.
 #
+# --compact draws the panel with its cards compact, as "Compact Cards" in the footer's menu makes them, and --open draws
+# it with the nth card opened, counted from one, scrolled to as a press scrolls. A picture drawn with a flag has a name
+# of its own, so that it replaces no plain one: panel-compact-light.png, panel-open-2-light.png and
+# panel-compact-open-2-light.png.
+#
 # README.md's two pictures are `tools/views panel face docs/images`.
 #
 # To compare two versions of the app, draw both in this form on one Mac into two new folders and run `diff -rq` on them:
@@ -36,9 +42,9 @@
 # of macOS, the Mac's accessibility settings, or whether the terminal may read iTerm2's panes, which the General tab
 # says, so change none of them between the two runs.
 #
-# The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: an opened card, a
-# menu, the prompts that rename and remove an account, a card below the panel's fold, a shadow that the window server
-# draws round a window, and the colour a switch has in the active window.
+# The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: a menu, the
+# prompts that rename and remove an account, a card outside the part of the list that shows, any motion, a shadow that
+# the window server draws round a window, and the colour a switch has in the active window.
 #
 # The first form, with no recording, writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png,
 # <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png into the

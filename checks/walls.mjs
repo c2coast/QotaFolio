@@ -82,6 +82,12 @@ export const walls = [
     calls: pure("The panel's views"),
   },
   {
+    folder: "app/views/panel/tests/",
+    imports: ["QotaFolioKit", "Testing"],
+    importFix: "The panel's tests work out where the list scrolls on numbers made up in the test, and need nothing else.",
+    calls: [],
+  },
+  {
     folder: "app/views/health/",
     imports: ["Foundation", "Graph", "Health", "Kit", "Observation", "Panes", "SwiftUI"],
     importFix: "The Health list's views show Kit's lines in the design values, and each button does an action the app hands them. They read no fact themselves: the app's side of the Health list, in app/health/host/, reads the facts.",
@@ -192,59 +198,6 @@ export const walls = [
     calls: [
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test names the identity it reads, the release's or a development build's, never the running one." },
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test hands the identity a home folder of its own, never the real one." },
-    ],
-  },
-  {
-    folder: "app/settings/legacy/",
-    imports: ["Foundation"],
-    importFix: "The carry reads one file and writes one domain it is handed, with Foundation alone.",
-    calls: [
-      ...pure("The carry").filter(({ call }) => call !== "FileManager"),
-      { call: "UserDefaults.standard", pattern: /\bUserDefaults\.standard\b|\.standard\b/g, fix: "The carry writes the defaults it is handed. The app hands it UserDefaults.standard." },
-      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The carry takes the file it reads. The app derives it from its identity." },
-    ],
-  },
-  {
-    folder: "app/settings/legacy/tests/",
-    imports: ["Foundation", "QotaFolioKit", "Testing"],
-    importFix: "The carry's tests write a file in a temporary folder and read the domain back, and need nothing else.",
-    calls: [
-      { call: "UserDefaults", pattern: /\bUserDefaults\b/g, fix: "A test of the carry never opens a real defaults domain. Run the carry on dictionaries." },
-      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the carry works in a temporary folder, never in the home folder." },
-    ],
-  },
-  {
-    folder: "app/settings/hidden/",
-    imports: ["Foundation", "QotaFolioModel"],
-    importFix: "The hidden accounts are a key, a list of ids and a filter, which the app's framework and qota both compile. They need Foundation and QotaFolioModel alone.",
-    calls: [
-      ...pure("The list of hidden accounts"),
-      { call: "a defaults domain", pattern: /\bUserDefaults\s*\(|\bUserDefaults\.standard\b|\.standard\b/g, fix: "The list reads and writes the defaults it is handed. The app hands it its own, and qota opens the app's domain by name." },
-    ],
-  },
-  {
-    folder: "app/settings/hidden/tests/",
-    imports: ["Foundation", "QotaFolioKit", "QotaFolioModel", "Testing"],
-    importFix: "The tests of the hidden accounts run the list and the filter on values, and need nothing else.",
-    calls: [
-      { call: "UserDefaults", pattern: /\bUserDefaults\b/g, fix: "A test of the hidden accounts never opens a real defaults domain. Run the list and the filter on values." },
-    ],
-  },
-  {
-    folder: "app/settings/deck/",
-    imports: ["Foundation", "Kit", "Observation"],
-    importFix: "The Deck's switch is Kit's choices in the defaults it is handed, with a stream of their changes. The kernel's word on a process, a knob of the stage, a window or a view belongs to the app, which hands it what it needs.",
-    calls: [
-      { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "The switch writes the defaults it is handed. The app hands it UserDefaults.standard." },
-      { call: "a knob of the stage", pattern: /QOTAFOLIO_\w+|ProcessInfo/g, fix: "The switch knows no stage. A lane's launch hands it allowedHere." },
-    ],
-  },
-  {
-    folder: "app/settings/deck/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
-    importFix: "The switch's tests run it on defaults of their own and processes named by hand, and need nothing else.",
-    calls: [
-      { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "A test of the switch never opens a real defaults domain. Make a suite of its own." },
     ],
   },
   {

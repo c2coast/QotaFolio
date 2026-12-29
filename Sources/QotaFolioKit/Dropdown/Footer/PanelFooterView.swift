@@ -4,7 +4,7 @@ import Graph
 import QotaFolioCore
 
 /// The panel's own chrome, and one fact about the panel itself: when its readings were last
-/// updated, then `+`, then the `…` menu that holds Refresh Now, Settings… and Quit — the way
+/// updated, then `+`, then the `…` menu that holds Refresh Now, Compact Cards, Settings… and Quit — the way
 /// Apple's own menu-bar panels keep one entry at the bottom. No sentence about the accounts
 /// lives here; the cards say everything there is to say about them.
 public struct PanelFooterView: View {
@@ -67,7 +67,7 @@ public struct PanelFooterView: View {
         .contentShape(Rectangle())
     }
 
-    /// Refresh, Settings and Quit behind one button.
+    /// Refresh, the cards' density, Settings and Quit behind one button.
     private var moreMenu: some View {
         Menu {
             Button(refreshLabel) {
@@ -76,6 +76,8 @@ public struct PanelFooterView: View {
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!store.canRefresh(hasAccount: hasAccount))
             .accessibilityIdentifier(AXIdentifiers.footerRefresh)
+
+            if hasAccount { CompactCardsItem() }
 
             Divider()
 
@@ -101,8 +103,8 @@ public struct PanelFooterView: View {
         .frame(width: PanelMetrics.hitTarget, height: PanelMetrics.hitTarget)
         .contentShape(Rectangle())
         .padding(.vertical, -6)
-        .help("Refresh, Settings, Quit")
-        .accessibilityLabel("More: Refresh, Settings, Quit")
+        .help(hasAccount ? "Refresh, Compact Cards, Settings, Quit" : "Refresh, Settings, Quit")
+        .accessibilityLabel(hasAccount ? "More: Refresh, Compact Cards, Settings, Quit" : "More: Refresh, Settings, Quit")
         .accessibilityIdentifier(AXIdentifiers.footerMore)
     }
 
@@ -121,21 +123,31 @@ public struct PanelFooterView: View {
 
     private var addBlocked: Bool {
         renderableFlow(addFlow.activeFlow) != nil
-            || occupancy(
-                accountCount: catalog.accounts.count,
-                pendingReservationCount: catalog.pendingReservationCount
-            ) >= qotaFolioMaximumAccounts
+            || accountLimitReason(catalog) != nil
             || catalog.loadState == .unreadable
     }
 
     private var addHelp: String {
-        if occupancy(
-            accountCount: catalog.accounts.count,
-            pendingReservationCount: catalog.pendingReservationCount
-        ) >= qotaFolioMaximumAccounts {
-            return "Remove an account before adding another."
-        }
-        return "Add an account (⌘N)"
+        accountLimitReason(catalog) ?? "Add an account (⌘N)"
+    }
+}
+
+/// The one switch between regular and compact cards: an item of the footer's menu with a checkmark while they are
+/// compact. Every card changes in one motion, asked for at the change as a card's opening is, so the slab travels
+/// with them.
+private struct CompactCardsItem: View {
+    @Environment(CardDensityChoice.self) private var choice
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Toggle("Compact Cards", isOn: Binding {
+            choice.density == .compact
+        } set: { compact in
+            withAnimation(PanelMotion.card(reduceMotion: reduceMotion)) {
+                choice.density = compact ? .compact : .regular
+            }
+        })
+        .accessibilityIdentifier(AXIdentifiers.footerCompactCards)
     }
 }
 

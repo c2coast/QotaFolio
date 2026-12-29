@@ -3,104 +3,75 @@ import Kit
 import Graph
 import QotaFolioCore
 
-public struct MoreActionsMenu: View {
-    public let account: AccountConfig
-    public let canMoveUp: Bool
-    public let canMoveDown: Bool
-    public let mutationBlocked: Bool
-    /// Why every mutating item is dimmed, when something outside this menu decided it.
-    ///
-    /// A dimmed menu item announces itself as "dimmed" and nothing more, so the reason has to
-    /// travel with it. It becomes the menu's help text and its accessibility hint, which is
-    /// where a pointer user and a VoiceOver user each look for it.
-    public let blockedReason: String?
-    public let flowBlocked: Bool
-    public let rename: () -> Void
-    /// Starts the sign-in again and answers with the reason it did not, if it did not.
-    ///
-    /// Typed rather than `() -> Void` on purpose. A `Void` closure around a call that answers is
-    /// where a refusal goes to die: the compiler accepts a single-expression closure whose result
-    /// it discards, so the one thing warnings-as-errors is protecting here would be lost at the
-    /// call site rather than caught at it.
-    public let reconnect: () -> AccountReconnectRefusal?
-    public let moveUp: () -> Void
-    public let moveDown: () -> Void
-    public let remove: () -> Void
+/// What a person can do to one account from its card, and which of it he can do now. The list builds it, and every
+/// way to it takes it from here: the `…`, a right-click anywhere on the card, Control-Return on the card that has the
+/// keyboard, and VoiceOver's actions on a card of one line.
+struct AccountActions {
+    let account: AccountConfig
+    let canMoveUp: Bool
+    let canMoveDown: Bool
+    let mutationBlocked: Bool
+    let flowBlocked: Bool
+    let rename: @MainActor () -> Void
+    /// Starts the sign-in again, and puts the answer where the card can print it. The menu closes on the press, so
+    /// it cannot show the answer itself.
+    let reconnect: @MainActor () -> Void
+    let moveUp: @MainActor () -> Void
+    let moveDown: @MainActor () -> Void
+    let remove: @MainActor () -> Void
+}
+
+/// The actions as a menu's items.
+struct AccountActionItems: View {
+    let actions: AccountActions
+
+    var body: some View {
+        Button(action: actions.rename) {
+            Label("Rename…", systemImage: "pencil")
+        }
+        .disabled(actions.mutationBlocked)
+
+        Button(action: actions.reconnect) {
+            Label("Reconnect…", systemImage: "key.fill")
+        }
+        .disabled(actions.mutationBlocked || actions.flowBlocked)
+
+        Divider()
+
+        Button(action: actions.moveUp) {
+            Label("Move Up", systemImage: "arrow.up")
+        }
+        .disabled(actions.mutationBlocked || !actions.canMoveUp)
+        .accessibilityIdentifier(AXIdentifiers.accountMoveUp(actions.account.id))
+
+        Button(action: actions.moveDown) {
+            Label("Move Down", systemImage: "arrow.down")
+        }
+        .disabled(actions.mutationBlocked || !actions.canMoveDown)
+        .accessibilityIdentifier(AXIdentifiers.accountMoveDown(actions.account.id))
+
+        Divider()
+
+        Button(role: .destructive, action: actions.remove) {
+            Label("Remove Account", systemImage: "trash")
+        }
+        .disabled(actions.mutationBlocked)
+    }
+}
+
+/// The `…` beside a card's header.
+struct MoreActionsMenu: View {
+    let actions: AccountActions
     /// Whether the card this menu belongs to is under the pointer. The `…` is always drawn, so
     /// it is reachable by keyboard; it comes forward on hover without moving anything.
-    public let isRaised: Bool
+    let isRaised: Bool
 
-    /// The panel's question-and-answer state, or nil in a build that has no panel.
-    /// See `AccountCard.panelQuestions`.
-    @Environment(AccountPromptState.self) private var panelQuestions: AccountPromptState?
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var hoveredSelf = false
 
-    public init(
-        account: AccountConfig,
-        canMoveUp: Bool,
-        canMoveDown: Bool,
-        mutationBlocked: Bool,
-        blockedReason: String?,
-        flowBlocked: Bool,
-        rename: @escaping () -> Void,
-        reconnect: @escaping () -> AccountReconnectRefusal?,
-        moveUp: @escaping () -> Void,
-        moveDown: @escaping () -> Void,
-        remove: @escaping () -> Void,
-        isRaised: Bool = false
-    ) {
-        self.account = account
-        self.canMoveUp = canMoveUp
-        self.canMoveDown = canMoveDown
-        self.mutationBlocked = mutationBlocked
-        self.blockedReason = blockedReason
-        self.flowBlocked = flowBlocked
-        self.rename = rename
-        self.reconnect = reconnect
-        self.moveUp = moveUp
-        self.moveDown = moveDown
-        self.remove = remove
-        self.isRaised = isRaised
-    }
-
-    public var body: some View {
+    var body: some View {
         Menu {
-            Button(action: rename) {
-                Label("Rename…", systemImage: "pencil")
-            }
-            .disabled(mutationBlocked)
-
-            Button {
-                // The menu closes on the press, so the answer cannot be shown here. It goes to
-                // the panel's own state, which draws it on the card this menu belongs to — the
-                // same place the card's own Reconnect button puts it.
-                recordReconnectAnswer(reconnect(), for: account.id, in: panelQuestions)
-            } label: {
-                Label("Reconnect…", systemImage: "key.fill")
-            }
-            .disabled(mutationBlocked || flowBlocked)
-
-            Divider()
-
-            Button(action: moveUp) {
-                Label("Move Up", systemImage: "arrow.up")
-            }
-            .disabled(mutationBlocked || !canMoveUp)
-            .accessibilityIdentifier(AXIdentifiers.accountMoveUp(account.id))
-
-            Button(action: moveDown) {
-                Label("Move Down", systemImage: "arrow.down")
-            }
-            .disabled(mutationBlocked || !canMoveDown)
-            .accessibilityIdentifier(AXIdentifiers.accountMoveDown(account.id))
-
-            Divider()
-
-            Button(role: .destructive, action: remove) {
-                Label("Remove Account", systemImage: "trash")
-            }
-            .disabled(mutationBlocked)
+            AccountActionItems(actions: actions)
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(Tokens.Typography.glyph.font)
@@ -120,10 +91,9 @@ public struct MoreActionsMenu: View {
         .onHover { hoveredSelf = $0 }
         .animation(PanelMotion.hover, value: isRaised)
         .animation(PanelMotion.hover, value: hoveredSelf)
-        .help(blockedReason ?? "More actions")
+        .help("More actions")
         .accessibilityLabel(spokenLabel)
-        .accessibilityHint(blockedReason ?? "")
-        .accessibilityIdentifier(AXIdentifiers.accountMoreActions(account.id))
+        .accessibilityIdentifier(AXIdentifiers.accountMoreActions(actions.account.id))
     }
 
     /// What VoiceOver says when it reaches this button.
@@ -135,7 +105,7 @@ public struct MoreActionsMenu: View {
     /// arriving at one by rotor or by control navigation could not tell which account they were
     /// about to rename or remove. The tooltip keeps the short wording: a pointer is already on
     /// the row it is asking about.
-    var spokenLabel: String {
-        "More actions for \(account.name)"
+    private var spokenLabel: String {
+        "More actions for \(actions.account.name)"
     }
 }

@@ -132,8 +132,12 @@ public enum Tokens {
         public static let radius: Double = 24
         /// How far the cards sit inside the slab.
         public static let padding: Double = 12
-        /// The space between two cards.
-        public static let cardGap: Double = 10
+        /// The space between two cards. Eight and not ten: a card is a plate with an edge of its own, so the
+        /// gap only has to part two edges.
+        public static let cardGap: Double = 8
+        /// The space between two compact cards. Twenty lines of 28 points and their gaps are 617 points,
+        /// which the slab shows with its footer and no scrolling. At four points they would scroll.
+        public static let lineGap: Double = 3
         /// The space between the menu bar item and the slab's top.
         public static let anchorGap: Double = 6
         /// The room the window keeps above the slab for the glass's own shadow, measured on macOS 26.4: a
@@ -144,8 +148,20 @@ public enum Tokens {
         public static let shadowRoomSide: Double = 32
         /// The same shadow's room below the slab.
         public static let shadowRoomBottom: Double = 40
-        /// How far a card's content sits inside its plate.
+        /// How far a card's content sits inside its plate at the sides, and an advisory's on every side.
         public static let cardPadding: Double = 12
+        /// How far a card's content sits inside its plate at the top and the bottom. Less than at the sides,
+        /// because a line of text carries room of its own above and below its letters, so ten looks like the
+        /// sides' twelve.
+        public static let cardPaddingVertical: Double = 10
+        /// The same for a compact card, whose one line of 20 points then makes a plate of 28.
+        public static let linePaddingVertical: Double = 4
+        /// The space between a card's parts: its header, what its standing says, its limits, and its state
+        /// with a button. The limits stand as far apart from each other, so a card has one rhythm.
+        public static let cardSpacing: Double = 7
+        /// The space between a limit's line and the verdict under it: near nothing, so the two read as one
+        /// limit.
+        public static let verdictGap: Double = 1
         /// The bar's height. The strip's fill box is 15 by 6, and the row's bar is the same shape at panel
         /// size, chosen against 5 and 8.
         public static let barHeight: Double = 6
@@ -154,15 +170,31 @@ public enum Tokens {
         public static let nameColumn: Double = 64
         /// The percentage column, right-aligned so 8% sits under 38% and 100%.
         public static let percentColumn: Double = 38
+        /// The least width of a limit's reset, right-aligned at the card's edge. The widest reset of a usual
+        /// week, resets Wed 21:00, is 93.4 points, and the gap to the bar is four, so every card whose resets
+        /// are that short has a bar of one length. A longer reset, with a date or on a 12-hour clock, widens
+        /// the column of its own card.
+        public static let resetColumn: Double = 98
+        /// The bar of a compact card. Long enough to tell a third from a half at a glance, short enough to
+        /// leave the name its room.
+        public static let lineBar: Double = 72
+        /// The percentage of a compact card, right-aligned at the card's edge. It holds 100%.
+        public static let linePercent: Double = 36
+        /// A provider's mark on a compact card, centred where the header's mark stands, so the name starts at
+        /// one place in both and the mark grows there as the card opens.
+        public static let lineMark: Double = 16
         /// A provider's mark, and the advisory's icon in its place.
         public static let markSize: Double = 22
         /// Every control on the panel is reachable inside at least this square.
         public static let hitTarget: Double = 40
         /// A control's glyph sits in this square inside its hit target.
         public static let glyphWell: Double = 28
-        /// The card header's height, so the actions menu beside it lands on its centre whether or not the
-        /// account has a plan line.
-        public static let headerHeight: Double = 30
+        /// The card header's height: one line, as high as the mark, with the plan beside the name. The
+        /// actions menu beside it lands on its centre.
+        public static let headerHeight: Double = 22
+        /// The least height of a compact card's content: a small button's, which some lines hold, so a line
+        /// with one is as high as the rest.
+        public static let lineHeight: Double = 20
     }
     /// The Deck's window over the iTerm2 window: the glass the page lies on, and the hide button over the
     /// page. Where the button lies is not a value here: Zone.hideSquare in app/deck/window/Gesture.swift
@@ -210,7 +242,7 @@ public enum Tokens {
         public static let chartTitle = TypeRole(size: 11, weight: .medium, monospacedDigits: false)
         /// A card's header note, such as Back at 21:37.
         public static let note = TypeRole(size: 11, weight: .medium, monospacedDigits: true)
-        /// Small print: the plan under an account's name.
+        /// Small print: the plan beside an account's name.
         public static let caption = TypeRole(size: 11, weight: .regular, monospacedDigits: false)
         /// Small print with numbers: a limit's reset, the time of the newest reading, the cursor's readout.
         public static let captionFigures = TypeRole(size: 11, weight: .regular, monospacedDigits: true)
@@ -231,7 +263,8 @@ public enum Tokens {
     /// The panel's motions. Someone who has asked for less movement gets a form of the change with no travel
     /// in it, not the same travel made quicker.
     public enum Motion {
-        /// A card opening and closing: the whole slab travels about 110 points. A spring with no bounce never
+        /// A card opening and closing, and every card changing between its regular and its compact form: the
+        /// whole slab travels, as much as 324 points when a compact card opens. A spring with no bounce never
         /// snaps, so the length need not supply the gentleness; it arrives at nine tenths of the distance in
         /// 0.19 s and eases the rest.
         public static let card = Timing(curve: .smooth, duration: 0.3)

@@ -19,6 +19,8 @@ public struct PanelContentView: View {
     private let menuBarPlacement: () -> MenuBarPlacement
     /// The Health list, whose first steps the panel shows under the cards, or under the ask for a first account.
     private let health: HealthBoard
+    /// The card that is open when the panel is first drawn.
+    private let opened: AccountID?
 
     @Environment(\.openQotaFolioSettings) private var openSettings
     /// Whether the flow is on the other surface. See `panelPresentsAddFlow` for the rule; the
@@ -27,6 +29,8 @@ public struct PanelContentView: View {
     @Environment(\.settingsIsPresentingAddFlow) private var settingsIsPresentingAddFlow
     /// The panel's prompt. See `AccountPromptState` for why it is the panel's and not this view's.
     @Environment(AccountPromptState.self) private var accountPrompt
+    /// The scrolling of the cards, which one of them asks to show it when it opens.
+    @State private var scroll = CardScroll()
     @State private var lastManualRefreshAnnouncementID: UInt64?
 
     public init(
@@ -35,6 +39,7 @@ public struct PanelContentView: View {
         addFlow: any AddFlowPresenting,
         visibility: any AccountVisibilityControlling,
         health: HealthBoard,
+        opened: AccountID? = nil,
         menuBarPlacement: @escaping () -> MenuBarPlacement = { .placed }
     ) {
         self.catalog = catalog
@@ -43,6 +48,7 @@ public struct PanelContentView: View {
         self.visibility = visibility
         self.menuBarPlacement = menuBarPlacement
         self.health = health
+        self.opened = opened
     }
 
     public var body: some View {
@@ -119,7 +125,7 @@ public struct PanelContentView: View {
     /// The cards, scrolling when the fleet outgrows the panel, with the footer pinned beneath
     /// them on a soft scroll edge.
     private var accountListContent: some View {
-        ScrollView(.vertical) {
+        ScrollingCards(scroll: scroll) {
             VStack(spacing: PanelMetrics.cardGap) {
                 if let advisory = catalog.recoveryAdvisory {
                     CatalogRecoveryAdvisoryRow(
@@ -132,7 +138,9 @@ public struct PanelContentView: View {
                     catalog: catalog,
                     store: store,
                     addFlow: addFlow,
-                    visibility: visibility
+                    visibility: visibility,
+                    scroll: scroll,
+                    opened: opened
                 )
 
                 FirstStepsView(board: health)

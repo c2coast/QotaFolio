@@ -3,14 +3,19 @@ import Kit
 import QotaFolioCore
 import SwiftUI
 
-/// One account, one card: the provider's mark, the person's name for the account, the plan, and
-/// a row for each limit as Kit says it at the panel's moment, with its verdict, and Kit's sentence
-/// when the newest asking brought no reading. Nothing on it directs. Behind a click the card grows
-/// in place to show the account's week as the Ceiling graph with its two sentences, then its plan
-/// and spend, with its chrome pinned.
+/// One account, one card, in one of three faces (`CardFace`). A regular card at rest is the provider's mark, the
+/// person's name for the account, the plan, and a row for each limit as Kit says it at the panel's moment, with its
+/// verdict, and Kit's sentence when the newest asking brought no reading. A compact one is a line: the mark, the name,
+/// a note, and the first limit's bar and percent, or the step the account waits for in their place. Nothing on it
+/// directs. Behind a click the card grows in place to show, under its rows, the account's week as the Ceiling graph
+/// with its two sentences, then its plan and spend, with its chrome pinned.
+///
+/// One header serves every face, so the mark grows where it stands and the name stays the same text while the card
+/// opens or the density changes. Everything else belongs to one face or the other, and dissolves.
 ///
 /// The card speaks to VoiceOver as one informational sentence, Kit's `AccountNow.spoken`, and keeps
 /// its controls — the actions menu and the state's own affordance — as their own elements beside it.
+/// A line shows no actions menu, so its element carries the actions themselves.
 struct AccountCard: View {
     let account: AccountConfig
     /// What Kit says of the account at the present, built by the list.
@@ -18,12 +23,11 @@ struct AccountCard: View {
     /// The words at the present, on the person's clock.
     let words: TimeWords
     let store: any AccountsStoring
-    let addFlow: any AddFlowPresenting
-    let isExpanded: Bool
+    let face: CardFace
     let isHovered: Bool
     let toggleExpanded: @MainActor () -> Void
-    /// The actions menu, drawn by the list because the list owns reorder and the prompt.
-    let actions: MoreActionsMenu
+    /// What the person can do to the account, built by the list because the list owns reorder and the prompt.
+    let actions: AccountActions
     /// The list's namespace for the card chrome, so the surface stays pinned while the card
     /// grows.
     let chrome: Namespace.ID
@@ -37,29 +41,39 @@ struct AccountCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            summary
-            stateLine
+        VStack(alignment: .leading, spacing: PanelMetrics.cardSpacing) {
+            HStack(alignment: .top, spacing: 8) {
+                summary
+                // Beside the summary and not in it, because VoiceOver reads the summary as one element.
+                if face == .line, let step = now.step {
+                    button(for: step, reach: PanelMetrics.lineHeight + 2 * face.verticalPadding)
+                        .transition(dissolve)
+                }
+            }
+            if face != .line {
+                stateLine
+                    .transition(dissolve)
+            }
+            if let reason = reconnectRefusalReason {
+                ReconnectRefusalCaption(reason: reason)
+                    .accessibilityIdentifier(AXIdentifiers.accountReconnectRefusal(account.id))
+            }
             // Kit says no money of an account that was never read. That account has no plan and no week either,
             // so its card opens to nothing more.
-            if isExpanded, let spend = now.spend {
+            if face == .opened, let spend = now.spend {
                 VStack(alignment: .leading, spacing: 12) {
                     if let week = now.reading?.week { OpenedWeek(week: week, words: words) }
                     PlanLine(plan: now.plan, spend: spend)
                 }
                 .padding(.top, 4)
-                // A dissolve, in place. The opened part is laid out where it will rest and fades
-                // in under the rows while the card grows over it; closing runs the same film
-                // backwards. Nothing slides: a move would carry it up across the rows, and the
-                // card would seem to lift its own contents.
-                //
-                // The dissolve carries its own curve only where the card's own motion has none:
-                // under Reduce Motion the panel takes its new height in one frame, and this fade
-                // is then the whole of the change a person is shown.
-                .transition(reduceMotion ? .opacity.animation(PanelMotion.dissolve) : .opacity)
+                // The opened part is laid out where it will rest and fades in under the rows while the card
+                // grows over it; closing runs the same film backwards. Nothing slides: a move would carry it up
+                // across the rows, and the card would seem to lift its own contents.
+                .transition(dissolve)
             }
         }
-        .padding(PanelMetrics.cardPadding)
+        .padding(.horizontal, PanelMetrics.cardPadding)
+        .padding(.vertical, face.verticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { surface }
         // The card's edge is the reveal. While the height animates, the opened part is shown only
@@ -76,11 +90,23 @@ struct AccountCard: View {
         .gesture(liftGesture)
         .onTapGesture { toggleExpanded() }
         .overlay(alignment: .topTrailing) {
-            actions
-                .padding(.top, PanelMetrics.cardPadding + (PanelMetrics.headerHeight - PanelMetrics.hitTarget) / 2)
-                .padding(.trailing, PanelMetrics.cardPadding - (PanelMetrics.hitTarget - PanelMetrics.glyphWell) / 2)
+            if face != .line {
+                MoreActionsMenu(actions: actions, isRaised: isHovered)
+                    .padding(.top, face.verticalPadding + (PanelMetrics.headerHeight - PanelMetrics.hitTarget) / 2)
+                    .padding(.trailing, PanelMetrics.cardPadding - (PanelMetrics.hitTarget - PanelMetrics.glyphWell) / 2)
+                    .transition(dissolve)
+            }
         }
+        .contextMenu { AccountActionItems(actions: actions) }
         .accessibilityElement(children: .contain)
+    }
+
+    /// How a part of one face comes and goes: a dissolve, in place.
+    ///
+    /// It carries its own curve only where the card's own motion has none: under Reduce Motion the panel takes
+    /// its new height in one frame, and this fade is then the whole of the change a person is shown.
+    private var dissolve: AnyTransition {
+        reduceMotion ? .opacity.animation(PanelMotion.dissolve) : .opacity
     }
 
     /// The plate the card is: frosted, on the panel's one slab of glass, lifting a step under
@@ -95,16 +121,18 @@ struct AccountCard: View {
     /// The header and the rows, spoken as one sentence. The actions menu floats beside the
     /// header as its own element, and the state's affordance sits under the rows as another.
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: PanelMetrics.cardSpacing) {
             header
-            if let reading = now.reading {
+            if face != .line, let reading = now.reading {
                 // Why nothing newer came stands with "As of", above the numbers it speaks of. Under
                 // the last row it would read as that one limit's verdict.
                 if now.step == nil, !now.sentences.isEmpty {
                     stateText
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(dissolve)
                 }
                 LimitRows(rows: reading.rows)
+                    .transition(dissolve)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -112,49 +140,111 @@ struct AccountCard: View {
         .accessibilityValue(now.spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(
-            isExpanded
+            face == .opened
                 ? "Closes the account's history. The actions menu can move it up or down."
                 : "Opens the account's history. The actions menu can move it up or down."
         )
         .accessibilityAction { toggleExpanded() }
+        .accessibilityActions { if face == .line { spokenActions } }
         .accessibilityIdentifier(AXIdentifiers.accountSummary(account.id))
     }
 
-    /// Mark, name, plan — and at the trailing edge the one thing a resting card says about
-    /// its state: a spent account's return time, or the instant its last-known numbers were
-    /// true at. Room is left for the `…` that floats beside it.
+    /// The `…` menu's items as VoiceOver's actions on a line, those the person can take now. They are written last
+    /// to first, because macOS hands VoiceOver the last one first, and Remove Account must not lead.
+    @ViewBuilder private var spokenActions: some View {
+        if !actions.mutationBlocked {
+            Button("Remove Account", role: .destructive, action: actions.remove)
+            if actions.canMoveDown { Button("Move Down", action: actions.moveDown) }
+            if actions.canMoveUp { Button("Move Up", action: actions.moveUp) }
+            if !actions.flowBlocked { Button("Reconnect…", action: actions.reconnect) }
+            Button("Rename…", action: actions.rename)
+        }
+    }
+
+    /// The mark and the name, which every face has, and what one face says beside them. The name gives way
+    /// before anything beside it does.
     ///
     /// The header is part of the face the card is carried by (`summary`).
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
-                ProviderMark(provider: account.provider)
-                    .frame(width: PanelMetrics.markSize, height: PanelMetrics.markSize)
-                    .opacity(now.reading?.usedUp == nil ? 1 : 0.7)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(account.name)
-                        .font(Tokens.Typography.title.font)
-                        .lineLimit(1)
-                        .contentTransition(.opacity)
-                    if let plan = now.plan {
-                        Text(plan)
-                            .font(Tokens.Typography.caption.font)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+        HStack(alignment: .center, spacing: 8) {
+            ProviderMark(provider: account.provider)
+                .frame(width: face.markSize, height: face.markSize)
+                .frame(width: PanelMetrics.markSize)
+                .opacity(now.reading?.usedUp == nil ? 1 : 0.7)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(account.name)
+                    .font(Tokens.Typography.title.font)
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+                if face == .line {
+                    if let note = now.lineNote {
+                        self.note(note)
+                            .padding(.leading, 8)
+                            .layoutPriority(1)
+                            .transition(dissolve)
                     }
-                }
-                Spacer(minLength: 8)
-                if let note = now.note {
-                    Text(note)
-                        .font(Tokens.Typography.note.font)
+                } else if let plan = now.plan {
+                    Text(plan)
+                        .font(Tokens.Typography.caption.font)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .contentTransition(.numericText())
+                        .padding(.leading, 6)
+                        .layoutPriority(1)
+                        .transition(dissolve)
                 }
             }
+            Spacer(minLength: 0)
+            if face == .line {
+                lineState
+                    .transition(dissolve)
+            } else {
+                headerNote
+                    .transition(dissolve)
+            }
+        }
+        .frame(minHeight: face.headerHeight)
+    }
+
+    /// At the trailing edge, the one thing a regular card's header says about its state: a spent account's return
+    /// time, or the instant its last-known numbers were true at. Room is left for the `…` that floats beside it.
+    @ViewBuilder private var headerNote: some View {
+        HStack(spacing: 10) {
+            if let note = now.note { self.note(note) }
             Color.clear.frame(width: PanelMetrics.glyphWell, height: 1)
         }
-        .frame(minHeight: PanelMetrics.headerHeight)
+        .layoutPriority(1)
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words)
+            .font(Tokens.Typography.note.font)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .contentTransition(.numericText())
+    }
+
+    /// At a line's trailing edge, the first limit's bar and percent, or why there is none: a spinner while the
+    /// account waits for its first reading, else the standing's first sentence. An account with a step has its
+    /// button there, beside the summary.
+    @ViewBuilder private var lineState: some View {
+        if now.step == nil {
+            if let first = now.reading?.rows.first {
+                LineGauge(row: first)
+            } else if now.standing == .waiting {
+                spinner
+            } else if let sentence = now.sentences.first {
+                Text(sentence)
+                    .font(Tokens.Typography.caption.font)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var spinner: some View {
+        ProgressView()
+            .controlSize(.small)
+            .accessibilityHidden(true)
     }
 
     /// Five points of travel begin the carry — a press that drifts less is still a click, and
@@ -171,55 +261,38 @@ struct AccountCard: View {
     /// The standing's sentences beside the one thing a person can do about it. With no step they stand
     /// above the last reading, in the summary, or here alone when there is none. A wait turns a spinner.
     @ViewBuilder private var stateLine: some View {
-        switch now.step {
-        case .signIn:
-            // The grant has lapsed: the level cannot be read until the person signs in again. The
-            // button is the state's own affordance, not advice.
-            stateLine {
-                Button("Sign In…") { reconnect() }
-                    .disabled(renderableFlow(addFlow.activeFlow) != nil)
-                    .help(reconnectRefusalReason ?? "")
-                    .accessibilityHint(reconnectRefusalReason ?? "")
-                    .accessibilityIdentifier(AXIdentifiers.accountReauthenticate(account.id))
-            }
-        case .openSettings:
-            stateLine {
-                Button("Open Settings…") { openSettings() }
-                    .accessibilityIdentifier(AXIdentifiers.accountOpenSettings(account.id))
-            }
-        case .askAgain:
-            stateLine {
-                Button("Retry") { store.requestRefresh(account.id) }
-                    .accessibilityIdentifier(AXIdentifiers.accountRetry(account.id))
-            }
-        case nil where now.reading == nil:
+        if let step = now.step {
             HStack(spacing: 8) {
-                if now.standing == .waiting {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityHidden(true)
-                }
+                stateText
+                Spacer(minLength: 8)
+                button(for: step, reach: PanelMetrics.hitTarget)
+            }
+        } else if now.reading == nil {
+            HStack(spacing: 8) {
+                if now.standing == .waiting { spinner }
                 stateText
                 Spacer(minLength: 0)
             }
-            .padding(.top, 1)
-        case nil:
-            EmptyView()
-        }
-        if let reason = reconnectRefusalReason {
-            ReconnectRefusalCaption(reason: reason)
-                .accessibilityIdentifier(AXIdentifiers.accountReconnectRefusal(account.id))
         }
     }
 
-    private func stateLine(@ViewBuilder button: () -> some View) -> some View {
-        HStack(spacing: 8) {
-            stateText
-            Spacer(minLength: 8)
-            button()
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .frame(minHeight: PanelMetrics.hitTarget)
+    /// The step's button, on a line and under a card's rows alike. `reach` is the height a press reaches it in.
+    @ViewBuilder private func button(for step: AccountNow.Step, reach: CGFloat) -> some View {
+        switch step {
+        case .signIn:
+            // The grant has lapsed: the level cannot be read until the person signs in again. The
+            // button is the state's own affordance, not advice.
+            StepButton(title: "Sign In…", reach: reach, action: actions.reconnect)
+                .disabled(actions.flowBlocked)
+                .help(reconnectRefusalReason ?? "")
+                .accessibilityHint(reconnectRefusalReason ?? "")
+                .accessibilityIdentifier(AXIdentifiers.accountReauthenticate(account.id))
+        case .openSettings:
+            StepButton(title: "Open Settings…", reach: reach, action: openSettings)
+                .accessibilityIdentifier(AXIdentifiers.accountOpenSettings(account.id))
+        case .askAgain:
+            StepButton(title: "Retry", reach: reach) { store.requestRefresh(account.id) }
+                .accessibilityIdentifier(AXIdentifiers.accountRetry(account.id))
         }
     }
 
@@ -233,19 +306,32 @@ struct AccountCard: View {
             .accessibilityHidden(true)
     }
 
-    // MARK: Reconnect, and its answer
-
-    /// Starts the sign-in again, and puts the answer where this card can print it. The row's
-    /// actions menu records its own press the same way, so one press has one answer wherever
-    /// it was made.
-    private func reconnect() {
-        recordReconnectAnswer(addFlow.beginReauth(account.id), for: account.id, in: panelQuestions)
-    }
-
     /// The sentence this card prints because a Reconnect press did nothing, or nil. Keyed by
     /// account: many cards can be on screen and only one of them was pressed.
-    var reconnectRefusalReason: String? {
+    private var reconnectRefusalReason: String? {
         panelQuestions?.reconnectRefusalReason(for: account.id)
+    }
+}
+
+/// A small bordered button that a press reaches in a taller band than it draws, and that takes only its own height of
+/// the layout: the band lies behind it, over the card's padding.
+private struct StepButton: View {
+    let title: String
+    let reach: CGFloat
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(title, action: action)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize()
+            .background {
+                Color.clear
+                    .frame(height: reach)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: action)
+                    .accessibilityHidden(true)
+            }
     }
 }
 

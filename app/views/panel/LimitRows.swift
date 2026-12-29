@@ -2,75 +2,96 @@ import Graph
 import Kit
 import SwiftUI
 
-/// The limits of one account at rest, one row each, as Kit says them: the limit's name, how much of
-/// it is used over a bar in its level's colour, its reset with its day, and under the bar the
-/// verdict in a few words, so the card says whether each limit lasts without a tap. A limit whose
-/// reset has passed says so over an empty bar.
+/// The limits of one account at rest, a line each, as Kit says them: the limit's name, how much of it is used, a bar in
+/// its level's colour, and its reset with its day. The verdict stands under it in a few words, so the card says whether
+/// each limit lasts without a tap. A limit whose reset has passed keeps its line: its name, an empty bar, and Kit's
+/// words in the reset's place.
+///
+/// One grid holds a card's lines, so its bars are of one length whatever a reset says: the longest reset sets the
+/// column, which is never narrower than a usual one. The name, the percent and "used" take the same room on every card.
 ///
 /// The card speaks every row in its one sentence, from each row's `spoken`, so the rows are hidden
 /// from VoiceOver.
 struct LimitRows: View {
     let rows: [AccountNow.Row]
 
-    init(rows: [AccountNow.Row]) {
-        self.rows = rows
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(rows, id: \.limit) { LimitRow(row: $0) }
+        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(rows, id: \.limit) { row in
+                GridRow {
+                    // On each cell of the row, so the space above it is the row's.
+                    Group { cells(row) }
+                        .padding(.top, row.limit == rows.first?.limit ? 0 : Tokens.Panel.cardSpacing)
+                }
+                if case .read(let read) = row.state, let verdict = read.verdict {
+                    // Outside a row, a view takes the grid's whole width and sets no column's.
+                    small(verdict)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, Tokens.Panel.verdictGap)
+                        .padding(.leading, Tokens.Panel.nameColumn)
+                }
+            }
         }
         .accessibilityHidden(true)
     }
-}
 
-/// One limit: three columns over its bar, the name, the percent used and the reset, and the verdict
-/// under the bar where the bar's own reading ends.
-struct LimitRow: View {
-    let row: AccountNow.Row
+    @ViewBuilder private func cells(_ row: AccountNow.Row) -> some View {
+        let read: AccountNow.Row.Read? = if case .read(let read) = row.state { read } else { nil }
+        Text(row.title)
+            .font(Tokens.Typography.label.font)
+            .lineLimit(1)
+            .frame(width: Tokens.Panel.nameColumn, alignment: .leading)
+        Text(read?.percent ?? "")
+            .font(Tokens.Typography.figure.font)
+            .contentTransition(.numericText())
+            .frame(width: Tokens.Panel.percentColumn, alignment: .trailing)
+        Text("used")
+            .font(Tokens.Typography.body.font)
+            .foregroundStyle(.secondary)
+            .padding(.leading, 4)
+            .opacity(read == nil ? 0 : 1)
+        LevelBar(row)
+            .frame(height: Tokens.Panel.barHeight)
+            .padding(.leading, 10)
+        reset(row.state)
+            .padding(.leading, 4)
+            .frame(minWidth: Tokens.Panel.resetColumn, alignment: .trailing)
+            // Outside the frame, so that a longer reset is wider than the column's least and not cut to it.
+            .fixedSize()
+            .gridColumnAlignment(.trailing)
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(row.title)
-                    .font(Tokens.Typography.label.font)
-                    .lineLimit(1)
-                    .frame(width: Tokens.Panel.nameColumn, alignment: .leading)
-                switch row.state {
-                case .read(let read):
-                    Text(read.percent)
-                        .font(Tokens.Typography.figure.font)
-                        .contentTransition(.numericText())
-                        .frame(width: Tokens.Panel.percentColumn, alignment: .trailing)
-                    Text("used")
-                        .font(Tokens.Typography.body.font)
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 4)
-                    Spacer(minLength: 8)
-                    if let resets = read.resets { small(resets).foregroundStyle(.tertiary) }
-                case .reset(_, let words):
-                    Spacer(minLength: 8)
-                    small(words).foregroundStyle(.secondary)
-                }
-            }
-            switch row.state {
-            case .read(let read):
-                LevelBar(used: read.used.value, level: read.level)
-                    .frame(height: Tokens.Panel.barHeight)
-                    .padding(.top, 1)
-                if let verdict = read.verdict {
-                    small(verdict).foregroundStyle(.secondary)
-                }
-            case .reset:
-                LevelBar(used: 0, level: .plenty)
-                    .frame(height: Tokens.Panel.barHeight)
-                    .padding(.top, 1)
-            }
+    private func reset(_ state: AccountNow.Row.State) -> some View {
+        switch state {
+        case .read(let read): small(read.resets ?? "").foregroundStyle(.tertiary)
+        case .reset(_, let words): small(words).foregroundStyle(.secondary)
         }
     }
 
     private func small(_ words: String) -> Text {
         Text(words).font(Tokens.Typography.captionFigures.font)
+    }
+}
+
+/// A limit on a card of one line: its bar and the percent used. A limit whose reset has passed is an empty bar, with
+/// no percent, because nothing has been read of it since.
+struct LineGauge: View {
+    let row: AccountNow.Row
+
+    var body: some View {
+        HStack(spacing: 8) {
+            LevelBar(row)
+                .frame(width: Tokens.Panel.lineBar, height: Tokens.Panel.barHeight)
+            Text(percent)
+                .font(Tokens.Typography.figure.font)
+                .contentTransition(.numericText())
+                .frame(width: Tokens.Panel.linePercent, alignment: .trailing)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var percent: String {
+        if case .read(let read) = row.state { read.percent } else { "" }
     }
 }
 
@@ -104,5 +125,15 @@ struct LevelBar: View {
             .animation(reduceMotion ? Tokens.Motion.dissolve.animation : .smooth(duration: 0.6), value: used)
         }
         .accessibilityHidden(true)
+    }
+}
+
+extension LevelBar {
+    /// The bar of one limit's row. Once its reset has passed nothing of the new period is known, so the bar is empty.
+    init(_ row: AccountNow.Row) {
+        switch row.state {
+        case .read(let read): self.init(used: read.used.value, level: read.level)
+        case .reset: self.init(used: 0, level: .plenty)
+        }
     }
 }

@@ -993,6 +993,7 @@ targets:
       # What one reading says otherwise than another, which tools/capture compiles too and the app does not.
       - app/providers/Differences.swift
       - app/views/menubar/tests
+      - app/views/panel/tests
       - app/views/health/tests
       - app/health/host/tests
       - app/updates/tests

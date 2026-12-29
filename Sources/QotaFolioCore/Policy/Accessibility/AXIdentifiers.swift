@@ -35,6 +35,7 @@ public nonisolated enum AXIdentifiers {
     public static let removeCancel = "qotafolio.account.remove.cancel"
     public static let footerAddAccount = "qotafolio.footer.addAccount"
     public static let footerRefresh = "qotafolio.footer.refresh"
+    public static let footerCompactCards = "qotafolio.footer.compactCards"
     public static let footerSettings = "qotafolio.footer.settings"
     public static let footerQuit = "qotafolio.footer.quit"
     public static let footerMore = "qotafolio.footer.more"
