@@ -158,7 +158,8 @@ verify() {
     [ "$METHOD" = development ] && expect="Apple Development"
     codesign --verify --deep --strict "$APP" || fail "the signature does not verify"
     # What the bundle holds, read from it: the app, every program and every framework. Sparkle's two programs lie
-    # inside its framework, so they are named. libraries.sh and no-stage.sh, below, refuse an export that lacks one.
+    # inside its framework, so they are named, and an export that lacks one is refused here: codesign finds nothing at
+    # its path.
     local object sparkle="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
     for object in "$APP" "$APP"/Contents/MacOS/* "$APP"/Contents/Frameworks/* "$sparkle/Autoupdate" "$sparkle/Updater.app"; do
         codesign -dvv "$object" 2>&1 | grep "Authority=$expect" >/dev/null \

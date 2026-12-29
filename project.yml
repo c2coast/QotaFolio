@@ -20,9 +20,10 @@ include:
     relativePaths: false
 packages:
   Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: 2.9.4 }
-  # The Recorder's SQLite, pinned like Sparkle. Only app/recorder/ imports it. Every target names the product
-  # GRDB-dynamic, which is always a framework, so Store and what links Store share one copy. Xcode chooses the kind of
-  # the product GRDB by what it builds: in a tool's own scheme it is static, goes into libStore.a, and is linked twice.
+  # The Recorder's SQLite, pinned like Sparkle. Only app/recorder/ imports it. Every target that takes GRDB names the
+  # product GRDB-dynamic, which is always a framework, so Store and what links Store share one copy. Xcode chooses the
+  # kind of the product GRDB by what it builds: in a tool's own scheme it is static, goes into libStore.a, and is linked
+  # twice.
   GRDB: { url: https://github.com/groue/GRDB.swift, exactVersion: 7.12.0 }
 settings:
   base:
@@ -43,9 +44,9 @@ settings:
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    # The one actor default, for every target: a type that is on the main actor says so, and a library lets its caller
-    # choose where it runs. A main-actor default would also tie every synthesized Codable to the main actor, and the
-    # compiler refuses such a type where it is decoded anywhere else.
+    # The one actor default, for every target: a type that is on the main actor says so, in a library too, and code that
+    # says nothing runs where its caller does. A main-actor default would also tie every synthesized Codable to the main
+    # actor, and the compiler refuses such a type where it is decoded anywhere else.
     SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
     SWIFT_APPROACHABLE_CONCURRENCY: "YES"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: "YES"
@@ -88,7 +89,8 @@ targets:
       - Sources/QotaFolioKit
       - path: app/poll
         excludes: ["tests/**"]
-      # StoredUsage.swift is qota's reading of the store. The app does not call it, and its tests reach it here.
+      # StoredUsage.swift is qota's reading of the store. The app does not call it. It is compiled here for AppTests,
+      # which tests it and links this framework.
       - path: app/accounts
         excludes: ["tests/**"]
       # The vault: the one code that touches the Keychain. Only this framework compiles it; qota holds no token.
@@ -231,8 +233,9 @@ targets:
       - { package: Sparkle, product: Sparkle, link: false }
       # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
       # module the framework imports. So the app names the package. It is the one that embeds GRDB's framework, and
-      # it must say so: Xcode embeds by itself only a product whose kind it chose. Without the word the app builds,
-      # tests and archives, and does not start. tools/release/libraries.sh refuses such an app.
+      # it must say so: Xcode embeds by itself only a product whose kind it chose. Without the word the app builds, tests
+      # and archives, and the archived app does not start. A Debug build does, on the Mac that built it, because it finds
+      # GRDB in the build folder. tools/release/libraries.sh refuses such an app.
       - { package: GRDB, product: GRDB-dynamic, embed: true }
     settings:
       base:
@@ -568,8 +571,9 @@ targets:
           PYTHON
 
   # The old tree's two libraries, in Sources/. QotaFolioModel is the app's identity and an account in the old tree's
-  # words, which qota links with none of the rest. QotaFolioCore is the contracts between the app's parts, and an
-  # import of it brings QotaFolioModel too. QotaFolioKit links both into the app, once.
+  # words. qota links it, and not QotaFolioCore. QotaFolioCore is the contracts between the app's parts, the rules in
+  # Policy/, what a log may hold, in Diagnostics/, and the code that the providers share. An import of it brings
+  # QotaFolioModel too. QotaFolioKit links both into the app, once.
   QotaFolioModel:
     type: library.static
     platform: macOS
@@ -634,8 +638,8 @@ targets:
       base:
         SKIP_INSTALL: "YES"
 
-  # The hub's tests, with no host application, on sockets in a temporary folder, with the app's hold on the hub from
-  # the app's framework, which carries the libraries.
+  # The hub's tests, with no host application, on sockets in a temporary folder. They test the app's hold on the hub,
+  # app/hub/host, too. That is compiled in the app's framework, so they link the framework, which carries Hub and Kit.
   HubTests:
     type: bundle.unit-test
     platform: macOS
@@ -940,9 +944,9 @@ targets:
 
   # The tests of the app's own code, with no host application. They link the app's framework and import it with
   # @testable, so they run the code that the app runs, and no folder of the app is compiled a second time for them.
-  # The framework carries the libraries below, so the tests compile against their modules and link none: a second copy
-  # of Kit in the test bundle would be other types. checks/hostless.test.mjs refuses the framework's types that
-  # reach the Mac.
+  # The framework carries the static libraries below, so the tests compile against their modules and link none of them: a
+  # second copy of Kit in the test bundle would be other types. checks/hostless.test.mjs refuses the framework's names
+  # that are known to reach the Mac.
   AppTests:
     type: bundle.unit-test
     platform: macOS
