@@ -1,0 +1,23 @@
+# What the card says on Thu 26 Nov 2026 at 14:05 in London, once the launch's poll is answered: an
+# account whose only limit is neither a week nor a session. London keeps UTC in November. Worked by hand:
+#
+# Client's one window is 2,592,000 seconds long: 30 days of 86,400. The row is named by that length. The
+# window resets 1,281,300 seconds after 14:05, which is 14 days 19 h 55 min, on Fri 11 Dec at 10:00. That
+# is fifteen days from today, and from seven days on a weekday alone could be an earlier week's, so the
+# row says the date too. The forecast is of a week, so the row has none. The numbers are the launch's
+# own, and 36 is not used up, so the card has no note. "team" is the plan OpenAI's clients print as
+# "Team".
+#
+# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
+# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
+# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
+# batteries' spoken words say after the name and a colon.
+#
+# With no week and no session the battery is filled to the limit the account has: 100 less 36 is 64 left,
+# "until it resets", because the limit is no week and no session to name.
+
+Client, ChatGPT
+  Team.
+  30 days, 36% used, resets Fri 11 Dec 10:00.
+  hover: 64% left until it resets
+  aloud: 64 percent left until it resets

@@ -3,7 +3,7 @@ import Kit
 
 /// One visible account of a recording at its moment, Thu 26 Nov 2026 at 14:05 in the recording's zone: its
 /// history as `recording.json` gives it, a few points of each limit and the minutes between two polls, then
-/// what the launch's asking brought, the limits of its answer or the reason there is none. Every number is
+/// what the launch's asking brought, the limits and the credits of its answer or the reason there is none. Every number is
 /// copied by hand from the recording, so that a card is worked out here with none of the app's code.
 struct RecordedCard {
     let account: Account
@@ -11,6 +11,7 @@ struct RecordedCard {
     var every = 30
     var history: [History] = []
     var answer: [SentReading.Limit] = []
+    var credits: SentReading.Credits?
     var failed: NoReading?
     var zone = RecordedCard.london
 
@@ -42,7 +43,9 @@ struct RecordedCard {
                 limit.used(at: t).map { .init(kind: limit.kind, used: $0, resets: limit.resets.flatMap { $0 > t ? $0 : nil }) }
             }, plan: plan)
         }
-        if !answer.isEmpty { readings.append(SentReading(account: account.id, at: moment, limits: answer, plan: plan)) }
+        if !answer.isEmpty || credits != nil {
+            readings.append(SentReading(account: account.id, at: moment, limits: answer, plan: plan, credits: credits))
+        }
         let asked = failed.map { Asking(account: account.id, at: moment, trigger: .scheduled, took: .seconds(1), outcome: .noReading($0)) }
         return AccountNow(account, readings: readings, asked: asked, words: TimeWords(timeZone: zone, now: moment))
     }
@@ -52,6 +55,8 @@ struct RecordedCard {
     static let london = TimeZone(identifier: "Europe/London")!
     static let newYork = TimeZone(identifier: "America/New_York")!
     static let session = Limit.Kind(model: nil, period: .session), fable = Limit.Kind.modelWeek("Fable")
+
+    static let month = Limit.Kind(model: nil, period: .other(seconds: 2_592_000))
 
     /// A time in November 2026. The 31st day is the first of December.
     static func at(_ day: Int, _ hour: Int, _ minute: Int = 0, _ zone: TimeZone = london) -> Date {
@@ -74,6 +79,9 @@ struct RecordedCard {
         answer: [limit(session, 38, at(26, 16, 45)), limit(.week, 47, at(27, 13)), limit(fable, 8, at(27, 13))])
 
     static let all: [String: [RecordedCard]] = [
+        "credits-only": [
+            RecordedCard(account: .made("Studio", .openai), plan: "Business", credits: .init(count: 312, dollars: 12.48)),
+        ],
         "face": [
             personal,
             RecordedCard(
@@ -143,6 +151,9 @@ struct RecordedCard {
                 ],
                 answer: [limit(session, 8, at(26, 18, 50)), limit(.week, 5, at(32, 12))]),
         ],
+        "other-length": [
+            RecordedCard(account: .made("Client", .openai), plan: "Team", answer: [limit(month, 36, at(41, 10))]),
+        ],
         "spent-back": [
             RecordedCard(
                 account: .made("Spare", .openai), plan: "Pro 20x",
@@ -151,6 +162,20 @@ struct RecordedCard {
                     History(session, [(at(26, 9), 60), (at(26, 11), 100), (at(26, 13, 30), 100)], resets: at(26, 14)),
                 ],
                 answer: [limit(session, 0, at(26, 19)), limit(.week, 40, at(30, 8))]),
+        ],
+        "spent-signed-out": [
+            // The renewal of each is refused for good, which ends the sign-in.
+            RecordedCard(
+                account: .made("Personal", .anthropic, .needsSignIn(failedRevision: nil)),
+                history: [
+                    History(.week, [(at(23, 10), 0), (at(25, 20, 30), 22), (at(25, 21, 30), 22)], resets: at(30, 10)),
+                    History(session, [(at(25, 18), 0), (at(25, 20, 30), 100), (at(25, 21, 30), 100)], resets: at(25, 23)),
+                ],
+                failed: .needsSignIn),
+            RecordedCard(
+                account: .made("Spare", .openai, .needsSignIn(failedRevision: nil)), plan: "Plus",
+                history: [History(.week, [(at(20, 9), 0), (at(25, 19), 100), (at(25, 21), 100)], resets: at(27, 9))],
+                failed: .needsSignIn),
         ],
         "states": [
             personal,

@@ -1,0 +1,12 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Client",
+      "provider": "openai",
+      "signIn": { "access": "client.access", "refresh": "client.refresh", "account": "client-workspace", "received": "2026-11-26 09:00" },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/client-usage.json" }] }
+    }
+  ]
+}

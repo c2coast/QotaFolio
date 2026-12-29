@@ -1,0 +1,23 @@
+# What the card says on Thu 26 Nov 2026 at 14:05 in London, once the launch's poll is answered: an
+# account that runs on credits and has no limit. London keeps UTC in November. Worked by hand:
+#
+# Studio's answer has both windows empty and a balance of 312.5 credits. That is a reading, its first,
+# and it holds no limit: the card has no row, and says so in one sentence. It waits for nothing, so it
+# does not say "Waiting for the first reading." The numbers are the launch's own, so it has no note.
+# "business" is the plan OpenAI's clients print as "Business".
+#
+# Its credits are not in the spoken value. They are the line of the opened card: 312 whole credits at
+# four cents each are $12.48, so "312 credits ($12.48)". CardsTests holds that line.
+#
+# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
+# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
+# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
+# batteries' spoken words say after the name and a colon.
+#
+# With no limit there is no share left to draw, so the battery is the outline and says why.
+
+Studio, ChatGPT
+  Business.
+  The newest reading holds no limit.
+  hover: — its newest reading holds no limit
+  aloud: its newest reading holds no limit

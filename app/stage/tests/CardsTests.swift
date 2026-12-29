@@ -96,6 +96,18 @@ struct CardsTests {
             ]))
     }
 
+    /// The money is on the opened card alone, which `says.txt` does not write. Worked by hand in the head of
+    /// `credits-only/says.txt`: 312 whole credits at four cents each.
+    @Test(.timeLimit(.minutes(1)))
+    func `the opened card of an account that runs on credits alone says its credits`() async throws {
+        let launched = try await Launched(Recordings.folder("credits-only"))
+        defer { launched.remove() }
+        await launched.asked()
+        let words = TimeWords(timeZone: launched.recording.zone, now: launched.recording.moment)
+        #expect(launched.catalog.accounts.map { launched.now($0, words: words).spend } == ["312 credits ($12.48)"])
+        await launched.stop()
+    }
+
     /// Two states with no account to draw that no recording shows, because no launch ends in them: the app
     /// refuses to hide the last account, and shows nothing before its list is read.
     @Test(.timeLimit(.minutes(1)))

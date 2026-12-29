@@ -1,0 +1,50 @@
+# What each card says on Thu 26 Nov 2026 at 14:05 in London, once the launch has asked each account: two
+# accounts that were used up on Wednesday evening, before the Mac was shut for the night, and whose
+# sign-ins no longer work. One's reset has passed since, and the other's is still to come. London keeps UTC in November.
+# Worked by hand:
+#
+# Personal was last read Wed 21:30, with its session spent since 20:30, until Wed 23:00. That time has
+# passed, so the account is no longer called used up: the header does not say "Back at", the value does
+# not say "Spent", and the session's row says its reset and that nothing was read since. Its access token
+# ran out at 05:00, and the launch's renewal of it is refused for good, invalid_grant, so no usage
+# request is sent. The account needs a new sign-in, and the asking's sentence says so. The header and
+# the value say how old the numbers are, "As of Wed 21:30".
+#
+# Its week began Mon 23 Nov 10:00, 59 h 30 min before 21:30: 22 points is 0.3697 an hour. The line from 0
+# to 22 at 20:30 rises 0.376 an hour and then stands still, so the last three hours moved 0.75 and the
+# pace decides. 108 h 30 min to Mon 10:00 add 40.12: 62.12, 38 left. At 21.5 points and the step's higher
+# pace, or 22.5 and the lower, it does not reach 100 either, so it speaks.
+#
+# Spare was last read Wed 21:00, with its week spent since 19:00, until Fri 27 Nov 09:00. That is still
+# to come, so the account is used up: the header says "Back at Fri 09:00", the value says it before the
+# rows, and the week's row says "spent" in the place of a forecast. Its usage request is refused, 401,
+# and so is the renewal it then tries. The header has room for one thing and says when the account is
+# back, and the value says that the numbers are Wednesday's too. "plus" is the plan OpenAI's clients
+# print as "Plus".
+#
+# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
+# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
+# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
+# batteries' spoken words say after the name and a colon.
+#
+# Both accounts need a sign-in, so each battery is the outline and says that alone: neither Personal's 78
+# left of the week on Wednesday nor when Spare's week is back.
+
+Personal, Anthropic
+  Weekly, 22% used, resets Mon 10:00, lasts with about 38% left.
+  Session, reset Wed 23:00, not read since.
+  No reading at Thu 14:05. The account needs a new sign-in.
+  Numbers as of Wed 21:30.
+  note: As of Wed 21:30
+  hover: — needs sign-in
+  aloud: needs sign-in
+
+Spare, ChatGPT
+  Plus.
+  Spent, back at Fri 09:00.
+  Weekly, 100% used, resets Fri 09:00, spent.
+  No reading at Thu 14:05. The account needs a new sign-in.
+  Numbers as of Wed 21:00.
+  note: Back at Fri 09:00
+  hover: — needs sign-in
+  aloud: needs sign-in

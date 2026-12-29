@@ -1,0 +1,12 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Studio",
+      "provider": "openai",
+      "signIn": { "access": "studio.access", "refresh": "studio.refresh", "account": "studio-workspace", "received": "2026-11-26 09:00" },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/studio-usage.json" }] }
+    }
+  ]
+}
