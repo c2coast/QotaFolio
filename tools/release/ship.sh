@@ -8,7 +8,7 @@
 #   ship.sh triage <crash-file>    Reads a crash against the kept dSYMs, or prints the last notary log.
 #
 # `--method development` rehearses the mechanics with the local development
-# certificate; notarize, staple and draft refuse under it. The default is
+# certificate; `ship` then stops after verify, and notarize refuses. The default is
 # developer-id, which signs through the cloud-managed certificate. An App Store
 # Connect API key cannot cloud-sign a Developer ID identity, so that export
 # authenticates with the Apple ID signed into Xcode and the key notarizes only.
@@ -38,7 +38,6 @@ OUT="$ROOT/.artifacts/release/$VERSION-$BUILD"
 DERIVED="$OUT/DerivedData"
 ARCHIVE="$OUT/QotaFolio.xcarchive"
 APP="$OUT/export/QotaFolio.app"
-DMG="$OUT/QotaFolio-$VERSION.dmg"
 ZIP="$OUT/QotaFolio-$VERSION.zip"
 # shellcheck source=tools/release/publish.sh
 . "$ROOT/tools/release/publish.sh"
@@ -250,44 +249,11 @@ package() {
     say "packaged: $ZIP ($(du -h "$ZIP" | cut -f1 | tr -d ' ')), Gatekeeper-accepted from the archive"
 }
 
-# --- dmg: lays the stapled app and an Applications shortcut on a compressed disk image.
-dmg() {
-    say "building the disk image"
-    local stage="$OUT/dmg-stage"
-    rm -rf "$stage" "$DMG"
-    mkdir -p "$stage"
-    cp -R "$APP" "$stage/QotaFolio.app"
-    ln -s /Applications "$stage/Applications"
-    hdiutil create -volname "QotaFolio" -srcfolder "$stage" -ov -format UDZO "$DMG" \
-        > "$(log dmg)" 2>&1 || fail "hdiutil did not build the image"
-    rm -rf "$stage"
-    say "built: $DMG ($(du -h "$DMG" | cut -f1 | tr -d ' '))"
-}
-
-# --- staple: submits the image to Apple and fixes its ticket, so the download answers offline.
-staple() {
-    [ "$METHOD" = "developer-id" ] || fail "nothing to staple on a $METHOD build"
-    say "submitting the image to Apple"
-    xcrun notarytool submit "$DMG" --key "$KEY_PATH" --key-id "$KEY_ID" --issuer "$ISSUER" \
-        --wait --output-format json > "$OUT/notarization.json" 2> "$(log notarize)" \
-        || fail "the image submission failed; read $OUT/logs/notarize.log"
-    local id status
-    id=$(python3 -c "import json;print(json.load(open('$OUT/notarization.json'))['id'])")
-    status=$(python3 -c "import json;print(json.load(open('$OUT/notarization.json'))['status'])")
-    xcrun notarytool log "$id" --key "$KEY_PATH" --key-id "$KEY_ID" --issuer "$ISSUER" \
-        > "$OUT/notarization-log.json" 2>/dev/null || true
-    [ "$status" = "Accepted" ] || fail "Apple answered $status for the image; read $OUT/notarization-log.json"
-    xcrun stapler staple "$DMG" > "$(log staple)" 2>&1 || fail "stapling the image failed; read $OUT/logs/staple.log"
-    xcrun stapler validate "$DMG" >/dev/null || fail "the image's stapled ticket does not validate"
-    say "image notarized ($id), stapled, and validated"
-}
-
 # --- triage: reads a crash with the kept dSYMs, or shows the last notary log.
 triage() {
     if [ $# -ge 1 ] && [ -f "$1" ]; then
         exec axsym crash --format=summary --dsym-paths "$ARCHIVE/dSYMs" "$1"
     fi
-    [ -f "$OUT/notarization-log.json" ] && exec cat "$OUT/notarization-log.json"
     [ -f "$OUT/notarization-app-log.json" ] && exec cat "$OUT/notarization-app-log.json"
     fail "give me a crash file, or run notarize first for a log to read"
 }
@@ -318,9 +284,9 @@ main() {
         health) health;;
         triage) triage "$@";;
         export) require_settings; export_app "$@";;
-        archive|verify|package|dmg|notarize|staple|appcast|notes|draft|preflight|ship)
+        archive|verify|package|notarize|appcast|notes|draft|preflight|ship)
             require_settings; "$cmd" "$@";;
-        *) fail "unknown step: $cmd (health preflight archive export verify notarize package notes appcast draft ship triage; dmg and staple build an optional disk image)";;
+        *) fail "unknown step: $cmd (health preflight archive export verify notarize package notes appcast draft ship triage)";;
     esac
 }
 # Sourced, the file only defines its steps, so a test can call one.
