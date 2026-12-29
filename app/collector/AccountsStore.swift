@@ -142,10 +142,11 @@ import QotaFolioCore
             history?.forget(id)
             manualPending.remove(id)
         }
+        var attended: [AccountID] = []
         for account in accounts {
             guard let before = loops[account.id]?.config else {
                 loops[account.id] = AccountLoop(account)
-                if isRunning { attend(account.id, .accountAdded) }
+                attended.append(account.id)
                 continue
             }
             precondition(before.provider == account.provider, "provider changes require remove and add with a fresh account ID")
@@ -158,13 +159,17 @@ import QotaFolioCore
                 loops[account.id]?.cancel()
                 loops[account.id]?.reconnected()
                 history?.signedInAgain(account.id)
-                if isRunning { attend(account.id, .accountAdded) }
+                attended.append(account.id)
             } else if case .connected = before.authorizationState, case .needsReauthentication = account.authorizationState {
                 loops[account.id]?.cancel()
+                // Only a new sign-in, or the next launch, has it asked again: a catalog that merely says connected does not.
+                loops[account.id]?.last = .noReading(.needsSignIn)
                 manualPending.remove(account.id)
             }
         }
-        // Once every account is as the catalog has it, so what a Refresh ended here says it read is true of them all.
+        // Once every account is as the catalog has it, because an attention can end a Refresh too, and what the Refresh
+        // says it read is taken from them all.
+        if isRunning { for id in attended { attend(id, .accountAdded) } }
         completeManualCycleIfReady()
         updateActivityLease()
     }

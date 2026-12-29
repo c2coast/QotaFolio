@@ -9,7 +9,7 @@ nonisolated struct AccountLoop: Sendable {
     var config: AccountConfig
     var pace: AccountPace
     /// How the last asking of this sign-in ended: with a reading, or with the reason there is none. Nil until one
-    /// has ended.
+    /// has ended. Once the catalog says the sign-in itself has ended, it is that a sign-in is needed, until a new one.
     var last: Asking.Outcome?
     /// The sign-in the provider refused after one refresh. A 401 on it is not refreshed again: that would spend the
     /// person's rate limit proving the same thing.
@@ -20,6 +20,7 @@ nonisolated struct AccountLoop: Sendable {
     init(_ config: AccountConfig) {
         self.config = config
         pace = AccountPace(provider: Provider(config.provider))
+        if case .needsReauthentication = config.authorizationState { last = .noReading(.needsSignIn) }
     }
 
     /// Whether the app asks for the account at all: it is signed in, and its last asking did not leave it needing
@@ -178,8 +179,9 @@ nonisolated struct Ending: Sendable {
         case .providerFailure(.configuration, _), .vaultFailure(.credentialUnavailable, _), .vaultFailure(.providerMismatch, _):
             outcome = .noReading(.misconfigured)
         case .vaultFailure(.reauthenticationRequired, _):
-            // The asking found out first, but what the account is stays the catalog's: the vault told it, and the
-            // reconcile that follows says so here. Until then this outcome keeps the account from being asked.
+            // The asking found out first, but what the account is stays the catalog's, and the vault told it. No
+            // reconcile follows by itself: the store is told at launch, after a removal, after a finished sign-in and
+            // after a duplicate is dropped. Until the next of them, this outcome alone keeps the account from being asked.
             outcome = .noReading(.needsSignIn)
         case .vaultFailure(.accountRemoved, _):
             break
