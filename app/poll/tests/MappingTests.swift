@@ -27,7 +27,7 @@ struct MappingTests {
             credits: .init(count: 7, dollars: 0.7))
     }
 
-    /// The same poll as the old tree's card reads it.
+    /// The same poll as `qota status` reads it.
     var poll: UsageSnapshot {
         UsageSnapshot(
             provider: .anthropic,
@@ -52,7 +52,7 @@ struct MappingTests {
         #expect(limits.map { $0.resets?.instant } == resets)
     }
 
-    @Test("A reading goes into the store as an asking and comes back to the card's snapshot whole")
+    @Test("A reading goes into the store as an asking and comes back to the old tree's snapshot whole")
     func throughTheStore() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)
         let asking = try #require(Asking(account: id, at: t - 2, trigger: .scheduled, took: .milliseconds(1400), reading: sent, phase: .current))

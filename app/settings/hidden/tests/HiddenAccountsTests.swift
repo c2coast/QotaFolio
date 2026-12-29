@@ -40,7 +40,6 @@ struct HiddenAccountsTests {
             order: order,
             needsSignIn: false,
             level: AccountLevel.make(provider: .anthropic, needsSignIn: false, hasSetupIssue: false, isWaitingForFirstReading: true, snapshot: nil),
-            windows: [],
             observedAt: nil,
             planName: nil
         )

@@ -1,36 +1,5 @@
 import Foundation
 
-/// One window of one account, as `qota status` prints it: the provider's own name for the
-/// limit, what is spent of it, and when it comes back. Nothing here predicts.
-public nonisolated struct SurfaceWindow: Hashable, Sendable, Identifiable {
-    /// `UsageReading.id` — the provider's scope and the window's length. The same key the
-    /// history keeps the window's trace under.
-    public let id: String
-    /// The provider's display name for a scoped limit; `nil` for an account-wide one.
-    public let scope: String?
-    public let period: UsagePeriod
-    /// Percent used, clamped to `0...100`.
-    public let usedPercent: Double
-    public let resetsAt: Date?
-
-    public init(reading: UsageReading) {
-        id = reading.id
-        scope = reading.scope
-        period = reading.period
-        usedPercent = min(100, max(0, reading.window.usedPercent))
-        resetsAt = reading.window.resetsAt
-    }
-
-    /// Nothing left to spend in this window: the floored remaining percentage is zero.
-    public var isSpent: Bool { remainingPercent(fromUsedPercent: usedPercent) == 0 }
-
-    /// The whole number `qota` prints. Floored, so a window at 37.2 % reads 37 and never
-    /// overstates what is gone; a spent window reads 100 whatever the decimals said.
-    public var wholePercentUsed: Int {
-        isSpent ? 100 : Int(usedPercent.rounded(.down))
-    }
-}
-
 /// One account, as `qota status` prints it.
 public nonisolated struct SurfaceAccount: Hashable, Sendable, Identifiable {
     public let id: AccountID
@@ -42,8 +11,6 @@ public nonisolated struct SurfaceAccount: Hashable, Sendable, Identifiable {
     /// The grant has lapsed, by the catalog's word. The last known numbers may still be here.
     public let needsSignIn: Bool
     public let level: AccountLevel
-    /// Every window the provider reported whose number can be drawn, in the provider's order.
-    public let windows: [SurfaceWindow]
     /// When the numbers were true. `nil` when there are none.
     public let observedAt: Date?
     public let planName: String?
@@ -55,7 +22,6 @@ public nonisolated struct SurfaceAccount: Hashable, Sendable, Identifiable {
         order: Int,
         needsSignIn: Bool,
         level: AccountLevel,
-        windows: [SurfaceWindow],
         observedAt: Date?,
         planName: String?
     ) {
@@ -65,7 +31,6 @@ public nonisolated struct SurfaceAccount: Hashable, Sendable, Identifiable {
         self.order = order
         self.needsSignIn = needsSignIn
         self.level = level
-        self.windows = windows
         self.observedAt = observedAt
         self.planName = planName
     }
@@ -118,20 +83,10 @@ public nonisolated struct SurfaceReading: Hashable, Sendable {
                         isWaitingForFirstReading: true,
                         snapshot: snapshot
                     ),
-                    windows: snapshot.map(Self.windows(in:)) ?? [],
                     observedAt: snapshot?.fetchedAt,
                     planName: snapshot?.planName
                 )
             }
         self.init(accounts: accounts, readAt: now)
-    }
-
-    /// Every window one snapshot reports whose number can be projected onto `0...100`, in the
-    /// order the provider reports them. Nothing is invented for a window the provider did not
-    /// send.
-    public static func windows(in snapshot: UsageSnapshot) -> [SurfaceWindow] {
-        snapshot.readings
-            .filter { remainingPercent(fromUsedPercent: $0.window.usedPercent) != nil }
-            .map(SurfaceWindow.init(reading:))
     }
 }

@@ -86,7 +86,7 @@ targets:
       - path: app/poll
         excludes: ["tests/**"]
       - path: app/accounts
-        excludes: ["tests/**", "StoredUsage.swift"]
+        excludes: ["tests/**", "StoredUsage.swift", "StatusNow.swift"]
       # The vault: the one code that touches the Keychain. Only this framework and AppTests compile it;
       # qota holds no token.
       - path: app/vault
@@ -181,6 +181,8 @@ targets:
       - app/poll/Sent.swift
       - app/accounts/StoredAccounts.swift
       - app/accounts/StoredUsage.swift
+      # What `status` still reads of an account now, until the command says Kit's whole account.
+      - app/accounts/StatusNow.swift
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
       - app/clock
       - app/stage/StageClock.swift
@@ -966,10 +968,7 @@ targets:
       - path: app/signin
         excludes: ["system/**"]
       - app/views/menubar/Strip.swift
-      - app/views/menubar/StripChoice.swift
       - app/views/menubar/tests
-      # What a card says, which the stage's test reads for every recording.
-      - app/views/panel/CardWords.swift
       # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
       - app/hub/host
       # The app's side of the Health list, with its tests, and the connection it reads, which the tests press. The

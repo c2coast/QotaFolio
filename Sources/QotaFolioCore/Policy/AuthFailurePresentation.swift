@@ -4,8 +4,7 @@ import Foundation
 // sign-in and the DeviceCodeStartFailure.rateLimited retry gate — is projected here, as a pure function of the
 // failure, the kind of sign-in, the provider's name and now.
 //
-// Every comparable projection in this app (AccountAccessibilityPresentation, AccountFace,
-// RetryCountdown) is a pure nonisolated function in Policy, and so is this one.
+// RetryCountdown, the comparable projection, is a pure nonisolated function in Policy, and so is this one.
 //
 // The retry gate's deadline is not held here. AddFlowView renders every `.failed` phase from ONE ViewBuilder branch, so
 // SwiftUI reuses the view identity across successive failures and a `@State` initial value is discarded for an identity
