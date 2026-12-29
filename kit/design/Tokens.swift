@@ -164,11 +164,31 @@ public enum Tokens {
         /// account has a plan line.
         public static let headerHeight: Double = 30
     }
-    /// The Deck's window over the iTerm2 window: the glass the page lies on.
+    /// The Deck's window over the iTerm2 window: the glass the page lies on, and the hide button over the
+    /// page. Where the button lies is not a value here: Zone.hideSquare in app/deck/window/Gesture.swift
+    /// works it out from the bands that resize the Deck.
     public enum DeckWindow {
         /// The glass's corner, concentric with the cards: the card's corner of 10 plus the grid's padding of
         /// 8, so glass and padding make one shape.
         public static let corner: Double = 18
+        /// The hide button's disc, and the square that takes its press: what a person sees is what he
+        /// presses. No wider, because it lies where the first card's words start: at 16 it takes the edge of
+        /// the first letter of the card's name, and at 20 two letters.
+        public static let hideSize: Double = 16
+        /// The size of the cross on the hide button, half its disc.
+        public static let hideCross: Double = 8
+        /// The hide button's disc: a flat grey, as the Mac draws the round button that clears a search field.
+        /// Solid, because it lies over a card's words and they must not show through it. The one grey serves
+        /// both looks with no edge and no shadow: it stands 4 to 1 off a light card and more than 3 to 1 off
+        /// a dark one, and white on it is 4.5 to 1. Increase Contrast takes it toward black on light and
+        /// toward white on dark.
+        public static let hideDisc = Looks<Colour>(light: .srgb(0x767676), lightIncreased: .srgb(0x4A4A4A), dark: .srgb(0x767676), darkIncreased: .srgb(0xD6D6D6))
+        /// The disc while the mouse holds it down, a step darker, so the press is felt before the Deck goes.
+        /// The disc goes back when the mouse leaves it, which says that letting go there does nothing.
+        public static let hideDiscPressed = Looks<Colour>(light: .srgb(0x525252), lightIncreased: .srgb(0x262626), dark: .srgb(0x525252), darkIncreased: .srgb(0xA6A6A6))
+        /// The cross on the disc: white, and black on the near white disc of a dark look with Increase
+        /// Contrast.
+        public static let hideCrossInk = Looks<Colour>(light: .white(1), lightIncreased: .white(1), dark: .white(1), darkIncreased: .black(1))
     }
     /// Always the system font, with no tracking of its own, so the font's own optical size and tracking
     /// apply. Four sizes, 10 to 13 points, for words, and three for symbols. Every number that changes has

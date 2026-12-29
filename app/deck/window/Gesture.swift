@@ -1,9 +1,13 @@
 import CoreGraphics
 import Foundation
+import Kit
 
-/// What a press on the Deck does: the whole Deck moves it, a band along each edge resizes that edge, and a square
-/// in each corner resizes both edges. A flat list of nine, so a zone that cannot happen cannot be written.
+/// What a press on the Deck does: the whole Deck moves it, a band along each edge resizes that edge, a square in each
+/// corner resizes both edges, and the hide button's square hides it. A flat list of ten, so a zone that cannot happen
+/// cannot be written.
 public nonisolated enum Zone: Equatable, Sendable, CaseIterable {
+    /// The hide button. A press here starts no `Gesture`: it hides the Deck when it is let go here too.
+    case hide
     case move
     case left, right, bottom, top
     case bottomLeft, bottomRight, topLeft, topRight
@@ -12,9 +16,22 @@ public nonisolated enum Zone: Equatable, Sendable, CaseIterable {
     public static let edgeBand: Double = 6
     public static let cornerSquare: Double = 16
 
+    /// The hide button's square in a Deck of `size`, in the Deck's own space: at the top left, against the left edge's
+    /// band and under the top left corner's square. There it takes no point from a resize, and lies beside the first
+    /// card's name more than on it. Nil in a Deck too small to hold it clear of every band and corner, which is one
+    /// narrower than 28 points or shorter than 48: such a Deck keeps its resizes and has no button. No Deck on screen
+    /// is that small, because its smallest cards are 92 by 46 in a grid with 8 around it.
+    public static func hideSquare(in size: CGSize) -> CGRect? {
+        let clear = CGRect(origin: .zero, size: size).insetBy(dx: edgeBand, dy: cornerSquare)
+        let side = Tokens.DeckWindow.hideSize
+        let square = CGRect(x: edgeBand, y: size.height - cornerSquare - side, width: side, height: side)
+        return clear.contains(square) ? square : nil
+    }
+
     /// The zone under a point in the Deck, which is `size` big. The point is in the Deck's own space: its origin at
-    /// the Deck's bottom left, y growing up. A point outside the Deck is in no zone.
-    public static func at(_ point: CGPoint, in size: CGSize) -> Zone? {
+    /// the Deck's bottom left, y growing up. A point outside the Deck is in no zone. `hideShows` says whether the hide
+    /// button is on the Deck now: a press where a person sees no button is a press on the Deck.
+    public static func at(_ point: CGPoint, in size: CGSize, hideShows: Bool) -> Zone? {
         guard point.x >= 0, point.y >= 0, point.x <= size.width, point.y <= size.height else { return nil }
         func side(_ p: Double, _ length: Double, _ band: Double) -> (low: Bool, high: Bool) {
             let low = p < band && p <= length - p
@@ -33,7 +50,7 @@ public nonisolated enum Zone: Equatable, Sendable, CaseIterable {
         case (_, true, _, _): return .right
         case (_, _, true, _): return .bottom
         case (_, _, _, true): return .top
-        default: return .move
+        default: return hideShows && hideSquare(in: size)?.contains(point) == true ? .hide : .move
         }
     }
 

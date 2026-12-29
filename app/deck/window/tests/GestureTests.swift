@@ -9,7 +9,7 @@ struct GestureTests {
 
     @Test("The whole Deck moves it, an edge band of 6 resizes that edge, and a corner square of 16 resizes both")
     func zones() {
-        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size) }
+        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size, hideShows: true) }
         #expect(at(200, 100) == .move)
         #expect(at(3, 100) == .left)
         #expect(at(397, 100) == .right)
@@ -26,7 +26,7 @@ struct GestureTests {
 
     @Test("A band is 6 points and a corner is 16, and the point at the limit is outside both")
     func limits() {
-        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size) }
+        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size, hideShows: true) }
         #expect(at(5.9, 100) == .left)
         #expect(at(6, 100) == .move)
         #expect(at(394.1, 100) == .right)
@@ -43,14 +43,14 @@ struct GestureTests {
 
     @Test("A point outside the Deck is in no zone")
     func outside() {
-        #expect(Zone.at(CGPoint(x: -1, y: 100), in: Self.size) == nil)
-        #expect(Zone.at(CGPoint(x: 200, y: 201), in: Self.size) == nil)
+        #expect(Zone.at(CGPoint(x: -1, y: 100), in: Self.size, hideShows: true) == nil)
+        #expect(Zone.at(CGPoint(x: 200, y: 201), in: Self.size, hideShows: true) == nil)
     }
 
     @Test("Each zone says which edges it pulls")
     func sides() {
         let pulls = Zone.allCases.map { "\($0.xSide),\($0.ySide)" }
-        #expect(pulls == ["0,0", "-1,0", "1,0", "0,-1", "0,1", "-1,-1", "1,-1", "-1,1", "1,1"])
+        #expect(pulls == ["0,0", "0,0", "-1,0", "1,0", "0,-1", "0,1", "-1,-1", "1,-1", "-1,1", "1,1"])
     }
 
     // The Deck's frame at the grab, and the mouse at 500,300, on a Smallest that is no obstacle.
