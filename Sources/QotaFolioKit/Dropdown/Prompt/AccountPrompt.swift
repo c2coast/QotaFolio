@@ -246,15 +246,6 @@ public nonisolated func promptedAccount(
 
     public init() {}
 
-    /// What the panel's height depends on. See `AccountPromptStep`.
-    public var step: AccountPromptStep? {
-        switch prompt {
-        case .rename?: .rename(isRefused: refusal != nil)
-        case .remove?: .remove(isRefused: refusal != nil)
-        case nil: nil
-        }
-    }
-
     /// The sentence a refused prompt prints, or nil while nothing has been refused.
     public var refusalReason: String? {
         refusal.map(accountPromptRefusalReason)

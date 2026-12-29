@@ -1,22 +1,7 @@
 import SwiftUI
 import QotaFolioCore
 
-/// How the card list tells the panel its height has changed.
-///
-/// A card whose content changes — a window the provider added, a state line, an instrument opened
-/// — changes the height of the glass, and the panel's window is clear, so what is drawn in it is
-/// the only outline AppKit has to work from. The list measures itself and calls this; the panel
-/// publishes the new outline.
-private struct RequestPanelResizeKey: EnvironmentKey {
-    static let defaultValue: @MainActor () -> Void = {}
-}
-
 extension EnvironmentValues {
-    var requestPanelResize: @MainActor () -> Void {
-        get { self[RequestPanelResizeKey.self] }
-        set { self[RequestPanelResizeKey.self] = newValue }
-    }
-
     /// The person's locale, calendar and clock, as one value the words are spelled with.
     var sentenceStyle: SentenceStyle {
         SentenceStyle(locale: locale, calendar: calendar, timeZone: timeZone)

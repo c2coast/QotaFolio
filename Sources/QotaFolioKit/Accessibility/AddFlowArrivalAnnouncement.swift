@@ -29,8 +29,8 @@ public nonisolated func spokenDeviceCode(_ userCode: String) -> String {
 /// bracketed by two sentences that ARE heard: the hand-off above them and the outcome below.
 /// Announcing them would be a running commentary, which for a screen-reader user is worse than
 /// nothing: each announcement interrupts the last, and the one that matters arrives in fragments.
-/// The app's own grain agrees — `PanelFlowStep` collapses all three progress phases into one step,
-/// because they are one step, and `AuthProgressStep` renders all three from one view.
+/// The app's own grain agrees: `AuthProgressStep` renders all three progress phases from one view,
+/// because they are one step.
 ///
 /// `.connected` is silent for a different reason: it has an owner. `AddFlowPresenting`'s
 /// `pendingConnectedAnnouncement` is set on every completed add and consumed atomically by whoever
