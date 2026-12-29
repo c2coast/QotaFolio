@@ -12,6 +12,7 @@ the stand-in model (standin-model.py) on 127.0.0.1.
   six    six Bash calls and an answer.
   usagetool  one Bash call, then the plugin's usage tool. It needs --plugin and --qota, as roomtool does. With
          --limits its call of qota carries the week. Without, the session has no week, and the text names no account.
+         QF_USAGE_INPUT, a JSON object, is the input the model gives the tool, such as {"agents": [...]}. None by default.
   roomtool  the main loop launches one agent, then calls the plugin's room tool: the tool's result is in the
          request that follows its call, in dump/.
   cast <name>  the cast tools/standin-casts/<name>.py: agents with their own scripts, in plain words. The stand-in

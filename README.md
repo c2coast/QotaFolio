@@ -22,16 +22,17 @@ These pictures are of version 1.0.0, before the forecast.
 
 Press **Connect Claude Code**, in the panel's first steps or in **Settings → Health**. Claude then has two tools:
 
-- `usage` is how much each of your accounts has left, with the forecast. QotaFolio asks Claude to read it before it launches two or more agents.
+- `usage` is how much each of your accounts has left, with the forecast. Given a launch of agents, by their count, model and effort, it answers with a projection: the share of each Claude account's limits that the launch is likely to take, worked out from your own agents' work. QotaFolio asks Claude for it before a large launch, a workflow or about ten agents or more.
 - `room` is every agent of the session that has not ended, with its model, its effort, how full its context is and what it is doing now.
 
 While agents work in iTerm2, **the Deck** shows one card for each of them over the window. If you allow QotaFolio to read iTerm2's panes, the cards sit on the agents' own rows. It stores none of the text it reads. Drag the Deck where you want it, or double-click it to send it home. **Settings → General → Agents** turns it off.
 
-QotaFolio also keeps a record of how much work your sessions and their agents do. The record stays on your Mac.
+The projection rests on a record of how much work your sessions and their agents do, which QotaFolio keeps from the day you connect Claude Code. The record stays on your Mac.
 
 ## In Terminal
 
 - `qota status` prints what the cards say.
+- `qota usage 6 opus high` prints the projection of a launch of six Opus agents at high effort. Add minutes when you know how long they run, as in `6 opus high 60`, and more groups after it.
 - `qota room` prints every agent of your Claude Code sessions.
 - `qota doctor` prints the Health list: what is set up, what has stopped working, and the step to take. **Settings → Health** shows the same list.
 
