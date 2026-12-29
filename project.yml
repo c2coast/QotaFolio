@@ -154,6 +154,9 @@ targets:
       # The Deck's switch: the one place that says whether each session's Deck may be on screen.
       - path: app/settings/deck
         excludes: ["tests/**"]
+      # How tall the panel's cards are: the one preference, which the footer's menu sets and the panel reads.
+      - path: app/settings/cards
+        excludes: ["tests/**"]
       # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each iTerm2 window
       # or session's pane that shows one. Compiled here beside the hub's hold, so the app holds one copy of the Deck's
       # libraries.
@@ -976,6 +979,7 @@ targets:
       - app/settings/legacy/tests
       - app/settings/hidden/tests
       - app/settings/deck/tests
+      - app/settings/cards/tests
       - app/main/tests
       - app/recorder/tests
       - app/poll/tests
