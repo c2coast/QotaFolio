@@ -1,7 +1,9 @@
 # Which stacks of the landing check read each path. A prefix is a plain path prefix, and case matters.
 # A path that the rules of checks/ read lists node, because the rules are node tests. A new top-level
-# folder adds its prefix in the pull request that brings it. The one shell test is tools/tests/test-start.sh, which builds
-# and starts each tool, in minutes: the paths that say how a tool is built, linked and called list shell.
+# folder adds its prefix in the pull request that brings it.
+# The shell test is tools/tests/test-start.sh, which builds programs of tools/ and starts them, in minutes. The paths
+# that say how they are built, linked and called list shell. recordings/ does too, because the test reads
+# recordings/room/cards-3 and recordings/usage/empty.
 [paths]
 "Sources/" = ["swift", "node"]
 "kit/" = ["swift", "node"]
@@ -15,7 +17,7 @@
 "design/" = ["node"]
 "deck/" = ["swift", "node"]
 "tools/" = ["swift", "node", "shell"]
-"recordings/" = ["swift", "node"]
+"recordings/" = ["swift", "node", "shell"]
 "Makefile" = []
 "docs/" = ["node"]
 "CLAUDE.md" = ["node"]

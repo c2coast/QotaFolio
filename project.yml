@@ -82,9 +82,11 @@ targetTemplates:
       base:
         SKIP_INSTALL: "YES"
   # A program of tools/. It is started from the folder that the build puts it in, and never from a bundle, so it looks
-  # for its libraries there: a framework of this project is beside it, and a package's framework, such as GRDB's, is in
-  # PackageFrameworks. Xcode adds the second path by itself to a Debug build, and to a Release build it adds none, so a
-  # Release tool without these lines builds and does not start. tools/tests/test-start.sh starts each tool.
+  # for its libraries there. A framework of this project is beside it, and so is a package's binary framework, such as
+  # Sparkle's. A framework that the build makes from a package's source, such as GRDB's, is in PackageFrameworks. Xcode
+  # adds that second path by itself to a Debug build, and to a Release build it adds none, so without these lines a
+  # Release tool that links a package's framework builds and does not start. A new tool needs this template, a script in
+  # tools/ that ends in exec "$tool", and a line in tools/tests/test-start.sh, which starts each.
   Tool:
     type: tool
     platform: macOS
