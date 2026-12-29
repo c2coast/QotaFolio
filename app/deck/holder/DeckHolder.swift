@@ -103,11 +103,11 @@ public final class DeckHolder {
     public var reads: (focused: Int, panes: Int, cpu: Double) { panes.counts }
 
     /// Reads the hub's decks and the switch until `stop`. Each stream has this one reader.
-    public func start(decks: AsyncStream<[Deck]>, isOn: AsyncStream<Bool>) {
+    public func start(decks: AsyncStream<[Deck]>, choices: AsyncStream<DeckChoices>) {
         guard reading.isEmpty else { return }
         reading = [
             Task { [weak self] in for await value in decks { self?.take(value) } },
-            Task { [weak self] in for await on in isOn { self?.turn(on) } },
+            Task { [weak self] in for await next in choices { self?.turn(next.byDefault) } },
         ]
     }
 

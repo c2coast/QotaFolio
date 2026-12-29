@@ -11,8 +11,8 @@ final class AppContainer {
     /// The Room's socket. The app holds it while it holds the single-instance lease, which the delegate took
     /// before it made this container and lets go only after `beginOrdinaryTermination`.
     private let hub: AppHub
-    /// The Decks over iTerm2's windows: the one reader of the hub's decks and of the Deck's switch. None when the
-    /// bundle holds no page.
+    /// The Decks over iTerm2's windows: the one reader of the hub's decks and of the Deck's switch. None in a lane whose
+    /// launch did not ask for the Deck, and when the bundle holds no page.
     private let decks: DeckHolder?
     #if DEBUG
     /// What a lane's Decks show, for `qfv deck`, when its launch names a file.
@@ -38,9 +38,13 @@ final class AppContainer {
         // Connect makes the link, and the board reads the lines again at once, so the line says what the press did.
         runtime.health.attach(read: { health.lines(weeks: await hub.weeks()) },
                               connectClaudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.connect() })
-        decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
-        if decks == nil {
-            Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
+        if runtime.deckSwitch.allowedHere {
+            decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
+            if decks == nil {
+                Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
+            }
+        } else {
+            decks = nil
         }
         #if DEBUG
         if let decks, let deckReport { self.deckReport = DeckReport(holder: decks, file: deckReport) }
@@ -116,11 +120,6 @@ final class AppContainer {
         runtime.ordinaryTerminationIsAllowed
     }
 
-    /// The one place that says whether the Deck may be on screen, and tells when that changes.
-    var deckSwitch: DeckSwitch {
-        runtime.deckSwitch
-    }
-
     func start() {
         runtime.start()
         hub.start()
@@ -128,7 +127,7 @@ final class AppContainer {
         #if DEBUG
         if let deckReport { told = deckReport.tee(told) }
         #endif
-        decks?.start(decks: told, isOn: deckSwitch.changes())
+        decks?.start(decks: told, choices: runtime.deckSwitch.changes())
     }
 
     /// Puts the panel in front of a user who just asked for an app that is already running.

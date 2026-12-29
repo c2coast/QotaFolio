@@ -154,9 +154,9 @@ struct HolderTests {
     func startAndStop() async {
         let mac = Mac(), holder = mac.holder()
         let (decks, told) = AsyncStream.makeStream(of: [Deck].self, bufferingPolicy: .bufferingNewest(1))
-        let (isOn, turned) = AsyncStream.makeStream(of: Bool.self, bufferingPolicy: .bufferingNewest(1))
-        holder.start(decks: decks, isOn: isOn)
-        turned.yield(true)
+        let (choices, turned) = AsyncStream.makeStream(of: DeckChoices.self, bufferingPolicy: .bufferingNewest(1))
+        holder.start(decks: decks, choices: choices)
+        turned.yield(DeckChoices(byDefault: true))
         told.yield([Self.deck("a", agents: 2)])
         for _ in 0..<1000 where mac.made.isEmpty { await Task.yield() }
         #expect(mac.made.map(\.said) == [["show", "offer 2"]])

@@ -62,6 +62,10 @@ public final class AppHub {
         }
     }
 
+    /// The process with this id now, as the kernel says it, for the Deck's switch. The app's shell links no library of
+    /// the hub's, so it asks here.
+    public nonisolated static func stamp(of pid: Int32) -> ProcessStamp? { ProcessTable.stamp(of: pid) }
+
     /// The week of each session in the Room now, for the Health list that Settings shows.
     public func weeks() async -> [SessionWeek] {
         await hub.weeks
