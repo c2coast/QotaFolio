@@ -7,7 +7,7 @@ import Testing
 /// spans, and a reading given twice. Each expected value is worked by hand.
 @Suite("The Recorder")
 struct RecorderTests {
-    let account = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
+    let account = AccountID("00000000-0000-4000-8000-00000000000A")
     let t = Date(timeIntervalSince1970: 1_764_000_000)
 
     func reading(at: Date, week: Double) -> SentReading {
@@ -73,7 +73,7 @@ struct RecorderTests {
     @Test("Each account's newest asking is the last at its latest time, whether it read or not")
     func newestAskings() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)
-        let other = Kit.AccountID("00000000-0000-4000-8000-00000000000B")
+        let other = AccountID("00000000-0000-4000-8000-00000000000B")
         let read = Asking(account: account, at: t, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t, week: 41)))
         let failed = Asking(account: account, at: t + 180, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable))
         let refused = Asking(account: other, at: t + 60, trigger: .manual, took: .zero, outcome: .noReading(.signInRefused))
@@ -156,7 +156,7 @@ struct RecorderTests {
     @Test("A removed account takes its readings, its askings and its answers, and leaves an answer another account was sent too")
     func forgetAnAccount() async throws {
         let recorder = try Recorder(file: try LegacyFolder().store)
-        let other = Kit.AccountID("00000000-0000-4000-8000-00000000000B")
+        let other = AccountID("00000000-0000-4000-8000-00000000000B")
         let (shared, own) = (Data(#"{"seven_day":{}}"#.utf8), Data(#"{"email":"person@example.com"}"#.utf8))
         try await recorder.record(Asking(account: account, at: t, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t, week: 41))), answer: own)
         try await recorder.record(Asking(account: account, at: t + 60, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable)), answer: shared)
@@ -184,7 +184,7 @@ struct RecorderTests {
         // week is eight days back, and the session alone half a day after it comes with it.
         #expect(try await recorder.recentReadings(of: account) == Array(all.dropFirst()))
         #expect(try await recorder.recentReadings() == [Array(all.dropFirst())])
-        #expect(try await recorder.recentReadings(of: Kit.AccountID("00000000-0000-4000-8000-00000000000B")).isEmpty)
+        #expect(try await recorder.recentReadings(of: AccountID("00000000-0000-4000-8000-00000000000B")).isEmpty)
     }
 }
 

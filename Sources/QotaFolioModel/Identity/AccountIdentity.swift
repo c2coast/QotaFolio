@@ -1,21 +1,29 @@
 import Foundation
-
-public nonisolated struct AccountID: RawRepresentable, Codable, Hashable, Sendable, Identifiable { public let rawValue: UUID; public var id: Self { self }; public init(rawValue: UUID) { self.rawValue = rawValue } }
+import Kit
 
 public nonisolated struct CredentialRevision: RawRepresentable, Codable, Hashable, Sendable { public let rawValue: UUID; public init(rawValue: UUID) { self.rawValue = rawValue } }
 
-public nonisolated struct CredentialReference: RawRepresentable, Codable, Hashable, Sendable {
+/// The name of an account's sign-in in the Keychain: `account/` and the account's id, a UUID in upper case, as every
+/// version has written it. The launch's sweep deletes each item no account names, so a name in any other form would lose
+/// a person's sign-in.
+public nonisolated struct CredentialReference: Hashable, Sendable {
   public let rawValue: String
+
+  /// A name read back from the Keychain, or written by hand in a test. Code that starts from an account's id takes
+  /// `init(accountID:)`.
   public init(rawValue: String) { self.rawValue = rawValue }
-  // The ONLY product-source minting producer is `init(accountID:)` below.
-  // Vault and catalog mint through it; two hand-rolled spellings (especially UUID case drift) would silently mis-drive the orphan sweep. Canonical form: "account/<UUID.uuidString>".
-  // Why the other initialiser exists, since the declaration alone cannot say it: `init(rawValue:)`
-  // above is there to witness RawRepresentable/Codable, and the one product-source call to
-  // `CredentialReference(rawValue:)` is Keychain attribute rehydration during enumeration. Catalog decoding invokes the
-  // standard-library witness for this type; `StoredTokenEnvelope` carries no credential-reference field. EVERY hand
-  // construction in product code uses `init(accountID:)`, and a second spelling would not fail anything — it would
-  // quietly point the orphan sweep at a reference the vault never wrote.
-  public init(accountID: AccountID) { self.rawValue = "account/\(accountID.rawValue.uuidString)" } }
+
+  /// The one place that makes a name from an account's id. It answers nil for an id of any form but a UUID in upper case,
+  /// because an `AccountID` is text and holds any. A caller refuses what it was asked to do on nil. It never goes on with
+  /// another name, which would point the sweep at a sign-in the vault never wrote, and never stops the app, which could
+  /// then not update itself.
+  ///
+  /// Bind the answer with `guard let`. It is implicitly unwrapped for the tests, whose ids are written by hand.
+  public init!(accountID: AccountID) {
+    guard UUID(uuidString: accountID.rawValue)?.uuidString == accountID.rawValue else { return nil }
+    rawValue = "account/\(accountID.rawValue)"
+  }
+}
 
 /// Which provider account a grant belongs to.
 ///
@@ -29,7 +37,7 @@ public nonisolated struct CredentialReference: RawRepresentable, Codable, Hashab
 /// identity, and neither does one whose provider could not answer. That is a normal
 /// state: the account polls, shows its numbers and behaves in every way like any other. It
 /// simply cannot take part in duplicate detection until the provider has been asked.
-public nonisolated struct ProviderAccountIdentity: Codable, Equatable, Hashable, Sendable {
+public nonisolated struct ProviderAccountIdentity: Equatable, Hashable, Sendable {
   /// The provider's own identifier for the account, as its sign-in reads it from the provider's
   /// answer or from the grant itself.
   public let accountKey: String
@@ -59,9 +67,9 @@ public nonisolated struct ProviderAccountIdentity: Codable, Equatable, Hashable,
   }
 }
 
-public nonisolated enum AccountAuthorizationState: Codable, Equatable, Sendable { case connected; case needsReauthentication(failedRevision: CredentialRevision?) }
+public nonisolated enum AccountAuthorizationState: Equatable, Sendable { case connected; case needsReauthentication(failedRevision: CredentialRevision?) }
 
-public nonisolated struct AccountConfig: Codable, Equatable, Sendable, Identifiable {
+public nonisolated struct AccountConfig: Equatable, Sendable, Identifiable {
   public let id: AccountID; public var name: String; public let provider: AccountProvider; public let credentialReference: CredentialReference; public var displayOrder: Int; public var authorizationState: AccountAuthorizationState
   /// Which provider account this grant belongs to, once the provider has been asked. `nil`
   /// until then.

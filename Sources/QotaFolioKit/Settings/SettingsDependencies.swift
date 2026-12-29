@@ -1,5 +1,5 @@
+import Kit
 import Observation
-import QotaFolioModel
 import SwiftUI
 
 /// Whether an update check can start right now, and when it cannot, why not.

@@ -45,7 +45,7 @@ struct StoredAccountsTests {
         ])
         let (state, accounts) = await Self.loaded(recorder)
         #expect(state == .loaded)
-        #expect(accounts.map(\.id.rawValue.uuidString) == [Self.work, Self.home])
+        #expect(accounts.map(\.id.rawValue) == [Self.work, Self.home])
         #expect(accounts.map { CredentialReference(accountID: $0.id).rawValue }
             == ["account/00000000-0000-4000-8000-00000000000A", "account/00000000-0000-4000-8000-00000000000B"])
         #expect(accounts.map(\.name) == ["Work", "Home"])

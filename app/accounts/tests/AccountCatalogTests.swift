@@ -55,7 +55,7 @@ struct AccountCatalogTests {
         await catalog.drainPendingCommits()
         #expect(catalog.loadState == .loaded && catalog.pendingReservationCount == 0)
         #expect(try await stored(recorder) == ["0 Work"])
-        #expect(try await recorder.accounts() == .held([Kit.Account(id: Kit.AccountID(id), provider: .openai, name: "Work", order: 0,
+        #expect(try await recorder.accounts() == .held([Kit.Account(id: id, provider: .openai, name: "Work", order: 0,
                                                                      status: .connected, identity: nil)]))
     }
 
@@ -84,7 +84,7 @@ struct AccountCatalogTests {
     func reorder() async throws {
         let (catalog, recorder, codes, _) = try await twoAccounts()
         let (work, home) = (catalog.accounts[0].id, catalog.accounts[1].id)
-        let stranger = QotaFolioModel.AccountID(rawValue: UUID())
+        let stranger = AccountID(UUID().uuidString)
         for refused in [[work, work], [home], [home, work, stranger], [home, stranger], [work, home]] { catalog.reorder(refused) }
         await catalog.drainPendingCommits()
         #expect(codes.written == 0)

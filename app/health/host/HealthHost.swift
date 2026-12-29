@@ -13,7 +13,7 @@ public struct HealthHost {
     let accounts: @MainActor () -> [AccountConfig]
     let newestReadings: @MainActor () -> [Reading]
     /// The words of the provider's refusal that ended an account's sign-in, when the app kept them.
-    let refusal: @MainActor (QotaFolioModel.AccountID) -> String?
+    let refusal: @MainActor (AccountID) -> String?
     let deckIsOn: @MainActor () -> Bool
     /// The connection and why the last press of Connect failed, or nil for a build that connects nothing.
     let claudeCode: @MainActor () -> (connection: Connection, failure: String?)?
@@ -29,7 +29,7 @@ public struct HealthHost {
         version: String,
         accounts: @escaping @MainActor () -> [AccountConfig],
         newestReadings: @escaping @MainActor () -> [Reading],
-        refusal: @escaping @MainActor (QotaFolioModel.AccountID) -> String?,
+        refusal: @escaping @MainActor (AccountID) -> String?,
         deckIsOn: @escaping @MainActor () -> Bool,
         claudeCode: @escaping @MainActor () -> (connection: Connection, failure: String?)?,
         updating: @escaping @MainActor () -> Updating?,

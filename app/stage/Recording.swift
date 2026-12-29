@@ -100,7 +100,7 @@ public nonisolated struct Recording: Sendable {
             let id = StageAccount.id(recording: name, account: account.name)
             return Account(
                 name: account.name, provider: provider, hidden: account.hidden ?? false, signIn: signIn,
-                history: try account.history.map { try $0.readings(of: Kit.AccountID(id.rawValue.uuidString), times, at: "\(place).history") } ?? [],
+                history: try account.history.map { try $0.readings(of: id, times, at: "\(place).history") } ?? [],
                 answers: try Self.answers(account.answers ?? [:], in: folder, file: file, at: "\(place).answers"))
         }
         let unnamed = try (form.unnamedSignIns ?? []).enumerated().map { index, unnamed in

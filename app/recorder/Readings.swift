@@ -116,7 +116,7 @@ nonisolated extension Recorder {
     public func recentReadings() async throws -> [[SentReading]] {
         try await db.read { db in
             try Row.fetchAll(db, sql: "SELECT account FROM reading GROUP BY account ORDER BY MIN(id)").map {
-                try Self.recentReadings(of: Kit.AccountID($0["account"]), db)
+                try Self.recentReadings(of: AccountID($0["account"]), db)
             }
         }
     }

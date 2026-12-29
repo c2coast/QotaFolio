@@ -16,8 +16,8 @@ enum Polls {
     /// Mon 30 Nov 2026 12:00 UTC: 1,796,040,000 seconds after 1970 began.
     static let moment = Date(timeIntervalSince1970: 1_796_040_000)
 
-    static let claude = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000A1")!)
-    static let codex = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000A2")!)
+    static let claude = AccountID("00000000-0000-4000-8000-0000000000A1")
+    static let codex = AccountID("00000000-0000-4000-8000-0000000000A2")
     static let revision = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000B1")!)
 
     /// Each account's sign-in, received an hour ago, its access token good for another seven hours.
@@ -28,7 +28,7 @@ enum Polls {
                      access: "codex-access-1", refresh: "codex-refresh-1", expiresAt: moment + 25_200, providerAccount: "codex-workspace-1"),
     ]
 
-    static func config(_ id: QotaFolioModel.AccountID) -> AccountConfig {
+    static func config(_ id: AccountID) -> AccountConfig {
         AccountConfig(id: id, name: id == claude ? "Work" : "Home", provider: id == claude ? .anthropic : .openai,
                       credentialReference: CredentialReference(accountID: id), displayOrder: id == claude ? 0 : 1,
                       authorizationState: .connected)
@@ -39,7 +39,7 @@ enum Polls {
     /// starts it. Its displays are dark when the test says so, and it takes its activity lease from the test when
     /// the test gives one.
     @MainActor
-    static func desk(_ servers: Servers, accounts: [QotaFolioModel.AccountID] = [claude, codex], dark: Bool = false,
+    static func desk(_ servers: Servers, accounts: [AccountID] = [claude, codex], dark: Bool = false,
                      lease: any ProcessActivityLeasing = Unleased()) async throws -> Desk {
         let folder = FileManager.default.temporaryDirectory.appending(path: "collector-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -208,7 +208,7 @@ final class Desk {
 
     /// Asks for the account now, for `trigger`, as an event of the app asks the store, and returns once the asking
     /// it made, if its pace let one begin, has ended.
-    func poll(_ id: QotaFolioModel.AccountID, _ trigger: PollTrigger) async {
+    func poll(_ id: AccountID, _ trigger: PollTrigger) async {
         store.attend(id, trigger)
         await settled()
     }
@@ -221,7 +221,7 @@ final class Desk {
     }
 
     /// How the account's last asking ended, as its loop remembers it.
-    func last(_ id: QotaFolioModel.AccountID) -> Asking.Outcome? {
+    func last(_ id: AccountID) -> Asking.Outcome? {
         store.loops[id]?.last
     }
 
@@ -246,8 +246,8 @@ final class Desk {
 /// The vault's catalog, which hears what the vault tells it and keeps none of it.
 @MainActor
 final class Uncatalogued: AccountAuthorizationStateSink {
-    func recordConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) async {}
-    func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async {}
+    func recordConnected(_ id: AccountID, revision: CredentialRevision) async {}
+    func recordNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async {}
 }
 
 /// A log that hears what the endpoint guard tells it, and keeps none of it.

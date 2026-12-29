@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// A session's report of work through the store: the real loops, the real record and scripted servers, on a clock
@@ -11,7 +10,7 @@ import Testing
 @Suite("A report of work")
 @MainActor
 struct MarkTests {
-    static let stranger = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000C1")!)
+    static let stranger = AccountID("00000000-0000-4000-8000-0000000000C1")
 
     /// The start asks at the moment and reads 2 s later. The mark at 62 s, when the reading is 60 s old, finds the
     /// loop asleep until the pace's half hour, wakes it, and sets it for 182 s.

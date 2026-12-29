@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Kit
 import QotaFolioModel
 
 public nonisolated enum DiagOperation: String, Sendable { case performStore, refresh, revoke, profileGET, deviceAuthStart, deviceAuthPoll, exchange, keychainRead, keychainWrite, catalogLoad, catalogPersist, reconcile, quiesce, endpointAdmission }
@@ -74,7 +75,7 @@ public nonisolated protocol RedactingLog: Sendable { func emit(_ event: DiagEven
 
 public nonisolated func redactedAccountHash(_ id: AccountID) -> String {
   var input = Data(AccountHashRedaction.processSalt)
-  input.append(contentsOf: id.rawValue.uuidString.utf8)
+  input.append(contentsOf: id.rawValue.utf8)
 
   let digest = SHA256.hash(data: input)
   var hexadecimal = [UInt8]()

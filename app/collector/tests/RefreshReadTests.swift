@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 @testable import QotaFolioKit
 import QotaFolioModel
 import Testing
@@ -113,7 +114,7 @@ struct RefreshReadTests {
     static let second = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000B2")!)
 
     /// The account once its first sign-in has ended.
-    static func ended(_ id: QotaFolioModel.AccountID) -> AccountConfig {
+    static func ended(_ id: AccountID) -> AccountConfig {
         var account = Polls.config(id)
         account.authorizationState = .needsReauthentication(failedRevision: Polls.revision)
         return account

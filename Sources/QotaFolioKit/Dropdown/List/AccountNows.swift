@@ -19,7 +19,7 @@ import QotaFolioModel
         let now: AccountNow
     }
 
-    private var built: [QotaFolioModel.AccountID: Built] = [:]
+    private var built: [AccountID: Built] = [:]
 
     func now(_ config: AccountConfig, readings: [SentReading], asked: Asking?, words: TimeWords) -> AccountNow {
         let account = Kit.Account(config)

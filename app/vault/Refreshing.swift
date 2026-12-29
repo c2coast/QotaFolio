@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import QotaFolioModel
 
 /// The one refresh in the air for an account, which every caller that asks while it flies joins.
@@ -257,7 +258,7 @@ extension QotaFolioTokenVault {
         }
         try writeData(
             data,
-            reference: CredentialReference(accountID: accountID),
+            reference: try reference(for: accountID),
             accountID: accountID
         )
 

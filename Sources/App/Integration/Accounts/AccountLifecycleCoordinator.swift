@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import Observation
 import QotaFolioKit
 import QotaFolioModel
@@ -415,7 +416,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     private func retryPendingCredentialDeletions() async {
         let pendingDeletionIDs = pendingCredentialDeletionIDs.sorted {
-            $0.rawValue.uuidString < $1.rawValue.uuidString
+            $0.rawValue < $1.rawValue
         }
         for accountID in pendingDeletionIDs {
             do {

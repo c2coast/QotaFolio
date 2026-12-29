@@ -1,6 +1,6 @@
 import Foundation
+import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// The sentence VoiceOver speaks when a Refresh is over. Each expected sentence is written out by hand, word for word,
@@ -15,9 +15,9 @@ struct RefreshSentenceTests {
         let says: String
     }
 
-    static let work = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000A1")!)
-    static let home = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000A2")!)
-    static let club = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000A3")!)
+    static let work = AccountID("00000000-0000-4000-8000-0000000000A1")
+    static let home = AccountID("00000000-0000-4000-8000-0000000000A2")
+    static let club = AccountID("00000000-0000-4000-8000-0000000000A3")
 
     static let cases = [
         Case(testDescription: "every account shown was read", shown: [work, home], read: [work, home], says: "Usage updated"),

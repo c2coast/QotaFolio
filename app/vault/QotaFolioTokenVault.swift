@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import Kit
 import QotaFolioModel
 
 /// The credentials, and the one thread that is allowed to wait on `securityd`.
@@ -102,8 +103,25 @@ public actor QotaFolioTokenVault {
 
     // MARK: - One item, read and written
 
+    /// The name of the account's item. An id that names none has no sign-in here and cannot get one, which is what
+    /// `.credentialUnavailable` says: a poll stops asking for the account, a sign-in fails before the browser opens, and a
+    /// removal deletes nothing and does not say that it did. Every item in the store stays as it is.
+    func reference(for accountID: AccountID) throws -> CredentialReference {
+        guard let reference = CredentialReference(accountID: accountID) else {
+            emit(
+                operation: .keychainRead,
+                outcome: .contractViolation,
+                accountID: accountID,
+                provider: nil,
+                code: "credential.reference.refused"
+            )
+            throw TokenVaultError.credentialUnavailable
+        }
+        return reference
+    }
+
     func readEnvelope(accountID: AccountID) throws -> StoredTokenEnvelope {
-        let reference = CredentialReference(accountID: accountID)
+        let reference = try reference(for: accountID)
         guard let data = try readData(reference, accountID: accountID) else {
             throw TokenVaultError.credentialUnavailable
         }

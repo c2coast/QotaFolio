@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioModel
+import Kit
 
 /// The accounts a person hid in Settings. The panel, the menu-bar batteries and `qota` leave them out.
 ///
@@ -8,14 +8,15 @@ import QotaFolioModel
 public nonisolated enum HiddenAccounts {
     static let key = "settings.accountVisibility.hiddenAccountIDs.v1"
 
-    /// The ids in a stored list. A string that is not an id is skipped.
+    /// The ids in a stored list. A string that is not an id is skipped. The list is kept in lower case and an account's id is
+    /// in upper case, so the case is raised here: as text the two would not meet, and every hidden account would come back.
     static func ids(stored: [String]?) -> Set<AccountID> {
-        Set((stored ?? []).compactMap { UUID(uuidString: $0).map(AccountID.init(rawValue:)) })
+        Set((stored ?? []).compactMap { UUID(uuidString: $0).map { AccountID($0.uuidString) } })
     }
 
     /// The list to store: each id in lower case, sorted, so one set always writes the same list.
     static func stored(_ ids: Set<AccountID>) -> [String] {
-        ids.map { $0.rawValue.uuidString.lowercased() }.sorted()
+        ids.map { $0.rawValue.lowercased() }.sorted()
     }
 
     /// The hidden ids in the domain of `defaults`.

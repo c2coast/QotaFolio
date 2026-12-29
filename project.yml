@@ -208,7 +208,6 @@ targets:
       - Sources/Qota
       - path: app/settings/hidden
         excludes: ["tests/**"]
-      - app/poll/AccountIDs.swift
       - app/accounts/StoredAccounts.swift
       - app/accounts/StoredUsage.swift
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
@@ -593,6 +592,8 @@ targets:
     platform: macOS
     sources:
       - Sources/QotaFolioModel
+    dependencies:
+      - { target: Kit }
     settings:
       base:
         SKIP_INSTALL: "YES"

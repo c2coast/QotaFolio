@@ -87,7 +87,7 @@ struct AccountCard: View {
     /// the pointer. Hover moves nothing.
     @ViewBuilder private var surface: some View {
         PanelPlate(cornerRadius: PanelMetrics.cardRadius, isHovered: isHovered)
-            .matchedGeometryEffect(id: "chrome/\(account.id.rawValue.uuidString)", in: chrome)
+            .matchedGeometryEffect(id: "chrome/\(account.id.rawValue)", in: chrome)
     }
 
     // MARK: The summary: what the card says, in one element

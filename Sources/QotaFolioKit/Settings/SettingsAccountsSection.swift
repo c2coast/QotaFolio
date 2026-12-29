@@ -1,6 +1,6 @@
+import Kit
 import QotaFolioModel
 import SwiftUI
-import struct Kit.Provider
 
 /// Why a visibility change was refused.
 ///

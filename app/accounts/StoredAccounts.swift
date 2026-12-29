@@ -47,13 +47,16 @@ public nonisolated extension AccountConfig {
     /// would leave its sign-in named by no account, which the sweep deletes. The same holds for the
     /// revision of a sign-in that was refused.
     init(kept account: Kit.Account) throws {
-        let id = QotaFolioModel.AccountID(rawValue: try Self.uuid(account.id.rawValue))
+        _ = try Self.uuid(account.id.rawValue)
+        guard let reference = CredentialReference(accountID: account.id) else {
+            throw StoredAccounts.Refused(description: "the store holds an account id that names no sign-in: \(account.id.rawValue)")
+        }
         let state: AccountAuthorizationState = switch account.status {
         case .connected: .connected
         case .needsSignIn(let revision): .needsReauthentication(failedRevision: try revision.map { CredentialRevision(rawValue: try Self.uuid($0)) })
         }
         self.init(
-            id: id, name: account.name, provider: account.provider.app, credentialReference: CredentialReference(accountID: id),
+            id: account.id, name: account.name, provider: account.provider.app, credentialReference: reference,
             displayOrder: account.order, authorizationState: state,
             providerIdentity: account.identity.map {
                 ProviderAccountIdentity(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress)
@@ -78,7 +81,7 @@ public nonisolated extension Kit.Account {
         case .needsReauthentication(let revision): .needsSignIn(failedRevision: revision?.rawValue.uuidString)
         }
         self.init(
-            id: Kit.AccountID(config.id), provider: Provider(config.provider), name: config.name, order: config.displayOrder,
+            id: config.id, provider: Provider(config.provider), name: config.name, order: config.displayOrder,
             status: status,
             identity: config.providerIdentity.map {
                 ProviderIdentity(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress)

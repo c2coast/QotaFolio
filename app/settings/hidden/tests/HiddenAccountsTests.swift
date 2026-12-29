@@ -1,12 +1,12 @@
 import Foundation
+import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// The list of hidden accounts as the app stores it and reads it back, on invented accounts.
 struct HiddenAccountsTests {
-    let first = AccountID(rawValue: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!)
-    let third = AccountID(rawValue: UUID(uuidString: "00000000-0000-0000-0000-00000000000C")!)
+    let first = AccountID("00000000-0000-0000-0000-00000000000A")
+    let third = AccountID("00000000-0000-0000-0000-00000000000C")
 
     @Test("The app stores the list as 1.0.0 did, lower-case ids in order, and reads back the same set")
     func theListKeepsTheShapeOfVersionOne() {

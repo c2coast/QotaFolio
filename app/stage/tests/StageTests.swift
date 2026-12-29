@@ -20,12 +20,12 @@ struct StageTests {
         #expect(first.clock.clock.time(ofMac: Self.macNow) == Script.moment)
         #expect(heard.lines.first == "QF_STAGE recording=two-accounts moment=2026-11-26T14:05:00-05:00 zone=America/New_York store=seeded")
         let work = StageAccount.id(recording: "two-accounts", account: "work")
-        #expect(heard.lines.contains("QF_ACCOUNT work \(work.rawValue.uuidString)"))
+        #expect(heard.lines.contains("QF_ACCOUNT work \(work.rawValue)"))
 
         let recorder = try Recorder(readingOnly: store)
         guard case .held(let accounts) = try await recorder.accounts() else { Issue.record("the store holds no accounts"); return }
         #expect(accounts.map(\.name) == ["work", "home"])
-        #expect(accounts.map(\.id) == [Kit.AccountID(work), Kit.AccountID(StageAccount.id(recording: "two-accounts", account: "home"))])
+        #expect(accounts.map(\.id) == [work, StageAccount.id(recording: "two-accounts", account: "home")])
         #expect(try await recorder.readings().map(\.count) == [291, 251])
         try recorder.close()
 

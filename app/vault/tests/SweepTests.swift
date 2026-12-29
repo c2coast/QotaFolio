@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 @testable import QotaFolioKit
 import QotaFolioModel
 import Testing
@@ -12,7 +13,7 @@ import Testing
 @MainActor
 @Suite("The sweep")
 struct SweepTests {
-    static let broken = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000E")!)
+    static let broken = AccountID("00000000-0000-4000-8000-00000000000E")
     static let orphan = CredentialReference(rawValue: "account/00000000-0000-4000-8000-00000000000F")
 
     static func record(

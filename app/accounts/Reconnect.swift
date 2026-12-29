@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import QotaFolioModel
 
 /// The reconnect rule: what the identity of an account's sign-in says of the history the account holds.
@@ -48,7 +49,7 @@ public nonisolated enum Reconnect: Equatable, Sendable {
     /// have. The forgetting takes its place among the store's writes at the call, before the caller
     /// resets the polling's lineage, so no reading of the new sign-in goes in ahead of it.
     @discardableResult
-    public static func settle(_ id: QotaFolioModel.AccountID, signedIn: ProviderAccountIdentity?,
+    public static func settle(_ id: AccountID, signedIn: ProviderAccountIdentity?,
                               catalog: any AccountCataloging, store: any AccountsStoring) -> Reconnect? {
         guard let row = catalog.accounts.first(where: { $0.id == id }) else { return nil }
         let verdict = Reconnect(kept: row.providerIdentity, signedIn: signedIn)

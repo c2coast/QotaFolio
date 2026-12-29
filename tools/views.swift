@@ -48,15 +48,15 @@ let moments = [
     var loadState = CatalogLoadState.loaded
     var recoveryAdvisory: CatalogRecoveryAdvisory?
     func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) {}
-    func reserveAddSlot(name: String, provider: AccountProvider) throws -> QotaFolioModel.AccountID { throw CocoaError(.featureUnsupported) }
-    func finalizeAdd(_ pendingID: QotaFolioModel.AccountID, revision: CredentialRevision) throws {}
-    func releaseReservation(_ pendingID: QotaFolioModel.AccountID) {}
-    func remove(_ id: QotaFolioModel.AccountID) {}
-    func rename(_ id: QotaFolioModel.AccountID, to name: String) {}
-    func reorder(_ orderedIDs: [QotaFolioModel.AccountID]) {}
-    func markConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) {}
-    func markNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) {}
-    func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: QotaFolioModel.AccountID) {}
+    func reserveAddSlot(name: String, provider: AccountProvider) throws -> AccountID { throw CocoaError(.featureUnsupported) }
+    func finalizeAdd(_ pendingID: AccountID, revision: CredentialRevision) throws {}
+    func releaseReservation(_ pendingID: AccountID) {}
+    func remove(_ id: AccountID) {}
+    func rename(_ id: AccountID, to name: String) {}
+    func reorder(_ orderedIDs: [AccountID]) {}
+    func markConnected(_ id: AccountID, revision: CredentialRevision) {}
+    func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?) {}
+    func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: AccountID) {}
     func drainPendingCommits() async {}
 
     var hasAccount = false
@@ -66,27 +66,27 @@ let moments = [
     var askings: AccountAskings = [:]
     func start() {}
     func stop() {}
-    func reconcile(accounts: [AccountConfig], reauthenticated: [QotaFolioModel.AccountID: CredentialRevision]) {}
-    func forgetHistory(_ id: QotaFolioModel.AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void) {}
+    func reconcile(accounts: [AccountConfig], reauthenticated: [AccountID: CredentialRevision]) {}
+    func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void) {}
     func setPanelVisible(_ visible: Bool) {}
-    func reportWork(on accounts: Set<QotaFolioModel.AccountID>) {}
+    func reportWork(on accounts: Set<AccountID>) {}
     func requestRefreshAll() {}
-    func requestRefresh(_ id: QotaFolioModel.AccountID) {}
+    func requestRefresh(_ id: AccountID) {}
 
     var activeFlow: AccountFlowPhase?
     var activeFlowProvider: AccountProvider?
-    var pendingConnectedAnnouncement: QotaFolioModel.AccountID?
-    func consumeConnectedAnnouncement() -> QotaFolioModel.AccountID? { nil }
+    var pendingConnectedAnnouncement: AccountID?
+    func consumeConnectedAnnouncement() -> AccountID? { nil }
     var addFlowRefusal: AddFlowRefusal?
     func beginAddFlow() {}
     func submitAdd(name: String, provider: AccountProvider) -> AddFlowRefusal? { nil }
-    func beginReauth(_ id: QotaFolioModel.AccountID) -> AccountReconnectRefusal? { nil }
+    func beginReauth(_ id: AccountID) -> AccountReconnectRefusal? { nil }
     func cancelActiveFlow(_ reason: FlowDismissalReason) {}
     func acknowledgeFailure() {}
     func retryActiveFlow() {}
     func requestNewDeviceCode() {}
     func reopenAuthorizationBrowser() {}
-    func removeAccount(_ id: QotaFolioModel.AccountID) -> AccountRemovalRefusal? { nil }
+    func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? { nil }
 }
 
 /// The panel's slab, opaque: the glass needs a desktop behind it, and these pictures have none.

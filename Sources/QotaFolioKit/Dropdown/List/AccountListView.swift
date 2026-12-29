@@ -1,4 +1,4 @@
-import struct Kit.TimeWords
+import Kit
 import QotaFolioModel
 import SwiftUI
 

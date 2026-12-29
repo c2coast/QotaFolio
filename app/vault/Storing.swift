@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import QotaFolioModel
 
 nonisolated enum VaultCommitError: Error, Sendable {
@@ -37,6 +38,9 @@ extension QotaFolioTokenVault {
             throw TokenVaultError.providerMismatch
         }
 
+        // Before the person signs in: a grant with no item to keep it in would be one that nothing here could end.
+        let reference = try reference(for: request.accountID)
+
         let attempt = StoreAttempt(
             id: UUID(),
             generation: generation(for: request.accountID)
@@ -60,7 +64,6 @@ extension QotaFolioTokenVault {
             throw TokenVaultError.providerMismatch
         }
 
-        let reference = CredentialReference(accountID: request.accountID)
         let existingData = try readData(reference, accountID: request.accountID)
         switch request.purpose {
         case .add:

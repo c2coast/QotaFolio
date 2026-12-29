@@ -21,7 +21,7 @@ struct ReconnectTests {
     static let workRenamed = ReconnectRuleTests.workRenamed
     static let other = ReconnectRuleTests.other
     static let second = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000B2")!)
-    static let account = Kit.AccountID(Polls.claude)
+    static let account = Polls.claude
 
     /// The week at 40 percent twenty minutes before the moment, and at 41 ten minutes before it.
     static let held = [40.0, 41].enumerated().map { index, used in
@@ -212,8 +212,8 @@ struct ReconnectTests {
     }
 
     /// An asking of the account that ended at the moment.
-    static func asking(of account: QotaFolioModel.AccountID, _ outcome: Asking.Outcome) -> Asking {
-        Asking(account: Kit.AccountID(account), at: Polls.moment, trigger: .scheduled, took: .seconds(1), outcome: outcome)
+    static func asking(of account: AccountID, _ outcome: Asking.Outcome) -> Asking {
+        Asking(account: account, at: Polls.moment, trigger: .scheduled, took: .seconds(1), outcome: outcome)
     }
 
     @Test("A reconnect the provider did not answer for keeps the history and the old identity, in doubt")

@@ -111,11 +111,11 @@ import SwiftUI
 
 /// The recording's hidden accounts, held.
 @MainActor @Observable final class HeldVisibility: AccountVisibilityControlling {
-    let hidden: Set<QotaFolioModel.AccountID>
-    init(hidden: Set<QotaFolioModel.AccountID>) { self.hidden = hidden }
-    func isVisible(_ accountID: QotaFolioModel.AccountID) -> Bool { !hidden.contains(accountID) }
-    func setVisible(_ visible: Bool, for accountID: QotaFolioModel.AccountID) {}
-    func visibilityBinding(for accountID: QotaFolioModel.AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
+    let hidden: Set<AccountID>
+    init(hidden: Set<AccountID>) { self.hidden = hidden }
+    func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
+    func setVisible(_ visible: Bool, for accountID: AccountID) {}
+    func visibilityBinding(for accountID: AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
 }
 
 /// The menu bar's item with no item: the strip's controller draws into it, and nothing reaches the menu bar.

@@ -16,6 +16,6 @@ public nonisolated enum SessionWork {
     public static func report(_ week: SessionWeek, among accounts: [AccountConfig], to store: some AccountsStoring) {
         let newest = store.readings.values.compactMap(\.last?.reading)
         let falling = SessionAccounts.falling(on: week, among: accounts.map { Kit.Account($0) }, newest: newest)
-        store.reportWork(on: Set(falling.compactMap { QotaFolioModel.AccountID($0.id) }))
+        store.reportWork(on: Set(falling.map(\.id)))
     }
 }

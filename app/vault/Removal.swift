@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import QotaFolioModel
 
 /// Ending every grant this app holds, for the one caller that means all of them.
@@ -64,6 +65,7 @@ extension QotaFolioTokenVault {
     /// `endEveryGrant()` is this for the whole app, and the two must never disagree about what
     /// ending a grant means.
     public func deleteTokens(for accountID: AccountID) async throws {
+        let reference = try reference(for: accountID)
         lifecycleGeneration[accountID] = generation(for: accountID) &+ 1
         if let flight = inFlightRefresh.removeValue(forKey: accountID) {
             flight.task.cancel()
@@ -75,7 +77,7 @@ extension QotaFolioTokenVault {
 
         var deletionFailure: TokenVaultError?
         do {
-            try itemStore.delete(CredentialReference(accountID: accountID))
+            try itemStore.delete(reference)
             emit(
                 operation: .keychainWrite,
                 outcome: .ok,

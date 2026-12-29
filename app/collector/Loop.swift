@@ -1,6 +1,5 @@
 import Foundation
-import struct Kit.Asking
-import struct Kit.Provider
+import Kit
 import QotaFolioModel
 
 /// One account as its loop holds it: its configuration, its pace, how its last asking ended, and the one thing
@@ -123,7 +122,7 @@ nonisolated struct AccountLoop: Sendable {
         loop.refused = ending.refused(after: loop.refused)
         if let outcome = ending.outcome {
             loop.last = outcome
-            history?.record(id, Asking(account: .init(id), at: askedAt, trigger: .init(trigger), took: startedAt.duration(to: now),
+            history?.record(id, Asking(account: id, at: askedAt, trigger: .init(trigger), took: startedAt.duration(to: now),
                                        outcome: outcome), answer: flight.answer)
         }
         loops[id] = loop

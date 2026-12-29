@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import Kit
 import QotaFolioModel
 
 /// A sign-in as it stands in the item store when the vault starts, for a Debug build that runs the
@@ -21,7 +22,7 @@ public nonisolated struct SeededSignIn: Sendable {
         (self.access, self.refresh, self.expiresAt, self.providerAccount) = (access, refresh, expiresAt, providerAccount)
     }
 
-    /// Why a seeded sign-in is not kept: its provider's grant could not hold it.
+    /// Why a seeded sign-in is not kept: its provider's grant could not hold it, or its account's id names no item.
     public struct Unfit: Error, CustomStringConvertible {
         public let description: String
     }
@@ -39,7 +40,10 @@ public extension InMemoryItemStore {
             ) else {
                 throw SeededSignIn.Unfit(description: "The sign-in of \(signIn.account.rawValue) is not one a \(signIn.provider.rawValue) grant holds.")
             }
-            return (CredentialReference(accountID: signIn.account), try StoredTokenCoder.encode(envelope))
+            guard let reference = CredentialReference(accountID: signIn.account) else {
+                throw SeededSignIn.Unfit(description: "The account id \(signIn.account.rawValue) names no sign-in: it is not a UUID in upper case.")
+            }
+            return (reference, try StoredTokenCoder.encode(envelope))
         }
         self.init(items: Dictionary(items, uniquingKeysWith: { _, last in last }))
     }

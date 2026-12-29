@@ -22,9 +22,9 @@ import Testing
 @MainActor
 struct SessionWorkTests {
     nonisolated static let moment = Date(timeIntervalSince1970: 1_796_899_500)
-    nonisolated static let work = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000D1")!)
-    nonisolated static let home = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000D2")!)
-    nonisolated static let codex = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000D3")!)
+    nonisolated static let work = AccountID("00000000-0000-4000-8000-0000000000D1")
+    nonisolated static let home = AccountID("00000000-0000-4000-8000-0000000000D2")
+    nonisolated static let codex = AccountID("00000000-0000-4000-8000-0000000000D3")
 
     /// The second post of the recording, which carries the session's limits, its week 13 December 10:00 UTC.
     @Test(.timeLimit(.minutes(1)))
@@ -123,7 +123,7 @@ struct SessionWorkTests {
         _ = try await desk.answered()
     }
 
-    static func config(_ id: QotaFolioModel.AccountID, _ name: String, _ provider: AccountProvider, _ order: Int) -> AccountConfig {
+    static func config(_ id: AccountID, _ name: String, _ provider: AccountProvider, _ order: Int) -> AccountConfig {
         AccountConfig(id: id, name: name, provider: provider, credentialReference: CredentialReference(accountID: id),
                       displayOrder: order, authorizationState: .connected)
     }
@@ -221,7 +221,7 @@ final class Answering: CancellableHTTPTransport {
     let clock = StandingClock(at: SessionWorkTests.moment)
     private let tokens = Mutex<[String]>([])
 
-    static func token(_ id: QotaFolioModel.AccountID) -> String { "access-\(id.rawValue.uuidString)" }
+    static func token(_ id: AccountID) -> String { "access-\(id.rawValue)" }
 
     static let answers = [
         token(SessionWorkTests.work): #"""
@@ -242,7 +242,7 @@ final class Answering: CancellableHTTPTransport {
     ]
 
     /// How many requests each account has sent.
-    var asked: [QotaFolioModel.AccountID: Int] {
+    var asked: [AccountID: Int] {
         let sent = tokens.withLock { $0 }
         return Dictionary(uniqueKeysWithValues: [SessionWorkTests.work, SessionWorkTests.home, SessionWorkTests.codex].map { id in
             (id, sent.filter { $0 == Self.token(id) }.count)

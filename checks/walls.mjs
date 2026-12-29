@@ -58,8 +58,8 @@ export const walls = [
   },
   {
     folder: "app/log/",
-    imports: ["CryptoKit", "Foundation", "QotaFolioModel"],
-    importFix: "What the log may hold is a line of closed codes, numbers, a revision and a hashed account. The app writes the line to the Mac's log.",
+    imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioModel"],
+    importFix: "What the log may hold is a line of closed codes, numbers, a revision and a hash of Kit's account id. The app writes the line to the Mac's log.",
     calls: pure("What the log may hold"),
   },
   {
@@ -202,8 +202,8 @@ export const walls = [
   },
   {
     folder: "app/settings/hidden/",
-    imports: ["Foundation", "QotaFolioModel"],
-    importFix: "The hidden accounts are a key, a list of ids and a filter, which the app's framework and qota both compile. They need Foundation and QotaFolioModel alone.",
+    imports: ["Foundation", "Kit"],
+    importFix: "The hidden accounts are a key, a list of ids and a filter, which the app's framework and qota both compile. They need Foundation and Kit's account id alone.",
     calls: [
       ...pure("The list of hidden accounts"),
       { call: "a defaults domain", pattern: /\bUserDefaults\s*\(|\bUserDefaults\.standard\b|\.standard\b/g, fix: "The list reads and writes the defaults it is handed. The app hands it its own, and qota opens the app's domain by name." },
@@ -211,7 +211,7 @@ export const walls = [
   },
   {
     folder: "app/settings/hidden/tests/",
-    imports: ["Foundation", "QotaFolioKit", "QotaFolioModel", "Testing"],
+    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
     importFix: "The tests of the hidden accounts run the list and the filter on values, and need nothing else.",
     calls: [
       { call: "UserDefaults", pattern: /\bUserDefaults\b/g, fix: "A test of the hidden accounts never opens a real defaults domain. Run the list and the filter on values." },
@@ -352,8 +352,8 @@ export const walls = [
   },
   {
     folder: "app/poll/",
-    imports: ["Foundation", "Kit", "QotaFolioModel"],
-    importFix: "The poll's mapping turns the old tree's account id and what made the app ask into Kit's values. It needs nothing else.",
+    imports: ["Foundation", "Kit"],
+    importFix: "The poll's mapping turns what made the app ask into Kit's word for it. It needs nothing else.",
     calls: pure("The poll's mapping"),
   },
   {

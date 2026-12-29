@@ -40,7 +40,7 @@ enum LegacyBooks {
         let rows: [[String: Any]] = accounts.map { account in
             var row: [String: Any] = [
                 "credentialReference": account.credentialReference.rawValue, "displayOrder": account.displayOrder,
-                "id": ["rawValue": account.id.rawValue.uuidString], "name": account.name, "provider": account.provider.rawValue,
+                "id": ["rawValue": account.id.rawValue], "name": account.name, "provider": account.provider.rawValue,
             ]
             switch account.authorizationState {
             case .connected:
@@ -146,8 +146,8 @@ enum LegacyBooks {
 /// minutes apart; one that needs a new sign-in after a refused revision, never polled.
 enum Upgrade {
     static let start = Date(timeIntervalSince1970: 1_764_000_000)
-    static let work = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000A")!)
-    static let home = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000B")!)
+    static let work = AccountID("00000000-0000-4000-8000-00000000000A")
+    static let home = AccountID("00000000-0000-4000-8000-00000000000B")
     static let revision = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000C0")!)
 
     static let accounts = [
@@ -159,9 +159,9 @@ enum Upgrade {
     ]
 
     /// The week resets three days on and a second, as a provider sends it; the session four hours on.
-    static func poll(_ k: Int, of account: QotaFolioModel.AccountID = work) -> SentReading {
+    static func poll(_ k: Int, of account: AccountID = work) -> SentReading {
         SentReading(
-            account: Kit.AccountID(account), at: start + Double(k) * 1200,
+            account: account, at: start + Double(k) * 1200,
             limits: [
                 .init(kind: Limit.Kind(model: nil, period: .session), used: 10 + 2 * Double(k), resets: start + 4 * 3600),
                 .init(kind: .week, used: 40 + 1.5 * Double(k), resets: start + 3 * 86400 + 1, severity: k == 2 ? .warning : .normal),

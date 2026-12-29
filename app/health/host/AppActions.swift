@@ -17,7 +17,7 @@ extension HealthActions {
         HealthActions(
             addAccount: { addFlow.beginAddFlow() },
             signIn: { account in
-                guard let found = catalog.accounts.first(where: { Kit.AccountID($0.id) == account }) else { return }
+                guard let found = catalog.accounts.first(where: { $0.id == account }) else { return }
                 _ = addFlow.beginReauth(found.id)
             },
             connectClaudeCode: {},

@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import Observation
 import OSLog
 import QotaFolioModel
@@ -263,6 +264,6 @@ import QotaFolioModel
     }
 
     func sorted<S: Sequence<AccountID>>(_ ids: S) -> [AccountID] {
-        ids.sorted { $0.rawValue.uuidString < $1.rawValue.uuidString }
+        ids.sorted { $0.rawValue < $1.rawValue }
     }
 }

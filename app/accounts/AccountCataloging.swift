@@ -1,3 +1,4 @@
+import Kit
 import Observation
 import QotaFolioModel
 
@@ -50,7 +51,8 @@ import QotaFolioModel
 
 public nonisolated enum AccountCatalogError: Error, Sendable {
   case accountLimitReached(maximum: Int)   // maximum == qotaFolioMaximumAccounts, counting live rows + pending reservations
-  case catalogUnreadable }
+  case catalogUnreadable
+  case idNamesNoSignIn }                   // the new account's id is no name for its sign-in, so no sign-in begins
 
 public nonisolated enum CatalogLoadState: Equatable, Sendable { case loading; case missing; case loaded; case unreadable }
 

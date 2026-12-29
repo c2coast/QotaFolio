@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// The usage request each provider's account sends is the request version 1.4.0 sent, header for header.
@@ -11,7 +10,7 @@ import Testing
 struct RequestTests {
     /// What 1.4.0 sent, as it reached the transport.
     struct Wanted: Sendable, CustomTestStringConvertible {
-        let account: QotaFolioModel.AccountID
+        let account: AccountID
         let trigger: PollTrigger
         let url: String
         let headers: [String: String]

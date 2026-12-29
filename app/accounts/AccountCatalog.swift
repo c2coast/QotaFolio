@@ -32,12 +32,12 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     /// Nil when the store did not open. The catalog is then unreadable.
     @ObservationIgnored private let recorder: Recorder?
     @ObservationIgnored private let log: (any RedactingLog)?
-    @ObservationIgnored private var reservations: [QotaFolioModel.AccountID: Reservation] = [:]
-    @ObservationIgnored private var lineage: [QotaFolioModel.AccountID: CredentialRevision] = [:]
+    @ObservationIgnored private var reservations: [AccountID: Reservation] = [:]
+    @ObservationIgnored private var lineage: [AccountID: CredentialRevision] = [:]
     /// The provider's words on why it refused the refresh that ended an account's sign-in, for the Health list. Kept
     /// in memory only, as the vault handed them: the store holds that the account needs sign-in, and a launch
     /// after the refusal knows that without the words.
-    @ObservationIgnored private var reasons: [QotaFolioModel.AccountID: String] = [:]
+    @ObservationIgnored private var reasons: [AccountID: String] = [:]
 
     /// What the store holds: the accounts as of the last write that committed, or as read.
     @ObservationIgnored private var kept = Snapshot(accounts: [], lineage: [:])
@@ -46,7 +46,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     /// True while a write is scheduled and has not yet taken the list it writes.
     @ObservationIgnored private var hasQueuedWrite = false
     /// One entry per change folded into the next write, so the diagnostics stay one event per change.
-    @ObservationIgnored private var pendingAttribution: [QotaFolioModel.AccountID?] = []
+    @ObservationIgnored private var pendingAttribution: [AccountID?] = []
 
     public init(recorder: Recorder?, log: (any RedactingLog)? = nil) {
         self.recorder = recorder
@@ -88,38 +88,41 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         recoveryAdvisory = advisory
     }
 
-    public func reserveAddSlot(name: String, provider: AccountProvider) throws -> QotaFolioModel.AccountID {
+    public func reserveAddSlot(name: String, provider: AccountProvider) throws -> AccountID {
         guard takesChanges else { throw AccountCatalogError.catalogUnreadable }
         guard accounts.count + pendingReservationCount < qotaFolioMaximumAccounts else {
             throw AccountCatalogError.accountLimitReached(maximum: qotaFolioMaximumAccounts)
         }
-        let id = QotaFolioModel.AccountID(rawValue: UUID())
-        reservations[id] = Reservation(name: name.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider)
+        // In upper case, as the store keeps an id and the Keychain names a sign-in. An id that names no sign-in is refused
+        // here, before a person signs in for it.
+        let id = AccountID(UUID().uuidString)
+        guard let reference = CredentialReference(accountID: id) else { throw AccountCatalogError.idNamesNoSignIn }
+        reservations[id] = Reservation(name: name.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider, reference: reference)
         pendingReservationCount = reservations.count
         return id
     }
 
     /// Throws for the catalog that is already unreadable. A write that fails afterwards takes the row
     /// back out and makes the catalog unreadable, which the panel says.
-    public func finalizeAdd(_ pendingID: QotaFolioModel.AccountID, revision: CredentialRevision) throws {
+    public func finalizeAdd(_ pendingID: AccountID, revision: CredentialRevision) throws {
         guard takesChanges else { throw AccountCatalogError.catalogUnreadable }
         guard let reservation = reservations.removeValue(forKey: pendingID) else { return }
         pendingReservationCount = reservations.count
         accounts.append(AccountConfig(
             id: pendingID, name: reservation.name, provider: reservation.provider,
-            credentialReference: CredentialReference(accountID: pendingID), displayOrder: accounts.count,
+            credentialReference: reservation.reference, displayOrder: accounts.count,
             authorizationState: .connected))
         accounts = Self.normalized(accounts)
         lineage[pendingID] = revision
         scheduleWrite(attributedTo: pendingID)
     }
 
-    public func releaseReservation(_ pendingID: QotaFolioModel.AccountID) {
+    public func releaseReservation(_ pendingID: AccountID) {
         guard reservations.removeValue(forKey: pendingID) != nil else { return }
         pendingReservationCount = reservations.count
     }
 
-    public func remove(_ id: QotaFolioModel.AccountID) {
+    public func remove(_ id: AccountID) {
         guard takesChanges, accounts.contains(where: { $0.id == id }) else { return }
         accounts = Self.normalized(accounts.filter { $0.id != id })
         lineage[id] = nil
@@ -127,7 +130,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         scheduleWrite(attributedTo: id)
     }
 
-    public func rename(_ id: QotaFolioModel.AccountID, to name: String) {
+    public func rename(_ id: AccountID, to name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard takesChanges, !trimmed.isEmpty,
               let index = accounts.firstIndex(where: { $0.id == id }), accounts[index].name != trimmed else { return }
@@ -135,7 +138,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         scheduleWrite(attributedTo: id)
     }
 
-    public func reorder(_ orderedIDs: [QotaFolioModel.AccountID]) {
+    public func reorder(_ orderedIDs: [AccountID]) {
         guard takesChanges, orderedIDs.count == accounts.count, Set(orderedIDs) == Set(accounts.map(\.id)) else { return }
         let byID = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0) })
         let reordered = orderedIDs.enumerated().map { offset, id in
@@ -150,7 +153,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     /// Records which provider account a row's grant belongs to, and whether that is in doubt, as the
     /// reconnect rule decided. A row that already carries both is left alone, and nothing is written.
-    public func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: QotaFolioModel.AccountID) {
+    public func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: AccountID) {
         guard let index = accounts.firstIndex(where: { $0.id == id }),
               accounts[index].providerIdentity != identity || accounts[index].identityInDoubt != inDoubt else { return }
         accounts[index].providerIdentity = identity
@@ -161,7 +164,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     /// The vault's word on a sign-in applies to memory even in an unreadable catalog, whose rows the
     /// panel does not show, so the polling stops asking with a sign-in that was refused. It is written
     /// only when the catalog takes changes.
-    public func markConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) {
+    public func markConnected(_ id: AccountID, revision: CredentialRevision) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         accounts[index].authorizationState = .connected
         lineage[id] = revision
@@ -171,11 +174,11 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     /// A refusal of an older sign-in than the one the row holds now is not this row's news, and is
     /// dropped.
-    public func markNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) {
+    public func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?) {
         markNeedsReauthentication(id, failedRevision: failedRevision, reason: nil)
     }
 
-    private func markNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?, reason: String?) {
+    private func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?, reason: String?) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         if let failedRevision, let current = lineage[id], current != failedRevision { return }
         accounts[index].authorizationState = .needsReauthentication(failedRevision: failedRevision)
@@ -184,7 +187,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     }
 
     /// The provider's words on why the sign-in of an account that needs it again ended, when this launch heard them.
-    public func reason(of id: QotaFolioModel.AccountID) -> String? {
+    public func reason(of id: AccountID) -> String? {
         reasons[id]
     }
 
@@ -192,12 +195,12 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     /// The vault's report. Awaiting it awaits the write, so a refresh flight stays alive until the
     /// account it changed is kept, inside the drain that quit and Uninstall already await.
-    public func recordConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) async {
+    public func recordConnected(_ id: AccountID, revision: CredentialRevision) async {
         markConnected(id, revision: revision)
         await drainPendingCommits()
     }
 
-    public func recordNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async {
+    public func recordNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?, refusal: OAuthRefusal?) async {
         markNeedsReauthentication(id, failedRevision: failedRevision, reason: refusal?.reason)
         await drainPendingCommits()
     }
@@ -210,7 +213,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     // MARK: - The writes
 
-    private func scheduleWrite(attributedTo id: QotaFolioModel.AccountID?) {
+    private func scheduleWrite(attributedTo id: AccountID?) {
         pendingAttribution.append(id)
         guard !hasQueuedWrite else { return }
         hasQueuedWrite = true
@@ -254,7 +257,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     /// Ordered by place, then by id, and renumbered from 0.
     static func normalized(_ source: [AccountConfig]) -> [AccountConfig] {
         source
-            .sorted { ($0.displayOrder, $0.id.rawValue.uuidString) < ($1.displayOrder, $1.id.rawValue.uuidString) }
+            .sorted { ($0.displayOrder, $0.id.rawValue) < ($1.displayOrder, $1.id.rawValue) }
             .enumerated()
             .map { offset, value in
                 var account = value
@@ -267,7 +270,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         log?.emit(DiagEvent(provider: nil, operation: .catalogLoad, outcome: outcome, machineErrorCode: code))
     }
 
-    private func emitPersist(_ outcome: DiagOutcome, _ code: StaticString, _ id: QotaFolioModel.AccountID?) {
+    private func emitPersist(_ outcome: DiagOutcome, _ code: StaticString, _ id: AccountID?) {
         log?.emit(DiagEvent(provider: nil, operation: .catalogPersist, outcome: outcome, machineErrorCode: code,
                             accountHash: id.map(redactedAccountHash)))
     }
@@ -275,12 +278,13 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     private struct Reservation {
         let name: String
         let provider: AccountProvider
+        let reference: CredentialReference
     }
 
     /// Exactly what a write keeps: the rows and the lineage of their sign-ins. Not the load state, the
     /// advisory or the reservations, none of which is in the store.
     private struct Snapshot {
         let accounts: [AccountConfig]
-        let lineage: [QotaFolioModel.AccountID: CredentialRevision]
+        let lineage: [AccountID: CredentialRevision]
     }
 }

@@ -1,11 +1,12 @@
 // What the vault is asked to keep, what it answers, and what it says when it cannot. The vault is `QotaFolioTokenVault`.
+import Kit
 import QotaFolioModel
 
 public nonisolated enum TokenVaultError: Error, Sendable {
   case credentialStoreInProgress                                  // a performStore attempt is already active for this account. UNREACHABLE from poller paths — the poller only calls getValidToken/refreshAfterUnauthorized, which never contend for the store slot. Poller: Debug assert + treat as .noReading(.unavailable); never a suspend.
   case temporarilyUnavailable                                     // TRANSIENT refresh/network failure (token-endpoint 5xx / timeout / drop) — preserve credential, retry; poller → .noReading(.unavailable)
   case storageTemporarilyUnavailable                              // Keychain locked / interactionNotAllowed / entitlement — "could not read NOW" ≠ absent; never delete, never mark reauth; poller → .noReading(.keychainUnavailable)
-  case credentialUnavailable                                      // no credential for this account (missing or removed). Poller → .noReading(.misconfigured), which stops the account: retrying cannot bring a credential back, and there is no rejected lineage to reauthenticate against. Keeping no outcome at all would leave the account on its last one — plausibly a reading — so a number would go on reading as current for an account whose credential is gone.
+  case credentialUnavailable                                      // no credential for this account (missing, removed, or an account id that names none). Poller → .noReading(.misconfigured), which stops the account: retrying cannot bring a credential back, and there is no rejected lineage to reauthenticate against. Keeping no outcome at all would leave the account on its last one — plausibly a reading — so a number would go on reading as current for an account whose credential is gone.
   case credentialCorrupt                                          // Keychain blob unreadable / unknown envelope schema — explicit failure, never treated as absent; poller → .noReading(.signInUnreadable), distinct from .misconfigured
   case providerMismatch                                           // token-set / acquirer / stored provider disagree. Poller → .noReading(.misconfigured) (a genuine PERSISTENT misconfiguration — the stored provider and the injected provider code disagree; retrying cannot fix it, and it is NOT a credential-lifetime problem, so never .needsSignIn)
   case accountRemoved                                             // the account was deleted during the operation (lifecycle generation advanced). The poller keeps NOTHING of the asking: the account is gone.

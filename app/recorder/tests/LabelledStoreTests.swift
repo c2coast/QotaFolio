@@ -9,7 +9,7 @@ import Testing
 /// labelled limit. Each expected value is worked by hand.
 @Suite("The store and the provider's own label")
 struct LabelledStoreTests {
-    let account = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
+    let account = AccountID("00000000-0000-4000-8000-00000000000A")
     let t = Date(timeIntervalSince1970: 1_764_000_000)
 
     /// The reading 1.4.0 wrote: the week and Fable's week, and the plan.
