@@ -14,6 +14,17 @@ nonisolated struct StoreAttempt: Sendable {
 }
 
 extension QotaFolioTokenVault {
+    /// Signs in through `acquirer`, and keeps the sign-in it brings as the account's.
+    ///
+    /// An account has one attempt at a time: a second is refused with `.credentialStoreInProgress`. An attempt holds the
+    /// account's slot under an id of its own, and every exit clears the slot only while it still holds that id.
+    ///
+    /// `report` is a main-actor closure, so each phase is awaited where it happens and arrives in order, and the caller
+    /// sets its own state in it directly. `.storing` is reported before the write.
+    ///
+    /// A cancellation is looked for when the acquirer returns, and again once `.storing` is reported. Nothing suspends
+    /// after that, so a later cancellation lets the write finish. The write has a revision of its own, by which a refresh
+    /// that was in the air finds that it lost.
     public func performStore(
         _ request: CredentialStoreRequest,
         using acquirer: any OAuthTokenAcquirer,

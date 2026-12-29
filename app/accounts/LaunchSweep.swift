@@ -8,7 +8,7 @@ public nonisolated enum LaunchSweep {
     /// The sweep on the catalog, which `load()` has read, and the vault: the sign-ins it reconnected,
     /// by account, for the launch to settle and hand to the polling.
     @MainActor
-    public static func run(catalog: any AccountCataloging, vault: any TokenVaultMaintenance) async -> [AccountID: CredentialRevision] {
+    public static func run(catalog: any AccountCataloging, vault: QotaFolioTokenVault) async -> [AccountID: CredentialRevision] {
         let records = records(from: catalog.accounts)
         return await apply(catalog: catalog, vault: vault, records: records, scan: await vault.scanStoredCredentials())
     }
@@ -54,7 +54,7 @@ public nonisolated enum LaunchSweep {
     /// definitely wrong here.
     @MainActor static func apply(
         catalog: any AccountCataloging,
-        vault: any TokenVaultMaintenance,
+        vault: QotaFolioTokenVault,
         records: [CredentialReconcileRecord],
         scan: StoredCredentialScan
     ) async -> [AccountID: CredentialRevision] {

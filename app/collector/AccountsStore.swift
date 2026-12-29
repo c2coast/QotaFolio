@@ -61,7 +61,7 @@ import QotaFolioCore
     /// hands in the Mac's own. The Collector logs under `subsystem`.
     init(
         clock: any PollClock,
-        vault: any TokenVault,
+        vault: QotaFolioTokenVault,
         transport: any CancellableHTTPTransport,
         appVersion: String,
         subsystem: String,

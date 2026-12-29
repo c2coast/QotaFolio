@@ -37,7 +37,7 @@ nonisolated struct Flight: Sendable {
 /// One asking of one account: a valid token, the GET, and after a 401 one refresh and one more GET.
 nonisolated struct Asker: Sendable {
     let clock: any PollClock
-    let vault: any TokenVault
+    let vault: QotaFolioTokenVault
     /// The one transport every usage request leaves through. The app hands it the network under the endpoint guard.
     let transport: any CancellableHTTPTransport
     /// The app's version, by which a provider's request may name the app.

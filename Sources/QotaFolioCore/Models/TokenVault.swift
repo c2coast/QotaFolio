@@ -43,28 +43,6 @@ public nonisolated protocol OAuthTokenAcquirer: Sendable {
   var provider: AccountProvider { get }
   func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet }
 
-public nonisolated protocol TokenVault: Sendable {
-  func performStore(_ request: CredentialStoreRequest, using acquirer: any OAuthTokenAcquirer, report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> CredentialStoreReceipt
-    // `report:` ISOLATION, COMPILE- AND RUNTIME-PROVEN; the SAME attribute is on OAuthTokenAcquirer.acquireTokens above:
-    //   the bare `@Sendable @escaping` form CANNOT drive the coordinator's @MainActor state — assigning `activeFlow` inside it is
-    //   "error: main actor-isolated property 'activeFlow' can not be mutated from a Sendable closure". That left exactly two forms,
-    //   both wrong: `MainActor.assumeIsolated` COMPILES and then TRAPS at runtime (SIGTRAP/133) when `report` fires from the vault
-    //   actor — which this contract MANDATES (".storing before commit") — and `Task { @MainActor in … }` costs one hop per phase with
-    //   NO ordering guarantee across hops. `@MainActor` on the closure type
-    //   removes all three problems at zero cost: every caller (acquireTokens, the vault's .storing emission) is already `async`, so
-    //   `await report(...)` is ordered and synchronous-on-arrival, and the coordinator assigns `activeFlow` DIRECTLY — no Task, no assumeIsolated.
-    // Rejects a same-account active attempt with .credentialStoreInProgress. Records a fresh private attempt-id + lifecycle generation,
-    // forwards `report` to acquireTokens, then checks Task cancellation immediately after acquireTokens returns; emits `.storing` through
-    // the awaited MainActor report hop, then checks cancellation again; rechecks attempt/generation/provider/purpose; then enters ONE
-    // synchronous atomic commit segment with no suspension point. Cancellation before that final checkpoint writes nothing; cancellation
-    // after the segment has begun may let the already-started atomic commit finish.
-    // EVERY exit path (cancel/denial/timeout/browser-fail/poll-fail/exchange-fail/store-fail) releases via one scoped defer — CLEARING ONLY IF the
-    // slot still holds THIS attempt-id (identity-scoped, symmetric with the refresh flight's clear-if-current-flight-id; an unconditional clear
-    // would erase a newer attempt admitted after a delete→re-add). Commit invalidates any in-flight refresh via revision.
-  func getValidToken(accountID: AccountID) async throws -> ValidAccessToken
-  func refreshAfterUnauthorized(accountID: AccountID, rejectedRevision: CredentialRevision) async throws -> ValidAccessToken
-  func deleteTokens(for accountID: AccountID) async throws }
-
 public nonisolated struct CredentialReconcileRecord: Sendable, Equatable {
   public let reference: CredentialReference
   public let accountID: AccountID
@@ -116,31 +94,6 @@ public nonisolated enum CredentialStoreObstruction: Equatable, Sendable {
 public nonisolated enum CredentialReconcileOutcome: Equatable, Sendable {
   case completed(reauthenticated: [AccountID: CredentialRevision])
   case aborted(CredentialStoreObstruction, reauthenticated: [AccountID: CredentialRevision]) }
-
-public nonisolated protocol TokenVaultMaintenance: Sendable {
-  // ── A FAILURE TO ENUMERATE IS NOT THE FACT "NOTHING IS UNREFERENCED", AND THIS TYPE REFUSES TO CONFLATE THEM.
-  // The `.missing`/`.unreadable` advisory promises the user *"your catalog is broken, but your credentials survive — do not
-  // re-authorize"*. That promise is only makeable if the vault was actually READ. When enumeration fails, publishing NOTHING
-  // tells the user "nothing to worry about" — the false-reassurance mode this whole area exists to prevent, and the same shape
-  // as the "never a 0% bar implying spare capacity" rule. Silence is the one disposition that is definitely wrong.
-  // An enum and not `Set?`: an Optional forces an unwrap, and `?? []` restores the exact collapse in one innocuous token.
-  // With the enum, `?? []` and treating the scan as a set do not compile, and a consumer must handle the
-  // `.unavailable` case. `.missing` + failure gives `.credentialStoreUnreachable`, `.missing` + 3 found gives
-  // `.credentialsWithoutCatalog(count: 3)`, and `.missing` + 0 found gives `nil`: three distinct outcomes, and silence
-  // survives in the one place it is true.
-  // `.loaded` is necessary but not sufficient. The root may call `reconcile(_:)` if and only if its own
-  // `scanStoredCredentials()` result is `.enumerated(_)`; `.loaded + .unavailable` makes no reconcile call and performs no
-  // deletion this launch. `reconcile`'s internal availability abort is not a substitute for this root gate: a hypothetical
-  // second enumeration can recover after the failed root scan, which is the two-phase mistake this root gate exists to make impossible.
-  func scanStoredCredentials() async -> StoredCredentialScan           // A read-only enumeration, honest about its own failure. References only, never secrets.
-  // Report what this pass DID and whether it FINISHED — see `CredentialReconcileOutcome` above.
-  // Fail-closed is stated by the type: a refusal from the store on the enumeration or on any
-  // referenced read returns `.aborted(_, reauthenticated: [:])` BEFORE a single action is computed, so no deletion and no
-  // `.markNeedsReauthentication` can ever rest on a partial read. The root publishes `.credentialStoreUnreachable` for
-  // every `.aborted`, and silence only for `.completed`.
-  func reconcile(
-    _ records: [CredentialReconcileRecord]
-  ) async -> CredentialReconcileOutcome }
 
 /// Ends one grant at the provider that issued it.
 ///

@@ -234,4 +234,4 @@ public actor QotaFolioTokenVault {
     }
 }
 
-extension QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantEnding {}
+extension QotaFolioTokenVault: OwnedGrantEnding {}

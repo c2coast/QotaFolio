@@ -120,7 +120,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     @ObservationIgnored private let catalog: any AccountCataloging
     @ObservationIgnored private let store: any AccountsStoring
-    @ObservationIgnored private let vault: any TokenVault
+    @ObservationIgnored private let vault: QotaFolioTokenVault
     /// A new sign-in flow of a provider, for one attempt.
     @ObservationIgnored private let makeSignInFlow: @Sendable (AccountProvider) -> any OAuthTokenAcquirer
     @ObservationIgnored private let browser: any BrowserOpening
@@ -153,7 +153,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
-        vault: any TokenVault,
+        vault: QotaFolioTokenVault,
         makeSignInFlow: @escaping @Sendable (AccountProvider) -> any OAuthTokenAcquirer,
         browser: any BrowserOpening,
         monotonic: any MonotonicClock,
