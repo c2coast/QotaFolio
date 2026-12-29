@@ -2,15 +2,15 @@ import Foundation
 import QotaFolioCore
 import struct Kit.Asking
 import struct Kit.Provider
-import struct Kit.SentReading
 
-/// One account as its loop holds it: its configuration, its pace, how its last asking left it, and the one thing
+/// One account as its loop holds it: its configuration, its pace, how its last asking ended, and the one thing
 /// it waits on, a timer or an asking.
 nonisolated struct AccountLoop: Sendable {
     var config: AccountConfig
     var pace: AccountPace
-    /// How the account's last asking left it.
-    var phase: AccountPollPhase
+    /// How the last asking of this sign-in ended: with a reading, or with the reason there is none. Nil until one
+    /// has ended.
+    var last: Asking.Outcome?
     /// The sign-in the provider refused after one refresh. A 401 on it is not refreshed again: that would spend the
     /// person's rate limit proving the same thing.
     var refused: CredentialRevision?
@@ -20,21 +20,19 @@ nonisolated struct AccountLoop: Sendable {
     init(_ config: AccountConfig) {
         self.config = config
         pace = AccountPace(provider: Provider(config.provider))
-        if case .needsReauthentication = config.authorizationState {
-            phase = .suspendedForReauthentication
-        } else {
-            phase = .waitingForFirstSnapshot
-        }
     }
 
     /// Whether the app asks for the account at all: it is signed in, and its last asking did not leave it needing
     /// a sign-in or a repair.
     var isAsked: Bool {
         guard case .connected = config.authorizationState else { return false }
-        switch phase {
-        case .waitingForFirstSnapshot, .current, .stale: return true
-        case .suspendedForReauthentication, .configurationFailure: return false
-        }
+        return last != .noReading(.needsSignIn) && last != .noReading(.misconfigured)
+    }
+
+    /// Whether the account's numbers are its last asking's: it is signed in, and that asking brought a reading.
+    var isRead: Bool {
+        guard case .connected = config.authorizationState, case .reading = last else { return false }
+        return true
     }
 
     mutating func cancel() {
@@ -47,7 +45,7 @@ nonisolated struct AccountLoop: Sendable {
     /// is kept.
     mutating func reconnected() {
         pace.reconnected()
-        phase = .waitingForFirstSnapshot
+        last = nil
         refused = nil
     }
 }
@@ -113,8 +111,8 @@ nonisolated struct AccountLoop: Sendable {
         updateActivityLease()
     }
 
-    /// The asking's end, folded into the account, its pace and its phase, then the store's record, which
-    /// publishes what the card says.
+    /// The asking's end, folded into the account and its pace, then handed to the store's record, which publishes
+    /// what the card says once it is written.
     private func settle(_ id: AccountID, _ flight: Flight, trigger: PollTrigger, askedAt: Date, startedAt: PollInstant) {
         guard var loop = loops[id] else { return }
         let now = clock.now()
@@ -122,26 +120,14 @@ nonisolated struct AccountLoop: Sendable {
         loop.asking = nil
         loop.pace.settled(ending.answer, at: now)
         loop.refused = ending.refused(after: loop.refused)
-        if case .stale(.rateLimited) = ending.phase {
-            loop.phase = .stale(.rateLimited(retryAt: loop.pace.backoffUntil.map(clock.wallDate(for:))))
-        } else if let phase = ending.phase {
-            loop.phase = phase
+        if let outcome = ending.outcome {
+            loop.last = outcome
+            history?.record(id, Asking(account: .init(id), at: askedAt, trigger: .init(trigger), took: startedAt.duration(to: now),
+                                       outcome: outcome), answer: flight.answer)
         }
         loops[id] = loop
-
-        if ending.isKept, let kept = Asking(account: id, at: askedAt, trigger: trigger, took: startedAt.duration(to: now),
-                                            reading: ending.reading, phase: loop.phase) {
-            history?.record(id, kept, answer: flight.answer)
-        }
-        publish(id)
         updateActivityLease()
         schedule(id)
-    }
-
-    /// How the account's last asking left it, which the sentence after a Refresh counts.
-    func publish(_ id: AccountID) {
-        let status = loops[id].map { AccountPollStatus(phase: $0.phase) }
-        if pollStatus[id] != status { pollStatus[id] = status }
     }
 
     /// What the process tells macOS. While an asking is in the air, or a session's work waits for one, the lease is
@@ -158,47 +144,45 @@ nonisolated struct AccountLoop: Sendable {
     }
 }
 
-/// What an asking's end does to the account: what its pace reads, the phase it leaves, the reading it brought, and
-/// whether the store keeps the asking.
+/// What an asking's end does to the account: what its pace reads, and how the asking ended, which the account
+/// remembers and the store keeps.
 nonisolated struct Ending: Sendable {
-    var answer = Answer.unchanged
-    /// The phase the account is left in; nil when the end leaves it as it was.
-    var phase: AccountPollPhase?
-    var reading: SentReading?
-    var isKept = true
+    private(set) var answer = Answer.unchanged
+    /// The reading, or the reason there is none. Nil for an account removed while it was asked: nothing is kept.
+    private(set) var outcome: Asking.Outcome?
     private var refusal: (rejects: Bool, revision: CredentialRevision?) = (false, nil)
 
-    init(_ outcome: FlightOutcome) {
-        switch outcome {
+    init(_ flight: FlightOutcome) {
+        switch flight {
         case .success(let reading, _):
-            (answer, phase, self.reading) = (.reading(resets: reading.limits.compactMap(\.resets)), .current, reading)
+            (answer, outcome) = (.reading(resets: reading.limits.compactMap(\.resets)), .reading(reading))
             refusal = (true, nil)
         case .providerFailure(.rateLimited(let retryAfter), _):
-            (answer, phase) = (.refused(retryAfter: retryAfter), .stale(.rateLimited(retryAt: nil)))
+            (answer, outcome) = (.refused(retryAfter: retryAfter), .noReading(.rateLimited))
         case .providerFailure(.temporarilyUnavailable, _), .vaultFailure(.temporarilyUnavailable, _), .temporaryFailure:
-            (answer, phase) = (.failed, .stale(.temporarilyUnavailable))
+            (answer, outcome) = (.failed, .noReading(.unavailable))
         case .vaultFailure(.credentialStoreInProgress, _):
             assertionFailure("credentialStoreInProgress is unreachable from an asking")
-            (answer, phase) = (.failed, .stale(.temporarilyUnavailable))
+            (answer, outcome) = (.failed, .noReading(.unavailable))
         case .providerFailure(.invalidPayload, _):
-            (answer, phase) = (.failed, .stale(.invalidPayload))
+            (answer, outcome) = (.failed, .noReading(.unreadableAnswer))
         case .vaultFailure(.storageTemporarilyUnavailable, _):
-            (answer, phase) = (.failed, .stale(.storageTemporarilyUnavailable))
+            (answer, outcome) = (.failed, .noReading(.keychainUnavailable))
         case .vaultFailure(.credentialCorrupt, _):
-            (answer, phase) = (.failed, .stale(.credentialUnreadable))
+            (answer, outcome) = (.failed, .noReading(.signInUnreadable))
         case .authorizationRejected(let revision, _):
-            (answer, phase) = (.failed, .stale(.authorizationRejectedAfterRefresh))
+            (answer, outcome) = (.failed, .noReading(.signInRefused))
             refusal = (true, revision)
         case .providerFailure(.unauthorized, _):
             preconditionFailure("a 401 takes the asking's one refresh, and ends as authorizationRejected")
         case .providerFailure(.configuration, _), .vaultFailure(.credentialUnavailable, _), .vaultFailure(.providerMismatch, _):
-            phase = .configurationFailure
+            outcome = .noReading(.misconfigured)
         case .vaultFailure(.reauthenticationRequired, _):
             // The asking found out first, but what the account is stays the catalog's: the vault told it, and the
-            // reconcile that follows suspends the account. Until then it is not asked.
-            phase = .suspendedForReauthentication
+            // reconcile that follows says so here. Until then this outcome keeps the account from being asked.
+            outcome = .noReading(.needsSignIn)
         case .vaultFailure(.accountRemoved, _):
-            isKept = false
+            break
         }
     }
 

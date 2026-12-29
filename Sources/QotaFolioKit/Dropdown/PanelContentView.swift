@@ -233,12 +233,11 @@ public struct PanelContentView: View {
 
     private func announceManualRefreshIfNeeded() {
         guard store.isPanelVisible,
-              case .some(.completed(let id, _)) = store.manualRefresh,
+              case .some(.completed(let id, let read)) = store.manualRefresh,
               lastManualRefreshAnnouncementID != id
         else { return }
         lastManualRefreshAnnouncementID = id
 
-        let read = Set(store.pollStatus.filter { $0.value.phase == .current }.keys)
         AccessibilityAnnouncer.announce(RefreshSentence.after(shown: presentedAccounts.map(\.id), read: read))
     }
 }

@@ -195,7 +195,7 @@ final class Servers: CancellableHTTPTransport {
     }
 }
 
-/// The store as a test drives it: an asking for a reason, the account's phase as the panel reads it, and the
+/// The store as a test drives it: an asking for a reason, how the account's loop remembers its last asking, and the
 /// askings the store kept, read back once every write is in.
 @MainActor
 final class Desk {
@@ -220,9 +220,9 @@ final class Desk {
         }
     }
 
-    /// How the account's last asking left it, as the panel reads it.
-    func phase(_ id: QotaFolioModel.AccountID) -> AccountPollPhase? {
-        store.pollStatus[id]?.phase
+    /// How the account's last asking ended, as its loop remembers it.
+    func last(_ id: QotaFolioModel.AccountID) -> Asking.Outcome? {
+        store.loops[id]?.last
     }
 
     /// The store once the run is stopped and every write so far is in, opened to read only.

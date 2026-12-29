@@ -383,7 +383,7 @@ export const walls = [
   {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
-    importFix: "The poll's mapping turns the old tree's account id and its failure into Kit's values. It needs nothing else.",
+    importFix: "The poll's mapping turns the old tree's account id and what made the app ask into Kit's values. It needs nothing else.",
     calls: pure("The poll's mapping"),
   },
   {

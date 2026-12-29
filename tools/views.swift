@@ -60,7 +60,7 @@ let moments = [
     func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: QotaFolioModel.AccountID) {}
     func drainPendingCommits() async {}
 
-    var pollStatus: [QotaFolioModel.AccountID: AccountPollStatus] = [:]
+    var hasAccount = false
     var isPanelVisible = true
     var manualRefresh: ManualRefreshActivity?
     var readings: AccountReadings = [:]

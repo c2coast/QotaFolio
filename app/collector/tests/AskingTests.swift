@@ -29,7 +29,7 @@ struct AskingTests {
         #expect(kept.asking == Asking(account: Self.claude, at: Polls.moment, trigger: .manual, took: .seconds(2),
                                       outcome: .reading(Self.claudeReading(at: Polls.moment + 2))))
         #expect(kept.answer == Data(Answers.claude.utf8))
-        #expect(desk.phase(Polls.claude) == .current)
+        #expect(desk.last(Polls.claude) == .reading(Self.claudeReading(at: Polls.moment + 2)))
     }
 
     @Test("A refused token is refreshed once and asked with once more, and the asking is the whole flight")
@@ -57,9 +57,9 @@ struct AskingTests {
         let servers = Servers([.openAIUsage: [.init(429, headers: ["Retry-After": "600"], #"{"detail":"slow down"}"#)]])
         let desk = try await Polls.desk(servers)
         await desk.poll(Polls.codex, .manual)
-        // The answer came two seconds in, and asked for ten minutes from then.
-        #expect(desk.phase(Polls.codex) == .stale(.rateLimited(retryAt: Polls.moment + 602)))
+        #expect(desk.last(Polls.codex) == .noReading(.rateLimited))
 
+        // The answer came two seconds in, and asked for ten minutes from then.
         servers.clock.advance(by: .seconds(599))
         await desk.poll(Polls.codex, .manual)
         await desk.poll(Polls.codex, .networkRestored)
@@ -85,6 +85,6 @@ struct AskingTests {
         #expect(kept.asking == Asking(account: Self.claude, at: Polls.moment, trigger: .wake, took: .seconds(2),
                                       outcome: .noReading(.unreadableAnswer)))
         #expect(kept.answer == Data(unreadable.utf8))
-        #expect(desk.phase(Polls.claude) == .stale(.invalidPayload))
+        #expect(desk.last(Polls.claude) == .noReading(.unreadableAnswer))
     }
 }

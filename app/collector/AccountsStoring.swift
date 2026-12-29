@@ -2,8 +2,18 @@ import Foundation
 import Observation
 import QotaFolioCore
 
+/// The Refresh a person asked for. Each has an `id` of its own, so the panel speaks of each one once.
+public nonisolated enum ManualRefreshActivity: Equatable, Sendable {
+  case inProgress(id: UInt64)
+  /// Every account's part has ended. `read` is every account whose last asking brought a reading, as it stood at
+  /// that moment, whether or not this Refresh asked it.
+  case completed(id: UInt64, read: Set<AccountID>)
+}
+
 @MainActor public protocol AccountsStoring: AnyObject, Observable {
-  var pollStatus: [AccountID: AccountPollStatus] { get }
+  /// Whether the store holds an account, asked or not, as the last `reconcile` left it. Not observed: a menu asks it
+  /// as it opens.
+  var hasAccount: Bool { get }
   var isPanelVisible: Bool { get }
   var manualRefresh: ManualRefreshActivity? { get }
   /// Each account's readings as sent, the newest poll last, as the record reads them from the store after

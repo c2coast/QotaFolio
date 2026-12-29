@@ -15,7 +15,6 @@ import QotaFolioCore
 /// Everything here runs on the main actor, so an account changes in one place at a time. The network and the
 /// vault are awaited.
 @MainActor @Observable public final class AccountsStore: AccountsStoring {
-    public internal(set) var pollStatus: [AccountID: AccountPollStatus] = [:]
     public private(set) var isPanelVisible = false
     public internal(set) var manualRefresh: ManualRefreshActivity?
 
@@ -25,6 +24,8 @@ import QotaFolioCore
 
     /// Each account's newest asking, as the record last published it.
     public private(set) var askings: AccountAskings = [:]
+
+    public var hasAccount: Bool { !loops.isEmpty }
 
     @ObservationIgnored var loops: [AccountID: AccountLoop] = [:]
     @ObservationIgnored var world = World()
@@ -139,13 +140,11 @@ import QotaFolioCore
             loops[id]?.cancel()
             loops[id] = nil
             history?.forget(id)
-            publish(id)
-            settleManualParticipant(id)
+            manualPending.remove(id)
         }
         for account in accounts {
             guard let before = loops[account.id]?.config else {
                 loops[account.id] = AccountLoop(account)
-                publish(account.id)
                 if isRunning { attend(account.id, .accountAdded) }
                 continue
             }
@@ -159,15 +158,13 @@ import QotaFolioCore
                 loops[account.id]?.cancel()
                 loops[account.id]?.reconnected()
                 history?.signedInAgain(account.id)
-                publish(account.id)
                 if isRunning { attend(account.id, .accountAdded) }
             } else if case .connected = before.authorizationState, case .needsReauthentication = account.authorizationState {
                 loops[account.id]?.cancel()
-                loops[account.id]?.phase = .suspendedForReauthentication
-                publish(account.id)
-                settleManualParticipant(account.id)
+                manualPending.remove(account.id)
             }
         }
+        // Once every account is as the catalog has it, so what a Refresh ended here says it read is true of them all.
         completeManualCycleIfReady()
         updateActivityLease()
     }
@@ -221,7 +218,7 @@ import QotaFolioCore
         precondition(manualCycle != .max, "manual refresh cycle ID exhausted")
         manualCycle += 1
         manualPending = Set(loops.keys.filter { loops[$0]?.isAsked == true })
-        manualRefresh = .inProgress(id: manualCycle, total: manualPending.count)
+        manualRefresh = .inProgress(id: manualCycle)
         completeManualCycleIfReady()
         for id in sorted(manualPending) { attend(id, .manual) }
     }
@@ -233,9 +230,11 @@ import QotaFolioCore
         completeManualCycleIfReady()
     }
 
+    /// Ends the Refresh once no account's part is left. What it read is taken from the loops: the last asking to end
+    /// is still being written, so `askings` says how that account's asking before it ended.
     func completeManualCycleIfReady() {
-        guard manualPending.isEmpty, case .inProgress(let cycle, _) = manualRefresh else { return }
-        manualRefresh = .completed(id: cycle, at: clock.wallNow())
+        guard manualPending.isEmpty, case .inProgress(let cycle) = manualRefresh else { return }
+        manualRefresh = .completed(id: cycle, read: Set(loops.filter { $0.value.isRead }.keys))
         let (clock, deadline) = (clock, clock.now().adding(PollingPolicy.manualCompletionLinger))
         manualLinger = Task { [weak self] in
             do {
