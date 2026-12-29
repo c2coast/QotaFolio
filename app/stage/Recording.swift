@@ -6,13 +6,14 @@ import QotaFolioCore
 /// A recording: the app's world at one moment, read from `recordings/usage/<name>/`, for the stage to
 /// run the real wiring on.
 ///
-/// The folder holds `recording.json`, the answer files it names, `says.txt`, what each card says,
-/// worked by hand, and `legacy/` when the world holds version 1.0.0's files. `recording.json` holds
-/// the moment and its zone; each account by a made-up name: its provider, whether it is hidden, its
-/// sign-in or none, its history as a few points of each limit, and the answers its requests are
-/// given, in order, for each endpoint; the sign-ins the Keychain holds that no account names; and the
-/// answers of a sign-in. Every time in it is the zone's own clock, written `2026-11-26 14:05`. A token
-/// is letters, digits, dots and hyphens, so that it reads the same in a header, a JSON body and a form.
+/// The folder holds `recording.json`, the answer files it names, `says.txt`, what each card and the
+/// batteries say, worked by hand, and `legacy/` when the world holds version 1.0.0's files.
+/// `recording.json` holds the moment and its zone; each account by a made-up name: its provider, whether
+/// it is hidden, its sign-in or none, its history as a few points of each limit, and the answers its
+/// requests are given, in order, for each endpoint; the sign-ins the Keychain holds that no account names;
+/// and the answers of a sign-in. Every time in it is the zone's own clock, written `2026-11-26 14:05`. A
+/// token is letters, digits, dots and hyphens, so that it reads the same in a header, a JSON body and a
+/// form.
 public nonisolated struct Recording: Sendable {
     public let name: String
     public let moment: Date

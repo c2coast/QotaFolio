@@ -14,17 +14,35 @@
 # the reset, so it speaks.
 #
 # Work's usage request finds no server. It was never read, so the sentence stands alone.
+#
+# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
+# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
+# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
+# batteries' spoken words say after the name and a colon.
+#
+# The batteries give the whole percent left, 100 less the percent used, of the week and then of a
+# session that is open: Personal 53 and 62. Attilus had 45 and 29 left at 13:27, its session is open
+# until 15:43, and both lines go on with that time and the asking's sentence. Work was never read, so
+# its battery is the outline and its lines are the asking's sentence alone, and with no numbers it has
+# no note.
 
 Personal, Anthropic
   Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
   Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
   Session, 38% used, resets Thu 16:45.
+  hover: 53% left this week, 62% this session
+  aloud: 53 percent left this week, 62 percent this session
 
 Attilus, Anthropic
   Weekly, 55% used, resets Sun 18:00, runs out around Sun 16:15.
   Session, 71% used, resets Thu 15:43.
   No reading at Thu 14:05. The provider asked the app to slow down.
   Numbers as of Thu 13:27.
+  note: As of Thu 13:27
+  hover: 45% left this week, 29% this session, as of Thu 13:27. No reading at Thu 14:05. The provider asked the app to slow down
+  aloud: 45 percent left this week, 29 percent this session, as of Thu 13:27. No reading at Thu 14:05. The provider asked the app to slow down
 
 Work, ChatGPT
   No reading at Thu 14:05. The provider could not be reached.
+  hover: — no reading at Thu 14:05. The provider could not be reached
+  aloud: no reading at Thu 14:05. The provider could not be reached

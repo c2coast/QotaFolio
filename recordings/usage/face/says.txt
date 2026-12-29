@@ -30,22 +30,40 @@
 # clients print as "Pro 20x".
 #
 # A session's row has no verdict.
+#
+# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
+# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
+# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
+# batteries' spoken words say after the name and a colon.
+#
+# The batteries give the whole percent left, 100 less the percent used, of the week and then of a
+# session that is open: Personal 53 and 62, Attilus 38 with no session, Work 63 and 82. Spare has 12 of
+# its week left and nothing of its session until 14:52, which is its note.
 
 Personal, Anthropic
   Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
   Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
   Session, 38% used, resets Thu 16:45.
+  hover: 53% left this week, 62% this session
+  aloud: 53 percent left this week, 62 percent this session
 
 Attilus, Anthropic
   Weekly, 62% used, resets Sun 18:00, runs out around Thu 23:45.
+  hover: 38% left this week
+  aloud: 38 percent left this week
 
 Work, ChatGPT
   Plus.
   Weekly, 37% used, resets Mon 08:00, lasts with about 21% left.
   Session, 18% used, resets Thu 17:00.
+  hover: 63% left this week, 82% this session
+  aloud: 63 percent left this week, 82 percent this session
 
 Spare, ChatGPT
   Pro 20x.
   Spent, back at Thu 14:52.
   Weekly, 88% used, resets Fri 06:00, lasts with about 3% left.
   Session, 100% used, resets Thu 14:52.
+  note: Back at Thu 14:52
+  hover: 12% left this week, 0% this session
+  aloud: 12 percent left this week, 0 percent this session

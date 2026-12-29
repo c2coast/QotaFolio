@@ -6,6 +6,10 @@
 #
 # The Keychain holds one sign-in, which the unreadable list cannot name. The sweep counts it and
 # deletes nothing, and the advisory is the one for a single sign-in under an unreadable list.
+#
+# `batteries:` is what the batteries' hover text says when there is no account to draw. VoiceOver says
+# the same after "QotaFolio.".
 
 list: unreadable
 advisory: 1 saved sign-in is still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read.
+batteries: QotaFolio can't read its saved accounts. Open QotaFolio for details.

@@ -33,12 +33,27 @@
 # has no verdict.
 #
 # A session's row has no verdict. A setup issue no launch can show: see states.
+#
+# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
+# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
+# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
+# batteries' spoken words say after the name and a colon.
+#
+# The batteries give the whole percent left, 100 less the percent used, of the week and then of a
+# session that is open: Personal Claude 70 and 0, Research Claude 78 and 95, Archive Claude 47 and 52.
+# Lumen's limit is of a kind the app does not know, so the batteries leave it out. Work ChatGPT had 63
+# and 82 left at 14:00, its session is open until 17:00, and both lines go on with that time and the
+# asking's sentence. Family ChatGPT is no longer asked, so its battery is the outline and no old level,
+# and its last numbers stay on the card.
 
 Personal Claude, Anthropic
   Spent, back at Thu 16:00.
   Weekly, 30% used, resets Mon 10:00, lasts with about 34% left.
   Fable, 56% used, resets Mon 10:00, runs out around Sun 01:45.
   Session, 100% used, resets Thu 16:00.
+  note: Back at Thu 16:00
+  hover: 70% left this week, 0% this session
+  aloud: 70 percent left this week, 0 percent this session
 
 Work ChatGPT, ChatGPT
   Plus.
@@ -46,18 +61,28 @@ Work ChatGPT, ChatGPT
   Session, 18% used, resets Thu 17:00.
   No reading at Thu 14:05. The provider’s answer could not be read.
   Numbers as of Thu 14:00.
+  note: As of Thu 14:00
+  hover: 63% left this week, 82% this session, as of Thu 14:00. No reading at Thu 14:05. The provider’s answer could not be read
+  aloud: 63 percent left this week, 82 percent this session, as of Thu 14:00. No reading at Thu 14:05. The provider’s answer could not be read
 
 Research Claude, Anthropic
   Weekly, 22% used, resets Tue 09:00, lasts with about 31% left.
   Session, 5% used, resets Thu 18:30.
+  hover: 78% left this week, 95% this session
+  aloud: 78 percent left this week, 95 percent this session
 
 Family ChatGPT, ChatGPT
   Plus.
   Weekly, 74% used, resets Mon 08:00, runs out around Fri 17:15.
   Needs sign-in.
   Numbers as of Thu 14:00.
+  note: As of Thu 14:00
+  hover: — needs sign-in
+  aloud: needs sign-in
 
 Archive Claude, Anthropic
   Weekly, 53% used, resets Fri 13:00, lasts with about 39% left.
   Session, 48% used, resets Thu 19:00.
   Lumen, 45% used, resets Fri 13:00.
+  hover: 47% left this week, 52% this session
+  aloud: 47 percent left this week, 52 percent this session

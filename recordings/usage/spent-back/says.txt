@@ -8,10 +8,20 @@
 # Its week began Mon 23 Nov 08:00, 78 h 05 min ago: 40 points is 0.5123 an hour. The line from 0 to 40
 # at 13:30 read 38.75 at 11:05, so the last three hours moved 1.25 and the pace decides. 89 h 55 min to
 # Mon 08:00 add 46.06: 86.06, 14 left. "pro" is the plan OpenAI's clients print as "Pro 20x".
+#
+# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
+# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
+# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
+# batteries' spoken words say after the name and a colon.
+#
+# The 14:05 answer leaves 60 of the week and all of the session, so the account is no longer used up and
+# has no note.
 
 Spare, ChatGPT
   Pro 20x.
   Weekly, 40% used, resets Mon 08:00, lasts with about 14% left.
   Session, 0% used, resets Thu 19:00.
+  hover: 60% left this week, 100% this session
+  aloud: 60 percent left this week, 100 percent this session
 
 back: Spare's session is back. It reset Thu 14:00.

@@ -230,7 +230,8 @@ func scroll(to element: AXUIElement) -> Bool {
 }
 
 /// `says.txt`, as the stage's `CardsTests` reads it: each card's spoken label, then its value, the
-/// indented sentences joined by spaces; and the recovery advisory. `#` starts a comment.
+/// indented sentences joined by spaces; and the recovery advisory. `#` starts a comment. The header's
+/// note and the batteries' lines, which `CardsTests` holds, are skipped.
 func says(_ path: String) -> (cards: [(label: String, value: String)], advisory: String?) {
     guard let file = try? String(contentsOfFile: path, encoding: .utf8) else { fail("no says.txt at \(path)", code: 3) }
     var cards: [(label: String, value: String)] = []
@@ -238,10 +239,11 @@ func says(_ path: String) -> (cards: [(label: String, value: String)], advisory:
     for line in file.split(separator: "\n") where !line.hasPrefix("#") && !line.allSatisfy(\.isWhitespace) {
         let text = line.trimmingCharacters(in: .whitespaces)
         if line.hasPrefix(" "), !cards.isEmpty {
+            if ["note: ", "hover: ", "aloud: "].contains(where: text.hasPrefix) { continue }
             cards[cards.count - 1].value += (cards[cards.count - 1].value.isEmpty ? "" : " ") + text
         } else if text.hasPrefix("advisory: ") {
             advisory = String(text.dropFirst(10))
-        } else if !text.hasPrefix("list: "), !text.hasPrefix("back: ") {
+        } else if !["list: ", "back: ", "batteries: "].contains(where: text.hasPrefix) {
             cards.append((text, ""))
         }
     }
