@@ -4,7 +4,7 @@
   qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>] [--link]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
-path the lane's `qota socket` prints, with a work log, and runs ten stand-in sessions with the worktree's plugin and the lane's
+path the lane's `qota socket` prints, with a work log, and runs twelve stand-in sessions with the worktree's plugin and the lane's
 qota. Four have no limits: the room script headless, the room script interactive, the team script interactive and the
 roomtool script. While each runs, it asks `qota room` four times a second, and `qota room <number>` for the agent
 three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
@@ -46,6 +46,10 @@ three accounts: Alpha holds the record's account A, and Beta and Gamma each hold
 Every time in it moves on by whole days, so its newest reading is less than a day old and every week resets after now,
 because Claude Code drops a limit whose reset has passed. The lane's own `migrate` writes it into the lane's support
 folder, and it is removed when the three sessions end.
+
+Then the projection: the usagetool script twice more, on a store whose every row is chosen by hand, with a launch of
+agents as the tool's input. Its answer must be the text worked out by hand, and a launch with a word that is none must be
+refused in words. qfv-room-fit says the rows and the arithmetic.
 
 With --link, every session gets the plugin as a person's Claude Code does once Connect is pressed: through the link
 ~/.claude/skills/qotafolio that the app's connect errand makes in the session's scratch home, into a copy of the lane's
@@ -648,9 +652,18 @@ def usage_sessions(store):
             judge_usage(name, s, marked, (before, after))
             judge_week(name, s, week)
     finally:
-        for end in ("", "-wal", "-shm"):
-            if os.path.exists(store + end):
-                os.remove(store + end)
+        remove_store(store)
+    fit = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-room-fit", init_globals=globals())
+    try:
+        fit["prove"](store)
+    finally:
+        remove_store(store)
+
+
+def remove_store(store):
+    for end in ("", "-wal", "-shm"):
+        if os.path.exists(store + end):
+            os.remove(store + end)
 
 
 def judge_team(name, s):

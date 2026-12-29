@@ -1,0 +1,140 @@
+"""The projection of a launch, end to end: a stand-in session passes a launch of agents to the plugin's `usage` tool, on a
+store whose every row is chosen here, and must be told the text worked out by hand below. qfv room loads this and calls
+prove(store); it reads qfv room's own globals.
+
+The rows, for a moment T0, the whole minute in which it runs. Each account is read every half hour, twenty-one times, the
+last time two minutes before T0. Reading k is the (k+1)th.
+
+  Alpha  its week reads 10 + k percent and resets in 3 days, and Fable reads 5 + k. Between two readings its sessions spend
+         $5 on Fable and $10 on Opus. So a point of the week is $5 / 0.5 = $10 of Fable, and $10 / (1 - 0.5) = $20 of Opus.
+  Beta   its week reads 40 + k/2, whole, and resets in 4 days, and Fable reads 0. Its five-hour session reads 4k, resets
+         after reading 10, and then reads 4(k - 10). It spends $5 on Opus between two readings. So a point is $10 of Opus,
+         and takes 8 points of the session. It has no price of Fable, and takes Alpha's $10, the only one.
+  Gamma  its week reads 97 throughout and resets in 5 days, and Fable reads 0. It spends nothing, so it has no price: it
+         takes the dearest of the others, the fewest dollars for a point, which is Beta's $10 of Opus and Alpha's $10 of Fable.
+
+  The agents that ran: six of Opus at high, of ten minutes, for $4, $4, $5, $5, $6 and $6; after them thirty of Opus at
+  high, of five minutes, for $1 each; and five of Fable at xhigh, of twelve minutes, for $8 each.
+
+The launch is eight Opus agents at high, twenty minutes each, and one Fable agent at xhigh. The runs of at least ten
+minutes are the six, $5 on average, so the launch is $40 of Opus and $8 of Fable:
+
+  Beta   40/10 + 8/10 = 4.8 of the week, 14.4 at three times that, and 50 is left. Fable 1.6, 4.8, and 100 left. The session
+         8 x 4.8 = 38.4, 115.2, and 60 left: the likely figure fits, and the higher does not. Of the launch, 4/4.8 is Opus.
+  Alpha  40/20 + 8/10 = 2.8, 8.4, and 70 left. Fable 1.6, 4.8, and 75 left.
+  Gamma  40/10 + 8/10 = 4.8, 14.4, and 3 left: it does not fit. Fable 1.6, 4.8, and 100 left.
+
+The session's limits are Beta's, so Beta comes first.
+"""
+import sqlite3
+
+LAUNCH = {"agents": [{"count": 8, "model": "opus", "effort": "high", "minutes": 20}, {"count": 1, "model": "fable", "effort": "xhigh"}]}
+WORDS = "8 opus high 20 1 fable xhigh".split()
+# A launch that Claude Code's own check of a tool's input, or Kit's parser behind it, must refuse in words the model reads.
+WRONG = {"agents": [{"count": 8, "model": "opus", "effort": "ultra"}]}
+OPUS, FABLE = "claude-opus-5-6", "claude-fable-5-2"
+ACCOUNTS = ("Alpha", "Beta", "Gamma")
+
+
+def choose(store, t0):
+    """Puts the rows above into a store that migrate made, in place of its readings, and gives each account's week."""
+    db = sqlite3.connect(store)
+    ids = dict(db.execute("SELECT name, id FROM account"))
+    for table in ("asking", "readingLimit", "labelledLimit", "reading", "spend", "agentRun"):
+        db.execute(f"DELETE FROM {table}")
+    weeks = {"Alpha": t0 + 3 * 86400, "Beta": t0 + 4 * 86400, "Gamma": t0 + 5 * 86400}
+    first = t0 - 120 - 20 * 1800
+    for name in ACCOUNTS:
+        for k in range(21):
+            at = first + 1800 * k
+            week, fable = {"Alpha": (10 + k, 5 + k), "Beta": (40 + k // 2, 0), "Gamma": (97, 0)}[name]
+            limits = [(None, "week", week, weeks[name]), ("Fable", "week", fable, weeks[name])]
+            if name == "Beta":
+                limits.append((None, "session", *((4 * k, first + 10 * 1800 + 600) if k <= 10 else (4 * (k - 10), t0 + 3 * 3600))))
+            reading = db.execute("INSERT INTO reading (account, at, recordedAt, source, content) VALUES (?, ?, ?, 'poll', ?)",
+                                 (ids[name], at, at, f"{name}-{k}")).lastrowid
+            db.executemany("INSERT INTO readingLimit (reading, position, model, period, used, resets) VALUES (?, ?, ?, ?, ?, ?)",
+                           [(reading, i, *limit) for i, limit in enumerate(limits)])
+            if k < 20:
+                spent = {"Alpha": [(FABLE, 5), (OPUS, 10)], "Beta": [(OPUS, 5)], "Gamma": []}[name]
+                db.executemany("INSERT INTO spend (minute, week, model, usd) VALUES (?, ?, ?, ?)",
+                               [((at + 900) // 60, weeks[name], model, usd) for model, usd in spent])
+    runs = [(OPUS, "high", 10, usd) for usd in (4, 4, 5, 5, 6, 6)] + [(OPUS, "high", 5, 1)] * 30 + [(FABLE, "xhigh", 12, 8)] * 5
+    for i, (model, effort, minutes, usd) in enumerate(runs):
+        end = first + 60 * (i + 1)
+        db.execute("INSERT INTO agentRun VALUES (?, ?, ?, ?, ?, ?)", (f"qfv-{i}", model, effort, end - 60 * minutes, end, usd))
+    db.commit()
+    db.close()
+    return weeks
+
+
+def expected(when, now, zone):
+    """The text by hand. `when` says a reset in the words of the lane's plain `qota usage`, which another check holds."""
+    note = "  Little work is on record on this account yet, so its figures take the dearest price of the others.\n"
+    return f"""QotaFolio's projection at {now} ({zone}) for 8 Opus agents at high, 20 minutes each, and 1 Fable agent at xhigh. Each percent is a share of that limit.
+
+Beta (Claude), this session's account, read AGE
+  Weekly, takes about 5%, rarely more than 14%. 50% is left until {when['Beta Weekly']}, so it fits.
+  Fable, takes about 2%, rarely more than 5%. 100% is left until {when['Beta Weekly']}, so it fits.
+  Session, takes about 38%, rarely more than 115%. 60% is left until {when['Beta Session']}, so it likely fits.
+{note}
+Alpha (Claude), read AGE
+  Weekly, takes about 3%, rarely more than 8%. 70% is left until {when['Alpha Weekly']}, so it fits.
+  Fable, takes about 2%, rarely more than 5%. 75% is left until {when['Alpha Weekly']}, so it fits.
+
+Gamma (Claude), read AGE
+  Weekly, takes about 5%, rarely more than 14%. 3% is left until {when['Gamma Weekly']}, so it does not fit before then.
+  Fable, takes about 2%, rarely more than 5%. 100% is left until {when['Gamma Weekly']}, so it fits.
+{note}
+Of what the launch takes, 8 Opus agents at high are 83% and 1 Fable agent at xhigh 17%.
+
+The figures come from this person's own record of work: the averages of the latest 6 Opus agents at high that ran 10 minutes or more and the latest 5 Fable agents at xhigh (about 12 min each), at what a percent of each account has lately taken. The higher figure is three times the likely one. This session's own turns come on top.
+This is a projection to plan with, and not a limit. The shares show where a better-fitting model, effort or brief would do the same work on less.
+"""
+
+
+def aged(text):
+    """The text with each reading's age and the moment left out, because a session takes a minute or two."""
+    text = re.sub(r"read (just now|\d+ min ago)", "read AGE", text)
+    return re.sub(r"(projection at ).+?( \()", r"\1NOW\2", text, count=1)
+
+
+def prove(store):
+    say("--- the projection of a launch, on a store whose rows are chosen by hand")
+    if seed_store(store) is None:
+        return check("the lane's migrate makes a store for the chosen rows", False, f"see {evidence}/store.txt")
+    weeks = choose(store, int(time.time()) // 60 * 60)
+    env = {**os.environ, "QOTA_SESSION_WEEK": iso(weeks["Beta"])}
+
+    def qota(*words):
+        p = subprocess.run([QOTA, "usage", *words], capture_output=True, text=True, env=env)
+        open(f"{evidence}/fit-{'-'.join(words) or 'plain'}.txt", "w").write(p.stdout + p.stderr)
+        return p
+
+    plain = qota().stdout
+    when, account = {}, None
+    for line in plain.splitlines():
+        account = line.split(" (")[0] if re.match(r"\S.* \(Claude", line) else account
+        row = re.match(r"  (\w+), .*?resets (.+?)(?:, |\.$)", line)
+        if row:
+            when[f"{account} {row[1]}"] = row[2]
+    zone = re.search(r"\(([^)]+)\)\. \d+ account", plain)[1]
+    want = expected(when, "NOW", zone)
+    open(f"{evidence}/fit-expected.txt", "w").write(want)
+    typed = qota(*WORDS)
+    check("qota usage with a launch prints the text worked out by hand", typed.returncode == 0 and aged(typed.stdout) == want,
+          f"exit {typed.returncode}: compare {evidence}/fit-expected.txt with fit-{'-'.join(WORDS)}.txt")
+
+    s = session("usagetool", False, limits=weeks["Beta"], label="fit", env={"QF_USAGE_INPUT": json.dumps(LAUNCH)})
+    text, error = s["tool"] or ("", True)
+    open(f"{evidence}/fit-tool.txt", "w").write(text)
+    show(text)
+    check("usagetool fit: the session ran its script", s["passed"], " / ".join(s["told"][-3:]))
+    check("usagetool fit: the usage tool, given the launch, answers with the text worked out by hand", not error and aged(text) == want,
+          "the model never called the tool" if s["tool"] is None else f"compare {evidence}/fit-expected.txt with fit-tool.txt")
+
+    s = session("usagetool", False, limits=weeks["Beta"], label="wrong", env={"QF_USAGE_INPUT": json.dumps(WRONG)})
+    text, _ = s["tool"] or ("", True)
+    say(f"    an effort that is none: {text.strip()[:400]}")
+    check("usagetool wrong: a launch with an effort that is none is refused in words that name the efforts",
+          "xhigh" in text and "projection at" not in text, f"it answered {text[:300]!r}")
