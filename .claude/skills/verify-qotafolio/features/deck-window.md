@@ -25,11 +25,13 @@ When a Claude Code session in iTerm2 has agents, the Deck, a strip of one card f
 - `deck-reads` no pane is read while no Deck is held.
 - `deck-capture` the pane's lines with six agents are kept, with no email address, id or home path.
 - `deck-owner` what `qfv deck` cannot hold: the owner's own drag, resize and double-click of the Deck, the drag of the iTerm2 window with its lag in frames, and the painted time. `tools/replay --over-iterm` holds them.
+- `deck-hide` a press of the hide button hides the Deck of its session, and `/deck` typed there turns it off or on. The owner's own hand proves it on the lane's app, in step 4 below, because the Deck of `tools/replay` has no hide button.
 
 ## How to get to it (user POV)
 
 - Start a Claude Code session with QotaFolio's plugin in an iTerm2 window, allow QotaFolio to read iTerm2's panes (Settings, General, Agents), and ask it for work that launches agents. The Deck lies over the times and tokens of the agent rows.
 - Move, resize or split the window, change the font, add agents, change tab, switch to another app, minimize the window, and quit the session. The Deck keeps its place on the rows, leaves with the tab and returns with it, steps back behind another app, leaves and returns with the window, and leaves when the session ends.
+- Move the pointer over the Deck, and press the button that shows on it: the Deck of that session goes. Type `/deck` in the session, and it comes back. Settings, General, Agents says whether a session's Deck shows by default.
 
 ## Driving it with qfv
 
@@ -40,7 +42,7 @@ Preconditions:
 - One agent builds in the worktree at a time. `qfv deck` builds the lane when its build is stale, and builds `tools/panes`, so that nothing builds while the run goes. A build writes `QotaFolio.xcodeproj`.
 - The first run may show macOS's own question, whether the terminal may control iTerm2, Finder and System Events. The owner answers Allow once.
 
-Run these three, in this order, and each at the owner's word.
+Run these four, in this order, and each at the owner's word.
 
 1. **`QFV_LANE=<lane> "$Q" deck`.** It starts the lane's app on a usage recording (`mixed` unless you name another) as its own child, with `QOTAFOLIO_UI_DECK=1` and `QOTAFOLIO_UI_DECK_REPORT` set to a file in the evidence folder. It opens one iTerm2 window, well inside the main screen's visible frame, and runs in it the cast `deck-place` of `tools/standin-casts/` with `tools/standin --tty`: on the window's own terminal, fullscreen, with the worktree's plugin and the lane's `qota`, from a scratch folder under /tmp. It samples the window list and the frontmost app 20 times a second. Then, one after another, and each of the move, the resize, the six, the split, the return to the tab, the font change and the restore followed by two reads of the pane 1.5 s and 2.1 s later (the quiet minute reads at its start and at its end, and the other steps get no read):
    1. the quiet minute: 60 s with nothing done, the app's CPU time from `ps` at its start and its end, and the system's `sample` of the app for its first 20 s, kept as `sample.txt` in the evidence, whose heaviest frames the run prints;
@@ -56,6 +58,13 @@ Run these three, in this order, and each at the owner's word.
    It prints a line for each of 25 checks, `ok` or `FAIL`, with what it saw. The last line starts with `deck: pass` or `deck: fail`.
 2. **`tools/replay cards-3 --over-iterm 60`.** The owner's own hands for 60 s: drag, resize and double-click the Deck. Its last lines print the Deck's frame and kept place, and `replay: pass`, which is the one last line.
 3. **`tools/replay cards-20 --over-iterm 25 --perf`.** It prints `paint: pass` when the push's work is within 8 ms at the 95th percentile. Then it plays a sound, Glass, and reads each display frame until a second sound, Funk. The owner drags the iTerm2 window by its title bar in between: the Deck is not the window, and a drag of the Deck is not tried. The tool prints where each press began, and then one of these: `follow: pass` or `follow: fail` when the window's frame changed while the mouse was down, with the Deck's lag in frames and its distance from its place 100 ms after the mouse went up; `follow: fail: no live bounds` when a press began in the title bar, the window ended elsewhere and the list gave no moving frame, which is the product's premise failing; and `follow: not tried` when no press began in the title bar, which is not a failure of the product, and then the last line is `replay: not tried` and the status is 3. `--frames` adds each frame that changed. The last line is `replay: pass` only when the paint passed and the following passed.
+4. **The hide button and `/deck`, with the owner's own hands.** No tool judges this step: he says what he saw. Run `QFV_LANE=<lane> "$Q" launch mixed QOTAFOLIO_UI_DECK=1`, whose status item stays in his menu bar until `"$Q" clean`. In a new iTerm2 window, from the worktree's folder, run `tools/standin cast deck-place --tty --seconds 420 --plugin plugin --qota .build/verify/<lane>/DerivedData/Build/Products/Debug/QotaFolio.app/Contents/MacOS/qota >/tmp/qf-hands.txt 2>&1`. Its three agents, and three more that join them after about 100 s, work for about four minutes in all, and the session takes what he types. With the Deck on the agent rows, he does this:
+   1. He moves the pointer onto the Deck. The hide button shows, and it goes when the pointer leaves the Deck.
+   2. He presses the button. The Deck goes, and iTerm2 keeps the keyboard: the next letter he types is in the session's prompt.
+   3. He deletes the letter and types `/deck`. The Deck comes back on the agent rows at once. Claude Code draws the sentence that answers him when the turn ends.
+   4. He presses the button, slides off it and lets go. The Deck stays where it is.
+   5. He drags an edge and a corner next to the button. Each resizes the Deck.
+   6. He ends the session, turns off **Show the Deck over iTerm2** in the lane's Settings, under General, and starts the session again in the same window. No Deck shows while its agents work. He types `/deck`, and the Deck comes up on the agent rows, though the pane's focus never changed. A Deck over the window's foot is a failure.
 
 Write the tool's output to a file and read it as it grows: each line is written as it is printed. `tools/replay --read-frames <file.json>` plays a file of frames through the same reading of a drag, with no screen.
 
@@ -85,5 +94,5 @@ What each check holds, and its words:
 - **The capture.** `pane-lines.txt` says what the stand-in session says, in the shape of `app/deck/window/tests/fixtures/*.txt`. Read it. Then copy it into the fixtures under a name that says what it is, for example `cp .artifacts/verify/<run>/pane-lines.txt app/deck/window/tests/fixtures/agents-6-live.txt`, and run `make check`: `checks/privacy.test.mjs` must pass on it. The session runs from a folder under /tmp, so the path in its header is not a home path. A test of `AgentRows` that reads it takes its expected values from the lines worked out by hand.
 - **What is left out.** Full screen: iTerm2's scripting dictionary has no way to enter it. The dictionary has no font, so the font step clicks iTerm2's own menu item, which a person would use. iTerm2's escape sequence `SetProfileProperty` shows a banner in the session instead of acting, so the font step uses the menu item. The check holds the effect: when the cell stays as it was, it says `the font change left the cell as it was`. A second cell size is also held hostless, in `PaneHomeTests`.
 - **A failed run on the window list.** A `FAIL` line says the frames, the frontmost apps and the places it saw. `samples.jsonl` holds every sample, `report.jsonl` every line of the app, and `steps.json` every read of the panes.
-- **What it cannot hold.** The Deck's look, the cursor, the glass over the terminal, the feel of a drag, and the owner's own hands. The second and third commands above hold those.
+- **What it cannot hold.** The Deck's look, the cursor, the glass over the terminal, the feel of a drag, and the owner's own hands. Steps 2, 3 and 4 above hold those.
 - **The selftest.** `/usr/bin/python3 -I .claude/skills/verify-qotafolio/bin/qfv-deck --selftest` runs the checks on worlds written by hand and touches nothing of the Mac: a good run, and a good run with one thing altered, with a pass and a fail for each check. Run it after any change to `qfv-deck`, `qfv-deck-judge.py` or `qfv-deck-selftest.py`.
