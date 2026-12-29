@@ -43,7 +43,7 @@ public nonisolated protocol OAuthTokenAcquirer: Sendable {
   var provider: AccountProvider { get }
   func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet }
 
-public nonisolated protocol TokenVault: Sendable {   // nonisolated deliberately: every sibling protocol is — without it the MainActor-default project infers @MainActor and forbids an `actor` vault, pinning Keychain and the refresh POST to the main thread.
+public nonisolated protocol TokenVault: Sendable {
   func performStore(_ request: CredentialStoreRequest, using acquirer: any OAuthTokenAcquirer, report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> CredentialStoreReceipt
     // `report:` ISOLATION, COMPILE- AND RUNTIME-PROVEN; the SAME attribute is on OAuthTokenAcquirer.acquireTokens above:
     //   the bare `@Sendable @escaping` form CANNOT drive the coordinator's @MainActor state — assigning `activeFlow` inside it is

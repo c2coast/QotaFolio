@@ -12,13 +12,6 @@ let package = Package(
         .library(name: "QotaFolioCoreXcode", type: .dynamic, targets: ["QotaFolioCore"]),
     ],
     targets: [
-        // No `defaultIsolation`, and that is the whole reason this target exists.
-        // `defaultIsolation(MainActor.self)` isolates every synthesized `Codable` conformance
-        // to the main actor, and `qota`, which decodes off the main actor, cannot use a
-        // main-actor conformance — the compiler refuses it (`isolated-conformances`). So the
-        // types that cross into `qota` are compiled with no default isolation at all, stay
-        // `nonisolated`, and decode wherever they are read. Nothing here has a word to say to
-        // the user. Words are Core's.
         .target(
             name: "QotaFolioModel",
             swiftSettings: [
@@ -30,7 +23,6 @@ let package = Package(
             dependencies: ["QotaFolioModel"],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
-                .defaultIsolation(MainActor.self),
             ]
         ),
     ]
