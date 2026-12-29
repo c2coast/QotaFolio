@@ -1,16 +1,16 @@
-// The app's hub, over its Unix socket: the posts that tell it the whole Room of this session, protocol 2, and the
-// question the `room` tool asks. Before each post the mod reads Claude Code's own list of agents and hands it to the
-// Room, so each post names the main loop and every agent in that list. Every call is spelled `$.noun.call(...)`, as
-// Claude Code's loader requires, and every request carries a timeout, so a paused app never holds a turn or the
-// session's exit.
+// The app's hub, over its Unix socket: the posts that tell it the whole Room of this session, protocol 2, and the two
+// things a session asks it, the `room` tool's question and what a person typed after `/deck`. Before each post the mod
+// reads Claude Code's own list of agents and hands it to the Room, so each post names the main loop and every agent in
+// that list. Every call is spelled `$.noun.call(...)`, as Claude Code's loader requires, and every request carries a
+// timeout, so a paused app never holds a turn or the session's exit.
 
-import { runQota, type Words } from './qota.ts'
+import { notInstalled, runQota, type Words } from './qota.ts'
 import type { Room } from './room.ts'
 import { costOf, spentOf } from './spent.ts'
 import type { Listed, Statement } from './statement.ts'
 
 export const POST_MS = 300 // a post's wait: a paused app holds every exit for its timeout
-export const ASK_MS = 3000 // the room question's wait
+export const ASK_MS = 3000 // a question's wait
 const GAP_MS = 100 // posts at most ten times a second; what changes meanwhile goes in the next
 const AFTER_FAILURE_MS = 1000 // a post that failed is tried again a second later, at the earliest
 // While an agent of the list is at work, a post goes at least this often. Claude Code's list says an agent's end only
@@ -18,13 +18,26 @@ const AFTER_FAILURE_MS = 1000 // a post that failed is tried again a second late
 export const TICK_MS = 1000
 // With no socket's path, as in a session that began before QotaFolio was first opened, a change asks `qota socket`
 // again once this long has passed since it last asked. An app that answers 410 is asked again the same way. The room
-// tool asks at each call.
+// tool and `/deck` ask at each call.
 export const ASK_AGAIN_MS = 30_000
 
-export const NOT_RUNNING = 'QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again.'
-export const ASK_TOO_SLOW = `QotaFolio did not answer within ${ASK_MS / 1000} seconds.`
-export const OUTDATED = 'QotaFolio is older than this plugin and must be updated before the room can be read.'
-const WORDS: Words = { what: 'the room', failed: 'QotaFolio could not read the room' }
+const TOO_LATE = `QotaFolio did not answer within ${ASK_MS / 1000} seconds.`
+/** The words of a question, with the sentence for an app too old to know it. */
+type Asking = Words & { outdated: string }
+const ROOM: Asking = {
+  cannot: 'the room cannot be read',
+  failed: 'QotaFolio could not read the room',
+  again: 'ask again',
+  outdated: 'QotaFolio is older than this plugin and must be updated before the room can be read.',
+}
+// The plugin lies in the app's own bundle, so for a person the older app is one that still runs after a newer one took
+// its place on the disk.
+const DECK: Asking = {
+  cannot: 'the Deck cannot be turned off or on',
+  failed: 'QotaFolio could not turn the Deck off or on',
+  again: 'type /deck again',
+  outdated: 'QotaFolio is older than its plugin and does not know /deck. Quit QotaFolio and open it again, or update it, then type /deck again.',
+}
 
 /** What a session says of itself in each post. `loaded` is when this copy of the mod started: after Claude Code loads
  * the plugin again, the app takes the posts of the newest copy only. */
@@ -150,29 +163,29 @@ export function hubOf($: any, room: Room, session: Promise<Session>): Hub {
     flight: null, timer: null, tick: null, earliest: 0, urgent: false, changed: true, want: new Set(), off: false,
     limits: null, focus: null,
   }
-  askSocket($, hub) // the socket's first asking, at the session's start
+  askSocket($, hub, ROOM) // the socket's first asking, at the session's start
   return hub
 }
 
-function askSocket($: any, hub: Hub): Promise<Socket> {
+function askSocket($: any, hub: Hub, words: Words): Promise<Socket> {
   hub.askedAt = Date.now()
   hub.noSocket = false
-  return (hub.socket = socketOf($).then(found => {
+  return (hub.socket = socketOf($, words).then(found => {
     hub.noSocket = 'refused' in found
     return found
   }))
 }
 
-/** The socket's path, or why there is none: a refusal older than `again` is asked again. */
-async function reach($: any, hub: Hub, again: number): Promise<Socket> {
+/** The socket's path, or why there is none, in the words of the one who asks: a refusal older than `again` is asked again. */
+async function reach($: any, hub: Hub, again: number, words: Words): Promise<Socket> {
   const found = await hub.socket
-  return 'refused' in found && Date.now() - hub.askedAt >= again ? askSocket($, hub) : found
+  return 'refused' in found && Date.now() - hub.askedAt >= again ? askSocket($, hub, words) : found
 }
 
 /** Posts the Room, now or as soon as the post in flight is answered and the gap has passed. An urgent change, such
  * as an agent's end, goes without the gap: a timer does not hold the session's exit, and a post in flight does. With
- * no socket, or an app older than this plugin, a change posts once ASK_AGAIN_MS have passed, and a question of the
- * room tool, `asked`, posts at once. */
+ * no socket, or an app older than this plugin, a change posts once ASK_AGAIN_MS have passed, and a question, `asked`,
+ * posts at once. */
 export function kick($: any, hub: Hub, urgent = false, asked = false): void {
   hub.urgent ||= urgent
   if (hub.off || hub.flight || !hub.changed || (hub.timer && !hub.urgent)) return
@@ -235,7 +248,7 @@ export async function last($: any, hub: Hub): Promise<void> {
 /** One post: Claude Code's list, then the whole Room, then the app's answer, which says the lines it lacks. An answered
  * post is told to the Room, which then lets go of an agent the list let go once a post has said its end. */
 async function post($: any, hub: Hub): Promise<void> {
-  const socket = await reach($, hub, ASK_AGAIN_MS)
+  const socket = await reach($, hub, ASK_AGAIN_MS, ROOM)
   if ('refused' in socket) return
   const session = await hub.session
   if (hub.off) return // retired while it waited
@@ -272,7 +285,7 @@ async function post($: any, hub: Hub): Promise<void> {
   }
   hub.want = new Set()
   if (answer.status === 410) {
-    // An app that reads only protocol 1, as before its update: it is asked again later, and the room tool says why.
+    // An app that reads only protocol 1, as before its update: it is asked again later, and a question's answer says why.
     hub.outdated = true
     hub.askedAt = Date.now()
     hub.changed = true
@@ -320,38 +333,64 @@ function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus; co
 }
 
 /** The socket's path, from the app's own `qota socket`. */
-async function socketOf($: any): Promise<Socket> {
-  const said = await runQota($, 'socket', WORDS)
+async function socketOf($: any, words: Words): Promise<Socket> {
+  const said = await runQota($, 'socket', words)
   if ('refused' in said) return said
   const path = said.out.trim()
-  return path ? { path } : { refused: `${WORDS.failed}: qota socket printed nothing.` }
+  return path ? { path } : { refused: `${words.failed}: qota socket printed nothing.` }
 }
 
-/** The room tool's answer: the app's text, or the one sentence that says why there is none. The session posts its
- * Room first, so that the hub answers with it as it is now. */
-export async function ask($: any, hub: Hub, agent: string | undefined): Promise<string> {
-  const found = await reach($, hub, 0)
+/** The room tool's answer: the Room's text, for the whole room or one agent. */
+export function ask($: any, hub: Hub | undefined, agent: string | undefined): Promise<string> {
+  return question($, hub, ROOM, 'GET', agent ? `room?agent=${encodeURIComponent(agent)}` : 'room')
+}
+
+/** What a person typed after `/deck`, `said`, to the app, and the sentence he reads. The app owns whether a session's
+ * Deck may show and what each word means, so the word goes as it was typed, trimmed and in lower case. */
+export async function press($: any, hub: Hub | undefined, said: string): Promise<string> {
+  const word = said.trim().toLowerCase()
+  return (await question($, hub, DECK, 'POST', word ? `deck?say=${encodeURIComponent(word)}` : 'deck')).trim()
+}
+
+/** What `work` gives, or undefined once ASK_MS have passed. A question keeps its own time, because Claude Code 2.1.332
+ * ignores a request's timeout and waits 30 seconds, and skips the hook of a command after 10. */
+function inTime<T>($: any, work: Promise<T>): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const timer = $.clock.after(ASK_MS, () => resolve(undefined))
+    work.then(resolve, reject).finally(() => timer.cancel())
+  })
+}
+
+/** The app's text for one question, or the one sentence that says why there is none. The session posts its Room first,
+ * so that the hub answers with it as it is now, and knows whose room this process sits in. An app that does not take
+ * that post in time is asked nothing, so that no `/deck` reaches it after the person has read that it did not answer. */
+async function question($: any, hub: Hub | undefined, words: Asking, method: 'GET' | 'POST', target: string): Promise<string> {
+  if (!hub) return notInstalled(words)
+  const found = await reach($, hub, 0, words)
   if ('refused' in found) return found.refused
   hub.changed = true
   kick($, hub, true, true)
-  // The post in flight may be one that began before this question: the next one carries the Room as it is now.
-  for (let i = 0; i < 3 && hub.flight; i++) await hub.flight
-  if (hub.outdated) return OUTDATED
-  const query = agent ? `?agent=${encodeURIComponent(agent)}` : ''
-  let answer: { status: number; text: string }
+  const posted = async () => {
+    // The post in flight may be one that began before this question: the next one carries the Room as it is now.
+    for (let i = 0; i < 3 && hub.flight; i++) await hub.flight
+    return true
+  }
+  if (!(await inTime($, posted()))) return TOO_LATE
+  if (hub.outdated) return words.outdated
+  let answer: { status: number; text: string } | undefined
   try {
-    answer = await $.http.fetch(`http://qotafolio/v1/room${query}`, { socketPath: found.path, timeoutMs: ASK_MS })
+    answer = await inTime($, $.http.fetch(`http://qotafolio/v1/${target}`, { method, socketPath: found.path, timeoutMs: ASK_MS }))
   } catch (err: any) {
     // Claude Code 2.1.334 says, after "$.http.fetch(...) over <path>": "failed: ENOENT: ..." for a missing
     // socket, "failed: ECONNREFUSED: ..." for one nobody listens at, and "aborted: no complete answer
     // within 3000ms" for an app that does not answer.
     const message = String(err?.message ?? err)
-    if (/failed: (ENOENT|ECONNREFUSED)\b/.test(message)) return NOT_RUNNING
-    // Claude Code 2.1.332 ignores the timeout and waits its own 30 seconds: say the wait it really took.
-    const waited = /aborted: no complete answer within (\d+)ms/.exec(message)
-    if (waited) return Number(waited[1]) === ASK_MS ? ASK_TOO_SLOW : `QotaFolio did not answer within ${Math.round(Number(waited[1]) / 1000)} seconds.`
-    return `${WORDS.failed}: ${message.split(/ (?:failed|aborted): /).pop()!.split('\n')[0]}`
+    if (/failed: (ENOENT|ECONNREFUSED)\b/.test(message)) return `QotaFolio is not running, so ${words.cannot}. Open QotaFolio, then ${words.again}.`
+    if (/aborted: no complete answer within/.test(message)) return TOO_LATE
+    return `${words.failed}: ${message.split(/ (?:failed|aborted): /).pop()!.split('\n')[0]}`
   }
+  if (!answer) return TOO_LATE
   if (answer.status === 200) return answer.text
-  return `${WORDS.failed}: ${answer.text.split('\n')[0]!.trim() || `the app answered ${answer.status}.`}`
+  if (answer.status === 404) return words.outdated // a question the app does not know
+  return `${words.failed}: ${answer.text.split('\n')[0]!.trim() || `the app answered ${answer.status}.`}`
 }

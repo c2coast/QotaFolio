@@ -1,14 +1,15 @@
 // The plugin gives Claude two tools, `usage` and `room`, adds one fixed sentence at the end of the Agent
-// tool's description, and watches each agent of the session for the Room. The rule loads the mod with a
-// hand-made `on` and `$`, so it runs with no Claude Code binary. The `$` it hands out holds the calls the
-// mod may make, and any other call, a file written or a request that is not to the app's socket, fails it.
-// It hooks only events every build in use knows, and puts no `tool.call` hook on a tool of Claude Code's:
-// such a hook turns off the tool's move to the background and its live output.
+// tool's description, gives the person `/deck`, which plugin-deck.test.mjs holds, and watches each agent of the
+// session for the Room. The rule loads the mod with a hand-made `on` and `$`, so it runs with no Claude Code
+// binary. The `$` it hands out holds the calls the mod may make, and any other call, a file written or a request
+// that is not to the app's socket, fails it. It hooks only events every build in use knows, and puts no
+// `tool.call` hook on a tool of Claude Code's: such a hook turns off the tool's move to the background and its
+// live output.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SENTENCE, TOOL, ROOM_TOOL, VERSION } from "../plugin/mod/register.ts";
-import { MISSING, DANGLING, LINK, QOTA, hooks, hook, mac, answer, settle, begin, spawn, refused, clock } from "./plugin-harness.mjs";
+import { MISSING, DANGLING, LINK, QOTA, hooks, hook, mac, answer, settle, elapse, begin, spawn, refused, clock } from "./plugin-harness.mjs";
 
 // Every event the mod hooks is known to Claude Code 2.1.332, the oldest build in use: one hook on an event a
 // build does not know takes the whole plugin away on that build, the usage tool with it, and says nothing.
@@ -17,9 +18,9 @@ import { MISSING, DANGLING, LINK, QOTA, hooks, hook, mac, answer, settle, begin,
 // It takes state.set with the engine's focus as its matcher. A session of 2.1.332 holds no value there and raises
 // no change of it, so the mod posts no focus on that build, as `tools/standin six --interactive --focus` shows.
 const KNOWN_ON_OLDEST = new Set(["session.start", "session.end", "agent.spawn", "agent.report", "turn.start", "turn.step",
-  "turn.complete", "tool.call", "tool.describe", "session.measure", "session.receive", "session.compact", "state.set"]);
+  "turn.complete", "tool.call", "tool.describe", "session.measure", "session.receive", "session.compact", "state.set", "command.run"]);
 
-test("the module's hooks: its two tools, Agent's description, the Room's watch on every agent, and the pane's focus", () => {
+test("the module's hooks: its two tools, its command, Agent's description, the Room's watch on every agent, and the pane's focus", () => {
   const shape = hooks.map((h) => `${h.event} ${JSON.stringify(h.matcher ?? null)}`);
   assert.deepEqual(shape, [
     "session.start null",
@@ -27,6 +28,7 @@ test("the module's hooks: its two tools, Agent's description, the Room's watch o
     `state.set ${JSON.stringify({ plugin: "engine", key: "focus" })}`,
     `tool.call ${JSON.stringify({ tool: TOOL })}`,
     `tool.call ${JSON.stringify({ tool: ROOM_TOOL })}`,
+    `command.run ${JSON.stringify({ command: "deck" })}`,
     `tool.describe ${JSON.stringify({ tool: "Agent" })}`,
     "agent.spawn null",
     "turn.start null",
@@ -191,7 +193,6 @@ for (const [what, fetch, said] of [
   ["no socket file", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock failed: ENOENT: ENOENT: Was there a typo?"), "QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again."],
   ["a socket nobody listens at", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock failed: ECONNREFUSED: ECONNREFUSED"), "QotaFolio is not running, so the room cannot be read. Open QotaFolio, then ask again."],
   ["an app that does not answer", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock aborted: no complete answer within 3000ms"), "QotaFolio did not answer within 3 seconds."],
-  ["an app that does not answer, on a build that ignores the timeout", refused("q: $.http.fetch(http://qotafolio/v1/room) over hub.sock aborted: no complete answer within 30000ms"), "QotaFolio did not answer within 30 seconds."],
 ]) {
   test(`the room tool says so when there is ${what}`, async () => {
     const state = mac({ run: async () => assert.fail("no usage asked"), fetch });
@@ -199,6 +200,16 @@ for (const [what, fetch, said] of [
     assert.deepEqual(await hook("tool.call", ROOM_TOOL)(state.$, {}, null), { result: said });
   });
 }
+
+test("on Claude Code 2.1.332, which ignores a request's timeout, the room tool answers after its three seconds and not that build's thirty", async () => {
+  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: (url) => (url.includes("/v1/room") ? new Promise(() => {}) : Promise.resolve({ status: 200, text: '{"want":[]}' })) });
+  await begin(state);
+  const answered = hook("tool.call", ROOM_TOOL)(state.$, {}, null);
+  await settle();
+  assert.deepEqual(state.calls.timers.filter((t) => !t.cancelled).map((t) => t.ms), [3000]);
+  await elapse(state);
+  assert.deepEqual(await answered, { result: "QotaFolio did not answer within 3 seconds." });
+});
 
 test("the room tool says QotaFolio is not installed when the link leads nowhere", async () => {
   const state = mac({ real: MISSING, run: async () => assert.fail("nothing runs") });
