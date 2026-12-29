@@ -124,11 +124,7 @@ final class ProductionStatusMenuController: NSObject, NSMenuItemValidation {
         case #selector(checkForUpdates(_:)):
             return updater.updateCheckAvailability == .ready
         case #selector(refreshNow(_:)):
-            return usageRefreshAvailability(
-                updates: store.usageUpdates,
-                manualRefresh: store.manualRefresh,
-                hasRefreshableAccount: !store.pollStatus.isEmpty
-            ) == .available
+            return store.canRefresh(hasAccount: !store.pollStatus.isEmpty)
         default:
             return true
         }

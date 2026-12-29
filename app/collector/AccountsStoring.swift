@@ -7,11 +7,6 @@ import QotaFolioCore
   var pollStatus: [AccountID: AccountPollStatus] { get }
   var isPanelVisible: Bool { get }
   var manualRefresh: ManualRefreshActivity? { get }
-  /// Whether quota updates are still running for this run of the app.
-  ///
-  /// Observed, because the panel's footer renders it. The status menu's Refresh Now reads it too. The
-  /// app's one store, `AccountsStore`, always answers `.running`.
-  var usageUpdates: UsageUpdatesState { get }
   /// Each account's readings, the newest poll last, as the record reads them from the store after
   /// every recorded asking that added a reading, bounded to what the Engine reads of the week in
   /// force. Empty until the store is first read.
@@ -39,3 +34,14 @@ import QotaFolioCore
   func reportWork(on accounts: Set<AccountID>)
   func requestRefreshAll()                 // the panel footer's Refresh — the manual cohort
   func requestRefresh(_ id: AccountID) }
+
+public extension AccountsStoring {
+  /// Whether a refresh the person asked for is running.
+  var isRefreshing: Bool {
+    if case .inProgress? = manualRefresh { true } else { false }
+  }
+
+  /// Whether Refresh can be pressed: there is an account, and no refresh is running. The panel's
+  /// footer and the batteries' menu both ask this.
+  func canRefresh(hasAccount: Bool) -> Bool { hasAccount && !isRefreshing }
+}
