@@ -38,21 +38,30 @@ public enum UsageText {
     static func said(_ account: Account, _ readings: [SentReading], _ asked: Asking?, words: TimeWords, isSessions: Bool = false) -> [String] {
         let newest = readings.last { $0.at <= words.now }
         let now = AccountNow(readings: readings.map(\.reading), asked: asked, words: words)
-        var heading = account.name + " (" + account.provider.product
-        if let plan = newest?.plan, !plan.isEmpty { heading += " · " + plan }
-        heading += ")" + (isSessions ? ", this session's account" : "") + ", " + (newest.map { "read " + age(words.now.timeIntervalSince($0.at)) } ?? "never read")
-
-        var notes = now?.failed.map { [$0.sentence] } ?? []
-        // A sign-in lost after an asking that failed for another reason is said too: it does not come back by itself.
-        if case .needsSignIn = account.status, now?.failed?.reason != .needsSignIn {
-            notes.append("The account needs a new sign-in.")
-        }
+        var notes = troubles(account, now?.failed)
         if notes.isEmpty, newest == nil {
             notes.append("Waiting for the first reading.")
         } else if notes.isEmpty, now == nil {
             notes.append("The newest reading holds no limit.")
         }
-        return [heading] + ((now?.rows ?? []).map(\.spoken) + notes).map { "  " + $0 }
+        return [heading(account, newest, words: words, isSessions: isSessions)] + ((now?.rows ?? []).map(\.spoken) + notes).map { "  " + $0 }
+    }
+
+    /// "Attilus (Claude), this session's account, read 5 min ago".
+    static func heading(_ account: Account, _ newest: SentReading?, words: TimeWords, isSessions: Bool) -> String {
+        var heading = account.name + " (" + account.provider.product
+        if let plan = newest?.plan, !plan.isEmpty { heading += " · " + plan }
+        return heading + ")" + (isSessions ? ", this session's account" : "") + ", " + (newest.map { "read " + age(words.now.timeIntervalSince($0.at)) } ?? "never read")
+    }
+
+    /// Why the account's numbers may stand still: its newest asking brought no reading, or its sign-in is lost.
+    static func troubles(_ account: Account, _ failed: AccountNow.Failed?) -> [String] {
+        var notes = failed.map { [$0.sentence] } ?? []
+        // A sign-in lost after an asking that failed for another reason is said too: it does not come back by itself.
+        if case .needsSignIn = account.status, failed?.reason != .needsSignIn {
+            notes.append("The account needs a new sign-in.")
+        }
+        return notes
     }
 
     /// How long ago a reading was read: "just now", "38 min ago", "2 h 5 min ago", "3 d ago".
