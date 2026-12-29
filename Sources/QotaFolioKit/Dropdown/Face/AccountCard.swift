@@ -40,10 +40,12 @@ struct AccountCard: View {
         VStack(alignment: .leading, spacing: 8) {
             summary
             stateLine
-            if isExpanded {
+            // Kit says no money of an account that was never read. That account has no plan and no week either,
+            // so its card opens to nothing more.
+            if isExpanded, let spend = now.spend {
                 VStack(alignment: .leading, spacing: 12) {
                     if let week = now.reading?.week { OpenedWeek(week: week, words: words) }
-                    PlanLine(now: now)
+                    PlanLine(plan: now.plan, spend: spend)
                 }
                 .padding(.top, 4)
                 // A dissolve, in place. The opened part is laid out where it will rest and fades

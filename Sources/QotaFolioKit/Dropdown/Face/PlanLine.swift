@@ -2,20 +2,20 @@ import SwiftUI
 import Kit
 import Graph
 
-/// What an opened card shows under its rows: the plan, and the account's own numbers, the extra
-/// usage spent against its monthly cap or its prepaid credits, in Kit's sentence.
+/// What an opened card shows under its rows: the plan, when the provider named one, and the account's
+/// own numbers, the extra usage spent against its monthly cap or its prepaid credits, in Kit's sentence.
 struct PlanLine: View {
-    let now: AccountNow
+    let plan: String?
+    let spend: String
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let plan = now.plan {
+            if let plan {
                 Text(plan)
                     .font(Tokens.Typography.label.font)
                 Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
             }
-            // Kit says no money of an account that was never read. The opened card has always said this there.
-            Text(now.spend ?? "No extra usage")
+            Text(spend)
                 .font(Tokens.Typography.bodyFigures.font)
                 .foregroundStyle(.secondary)
             Spacer()
