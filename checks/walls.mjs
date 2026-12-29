@@ -99,8 +99,8 @@ export const walls = [
   },
   {
     folder: "app/views/menubar/",
-    imports: ["AppKit", "CoreGraphics", "Kit"],
-    importFix: "The menu bar's strip draws Kit's value in the design values. The old tree's controller hands it each account and the words of one with no reading.",
+    imports: ["AppKit", "CoreGraphics", "Kit", "QotaFolioCore"],
+    importFix: "The menu bar's strip draws Kit's value in the design values. StripChoice.swift alone takes the old tree's accounts, with the snapshot and status that say why one has nothing to draw, and needs QotaFolioCore for them.",
     calls: pure("The menu bar's strip"),
   },
   {
