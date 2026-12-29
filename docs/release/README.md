@@ -38,7 +38,7 @@ The team's Developer ID certificate stays at Apple. No private key sits on this 
 
 A disk image would be prettier, and it cannot be honest here. Gatekeeper checks the outermost container it is given, so an image has to carry a signature of its own — and `codesign` has no cloud path, so this lane cannot make one. A zip needs no signature: Gatekeeper looks through it to the app inside, which carries its own stapled ticket, and answers offline for the exact bytes that were downloaded. The lane proves that on every run by unsealing the archive it just made and re-assessing the app inside it.
 
-If the drag-to-Applications window is ever wanted, the `dmg` and `staple` steps build one — but it needs a traditional Developer ID Application certificate, which only the team's Account Holder can create and which puts a private key on this Mac. That is a product decision, not a build step.
+A signed disk image would need a traditional Developer ID Application certificate, which only the team's Account Holder can create and which puts a private key on this Mac.
 
 ## What notarizing and stapling prove
 
