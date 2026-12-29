@@ -9,9 +9,8 @@ import QotaFolioCore
   var manualRefresh: ManualRefreshActivity? { get }
   /// Whether quota updates are still running for this run of the app.
   ///
-  /// Observed, because the panel renders it: every surface that offers a refresh, which is the footer
-  /// button, the status menu's Refresh Now and the card, reads it. The app's one store,
-  /// `AccountsStore`, always answers `.running`.
+  /// Observed, because the panel's footer renders it. The status menu's Refresh Now reads it too. The
+  /// app's one store, `AccountsStore`, always answers `.running`.
   var usageUpdates: UsageUpdatesState { get }
   /// Each account's readings, the newest poll last, as the record reads them from the store after
   /// every recorded asking that added a reading, bounded to what the Engine reads of the week in

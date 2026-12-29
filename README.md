@@ -49,10 +49,10 @@ QotaFolio signs each account in with an OAuth grant of its own, keeps it in its 
 
 QotaFolio's network traffic is this, and nothing else:
 
-- **To Anthropic or OpenAI, directly:** your sign-in and its renewal, and the usage read. For a Claude account QotaFolio also asks whose account the sign-in is, and asks Anthropic to end the grant when you remove the account, uninstall QotaFolio, or sign in to an account it already has.
+- **To Anthropic or OpenAI, directly:** your sign-in and its renewal, and the usage read. For a Claude account QotaFolio also asks whose account the sign-in is, and asks Anthropic to end a grant when you remove the account, when you uninstall QotaFolio, and when a new sign-in turns out to be for an account you have already added.
 - **To GitHub:** QotaFolio looks for a new version of itself every hour and downloads it. With that turned off, as [Trust](#trust) says, it looks only when you press **Check for Updates…**.
 
-There is no analytics. What Claude Code sessions tell QotaFolio travels over a socket on your Mac and stays there.
+There is no analytics. What Claude Code sessions tell QotaFolio travels over a socket on your Mac and stays there. When Claude calls `usage` or `room`, the answer becomes part of your Claude Code conversation, as any tool's answer does. The answer of `usage` holds the names, plans and usage of the accounts you have not hidden, ChatGPT accounts included.
 
 **A Claude account.** You sign in at claude.ai, in your own browser, through Anthropic's own OAuth flow. QotaFolio asks for that grant with the same public client identity Claude Code uses, and for one scope, `user:profile`, which the usage endpoint needs. Two things about that are worth knowing. Anthropic's [legal and compliance page for Claude Code](https://code.claude.com/docs/en/legal-and-compliance) says third-party developers may not offer Claude.ai login in their own applications, and may not collect, store or intermediate Claude.ai credentials. So this is a door Anthropic can close at any time. And that usage endpoint is the one third-party Claude usage monitors read; most of them read it with the token Claude Code already stored on your Mac, and QotaFolio does not. If the door closes, QotaFolio fails closed: the account shows **Needs sign-in** and stays there until a reviewed update.
 
@@ -85,7 +85,7 @@ xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \
   -destination 'platform=macOS' DEVELOPMENT_TEAM=YOURTEAMID build
 ```
 
-A Debug build is a different app to macOS on purpose, with its own preferences, Keychain service and App Group, so a development build never reads or writes an installed QotaFolio's data. The app runs outside the App Sandbox, so these names are all that keep the two apart. A Debug build can also run on a recording of invented accounts from [`recordings/usage/`](recordings/usage), with no sign-in and no network. The [verify skill](.claude/skills/verify-qotafolio/SKILL.md)'s `qfv build` and `qfv launch <recording>` do that.
+A Debug build is a different app to macOS on purpose, with its own preferences, Keychain service and App Group, so a development build never reads or writes an installed QotaFolio's data. The app runs outside the App Sandbox, so these names are all that keep the two apart. A Debug build can also run on a recording of invented accounts, with no sign-in and no network. Add `QOTAFOLIO_BUNDLE_ID=net.c2coast.QotaFolio.dev.<name>` to the command above, and start the app's binary with `QOTAFOLIO_RECORDING` set to the full path of a folder of [`recordings/usage/`](recordings/usage).
 
 The release lane is one script, [`tools/release/ship.sh`](tools/release/ship.sh); [`docs/release`](docs/release/README.md) explains what it does and why.
 
