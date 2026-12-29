@@ -10,7 +10,8 @@ import Foundation
 /// the recovery advisory, as the panel says it; each `back:` is a spent limit that is back, in the alert's
 /// words; and `batteries:` is what the batteries say when there is no account to draw.
 ///
-/// The one reader of the file for the Swift tests: `CardsTests` holds the app to it.
+/// The one reader of the file for the Swift tests: `CardsTests` holds the app to it, and Kit's
+/// `RecordedCardsTests` holds the account now.
 struct Says: Equatable {
     /// What is said of one account, beside its label.
     enum Line: String, CaseIterable {

@@ -889,6 +889,9 @@ targets:
     sources:
       - path: kit/tests
         excludes: ["fixtures/**"]
+      # The one reader of a recording's says.txt, which holds Kit's value to the cards and the batteries as
+      # AppTests holds the app.
+      - app/stage/tests/Says.swift
     dependencies:
       - { target: Kit }
       - { target: Store }
