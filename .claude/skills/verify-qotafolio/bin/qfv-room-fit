@@ -76,7 +76,7 @@ Beta (Claude), this session's account, read AGE
   Weekly, takes about 5%, rarely more than 14%. 50% is left until {when['Beta Weekly']}, so it fits.
   Fable, takes about 2%, rarely more than 5%. 100% is left until {when['Beta Weekly']}, so it fits.
   Session, takes about 38%, rarely more than 115%. 60% is left until {when['Beta Session']}, so it likely fits.
-  Little Fable work is on record on this account yet, so the figures for Fable take the dearest price of the others.
+  Little Fable work is on record on this account yet, so the figures for Fable use the highest rate among the others.
 
 Alpha (Claude), read AGE
   Weekly, takes about 3%, rarely more than 8%. 70% is left until {when['Alpha Weekly']}, so it fits.
@@ -85,12 +85,12 @@ Alpha (Claude), read AGE
 Gamma (Claude), read AGE
   Weekly, takes about 5%, rarely more than 14%. 3% is left until {when['Gamma Weekly']}, so it does not fit before then.
   Fable, takes about 2%, rarely more than 5%. 100% is left until {when['Gamma Weekly']}, so it fits.
-  Little work is on record on this account yet, so its figures take the dearest price of the others.
+  Little work is on record on this account yet, so its figures use the highest rate among the others.
 
-Of what the launch takes, 8 Opus agents at high are 83% and 1 Fable agent at xhigh 17%.
+Of what the launch takes of the week, 8 Opus agents at high are 83% and 1 Fable agent at xhigh 17%.
 
-The figures come from this person's own record of work: the averages of the latest 6 Opus agents at high that ran 10 minutes or more and the latest 5 Fable agents at xhigh (about 12 min each), at what a percent of each account has lately taken. The higher figure is three times the likely one. This session's own turns come on top.
-This is a projection to plan with, and not a limit. The shares show where a better-fitting model, effort or brief would do the same work on less.
+The figures come from this person's own record of work: the averages of the latest 6 Opus agents at high that ran 10 minutes or more and the latest 5 Fable agents at xhigh (about 12 min each), at the rate each account has lately counted such work. The higher figure is three times the likely one. This session's own turns come on top. A Session row is the provider's short limit of a few hours, and an account without one reports no such limit.
+This is a projection to plan with, and not a rule. The shares show where a better-fitting model, effort or brief would do the same work on less, and a second call with that launch compares the two.
 """
 
 
