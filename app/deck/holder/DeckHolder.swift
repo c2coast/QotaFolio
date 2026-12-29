@@ -15,9 +15,11 @@
 // A Deck on a pane reads its pane at its own slow look. The holder asks each such Deck for a read when a post says
 // the focus moved, which is how a change of tab hides it at once, and when its session's count of agents changes.
 //
-// The switch decides whether any Deck is held. While it is off the holder still feeds the binding, so the Decks that
-// should show come back when it goes on, and it reads no pane. With the switch off, or with no session at work, it
-// holds no Deck, and so no panel, no loop and no read of a pane.
+// The switch says whether each session's Deck may show, by the process that runs the session. While a session's may not,
+// the holder still feeds the binding, so the Deck lies where it should when it may again, but it reads no pane for that
+// session and holds no Deck for it. The read it left out is made when the Deck may show again: of the focused pane when
+// the session's lead last said that its pane has the focus, else the guess, when the binding wants one. With every
+// session's Deck off, or with no session at work, it holds no Deck, and so no panel, no loop and no read of a pane.
 import AppKit
 import DeckPanel
 import DeckWindow
@@ -69,7 +71,8 @@ public final class DeckHolder {
     private(set) var binding = DeckBinding()
     /// The reader of panes that the holder and its Decks ask, counted.
     private let panes: CountedPanes
-    private(set) var isOn = false
+    /// The switch's newest value. Nil until it has said one, and after `stop`: then no Deck may show.
+    private var choices: DeckChoices?
     private var last: [Deck] = []
     private let outside: Outside
     private let log: Logger
@@ -107,7 +110,7 @@ public final class DeckHolder {
         guard reading.isEmpty else { return }
         reading = [
             Task { [weak self] in for await value in decks { self?.take(value) } },
-            Task { [weak self] in for await next in choices { self?.turn(next.byDefault) } },
+            Task { [weak self] in for await next in choices { self?.turn(next) } },
         ]
     }
 
@@ -116,8 +119,14 @@ public final class DeckHolder {
         for task in reading { task.cancel() }
         reading = []
         focusRead?.cancel()
-        isOn = false
+        choices = nil
         settle()
+    }
+
+    /// The sessions whose Deck may show now, as the switch says.
+    private var allowed: Set<SessionID> {
+        guard let choices else { return [] }
+        return Set(last.lazy.filter { choices.shows($0.process) }.map { SessionID($0.session) })
     }
 
     /// The newest deck of every session.
@@ -127,9 +136,10 @@ public final class DeckHolder {
         if !events.isEmpty {
             let world = outside.world()
             for event in events { binding.apply(event, in: world) }
-            if isOn, world.itermIsActive {
-                for case let .leadFocus(session, .focused) in events { readFocusedPane(for: session) }
-                for case let .firstAgent(session) in events where binding.wantsGuess(session) { guessPane(for: session) }
+            let allowed = allowed
+            if world.itermIsActive {
+                for case let .leadFocus(session, .focused) in events where allowed.contains(session) { readFocusedPane(for: session) }
+                for case let .firstAgent(session) in events where allowed.contains(session) && binding.wantsGuess(session) { guessPane(for: session) }
             }
         }
         // A session ends when its window closes, and iTerm2 may keep a closed window for a while to undo the close.
@@ -150,10 +160,18 @@ public final class DeckHolder {
         }
     }
 
-    /// The switch went on or off.
-    func turn(_ on: Bool) {
-        guard on != isOn else { return }
-        isOn = on
+    /// The switch's newest value. A session whose Deck could not show and now may gets the read of its pane that was
+    /// not made meanwhile. A person types `/deck` in a pane whose focus never moves, so no later post would ask for it.
+    func turn(_ next: DeckChoices) {
+        let before = allowed
+        choices = next
+        let again = allowed.subtracting(before)
+        if !again.isEmpty, outside.world().itermIsActive {
+            for deck in last where again.contains(SessionID(deck.session)) {
+                let session = SessionID(deck.session)
+                if deck.leadFocus == .focused { readFocusedPane(for: session) } else if binding.wantsGuess(session) { guessPane(for: session) }
+            }
+        }
         settle()
     }
 
@@ -230,7 +248,8 @@ public final class DeckHolder {
     /// Keeps exactly the Decks the binding names, each offered its session's newest cards. A Deck whose spot moved to
     /// another window is made again there.
     private func settle() {
-        let shown = isOn ? binding.shown : [:]
+        let allowed = allowed
+        let shown = binding.shown.filter { allowed.contains($0.value.session) }
         for (spot, gone) in held where shown[spot]?.window != gone.window {
             held[spot] = nil
             gone.deck.close()

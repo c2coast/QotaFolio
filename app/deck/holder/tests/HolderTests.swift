@@ -5,6 +5,19 @@ import ITerm2
 @testable import QotaFolioKit
 import Testing
 
+extension ProcessStamp {
+    /// The process that runs a session: its id is the session's one letter.
+    init(running session: String) { self.init(pid: Int32(session.utf8.first!), started: 1) }
+}
+
+extension DeckChoices {
+    /// Settings' switch on or off, with no session against it.
+    static let on = DeckChoices(byDefault: true), off = DeckChoices(byDefault: false)
+    /// Settings' switch on or off, and these sessions against it.
+    static func on(but sessions: String...) -> DeckChoices { DeckChoices(byDefault: true, against: Set(sessions.map(ProcessStamp.init(running:)))) }
+    static func off(but sessions: String...) -> DeckChoices { DeckChoices(byDefault: false, against: Set(sessions.map(ProcessStamp.init(running:)))) }
+}
+
 /// The holder with a Mac written by hand and stand-in Decks that say what they were told. Each expected list is worked
 /// out by hand from the values given: which window is iTerm2's front one at each, and which session has agents.
 @Suite("The holder of the Decks")
@@ -56,7 +69,7 @@ struct HolderTests {
 
     /// A session's deck with `agents` working cards.
     static func deck(_ session: String, _ focus: Focus = .unknown, lead: Focus? = nil, agents: Int) -> Deck {
-        Deck(session: session, focus: focus, leadFocus: lead, cards: Cards(cards: (0..<agents).map { n in
+        Deck(session: session, process: ProcessStamp(running: session), focus: focus, leadFocus: lead, cards: Cards(cards: (0..<agents).map { n in
             Card(key: "\(session)/\(n)", name: "agent \(n)", label: Label("opus", "high"), context: nil, state: .working,
                  transcript: [], family: nil)
         }))
@@ -65,7 +78,7 @@ struct HolderTests {
     @Test("A first agent shows a Deck over iTerm2's front window with its cards, and only new cards are offered again")
     func firstAgent() {
         let mac = Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         holder.take([Self.deck("a", agents: 0)])
         #expect(mac.made.isEmpty, "a session with no agents has no Deck")
         holder.take([Self.deck("a", agents: 3)])
@@ -78,7 +91,7 @@ struct HolderTests {
     @Test("The last agent's end closes the Deck, a new first agent makes another, and the session's end closes that")
     func agentsEnd() {
         let mac = Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         holder.take([Self.deck("a", agents: 1)])
         holder.take([Self.deck("a", agents: 0)])
         #expect(holder.held.isEmpty)
@@ -91,7 +104,7 @@ struct HolderTests {
     @Test("The focus moves the window's one Deck from session to session, each with its own cards")
     func focusMoves() {
         let mac = Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         holder.take([Self.deck("a", .focused, agents: 2)])
         holder.take([Self.deck("a", .blurred, agents: 2), Self.deck("b", .focused, agents: 1)])
         #expect(holder.held[.window(Self.w1)]?.session == SessionID("b"))
@@ -104,26 +117,58 @@ struct HolderTests {
     @Test("The switch off closes every Deck, and on brings back those that should show, with the newest cards")
     func switchOffAndOn() {
         let mac = Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.world = World(itermIsActive: true, front: Self.w1)
         holder.take([Self.deck("a", .focused, agents: 1)])
         mac.world = World(itermIsActive: true, front: Self.w2)
         holder.take([Self.deck("a", .focused, agents: 1), Self.deck("b", .focused, agents: 2)])
         #expect(mac.made.map(\.window) == [Self.w1, Self.w2])
-        holder.turn(false)
+        holder.turn(.off)
         #expect(holder.held.isEmpty)
         #expect(mac.made.map(\.said) == [["show", "offer 1", "close"], ["show", "offer 2", "close"]])
         holder.take([Self.deck("a", .focused, agents: 3), Self.deck("b", .focused, agents: 2)])
         #expect(mac.made.count == 2, "nothing is made while the switch is off")
-        holder.turn(true)
+        holder.turn(.on)
         #expect(mac.made.dropFirst(2).map(\.window) == [Self.w1, Self.w2])
         #expect(mac.made.dropFirst(2).map(\.said) == [["show", "offer 3"], ["show", "offer 2"]])
+    }
+
+    @Test("A session against the default closes its own Deck or shows it alone, and one that follows it again is as before")
+    func oneSessionAgainst() {
+        let mac = Mac(), holder = mac.holder()
+        holder.turn(.on)
+        holder.take([Self.deck("a", .focused, agents: 1)])
+        mac.world = World(itermIsActive: true, front: Self.w2)
+        holder.take([Self.deck("a", .focused, agents: 1), Self.deck("b", .focused, agents: 2)])
+        holder.turn(.on(but: "a"))
+        #expect(Set(holder.held.keys) == [.window(Self.w2)])
+        #expect(mac.made.map(\.said) == [["show", "offer 1", "close"], ["show", "offer 2"]], "b's Deck was not touched")
+        holder.take([Self.deck("a", .focused, agents: 3), Self.deck("b", .focused, agents: 2)])
+        #expect(mac.made.count == 2, "a's new cards make no Deck")
+        holder.turn(.on)
+        #expect(mac.made.dropFirst(2).map(\.window) == [Self.w1])
+        #expect(mac.made.dropFirst(2).map(\.said) == [["show", "offer 3"]])
+        holder.turn(.off(but: "a"))
+        #expect(Set(holder.held.keys) == [.window(Self.w1)], "with the default off, a's Deck is the only one")
+    }
+
+    /// Both sessions lie in w1, whose Deck is the one of the session that last had the focus there.
+    @Test("A window's Deck does not fall back to another session when the one that last had the focus is turned off")
+    func noFallBack() {
+        let mac = Mac(), holder = mac.holder()
+        holder.turn(.on)
+        holder.take([Self.deck("a", .focused, agents: 1)])
+        holder.take([Self.deck("a", .blurred, agents: 1), Self.deck("b", .focused, agents: 2)])
+        holder.turn(.on(but: "b"))
+        #expect(holder.held.isEmpty)
+        holder.take([Self.deck("a", .focused, agents: 1), Self.deck("b", .blurred, agents: 2)])
+        #expect(holder.held[.window(Self.w1)]?.session == SessionID("a"))
     }
 
     @Test("A closed window's Deck closes and the other stays; a minimized window keeps its Deck")
     func closedWindow() {
         let mac = Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         holder.take([Self.deck("a", .focused, agents: 1)])
         mac.world = World(itermIsActive: true, front: Self.w2)
         holder.take([Self.deck("a", .focused, agents: 1), Self.deck("b", .focused, agents: 1)])
@@ -143,7 +188,7 @@ struct HolderTests {
         holder.take([Self.deck("a", .focused, agents: 2), Self.deck("b", agents: 1)])
         #expect(holder.held.isEmpty)
         #expect(mac.made.isEmpty)
-        holder.turn(true)
+        holder.turn(.on)
         #expect(Set(holder.held.keys) == [.window(Self.w1)])
         holder.take([Self.deck("a", .focused, agents: 0), Self.deck("b", agents: 0)])
         #expect(holder.held.isEmpty)
@@ -156,7 +201,7 @@ struct HolderTests {
         let (decks, told) = AsyncStream.makeStream(of: [Deck].self, bufferingPolicy: .bufferingNewest(1))
         let (choices, turned) = AsyncStream.makeStream(of: DeckChoices.self, bufferingPolicy: .bufferingNewest(1))
         holder.start(decks: decks, choices: choices)
-        turned.yield(DeckChoices(byDefault: true))
+        turned.yield(.on)
         told.yield([Self.deck("a", agents: 2)])
         for _ in 0..<1000 where mac.made.isEmpty { await Task.yield() }
         #expect(mac.made.map(\.said) == [["show", "offer 2"]])

@@ -9,8 +9,8 @@ import Testing
 @Suite("The hub's deck route")
 struct HubDeckTests {
     struct Press: Equatable, Sendable {
-        let process: ProcessStamp
         let word: DeckWord
+        let process: ProcessStamp
     }
 
     static func ask(_ socket: URL, _ target: String) -> Heard { Hub.ask(socket, "POST \(target)", within: hung) }
@@ -18,8 +18,8 @@ struct HubDeckTests {
     @Test("Each word reaches the host with the process that asked, and the host's sentence is the whole answer")
     func words() async throws {
         let pressed = Told<Press>()
-        try await withHub(at: HubTests.now, deck: { process, word in
-            pressed.add(Press(process: process, word: word))
+        try await withHub(at: HubTests.now, deck: { word, process in
+            pressed.add(Press(word: word, process: process))
             return "a sentence for \(word)"
         }) { _, socket in
             #expect(Self.ask(socket, "/v1/deck") == .answer(status: 200, text: "a sentence for flip"))
@@ -33,7 +33,7 @@ struct HubDeckTests {
     @Test("Any other word is answered with what /deck takes, and the host hears nothing")
     func otherWord() async throws {
         let pressed = Told<Press>()
-        try await withHub(at: HubTests.now, deck: { pressed.add(Press(process: $0, word: $1)); return "taken" }) { _, socket in
+        try await withHub(at: HubTests.now, deck: { pressed.add(Press(word: $0, process: $1)); return "taken" }) { _, socket in
             #expect(Self.ask(socket, "/v1/deck?say=toggle") == .answer(status: 200, text: "Type /deck, /deck on or /deck off."))
         }
         #expect(pressed.all.isEmpty)
@@ -50,7 +50,7 @@ struct HubDeckTests {
     @Test("Two words on one connection are taken and answered in the order they came")
     func order() async throws {
         let pressed = Told<DeckWord>()
-        try await withHub(at: HubTests.now, deck: { _, word in
+        try await withHub(at: HubTests.now, deck: { word, _ in
             if word == .on { try? await Task.sleep(for: .milliseconds(150)) }
             pressed.add(word)
             return "\(word)"
@@ -66,7 +66,7 @@ struct HubDeckTests {
     @Test("A word typed in a teammate's pane is for its lead's process, which the lead's deck names", .timeLimit(.minutes(1)))
     func teammate() async throws {
         let pressed = Told<Press>(), told = Told<[Deck]>()
-        try await withHub(at: HubTests.now, changed: { told.add($0) }, deck: { pressed.add(Press(process: $0, word: $1)); return "taken" }) { _, socket in
+        try await withHub(at: HubTests.now, changed: { told.add($0) }, deck: { pressed.add(Press(word: $0, process: $1)); return "taken" }) { _, socket in
             let lead = Caller(socket)
             lead.send(Caller.post(#"{"session": {"id": "lead"}, "agents": [{"id": "mate@team", "kind": "pane", "status": "running", "startedAt": \#(HubTests.now)}]}"#))
             #expect(lead.answers(1).count == 1)
@@ -86,7 +86,7 @@ struct HubDeckTests {
         let deck = try #require(told.all.first?.first)
         let process = try #require(deck.process)
         #expect(process.pid == getpid())
-        #expect(pressed.all == [Press(process: process, word: .flip), Press(process: process, word: .off)])
+        #expect(pressed.all == [Press(word: .flip, process: process), Press(word: .off, process: process)])
     }
 
     @Test("A process's stamp says when it started, on the Mac's clock, stays the same while it lives, and is nobody's once it has ended")

@@ -27,10 +27,12 @@ public final class AppHub {
     /// a post that the hub skipped, because it did not read, is logged. `health` writes
     /// the Health list's text, given the week of each session in the Room, for each `GET /v1/health`. The facts it
     /// reads are the main actor's, so the hub awaits it in a task and its queue never waits for the main actor: the quit
-    /// stops the hub whatever a request is doing.
+    /// stops the hub whatever a request is doing. `deck` takes what a person typed after `/deck`, with the process that
+    /// leads his session's room, and answers the sentence he reads. It is awaited in the same way.
     public init(socket: URL, subsystem: String, posted: @escaping @MainActor @Sendable (SessionWeek) -> Void = { _ in },
                 spent: @escaping @Sendable (Spent) async -> Void,
-                health: (@MainActor @Sendable ([SessionWeek]) -> String)? = nil) {
+                health: (@MainActor @Sendable ([SessionWeek]) -> String)? = nil,
+                deck: (@MainActor @Sendable (DeckWord, ProcessStamp) -> String)? = nil) {
         let log = Logger(subsystem: subsystem, category: "hub")
         // Fed in order from the hub's queue, so the newest value is always the newest deck.
         let (decks, told) = AsyncStream.makeStream(of: [Deck].self, bufferingPolicy: .bufferingNewest(1))
@@ -40,6 +42,8 @@ public final class AppHub {
             log.error("The Room skipped a row that did not read, of agent \(row.id ?? "with no id", privacy: .public): \(row.why, privacy: .public)")
         }, changed: { told.yield($0) }, health: health.map { health in
             { @Sendable weeks in await MainActor.run { health(weeks) } }
+        }, deck: deck.map { deck in
+            { @Sendable word, process in await MainActor.run { deck(word, process) } }
         })
         self.log = log
     }

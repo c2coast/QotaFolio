@@ -40,7 +40,7 @@ public actor Hub {
     private let health: (@Sendable ([SessionWeek]) async -> String)?
     /// Turns the Deck of the session in a process as a person's word says, and answers the sentence he reads. The app
     /// owns whether a Deck may show, and the hub carries the word and the sentence. Awaited as `health` is.
-    private let deck: (@Sendable (ProcessStamp, DeckWord) async -> String)?
+    private let deck: (@Sendable (DeckWord, ProcessStamp) async -> String)?
     private var room = Room()
     /// The decks the host was last told of.
     private var decks = Decks()
@@ -77,7 +77,7 @@ public actor Hub {
         refused: (@Sendable (SessionPost.Refused) -> Void)? = nil,
         changed: (@Sendable ([Deck]) -> Void)? = nil,
         health: (@Sendable ([SessionWeek]) async -> String)? = nil,
-        deck: (@Sendable (ProcessStamp, DeckWord) async -> String)? = nil
+        deck: (@Sendable (DeckWord, ProcessStamp) async -> String)? = nil
     ) {
         self.posted = posted
         self.spent = spent
@@ -257,7 +257,7 @@ public actor Hub {
             guard let process = room.lead(of: pid) ?? ProcessTable.stamp(of: pid) else {
                 return .now(.text("The process that asked has ended.\n", status: 400))
             }
-            return .awaited { await deck(process, word) }
+            return .awaited { await deck(word, process) }
         case .gone:
             return .now(.text("QotaFolio reads POST /v2/session and GET /v1/room.\n", status: 410))
         case .unknown:
