@@ -46,7 +46,8 @@ struct StoredAccountsTests {
         let (state, accounts) = await Self.loaded(recorder)
         #expect(state == .loaded)
         #expect(accounts.map(\.id.rawValue.uuidString) == [Self.work, Self.home])
-        #expect(accounts.map(\.credentialReference.rawValue) == ["account/" + Self.work, "account/" + Self.home])
+        #expect(accounts.map { CredentialReference(accountID: $0.id).rawValue }
+            == ["account/00000000-0000-4000-8000-00000000000A", "account/00000000-0000-4000-8000-00000000000B"])
         #expect(accounts.map(\.name) == ["Work", "Home"])
         #expect(accounts.map(\.displayOrder) == [0, 1])
         #expect(accounts.map(\.authorizationState) == [
@@ -97,8 +98,7 @@ struct StoredAccountsTests {
     func idsKeepTheirCase() throws {
         let account = Self.kept(Self.home, "Home", order: 0, status: .needsSignIn(failedRevision: Self.revision))
         let config = try AccountConfig(kept: account)
-        #expect(config.credentialReference == CredentialReference(accountID: config.id))
-        #expect(config.credentialReference.rawValue == "account/00000000-0000-4000-8000-00000000000B")
+        #expect(CredentialReference(accountID: config.id).rawValue == "account/00000000-0000-4000-8000-00000000000B")
         #expect(Kit.Account(config) == account)
     }
 
