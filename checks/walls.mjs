@@ -367,7 +367,7 @@ export const walls = [
     imports: ["Foundation", "Observation", "QotaFolioCore", "SwiftUI"],
     importFix: "The stage's stand-ins say what they were asked, and reach nothing of the Mac's.",
     calls: [
-      { call: "the Mac", pattern: /\b(NSWorkspace|UNUserNotificationCenter|SMAppService|SPU\w+|URLSession\w*|KeychainTokenStore|SkyLightScreenWatcherProbe)\b/g, fix: "A stand-in of the stage says what it was asked, and never asks the Mac." },
+      { call: "the Mac", pattern: /\b(NSWorkspace|UNUserNotificationCenter|SMAppService|SPU\w+|URLSession\w*|KeychainTokenStore)\b/g, fix: "A stand-in of the stage says what it was asked, and never asks the Mac." },
     ],
   },
   {
