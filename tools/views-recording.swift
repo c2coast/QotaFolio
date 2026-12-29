@@ -1,0 +1,135 @@
+import AppKit
+import Health
+import Kit
+import OSLog
+import QotaFolioCore
+import QotaFolioKit
+import QotaFolioModel
+import SwiftUI
+
+// The app launched on a recording of `recordings/usage/`, as `ProductionAppRuntime` launches it on the stage, without
+// the parts that show on screen: no status item, no panel ordered in, no Settings window, no hub.
+
+/// The app as a launch on the stage leaves it, once its accounts are asked: the store seeded from the recording, the
+/// catalog, the sweep, and the Collector, which asks each account once through the recording's player.
+@MainActor final class Launched {
+    /// A clock for one picture, half a minute past the recording's moment now, so the picture says the same minute however
+    /// long the run before it took.
+    func freshClock() -> AppClock { AppClock(saying: moment.addingTimeInterval(30), at: Date()) }
+    private let moment: Date
+    let catalog: AccountCatalog
+    let store: AccountsStore
+    let visibility: HeldVisibility
+    let health: HealthBoard
+    /// The preferences of this run, in its scratch folder.
+    let defaults: UserDefaults
+
+    init(recording: URL, scratch: URL) async throws {
+        let file = scratch.appending(path: "history.sqlite")
+        let stage = try await Stage.open(recording: recording, store: file, macNow: Date(), say: { _ in })
+        stage.clock.enterZone()
+        let clock = stage.clock.clock
+        let now: @Sendable () -> Date = { clock.now() }
+        let network = ProviderEndpointGuard(underlying: stage.player, log: Unheard())
+        let record = await UsageRecord.opened(store: file, legacy: stage.recording.legacyFiles, now: now,
+                                              log: Logger(subsystem: AppIdentity.current.bundleID, category: "history"))
+        let catalog = AccountCatalog(recorder: record?.recorder)
+        let vault = QotaFolioTokenVault(itemStore: stage.itemStore, transport: network, now: now, sink: catalog, log: nil, revokers: [:])
+        await catalog.load()
+        let reauthenticated = await LaunchSweep.run(catalog: catalog, vault: vault)
+        let store = AccountsStore.onTheMac(clock: ContinuousPollClock(wall: clock), vault: vault, transport: network,
+                                           appVersion: "1.0", subsystem: AppIdentity.current.bundleID, history: record?.history)
+        for id in reauthenticated.keys { Reconnect.settle(id, signedIn: nil, catalog: catalog, store: store) }
+        store.reconcile(accounts: catalog.accounts, reauthenticated: reauthenticated)
+        store.setPanelVisible(true)
+        store.start()
+        // While the Mac is locked the Collector asks only an account that a session reports work on.
+        store.reportWork(on: Set(catalog.accounts.map(\.id)))
+        // An account that is signed out, or whose answer the recording holds back, never has its asking kept, and its card says so.
+        let deadline = ContinuousClock.now + .seconds(3)
+        while ContinuousClock.now < deadline, !catalog.accounts.allSatisfy({ (store.askings[$0.id]?.at ?? .distantPast) >= stage.recording.moment }) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        for account in catalog.accounts where (store.askings[account.id]?.at ?? .distantPast) < stage.recording.moment {
+            print("\(account.name) has no answer: its card says what the store held")
+        }
+        // Each account is asked once. Asked again in a long run, three minutes on, its pictures would say the later time.
+        store.stop()
+        // The panel counts a device code's seconds down only while it is visible.
+        store.setPanelVisible(false)
+        // The recording's accounts on a Mac that is set up, whose person has closed the panel's first steps.
+        let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last) },
+                              refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (.connected, nil) }, updating: { .automatic },
+                              login: { .on }, panesAreAllowed: { true }, paneNames: ["Accessibility"])
+        defaults = UserDefaults(suiteName: scratch.appending(path: "defaults").path)!
+        health = HealthBoard(defaults: defaults, actions: nothing, read: { host.lines(weeks: []) })
+        health.closeFirstSteps()
+        await health.refresh()
+        (moment, self.catalog, self.store) = (stage.recording.moment, catalog, store)
+        visibility = HeldVisibility(hidden: stage.hidden)
+    }
+
+    /// The panel's whole content, as `MenuBarPanelController` hosts it.
+    func panel(_ addFlow: any AddFlowPresenting) -> some View {
+        PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(), openSettings: {},
+                  requestContentResize: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
+            PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health)
+                .environment(\.appClock, clock)
+        }
+    }
+
+    /// The batteries, as the menu bar's item draws them.
+    func strip(dark: Bool) -> NSImage {
+        let item = HeldItem(dark ? .darkAqua : .aqua)
+        let controller = StatusItemController(catalog: catalog, store: store, visibility: visibility,
+                                              scheduler: AppCandidacyScheduler(clock: freshClock()), surface: item)
+        defer { controller.remove() }
+        return StatusStripRenderer().image(for: controller.strip?.batteries ?? [], appearance: item.currentAppearance,
+                                           increaseContrast: false, differentiateWithoutColor: false)
+    }
+
+    /// Settings' whole content, as `SettingsWindowPresenter` hosts it, opened on one tab.
+    func settings(_ tab: SettingsTab) -> some View {
+        let alerts = AlertPreferences(defaults: defaults), clock = freshClock()
+        return SettingsView(
+            updater: HeldUpdater(.ready, automatic: true), launchAtLogin: StageLoginItem(), catalog: catalog, addFlow: NoAccounts(),
+            visibility: visibility, uninstall: HeldUninstall(.idle), alertPreferences: alerts,
+            alerts: AlertDeliverer(store: store, catalog: catalog, preferences: alerts, center: PrintingAlertCenter(say: { _ in }),
+                                   clock: clock, defaults: defaults),
+            privacy: ScreenPrivacy(probe: StageScreenProbe(), defaults: defaults), panelShortcut: GlobalShortcutStore(defaults: defaults),
+            appearance: AppearancePreferences(defaults: defaults), stripShows: StripPreferences(defaults: defaults),
+            deck: DeckSwitch(defaults: defaults), health: health, initialTab: tab
+        )
+        .environment(\.appClock, clock)
+    }
+
+    func close() async { await store.closeHistory() }
+}
+
+/// The recording's hidden accounts, held.
+@MainActor @Observable final class HeldVisibility: AccountVisibilityControlling {
+    let hidden: Set<QotaFolioModel.AccountID>
+    init(hidden: Set<QotaFolioModel.AccountID>) { self.hidden = hidden }
+    func isVisible(_ accountID: QotaFolioModel.AccountID) -> Bool { !hidden.contains(accountID) }
+    func setVisible(_ visible: Bool, for accountID: QotaFolioModel.AccountID) {}
+    func visibilityBinding(for accountID: QotaFolioModel.AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
+}
+
+/// The menu bar's item with no item: the strip's controller draws into it, and nothing reaches the menu bar.
+@MainActor final class HeldItem: StatusItemSurface {
+    let currentAppearance: MenuBarAppearance
+    let placement = MenuBarPlacement.placed
+    let placementDescription = "none"
+    var onPlacementChange: (() -> Void)?
+    var panel: (any PanelToggling)?
+    init(_ appearance: MenuBarAppearance) { currentAppearance = appearance }
+    func apply(_ strip: Strip, appearance: MenuBarAppearance, colourless: Bool) {}
+    func showPanel() {}
+    func togglePanel() {}
+    func remove() {}
+    func clearSavedStateAndRemove() {}
+}
+
+struct Unheard: RedactingLog {
+    func emit(_ event: DiagEvent) {}
+}

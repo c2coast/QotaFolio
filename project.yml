@@ -1112,14 +1112,17 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
-  # tools/views: the Health list's views drawn into PNG files, on Macs it describes, with no window on screen. It
-  # links the app's framework, which carries Kit and Health, so it compiles against their modules and links neither.
+  # tools/views: the app's views drawn into PNG files, on a recording or on Macs it describes, with no window on screen.
+  # It links the app's framework, which carries Kit and Health, so it compiles against their modules and links neither.
   # Only the app scheme builds it: the framework links its packages as the app embeds them only in that scheme.
   views-tool:
     type: tool
     platform: macOS
     sources:
       - tools/views.swift
+      - tools/views-paint.swift
+      - tools/views-recording.swift
+      - tools/views-sets.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }
@@ -1131,10 +1134,16 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
         LD_RUNPATH_SEARCH_PATHS: "@executable_path"
+        # An identity of its own, a lane's, in the binary: the app's code asks its bundle for one, and the tool keeps
+        # its store and its preferences in a scratch folder.
+        PRODUCT_BUNDLE_IDENTIFIER: net.c2coast.QotaFolio.dev.views
+        GENERATE_INFOPLIST_FILE: "YES"
+        CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
 
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: all } }
+    # views-tool runs on the stage, which only a Debug build has, so the release's archive, which is Release, leaves it out.
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test] } }
     test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }

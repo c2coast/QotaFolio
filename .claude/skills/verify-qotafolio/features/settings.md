@@ -34,7 +34,7 @@ Preconditions:
 - **Move an account up.** On Accounts run `"$Q" ax press 'role=AXButton&label=Up&nth=2'`. The second account moves first, and `"$Q" ax find id=qotafolio.statusItem` speaks it first: in `face`, the sentence starts `QotaFolio. Attilus:`.
 - **Hide an account.** On Accounts run `"$Q" ax press 'role=AXCheckBox&label=Show account&nth=2'`. The switch turns off, and `Personal`, second after the move above, leaves the strip's sentence and the panel. If the switch stays on, see Gotchas.
 - **Hide names.** On Privacy run `"$Q" ax press id=qotafolio.settings.privacy.hideNames`, then `"$Q" ax find id=qotafolio.statusItem`. The checkbox value flips, and the strip's sentence switches between account names and `Anthropic account` / `ChatGPT account`. `"$Q" launch face QOTAFOLIO_UI_HIDE_NAMES=1 QOTAFOLIO_UI_OPEN_SETTINGS=privacy` starts with names hidden and this tab open.
-- **Proof.** `"$Q" snap settings-<tab>` and `"$Q" shot settings-<tab> 'role=AXWindow&label=QotaFolio Settings'` for each tab you change, before and after.
+- **Proof.** `"$Q" snap settings-<tab>` and `"$Q" shot settings-<tab> 'role=AXWindow&label=QotaFolio Settings'` for each tab you change, before and after. For how a tab looks, `tools/views settings <recording> <folder>` needs no launch.
 
 ## Gotchas
 
