@@ -1,6 +1,6 @@
+import QotaFolioModel
 import SwiftUI
 import struct Kit.Provider
-import QotaFolioCore
 
 /// A provider's mark, from the app's own asset catalog. It follows the panel's appearance
 /// through the asset's light and dark variants. Size it with `.frame`.

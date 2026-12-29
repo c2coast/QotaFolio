@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// Tells Anthropic that a grant QotaFolio minted is finished with.
 ///

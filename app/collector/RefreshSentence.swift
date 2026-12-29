@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// What VoiceOver speaks when a Refresh is over.
 ///

@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import QotaFolioCore
 
 public struct DeviceCodeStep: View {
     public let userCode: String

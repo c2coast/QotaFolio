@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 import Synchronization
 
 /// One provider HTTP transfer: the per-request state behind a single `URLSessionDataTask`.

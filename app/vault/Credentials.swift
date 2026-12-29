@@ -1,4 +1,5 @@
 import Foundation
+import QotaFolioModel
 
 public nonisolated struct SecretString: Sendable, Codable, Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   // Redacted in every description. Without the three conformances below, interpolation,

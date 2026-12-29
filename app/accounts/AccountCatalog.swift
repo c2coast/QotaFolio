@@ -1,7 +1,7 @@
 import Foundation
 import Kit
 import Observation
-import QotaFolioCore
+import QotaFolioModel
 import Store
 
 /// The accounts every part of the app reads, kept in the store.

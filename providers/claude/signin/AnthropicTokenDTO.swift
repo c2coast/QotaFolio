@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 // The Anthropic token endpoint's response body. Synthesised
 // Decodable reads the two JSON strings directly — SecretString decodes through a single value container.

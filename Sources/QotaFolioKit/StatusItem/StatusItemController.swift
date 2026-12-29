@@ -2,7 +2,7 @@ import Foundation
 import Kit
 import Observation
 import OSLog
-import QotaFolioCore
+import QotaFolioModel
 
 @MainActor @Observable public final class StatusItemController {
     @ObservationIgnored private let catalog: any AccountCataloging

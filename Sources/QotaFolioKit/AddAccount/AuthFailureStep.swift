@@ -1,9 +1,9 @@
+import QotaFolioModel
 import SwiftUI
 import struct Kit.Provider
-import QotaFolioCore
 
 // The terminal sign-in failure step. The taxonomy it renders — title, detail, supporting text, affordance and enabled-state for
-// every AccountFlowFailure — lives in QotaFolioCore's AuthFailurePresentation. This type renders that projection and nothing more.
+// every AccountFlowFailure — lives in AuthFailurePresentation. This type renders that projection and nothing more.
 //
 // It holds no state. AddFlowView draws every `.failed` phase from one ViewBuilder branch, so this view's identity is reused
 // across successive failures — and that is harmless, because there is nothing for a reused identity to carry over. The

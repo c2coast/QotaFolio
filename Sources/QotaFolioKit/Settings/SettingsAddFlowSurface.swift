@@ -1,6 +1,6 @@
 import Observation
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 /// Whether the Settings window shows the add-account flow itself.
 ///

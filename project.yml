@@ -130,12 +130,17 @@ targets:
       # The stage, in Debug builds only: every file in it is inside `#if DEBUG`.
       - path: app/stage
         excludes: ["tests/**"]
-      # What every sign-in is handed, and which flow is each provider's. Each provider's sign-in reads the old
-      # shared library and Network and holds tokens until it hands them to the vault, so project-providers.yml
-      # compiles it here, never into the provider's pure target. app/signin/system is compiled by this entry.
+      # What every sign-in is handed, implements and reports, and which flow is each provider's. Each provider's
+      # sign-in reads that, the Collector's transport and Network, and holds tokens until it hands them to the vault, so
+      # project-providers.yml compiles it here, never into the provider's pure target. app/signin/system is compiled by
+      # this entry.
       - app/signin
+      # What the log may hold.
+      - app/log
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
+      # What a person reads when a sign-in fails.
+      - app/views/signin
       - path: app/views/menubar
         excludes: ["tests/**"]
       # The Health list as the panel's first steps and Settings' Health tab show it.
@@ -180,7 +185,6 @@ targets:
       - { target: DeckWindow, link: true }
       - { target: ITerm2, link: true }
       - { target: Panes, link: true }
-      - { target: QotaFolioCore, link: true }
       - { target: QotaFolioModel, link: true }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB-dynamic }
@@ -239,7 +243,6 @@ targets:
     dependencies:
       - { target: QotaFolioKit, embed: true }
       # The framework carries these libraries, so the app compiles against their modules and links none.
-      - { target: QotaFolioCore, link: false }
       - { target: QotaFolioModel, link: false }
       - { target: Panes, link: false }
       - { target: qota, embed: true, copy: { destination: executables } }
@@ -583,27 +586,13 @@ targets:
           stamp_tmp.replace(stamp_path)
           PYTHON
 
-  # The old tree's two libraries, in Sources/. QotaFolioModel is the app's identity and an account in the old tree's
-  # words. qota links it, and not QotaFolioCore. QotaFolioCore is the contracts between the app's parts, the rules in
-  # Policy/, what a log may hold, in Diagnostics/, and the code that the providers share. An import of it brings
-  # QotaFolioModel too. QotaFolioKit links both into the app, once.
+  # The old tree's library, in Sources/: the app's identity, an account in the old tree's words, and what the menu bar
+  # shows. QotaFolioKit links it into the app, once, and qota links its own.
   QotaFolioModel:
     type: library.static
     platform: macOS
     sources:
       - Sources/QotaFolioModel
-    settings:
-      base:
-        SKIP_INSTALL: "YES"
-
-  QotaFolioCore:
-    type: library.static
-    platform: macOS
-    sources:
-      - Sources/QotaFolioCore
-    dependencies:
-      - { target: QotaFolioModel }
-      - { target: Kit }
     settings:
       base:
         SKIP_INSTALL: "YES"
@@ -990,7 +979,6 @@ targets:
       # Each provider's sign-in tests are in project-providers.yml.
     dependencies:
       - { target: QotaFolioKit }
-      - { target: QotaFolioCore, link: false }
       - { target: QotaFolioModel, link: false }
       # The tests read tables that no reader reads yet, through GRDB, which is a framework and so has one copy.
       - { package: GRDB, product: GRDB-dynamic }
@@ -1103,7 +1091,6 @@ targets:
       - { target: Kit, link: false }
       - { target: Health, link: false }
       - { target: Graph, link: false }
-      - { target: QotaFolioCore, link: false }
       - { target: QotaFolioModel, link: false }
     settings:
       base:

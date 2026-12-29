@@ -1,7 +1,7 @@
 import AppKit
 import Observation
-import QotaFolioCore
 import QotaFolioKit
+import QotaFolioModel
 
 /// What the app reaches of the Mac: the network, the Keychain, the browser, the notification centre,
 /// the login item, the updater, the clock and 1.0.0's files. `ProductionAppRuntime`

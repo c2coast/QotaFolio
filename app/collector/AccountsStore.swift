@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import OSLog
-import QotaFolioCore
+import QotaFolioModel
 
 /// The Collector: each account's numbers, kept fresh by one loop for each account.
 ///

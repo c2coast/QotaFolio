@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 private nonisolated enum OpenAIRaceResult<Value: Sendable>: Sendable {
     case operation(Value)

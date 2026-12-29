@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// Claude's refresh: a JSON POST to the `token` address with the app's client id and the refresh token, and an
 /// answer that always carries a new pair and how many seconds the new access token lasts.

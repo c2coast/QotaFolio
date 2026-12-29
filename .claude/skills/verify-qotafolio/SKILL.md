@@ -125,7 +125,7 @@ Read-only. Run it first, and again whenever anything looks off. `"ok":true` with
 
 ## Drive
 
-The drive is the accessibility API, aimed at the lane's pid. `qfv ax press` performs AXPress, the action VoiceOver performs. It moves no pointer, posts no keyboard event and needs no window focus. The app's views carry stable identifiers (`Sources/QotaFolioCore/Policy/Accessibility/AXIdentifiers.swift`, `SettingsAXIdentifiers` in `Sources/QotaFolioKit/Settings/SettingsAddFlowSurface.swift`), so selectors name what a user sees, not coordinates.
+The drive is the accessibility API, aimed at the lane's pid. `qfv ax press` performs AXPress, the action VoiceOver performs. It moves no pointer, posts no keyboard event and needs no window focus. The app's views carry stable identifiers (`Sources/QotaFolioKit/Accessibility/AXIdentifiers.swift`, `SettingsAXIdentifiers` in `Sources/QotaFolioKit/Settings/SettingsAddFlowSurface.swift`), so selectors name what a user sees, not coordinates.
 
 ```bash
 "$Q" ax press id=qotafolio.statusItem          # the user's click on the batteries

@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// Asks Anthropic whose account a grant belongs to.
 ///

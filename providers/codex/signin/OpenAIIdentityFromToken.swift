@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// Answers whose ChatGPT account a grant is, from the grant itself.
 ///

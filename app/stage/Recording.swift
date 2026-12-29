@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 import Kit
-import QotaFolioCore
+import QotaFolioModel
 
 /// A recording: the app's world at one moment, read from `recordings/usage/<name>/`, for the stage to
 /// run the real wiring on.

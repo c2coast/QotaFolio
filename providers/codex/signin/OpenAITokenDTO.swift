@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 // One of `id_token`, `access_token` and `refresh_token` off the wire. The payload is a
 // `SecretString`, so no raw String ever reaches the field.

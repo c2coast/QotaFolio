@@ -1,6 +1,6 @@
 import Graph
 import Kit
-import QotaFolioCore
+import QotaFolioModel
 import SwiftUI
 
 /// One account, one card: the provider's mark, the person's name for the account, the plan, and

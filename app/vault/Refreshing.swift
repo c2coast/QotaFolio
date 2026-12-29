@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// The one refresh in the air for an account, which every caller that asks while it flies joins.
 nonisolated struct RefreshFlight: Sendable {

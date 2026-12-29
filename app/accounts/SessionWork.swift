@@ -1,6 +1,6 @@
 import Foundation
 import Kit
-import QotaFolioCore
+import QotaFolioModel
 
 /// The join of the Room to the Collector. The hub tells the app the week of each session that posts, and the
 /// accounts that week falls on are asked as soon as their newest reading is 180 seconds old.

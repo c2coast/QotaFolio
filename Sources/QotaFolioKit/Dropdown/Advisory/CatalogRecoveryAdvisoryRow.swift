@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 public struct CatalogRecoveryAdvisoryRow: View {
     public let advisory: CatalogRecoveryAdvisory

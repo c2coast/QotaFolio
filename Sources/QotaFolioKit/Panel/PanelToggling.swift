@@ -1,5 +1,4 @@
 import AppKit
-import QotaFolioCore
 
 @MainActor public protocol PanelToggling: AnyObject {
     var isPanelShown: Bool { get }

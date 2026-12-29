@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import QotaFolioModel
 
 /// What a person does to sign in to a provider, as its folder's `provider.json` says: approve the grant on the
 /// provider's page in the browser, or type a code the app shows on the provider's page. The screens draw a step of
@@ -140,7 +141,3 @@ public nonisolated enum FlowDismissalReason: Equatable, Sendable { case userCanc
   // the answer does not compile, so a further guard cannot be added without a case, and a case
   // cannot be added without a sentence for the user to read.
   func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? }
-
-@MainActor public protocol EscapeInterceptable: AnyObject { var escapeHandler: (() -> Bool)? { get set } }
-
-public typealias OpenSettings = @MainActor () -> Void

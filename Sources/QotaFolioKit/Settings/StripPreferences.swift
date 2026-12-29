@@ -1,7 +1,7 @@
 import Foundation
 import Observation
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 /// Which quantity a person wants the menu-bar batteries drawn to: what this session lets them
 /// spend, or what the week still holds. Persisted in the app's own defaults domain, beside the

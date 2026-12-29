@@ -1,7 +1,7 @@
 import Foundation
 import Kit
 import OSLog
-import QotaFolioCore
+import QotaFolioModel
 import Store
 
 /// Each account's readings, as the provider sent them, in time order, the newest poll last. Keyed by

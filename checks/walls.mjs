@@ -1,19 +1,13 @@
+import { pure } from "./pure.mjs";
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
 import { install } from "./walls-install.mjs";
 import { providers, signins } from "./walls-providers.mjs";
+import { signin } from "./walls-signin.mjs";
 import { updates } from "./walls-updates.mjs";
 
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
 // only the modules its wall lists, and it may not make the calls its wall names. Each refusal names its fix.
-
-// What pure code may not call: it takes the world as values.
-const pure = (who) => [
-  { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: `${who} is pure. Take now as a parameter.` },
-  { call: "Process", pattern: /\bProcess\b/g, fix: `${who} is pure. The app runs programs and hands it the result.` },
-  { call: "FileManager", pattern: /\bFileManager\b/g, fix: `${who} is pure. The app reads files and hands it the values.` },
-  { call: "URLSession", pattern: /\bURLSession\w*/g, fix: `${who} is pure. The app asks servers and hands it the answer.` },
-];
 
 export const walls = [
   {
@@ -46,19 +40,8 @@ export const walls = [
   ...deck,
   ...health,
   ...install,
+  ...signin,
   ...updates,
-  {
-    folder: "app/signin/",
-    imports: ["Foundation", "QotaFolioCore"],
-    importFix: "What every sign-in flow is handed is a contract: the browser, the clock, the random bytes and the question of whose account a grant is. What reaches the Mac is in app/signin/system/.",
-    calls: pure("What a sign-in flow is handed"),
-  },
-  {
-    folder: "app/signin/system/",
-    imports: ["AppKit", "Foundation", "QotaFolioCore"],
-    importFix: "The sign-in flows' edges reach the Mac's browser, clock and random bytes, and hand the flows plain values. They need nothing else.",
-    calls: [],
-  },
   {
     folder: "app/providers/",
     imports: ["Foundation", "Kit", ...providers],
@@ -67,11 +50,17 @@ export const walls = [
   },
   {
     folder: "app/providers/tests/",
-    imports: ["Foundation", "Kit", ...providers, "QotaFolioCore", "QotaFolioKit", "Testing"],
-    importFix: "The fixture test reads each provider's fixtures, runs the status through the poll's own rule from QotaFolioCore, and the body through the provider's module. It needs nothing else.",
+    imports: ["Foundation", "Kit", ...providers, "QotaFolioKit", "Testing"],
+    importFix: "The fixture test reads each provider's fixtures, runs the status through the Collector's own rule in the app's framework, and the body through the provider's module. It needs nothing else.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A fixture is the answer, recorded. The test sends no request." },
     ],
+  },
+  {
+    folder: "app/log/",
+    imports: ["CryptoKit", "Foundation", "QotaFolioModel"],
+    importFix: "What the log may hold is a line of closed codes, numbers, a revision and a hashed account. The app writes the line to the Mac's log.",
+    calls: pure("What the log may hold"),
   },
   {
     folder: "app/views/panel/",
@@ -272,40 +261,21 @@ export const walls = [
   },
   {
     folder: "app/accounts/",
-    imports: ["Foundation", "Kit", "Observation", "QotaFolioCore", "QotaFolioModel", "Store"],
+    imports: ["Foundation", "Kit", "Observation", "QotaFolioModel", "Store"],
     importFix: "The accounts keep the old tree's list in the Recorder's store, and read Kit's accounts back. They need nothing else.",
     calls: pure("The accounts' code"),
   },
   {
     folder: "app/accounts/tests/",
-    imports: ["Darwin", "Foundation", "Kit", "OSLog", "QotaFolioCore", "QotaFolioKit", "QotaFolioModel", "Store", "Synchronization", "Testing"],
+    imports: ["Darwin", "Foundation", "Kit", "OSLog", "QotaFolioKit", "QotaFolioModel", "Store", "Synchronization", "Testing"],
     importFix: "The accounts' tests run the catalog on a store in a temporary folder, and post a session's work to the app's hub on a socket there, joined to the Collector on servers the test scripts. They need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the accounts works in a temporary folder, never in the home folder." },
     ],
   },
   {
-    folder: "app/vault/",
-    imports: ["Dispatch", "Foundation", "QotaFolioCore", "Security", "Synchronization"],
-    importFix: "The vault keeps the sign-ins in the item store it is handed and refreshes them over the network it is handed. It needs nothing of the app's.",
-    calls: [
-      ...pure("The vault"),
-      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The vault takes its Keychain service from the runtime, which derives it from the app's identity." },
-      { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The vault keeps the sign-ins in the Keychain, and no file." },
-    ],
-  },
-  {
-    folder: "app/vault/tests/",
-    imports: ["Foundation", "QotaFolioCore", "QotaFolioKit", "QotaFolioModel", "Testing"],
-    importFix: "The vault's tests run it on the item store in memory, with a network and a catalog made for the test, and need nothing else.",
-    calls: [
-      { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the vault reaches no identity's Keychain. It hands the vault the item store in memory." },
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the vault hands it a clock that stands where the test says." },
-    ],
-  },
-  {
     folder: "app/collector/",
-    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "Store", "Synchronization"],
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioModel", "Store", "Synchronization"],
     importFix: "The Collector polls through the clock, the network and the Mac it is handed. What touches the Mac itself lives in app/collector/system/.",
     calls: [
       { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Collector reads the time from the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
@@ -328,13 +298,13 @@ export const walls = [
   },
   {
     folder: "app/collector/system/",
-    imports: ["AppKit", "CoreGraphics", "Foundation", "Network", "QotaFolioCore", "Synchronization"],
+    imports: ["AppKit", "CoreGraphics", "Foundation", "Network", "Synchronization"],
     importFix: "The Collector's edges reach the Mac's clock, network, power and screens, and hand the rest of the Collector plain values. They need nothing else.",
     calls: [],
   },
   {
     folder: "app/collector/tests/",
-    imports: ["Foundation", "GRDB", "Kit", "OSLog", "QotaFolioCore", "QotaFolioKit", "QotaFolioModel", "Store", "Synchronization", "Testing"],
+    imports: ["Foundation", "GRDB", "Kit", "OSLog", "QotaFolioKit", "QotaFolioModel", "Store", "Synchronization", "Testing"],
     importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and record into a store in a temporary folder through the Collector's own record, which logs. They read a table that no reader reads yet through GRDB. They need nothing else.",
     calls: [
       { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
@@ -352,7 +322,7 @@ export const walls = [
   },
   {
     folder: "app/stage/",
-    imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioCore", "Store", "Synchronization"],
+    imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioModel", "Store", "Synchronization"],
     importFix: "The stage reads a recording and plays it to the real wiring. What it stands in for of the Mac lives in app/stage/mac/.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The stage answers from the recording, and nothing it holds reaches the network." },
@@ -364,7 +334,7 @@ export const walls = [
   },
   {
     folder: "app/stage/mac/",
-    imports: ["Foundation", "Observation", "QotaFolioCore", "SwiftUI"],
+    imports: ["Foundation", "Observation", "SwiftUI"],
     importFix: "The stage's stand-ins say what they were asked, and reach nothing of the Mac's.",
     calls: [
       { call: "the Mac", pattern: /\b(NSWorkspace|UNUserNotificationCenter|SMAppService|SPU\w+|URLSession\w*|KeychainTokenStore)\b/g, fix: "A stand-in of the stage says what it was asked, and never asks the Mac." },
@@ -372,7 +342,7 @@ export const walls = [
   },
   {
     folder: "app/stage/tests/",
-    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioCore", "QotaFolioKit", "QotaFolioModel", "Store", "Synchronization", "Testing"],
+    imports: ["Foundation", "Kit", "Observation", "OSLog", "QotaFolioKit", "QotaFolioModel", "Store", "Synchronization", "Testing"],
     importFix: "The stage's tests read recordings and play them to the launch the app runs, whose store logs and is observed, and need nothing else.",
     calls: [
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the stage seeds a store in a temporary folder, never a lane's." },
@@ -382,13 +352,13 @@ export const walls = [
   },
   {
     folder: "app/poll/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
+    imports: ["Foundation", "Kit", "QotaFolioModel"],
     importFix: "The poll's mapping turns the old tree's account id and what made the app ask into Kit's values. It needs nothing else.",
     calls: pure("The poll's mapping"),
   },
   {
     folder: "app/poll/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioKit", "QotaFolioModel", "Store", "Testing"],
+    imports: ["Foundation", "Kit", "QotaFolioKit", "QotaFolioModel", "Store", "Testing"],
     importFix: "The mapping's tests run it on values worked by hand and through a store in a temporary folder, and need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the mapping works in a temporary folder, never in the home folder." },

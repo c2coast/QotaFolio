@@ -1,6 +1,6 @@
 import Foundation
-import QotaFolioCore
 @testable import QotaFolioKit
+import QotaFolioModel
 import Testing
 
 /// The sentence VoiceOver speaks when a Refresh is over. Each expected sentence is written out by hand, word for word,

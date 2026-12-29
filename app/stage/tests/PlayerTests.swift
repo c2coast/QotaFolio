@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 @testable import QotaFolioKit
 import Synchronization
 import Testing

@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 public nonisolated struct AnthropicOAuthAcquirer: OAuthTokenAcquirer {
   public let provider: AccountProvider = .anthropic

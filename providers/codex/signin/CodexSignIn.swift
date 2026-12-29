@@ -1,5 +1,3 @@
-import QotaFolioCore
-
 /// Codex's sign-in, as the app makes it on the environment every sign-in is handed. The catalog that
 /// `tools/gen` writes, `ProviderSignIns`, names it by its folder: `providers/codex/signin/` is `CodexSignIn`.
 nonisolated enum CodexSignIn {

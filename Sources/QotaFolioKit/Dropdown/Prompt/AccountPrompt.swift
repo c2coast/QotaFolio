@@ -1,5 +1,5 @@
 import Observation
-import QotaFolioCore
+import QotaFolioModel
 
 /// Which account the panel is asking about, and what it is asking.
 ///

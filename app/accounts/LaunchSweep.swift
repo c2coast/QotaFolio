@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// The launch's sweep of the Keychain, once the accounts are read: `run` takes the accounts the
 /// catalog loaded and the items the vault finds, and repairs the Keychain only where this launch

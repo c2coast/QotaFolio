@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 public struct PreConnectDisclosure: View {
     public init() {}

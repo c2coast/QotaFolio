@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 public struct BrowserStep: View {
     public let authorizationURL: URL

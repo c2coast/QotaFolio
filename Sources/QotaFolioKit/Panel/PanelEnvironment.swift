@@ -1,5 +1,6 @@
 import SwiftUI
-import QotaFolioCore
+
+public typealias OpenSettings = @MainActor () -> Void
 
 /// A view being rendered is a view the user can see. Only a host that keeps rendering while its
 /// window is off screen has to say otherwise, and there is exactly one of those — see below.

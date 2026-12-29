@@ -1,6 +1,6 @@
+import QotaFolioModel
 import SwiftUI
 import struct Kit.Provider
-import QotaFolioCore
 
 public struct AuthProgressStep: View {
     public let phase: AccountFlowPhase

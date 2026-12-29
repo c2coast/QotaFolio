@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// Codex's refresh: a form POST to the `token` address with the app's client id and the refresh token, and an
 /// answer that may leave out the refresh token and the ID token, each of which then stays as it was. The access

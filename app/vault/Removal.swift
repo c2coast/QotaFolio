@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// Ending every grant this app holds, for the one caller that means all of them.
 ///

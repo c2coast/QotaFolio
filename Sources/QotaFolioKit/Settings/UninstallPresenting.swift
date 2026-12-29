@@ -1,5 +1,4 @@
 import Observation
-import QotaFolioCore
 
 public nonisolated enum UninstallPresentationState: Equatable, Sendable {
     case idle

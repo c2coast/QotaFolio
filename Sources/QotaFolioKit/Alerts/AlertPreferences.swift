@@ -1,7 +1,7 @@
 import Foundation
 import Observation
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 /// Which alerts a person wants: all of them by default, and none for an account they have
 /// switched off. Persisted in the app's own defaults domain.

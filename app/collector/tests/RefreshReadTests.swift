@@ -1,6 +1,6 @@
 import Foundation
-import QotaFolioCore
 @testable import QotaFolioKit
+import QotaFolioModel
 import Testing
 
 /// What a Refresh says it read once it is over: the accounts that are signed in and whose last asking brought a

@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 
 nonisolated extension Asking.Trigger {
     /// The word the store keeps for what made the app ask. An asking for work is the pace's own, and is kept as

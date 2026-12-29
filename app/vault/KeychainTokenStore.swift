@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 import Security
 
 public nonisolated struct KeychainTokenStore: CredentialItemStore {

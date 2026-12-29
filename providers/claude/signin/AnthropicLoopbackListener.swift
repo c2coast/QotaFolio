@@ -1,6 +1,5 @@
 import Foundation
 import Network
-import QotaFolioCore
 
 actor AnthropicLoopbackListener {
   private static let applicationReaderLimit = 8

@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// Which moments of a sign-in hold a new version from installing, each worked out by hand from what the person is

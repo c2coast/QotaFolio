@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 import Kit
-import QotaFolioCore
+import QotaFolioModel
 import Store
 
 /// The stage: the real wiring of the app, run on a recording in place of the Mac. The runtime takes

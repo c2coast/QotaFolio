@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// The identity of a ChatGPT account, from the grant the app just minted.
 ///

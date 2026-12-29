@@ -1,6 +1,6 @@
 import Foundation
-import QotaFolioCore
 @testable import QotaFolioKit
+import QotaFolioModel
 import Testing
 
 /// Whose account a ChatGPT grant is: a digest of the account id its token carries. The digest is the key the

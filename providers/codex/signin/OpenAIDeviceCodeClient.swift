@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 private nonisolated struct OpenAIClientIDRequestDTO: Encodable, Sendable {
     let client_id: String

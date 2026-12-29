@@ -1,5 +1,4 @@
 import AppKit
-import QotaFolioCore
 import QotaFolioKit
 import QotaFolioModel
 import SwiftUI

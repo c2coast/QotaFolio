@@ -1,6 +1,6 @@
 import Foundation
-import QotaFolioCore
 @testable import QotaFolioKit
+import QotaFolioModel
 
 /// What every test of the vault stands on: one moment, the accounts and revisions it names, the
 /// sign-ins' items written by hand, and the vault's edges made for the test. Nothing here reaches

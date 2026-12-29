@@ -1,7 +1,7 @@
 import Foundation
 import Observation
-import QotaFolioCore
 import QotaFolioKit
+import QotaFolioModel
 import Synchronization
 
 nonisolated enum TerminationWaitResult<Value: Sendable>: Sendable {

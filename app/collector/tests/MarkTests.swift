@@ -1,7 +1,7 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
+import QotaFolioModel
 import Testing
 
 /// A session's report of work through the store: the real loops, the real record and scripted servers, on a clock

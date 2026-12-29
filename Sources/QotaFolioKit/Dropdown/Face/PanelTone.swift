@@ -1,6 +1,5 @@
 import Graph
 import Kit
-import QotaFolioCore
 import SwiftUI
 
 nonisolated enum PanelMetrics {

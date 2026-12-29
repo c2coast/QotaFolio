@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// The reconnect rule: what the identity of an account's sign-in says of the history the account holds.
 ///

@@ -1,8 +1,8 @@
 import Foundation
 import Kit
 import OSLog
-import QotaFolioCore
 @testable import QotaFolioKit
+import QotaFolioModel
 import Store
 import Testing
 

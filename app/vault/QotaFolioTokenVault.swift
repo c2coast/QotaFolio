@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// The credentials, and the one thread that is allowed to wait on `securityd`.
 ///

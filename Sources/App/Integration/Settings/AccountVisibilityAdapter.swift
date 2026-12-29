@@ -1,7 +1,7 @@
 import Foundation
 import Observation
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 import QotaFolioKit
 
 @MainActor

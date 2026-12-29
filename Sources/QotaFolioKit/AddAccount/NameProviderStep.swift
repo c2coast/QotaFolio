@@ -1,6 +1,6 @@
+import QotaFolioModel
 import SwiftUI
 import struct Kit.Provider
-import QotaFolioCore
 
 /// Why the naming step is back on screen, in the words a user reads and VoiceOver speaks.
 public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> String {

@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 nonisolated struct AnthropicAuthCodeExchange {
   let transport: any HTTPTransport

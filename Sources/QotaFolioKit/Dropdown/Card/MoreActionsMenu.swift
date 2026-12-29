@@ -1,7 +1,7 @@
+import QotaFolioModel
 import SwiftUI
 import Kit
 import Graph
-import QotaFolioCore
 
 public struct MoreActionsMenu: View {
     public let account: AccountConfig

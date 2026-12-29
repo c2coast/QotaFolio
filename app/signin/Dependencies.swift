@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 public nonisolated protocol BrowserOpening: Sendable {
   func open(_ url: URL) async -> Bool

@@ -1,7 +1,6 @@
 import Kit
 import Graph
 import SwiftUI
-import QotaFolioCore
 
 /// The one sentence for an item macOS refused to host, drawn where the panel opens.
 ///

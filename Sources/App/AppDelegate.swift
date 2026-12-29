@@ -1,6 +1,6 @@
 import AppKit
-import QotaFolioCore
 import QotaFolioKit
+import QotaFolioModel
 
 /// Asks AppKit to terminate from the run loop instead of from the caller's main-queue block.
 ///

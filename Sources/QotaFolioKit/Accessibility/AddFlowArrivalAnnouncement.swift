@@ -1,6 +1,6 @@
 import Foundation
 import struct Kit.Provider
-import QotaFolioCore
+import QotaFolioModel
 
 /// A device code as it has to be HEARD: one character at a time.
 ///

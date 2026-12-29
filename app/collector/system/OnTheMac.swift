@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 @MainActor public extension AccountsStore {
     /// The Collector as the app runs it: the store on the Mac's own network path, power and thermal conditions,

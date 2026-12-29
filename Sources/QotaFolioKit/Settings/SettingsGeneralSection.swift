@@ -1,6 +1,6 @@
 import Panes
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 public struct SettingsGeneralSection: View {
     private let launchAtLogin: any LoginAtStartupControlling

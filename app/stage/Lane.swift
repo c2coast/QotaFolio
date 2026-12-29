@@ -1,7 +1,7 @@
 #if DEBUG
 import CryptoKit
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// A lane: an identity of its own for proving the app, the release's identifier, `.dev.`, and a name
 /// of lower-case letters and digits, such as `net.c2coast.QotaFolio.dev.verify`. A Debug build under a

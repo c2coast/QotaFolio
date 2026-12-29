@@ -1,4 +1,5 @@
 import Foundation
+import QotaFolioModel
 
 /// Why a refresh gave no new tokens, with what the provider said when it refused.
 public nonisolated enum TokenRefreshError: Error, Sendable, Equatable {

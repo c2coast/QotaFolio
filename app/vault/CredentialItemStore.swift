@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 public nonisolated protocol CredentialItemStore: Sendable {
     func read(_ reference: CredentialReference) throws -> Data?

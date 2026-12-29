@@ -1,6 +1,6 @@
 import struct Kit.TimeWords
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 /// The accounts as cards, in the user's order, on the panel's glass.
 ///

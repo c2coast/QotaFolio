@@ -1,7 +1,7 @@
 import Foundation
-import QotaFolioCore
 import struct Kit.Asking
 import struct Kit.Provider
+import QotaFolioModel
 
 /// One account as its loop holds it: its configuration, its pace, how its last asking ended, and the one thing
 /// it waits on, a timer or an asking.

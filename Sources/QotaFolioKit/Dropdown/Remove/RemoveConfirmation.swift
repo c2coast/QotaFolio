@@ -1,5 +1,5 @@
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 /// Confirming an account removal, inline in the panel's own window.
 ///

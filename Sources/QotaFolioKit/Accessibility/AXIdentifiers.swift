@@ -1,4 +1,5 @@
 import Foundation
+import QotaFolioModel
 
 public nonisolated enum AXIdentifiers {
     public static let statusItem = "qotafolio.statusItem"

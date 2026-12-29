@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 /// Settings → Alerts: whether the app may say anything at all, which accounts it may say it
 /// about, and where the person stands with the system on notifications from this app.

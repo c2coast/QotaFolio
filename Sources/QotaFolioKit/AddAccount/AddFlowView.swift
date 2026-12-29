@@ -1,6 +1,6 @@
+import QotaFolioModel
 import SwiftUI
 import struct Kit.Provider
-import QotaFolioCore
 
 public struct AddFlowView: View {
     private let addFlow: any AddFlowPresenting

@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 nonisolated enum VaultCommitError: Error, Sendable {
     case addWouldOverwriteExistingCredential

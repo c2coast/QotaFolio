@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 import Synchronization
 
 /// The single `URLSessionDataDelegate` behind the transport's one session.

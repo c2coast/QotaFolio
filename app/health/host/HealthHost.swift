@@ -2,7 +2,7 @@ import Foundation
 import Health
 import Kit
 import Panes
-import QotaFolioCore
+import QotaFolioModel
 
 /// The app's side of the Health list: it reads each fact where the app keeps it, and hands the pure lines the facts.
 /// The hub carries the text it makes to `qota doctor`, and the app's views show its lines. Everything it reads is the main actor's, and a read of a

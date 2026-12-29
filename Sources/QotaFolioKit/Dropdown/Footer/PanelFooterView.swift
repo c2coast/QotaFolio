@@ -1,7 +1,7 @@
+import QotaFolioModel
 import SwiftUI
 import Kit
 import Graph
-import QotaFolioCore
 
 /// The panel's own chrome, and one fact about the panel itself: when its readings were last
 /// updated, then `+`, then the `…` menu that holds Refresh Now, Settings… and Quit — the way

@@ -1,5 +1,5 @@
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 @MainActor public func projectedVisibleAccounts(
     _ accounts: [AccountConfig],

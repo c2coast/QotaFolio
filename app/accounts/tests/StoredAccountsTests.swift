@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
 import QotaFolioModel
 @testable import Store

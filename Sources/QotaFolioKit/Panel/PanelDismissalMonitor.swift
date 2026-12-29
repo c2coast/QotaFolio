@@ -1,5 +1,6 @@
 import AppKit
-import QotaFolioCore
+
+@MainActor public protocol EscapeInterceptable: AnyObject { var escapeHandler: (() -> Bool)? { get set } }
 
 @MainActor public final class PanelDismissalMonitor: EscapeInterceptable {
     /// The outer Escape claimant, installed by the composition root: the live add flow.

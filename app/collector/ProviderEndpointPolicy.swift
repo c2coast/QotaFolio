@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 
 /// One address the app may send to for a provider: each provider's usage request, as its `request.swift` says
 /// it, and each address its `provider.json` names. The list is the providers' own data, so the guard admits

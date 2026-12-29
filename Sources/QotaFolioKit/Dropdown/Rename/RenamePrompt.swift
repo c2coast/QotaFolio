@@ -1,5 +1,5 @@
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 /// Renaming an account, inline in the panel's own window.
 ///

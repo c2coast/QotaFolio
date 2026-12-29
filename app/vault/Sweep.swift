@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import QotaFolioModel
 
 /// What one referenced account's item said when the sweep read it.
 nonisolated enum CredentialProbe: Equatable, Sendable {

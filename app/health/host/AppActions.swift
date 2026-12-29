@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import Panes
-import QotaFolioCore
 
 extension HealthActions {
     /// Each step's action on the app's own parts, on the app's side of the Health list, because one of them asks

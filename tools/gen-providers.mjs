@@ -196,7 +196,7 @@ function signIns(all) {
   return [
     `// ${HEADER}`,
     "",
-    "import QotaFolioCore",
+    "import QotaFolioModel",
     "",
     "/// Each provider's sign-in, as its folder gives it: how a person signs in, the flow, whose account a grant is,",
     "/// how the vault keeps and refreshes the sign-in, and how a grant ends. What is data is its `provider.json`'s",

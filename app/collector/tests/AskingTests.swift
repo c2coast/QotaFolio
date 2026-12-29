@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 import Testing
 
 /// What one asking does, as the store keeps it: the reading or the reason there is none, what made the

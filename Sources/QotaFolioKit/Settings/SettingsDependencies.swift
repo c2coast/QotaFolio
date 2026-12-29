@@ -1,6 +1,6 @@
 import Observation
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 
 /// Whether an update check can start right now, and when it cannot, why not.
 ///

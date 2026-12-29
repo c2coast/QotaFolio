@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import QotaFolioCore
+import QotaFolioModel
 
 /// The Refresh a person asked for. Each has an `id` of its own, so the panel speaks of each one once.
 public nonisolated enum ManualRefreshActivity: Equatable, Sendable {

@@ -1,7 +1,7 @@
 import Foundation
 import Kit
 import OSLog
-import QotaFolioCore
+import QotaFolioModel
 
 /// How one usage GET ended: in a reading, in a failure, or cancelled.
 nonisolated enum UsageResult: Sendable {

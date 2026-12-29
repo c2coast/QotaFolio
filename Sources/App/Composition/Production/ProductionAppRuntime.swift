@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 import OSLog
+import QotaFolioModel
 import SwiftUI
-import QotaFolioCore
 import QotaFolioKit
 
 @MainActor
