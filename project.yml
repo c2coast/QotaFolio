@@ -19,7 +19,6 @@ include:
   - path: project-providers.yml
     relativePaths: false
 packages:
-  QotaFolioCore: { path: . }
   Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: 2.9.4 }
   # The Recorder's SQLite, pinned like Sparkle. Only app/recorder/ imports it. Every target names the product
   # GRDB-dynamic, which is always a framework, so Store and what links Store share one copy. Xcode chooses the kind of
@@ -159,7 +158,8 @@ targets:
       - { target: DeckWindow, link: true }
       - { target: ITerm2, link: true }
       - { target: Panes, link: true }
-      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
+      - { target: QotaFolioCore, link: true }
+      - { target: QotaFolioModel, link: true }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB-dynamic }
     settings:
@@ -171,7 +171,7 @@ targets:
 
   # `qota`: the terminal command. Reads the accounts and their readings from the store through the
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
-  # says each account in Kit's words as the app does. It links the Model target and Kit statically, into its own
+  # says each account in Kit's words as the app does. It links QotaFolioModel and Kit statically, into its own
   # binary, and GRDB as the framework the app embeds, which it finds at @executable_path/../Frameworks.
   # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room` and `qota doctor`, which ask the running app's hub
   # over its socket, and Health for the line that says the app is not running. No daemon, no network, never a token.
@@ -189,7 +189,7 @@ targets:
       - app/clock
       - app/stage/StageClock.swift
     dependencies:
-      - { package: QotaFolioCore, product: QotaFolioModel }
+      - { target: QotaFolioModel }
       - { target: Kit }
       - { target: Store }
       - { target: Hub }
@@ -223,7 +223,9 @@ targets:
       - { path: Assets/AppIcon.icon, buildPhase: resources }
     dependencies:
       - { target: QotaFolioKit, embed: true }
-      - { package: QotaFolioCore, product: QotaFolioCoreXcode, embed: true }
+      # The framework carries the old tree's libraries, so the app compiles against their modules and links neither.
+      - { target: QotaFolioCore, link: false }
+      - { target: QotaFolioModel, link: false }
       - { target: qota, embed: true, copy: { destination: executables } }
       - { package: Sparkle, product: Sparkle, link: false }
       # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every
@@ -563,6 +565,30 @@ targets:
           stamp_tmp.write_text(stamp_text)
           stamp_tmp.replace(stamp_path)
           PYTHON
+
+  # The old tree's two libraries, in Sources/. QotaFolioModel is the app's identity and an account in the old tree's
+  # words, which qota links with none of the rest. QotaFolioCore is the contracts between the app's parts, and an
+  # import of it brings QotaFolioModel too. QotaFolioKit links both into the app, once.
+  QotaFolioModel:
+    type: library.static
+    platform: macOS
+    sources:
+      - Sources/QotaFolioModel
+    settings:
+      base:
+        SKIP_INSTALL: "YES"
+
+  QotaFolioCore:
+    type: library.static
+    platform: macOS
+    sources:
+      - Sources/QotaFolioCore
+    dependencies:
+      - { target: QotaFolioModel }
+      - { target: Kit }
+    settings:
+      base:
+        SKIP_INSTALL: "YES"
 
   # The new tree's pure Swift: the values and the Engine. Foundation only, no clock, no files.
   # QotaFolioKit links it into the app, once; qota and tools/forecast link their own.
@@ -959,7 +985,8 @@ targets:
       - path: app/updates
         excludes: ["sparkle/**"]
     dependencies:
-      - { package: QotaFolioCore, product: QotaFolioCore }
+      - { target: QotaFolioCore }
+      - { target: QotaFolioModel }
       - { package: GRDB, product: GRDB-dynamic }
       - { target: Kit }
       - { target: Store }
@@ -1082,7 +1109,7 @@ targets:
         SKIP_INSTALL: "YES"
 
   # tools/views: the app's views drawn into PNG files, on a recording or on Macs it describes, with no window on screen.
-  # It links the app's framework, which carries Kit and Health, so it compiles against their modules and links neither.
+  # It links the app's framework, which carries the libraries below, so it compiles against their modules and links none.
   # Only the app scheme builds it: the framework links its packages as the app embeds them only in that scheme.
   views-tool:
     type: tool
@@ -1097,7 +1124,8 @@ targets:
       - { target: Kit, link: false }
       - { target: Health, link: false }
       - { target: Graph, link: false }
-      - { package: QotaFolioCore, product: QotaFolioCoreXcode }
+      - { target: QotaFolioCore, link: false }
+      - { target: QotaFolioModel, link: false }
     settings:
       base:
         SKIP_INSTALL: "YES"

@@ -67,7 +67,7 @@ esac
 
 newer() {
   find "$root/kit" "$root/app" "$root/providers" "$root/Sources" "$root/Assets" "$root"/tools/views*.swift \
-    "$root/project.yml" "$root/project-providers.yml" "$root/Package.swift" \
+    "$root/project.yml" "$root/project-providers.yml" \
     \( \( -name tests -type d \) -o -name .DS_Store \) -prune -o -newer "$tool" -print | head -1
 }
 

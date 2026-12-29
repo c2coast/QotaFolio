@@ -26,7 +26,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 | `tools/` | The tools: `forecast`, the Engine on a history; `migrate`, version 1.0.0's files into a store; `capture`, the answers a store kept; `gen`, the generated files; `standin`, a Claude Code session against a stand-in model, and the casts of `tools/standin-casts/`; `screens`, the fixtures of the rows, from stand-in sessions; `hub`, the app's real hub on a socket it is given; `panes`, iTerm2's panes as the reader of panes reads them; `replay`, a recording of the Room played into the Deck's page; `views`, the panel, Settings, the steps of adding an account, the first steps and Uninstall's screens as PNG files. Each tool says at its head what it does and takes. `release/` is the release lane, and its `publish.sh` holds the steps that make a release public. |
 | `recordings/` | `usage/<name>/`: the recordings the stage runs. `room/<name>/`: a stand-in session's events, as the mod took them, and its posts, each with the app's answer. `three-levels` and `limits` prove the Room, and the six others, each made from the cast of its name, prove the Deck. |
 | `Assets/`, `docs/` | The app icon. The release documents and the pictures in `README.md`. |
-| `project.yml` | The XcodeGen spec. It includes the generated `project-providers.yml`. `Package.swift` builds the old tree's libraries, `QotaFolioModel` and `QotaFolioCore`. |
+| `project.yml` | The XcodeGen spec of every target, the old tree's libraries `QotaFolioModel` and `QotaFolioCore` with them. It includes the generated `project-providers.yml`. |
 | `.claude/skills/verify-qotafolio/` | The verify skill, which proves the app on the stage with its script `bin/qfv`. |
 
 ## The words
