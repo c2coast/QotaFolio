@@ -17,7 +17,7 @@ import QotaFolioCore
     private var selection: StripShows
     @ObservationIgnored private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
         selection = defaults.string(forKey: Self.key)
             .flatMap(StripShows.init(rawValue:)) ?? .standard

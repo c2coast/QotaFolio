@@ -176,7 +176,7 @@ public nonisolated struct GlobalShortcut: Hashable, Sendable {
     @ObservationIgnored private let center: HotKeyCenter
     @ObservationIgnored private var action: (@MainActor () -> Void)?
 
-    public init(defaults: UserDefaults = .standard, center: HotKeyCenter = HotKeyCenter()) {
+    public init(defaults: UserDefaults, center: HotKeyCenter) {
         self.defaults = defaults
         self.center = center
         // Stored as [keyCode, modifiers]; an empty array is a cleared shortcut, and an absent

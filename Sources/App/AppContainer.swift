@@ -1,5 +1,6 @@
 import AppKit
 import OSLog
+import Panes
 import QotaFolioCore
 import QotaFolioKit
 
@@ -67,7 +68,9 @@ final class AppContainer {
                 case .disabled: .off
                 case .requiresApproval: .waitingForApproval
                 }
-            }
+            },
+            panesAreAllowed: { PaneAccess.isAllowed },
+            panesMayAsk: PaneAccess.mayAsk
         )
     }
 

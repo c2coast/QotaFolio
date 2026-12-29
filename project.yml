@@ -223,9 +223,10 @@ targets:
       - { path: Assets/AppIcon.icon, buildPhase: resources }
     dependencies:
       - { target: QotaFolioKit, embed: true }
-      # The framework carries the old tree's libraries, so the app compiles against their modules and links neither.
+      # The framework carries these libraries, so the app compiles against their modules and links none.
       - { target: QotaFolioCore, link: false }
       - { target: QotaFolioModel, link: false }
+      - { target: Panes, link: false }
       - { target: qota, embed: true, copy: { destination: executables } }
       - { package: Sparkle, product: Sparkle, link: false }
       # QotaFolioKit links GRDB, and a client of a framework built without library evolution loads every

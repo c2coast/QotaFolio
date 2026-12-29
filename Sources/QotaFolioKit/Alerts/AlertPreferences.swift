@@ -14,7 +14,7 @@ import QotaFolioCore
     public static let enabledKey = "settings.alerts.enabled.v1"
     public static let mutedAccountIDsKey = "settings.alerts.mutedAccountIDs.v1"
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults) {
         self.defaults = defaults
         enabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
         mutedAccountIDs = Set(

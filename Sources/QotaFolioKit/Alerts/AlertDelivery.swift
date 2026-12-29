@@ -99,7 +99,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         preferences: AlertPreferences,
         center: any AlertCenter,
         clock: AppClock,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults
     ) {
         self.store = store
         self.catalog = catalog

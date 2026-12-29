@@ -33,10 +33,10 @@ import CoreGraphics
     private var leastToMostRecentlyUsedKeys: [Key] = []
 
     public convenience init() {
-        self.init(cacheCapacity: Self.maximumCachedImageCount)
+        self.init(cacheCapacity: Self.maximumCachedImageCount, barHeight: NSStatusBar.system.thickness)
     }
 
-    init(cacheCapacity: Int, barHeight: CGFloat = NSStatusBar.system.thickness) {
+    init(cacheCapacity: Int, barHeight: CGFloat) {
         precondition(cacheCapacity > 0)
         self.cacheCapacity = cacheCapacity
         self.barHeight = barHeight
