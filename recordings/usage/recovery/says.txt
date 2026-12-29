@@ -3,10 +3,9 @@
 # stay. The launch's sweep reads both, keeps them, and says how many it found: two, so the advisory
 # is the one for more than one sign-in and a missing list. No card is drawn.
 #
-# `batteries:` is what the batteries' hover text says when there is no account to draw. VoiceOver says
-# the same after "QotaFolio.".
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
-# The two sign-ins are no accounts, so it says there is none, as in `empty`.
+# The two sign-ins are no accounts, so the batteries say there is none, as in `empty`.
 
 list: missing
 advisory: QotaFolio's account list is missing, but 2 saved sign-ins are still in your Mac's Keychain. Nothing has been deleted. Add your accounts again to continue.

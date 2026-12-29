@@ -15,10 +15,7 @@
 #
 # Work's usage request finds no server. It was never read, so the sentence stands alone.
 #
-# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
-# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
-# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
-# batteries' spoken words say after the name and a colon.
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # The batteries give the whole percent left, 100 less the percent used, of the week and then of a
 # session that is open: Personal 53 and 62. Attilus had 45 and 29 left at 13:27, its session is open

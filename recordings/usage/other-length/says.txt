@@ -8,10 +8,7 @@
 # own, and 36 is not used up, so the card has no note. "team" is the plan OpenAI's clients print as
 # "Team".
 #
-# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
-# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
-# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
-# batteries' spoken words say after the name and a colon.
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # With no week and no session the battery is filled to the limit the account has: 100 less 36 is 64 left,
 # "until it resets", because the limit is no week and no session to name.

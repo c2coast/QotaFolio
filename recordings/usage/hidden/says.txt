@@ -6,10 +6,7 @@
 # answer, at 14:05, holds only the session: 20 points, resetting at 18:00. A session's row has no
 # verdict.
 #
-# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
-# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
-# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
-# batteries' spoken words say after the name and a colon.
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # Shown has no week, so they give its session, 100 - 20 = 80 left. Kept apart has no battery.
 

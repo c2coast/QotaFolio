@@ -21,10 +21,7 @@
 # bring it back: the header does not say "Back at", and the value says "spent" in the week's row alone.
 # Both say how old the numbers are, "As of Wed 21:00". "plus" is the plan OpenAI's clients print as "Plus".
 #
-# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
-# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
-# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
-# batteries' spoken words say after the name and a colon.
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # Both accounts need a sign-in, so each battery is the outline and says that alone: neither Personal's 78
 # left of the week on Wednesday nor when Spare's week is back.

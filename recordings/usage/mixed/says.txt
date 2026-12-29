@@ -34,10 +34,7 @@
 #
 # A session's row has no verdict. A setup issue no launch can show: see states.
 #
-# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
-# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
-# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
-# batteries' spoken words say after the name and a colon.
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # The batteries give the whole percent left, 100 less the percent used, of the week and then of a
 # session that is open: Personal Claude 70 and 0, Research Claude 78 and 95, Archive Claude 47 and 52.

@@ -9,10 +9,7 @@
 # Its credits are not in the spoken value. They are the line of the opened card: 312 whole credits at
 # four cents each are $12.48, so "312 credits ($12.48)". CardsTests holds that line.
 #
-# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
-# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
-# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
-# batteries' spoken words say after the name and a colon.
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # With no limit there is no share left to draw, so the battery is the outline and says why.
 

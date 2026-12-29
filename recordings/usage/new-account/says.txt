@@ -11,10 +11,7 @@
 #
 # Wed 2 Dec is six days from today, so its day's name is enough. A session's row has no verdict.
 #
-# Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
-# and a card without the line has no note. `hover:` is what the batteries' hover text says after the
-# account's name, with a dash first when the battery is the empty outline. `aloud:` is what the
-# batteries' spoken words say after the name and a colon.
+# The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # The 14:05 answer leaves 95 of the week and 92 of the session.
 
