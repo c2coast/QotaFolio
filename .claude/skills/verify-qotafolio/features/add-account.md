@@ -35,7 +35,7 @@ Preconditions:
 - **Expired device code.** The code expires at 14:20 on the lane's clock, fifteen minutes after the lane's first launch. After that time the step shows `Code expired` and the button `qotafolio.auth.chatgpt.getNewCode` labelled `Get a new code`.
 - **Continue to Anthropic.** In the naming step, keep `Anthropic` selected, type the name and press Continue as above, then run `"$Q" ax wait id=qotafolio.auth.anthropic.status 5`. The step waits in the browser, and `"$Q" log` holds one `QF_BROWSER` line with the provider's page.
 - **Recovery.** Run `"$Q" clean && "$Q" launch recovery`, then open the panel and run `"$Q" says`. The element `qotafolio.catalog.recoveryAdvisory` reads the `advisory:` line of `recovery/says.txt`, which `says` compares. It sits above `Add your first account…`.
-- **Proof.** Keep `add-before.ax.json` and `add-naming.ax.json`, and a `shot` of `id=qotafolio.panel` at each step.
+- **Proof.** Keep `add-before.ax.json` and `add-naming.ax.json`, and a `shot` of `id=qotafolio.panel` at each step. For how a step looks, `tools/views add-account <recording> <folder>` needs no launch.
 
 ## Gotchas
 

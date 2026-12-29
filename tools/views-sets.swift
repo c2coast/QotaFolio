@@ -47,9 +47,16 @@ enum PictureSet: String, CaseIterable {
                         try await paintPanel(launched, launched.panel(step.flow(clock: launched.freshClock())), dark: dark, to: $0)
                     }
                     try await picture("add-\(step.name)-sheet") {
-                        let clock = launched.freshClock()
-                        let sheet = SettingsAddFlowSheet(addFlow: step.flow(clock: clock)).environment(\.appClock, clock)
-                        return try await paintWindow(unseenWindow(sheet, dark: dark, titled: false), to: $0)
+                        // The sheet always counts a device code's seconds down, so that picture is drawn again until one is
+                        // done within the first second. It has neither glass nor a caret to wait for.
+                        for _ in 0..<(step.countsDown ? 10 : 1) {
+                            let start = ContinuousClock.now, clock = launched.freshClock()
+                            let sheet = SettingsAddFlowSheet(addFlow: step.flow(clock: clock)).environment(\.appClock, clock)
+                            let rested = try await paintWindow(unseenWindow(sheet, dark: dark, titled: false), to: $0,
+                                                               rest: step.countsDown ? 3 : Paint.rest)
+                            if !step.countsDown || (rested && .now - start < .seconds(1)) { return rested }
+                        }
+                        return false
                     }
                 }
             }
@@ -110,7 +117,7 @@ enum PictureSet: String, CaseIterable {
 }
 
 /// The window's frame and content, on the window's own background.
-@MainActor func paintWindow(_ window: NSWindow, to file: URL) async throws -> Bool {
+@MainActor func paintWindow(_ window: NSWindow, to file: URL, rest: Int = Paint.rest) async throws -> Bool {
     let frame = window.contentView!.superview!
     frame.layoutSubtreeIfNeeded()
     try await Task.sleep(for: .milliseconds(300))
@@ -121,7 +128,7 @@ enum PictureSet: String, CaseIterable {
     let back = CALayer()
     window.effectiveAppearance.performAsCurrentDrawingAppearance { back.backgroundColor = NSColor.windowBackgroundColor.cgColor }
     back.frame = CGRect(origin: .zero, size: frame.bounds.size)
-    return try await Paint.write([back] + (frame.layer!.sublayers ?? []), size: frame.bounds.size, to: file)
+    return try await Paint.write([back] + (frame.layer!.sublayers ?? []), size: frame.bounds.size, to: file, rest: rest)
 }
 
 /// One step of adding an account, and the provider whose sign-in has it.
@@ -129,6 +136,7 @@ struct Step {
     let name: String
     let provider: AccountProvider
     var refusal: AddFlowRefusal?
+    var countsDown = false
     let phase: @MainActor (AppClock) -> AccountFlowPhase
 
     @MainActor func flow(clock: AppClock) -> any AddFlowPresenting {
@@ -142,7 +150,7 @@ struct Step {
         Step(name: "naming-refused", provider: .anthropic, refusal: .accountLimitReached) { _ in .naming },
         Step(name: "starting", provider: .anthropic) { _ in .starting },
         Step(name: "browser", provider: .anthropic) { _ in .waitingInBrowser(authorizationURL: URL(string: "https://claude.ai/oauth/authorize")!) },
-        Step(name: "device-code", provider: .openai) { clock in
+        Step(name: "device-code", provider: .openai, countsDown: true) { clock in
             .awaitingDeviceCode(userCode: "ABCD-12345", verificationURL: URL(string: "https://auth.openai.com/codex/device")!,
                                 expiresAt: clock.now().addingTimeInterval(900))
         },

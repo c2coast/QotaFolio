@@ -289,8 +289,8 @@ struct Slab<Content: View>: View {
 /// that a mouse plugged in, another accent colour or another worktree changes no picture.
 enum HeldMac {
     static func hold() {
-        UserDefaults.standard.setVolatileDomain(["AppleShowScrollBars": "WhenScrolling", "AppleAccentColor": 4, "AppleLocale": "en_GB"],
-                                                forName: UserDefaults.argumentDomain)
+        let settings: [String: Any] = ["AppleShowScrollBars": "WhenScrolling", "AppleAccentColor": 4, "AppleLocale": "en_GB", "NSGlassTintAmount": 0.5]
+        UserDefaults.standard.setVolatileDomain(settings, forName: UserDefaults.argumentDomain)
         object_setClass(Bundle.main, InstalledBundle.self)
     }
 

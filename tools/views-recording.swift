@@ -50,8 +50,13 @@ import SwiftUI
         while ContinuousClock.now < deadline, !catalog.accounts.allSatisfy({ (store.askings[$0.id]?.at ?? .distantPast) >= stage.recording.moment }) {
             try await Task.sleep(for: .milliseconds(50))
         }
+        for account in catalog.accounts where (store.askings[account.id]?.at ?? .distantPast) < stage.recording.moment {
+            print("\(account.name) has no answer: its card says what the store held")
+        }
         // Each account is asked once. Asked again in a long run, three minutes on, its pictures would say the later time.
         store.stop()
+        // The panel counts a device code's seconds down only while it is visible.
+        store.setPanelVisible(false)
         // The recording's accounts on a Mac that is set up, whose person has closed the panel's first steps.
         let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last) },
                               refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (.connected, nil) }, updating: { .automatic },

@@ -33,10 +33,13 @@ final class UnseenPanel: NSPanel {
     nonisolated static let scale = 2.0
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    /// Paints layers, the first at the back, into a PNG of `size` points. It paints again until three in a row are
-    /// the same as the one before, so a view that is still loading is not caught half drawn, and says whether they came to
-    /// rest.
-    static func write(_ layers: [CALayer], size: CGSize, to file: URL) async throws -> Bool {
+    /// How many paintings in a row, 60 ms apart, are the same as the one before once a picture is at rest. macOS changes the
+    /// glass once more about 450 ms after its first frame, and a field's caret comes as late, so rest is longer than that.
+    static let rest = 12
+
+    /// Paints layers, the first at the back, into a PNG of `size` points. It paints again until the picture is at rest, so a
+    /// view that is still loading is not caught half drawn, and says whether it came to rest.
+    static func write(_ layers: [CALayer], size: CGSize, to file: URL, rest: Int = rest) async throws -> Bool {
         let picture = CALayer(), root = CALayer()
         picture.anchorPoint = .zero
         picture.bounds.size = size
@@ -48,14 +51,14 @@ final class UnseenPanel: NSPanel {
         root.addSublayer(picture)
         let canvas = try Canvas(root)
         var before = Data(), same = 0
-        for _ in 0..<30 where same < 3 {
+        for _ in 0..<60 where same < rest {
             try await Task.sleep(for: .milliseconds(60))
             let now = canvas.paint()
             same = now == before ? same + 1 : 0
             before = now
         }
         try canvas.png().write(to: file)
-        return same >= 3
+        return same >= rest
     }
 
     /// Core Animation's renderer over one tree of layers, into one texture.

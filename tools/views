@@ -1,50 +1,56 @@
 #!/bin/bash
-# The Health list's views and Uninstall's screens drawn into PNG files, with no window on screen, light and dark.
-# The panel's first steps and Settings' Health tab at six moments of a Mac being set up: a first launch, with nothing
-# set up; one step left; everything set up; an app run from a disk image, which cannot connect Claude Code; and a part
-# broken: a sign-in that ended, a link to another copy of the app, a Deck turned off and a session at work on an
-# account that is not in QotaFolio; and a build under the release's identifier that is not the signed release, which never
-# asks to read iTerm2's panes. The line for updates is drawn in each of its four states, in the moments where a person would meet
-# them: on at a first launch and when all is set, switched off at one step left, from a disk image at read-only, and failing at broken.
-# Then a first launch whose person presses Connect Claude Code through the app's own
-# connection and host in a scratch home, once where the link is made and once where ~/.claude/skills cannot be
-# written. Then Uninstall's confirmation, and its end with nothing left, one thing left and two. Then Settings' Updates
-# tab: the switch on and off, an updater that did not start, and a development build. A moment whose first
-# steps are over draws no panel.
+# The app's views drawn into PNG files, light and dark, with no window on screen, in two forms.
 #
 #   tools/views [folder]
 #   tools/views <panel|settings|add-account|all> <recording> [folder]
 #
-# The second form draws the app on a recording of recordings/usage/, such as face, launched as the stage launches it, with
-# nothing in the menu bar and no window on screen:
+# The first form draws the Health list's views and Uninstall's screens on Macs it describes: the panel's first steps and
+# Settings' Health tab at six moments of a Mac being set up: a first launch, with nothing set up; one step left;
+# everything set up; an app run from a disk image, which cannot connect Claude Code; and a part broken: a sign-in that
+# ended, a link to another copy of the app, a Deck turned off and a session at work on an account that is not in
+# QotaFolio; and a build under the release's identifier that is not the signed release, which never asks to read
+# iTerm2's panes. The line for updates is drawn in each of its four states, in the moments where a person would meet
+# them: on at a first launch and when all is set, switched off at one step left, from a disk image at read-only, and
+# failing at broken. Then a first launch whose person presses Connect Claude Code through the app's own connection and
+# host in a scratch home, once where the link is made and once where ~/.claude/skills cannot be written. Then
+# Uninstall's confirmation, and its end with nothing left, one thing left and two. Then Settings' Updates tab: the
+# switch on and off, an updater that did not start, and a development build. A moment whose first steps are over draws
+# no panel.
+#
+# The second form draws the app on a recording of recordings/usage/, such as face, with nothing in the menu bar. It
+# wires the app's store and views itself and runs nothing of Sources/App, so a change there changes no picture:
 #
 #   panel        panel-<light|dark>.png: the open panel over macOS's Sonoma wallpaper, under its batteries.
 #   settings     settings-<tab>-<light|dark>.png: Settings' window on each tab. A tab that scrolls has a picture
 #                for each screenful: settings-general-2-light.png.
-#   add-account  add-<step>-<panel|sheet>-<light|dark>.png: each step of adding an account and each way it fails, on the
-#                panel and on Settings' sheet.
+#   add-account  add-<step>-<panel|sheet>-<light|dark>.png: each step of adding an account, a refusal of the name and each
+#                failed sign-in, on the panel and on Settings' sheet.
+#   all          these three, and none of the first form's.
 #
 # README.md's two pictures are `tools/views panel face docs/images`.
 #
-# To compare two versions of the app, draw both on one Mac and run `diff -rq` on the two folders: two runs of one version
-# write the same bytes, in any worktree and however long a run takes. A picture that never came to rest is named on its
-# line. The tool holds the clock, two pixels a point, light and dark, and the Mac's accent colour, scroll bars and region.
-# It does not hold the version of macOS, the Mac's accessibility settings, or whether the terminal may read iTerm2's
-# panes, which the General tab says, so change none of them between the two runs.
+# To compare two versions of the app, draw both in this form on one Mac into two new folders and run `diff -rq` on them:
+# two runs of one version write the same bytes, in any worktree and however long a run takes. A picture that never came
+# to rest is named on its line, and so is an account that had no answer in time. The tool holds the clock, two pixels a
+# point, light and dark, and the Mac's accent colour, glass tint, scroll bars and region. It does not hold the version
+# of macOS, the Mac's accessibility settings, or whether the terminal may read iTerm2's panes, which the General tab
+# says, so change none of them between the two runs.
 #
-# The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: a shadow that the
-# window server draws round a window, and the colour a switch has in the active window.
+# The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: an opened card, a
+# menu, the prompts that rename and remove an account, a card below the panel's fold, a shadow that the window server
+# draws round a window, and the colour a switch has in the active window.
 #
-# The first form, with no recording, writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png, <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png
-# into the folder, or into $TMPDIR/qf-views, and prints, for each moment, the summary, the first steps and each file's path.
-# Its pictures have no desktop behind them, so the panel's slab is drawn opaque in its tint, and the
-# first launch is the real empty state with its footer. Settings' tab is drawn as its window shows it, in a tab view at
-# the window's size, whose tab bar a file draws with no label. Its list scrolls when its lines are more than the window
-# shows, and the -settings-end picture is then the list scrolled to its end.
+# The first form, with no recording, writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png,
+# <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png into the
+# folder, or into $TMPDIR/qf-views, and prints, for each moment, the summary, the first steps and each file's path. Its
+# pictures have no desktop behind them, so the panel's slab is drawn opaque in its tint, and the first launch is the
+# real empty state with its footer. Settings' tab is drawn as its window shows it, in a tab view at the window's size,
+# whose tab bar a file draws with no label. Its list scrolls when its lines are more than the window shows, and the
+# -settings-end picture is then the list scrolled to its end.
 #
 # The tool is the project's target `views-tool`, which links the app's framework. Only the app scheme builds that
 # framework as the app links it, so this script builds the app scheme into .build/DerivedData, where make test builds
-# it, and only when a source of the tool is newer than the tool.
+# it, and only when a file or a folder that the app is built from is newer than the tool.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tool="$root/.build/DerivedData/Build/Products/Debug/views-tool"
@@ -60,14 +66,16 @@ case "${1:-}" in
 esac
 
 newer() {
-  find "$root/kit" "$root/app" "$root/providers" "$root/Sources" "$root"/tools/views*.swift "$root/project.yml" "$root/project-providers.yml" \
-    \( -name tests -type d \) -prune -o \
-    \( -name '*.swift' -o -name 'project*.yml' \) -newer "$tool" -print | head -1
+  find "$root/kit" "$root/app" "$root/providers" "$root/Sources" "$root/Assets" "$root"/tools/views*.swift \
+    "$root/project.yml" "$root/project-providers.yml" "$root/Package.swift" \
+    \( \( -name tests -type d \) -o -name .DS_Store \) -prune -o -newer "$tool" -print | head -1
 }
 
 if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   pushd "$root" > /dev/null
   mkdir -p .build
+  # The tool is as new as the build's start, so a file saved during the build is built the next time.
+  touch .build/views.started
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
   if ! xcodebuild build -project QotaFolio.xcodeproj -scheme QotaFolio -destination "platform=macOS,arch=$(uname -m)" \
       -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/views.log 2>&1; then
@@ -75,7 +83,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
     echo "tools/views did not build. The whole log is .build/views.log." >&2
     exit 1
   fi
-  touch "$tool"
+  touch -r .build/views.started "$tool"
   popd > /dev/null
 fi
 
