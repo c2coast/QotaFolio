@@ -6,7 +6,7 @@ import QotaFolioCore
 public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> String {
     switch refusal {
     case .accountLimitReached:
-        "QotaFolio holds five accounts. Remove one before you add another."
+        "QotaFolio holds \(qotaFolioMaximumAccountsInWords) accounts. Remove one before you add another."
     case .accountChangesAreClosed:
         "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
@@ -39,7 +39,7 @@ public struct NameProviderStep: View {
     @Binding public var provider: AccountProvider
     /// Why the last Continue did not start a flow, or nil.
     ///
-    /// The five-account cap unpicks the chosen provider and puts this step back on screen, so
+    /// The cap on accounts unpicks the chosen provider and puts this step back on screen, so
     /// without a reason a user who pressed Continue watches their own form return with nothing
     /// said and no next step to take.
     public let refusalReason: String?

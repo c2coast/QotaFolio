@@ -7,7 +7,7 @@ import Store
 import Testing
 
 /// The rules of the list, and what a write leaves, on a store in a temporary folder. Each expected
-/// value is worked by hand from the rule: five accounts at most, the order renumbered from 0, a name
+/// value is worked by hand from the rule: twenty accounts at most, the order renumbered from 0, a name
 /// trimmed and never empty, a reorder an exact permutation, a change that changes nothing writes
 /// nothing, and a write that fails leaves memory and the store agreeing.
 @MainActor
@@ -60,11 +60,17 @@ struct AccountCatalogTests {
                                                                      status: .connected, identity: nil)]))
     }
 
-    @Test("Five accounts at most, the adds under way counted")
-    func fiveAtMost() async throws {
+    @Test("Twenty accounts at most, the adds under way counted")
+    func twentyAtMost() async throws {
         let (catalog, _, _, _) = try await twoAccounts()
-        for _ in 0..<3 { _ = try catalog.reserveAddSlot(name: "More", provider: .anthropic) }
-        #expect(throws: AccountCatalogError.self) { try catalog.reserveAddSlot(name: "Sixth", provider: .anthropic) }
+        for _ in 0..<18 { _ = try catalog.reserveAddSlot(name: "More", provider: .anthropic) }
+        #expect(catalog.accounts.count + catalog.pendingReservationCount == 20)
+        #expect(throws: AccountCatalogError.self) { try catalog.reserveAddSlot(name: "One more", provider: .anthropic) }
+    }
+
+    @Test("The sentence that refuses one account more says the cap in words")
+    func refusalSaysTheCap() {
+        #expect(addFlowRefusalReason(.accountLimitReached) == "QotaFolio holds twenty accounts. Remove one before you add another.")
     }
 
     @Test("A rename is trimmed and kept, and an empty name or the same name writes nothing")

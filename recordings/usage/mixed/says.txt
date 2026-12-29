@@ -1,5 +1,5 @@
-# What each card says on Thu 26 Nov 2026 at 14:05 in London: five accounts, the most the app holds,
-# with an awkward one in every seat. London keeps UTC in November. Worked by hand:
+# What each card says on Thu 26 Nov 2026 at 14:05 in London: five accounts, with an awkward one in
+# every seat. London keeps UTC in November. Worked by hand:
 #
 # Personal Claude has spent its session, until 16:00, over a week that is far from spent: the account is
 # spent and back at 16:00, and its header says "Back at Thu 16:00". Its week began Mon 23 Nov 10:00, 76 h

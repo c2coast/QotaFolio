@@ -19,7 +19,7 @@ import Store
 /// makes the catalog unreadable: what the person sees is what is kept, and the panel says why nothing
 /// more can change until the app is opened again.
 ///
-/// The rules of the list are kept here: five accounts at most, counting the adds under way; the order
+/// The rules of the list are kept here: `qotaFolioMaximumAccounts` at most, counting the adds under way; the order
 /// renumbered from 0; a name trimmed and never empty; a reorder an exact permutation; and a change
 /// that changes nothing writes nothing.
 @MainActor @Observable

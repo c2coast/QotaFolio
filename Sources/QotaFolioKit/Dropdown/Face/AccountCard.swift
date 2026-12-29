@@ -243,7 +243,7 @@ struct AccountCard: View {
     }
 
     /// The sentence this card prints because a Reconnect press did nothing, or nil. Keyed by
-    /// account: five cards can be on screen and only one of them was pressed.
+    /// account: many cards can be on screen and only one of them was pressed.
     var reconnectRefusalReason: String? {
         panelQuestions?.reconnectRefusalReason(for: account.id)
     }
