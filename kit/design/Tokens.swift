@@ -101,8 +101,9 @@ public enum Tokens {
         /// The weight of the instrument's band, how far the limit could reach, in the verdict's colour.
         public static let range = Looks<Double>(light: 0.16, lightIncreased: 0.32, dark: 0.16, darkIncreased: 0.32)
     }
-    /// The strip: one Apple battery per account in the menu bar. Its polarity is the bar's own effective
-    /// appearance, which follows the wallpaper, so light and dark here mean the bar, not the Mac's setting.
+    /// The strip: an Apple battery for each of the first five accounts in the menu bar. Its polarity is the
+    /// bar's own effective appearance, which follows the wallpaper, so light and dark here mean the bar, not
+    /// the Mac's setting.
     public enum MenuBar {
         /// Apple's label colour for the bar: white on a dark bar, black on a light one, and full strength
         /// with Increase Contrast.

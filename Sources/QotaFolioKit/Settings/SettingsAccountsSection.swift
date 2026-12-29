@@ -100,7 +100,7 @@ public struct SettingsAccountsSection: View {
                 Text("Accounts")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("This order is the panel's and the menu bar's.")
+                    Text("This order is the panel's and the menu bar's, which draws a battery for the first \(spelledOut(Strip.most)) visible accounts.")
                     Text("Hidden accounts stay connected, but do not appear in the panel, in the menu bar's batteries or in the usage that qota prints.")
                     Text("One account always stays visible.")
                 }

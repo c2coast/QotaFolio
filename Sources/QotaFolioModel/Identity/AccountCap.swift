@@ -10,9 +10,12 @@ import Foundation
 public nonisolated let qotaFolioMaximumAccounts = 20
 
 /// The cap as a sentence says it, "twenty", from the one number above.
-public nonisolated let qotaFolioMaximumAccountsInWords: String = {
+public nonisolated let qotaFolioMaximumAccountsInWords = spelledOut(qotaFolioMaximumAccounts)
+
+/// A count as a sentence says it, "five" for 5, in English as every sentence of the app is.
+public nonisolated func spelledOut(_ count: Int) -> String {
     let words = NumberFormatter()
     words.numberStyle = .spellOut
     words.locale = Locale(identifier: "en")
-    return words.string(from: qotaFolioMaximumAccounts as NSNumber) ?? String(qotaFolioMaximumAccounts)
-}()
+    return words.string(from: count as NSNumber) ?? String(count)
+}
