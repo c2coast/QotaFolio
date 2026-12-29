@@ -1,8 +1,8 @@
 import Foundation
 
 /// What the account now says as a whole, worked out from its standing and its reading, so that no
-/// surface words it: the standing's sentences, the step a person can take, the header's note, and
-/// what VoiceOver says of the card.
+/// surface words it: the standing's sentences, the step a person can take, the header's note, a
+/// line's note, and what VoiceOver says of the card.
 extension AccountNow {
     /// What the standing says, a sentence each, in order. Empty while the account is read.
     public var sentences: [String] {
@@ -40,6 +40,14 @@ extension AccountNow {
             return usedUp.back.map { "Back at \(words.day($0.instant))" } ?? "Spent"
         }
         return lastKnown.map { "As of \($0.words)" }
+    }
+
+    /// The one thing a card of one line says beside its name: the header's note when there is one, else that the
+    /// card's first limit runs out, and when: "runs out Thu 20:00". A limit that lasts says nothing on a line.
+    public var lineNote: String? {
+        if let note { return note }
+        guard case .read(let first)? = reading?.rows.first?.state else { return nil }
+        return first.runsOut
     }
 
     /// What VoiceOver calls the card: "Personal, Anthropic".
