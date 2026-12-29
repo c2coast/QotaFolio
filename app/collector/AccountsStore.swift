@@ -15,7 +15,6 @@ import QotaFolioCore
 /// Everything here runs on the main actor, so an account changes in one place at a time. The network and the
 /// vault are awaited.
 @MainActor @Observable public final class AccountsStore: AccountsStoring {
-    public internal(set) var snapshots: [AccountID: UsageSnapshot] = [:]
     public internal(set) var pollStatus: [AccountID: AccountPollStatus] = [:]
     public private(set) var isPanelVisible = false
     public internal(set) var manualRefresh: ManualRefreshActivity?
@@ -102,16 +101,14 @@ import QotaFolioCore
         refreshSystemConditions()
 
         // The panel is about to be openable, and the first fetch is seconds away at best. Show
-        // what we last saw rather than an empty card — each snapshot carries its own age, so a
-        // stale number is offered as a stale number and never as news.
+        // what we last saw rather than an empty card, and time each first asking by the limits it
+        // holds.
         //
         // Only on a cold start. A stop/start cycle holds newer numbers in memory than the store
         // does, and re-reading would walk the display backwards.
-        if snapshots.isEmpty, let restored = history?.restoreSnapshots(providers: loops.mapValues(\.config.provider)) {
-            for (id, snapshot) in restored { adopt(snapshot, for: id) }
-        }
         if readings.isEmpty {
             history?.restoreReadings()
+            for (id, own) in readings { loops[id]?.pace.resets = own.last?.limits.compactMap(\.resets) ?? [] }
         }
         history?.startWatching()
         installObservers()
@@ -141,7 +138,6 @@ import QotaFolioCore
         for id in sorted(loops.keys) where incoming[id] == nil {
             loops[id]?.cancel()
             loops[id] = nil
-            snapshots[id] = nil
             history?.forget(id)
             publish(id)
             settleManualParticipant(id)
@@ -157,12 +153,11 @@ import QotaFolioCore
             loops[account.id]?.config = account
 
             if reauthenticated[account.id] != nil {
-                // The old grant's number goes here, at once: a Reconnect never shows it. The history stays.
-                // Whether it is this sign-in's account is the reconnect rule's to say, and `Reconnect.settle`
-                // has said it before the reconnect reaches here.
+                // The history stays, and the card says it until the new sign-in's first reading. Whether it is
+                // this sign-in's account is the reconnect rule's to say, and `Reconnect.settle` has said it
+                // before the reconnect reaches here.
                 loops[account.id]?.cancel()
                 loops[account.id]?.reconnected()
-                snapshots[account.id] = nil
                 publish(account.id)
                 if isRunning { attend(account.id, .accountAdded) }
             } else if case .connected = before.authorizationState, case .needsReauthentication = account.authorizationState {
@@ -178,6 +173,8 @@ import QotaFolioCore
 
     public func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void,
                               then: @escaping @MainActor () -> Void) {
+        // Another account's numbers leave the card at once, not once the store has written that they went.
+        (readings[id], askings[id]) = (nil, nil)
         history?.forget(id, after: after, then: then)
     }
 

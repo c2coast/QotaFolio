@@ -4,9 +4,9 @@ import OSLog
 import QotaFolioCore
 import Store
 
-/// Each account's readings, as Kit reads them, in time order, the newest poll last. Keyed by the
-/// app's account.
-public typealias AccountReadings = [QotaFolioModel.AccountID: [Reading]]
+/// Each account's readings, as the provider sent them, in time order, the newest poll last. Keyed by
+/// the app's account.
+public typealias AccountReadings = [QotaFolioModel.AccountID: [SentReading]]
 
 /// Each account's newest asking, as the store holds it, keyed by the app's account. Kit says from it
 /// whether the account's newest asking brought no reading, and why.
@@ -35,8 +35,6 @@ public final class UsageRecord {
     /// Each account's newest asking, as the store held it when it was opened and as each recorded
     /// asking left it.
     private var askings: AccountAskings
-    /// Each account's newest reading when the store was opened: the card's face before the first poll.
-    private let newest: [QotaFolioModel.AccountID: SentReading]
     private var chain: Task<Void, Never> = Task {}
     private var beat: Task<Void, Never>?
 
@@ -48,38 +46,24 @@ public final class UsageRecord {
     static let beatGap: TimeInterval = 150
 
     /// Opens the record on a store, reading once what the app shows before its first poll: each
-    /// account's newest reading, its recent readings and its newest asking.
+    /// account's recent readings and its newest asking.
     public static func open(_ recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger) async throws -> UsageRecord {
-        let newest = try await recorder.newestReadings()
         let recent = try await recorder.recentReadings()
         let askings = try await recorder.newestAskings()
-        return UsageRecord(recorder: recorder, now: now, log: log, newest: Self.keyed(newest.map { [$0] }), readings: Self.keyed(recent),
-                           askings: Self.keyed(askings))
+        return UsageRecord(recorder: recorder, now: now, log: log, readings: Self.keyed(recent), askings: Self.keyed(askings))
     }
 
-    private init(recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger,
-                 newest: [QotaFolioModel.AccountID: [SentReading]], readings: [QotaFolioModel.AccountID: [SentReading]],
-                 askings: AccountAskings) {
+    private init(recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger, readings: AccountReadings, askings: AccountAskings) {
         self.recorder = recorder
         self.now = now
         self.log = log
-        self.newest = newest.compactMapValues(\.last)
-        self.readings = readings.mapValues { $0.map(\.reading) }
+        self.readings = readings
         self.askings = askings
     }
 
-    /// The newest reading of each account the store holds, as the snapshot it was sent as. Call once, at
-    /// start, before the first poll. Each carries the time it was true at, so the card ages it.
-    public func restoreSnapshots(providers: [QotaFolioModel.AccountID: AccountProvider]) -> [QotaFolioModel.AccountID: UsageSnapshot] {
-        newest.reduce(into: [:]) { snapshots, entry in
-            guard let provider = providers[entry.key] else { return }
-            snapshots[entry.key] = UsageSnapshot(entry.value, provider: provider)
-        }
-    }
-
     /// Publishes each account's readings and newest asking as the store held them when it was
-    /// opened. Call once, at start, so the panel has the week, and the reason of an asking that
-    /// failed, before the first poll lands.
+    /// opened. Call once, at start, so the panel has the last numbers, the week, and the reason of an
+    /// asking that failed, before the first poll lands. Each reading carries the time it was true at.
     public func restoreReadings() {
         onPublish?(readings, askings)
     }
@@ -93,12 +77,12 @@ public final class UsageRecord {
             return try await recorder.recentReadings(of: kept.account)
         } then: { record, recent in
             record.askings[id] = kept
-            if let recent { record.readings[id] = recent.map(\.reading) }
+            if let recent { record.readings[id] = recent }
         } otherwise: { record in
             // The store did not keep the asking, and the poll still came: the card says it, so its rows
             // never stand as current on a reading older than the one in hand.
             record.askings[id] = kept
-            if case .reading(let sent) = kept.outcome { record.readings[id, default: []].append(sent.reading) }
+            if case .reading(let sent) = kept.outcome { record.readings[id, default: []].append(sent) }
         }
     }
 
@@ -193,7 +177,7 @@ public final class UsageRecord {
 
     /// Each account's readings keyed by the app's account. An account whose id is no UUID is no
     /// account of this app.
-    private static func keyed(_ accounts: [[SentReading]]) -> [QotaFolioModel.AccountID: [SentReading]] {
+    private static func keyed(_ accounts: [[SentReading]]) -> AccountReadings {
         Dictionary(accounts.compactMap { readings in
             readings.first.flatMap { QotaFolioModel.AccountID($0.account) }.map { ($0, readings) }
         }, uniquingKeysWith: { _, later in later })

@@ -3,16 +3,15 @@ import Observation
 import QotaFolioCore
 
 @MainActor public protocol AccountsStoring: AnyObject, Observable {
-  var snapshots: [AccountID: UsageSnapshot] { get }
   var pollStatus: [AccountID: AccountPollStatus] { get }
   var isPanelVisible: Bool { get }
   var manualRefresh: ManualRefreshActivity? { get }
-  /// Each account's readings, the newest poll last, as the record reads them from the store after
+  /// Each account's readings as sent, the newest poll last, as the record reads them from the store after
   /// every recorded asking that added a reading, bounded to what the Engine reads of the week in
   /// force. Empty until the store is first read.
   ///
-  /// A view says an account at a moment by building `AccountNow(readings:asked:words:)` from them
-  /// and the account's newest asking, with the panel's own time, because the words depend on the
+  /// A view says an account at a moment by building `AccountNow(_:readings:asked:words:)` from the
+  /// account, these and its newest asking, with the panel's own time, because the words depend on the
   /// moment: "today", a reset that has passed.
   var readings: AccountReadings { get }
   /// Each account's newest asking, as the store holds it: read when the store opens and replaced as

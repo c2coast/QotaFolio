@@ -148,6 +148,18 @@ struct ReconnectTests {
         #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
     }
 
+    @Test("A reconnect to another account takes the old account's numbers off the card at once, and one to the same keeps them")
+    func theCardsNumbers() async throws {
+        for (signedIn, shown) in [(Self.other, nil), (Self.workRenamed, Self.held)] {
+            let bench = try await running()
+            bench.store.start()
+            #expect(bench.store.readings[Polls.claude] == Self.held)
+            bench.reconnect(signedIn: signedIn)
+            #expect(bench.store.readings[Polls.claude] == shown)
+            _ = try await bench.kept()
+        }
+    }
+
     @Test("A reconnect the provider did not answer for keeps the history and the old identity, in doubt")
     func newUnknown() async throws {
         let bench = try await running()

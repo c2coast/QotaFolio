@@ -9,7 +9,7 @@ import struct Kit.SentReading
 nonisolated struct AccountLoop: Sendable {
     var config: AccountConfig
     var pace: AccountPace
-    /// How the account's last asking left it, as the panel shows it.
+    /// How the account's last asking left it.
     var phase: AccountPollPhase
     /// The sign-in the provider refused after one refresh. A 401 on it is not refreshed again: that would spend the
     /// person's rate limit proving the same thing.
@@ -113,7 +113,8 @@ nonisolated struct AccountLoop: Sendable {
         updateActivityLease()
     }
 
-    /// The asking's end, folded into the account: its pace, its phase and its card, then the store's record.
+    /// The asking's end, folded into the account, its pace and its phase, then the store's record, which
+    /// publishes what the card says.
     private func settle(_ id: AccountID, _ flight: Flight, trigger: PollTrigger, askedAt: Date, startedAt: PollInstant) {
         guard var loop = loops[id] else { return }
         let now = clock.now()
@@ -128,9 +129,6 @@ nonisolated struct AccountLoop: Sendable {
         }
         loops[id] = loop
 
-        if let reading = ending.reading {
-            adopt(UsageSnapshot(reading, provider: loop.config.provider), for: id)
-        }
         if ending.isKept, let kept = Asking(account: id, at: askedAt, trigger: trigger, took: startedAt.duration(to: now),
                                             reading: ending.reading, phase: loop.phase) {
             history?.record(id, kept, answer: flight.answer)
@@ -140,14 +138,7 @@ nonisolated struct AccountLoop: Sendable {
         schedule(id)
     }
 
-    /// The account's newest number, on its card and in its pace. Only a changed snapshot is published, to spare the
-    /// panel a redraw it does not need; the asking that brought it is recorded either way.
-    func adopt(_ snapshot: UsageSnapshot, for id: AccountID) {
-        loops[id]?.pace.resets = snapshot.readings.compactMap(\.window.resetsAt)
-        if snapshots[id] != snapshot { snapshots[id] = snapshot }
-    }
-
-    /// The account's status on the panel: its phase.
+    /// How the account's last asking left it, which the sentence after a Refresh counts.
     func publish(_ id: AccountID) {
         let status = loops[id].map { AccountPollStatus(phase: $0.phase) }
         if pollStatus[id] != status { pollStatus[id] = status }

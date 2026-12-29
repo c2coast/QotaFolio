@@ -58,7 +58,7 @@ import SwiftUI
         // The panel counts a device code's seconds down only while it is visible.
         store.setPanelVisible(false)
         // The recording's accounts on a Mac that is set up, whose person has closed the panel's first steps.
-        let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last) },
+        let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last?.reading) },
                               refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (.connected, nil) }, updating: { .automatic },
                               login: { .on }, panesAreAllowed: { true }, paneNames: ["Accessibility"])
         defaults = UserDefaults(suiteName: scratch.appending(path: "defaults").path)!
