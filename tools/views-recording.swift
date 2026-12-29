@@ -71,8 +71,8 @@ import SwiftUI
 
     /// The panel's whole content, as `MenuBarPanelController` hosts it.
     func panel(_ addFlow: any AddFlowPresenting) -> some View {
-        PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(), openSettings: {},
-                  requestContentResize: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
+        PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(),
+                  openSettings: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
             PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health)
                 .environment(\.appClock, clock)
         }
@@ -96,7 +96,7 @@ import SwiftUI
             visibility: visibility, uninstall: HeldUninstall(.idle), alertPreferences: alerts,
             alerts: AlertDeliverer(store: store, catalog: catalog, preferences: alerts, center: PrintingAlertCenter(say: { _ in }),
                                    clock: clock, defaults: defaults),
-            privacy: ScreenPrivacy(probe: StageScreenProbe(), defaults: defaults), panelShortcut: GlobalShortcutStore(defaults: defaults),
+            panelShortcut: GlobalShortcutStore(defaults: defaults),
             appearance: AppearancePreferences(defaults: defaults), stripShows: StripPreferences(defaults: defaults),
             deck: DeckSwitch(defaults: defaults), health: health, initialTab: tab
         )
@@ -123,7 +123,7 @@ import SwiftUI
     var onPlacementChange: (() -> Void)?
     var panel: (any PanelToggling)?
     init(_ appearance: MenuBarAppearance) { currentAppearance = appearance }
-    func apply(_ strip: Strip, appearance: MenuBarAppearance, colourless: Bool) {}
+    func apply(_ strip: Strip, appearance: MenuBarAppearance) {}
     func showPanel() {}
     func togglePanel() {}
     func remove() {}
