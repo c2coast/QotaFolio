@@ -97,10 +97,6 @@ final class SMAppServiceLoginAtStartupAdapter: LoginAtStartupControlling {
         }
     }
 
-    convenience init() {
-        self.init(source: MainAppLoginItemServiceSource())
-    }
-
     func enabledBinding() -> Binding<Bool> {
         Binding(
             get: { self.status == .enabled },

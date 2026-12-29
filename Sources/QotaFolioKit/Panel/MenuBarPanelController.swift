@@ -220,11 +220,6 @@ nonisolated func surfaceHoldingAddFlow(
         addFlowSurface == .thisPanel
     }
 
-    /// The panel window this controller owns.
-    var panelWindow: MenuBarPanel {
-        panel
-    }
-
     /// Whether the process-wide event monitors are installed right now.
     ///
     /// This is deliberately not the same question as `isPanelShown`. A `.transient` panel is taken

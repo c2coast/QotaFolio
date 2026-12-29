@@ -8,9 +8,9 @@ import QotaFolioCore
 /// Apple's own menu-bar panels keep one entry at the bottom. No sentence about the accounts
 /// lives here; the cards say everything there is to say about them.
 public struct PanelFooterView: View {
-    private let catalog: (any AccountCataloging)?
+    private let catalog: any AccountCataloging
     private let store: any AccountsStoring
-    private let addFlow: (any AddFlowPresenting)?
+    private let addFlow: any AddFlowPresenting
     private let hasAccount: Bool
     private let showsAddButton: Bool
 
@@ -31,14 +31,6 @@ public struct PanelFooterView: View {
         self.addFlow = addFlow
         self.hasAccount = hasAccount
         self.showsAddButton = showsAddButton
-    }
-
-    public init(store: any AccountsStoring, hasAccount: Bool) {
-        self.catalog = nil
-        self.store = store
-        self.addFlow = nil
-        self.hasAccount = hasAccount
-        self.showsAddButton = false
     }
 
     public var body: some View {
@@ -63,7 +55,7 @@ public struct PanelFooterView: View {
 
             Spacer(minLength: 4)
 
-            if showsAddButton, let addFlow {
+            if showsAddButton {
                 PanelChromeButton(
                     symbol: "plus",
                     label: qfLocalized("footer.addAccount", defaultValue: "Add Account…", comment: "Button that opens the add-account flow, in the panel footer and in Settings."),
@@ -140,8 +132,7 @@ public struct PanelFooterView: View {
     }
 
     private var addBlocked: Bool {
-        guard let catalog, let addFlow else { return false }
-        return renderableFlow(addFlow.activeFlow) != nil
+        renderableFlow(addFlow.activeFlow) != nil
             || occupancy(
                 accountCount: catalog.accounts.count,
                 pendingReservationCount: catalog.pendingReservationCount
@@ -150,11 +141,10 @@ public struct PanelFooterView: View {
     }
 
     private var addHelp: String {
-        if let catalog,
-           occupancy(
-               accountCount: catalog.accounts.count,
-               pendingReservationCount: catalog.pendingReservationCount
-           ) >= qotaFolioMaximumAccounts {
+        if occupancy(
+            accountCount: catalog.accounts.count,
+            pendingReservationCount: catalog.pendingReservationCount
+        ) >= qotaFolioMaximumAccounts {
             return qfLocalized(
                 "footer.addAccount.atCap",
                 defaultValue: "Remove an account before adding another.",

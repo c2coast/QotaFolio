@@ -62,10 +62,6 @@ public struct AuthFailureStep: View {
         // the question, and it holds the whole flow to one announcement per arrival.
     }
 
-    var retryIdentifier: String {
-        AuthFailurePresentation.retryAccessibilityIdentifier(for: ProviderSignIns.steps(for: provider))
-    }
-
     /// One tick a second for the seconds the gate has left, plus the one that re-enables it.
     ///
     /// A periodic schedule never ends, so a periodic countdown would keep waking the process

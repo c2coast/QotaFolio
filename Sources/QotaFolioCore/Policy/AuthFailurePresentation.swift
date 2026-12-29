@@ -51,21 +51,6 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         self.retryWindow = retryWindow
     }
 
-    /// Whether the offered affordance can be used right now. `.none` offers nothing, so it is never usable.
-    public var isActionEnabled: Bool {
-        switch action {
-        case .none: false
-        case .retry(let enabled, _): enabled
-        case .newCode: true
-        }
-    }
-
-    /// True while the retry gate is still counting down, so the rendered copy changes every second.
-    public var isCountingDown: Bool {
-        if case .waiting = retryWindow { return true }
-        return false
-    }
-
     /// The permanent accessibility identifier of the retry affordance, which differs by the kind of sign-in.
     public static func retryAccessibilityIdentifier(
         for steps: SignInSteps

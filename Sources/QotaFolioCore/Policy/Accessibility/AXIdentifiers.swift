@@ -3,7 +3,6 @@ import Foundation
 public nonisolated enum AXIdentifiers {
     public static let statusItem = "qotafolio.statusItem"
     public static let panel = "qotafolio.panel"
-    public static let panelHeading = "qotafolio.panel.heading"
     public static let accountList = "qotafolio.accounts.list"
     public static let catalogRecoveryAdvisory = "qotafolio.catalog.recoveryAdvisory"
     public static let authHeading = "qotafolio.auth.add.heading"
@@ -47,7 +46,6 @@ public nonisolated enum AXIdentifiers {
     public static let uninstallCancel = "qotafolio.uninstall.cancel"
     public static let uninstallProgress = "qotafolio.uninstall.progress"
     public static let uninstallFailure = "qotafolio.uninstall.failure"
-    public static let uninstallRetry = "qotafolio.uninstall.retry"
     public static let uninstallSuccess = "qotafolio.uninstall.success"
     public static let uninstallShowInFinder = "qotafolio.uninstall.showInFinder"
 
@@ -83,9 +81,5 @@ public nonisolated enum AXIdentifiers {
 
     public static func accountMoveDown(_ id: AccountID) -> String {
         "qotafolio.account.\(id.rawValue.uuidString.lowercased()).moveDown"
-    }
-
-    public static func meter(_ accountID: AccountID, kind: UsageWindowKind) -> String {
-        "qotafolio.account.\(accountID.rawValue.uuidString.lowercased()).meter.\(kind.rawValue)"
     }
 }

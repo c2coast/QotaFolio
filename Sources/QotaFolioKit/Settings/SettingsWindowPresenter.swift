@@ -3,12 +3,6 @@ import Observation
 import SwiftUI
 import QotaFolioCore
 
-public extension Notification.Name {
-    nonisolated static let qotaFolioUninstallRecoveryPresentationRequested = Notification.Name(
-        "net.c2coast.QotaFolio.uninstallRecovery.presentSettings"
-    )
-}
-
 @MainActor @Observable public final class SettingsWindowPresenter: NSObject, NSWindowDelegate, SettingsAddFlowPresenting {
     /// The menu-bar panel, handed here by the composition root.
     ///
@@ -46,9 +40,6 @@ public extension Notification.Name {
     /// panel that read it would keep drawing whatever it saw the last time it happened to render.
     public private(set) var windowIsOnScreen = false
 
-    /// The Settings window this presenter owns.
-    var presentedWindow: NSWindow? { controller?.window }
-
     public init(
         updater: any SettingsUpdating,
         launchAtLogin: any LoginAtStartupControlling,
@@ -85,17 +76,6 @@ public extension Notification.Name {
         self.browser = browser
         super.init()
         watchAppearance()
-
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(presentForUninstallRecovery(_:)),
-            name: .qotaFolioUninstallRecoveryPresentationRequested,
-            object: nil
-        )
-    }
-
-    @objc private func presentForUninstallRecovery(_ notification: Notification) {
-        present()
     }
 
     /// True while the Settings window has the add-account flow on screen.
