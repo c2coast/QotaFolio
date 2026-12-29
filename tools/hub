@@ -27,8 +27,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tool="$root/.build/DerivedData/Build/Products/Release/hub-tool"
 
 newer() {
-  find "$root/kit" "$root/app/hub" "$root/app/recorder" "$root/tools/hub.swift" "$root/project.yml" \
-    \( -path "$root/kit/tests" -o -path "$root/app/hub/tests" -o -path "$root/app/recorder/tests" \) -prune -o \
+  find "$root/kit" "$root/app/hub" "$root/app/recorder" "$root/app/health" "$root/tools/hub.swift" "$root/project.yml" \
+    \( -path "$root/kit/tests" -o -path "$root/app/hub/tests" -o -path "$root/app/recorder/tests" -o -path "$root/app/health/tests" \) -prune -o \
     \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
 }
 

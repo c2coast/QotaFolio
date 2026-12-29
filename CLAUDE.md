@@ -114,12 +114,12 @@ No check holds these rules, so keep them yourself:
 
 ## Proving a change
 
-`make test`, `qfv` and the tools all write `QotaFolio.xcodeproj`, so run one of them at a time in a worktree. None waits for another session's build: a Mac app uses no simulator, so nothing here asks this Mac's `turn` command.
+`make test`, `qfv` and the tools all write `QotaFolio.xcodeproj`, so run one of them at a time in a worktree. None waits for another session's build: a Mac app uses no simulator, so nothing here asks this Mac's `turn`.
 
 `qfv` is the verify skill's `bin/qfv`, and a recipe is a file of the skill's `features/`. A verdict is a run's last line, such as `room: pass`. A step marked **his word** shows something on the owner's screen or changes a setting of his Mac, so ask him first, each time. The others show nothing.
 
 1. **Always.** Run `make check`. It ends with `check: pass` or `check: fail`.
-2. **Any Swift, `project.yml`, a fixture, a recording or the Deck's page.** Run `make test`. It builds the app unsigned with its tools and runs every Swift test. It ends with `test: pass` or `test: fail`.
+2. **Any Swift, `project.yml`, a fixture, a recording or the Deck's page.** Run `make test`. It builds the app unsigned, runs every Swift test and starts each tool it builds. It ends with `test: pass` or `test: fail`.
 3. **The forecast or its sentences.** Run `tools/forecast`, which prints every poll's verdict on the frozen record, and the score.
 4. **The graph.** Run `tools/forecast --draw after-banked-reset`, and read the PNG whose path it prints.
 5. **A parser or a fixture.** Run `tools/capture <store> --replay` on a store that holds real answers, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`, which it opens to read only. Each line is `same`, or a difference that your change explains.
