@@ -1112,8 +1112,8 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
 
-  # tools/views: the Health list's views drawn into PNG files, on Macs it describes, with no window on screen. It
-  # links the app's framework, which carries Kit and Health, so it compiles against their modules and links neither.
+  # tools/views: the app's views drawn into PNG files, on a recording or on Macs it describes, with no window on screen.
+  # It links the app's framework, which carries Kit and Health, so it compiles against their modules and links neither.
   # Only the app scheme builds it: the framework links its packages as the app embeds them only in that scheme.
   views-tool:
     type: tool

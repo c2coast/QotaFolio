@@ -44,10 +44,11 @@ enum PictureSet: String, CaseIterable {
             case .addAccount:
                 for step in Step.all {
                     try await picture("add-\(step.name)-panel") {
-                        try await paintPanel(launched, launched.panel(step.flow(clock: launched.clock)), dark: dark, to: $0)
+                        try await paintPanel(launched, launched.panel(step.flow(clock: launched.freshClock())), dark: dark, to: $0)
                     }
                     try await picture("add-\(step.name)-sheet") {
-                        let sheet = SettingsAddFlowSheet(addFlow: step.flow(clock: launched.clock)).environment(\.appClock, launched.clock)
+                        let clock = launched.freshClock()
+                        let sheet = SettingsAddFlowSheet(addFlow: step.flow(clock: clock)).environment(\.appClock, clock)
                         return try await paintWindow(unseenWindow(sheet, dark: dark, titled: false), to: $0)
                     }
                 }

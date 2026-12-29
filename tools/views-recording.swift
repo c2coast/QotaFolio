@@ -13,9 +13,9 @@ import SwiftUI
 /// The app as a launch on the stage leaves it, once its accounts are asked: the store seeded from the recording, the
 /// catalog, the sweep, and the Collector, which asks each account once through the recording's player.
 @MainActor final class Launched {
-    /// The clock of one picture. It starts half a minute past the recording's moment, so a picture says the same minute
-    /// however long the run before it took.
-    var clock: AppClock { AppClock(saying: moment.addingTimeInterval(30), at: Date()) }
+    /// A clock for one picture, half a minute past the recording's moment now, so the picture says the same minute however
+    /// long the run before it took.
+    func freshClock() -> AppClock { AppClock(saying: moment.addingTimeInterval(30), at: Date()) }
     private let moment: Date
     let catalog: AccountCatalog
     let store: AccountsStore
@@ -67,7 +67,7 @@ import SwiftUI
     /// The panel's whole content, as `MenuBarPanelController` hosts it.
     func panel(_ addFlow: any AddFlowPresenting) -> some View {
         PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(), openSettings: {},
-                  requestContentResize: {}) { [visibility, health, clock] catalog, store, addFlow in
+                  requestContentResize: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
             PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health)
                 .environment(\.appClock, clock)
         }
@@ -77,7 +77,7 @@ import SwiftUI
     func strip(dark: Bool) -> NSImage {
         let item = HeldItem(dark ? .darkAqua : .aqua)
         let controller = StatusItemController(catalog: catalog, store: store, visibility: visibility,
-                                              scheduler: AppCandidacyScheduler(clock: clock), surface: item)
+                                              scheduler: AppCandidacyScheduler(clock: freshClock()), surface: item)
         defer { controller.remove() }
         return StatusStripRenderer().image(for: controller.strip?.batteries ?? [], appearance: item.currentAppearance,
                                            increaseContrast: false, differentiateWithoutColor: false)
@@ -85,7 +85,7 @@ import SwiftUI
 
     /// Settings' whole content, as `SettingsWindowPresenter` hosts it, opened on one tab.
     func settings(_ tab: SettingsTab) -> some View {
-        let alerts = AlertPreferences(defaults: defaults)
+        let alerts = AlertPreferences(defaults: defaults), clock = freshClock()
         return SettingsView(
             updater: HeldUpdater(.ready, automatic: true), launchAtLogin: StageLoginItem(), catalog: catalog, addFlow: NoAccounts(),
             visibility: visibility, uninstall: HeldUninstall(.idle), alertPreferences: alerts,

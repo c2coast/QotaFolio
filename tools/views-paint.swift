@@ -30,12 +30,12 @@ final class UnseenPanel: NSPanel {
 }
 
 @MainActor enum Paint {
-    /// Pixels a point.
     nonisolated static let scale = 2.0
     private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    /// Paints layers, the first at the back, into a PNG of `size` points. It paints again until two paintings in a row are
-    /// the same, so a view that is still loading is not caught half drawn, and says whether they came to rest.
+    /// Paints layers, the first at the back, into a PNG of `size` points. It paints again until three in a row are
+    /// the same as the one before, so a view that is still loading is not caught half drawn, and says whether they came to
+    /// rest.
     static func write(_ layers: [CALayer], size: CGSize, to file: URL) async throws -> Bool {
         let picture = CALayer(), root = CALayer()
         picture.anchorPoint = .zero
@@ -75,7 +75,6 @@ final class UnseenPanel: NSPanel {
             renderer.bounds = root.frame
         }
 
-        /// One frame, and its bytes.
         func paint() -> Data {
             CATransaction.flush()
             renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
