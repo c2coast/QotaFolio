@@ -5,7 +5,9 @@ import Foundation
 /// card speaks joined by spaces, but for the lines that begin with one of three words. `note:` is the
 /// card's header note, and a card without the line has none. `hover:` is what the batteries' hover text
 /// says after the account's name, with a dash first when the battery is the outline alone. `aloud:` is
-/// what their spoken words say after the name and a colon, without the full stop. `list:` says the state
+/// what their spoken words say after the name and a colon, without the full stop. A card whose account has
+/// no battery, because five come before it, has neither line. Unindented, `hover:` and `aloud:` are what
+/// the hover text and the spoken words end with, of the accounts with no battery. `list:` says the state
 /// of the list, `missing`, `loaded` or `unreadable`, and is `loaded` when no line says it; `advisory:` is
 /// the recovery advisory, as the panel says it; each `back:` is a spent limit that is back, in the alert's
 /// words; and `batteries:` is what the batteries say when there is no account to draw.
@@ -34,6 +36,8 @@ struct Says: Equatable {
     var advisory: String?
     var back: [String] = []
     var batteries: String?
+    /// What the batteries' hover text and spoken words say of the accounts with no battery.
+    var rest: [Line: String] = [:]
 
     static func read(_ file: URL) throws -> Says {
         var says = Says()
@@ -47,6 +51,8 @@ struct Says: Equatable {
                 } else {
                     says.cards[card].lines[.value] = [says.cards[card].lines[.value], text].compactMap(\.self).joined(separator: " ")
                 }
+            } else if let line = [Line.hover, .aloud].first(where: { text.hasPrefix("\($0): ") }) {
+                says.rest[line] = text.dropping("\(line): ")
             } else if text.hasPrefix("list: ") {
                 says.list = String(text.dropFirst(6))
             } else if text.hasPrefix("advisory: ") {

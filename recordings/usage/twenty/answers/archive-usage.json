@@ -1,0 +1,10 @@
+{
+  "limits": [
+    { "kind": "session", "group": "session", "percent": 48.0, "severity": "normal", "resets_at": "2026-11-26T19:00:00Z" },
+    { "kind": "weekly_all", "group": "weekly", "percent": 53.0, "severity": "normal", "resets_at": "2026-11-27T13:00:00Z" },
+    {
+      "kind": "weekly_lantern", "group": "weekly", "percent": 45.0, "severity": "normal", "resets_at": "2026-11-27T13:00:00Z",
+      "scope": { "model": { "id": "lumen-1", "display_name": "Lumen" }, "surface": null }
+    }
+  ]
+}

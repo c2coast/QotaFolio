@@ -4,7 +4,8 @@ import Testing
 
 /// Every card of every recording, as Kit's account now says it: its label, its spoken value, its header's
 /// note, and the batteries' hover text and spoken words. Each equals the recording's `says.txt`, which was
-/// worked by hand.
+/// worked by hand. A card whose account has no battery has no words of one there, and `CardsTests` holds
+/// which those are.
 ///
 /// `RecordedCard` holds the numbers of each account, copied by hand from its `recording.json` and answers.
 @Suite("The recordings' cards")
@@ -28,7 +29,8 @@ struct RecordedCardsTests {
             let said: [Says.Line: String?] = [
                 .value: now.spoken, .note: now.note, .hover: bar.fill == nil ? "— \(bar.text)" : bar.text, .aloud: bar.spoken,
             ]
-            for line in Says.Line.allCases {
+            let hasBattery = pinned.lines[.hover] != nil || pinned.lines[.aloud] != nil
+            for line in Says.Line.allCases where hasBattery || line == .value || line == .note {
                 #expect(said[line] == .some(pinned.lines[line]), "\(name) | \(pinned.label) | \(line)")
             }
         }

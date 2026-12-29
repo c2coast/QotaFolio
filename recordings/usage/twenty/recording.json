@@ -1,0 +1,234 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Personal",
+      "provider": "anthropic",
+      "signIn": { "access": "personal.access", "refresh": "personal.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 47]] },
+          "Fable week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 8]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/personal-usage.json" }] }
+    },
+    {
+      "name": "Work",
+      "provider": "openai",
+      "signIn": { "access": "work.access", "refresh": "work.refresh", "account": "work-workspace", "received": "2026-11-26 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Plus",
+        "limits": {
+          "week": { "resets": ["2026-11-30 08:00"], "used": [["2026-11-23 08:00", 0], ["2026-11-26 14:00", 37]] }
+        }
+      },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/work-usage.json" }] }
+    },
+    {
+      "name": "Field notes and long-form writing for the spring catalogue",
+      "provider": "anthropic",
+      "signIn": { "access": "field-notes.access", "refresh": "field-notes.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-29 18:00"], "used": [["2026-11-22 18:00", 0], ["2026-11-26 11:00", 50], ["2026-11-26 14:00", 62]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/field-notes-usage.json" }] }
+    },
+    {
+      "name": "Weekend",
+      "provider": "openai",
+      "signIn": { "access": "weekend.access", "refresh": "weekend.refresh", "account": "weekend-workspace", "received": "2026-11-26 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Pro 20x",
+        "limits": {
+          "week": { "resets": ["2026-11-27 06:00"], "used": [["2026-11-20 06:00", 0], ["2026-11-26 14:00", 88]] }
+        }
+      },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/weekend-usage.json" }] }
+    },
+    {
+      "name": "Research",
+      "provider": "anthropic",
+      "signIn": { "access": "research.access", "refresh": "research.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-12-01 09:00"], "used": [["2026-11-24 09:00", 0], ["2026-11-26 14:00", 22]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/research-usage.json" }] }
+    },
+    {
+      "name": "Archive",
+      "provider": "anthropic",
+      "signIn": { "access": "archive.access", "refresh": "archive.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 53]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/archive-usage.json" }] }
+    },
+    {
+      "name": "Client site",
+      "provider": "anthropic",
+      "signIn": { "access": "client-site.access", "refresh": "client-site.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-29 18:00"], "used": [["2026-11-22 18:27", 0], ["2026-11-26 13:27", 55]] },
+          "session": { "resets": ["2026-11-26 15:43"], "used": [["2026-11-26 08:57", 40], ["2026-11-26 13:27", 71]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 429, "headers": { "Retry-After": "720" }, "body": { "error": { "type": "rate_limit_error" } } }] }
+    },
+    {
+      "name": "Spare",
+      "provider": "openai",
+      "signIn": { "access": "spare.access", "refresh": "spare.refresh", "account": "spare-workspace", "received": "2026-11-26 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Pro 20x",
+        "limits": {
+          "week": { "resets": ["2026-11-30 08:00"], "used": [["2026-11-23 08:00", 0], ["2026-11-26 13:30", 40]] },
+          "session": { "resets": ["2026-11-26 14:00"], "used": [["2026-11-26 09:00", 60], ["2026-11-26 11:00", 100], ["2026-11-26 13:30", 100]] }
+        }
+      },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/spare-usage.json" }] }
+    },
+    {
+      "name": "Family",
+      "provider": "openai",
+      "history": {
+        "every": 30,
+        "plan": "Plus",
+        "limits": {
+          "week": { "resets": ["2026-11-30 08:00"], "used": [["2026-11-23 08:00", 0], ["2026-11-26 14:00", 74]] }
+        }
+      }
+    },
+    {
+      "name": "Night shift",
+      "provider": "anthropic",
+      "signIn": { "access": "night-shift.access", "refresh": "night-shift.refresh", "received": "2026-11-25 21:00", "expires": "2026-11-26 05:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-30 10:00"], "used": [["2026-11-23 10:00", 0], ["2026-11-25 20:30", 22], ["2026-11-25 21:30", 22]] },
+          "session": { "resets": ["2026-11-25 23:00"], "used": [["2026-11-25 18:00", 0], ["2026-11-25 20:30", 100], ["2026-11-25 21:30", 100]] }
+        }
+      },
+      "answers": { "anthropic.token": [{ "status": 400, "body": { "error": "invalid_grant" } }] }
+    },
+    {
+      "name": "Agency",
+      "provider": "openai",
+      "signIn": { "access": "agency.access", "refresh": "agency.refresh", "account": "agency-workspace", "received": "2026-11-26 09:00" },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/agency-usage.json" }] }
+    },
+    {
+      "name": "Support desk",
+      "provider": "openai",
+      "signIn": { "access": "support-desk.access", "refresh": "support-desk.refresh", "account": "support-desk-workspace", "received": "2026-11-26 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Plus",
+        "limits": {
+          "week": { "resets": ["2026-11-30 08:00"], "used": [["2026-11-23 08:00", 0], ["2026-11-26 14:00", 37]] },
+          "session": { "resets": ["2026-11-26 17:00"], "used": [["2026-11-26 12:00", 10], ["2026-11-26 14:00", 18]] }
+        }
+      },
+      "answers": { "openai.usage": [{ "status": 200, "body": "<html>maintenance</html>" }] }
+    },
+    {
+      "name": "Experiments",
+      "provider": "anthropic",
+      "signIn": { "access": "experiments.access", "refresh": "experiments.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-30 10:00"], "used": [["2026-11-23 10:00", 0], ["2026-11-26 14:00", 30]] },
+          "Fable week": { "resets": ["2026-11-30 10:00"], "used": [["2026-11-23 10:00", 0], ["2026-11-26 14:00", 56]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/experiments-usage.json" }] }
+    },
+    {
+      "name": "Sandbox",
+      "provider": "openai",
+      "signIn": { "access": "sandbox.access", "refresh": "sandbox.refresh", "account": "sandbox-workspace", "received": "2026-11-26 09:00" },
+      "answers": { "openai.usage": [{ "hold": true }] }
+    },
+    {
+      "name": "Translations",
+      "provider": "anthropic",
+      "signIn": { "access": "translations.access", "refresh": "translations.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "used": [["2026-11-26 08:43", 55], ["2026-11-26 13:13", 62]] },
+          "session": { "resets": ["2026-11-26 15:43"], "used": [["2026-11-26 08:43", 40], ["2026-11-26 13:13", 71]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 503, "body": "upstream unavailable" }] }
+    },
+    {
+      "name": "Newsletter",
+      "provider": "anthropic",
+      "signIn": { "access": "newsletter.access", "refresh": "newsletter.refresh", "received": "2026-11-26 13:50", "expires": "2026-11-26 21:50" },
+      "history": {
+        "every": 5,
+        "limits": {
+          "week": { "resets": ["2026-12-02 12:00"], "used": [["2026-11-26 13:50", 3], ["2026-11-26 14:00", 4]] },
+          "session": { "resets": ["2026-11-26 18:50"], "used": [["2026-11-26 13:50", 5], ["2026-11-26 14:00", 7]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/newsletter-usage.json" }] }
+    },
+    {
+      "name": "Backup",
+      "provider": "openai",
+      "signIn": { "access": "backup.access", "refresh": "backup.refresh", "account": "backup-workspace", "received": "2026-11-26 09:00" },
+      "answers": { "openai.usage": [{ "error": "cannotConnectToHost" }] }
+    },
+    {
+      "name": "Old laptop",
+      "provider": "openai",
+      "signIn": { "access": "old-laptop.access", "refresh": "old-laptop.refresh", "account": "old-laptop-workspace", "received": "2026-11-25 09:00" },
+      "history": {
+        "every": 30,
+        "plan": "Plus",
+        "limits": {
+          "week": { "resets": ["2026-11-27 09:00"], "used": [["2026-11-20 09:00", 0], ["2026-11-25 19:00", 100], ["2026-11-25 21:00", 100]] }
+        }
+      },
+      "answers": {
+        "openai.usage": [{ "status": 401, "body": { "error": { "code": "token_expired" } } }],
+        "openai.token": [{ "status": 400, "body": { "error": "invalid_grant" } }]
+      }
+    },
+    {
+      "name": "Workshop",
+      "provider": "openai",
+      "signIn": { "access": "workshop.access", "refresh": "workshop.refresh", "account": "workshop-workspace", "received": "2026-11-26 09:00" },
+      "answers": {
+        "openai.usage": [{ "status": 401, "body": { "error": { "code": "token_expired" } } }],
+        "openai.token": [{ "status": 400, "body": { "error": "invalid_grant" } }]
+      }
+    },
+    {
+      "name": "Studio",
+      "provider": "openai",
+      "signIn": { "access": "studio.access", "refresh": "studio.refresh", "account": "studio-workspace", "received": "2026-11-26 09:00" },
+      "answers": { "openai.usage": [{ "status": 200, "file": "answers/studio-usage.json" }] }
+    }
+  ]
+}

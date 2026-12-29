@@ -1,0 +1,161 @@
+# What each card says on Thu 26 Nov 2026 at 14:05 in London, once the launch has asked each account:
+# twenty accounts, the most the app holds. London keeps UTC in November.
+#
+# Each account is an account of another recording under a new name, with a sign-in of its own. Its
+# sentences are copied from that recording's says.txt, whose head works them by hand, so no number is
+# worked again here. Each line is the name here, the recording, and the name there:
+#
+#   Personal                                                    face              Personal
+#   Work                                                        face              Work
+#   Field notes and long-form writing for the spring catalogue  face              Attilus
+#   Weekend                                                     face              Spare
+#   Research                                                    mixed             Research Claude
+#   Archive                                                     mixed             Archive Claude
+#   Client site                                                 failing           Attilus
+#   Spare                                                       spent-back        Spare
+#   Family                                                      mixed             Family ChatGPT
+#   Night shift                                                 spent-signed-out  Personal
+#   Agency                                                      other-length      Client
+#   Support desk                                                mixed             Work ChatGPT
+#   Experiments                                                 mixed             Personal Claude
+#   Sandbox                                                     states            Work
+#   Translations                                                states            Attilus
+#   Newsletter                                                  new-account       New account
+#   Backup                                                      failing           Work
+#   Old laptop                                                  spent-signed-out  Spare
+#   Workshop                                                    states            Spare
+#   Studio                                                      credits-only      Studio
+#
+# They still hold, because an account's sentences come from its own history, its own answer and the
+# moment, and each of those recordings is of this moment in this zone. No account's sentences depend on
+# another account. A name is in a card's label and in a `back:` line, and nowhere else in what is said.
+#
+# The order is a person's with many accounts: ordinary ones first, and the awkward ones spread among the rest.
+#
+# The head of `app/stage/tests/Says.swift` says what each line is.
+#
+# The batteries are for the first five accounts, so those five have the lines `hover:` and `aloud:`: 53, 63,
+# 38, 12 and 78 left of the week, which is green, green, amber, red and green. The other fifteen have no
+# battery and so neither line. 20 - 5 = 15, and the hover's last line and the voice's last sentence say so.
+#
+# Spare's session was spent until 14:00, and the launch reads it back, so the alert says it as in spent-back.
+
+Personal, Anthropic
+  Weekly, 47% used, resets Fri 13:00, lasts with about 46% left.
+  Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
+  Session, 38% used, resets Thu 16:45.
+  hover: 53% left this week, 62% this session
+  aloud: 53 percent left this week, 62 percent this session
+
+Work, ChatGPT
+  Plus.
+  Weekly, 37% used, resets Mon 08:00, lasts with about 21% left.
+  Session, 18% used, resets Thu 17:00.
+  hover: 63% left this week, 82% this session
+  aloud: 63 percent left this week, 82 percent this session
+
+Field notes and long-form writing for the spring catalogue, Anthropic
+  Weekly, 62% used, resets Sun 18:00, runs out around Thu 23:45.
+  hover: 38% left this week
+  aloud: 38 percent left this week
+
+Weekend, ChatGPT
+  Pro 20x.
+  Spent, back at Thu 14:52.
+  Weekly, 88% used, resets Fri 06:00, lasts with about 3% left.
+  Session, 100% used, resets Thu 14:52.
+  note: Back at Thu 14:52
+  hover: 12% left this week, 0% this session
+  aloud: 12 percent left this week, 0 percent this session
+
+Research, Anthropic
+  Weekly, 22% used, resets Tue 09:00, lasts with about 31% left.
+  Session, 5% used, resets Thu 18:30.
+  hover: 78% left this week, 95% this session
+  aloud: 78 percent left this week, 95 percent this session
+
+Archive, Anthropic
+  Weekly, 53% used, resets Fri 13:00, lasts with about 39% left.
+  Session, 48% used, resets Thu 19:00.
+  Lumen, 45% used, resets Fri 13:00.
+
+Client site, Anthropic
+  Weekly, 55% used, resets Sun 18:00, runs out around Sun 16:15.
+  Session, 71% used, resets Thu 15:43.
+  No reading at Thu 14:05. The provider asked the app to slow down.
+  Numbers as of Thu 13:27.
+  note: As of Thu 13:27
+
+Spare, ChatGPT
+  Pro 20x.
+  Weekly, 40% used, resets Mon 08:00, lasts with about 14% left.
+  Session, 0% used, resets Thu 19:00.
+
+Family, ChatGPT
+  Plus.
+  Weekly, 74% used, resets Mon 08:00, runs out around Fri 17:15.
+  Needs sign-in.
+  Numbers as of Thu 14:00.
+  note: As of Thu 14:00
+
+Night shift, Anthropic
+  Weekly, 22% used, resets Mon 10:00, lasts with about 38% left.
+  Session, reset Wed 23:00, not read since.
+  No reading at Thu 14:05. The account needs a new sign-in.
+  Numbers as of Wed 21:30.
+  note: As of Wed 21:30
+
+Agency, ChatGPT
+  Team.
+  30 days, 36% used, resets Fri 11 Dec 10:00.
+
+Support desk, ChatGPT
+  Plus.
+  Weekly, 37% used, resets Mon 08:00, lasts with about 21% left.
+  Session, 18% used, resets Thu 17:00.
+  No reading at Thu 14:05. The provider’s answer could not be read.
+  Numbers as of Thu 14:00.
+  note: As of Thu 14:00
+
+Experiments, Anthropic
+  Spent, back at Thu 16:00.
+  Weekly, 30% used, resets Mon 10:00, lasts with about 34% left.
+  Fable, 56% used, resets Mon 10:00, runs out around Sun 01:45.
+  Session, 100% used, resets Thu 16:00.
+  note: Back at Thu 16:00
+
+Sandbox, ChatGPT
+  Waiting for the first reading.
+
+Translations, Anthropic
+  Weekly, 62% used.
+  Session, 71% used, resets Thu 15:43.
+  No reading at Thu 14:05. The provider could not be reached.
+  Numbers as of Thu 13:13.
+  note: As of Thu 13:13
+
+Newsletter, Anthropic
+  Weekly, 5% used, resets Wed 12:00.
+  Session, 8% used, resets Thu 18:50.
+
+Backup, ChatGPT
+  No reading at Thu 14:05. The provider could not be reached.
+
+Old laptop, ChatGPT
+  Plus.
+  Weekly, 100% used, resets Fri 09:00, spent.
+  No reading at Thu 14:05. The account needs a new sign-in.
+  Numbers as of Wed 21:00.
+  note: As of Wed 21:00
+
+Workshop, ChatGPT
+  No reading at Thu 14:05. The account needs a new sign-in.
+
+Studio, ChatGPT
+  Business.
+  The newest reading holds no limit.
+
+hover: 15 more in the panel
+aloud: 15 more accounts are in the panel
+
+back: Spare's session is back. It reset Thu 14:00.

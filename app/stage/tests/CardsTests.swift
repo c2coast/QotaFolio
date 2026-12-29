@@ -41,6 +41,7 @@ struct CardsTests {
             }
         }
         #expect(said.batteries == says.batteries, "\(name): the batteries with no account to draw")
+        #expect(said.rest == says.rest, "\(name): what the batteries say of the accounts with none")
         #expect(said.list == says.list, "\(name): the list")
         #expect(said.advisory == says.advisory, "\(name): the advisory")
         #expect(said.back == says.back, "\(name): the spent limits that are back")
@@ -198,18 +199,24 @@ final class Launched {
         let words = TimeWords(timeZone: recording.zone, now: moment ?? recording.moment)
         let hidden = Set(recording.accounts.filter(\.hidden).map { StageAccount.id(recording: recording.name, account: $0.name) })
         let visible = catalog.accounts.filter { !hidden.contains($0.id) }
-        // The hover is a line for each account, in their order. The voice is one text, so each account's part
-        // is read from a strip of its own.
+        // The hover is a line for each account with a battery, in their order, and one for the rest. The voice is
+        // one text, so each account's part is read from a strip of its own, and the rest's is what follows the
+        // sentences of the accounts with a battery.
         let strip = strip(of: visible, words: words)
+        let drawn = Array(visible.prefix(strip.batteries.count))
         let hovers = visible.isEmpty ? [] : strip.tooltip.components(separatedBy: "\n")
-        #expect(hovers.count == visible.count, "the hover has a line for each account")
+        #expect(hovers.count == drawn.count + (drawn.count < visible.count ? 1 : 0), "the hover has a line for each battery, and one for the rest")
+        let rest = strip.spoken.dropping(self.strip(of: drawn, words: words).spoken).trimmingCharacters(in: .whitespaces)
         if visible.isEmpty { #expect(strip.spoken == "QotaFolio. \(strip.tooltip)", "the voice says what the hover says") }
-        let cards = zip(visible, hovers).map { account, hover in
+        let cards = visible.enumerated().map { place, account in
             let now = self.now(account, words: words)
+            guard place < drawn.count else {
+                return Says.Card(label: now.label, lines: [.value: now.spoken, .note: now.note].compactMapValues(\.self))
+            }
             let aloud = self.strip(of: [account], words: words).spoken.dropping("QotaFolio. ")
             let part = aloud.dropping("\(account.name): ")
             return Says.Card(label: now.label, lines: [
-                .value: now.spoken, .note: now.note, .hover: hover.dropping("\(account.name) "),
+                .value: now.spoken, .note: now.note, .hover: hovers[place].dropping("\(account.name) "),
                 .aloud: part == aloud ? aloud : String(part.dropLast()),
             ].compactMapValues(\.self))
         }
@@ -224,7 +231,8 @@ final class Launched {
             SpentLimitBack.newest(in: (polling.readings[account.id] ?? []).map(\.reading)).map { $0.sentence(account: account.name, words: words) }
         }
         await stop()
-        return Says(cards: cards, list: list, advisory: advisory, back: back, batteries: visible.isEmpty ? strip.tooltip : nil)
+        return Says(cards: cards, list: list, advisory: advisory, back: back, batteries: visible.isEmpty ? strip.tooltip : nil,
+                    rest: drawn.count < visible.count ? [.hover: hovers.last ?? "", .aloud: String(rest.dropLast())] : [:])
     }
 
     func stop() async {

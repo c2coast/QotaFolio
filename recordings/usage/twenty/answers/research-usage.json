@@ -1,0 +1,6 @@
+{
+  "limits": [
+    { "kind": "session", "group": "session", "percent": 5.0, "severity": "normal", "resets_at": "2026-11-26T18:30:00Z" },
+    { "kind": "weekly_all", "group": "weekly", "percent": 22.0, "severity": "normal", "resets_at": "2026-12-01T09:00:00Z" }
+  ]
+}
