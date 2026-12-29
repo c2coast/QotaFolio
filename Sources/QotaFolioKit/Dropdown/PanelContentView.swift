@@ -238,27 +238,7 @@ public struct PanelContentView: View {
         else { return }
         lastManualRefreshAnnouncementID = id
 
-        let visibleAccounts = presentedAccounts
-        guard !visibleAccounts.isEmpty else {
-            AccessibilityAnnouncer.announce("Refresh completed. No accounts are visible.")
-            return
-        }
-
-        let unavailable = visibleAccounts.count { account in
-            guard let status = store.pollStatus[account.id] else { return true }
-            return switch status.phase {
-            case .current:
-                false
-            case .waitingForFirstSnapshot, .stale, .suspendedForReauthentication, .configurationFailure:
-                true
-            }
-        }
-        if unavailable == 0 {
-            AccessibilityAnnouncer.announce("Usage updated")
-        } else {
-            AccessibilityAnnouncer.announce(
-                "Refresh completed with \(unavailable.formatted()) accounts unavailable; cached data shown"
-            )
-        }
+        let read = Set(store.pollStatus.filter { $0.value.phase == .current }.keys)
+        AccessibilityAnnouncer.announce(RefreshSentence.after(shown: presentedAccounts.map(\.id), read: read))
     }
 }
