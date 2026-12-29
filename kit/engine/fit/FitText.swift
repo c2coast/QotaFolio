@@ -12,8 +12,9 @@ import Foundation
 /// `UsageText`'s own.
 public enum FitText {
     /// The last line whenever a figure is given: how to use one.
-    static let howToUse = "This is a projection to plan with, and not a limit."
-        + " The shares show where a better-fitting model, effort or brief would do the same work on less."
+    static let howToUse = "This is a projection to plan with, and not a rule."
+        + " The shares show where a better-fitting model, effort or brief would do the same work on less,"
+        + " and a second call with that launch compares the two."
 
     /// - `accounts`: the ones the person sees, in the panel's order. `hidden` ones are not listed, and their work counts.
     /// - `readings`: each account's, for what is left now. The record's own are for what a percent has lately taken.
@@ -44,7 +45,8 @@ public enum FitText {
         if projection.parts.isEmpty {
             lines.append("What this launch takes is not known yet: the record of this person's agents is too short, and it fills as Claude Code works.")
         } else {
-            lines += shares(projection, on: listed[0].id) + projection.leftOut.map(leftOut) + [source(projection.parts)]
+            lines += shares(projection, on: listed[0].id) + projection.leftOut.map(leftOut)
+                + [source(projection.parts, besideSession: listed.contains { showsSession($0, newest) })]
         }
         if theirs == nil {
             lines.append("Which account this session runs on is not known.")
@@ -108,10 +110,10 @@ public enum FitText {
         let borrowed = Set(projection.borrowed(on: account).map(\.group.family))
         guard !borrowed.isEmpty else { return [] }
         guard projection.hasPrice(account) else {
-            return ["Little work is on record on this account yet, so its figures take the dearest price of the others."]
+            return ["Little work is on record on this account yet, so its figures use the highest rate among the others."]
         }
         let families = list(FanOut.Family.allCases.filter(borrowed.contains).map(\.name))
-        return ["Little \(families) work is on record on this account yet, so the figures for \(families) take the dearest price of the others."]
+        return ["Little \(families) work is on record on this account yet, so the figures for \(families) use the highest rate among the others."]
     }
 
     // MARK: - The launch
@@ -135,7 +137,7 @@ public enum FitText {
         let said = zip(projection.parts, points).enumerated().map { i, part in
             agents(part.0.group) + (i > 0 ? " " : part.0.group.count == 1 ? " is " : " are ") + percent(100 * part.1 / whole)
         }
-        return ["Of what the launch takes, \(list(said)).", ""]
+        return ["Of what the launch takes of the week, \(list(said)).", ""]
     }
 
     private static func leftOut(_ group: FanOut.Group, _ why: Projection.Missing) -> String {
@@ -146,8 +148,9 @@ public enum FitText {
         }
     }
 
-    /// Where the figures come from, so that a reader can judge them.
-    private static func source(_ parts: [Projection.Part]) -> String {
+    /// Where the figures come from, so that a reader can judge them. Beside a Session row it says what that limit is,
+    /// because the text says "session" of Claude Code's own too, and why another account has no such row.
+    private static func source(_ parts: [Projection.Part], besideSession: Bool) -> String {
         var stands: [String] = []
         for (group, agent) in parts.map({ ($0.group, $0.agent) }) {
             let one = "the latest \(agent.agents) \(group.family.name) agents at \(agent.anyEffort ? "any effort" : group.effort.rawValue)"
@@ -156,8 +159,13 @@ public enum FitText {
             if !stands.contains(one) { stands.append(one) }
         }
         return "The figures come from this person's own record of work: the \(stands.count == 1 ? "average" : "averages") of \(list(stands)),"
-            + " at what a percent of each account has lately taken. The higher figure is three times the likely one."
+            + " at the rate each account has lately counted such work. The higher figure is three times the likely one."
             + " This session's own turns come on top."
+            + (besideSession ? " A Session row is the provider's short limit of a few hours, and an account without one reports no such limit." : "")
+    }
+
+    private static func showsSession(_ account: Account, _ newest: [SentReading]) -> Bool {
+        newest.first { $0.account == account.id }?.reading.limit(.session) != nil
     }
 
     private static func longEnough(_ group: FanOut.Group) -> String {

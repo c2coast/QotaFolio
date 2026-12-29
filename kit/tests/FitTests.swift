@@ -114,8 +114,9 @@ struct FitWorld {
 /// The whole text on whole worlds.
 @Suite("A launch's projection, whole")
 struct FitTests {
-    static let closing = "This is a projection to plan with, and not a limit."
-        + " The shares show where a better-fitting model, effort or brief would do the same work on less."
+    static let closing = "This is a projection to plan with, and not a rule."
+        + " The shares show where a better-fitting model, effort or brief would do the same work on less,"
+        + " and a second call with that launch compares the two."
 
     /// 100 Opus agents take $300, 10 points. 10 Fable agents take $70, 5 points, which are 10 percent of Fable's limit.
     /// The prototype's `say.py`, given these rows, says the same: 15 and 45 of the week, 10 and 30 of Fable's limit, and
@@ -128,9 +129,9 @@ struct FitTests {
           Weekly, takes about 15%, rarely more than 45%. 81% is left until Fri 13:00, so it fits.
           Fable, takes about 10%, rarely more than 30%. 74% is left until Fri 13:00, so it fits.
 
-        Of what the launch takes, 100 Opus agents at high are 67% and 10 Fable agents at high 33%.
+        Of what the launch takes of the week, 100 Opus agents at high are 67% and 10 Fable agents at high 33%.
 
-        The figures come from this person's own record of work: the averages of the latest 50 Opus agents at high (about 8 min each) and the latest 14 Fable agents at high (about 7 min each), at what a percent of each account has lately taken. The higher figure is three times the likely one. This session's own turns come on top.
+        The figures come from this person's own record of work: the averages of the latest 50 Opus agents at high (about 8 min each) and the latest 14 Fable agents at high (about 7 min each), at the rate each account has lately counted such work. The higher figure is three times the likely one. This session's own turns come on top.
         \(Self.closing)
         """)
     }
@@ -144,12 +145,12 @@ struct FitTests {
 
         Home (Claude), this session's account, read 5 min ago
           Weekly, takes under 1%, rarely more than 2%. 1% is left until Sat 09:00, so it likely fits.
-          Little work is on record on this account yet, so its figures take the dearest price of the others.
+          Little work is on record on this account yet, so its figures use the highest rate among the others.
 
         Work (Claude), read 10 min ago
           Weekly, takes under 1%, rarely more than 2%. 81% is left until Fri 13:00, so it fits.
 
-        The figures come from this person's own record of work: the average of the latest 50 Opus agents at high (about 8 min each), at what a percent of each account has lately taken. The higher figure is three times the likely one. This session's own turns come on top.
+        The figures come from this person's own record of work: the average of the latest 50 Opus agents at high (about 8 min each), at the rate each account has lately counted such work. The higher figure is three times the likely one. This session's own turns come on top.
         \(Self.closing)
         """)
     }

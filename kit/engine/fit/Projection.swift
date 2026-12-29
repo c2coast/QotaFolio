@@ -23,8 +23,8 @@ struct Projection {
         case price
     }
 
-    /// The higher figure over the likely one. On the record it was chosen on, hardly any launch took more. It is not a
-    /// bound, and `FitText` says the number in words.
+    /// The higher figure over the likely one, chosen on one person's record, where few launches took more. It is a wide
+    /// guess and no bound. `FitText` says the number in words.
     static let higher = 3.0
 
     /// `claude` is every Claude account, the hidden ones too.

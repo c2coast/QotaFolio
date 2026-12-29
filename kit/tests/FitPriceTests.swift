@@ -138,7 +138,7 @@ struct FitPriceTests {
         world.add("Home", resets: FitWorld.saturday, polls)
         world.spend(30, at: -280, on: FitWorld.saturday)
         #expect(try Self.takes(world) == "Weekly, takes about 20%, rarely more than 60%")
-        #expect(try world.rows("Work", "1 opus high").last == "Little work is on record on this account yet, so its figures take the dearest price of the others.")
+        #expect(try world.rows("Work", "1 opus high").last == "Little work is on record on this account yet, so its figures use the highest rate among the others.")
     }
 
     /// Work's point is $30 and the hidden account's $15, so 100 agents at $3 are 20 points of a new account.
@@ -172,7 +172,7 @@ struct FitPriceTests {
         #expect(try world.rows("Side", "30 opus high") == [
             "Weekly, takes about 3%, rarely more than 9%. 87% is left until Sat 09:00, so it fits.",
             "Session, takes about 30%, rarely more than 90%. 88% is left until Wed 14:00, so it likely fits.",
-            "Little work is on record on this account yet, so its figures take the dearest price of the others.",
+            "Little work is on record on this account yet, so its figures use the highest rate among the others.",
         ])
         #expect(try world.rows("Side", "90 opus high")[1]
             == "Session, takes about 90%, rarely more than 270%. 88% is left until Wed 14:00, so it does not fit before then.")

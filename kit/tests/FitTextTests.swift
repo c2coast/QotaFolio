@@ -58,7 +58,7 @@ struct FitTextTests {
         world.add("Chat", resets: FitWorld.sunday, provider: .openai, [.init(-5, 10)])
         #expect(try world.rows("New", "10 opus high") == [
             "Weekly, takes about 1%, rarely more than 3%. What is left has not been read.",
-            "Little work is on record on this account yet, so its figures take the dearest price of the others.",
+            "Little work is on record on this account yet, so its figures use the highest rate among the others.",
         ])
         #expect(try !world.text("10 opus high").contains("Chat"))
     }
@@ -89,9 +89,9 @@ struct FitTextTests {
     /// One agent of $3 beside 1,000 of the same is a tenth of a percent of the launch.
     @Test func `a group's share of the launch, for one agent first and for a share under one`() throws {
         #expect(try FitWorld.work().shares("1 opus high 1 opus high")
-            == "Of what the launch takes, 1 Opus agent at high is 50% and 1 Opus agent at high 50%.")
+            == "Of what the launch takes of the week, 1 Opus agent at high is 50% and 1 Opus agent at high 50%.")
         #expect(try FitWorld.work().shares("1000 opus high 1 opus high")
-            == "Of what the launch takes, 1000 Opus agents at high are 100% and 1 Opus agent at high under 1%.")
+            == "Of what the launch takes of the week, 1000 Opus agents at high are 100% and 1 Opus agent at high under 1%.")
     }
 
     /// Four Haiku agents are too few, and the ten Opus agents are projected alone.
@@ -129,7 +129,7 @@ struct FitTextTests {
         #expect(try world.rows("Home", "100 opus high 10 fable high") == [
             "Weekly, takes about 10%, rarely more than 30%. 87% is left until Sat 09:00, so it fits.",
             "Fable, takes about 10%, rarely more than 30%. 100% is left until Sat 09:00, so it fits.",
-            "Little Fable work is on record on this account yet, so the figures for Fable take the dearest price of the others.",
+            "Little Fable work is on record on this account yet, so the figures for Fable use the highest rate among the others.",
         ])
         #expect(try world.rows("Home", "100 opus high").count == 1)
     }
@@ -137,7 +137,7 @@ struct FitTextTests {
     // MARK: - What the figures stand on
 
     static func source(_ stands: String) -> String {
-        "The figures come from this person's own record of work: the \(stands), at what a percent of each account has lately taken."
+        "The figures come from this person's own record of work: the \(stands), at the rate each account has lately counted such work."
             + " The higher figure is three times the likely one. This session's own turns come on top."
     }
 
@@ -151,6 +151,17 @@ struct FitTextTests {
             == Self.source("average of the latest 50 Opus agents at any effort that ran 2.5 minutes or more, as fewer than five at max ran that long"))
         world.ran(1, "claude-opus-5-5", "max", minutes: 0.2, dollars: 15)
         #expect(try world.ending("2 opus max")[0] == Self.source("average of the latest 5 Opus agents at max (under 1 min each)"))
+    }
+
+    /// The sentence stands only where a listed account shows a Session row. A hidden account's session shows none.
+    @Test func `beside a Session row, the source says what that limit is`() throws {
+        let says = "A Session row is the provider's short limit of a few hours, and an account without one reports no such limit."
+        let source = Self.source("average of the latest 50 Opus agents at high (about 8 min each)")
+        var world = FitWorld.work()
+        world.add("Old", resets: FitWorld.sunday, hidden: true, [.init(-5, 10, session: (0, nil))])
+        #expect(try world.ending("10 opus high")[0] == source)
+        world.add("Side", resets: FitWorld.saturday, [.init(-5, 10, session: (0, nil))])
+        #expect(try world.ending("10 opus high")[0] == source + " " + says)
     }
 
     @Test func `no text says a dollar`() throws {
