@@ -14,5 +14,8 @@
 #   QF_BROWSER. Opening its loopback redirect with a code and the page's state trades the code for the
 #   sign-in added.access, whose first poll reads 20% of the week and 12% of the session. Nothing answers
 #   whose account it is, so its identity stays unknown.
+#
+# The head of `app/stage/tests/Says.swift` says what each line is.
 
 list: missing
+batteries: No accounts configured. Open QotaFolio to add one.

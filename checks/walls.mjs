@@ -75,8 +75,8 @@ export const walls = [
   },
   {
     folder: "app/views/panel/",
-    imports: ["Foundation", "Graph", "Kit", "QotaFolioCore", "SwiftUI"],
-    importFix: "The panel's views lay out Kit's value in the design values, and say the card's words from the account and its face, which the old tree's card hands them with the value and the words.",
+    imports: ["Foundation", "Graph", "Kit", "SwiftUI"],
+    importFix: "The panel's views lay out Kit's value in the design values, and word nothing: the old tree's card hands them the value.",
     calls: pure("The panel's views"),
   },
   {
@@ -100,7 +100,7 @@ export const walls = [
   {
     folder: "app/views/menubar/",
     imports: ["AppKit", "CoreGraphics", "Kit"],
-    importFix: "The menu bar's strip draws Kit's value in the design values. The old tree's controller hands it each account and the words of one with no reading.",
+    importFix: "The menu bar's strip draws Kit's value in the design values. The app hands it what it holds as Kit's accounts and plain values.",
     calls: pure("The menu bar's strip"),
   },
   {
@@ -383,7 +383,7 @@ export const walls = [
   {
     folder: "app/poll/",
     imports: ["Foundation", "Kit", "QotaFolioCore", "QotaFolioModel"],
-    importFix: "The poll's mapping turns the old tree's snapshot and failure into Kit's values, and back. It needs nothing else.",
+    importFix: "The poll's mapping turns the old tree's account id and its failure into Kit's values. It needs nothing else.",
     calls: pure("The poll's mapping"),
   },
   {

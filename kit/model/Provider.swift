@@ -14,7 +14,7 @@ public struct Provider: RawRepresentable, Hashable, Sendable {
     /// The name the app says, such as "Anthropic": in the list to add an account, in Settings, and in the
     /// sentence a card says aloud.
     public let name: String
-    /// The product whose usage it is, such as "Claude", as `qota status` says it.
+    /// The product whose usage it is, such as "Claude", as `qota` says it.
     public let product: String
     /// The name of its mark in the app's asset catalog.
     public let mark: String

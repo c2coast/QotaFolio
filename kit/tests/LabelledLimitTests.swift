@@ -13,11 +13,11 @@ struct LabelledLimitTests {
 
     /// Account A of the frozen record, with both labelled weeks ahead of the limits of every reading of
     /// the week: Design at 40, the labelled Fable at 70, each resetting with the week.
-    static let withLabels: [Reading] = Record.accounts[0].map { reading in
-        guard let week = reading.limit(.week) else { return reading }
-        return Reading(account: reading.account, at: reading.at, limits: [
-            Limit(kind: design, used: Percent(basisPoints: 4_000)!, resets: week.resets),
-            Limit(kind: fableLabelled, used: Percent(basisPoints: 7_000)!, resets: week.resets),
+    static let withLabels: [SentReading] = Record.sent[0].map { reading in
+        guard let week = reading.limits.first(where: { $0.kind == .week }) else { return reading }
+        return SentReading(account: reading.account, at: reading.at, limits: [
+            .init(kind: design, used: 40, resets: week.resets),
+            .init(kind: fableLabelled, used: 70, resets: week.resets),
         ] + reading.limits)
     }
 
@@ -44,7 +44,7 @@ struct LabelledLimitTests {
 
     @Test("Beside the week and the model's week, the verdicts and falls of every poll are the same")
     func theEngine() {
-        let labelled = Forecast(readings: Self.withLabels)
+        let labelled = Forecast(readings: Self.withLabels.map(\.reading))
         #expect(labelled.polls.map(\.verdicts) == Record.a.polls.map(\.verdicts))
         #expect(labelled.polls.map(\.used) == Record.a.polls.map(\.used))
         #expect(labelled.falls.map(Given.init) == Record.a.falls.map(Given.init))
@@ -57,14 +57,15 @@ struct LabelledLimitTests {
     @Test("At a moment, the week picture, its sentences and the menu bar are the same, and each label has its row")
     func theAccountNow() throws {
         let words = TimeWords(timeZone: Record.zone, twelveHour: false, now: AccountNowTests.at("after-banked-reset"))
-        let plain = try #require(AccountNow(readings: Record.accounts[0], asked: nil, words: words))
-        let now = try #require(AccountNow(readings: Self.withLabels, asked: nil, words: words))
+        let plainNow = AccountNow(Record.signedIn[0], readings: Record.sent[0], asked: nil, words: words)
+        let labelledNow = AccountNow(Record.signedIn[0], readings: Self.withLabels, asked: nil, words: words)
+        let plain = try #require(plainNow.reading), now = try #require(labelledNow.reading)
 
-        #expect(now.week?.picture.map(Drawn.init) == plain.week?.picture.map(Drawn.init))
-        #expect(now.week?.picture?.model == Record.fable)
-        #expect(now.week?.sentences == plain.week?.sentences)
-        #expect(now.menuBar == plain.menuBar)
-        #expect(now.menuBar.text == "85% left this week")
+        #expect(now.week.picture.map(Drawn.init) == plain.week.picture.map(Drawn.init))
+        #expect(now.week.picture?.model == Record.fable)
+        #expect(now.week.sentences == plain.week.sentences)
+        #expect(labelledNow.menuBar == plainNow.menuBar)
+        #expect(labelledNow.menuBar.text == "85% left this week")
 
         #expect(now.rows.map(\.title) == ["Weekly", "Fable", "Design", "Fable"])
         #expect(Array(now.rows.prefix(2)) == plain.rows)
@@ -81,14 +82,13 @@ struct LabelledLimitTests {
 
     @Test("An account whose only limit is labelled has its row, no week and the outline alone")
     func onlyLabelled() throws {
-        let reading = Reading(account: Self.account, at: Self.reset - 86_400, limits: [
-            Limit(kind: Self.design, used: Percent(basisPoints: 3_000)!, resets: ResetTime(Self.reset)),
-        ])
-        let now = try #require(AccountNow(readings: [reading], asked: nil, words: TimeWords(timeZone: Record.zone, twelveHour: false, now: reading.at)))
-        #expect(Forecast(readings: [reading]).polls.isEmpty)
-        #expect(now.rows.map(\.spoken) == ["Design, 30% used, resets Wed 21:00."])
-        #expect(now.week?.picture == nil)
-        #expect(now.week?.sentences.forecast == "This account has no weekly limit, so there is no week to draw.")
+        let sent = SentReading(account: Self.account, at: Self.reset - 86_400, limits: [.init(kind: Self.design, used: 30, resets: Self.reset)])
+        let now = AccountNow(Record.signedIn[0], readings: [sent], asked: nil, words: TimeWords(timeZone: Record.zone, twelveHour: false, now: sent.at))
+        let read = try #require(now.reading)
+        #expect(Forecast(readings: [sent.reading]).polls.isEmpty)
+        #expect(read.rows.map(\.spoken) == ["Design, 30% used, resets Wed 21:00."])
+        #expect(read.week.picture == nil)
+        #expect(read.week.sentences.forecast == "This account has no weekly limit, so there is no week to draw.")
         #expect(now.menuBar == AccountNow.MenuBar(fill: nil, text: "its limits are on its card", spoken: "its limits are on its card"))
     }
 

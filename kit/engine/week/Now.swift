@@ -1,60 +1,42 @@
 import Foundation
 
 extension AccountNow {
-    /// The account at the moment the words are said, `words.now`, from its readings in time order
-    /// and its newest asking. None before its first reading of any limit, unless its newest asking
-    /// failed.
+    /// The account at the moment the words are said, `words.now`, from its readings in time order and
+    /// its newest asking. It never fails: an account that was never read still has a standing.
     ///
-    /// The Engine reads the week of the poll in force and the poll before it, and nothing older,
-    /// so the cost is one week's whatever the history holds. A forecast for a week whose reset has
-    /// passed is not said: the rows say the reset, and the week has no picture. Nor is a run-out
-    /// time that has passed with no newer reading: the polls have stopped, and the card's "As of"
-    /// says how old the numbers are.
-    ///
-    /// The asking is said when it ended in no reading, at or before the moment and after the newest
-    /// reading. A reading that came after it, from any asking, clears it.
-    public init?(readings: [Reading], asked: Asking?, words: TimeWords) {
-        let now = words.now
+    /// Whether the account needs a sign-in is its own status, and nothing else. The rest of the
+    /// standing is what came last at or before the moment, the newest reading or a failed asking.
+    public init(_ account: Account, readings: [SentReading], asked: Asking?, words: TimeWords) {
+        let known = readings[..<Self.end(of: readings, at: words.now)]
+        let newest = known.last, limited = newest.flatMap { $0.limits.isEmpty ? nil : $0.reading }
+        let failed = Failed(asked, of: account, after: newest?.at, in: words)
+        let standing: Standing = if case .needsSignIn = account.status {
+            .needsSignIn(failed)
+        } else if let failed {
+            .failed(failed)
+        } else if newest == nil {
+            .waiting
+        } else {
+            limited == nil ? .noLimit : .read
+        }
+
+        self.account = account
+        self.standing = standing
+        reading = limited.map { Read($0, among: known.map(\.reading), in: words) }
+        plan = newest?.plan.flatMap { $0.isEmpty ? nil : $0 }
+        spend = newest?.moneySentence(in: words.locale)
+        menuBar = MenuBar(standing, newest: limited, in: words)
+        self.words = words
+    }
+
+    /// The index after the last reading at or before the moment.
+    private static func end(of readings: [SentReading], at moment: Date) -> Int {
         var end = readings.startIndex, high = readings.endIndex
         while end < high {
             let mid = (end + high) / 2
-            if readings[mid].at <= now { end = mid + 1 } else { high = mid }
+            if readings[mid].at <= moment { end = mid + 1 } else { high = mid }
         }
-        let known = readings[..<end]
-        let newest = known.last.flatMap { $0.limits.isEmpty ? nil : $0 }
-        let failed: Failed? = asked.flatMap { asked in
-            guard case .noReading(let reason) = asked.outcome, asked.at <= now, asked.at > known.last?.at ?? .distantPast else { return nil }
-            return Failed(reason: reason, at: asked.at, sentence: "No reading at \(words.day(asked.at)). \(reason.why).")
-        }
-        guard let newest else {
-            guard let failed, let asked else { return nil }
-            let why = "no reading at \(words.day(failed.at)). \(failed.reason.why)"
-            self.init(account: asked.account, read: nil, readWords: nil, rows: [], week: nil, failed: failed,
-                      menuBar: MenuBar(fill: nil, text: why, spoken: why))
-            return
-        }
-        let forecast = Forecast(readings: Array(Self.lastWeek(of: known)))
-        let poll = forecast.poll(at: now)
-        let reset = poll.map { now >= $0.resets.instant } ?? false
-        let verdicts = (poll.flatMap { !reset && $0.reading.at == newest.at ? $0.verdicts : nil } ?? [:]).filter { _, verdict in
-            if case .runsOut(let at, _, _) = verdict { return at > now }
-            return true
-        }
-        let said = Said(words: words, weekSpent: (newest.limit(.week)?.used.value ?? 0) >= 100, week: verdicts[.week])
-
-        let limits = Self.order(newest.limits)
-        let rows = limits.map { said.row($0, verdicts[$0.kind], now: now) }
-        let week = forecast.picture(at: now).map { picture in
-            reset ? Week(picture: nil, sentences: Sentences(forecast: said.weekReset(picture.resets), record: nil))
-                : Week(picture: picture, sentences: picture.sentences(in: words))
-        } ?? Week(picture: nil, sentences: Sentences(forecast: Said.noWeek(read: known.contains { $0.limit(.week) != nil }), record: nil))
-        let readWords = words.day(newest.at)
-        var menuBar = said.menuBar(limits.filter { if case .labelled = $0.kind.scope { false } else { true } }, now: now)
-        if let failed {
-            let since = ", as of \(readWords). \(failed.sentence.dropLast())"
-            menuBar = MenuBar(fill: menuBar.fill, text: menuBar.text + since, spoken: menuBar.spoken + since)
-        }
-        self.init(account: newest.account, read: newest.at, readWords: readWords, rows: rows, week: week, failed: failed, menuBar: menuBar)
+        return end
     }
 
     /// The readings of the week in force at the last of them, with the reading of the week before
@@ -75,7 +57,64 @@ extension AccountNow {
     }
 }
 
-/// The words of the rows and the menu bar.
+extension AccountNow.Failed {
+    /// The asking, when it ended in no reading, at or before the moment and after the newest reading. A
+    /// reading that came after it, from any asking, clears it.
+    ///
+    /// An asking that ended because the account needed a new sign-in is not said once the account is
+    /// signed in: it belongs to the sign-in before this one. A refused sign-in is said all the same,
+    /// because the provider can refuse one that the account still holds, and the app asks on with it.
+    init?(_ asked: Asking?, of account: Account, after newest: Date?, in words: TimeWords) {
+        guard let asked, case .noReading(let reason) = asked.outcome, asked.at <= words.now, asked.at > newest ?? .distantPast,
+              !(reason == .needsSignIn && account.status == .connected) else { return nil }
+        self.init(reason: reason, at: asked.at, sentence: "No reading at \(words.day(asked.at)). \(reason.why).")
+    }
+}
+
+extension AccountNow.Read {
+    /// The newest reading, which holds a limit, at the moment the words are said. `known` is every
+    /// reading up to it, in time order, and it is their last.
+    ///
+    /// The Engine reads the week of the poll in force and the poll before it, and nothing older,
+    /// so its cost is one week's whatever the history holds. A forecast for a week whose reset has
+    /// passed is not said: the rows say the reset, and the week has no picture. Nor is a run-out
+    /// time that has passed with no newer reading: the polls have stopped, and the card's "As of"
+    /// says how old the numbers are.
+    init(_ newest: Reading, among known: [Reading], in words: TimeWords) {
+        let now = words.now
+        let forecast = Forecast(readings: Array(AccountNow.lastWeek(of: known[...])))
+        let poll = forecast.poll(at: now)
+        let reset = poll.map { now >= $0.resets.instant } ?? false
+        let verdicts = (poll.flatMap { !reset && $0.reading.at == newest.at ? $0.verdicts : nil } ?? [:]).filter { _, verdict in
+            if case .runsOut(let at, _, _) = verdict { return at > now }
+            return true
+        }
+        let said = Said(words: words, weekSpent: (newest.limit(.week)?.used.value ?? 0) >= 100, week: verdicts[.week])
+
+        at = newest.at
+        self.words = words.day(newest.at)
+        rows = AccountNow.order(newest.limits).map { said.row($0, verdicts[$0.kind], now: now) }
+        week = forecast.picture(at: now).map { picture in
+            reset ? AccountNow.Week(picture: nil, sentences: Sentences(forecast: said.weekReset(picture.resets), record: nil))
+                : AccountNow.Week(picture: picture, sentences: picture.sentences(in: words))
+        } ?? AccountNow.Week(picture: nil, sentences: Sentences(forecast: Said.noWeek(read: known.contains { $0.limit(.week) != nil }), record: nil))
+        usedUp = AccountNow.UsedUp(newest.limits, at: now)
+    }
+}
+
+extension AccountNow.UsedUp {
+    /// Used up while any limit over every model is spent, whatever its length, and back when the last of
+    /// them resets: at no named time when one of them names none. A limit whose reset has passed is not
+    /// counted: nothing has been read of it since, and its row says it has reset.
+    init?(_ limits: [Limit], at now: Date) {
+        func reset(_ limit: Limit) -> Date { limit.resets?.instant ?? .distantFuture }
+        let spent = AccountNow.order(limits).filter { $0.kind.scope == .everyModel && $0.used.value >= 100 && now < reset($0) }
+        guard let last = spent.max(by: { reset($0) < reset($1) }) else { return nil }
+        (limit, back) = (last.kind, last.resets)
+    }
+}
+
+/// The words of the rows, and of a week with no picture.
 private struct Said {
     let words: TimeWords
     let weekSpent: Bool
@@ -129,51 +168,6 @@ private struct Said {
     static func noWeek(read: Bool) -> String {
         read ? "The provider gave no reset for the week, so there is no week to draw."
             : "This account has no weekly limit, so there is no week to draw."
-    }
-
-    /// The week, or the first limit of an account with no week, and a session beside it while one
-    /// is open. A labelled limit is not among them, and an account with no other has the outline
-    /// alone.
-    func menuBar(_ limits: [Limit], now: Date) -> AccountNow.MenuBar {
-        guard let limit = limits.first else {
-            return AccountNow.MenuBar(fill: nil, text: Self.onlyLabelled, spoken: Self.onlyLabelled)
-        }
-        let what = subject(limit.kind), span = span(limit.kind.period)
-        if let resets = limit.resets, now >= resets.instant {
-            let reset = "\(what) reset \(words.day(resets.instant))"
-            return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: 100, level: Level(used: 0)), text: reset, spoken: "\(reset), not read since")
-        }
-        if limit.used.value >= 100 {
-            let spent = "\(what) spent" + (limit.resets.map { ", back \(words.day($0.instant))" } ?? "")
-            return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: 0, level: Level(used: limit.used.value)), text: spent, spoken: spent)
-        }
-        let left = Whole.left(limit.used.value)
-        let session = limits.dropFirst().first { other in
-            other.kind == .session && other.resets.map { now < $0.instant } ?? true
-        }.map { Whole.left($0.used.value) }
-        return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: left, level: Level(used: limit.used.value)),
-                                  text: "\(left)% left \(span)" + (session.map { ", \($0)% this session" } ?? ""),
-                                  spoken: "\(left) percent left \(span)" + (session.map { ", \($0) percent this session" } ?? ""))
-    }
-
-    /// What the menu bar says of an account whose every limit is of a kind the app does not know.
-    static let onlyLabelled = "its limits are on its card"
-
-    /// How the menu bar names the limit it shows: "week", "session", or the row's title.
-    func subject(_ kind: Limit.Kind) -> String {
-        switch (kind.name, kind.period) {
-        case (nil, .week): "week"
-        case (nil, .session): "session"
-        default: kind.title
-        }
-    }
-
-    func span(_ period: Limit.Period) -> String {
-        switch period {
-        case .week: "this week"
-        case .session: "this session"
-        case .other: "until it resets"
-        }
     }
 }
 

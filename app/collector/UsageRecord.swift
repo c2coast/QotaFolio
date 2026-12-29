@@ -4,9 +4,9 @@ import OSLog
 import QotaFolioCore
 import Store
 
-/// Each account's readings, as Kit reads them, in time order, the newest poll last. Keyed by the
-/// app's account.
-public typealias AccountReadings = [QotaFolioModel.AccountID: [Reading]]
+/// Each account's readings, as the provider sent them, in time order, the newest poll last. Keyed by
+/// the app's account.
+public typealias AccountReadings = [QotaFolioModel.AccountID: [SentReading]]
 
 /// Each account's newest asking, as the store holds it, keyed by the app's account. Kit says from it
 /// whether the account's newest asking brought no reading, and why.
@@ -35,8 +35,9 @@ public final class UsageRecord {
     /// Each account's newest asking, as the store held it when it was opened and as each recorded
     /// asking left it.
     private var askings: AccountAskings
-    /// Each account's newest reading when the store was opened: the card's face before the first poll.
-    private let newest: [QotaFolioModel.AccountID: SentReading]
+    /// What each account has dropped since the store was opened. A write that began before a drop and ends
+    /// after it does not put back what the drop took away.
+    private var dropped: [QotaFolioModel.AccountID: Dropped] = [:]
     private var chain: Task<Void, Never> = Task {}
     private var beat: Task<Void, Never>?
 
@@ -48,38 +49,24 @@ public final class UsageRecord {
     static let beatGap: TimeInterval = 150
 
     /// Opens the record on a store, reading once what the app shows before its first poll: each
-    /// account's newest reading, its recent readings and its newest asking.
+    /// account's recent readings and its newest asking.
     public static func open(_ recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger) async throws -> UsageRecord {
-        let newest = try await recorder.newestReadings()
         let recent = try await recorder.recentReadings()
         let askings = try await recorder.newestAskings()
-        return UsageRecord(recorder: recorder, now: now, log: log, newest: Self.keyed(newest.map { [$0] }), readings: Self.keyed(recent),
-                           askings: Self.keyed(askings))
+        return UsageRecord(recorder: recorder, now: now, log: log, readings: Self.keyed(recent), askings: Self.keyed(askings))
     }
 
-    private init(recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger,
-                 newest: [QotaFolioModel.AccountID: [SentReading]], readings: [QotaFolioModel.AccountID: [SentReading]],
-                 askings: AccountAskings) {
+    private init(recorder: Recorder, now: @escaping @Sendable () -> Date, log: Logger, readings: AccountReadings, askings: AccountAskings) {
         self.recorder = recorder
         self.now = now
         self.log = log
-        self.newest = newest.compactMapValues(\.last)
-        self.readings = readings.mapValues { $0.map(\.reading) }
+        self.readings = readings
         self.askings = askings
     }
 
-    /// The newest reading of each account the store holds, as the snapshot it was sent as. Call once, at
-    /// start, before the first poll. Each carries the time it was true at, so the card ages it.
-    public func restoreSnapshots(providers: [QotaFolioModel.AccountID: AccountProvider]) -> [QotaFolioModel.AccountID: UsageSnapshot] {
-        newest.reduce(into: [:]) { snapshots, entry in
-            guard let provider = providers[entry.key] else { return }
-            snapshots[entry.key] = UsageSnapshot(entry.value, provider: provider)
-        }
-    }
-
     /// Publishes each account's readings and newest asking as the store held them when it was
-    /// opened. Call once, at start, so the panel has the week, and the reason of an asking that
-    /// failed, before the first poll lands.
+    /// opened. Call once, at start, so the panel has the last numbers, the week, and the reason of an
+    /// asking that failed, before the first poll lands. Each reading carries the time it was true at.
     public func restoreReadings() {
         onPublish?(readings, askings)
     }
@@ -87,19 +74,41 @@ public final class UsageRecord {
     /// Records an account's asking, with the provider's answer whole, and publishes it as the account's
     /// newest asking, with the account's readings read back from the store when the asking added one.
     func record(_ id: QotaFolioModel.AccountID, _ kept: Asking, answer: Data?) {
+        let before = dropped[id, default: Dropped()]
         chain { recorder in
             try await recorder.record(kept, answer: answer)
             guard case .reading = kept.outcome else { return nil }
             return try await recorder.recentReadings(of: kept.account)
         } then: { record, recent in
-            record.askings[id] = kept
-            if let recent { record.readings[id] = recent.map(\.reading) }
+            record.take(id, kept, recent, since: before)
         } otherwise: { record in
             // The store did not keep the asking, and the poll still came: the card says it, so its rows
             // never stand as current on a reading older than the one in hand.
-            record.askings[id] = kept
-            if case .reading(let sent) = kept.outcome { record.readings[id, default: []].append(sent.reading) }
+            let recent: [SentReading]? = if case .reading(let sent) = kept.outcome { (record.readings[id] ?? []) + [sent] } else { nil }
+            record.take(id, kept, recent, since: before)
         }
+    }
+
+    /// Takes in what a write brought, the asking and the readings when it changed them, but for what the account
+    /// has dropped since the write was made.
+    private func take(_ id: QotaFolioModel.AccountID, _ kept: Asking, _ recent: [SentReading]?, since before: Dropped) {
+        let now = dropped[id, default: Dropped()]
+        guard now.histories == before.histories else { return }
+        if now.signIns == before.signIns { askings[id] = kept }
+        if let recent { readings[id] = recent }
+    }
+
+    /// How often an account's history was forgotten, and how often its sign-in was replaced.
+    private struct Dropped {
+        var histories = 0, signIns = 0
+    }
+
+    /// Drops the account's newest asking, once a person has signed it in again: it says how the sign-in before
+    /// this one ended. The readings stay, and so does the asking in the store.
+    func signedInAgain(_ id: QotaFolioModel.AccountID) {
+        dropped[id, default: Dropped()].signIns += 1
+        askings[id] = nil
+        onPublish?(readings, askings)
     }
 
     /// Keeps what a post of the Room spent, outside the chain and off the main actor: the hub's host calls it in a task
@@ -113,19 +122,20 @@ public final class UsageRecord {
         }
     }
 
-    /// Removes an account's history from the store, its readings, its askings and their answers, and
-    /// from what is published. It takes its place in the chain at the call, so every asking recorded after the
-    /// call goes in after the forgetting, and it waits for `after` before it deletes. `then` runs once
-    /// the forgetting is kept, and never when the write fails.
+    /// Removes an account's history, its readings, its askings and their answers: from what is published at
+    /// the call, whether or not the store then keeps the forgetting, and from the store in the chain. It takes
+    /// its place there at the call, so every asking recorded after the call goes in after the forgetting, and it
+    /// waits for `after` before it deletes. `then` runs once the forgetting is kept, and never when the write fails.
     public func forget(_ id: QotaFolioModel.AccountID, after: (@MainActor @Sendable () async -> Void)? = nil,
                        then: (@MainActor () -> Void)? = nil) {
+        dropped[id, default: Dropped()].histories += 1
+        (readings[id], askings[id]) = (nil, nil)
+        onPublish?(readings, askings)
         chain { recorder in
             await after?()
             try await recorder.forget(Kit.AccountID(id))
-            return []
-        } then: { record, _ in
-            record.readings[id] = nil
-            record.askings[id] = nil
+            return nil
+        } then: { _, _ in
             then?()
         }
     }
@@ -193,7 +203,7 @@ public final class UsageRecord {
 
     /// Each account's readings keyed by the app's account. An account whose id is no UUID is no
     /// account of this app.
-    private static func keyed(_ accounts: [[SentReading]]) -> [QotaFolioModel.AccountID: [SentReading]] {
+    private static func keyed(_ accounts: [[SentReading]]) -> AccountReadings {
         Dictionary(accounts.compactMap { readings in
             readings.first.flatMap { QotaFolioModel.AccountID($0.account) }.map { ($0, readings) }
         }, uniquingKeysWith: { _, later in later })

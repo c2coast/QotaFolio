@@ -11,12 +11,21 @@
 # whole percent either way, at the burn's own step, still runs out before Sat 09:00.
 #
 # A session's row has no verdict.
+#
+# The head of `app/stage/tests/Says.swift` says what each line is.
+#
+# The batteries give the whole percent left, 100 less the percent used, of the week and then of a
+# session that is open: work 42 and 88, home 28 and 60.
 
 work, Anthropic
   Weekly, 58% used, resets Fri 13:00, lasts with about 33% left.
   Fable, 31% used, resets Fri 13:00, lasts with about 65% left.
   Session, 12% used, resets Thu 16:00.
+  hover: 42% left this week, 88% this session
+  aloud: 42 percent left this week, 88 percent this session
 
 home, Anthropic
   Weekly, 72% used, resets Sat 09:00, runs out around Thu 21:15.
   Session, 40% used, resets Thu 17:00.
+  hover: 28% left this week, 60% this session
+  aloud: 28 percent left this week, 60 percent this session

@@ -133,6 +133,18 @@ enum ForecastTool {
         return formatter.date(from: text).map { ($0, nil, nil) }
     }
 
+    /// The account of a history, signed in: a history names no account but by its id.
+    static func account(of readings: [Reading]) -> Account {
+        Account(id: readings[0].account, provider: .anthropic, name: readings[0].account.rawValue, order: 0, status: .connected, identity: nil)
+    }
+
+    /// A history's reading as the account now takes it. A history holds the limits alone.
+    static func sent(_ reading: Reading) -> SentReading {
+        SentReading(account: reading.account, at: reading.at, limits: reading.limits.map { limit in
+            SentReading.Limit(kind: limit.kind, used: limit.used.value, resets: limit.resets?.instant)
+        })
+    }
+
     /// Each account as the app says it at the moment: the Engine's verdicts, then its rows, its two
     /// sentences, why its newest asking brought no reading, its menu bar and any spent limit that is
     /// back, word for word.
@@ -141,20 +153,20 @@ enum ForecastTool {
         let words = TimeWords(timeZone: zone, now: at)
         for readings in accounts {
             let asked = askings[readings[0].account]?.last { $0.at <= at }
-            guard let now = AccountNow(readings: readings, asked: asked, words: words), let read = now.read, let week = now.week,
-                  let fill = now.menuBar.fill else {
+            let now = AccountNow(account(of: readings), readings: readings.map(sent), asked: asked, words: words)
+            guard let reading = now.reading, let fill = now.menuBar.fill else {
                 print("\(readings[0].account.rawValue): no reading at or before \(day(at, zone))")
                 continue
             }
-            print("\(name.map { "\($0). " } ?? "")Account \(now.account.rawValue) at \(day(at, zone)), "
-                + "the reading of \(day(read, zone)). Times are \(zone.identifier).")
-            if let picture = week.picture {
+            print("\(name.map { "\($0). " } ?? "")Account \(now.account.id.rawValue) at \(day(at, zone)), "
+                + "the reading of \(day(reading.at, zone)). Times are \(zone.identifier).")
+            if let picture = reading.week.picture {
                 for (kind, meter) in [(Limit.Kind.week, picture.now.week)] + (picture.model.flatMap { kind in picture.now.model.map { (kind, $0) } }.map { [$0] } ?? []) {
                     guard let verdict = picture.verdicts[kind] else { continue }
                     print("  \(pad(label(kind), 5))  \(pad(percent(meter.used), 6))  \(said(verdict, zone))")
                 }
             }
-            for row in now.rows {
+            for row in reading.rows {
                 switch row.state {
                 case .read(let read):
                     print("  row    " + [row.title, "\(read.percent) used", read.resets, read.verdict].compactMap(\.self).joined(separator: " · ")
@@ -163,9 +175,9 @@ enum ForecastTool {
                     print("  row    \(row.title) · \(words) · not read since")
                 }
             }
-            print("  says   \(week.sentences.forecast)")
-            if let record = week.sentences.record { print("  shows  \(record)") }
-            if let failed = now.failed { print("  failed \(failed.sentence)") }
+            print("  says   \(reading.week.sentences.forecast)")
+            if let record = reading.week.sentences.record { print("  shows  \(record)") }
+            if case .failed(let failed) = now.standing { print("  failed \(failed.sentence)") }
             print("  menu   \(now.menuBar.text)  (\(level(fill.level)), fill \(fill.left)%)  aloud: \(now.menuBar.spoken)")
             for back in SpentLimitBack.newest(in: readings.prefix { $0.at <= at }) {
                 print("  back   \(label(back.limit)), spent until \(day(back.spentUntil.instant, zone)), back by \(back.how == .reset ? "its reset" : "a banked reset")")

@@ -24,11 +24,3 @@ struct OpenedWeek: View {
         }
     }
 }
-
-extension TimeWords {
-    /// The words of the panel at a moment, on the clock the person's locale keeps.
-    init(locale: Locale, timeZone: TimeZone, now: Date) {
-        let hours = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? ""
-        self.init(timeZone: timeZone, twelveHour: hours.contains("a"), now: now)
-    }
-}

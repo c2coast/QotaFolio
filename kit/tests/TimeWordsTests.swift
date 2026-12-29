@@ -29,6 +29,13 @@ struct TimeWordsTests {
         #expect(words.day(Record.moment(27, 0, 5)) == "Thu 12:05 AM")
     }
 
+    /// Britain writes 21:00. The United States write 9:00 PM, and so does Taiwan, whose pattern names the
+    /// part of the day in place of AM and PM.
+    @Test("The clock is the one the person's locale keeps", arguments: [("en_GB", "Thu 21:05"), ("en_US", "Thu 9:05 PM"), ("zh_TW", "Thu 9:05 PM")])
+    func localeClock(locale: String, says: String) {
+        #expect(TimeWords(locale: Locale(identifier: locale), timeZone: Record.zone, now: Self.now).day(Record.moment(27, 21, 5)) == says)
+    }
+
     /// Today is the calendar's day: in New York, 21:02 UTC is 16:02 on the same Wednesday, and Wed
     /// 3 Dec 02:00 UTC is Tue 2 Dec 21:00 there, six days on.
     @Test("Today is the day in the calendar's zone")

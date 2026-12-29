@@ -126,6 +126,45 @@ Shown (Claude), read just now
 == hidden, every account hidden
 QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). No accounts to show: none has been added, or every one is hidden in QotaFolio's Settings.
 
+# spent-signed-out: both accounts were last read on Wednesday evening, and each launch's asking says the
+# sign-in was refused for good. Personal's reading is from 21:30, 16 h 35 min before, and Spare's from
+# 21:00, 17 h 5 min before.
+
+== spent-signed-out
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 2 accounts. Each percent is the share of that limit already used.
+
+Personal (Claude), read 16 h 35 min ago
+  Weekly, 22% used, resets Mon 10:00, lasts with about 38% left.
+  Session, reset Wed 23:00, not read since.
+  No reading at Thu 14:05. The account needs a new sign-in.
+
+Spare (ChatGPT · Plus), read 17 h 5 min ago
+  Weekly, 100% used, resets Fri 09:00, spent.
+  No reading at Thu 14:05. The account needs a new sign-in.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
+# credits-only: the launch's answer holds credits and no limit, so the reading has no row, and the
+# card's sentence says so.
+
+== credits-only
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 1 account. Each percent is the share of that limit already used.
+
+Studio (ChatGPT · Business), read just now
+  The newest reading holds no limit.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
+# other-length: Client's one limit runs 30 days.
+
+== other-length
+QotaFolio usage at Thu 26 Nov 14:05 (Europe/London). 1 account. Each percent is the share of that limit already used.
+
+Client (ChatGPT · Team), read just now
+  30 days, 36% used, resets Fri 11 Dec 10:00.
+
+"Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
+
 # empty: the store never held an account. unreadable: the migration from 1.0.0 failed, so the store
 # cannot say which accounts there are.
 

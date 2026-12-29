@@ -148,6 +148,73 @@ struct ReconnectTests {
         #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
     }
 
+    @Test("A reconnect to another account takes the old account's numbers off the card at once, and one to the same keeps them")
+    func theCardsNumbers() async throws {
+        for (signedIn, shown) in [(Self.other, nil), (Self.workRenamed, Self.held)] {
+            let bench = try await running()
+            bench.store.start()
+            #expect(bench.store.readings[Polls.claude] == Self.held)
+            bench.reconnect(signedIn: signedIn)
+            #expect(bench.store.readings[Polls.claude] == shown)
+            _ = try await bench.kept()
+        }
+    }
+
+    /// Three writes stand around the forgetting, and each publishes every account: before it one of
+    /// another account and one of this account, a reading of the sign-in before, and after it another one
+    /// of the other account. The store that keeps no forgetting has closed, and keeps none of the three.
+    @Test("Another account's numbers stay off the card through every write around their forgetting, kept or not", arguments: [true, false])
+    func theNumbersStayOff(kept: Bool) async throws {
+        let bench = try await running()
+        let history = try #require(bench.store.history), publish = history.onPublish
+        history.restoreReadings()
+        #expect(bench.store.readings[Polls.claude] == Self.held)
+        if !kept { await bench.store.closeHistory() }
+        var shown: [[SentReading]?] = []
+        history.record(Polls.codex, Self.asking(of: Polls.codex, .noReading(.unavailable)), answer: nil)
+        history.record(Polls.claude, Self.asking(of: Polls.claude, .reading(Self.held[1])), answer: nil)
+        history.onPublish = { readings, askings in
+            publish?(readings, askings)
+            shown.append(bench.store.readings[Polls.claude])
+        }
+        bench.reconnect(signedIn: Self.other)
+        history.record(Polls.codex, Self.asking(of: Polls.codex, .noReading(.unavailable)), answer: nil)
+        await history.settled()
+        #expect(shown.count > 3 && shown.allSatisfy { $0 == nil }, "\(shown.map { $0?.count })")
+        #expect(bench.store.askings[Polls.claude] == nil)
+        #expect(bench.store.askings[Polls.codex] != nil)
+        _ = try await bench.kept()
+    }
+
+    /// The asking found no sign-in in the Keychain. Its write is kept when the new sign-in lands, or still
+    /// waits.
+    @Test("A new sign-in leaves no failed asking from before it on the card, and keeps the numbers", arguments: [true, false])
+    func theAskingBefore(kept: Bool) async throws {
+        let bench = try await running()
+        let history = try #require(bench.store.history)
+        history.restoreReadings()
+        history.record(Polls.claude, Self.asking(of: Polls.claude, .noReading(.misconfigured)), answer: nil)
+        func now() throws -> AccountNow {
+            AccountNow(Kit.Account(try #require(bench.catalog.accounts.only)), readings: bench.store.readings[Polls.claude] ?? [],
+                       asked: bench.store.askings[Polls.claude], words: TimeWords(timeZone: .gmt, now: Polls.moment))
+        }
+        if kept {
+            await history.settled()
+            #expect(try now().step == .openSettings)
+        }
+        bench.reconnect(signedIn: Self.workRenamed)
+        #expect(try now().standing == .read)
+        await history.settled()
+        #expect(try now().standing == .read)
+        #expect(bench.store.readings[Polls.claude] == Self.held)
+        _ = try await bench.kept()
+    }
+
+    /// An asking of the account that ended at the moment.
+    static func asking(of account: QotaFolioModel.AccountID, _ outcome: Asking.Outcome) -> Asking {
+        Asking(account: Kit.AccountID(account), at: Polls.moment, trigger: .scheduled, took: .seconds(1), outcome: outcome)
+    }
+
     @Test("A reconnect the provider did not answer for keeps the history and the old identity, in doubt")
     func newUnknown() async throws {
         let bench = try await running()

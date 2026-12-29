@@ -69,6 +69,16 @@ struct UsageTextTests {
         ])
     }
 
+    /// Work of the `states` recording, and the fixture `credits-only` of the Codex parser.
+    @Test func `an account never read waits, and one whose reading holds no limit says so`() {
+        let work = Self.account("Work", signIn: .connected)
+        #expect(UsageText.text([work], readings: [], askings: [], words: Self.words).components(separatedBy: "\n\n")[1]
+            == "Work (Claude), never read\n  Waiting for the first reading.")
+        let credits = SentReading(account: work.id, at: Self.now, limits: [], plan: "Business", credits: .init(count: 50, dollars: 2))
+        #expect(UsageText.text([work], readings: [[credits]], askings: [], words: Self.words).components(separatedBy: "\n\n")[1]
+            == "Work (Claude · Business), read just now\n  The newest reading holds no limit.")
+    }
+
     // MARK: - The session's account
 
     /// The accounts' sessions reset at 14:00 on Wed 3 Dec 2025, and their weeks at the times below.

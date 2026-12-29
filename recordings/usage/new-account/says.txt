@@ -10,7 +10,13 @@
 # the week's row says no verdict: a new account's week is inside one step.
 #
 # Wed 2 Dec is six days from today, so its day's name is enough. A session's row has no verdict.
+#
+# The head of `app/stage/tests/Says.swift` says what each line is.
+#
+# The 14:05 answer leaves 95 of the week and 92 of the session.
 
 New account, Anthropic
   Weekly, 5% used, resets Wed 12:00.
   Session, 8% used, resets Thu 18:50.
+  hover: 95% left this week, 92% this session
+  aloud: 95 percent left this week, 92 percent this session

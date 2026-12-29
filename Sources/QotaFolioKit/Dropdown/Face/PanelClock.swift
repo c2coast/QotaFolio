@@ -2,11 +2,6 @@ import SwiftUI
 import QotaFolioCore
 
 extension EnvironmentValues {
-    /// The person's locale, calendar and clock, as one value the words are spelled with.
-    var sentenceStyle: SentenceStyle {
-        SentenceStyle(locale: locale, calendar: calendar, timeZone: timeZone)
-    }
-
     /// The app's one clock, which every time a window of the app says is said by. The runtime sets
     /// it on the panel and on the Settings window.
     @Entry public var appClock: AppClock = .mac

@@ -27,7 +27,7 @@ The projection rests on a record of how much work your sessions and their agents
 
 ## In Terminal
 
-- `qota status` prints what the cards say.
+- `qota status` prints what each account you have not hidden has left, with the forecast. `qota usage` prints the same.
 - `qota usage 6 opus high` prints the projection of a launch of six Opus agents at high effort. Add minutes when you know how long they run, as in `6 opus high 60`, and more groups after it.
 - `qota room` prints every agent of your Claude Code sessions.
 - `qota doctor` prints the Health list: what is set up, what has stopped working, and the step to take. **Settings → Health** shows the same list.

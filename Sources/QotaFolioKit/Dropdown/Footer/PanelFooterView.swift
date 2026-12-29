@@ -15,8 +15,8 @@ public struct PanelFooterView: View {
     private let showsAddButton: Bool
 
     @Environment(\.openQotaFolioSettings) private var openSettings
-    @Environment(\.sentenceStyle) private var style
     @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var appClock
 
     public init(
@@ -36,7 +36,7 @@ public struct PanelFooterView: View {
     public var body: some View {
         HStack(alignment: .center, spacing: 8) {
             if let updated = lastUpdated {
-                let clock = TimeWords(locale: locale, timeZone: style.timeZone, now: appClock.now()).day(updated)
+                let clock = TimeWords(locale: locale, timeZone: timeZone, now: appClock.now()).day(updated)
                 Text(verbatim: "Updated \(clock)")
                     .font(Tokens.Typography.captionFigures.font)
                     .foregroundStyle(.secondary)
@@ -108,7 +108,7 @@ public struct PanelFooterView: View {
 
     /// The newest reading across the accounts, or nil before the first.
     private var lastUpdated: Date? {
-        store.snapshots.values.map(\.fetchedAt).max()
+        store.readings.values.compactMap(\.last?.at).max()
     }
 
     /// The item describes the work, not the affordance.

@@ -1,7 +1,7 @@
 import Foundation
 import QotaFolioModel
 
-/// The accounts a person hid in Settings. The panel, the menu-bar batteries and `qota status` leave them out.
+/// The accounts a person hid in Settings. The panel, the menu-bar batteries and `qota` leave them out.
 ///
 /// The app keeps the list in its preferences domain, and `qota` reads that domain by its name. Both read the key and
 /// the list's shape here, so the two cannot drift apart. Version 1.0.0 wrote the same key in the same shape.
@@ -26,12 +26,5 @@ nonisolated enum HiddenAccounts {
     /// Stores `ids` in the domain of `defaults`.
     static func store(_ ids: Set<AccountID>, in defaults: UserDefaults) {
         defaults.set(stored(ids), forKey: key)
-    }
-}
-
-extension SurfaceReading {
-    /// The same reading without the accounts in `hidden`. The other accounts keep their order.
-    nonisolated func hiding(_ hidden: Set<AccountID>) -> SurfaceReading {
-        SurfaceReading(accounts: accounts.filter { !hidden.contains($0.id) }, readAt: readAt)
     }
 }

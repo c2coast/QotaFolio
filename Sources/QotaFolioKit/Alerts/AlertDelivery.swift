@@ -82,7 +82,6 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     @ObservationIgnored private let preferences: AlertPreferences
     @ObservationIgnored private let center: any AlertCenter
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let style: SentenceStyle
     @ObservationIgnored private let clock: AppClock
     /// Keys already delivered or deliberately skipped, newest last, capped.
     @ObservationIgnored private var seenKeys: [String]
@@ -100,15 +99,13 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         preferences: AlertPreferences,
         center: any AlertCenter,
         clock: AppClock,
-        defaults: UserDefaults = .standard,
-        style: SentenceStyle = SentenceStyle()
+        defaults: UserDefaults = .standard
     ) {
         self.store = store
         self.catalog = catalog
         self.preferences = preferences
         self.center = center
         self.defaults = defaults
-        self.style = style
         self.clock = clock
         seenKeys = defaults.stringArray(forKey: Self.seenKeysKey) ?? []
         seen = Set(seenKeys)
@@ -160,7 +157,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
 
     private func deliverPass(_ readings: AccountReadings) async {
         let unseen = readings.flatMap { id, readings in
-            SpentLimitBack.newest(in: readings).map { (id, $0) }
+            SpentLimitBack.newest(in: readings.map(\.reading)).map { (id, $0) }
         }.filter { !seen.contains(Self.key($1)) }
         guard !unseen.isEmpty else { return }
 
@@ -182,7 +179,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         authorization = status
         guard status == .authorized else { return }
 
-        let words = TimeWords(timeZone: style.timeZone, twelveHour: style.locale.clockIsTwelveHour, now: clock.now())
+        let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: clock.now())
         for (id, back) in wanted {
             let key = Self.key(back)
             do {

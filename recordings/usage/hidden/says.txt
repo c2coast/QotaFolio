@@ -5,6 +5,12 @@
 # off the polling. Kept apart is hidden, so it has no card. Shown has no history, and its first
 # answer, at 14:05, holds only the session: 20 points, resetting at 18:00. A session's row has no
 # verdict.
+#
+# The head of `app/stage/tests/Says.swift` says what each line is.
+#
+# Shown has no week, so they give its session, 100 - 20 = 80 left. Kept apart has no battery.
 
 Shown, Anthropic
   Session, 20% used, resets Thu 18:00.
+  hover: 80% left this session
+  aloud: 80 percent left this session

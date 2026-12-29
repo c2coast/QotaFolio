@@ -4,8 +4,8 @@ import QotaFolioCore
 ///
 /// One rule decides it: **a failure to read is never rendered as an empty or reassuring state.**
 /// "We could not read your accounts" and "you have no accounts" are different sentences, and only
-/// one of them can be true at a time. Deciding it here makes that rule a value a test can read, in
-/// the same way `AccountFace` already decides the card.
+/// one of them can be true at a time. Deciding it here makes that rule a value a test can read, as
+/// Kit's `AccountNow` decides the card.
 public nonisolated enum PanelBody: Equatable, Sendable {
     /// The recovery takeover. The account rows stay hidden behind it, whatever `accounts` holds.
     case catalogUnavailable

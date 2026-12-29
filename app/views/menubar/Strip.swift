@@ -4,6 +4,9 @@ import Kit
 /// the tooltip, made together from Kit's value so the picture, the voice and the hover never
 /// disagree. Each account's battery and words are its `AccountNow.MenuBar`: the week by default,
 /// and why the newest asking brought no reading when it did not.
+///
+/// The menu bar's item hands in what the app holds at a moment, and draws and speaks the strip that
+/// comes back, so a test reads what the batteries say with no menu bar.
 public nonisolated struct Strip: Hashable, Sendable {
     public let batteries: [Battery]
     /// "QotaFolio.", then one sentence for each account.
@@ -11,40 +14,43 @@ public nonisolated struct Strip: Hashable, Sendable {
     /// One line for each account.
     public let tooltip: String
 
-    /// What the strip has to say of one account.
-    public nonisolated enum Account: Sendable {
-        /// The account as Kit says it now. One with no reading at all is the outline, and its words
-        /// say why: "Work — no reading at Thu 14:05. The provider could not be reached".
-        case now(name: String, AccountNow)
-        /// An account with nothing to draw, and the line and sentence that say why, such as
-        /// "Spare — needs sign-in" and "Spare needs sign-in.": the outline alone, at the quiet weight.
-        case quiet(line: String, sentence: String)
+    /// The app's list of accounts, the hidden ones among them, as far as the strip asks.
+    public nonisolated enum List: Sendable {
+        case loading, unreadable
+        /// Read, and it holds no account.
+        case empty
+        /// Read, and it holds an account.
+        case filled
     }
 
-    /// The strip of the accounts. With `session`, an account with an open session draws that
-    /// session's share instead of the week's; the words say both either way.
-    public init(_ accounts: [Account], session: Bool) {
-        batteries = accounts.map { account in
-            guard case .now(_, let now) = account else { return Battery(fill: nil) }
-            return Battery(fill: session ? Battery.session(now) ?? Battery.week(now) : Battery.week(now))
+    /// The strip of the `visible` accounts of the list, in the panel's order, or the one sentence that
+    /// says why there is none to show. With `session`, an account with an open session draws that
+    /// session's share instead of the week's.
+    public init(_ list: List, visible: [AccountNow], session: Bool) {
+        switch list {
+        case .unreadable:
+            self.init(saying: "QotaFolio can't read its saved accounts. Open QotaFolio for details.")
+        case .loading:
+            self.init(saying: "Loading remaining quota.")
+        case .empty:
+            self.init(saying: "No accounts configured. Open QotaFolio to add one.")
+        case .filled where visible.isEmpty:
+            self.init(saying: "No accounts are visible. Open Settings to show one.")
+        case .filled:
+            self.init(visible, session: session)
         }
-        spoken = (["QotaFolio."] + accounts.map { account in
-            switch account {
-            case .now(let name, let now): "\(name): \(now.menuBar.spoken)."
-            case .quiet(_, let sentence): sentence
-            }
-        }).joined(separator: " ")
-        tooltip = accounts.map { account in
-            switch account {
-            case .now(let name, let now): now.menuBar.fill == nil ? "\(name) — \(now.menuBar.text)" : "\(name) \(now.menuBar.text)"
-            case .quiet(let line, _): line
-            }
-        }.joined(separator: "\n")
+    }
+
+    /// The strip of the accounts. The words say the week and the session, whichever is drawn.
+    init(_ accounts: [AccountNow], session: Bool) {
+        batteries = accounts.map { Battery(fill: session ? Battery.session($0) ?? Battery.week($0) : Battery.week($0)) }
+        spoken = (["QotaFolio."] + accounts.map { "\($0.account.name): \($0.menuBar.spoken)." }).joined(separator: " ")
+        tooltip = accounts.map { "\($0.account.name)\($0.menuBar.fill == nil ? " —" : "") \($0.menuBar.text)" }.joined(separator: "\n")
     }
 
     /// A strip with no battery to draw and one sentence to say: the item stays on the bar as one
     /// empty outline, something to click, and the voice and the hover say why.
-    public init(saying message: String) {
+    init(saying message: String) {
         batteries = []
         spoken = "QotaFolio. \(message)"
         tooltip = message
@@ -53,7 +59,7 @@ public nonisolated struct Strip: Hashable, Sendable {
 
 /// One account's battery.
 public nonisolated struct Battery: Hashable, Sendable {
-    /// What the fill is drawn to. None for an account with no reading: the outline alone.
+    /// What the fill is drawn to. None for an account with nothing to draw: the outline alone.
     public let fill: Fill?
 
     public nonisolated struct Fill: Hashable, Sendable {
@@ -66,9 +72,10 @@ public nonisolated struct Battery: Hashable, Sendable {
         now.menuBar.fill.map { Fill(left: $0.left, level: $0.level) }
     }
 
-    /// The account-wide session's own share, while it is read and open.
+    /// The account-wide session's own share, while it is read and open. None for an account Kit gives
+    /// the outline alone, as one that needs a sign-in: its last session is on its card.
     static func session(_ now: AccountNow) -> Fill? {
-        let row = now.rows.first { $0.limit == Limit.Kind(model: nil, period: .session) }
+        let row = now.menuBar.fill == nil ? nil : now.reading?.rows.first { $0.limit == Limit.Kind(model: nil, period: .session) }
         guard case .read(let read)? = row?.state else { return nil }
         return Fill(left: Whole.left(read.used.value), level: read.level)
     }

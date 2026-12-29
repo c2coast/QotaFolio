@@ -4,13 +4,12 @@ import QotaFolioModel
 import Store
 
 /// The store as `qota` reads it, opened to read only: the accounts by the app's own rule, and while
-/// they are loaded, each account's recent readings, its newest reading and its newest asking, and, for a
+/// they are loaded, each account's recent readings and its newest asking, and, for a
 /// launch, the record of work. The command reads it once, and the stage's test reads a recording's store
 /// through it as the command does.
 public nonisolated struct StoredUsage: Sendable {
     public let accounts: StoredAccounts
     public let readings: [[SentReading]]
-    public let newest: [SentReading]
     public let askings: [Asking]
     /// The record of work since the time asked for. Nil when none was asked for, or the accounts are not loaded.
     public let work: WorkRecord?
@@ -23,7 +22,6 @@ public nonisolated struct StoredUsage: Sendable {
         accounts = StoredAccounts(try await recorder.accounts())
         if case .loaded = accounts {
             readings = try await recorder.recentReadings()
-            newest = try await recorder.newestReadings()
             askings = try await recorder.newestAskings()
             if let workSince {
                 work = try await recorder.work(since: workSince)
@@ -31,7 +29,7 @@ public nonisolated struct StoredUsage: Sendable {
                 work = nil
             }
         } else {
-            (readings, newest, askings, work) = ([], [], [], nil)
+            (readings, askings, work) = ([], [], nil)
         }
         try recorder.close()
     }

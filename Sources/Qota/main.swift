@@ -7,13 +7,13 @@ import QotaFolioModel
 
 // `qota` — QotaFolio's terminal command.
 //
-// `status` and `usage` read the app's store, `history.sqlite`, opened to read only: the accounts and their
-// readings. They print the current usage of every account the person has not hidden: `status` for a person,
-// `usage` for an agent. Given a launch, `usage` reads the store's record of work too, and prints what share of each
-// Claude account's week the launch is likely to take. `room` asks the running app's hub, over its socket, for the Room's
-// text, and `socket` prints that socket's path. No daemon, no network, never a token. It ships inside the app at
-// Contents/MacOS/qota and takes its identity from that app, so a development build's `qota` reads the
-// development build's store and asks its hub, and nobody else's.
+// `usage` reads the app's store, `history.sqlite`, opened to read only: the accounts and their readings. It
+// prints the current usage of every account the person has not hidden, for a person and an agent alike. `status`
+// is the same command under its first name, and so is `qota` alone. Given a launch, it reads the store's record
+// of work too, and prints what share of each Claude account's week the launch is likely to take. `room` asks the
+// running app's hub, over its socket, for the Room's text, and `socket` prints that socket's path. No daemon, no
+// network, never a token. It ships inside the app at Contents/MacOS/qota and takes its identity from that app, so a
+// development build's `qota` reads the development build's store and asks its hub, and nobody else's.
 
 nonisolated enum QotaExit: Int32 {
     case ok = 0
@@ -28,21 +28,21 @@ nonisolated enum QotaExit: Int32 {
 
 nonisolated func usage() -> String {
     """
-    usage: qota status [--json]
+    usage: qota
            qota usage [<count> <model> <effort> [<minutes>]]...
+           qota status [<count> <model> <effort> [<minutes>]]...
            qota room [agent]
            qota socket
            qota doctor
            qota --version
            qota --help
 
-    status prints every account's current usage as QotaFolio last saw it, in the words of its card:
-    each limit the provider reports, the percentage used, when it resets, and for the week and the
-    model's week whether it lasts. --json prints the same as one document (schema \(StatusReport.schemaVersion)).
-    usage prints the same rows for an agent to read cold: the moment with its date and zone, how old
-    each account's reading is, and how to read a forecast. With QOTA_SESSION_WEEK set to the ISO time at which
-    the session's week resets, it also says which account the session runs on, when exactly one matches.
-    Given a launch of agents, usage prints instead what share of each Claude account's week the launch is likely to take,
+    qota, qota usage and qota status are one command. It prints every account you have not hidden as QotaFolio
+    last saw it: how old the account's reading is, and each limit the provider reports, with the percentage used,
+    when it resets, and for the week and the model's week whether it lasts. It says the moment with its date and
+    zone, and how to read a forecast, so an agent can read it cold. With QOTA_SESSION_WEEK set to the ISO time at
+    which the session's week resets, it also says which account the session runs on, when exactly one matches.
+    Given a launch of agents, it prints instead what share of each Claude account's week the launch is likely to take,
     from this person's own record of work, and whether that fits in what is left. A launch is one group or more,
     each a count, a model (fable, opus, sonnet, haiku), an effort (low, medium, high, xhigh, max) and, when a
     length is known, its minutes: qota usage 6 opus high 60 4 sonnet medium.
@@ -140,6 +140,8 @@ nonisolated func doctor(_ identity: AppIdentity) -> Never {
 }
 
 nonisolated func run(arguments: [String]) async -> Never {
+    if arguments.contains("--json") { fail("qota prints one text and has no JSON.", .usage) }
+
     // room and socket ask the running app, not the store. Every word after room names the agent.
     switch arguments.dropFirst().first {
     case "socket" where arguments.count == 2:
@@ -154,12 +156,11 @@ nonisolated func run(arguments: [String]) async -> Never {
         break
     }
 
-    var wantsJSON = false
-    var command = "status"
+    // What is left is one command: `usage`, `status`, or no name at all.
+    var name: String?
     var launch: [String] = []
     for argument in arguments.dropFirst() {
         switch argument {
-        case "--json": wantsJSON = true
         case "--help", "-h", "help":
             print(usage())
             exit(QotaExit.ok.rawValue)
@@ -167,14 +168,13 @@ nonisolated func run(arguments: [String]) async -> Never {
             let version = hostBundle()?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             print("qota \(version ?? "development")")
             exit(QotaExit.ok.rawValue)
-        // After `usage`, every word that is no option is the launch's, and `FanOut` says what is wrong with it.
-        case _ where command == "usage": launch.append(argument)
-        case "status", "usage": command = argument
+        // After the name, every word that is no option is the launch's, and `FanOut` says what is wrong with it.
+        case _ where name != nil: launch.append(argument)
+        case "usage", "status": name = argument
         default:
             fail("qota: unknown argument \(argument)\n" + usage(), .usage)
         }
     }
-    if command == "usage", wantsJSON { fail("qota: usage has no --json\n" + usage(), .usage) }
     // One line and no help after it: the plugin shows Claude the first line.
     let fanOut: FanOut?
     do {
@@ -183,7 +183,7 @@ nonisolated func run(arguments: [String]) async -> Never {
         fail("qota: \(error)", .usage)
     }
 
-    let identity = hostIdentity(command)
+    let identity = hostIdentity(name ?? "usage")
     let store = identity.historyStore(home: .homeDirectory)
     let now = clock(besideStore: store).now()
     guard FileManager.default.fileExists(atPath: store.path) else {
@@ -199,14 +199,13 @@ nonisolated func run(arguments: [String]) async -> Never {
     } catch {
         fail("qota: QotaFolio's store at \(store.path) cannot be read by this build: \(error)", .unreadable)
     }
-    let listed: [AccountConfig]
     switch kept.accounts {
     case .missing:
         fail("qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.", .noApp)
     case .unreadable(let why):
         fail("qota: QotaFolio's accounts at \(store.path) cannot be read: \(why)", .unreadable)
-    case .loaded(let accounts):
-        listed = accounts
+    case .loaded:
+        break
     }
 
     // The panel leaves out the accounts the person hid in Settings, and so does this command. The app keeps
@@ -215,35 +214,19 @@ nonisolated func run(arguments: [String]) async -> Never {
     // The list keeps its ids in lower case and the store in upper case: they meet as UUIDs.
     let domain = UserDefaults.standard.persistentDomain(forName: identity.preferencesDomain)
     let hidden = HiddenAccounts.ids(stored: domain?[HiddenAccounts.key] as? [String])
-    let words = TimeWords(timeZone: .current, twelveHour: Locale.current.clockIsTwelveHour, now: now)
+    let words = TimeWords(locale: .current, timeZone: .current, now: now)
 
-    if command == "usage" {
-        // The week comes in the environment, not as an argument, so a `qota` that does not know it ignores it
-        // where it would refuse an unknown argument. A value that is not a time is ignored.
-        let week = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
-        if let fanOut, let record = kept.work {
-            print(FitText.text(
-                fanOut, kept.visible(hiding: hidden), hidden: kept.hidden(hidden), readings: kept.readings,
-                askings: kept.askings, record: record, words: words, sessionWeek: week))
-        } else {
-            print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week, hidden: kept.hidden(hidden)))
-        }
-        exit(QotaExit.ok.rawValue)
-    }
-
-    let snapshot = { (id: QotaFolioModel.AccountID, provider: AccountProvider) in
-        kept.newest.first { $0.account == Kit.AccountID(id) }.map { UsageSnapshot($0, provider: provider) }
-    }
-    let reading = SurfaceReading(accounts: listed, newest: snapshot, readAt: now).hiding(hidden)
-    let readings = kept.readings.map { $0.map(\.reading) }
-    let accounts = StatusReport.said(reading, readings, kept.askings, words: words)
-
-    if wantsJSON {
-        print(StatusReport.json(StatusReport.document(accounts, newest: readings, observedAt: reading.observedAt)))
-    } else if reading.accounts.isEmpty {
-        print("No accounts yet. Open QotaFolio to add one.")
+    // The week comes in the environment, not as an argument, so a `qota` that does not know it ignores it
+    // where it would refuse an unknown argument. A value that is not a time is ignored.
+    let week = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
+    if let fanOut, let record = kept.work {
+        print(FitText.text(
+            fanOut, kept.visible(hiding: hidden), hidden: kept.hidden(hidden), readings: kept.readings,
+            askings: kept.askings, record: record, words: words, sessionWeek: week))
     } else {
-        print(StatusReport.text(accounts, observedAt: reading.observedAt, words: words))
+        print(UsageText.text(
+            kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week,
+            hidden: kept.hidden(hidden)))
     }
     exit(QotaExit.ok.rawValue)
 }

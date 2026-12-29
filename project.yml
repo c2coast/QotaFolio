@@ -37,8 +37,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.17.0"
-    CURRENT_PROJECT_VERSION: "270"
+    MARKETING_VERSION: "1.18.0"
+    CURRENT_PROJECT_VERSION: "280"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -178,7 +178,7 @@ targets:
       - Sources/Qota
       - path: app/settings/hidden
         excludes: ["tests/**"]
-      - app/poll/Sent.swift
+      - app/poll/AccountIDs.swift
       - app/accounts/StoredAccounts.swift
       - app/accounts/StoredUsage.swift
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
@@ -889,6 +889,9 @@ targets:
     sources:
       - path: kit/tests
         excludes: ["fixtures/**"]
+      # The one reader of a recording's says.txt, which holds Kit's value to the cards and the batteries as
+      # AppTests holds the app.
+      - app/stage/tests/Says.swift
     dependencies:
       - { target: Kit }
       - { target: Store }
@@ -964,8 +967,6 @@ targets:
         excludes: ["system/**"]
       - app/views/menubar/Strip.swift
       - app/views/menubar/tests
-      # What a card says, which the stage's test reads for every recording.
-      - app/views/panel/CardWords.swift
       # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
       - app/hub/host
       # The app's side of the Health list, with its tests, and the connection it reads, which the tests press. The

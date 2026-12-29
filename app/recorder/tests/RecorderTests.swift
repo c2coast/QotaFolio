@@ -113,7 +113,7 @@ struct RecorderTests {
             SentReading.Limit(kind: .modelWeek("Fable"), used: 95, resets: nil, severity: .critical),
             SentReading.Limit(kind: .week, used: 40, resets: nil),
         ])]])
-        #expect(try await recorder.newestReadings().map(\.limits.count) == [2])
+        #expect(try await recorder.recentReadings().joined().map(\.limits.count) == [2])
     }
 
     @Test("A store that never held an account says so, and one whose accounts were all removed says that")
@@ -184,7 +184,6 @@ struct RecorderTests {
         // week is eight days back, and the session alone half a day after it comes with it.
         #expect(try await recorder.recentReadings(of: account) == Array(all.dropFirst()))
         #expect(try await recorder.recentReadings() == [Array(all.dropFirst())])
-        #expect(try await recorder.newestReadings() == [all.last!])
         #expect(try await recorder.recentReadings(of: Kit.AccountID("00000000-0000-4000-8000-00000000000B")).isEmpty)
     }
 }

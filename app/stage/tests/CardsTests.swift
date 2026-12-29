@@ -10,9 +10,10 @@ import Testing
 /// store in a temporary folder, the store opens with the migration from the recording's 1.0.0 files,
 /// the catalog reads the accounts, the sweep runs on the recording's sign-ins in the item store in
 /// memory, and the real Collector asks each account once through the player, as a launch does. Then
-/// what each card says, its label and its value as `CardWords` makes them, equals `says.txt`, which
-/// was worked by hand from the recording's numbers. So does the list's state, the recovery advisory,
-/// and each spent limit that is back, in the alert's words.
+/// what each card says, its label, its value and its header's note, as Kit's `AccountNow` says them of
+/// what the app holds, equals `says.txt`, which was worked by hand from the recording's numbers. So does
+/// what the menu bar's batteries say of the account, as `Strip` makes it, the list's state, the
+/// recovery advisory, and each spent limit that is back, in the alert's words.
 ///
 /// Only the clock stands still: it is the recording's moment for every time the launch reads, and a
 /// poll after the launch's never comes unless a test moves the clock and asks. A request the recording
@@ -32,7 +33,13 @@ struct CardsTests {
         defer { launched.remove() }
         await launched.asked()
         let said = await launched.said()
-        #expect(said.cards == says.cards, "\(name): the cards")
+        #expect(said.cards.map(\.label) == says.cards.map(\.label), "\(name): the cards")
+        for (card, pinned) in zip(said.cards, says.cards) {
+            for line in Says.Line.allCases {
+                #expect(card.lines[line] == pinned.lines[line], "\(name) | \(pinned.label) | \(line)")
+            }
+        }
+        #expect(said.batteries == says.batteries, "\(name): the batteries with no account to draw")
         #expect(said.list == says.list, "\(name): the list")
         #expect(said.advisory == says.advisory, "\(name): the advisory")
         #expect(said.back == says.back, "\(name): the spent limits that are back")
@@ -43,7 +50,7 @@ struct CardsTests {
     /// sign-in vanishes while it runs: the next asking finds none. Worked by hand from `face/says.txt`:
     /// Personal keeps the rows of its 14:05 reading. Five minutes later, past the three minutes the Collector
     /// leaves between two requests, its asking says why it brought no reading and how old the numbers
-    /// are, as `states`' Attilus does.
+    /// are, as `states`' Attilus does, and the batteries keep the 53 and 62 left with both.
     @Test(.timeLimit(.minutes(1)))
     func `a sign-in that vanishes while the app runs leaves its card with a setup issue`() async throws {
         let launched = try await Launched(Recordings.folder("face"))
@@ -58,11 +65,60 @@ struct CardsTests {
         let said = await launched.said(at: later)
         #expect(said.cards.first == Says.Card(
             label: "Personal, Anthropic",
-            value: "Weekly, 47% used, resets Fri 13:00, lasts with about 46% left. "
-                + "Fable, 8% used, resets Fri 13:00, lasts with about 91% left. "
-                + "Session, 38% used, resets Thu 16:45. "
-                + "No reading at Thu 14:10. The account’s setup needs a repair in Settings. "
-                + "Numbers as of Thu 14:05."))
+            lines: [
+                .value: "Weekly, 47% used, resets Fri 13:00, lasts with about 46% left. "
+                    + "Fable, 8% used, resets Fri 13:00, lasts with about 91% left. "
+                    + "Session, 38% used, resets Thu 16:45. "
+                    + "No reading at Thu 14:10. The account’s setup needs a repair in Settings. "
+                    + "Numbers as of Thu 14:05.",
+                .note: "As of Thu 14:05",
+                .hover: "53% left this week, 62% this session, as of Thu 14:05. "
+                    + "No reading at Thu 14:10. The account’s setup needs a repair in Settings",
+                .aloud: "53 percent left this week, 62 percent this session, as of Thu 14:05. "
+                    + "No reading at Thu 14:10. The account’s setup needs a repair in Settings",
+            ]))
+    }
+
+    /// Worked by hand from `face/says.txt`: Spare's session is back at 14:52. Nothing was read since 14:05, so a
+    /// minute later its header says nothing, its row says the reset, and the week says what it said at 14:05.
+    @Test(.timeLimit(.minutes(1)))
+    func `a used-up card stops saying when it is back once that time has passed`() async throws {
+        let launched = try await Launched(Recordings.folder("face"))
+        defer { launched.remove() }
+        await launched.asked()
+        let spare = await launched.said(at: launched.recording.moment.addingTimeInterval(48 * 60)).cards.last
+        #expect(spare == Says.Card(
+            label: "Spare, ChatGPT",
+            lines: [
+                .value: "Pro 20x. Weekly, 88% used, resets Fri 06:00, lasts with about 3% left. Session, reset Thu 14:52, not read since.",
+                .hover: "12% left this week",
+                .aloud: "12 percent left this week",
+            ]))
+    }
+
+    /// The money is on the opened card alone, which `says.txt` does not write. Worked by hand in the head of
+    /// `credits-only/says.txt`: 312 whole credits at four cents each.
+    @Test(.timeLimit(.minutes(1)))
+    func `the opened card of an account that runs on credits alone says its credits`() async throws {
+        let launched = try await Launched(Recordings.folder("credits-only"))
+        defer { launched.remove() }
+        await launched.asked()
+        let words = TimeWords(timeZone: launched.recording.zone, now: launched.recording.moment)
+        #expect(launched.catalog.accounts.map { launched.now($0, words: words).spend } == ["312 credits ($12.48)"])
+        await launched.stop()
+    }
+
+    /// Two states with no account to draw that no recording shows, because no launch ends in them: the app
+    /// refuses to hide the last account, and shows nothing before its list is read.
+    @Test(.timeLimit(.minutes(1)))
+    func `with every account hidden, or the list still loading, the batteries say so`() async throws {
+        let launched = try await Launched(Recordings.folder("hidden"))
+        defer { launched.remove() }
+        await launched.asked()
+        let words = TimeWords(timeZone: launched.recording.zone, now: launched.recording.moment)
+        #expect(launched.strip(of: [], words: words) == Strip(saying: "No accounts are visible. Open Settings to show one."))
+        #expect(launched.strip(of: [], list: .loading, words: words) == Strip(saying: "Loading remaining quota."))
+        await launched.stop()
     }
 }
 
@@ -119,17 +175,42 @@ final class Launched {
         await until { asked.allSatisfy { self.polling.askings[$0]?.at == moment } }
     }
 
-    /// What the panel says at `moment`, the recording's when unsaid: each visible card, the list's
-    /// state, the advisory, and each limit an account's newest reading finds back. The polling stops.
+    /// The account as the panel and the batteries say it, from what the app holds.
+    func now(_ account: AccountConfig, words: TimeWords) -> AccountNow {
+        AccountNow(Kit.Account(account), readings: polling.readings[account.id] ?? [], asked: polling.askings[account.id], words: words)
+    }
+
+    /// The menu bar's strip of the `visible` accounts, drawn to the week, as its item makes it.
+    func strip(of visible: [AccountConfig], list: CatalogLoadState? = nil, words: TimeWords) -> Strip {
+        let list: Strip.List = switch list ?? catalog.loadState {
+        case .loading: .loading
+        case .unreadable: .unreadable
+        case .missing, .loaded: catalog.accounts.isEmpty ? .empty : .filled
+        }
+        return Strip(list, visible: visible.map { now($0, words: words) }, session: false)
+    }
+
+    /// What the panel and the batteries say at `moment`, the recording's when unsaid: each visible card
+    /// with its battery's words, the list's state, the advisory, and each limit an account's newest reading
+    /// finds back. The polling stops.
     func said(at moment: Date? = nil) async -> Says {
         let words = TimeWords(timeZone: recording.zone, now: moment ?? recording.moment)
         let hidden = Set(recording.accounts.filter(\.hidden).map { StageAccount.id(recording: recording.name, account: $0.name) })
         let visible = catalog.accounts.filter { !hidden.contains($0.id) }
-        let cards = visible.map { account in
-            let face = AccountFace.make(account: account, snapshot: polling.snapshots[account.id], status: polling.pollStatus[account.id])
-            let now = AccountNow(readings: polling.readings[account.id] ?? [], asked: polling.askings[account.id], words: words)
-            let said = CardWords(account: account, face: face, now: now, words: words)
-            return Says.Card(label: said.label, value: said.value)
+        // The hover is a line for each account, in their order. The voice is one text, so each account's part
+        // is read from a strip of its own.
+        let strip = strip(of: visible, words: words)
+        let hovers = visible.isEmpty ? [] : strip.tooltip.components(separatedBy: "\n")
+        #expect(hovers.count == visible.count, "the hover has a line for each account")
+        if visible.isEmpty { #expect(strip.spoken == "QotaFolio. \(strip.tooltip)", "the voice says what the hover says") }
+        let cards = zip(visible, hovers).map { account, hover in
+            let now = self.now(account, words: words)
+            let aloud = self.strip(of: [account], words: words).spoken.dropping("QotaFolio. ")
+            let part = aloud.dropping("\(account.name): ")
+            return Says.Card(label: now.label, lines: [
+                .value: now.spoken, .note: now.note, .hover: hover.dropping("\(account.name) "),
+                .aloud: part == aloud ? aloud : String(part.dropLast()),
+            ].compactMapValues(\.self))
         }
         let list: String = switch catalog.loadState {
         case .loaded: "loaded"
@@ -139,10 +220,10 @@ final class Launched {
         }
         let advisory = catalog.recoveryAdvisory.flatMap { CatalogAdvisoryPresentation.make(advisory: $0, loadState: catalog.loadState)?.message }
         let back = visible.flatMap { account in
-            SpentLimitBack.newest(in: polling.readings[account.id] ?? []).map { $0.sentence(account: account.name, words: words) }
+            SpentLimitBack.newest(in: (polling.readings[account.id] ?? []).map(\.reading)).map { $0.sentence(account: account.name, words: words) }
         }
         await stop()
-        return Says(cards: cards, list: list, advisory: advisory, back: back)
+        return Says(cards: cards, list: list, advisory: advisory, back: back, batteries: visible.isEmpty ? strip.tooltip : nil)
     }
 
     func stop() async {
@@ -190,45 +271,5 @@ private final class Wake: Sendable {
             return state.continuation
         }
         continuation?.resume()
-    }
-}
-
-/// `says.txt`: what the panel says, worked by hand. `#` starts a comment. An unindented line is a
-/// card's spoken label, and each indented line under it one sentence of its value, which the card
-/// speaks joined by spaces. `list:` says the state of the list, `missing`, `loaded` or `unreadable`,
-/// and is `loaded` when no line says it; `advisory:` is the recovery advisory, as the panel says it;
-/// each `back:` is a spent limit that is back, in the alert's words.
-struct Says: Equatable {
-    struct Card: Equatable, CustomStringConvertible {
-        let label: String
-        var value: String
-
-        var description: String { "\(label) | \(value)" }
-    }
-
-    var cards: [Card] = []
-    var list = "loaded"
-    var advisory: String?
-    var back: [String] = []
-
-    static func read(_ file: URL) throws -> Says {
-        var says = Says()
-        for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
-            guard !line.hasPrefix("#"), !line.allSatisfy(\.isWhitespace) else { continue }
-            let text = line.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix(" ") {
-                guard let card = says.cards.indices.last else { throw Recording.Unreadable(description: "\(file.path): \(text) is under no card") }
-                says.cards[card].value += (says.cards[card].value.isEmpty ? "" : " ") + text
-            } else if text.hasPrefix("list: ") {
-                says.list = String(text.dropFirst(6))
-            } else if text.hasPrefix("advisory: ") {
-                says.advisory = String(text.dropFirst(10))
-            } else if text.hasPrefix("back: ") {
-                says.back.append(String(text.dropFirst(6)))
-            } else {
-                says.cards.append(Card(label: text, value: ""))
-            }
-        }
-        return says
     }
 }

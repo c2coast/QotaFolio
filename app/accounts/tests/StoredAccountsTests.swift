@@ -14,6 +14,7 @@ import Testing
 struct StoredAccountsTests {
     static let work = "00000000-0000-4000-8000-00000000000A"
     static let home = "00000000-0000-4000-8000-00000000000B"
+    static let studio = "00000000-0000-4000-8000-00000000000D"
     static let revision = "00000000-0000-4000-8000-0000000000C0"
 
     static func kept(_ id: String, _ name: String, order: Int, status: Kit.Account.Status = .connected) -> Kit.Account {
@@ -101,16 +102,16 @@ struct StoredAccountsTests {
         #expect(Kit.Account(config) == account)
     }
 
-    @Test("A hidden id kept in lower case hides the store's account kept in upper case")
+    @Test("A hidden id kept in lower case hides the store's account kept in upper case, and the others keep their order")
     func hiddenMeetAsUUIDs() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
-        try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1)])
-        guard case .loaded(let accounts) = StoredAccounts(try await recorder.accounts()) else {
-            Issue.record("the store's accounts did not load")
-            return
-        }
-        let hidden = HiddenAccounts.ids(stored: [Self.work.lowercased()])
-        let reading = SurfaceReading(accounts: accounts, newest: { _, _ in nil }, readAt: .distantPast).hiding(hidden)
-        #expect(reading.accounts.map(\.name) == ["Home"])
+        let folder = try LegacyFolder()
+        let recorder = try Recorder(file: folder.store)
+        try await recorder.setAccounts([
+            Self.kept(Self.work, "Work", order: 2), Self.kept(Self.home, "Home", order: 1), Self.kept(Self.studio, "Studio", order: 0),
+        ])
+        let kept = try await StoredUsage(readingOnly: folder.store, workSince: nil)
+        let hidden = HiddenAccounts.ids(stored: [Self.home.lowercased()])
+        #expect(kept.visible(hiding: hidden).map(\.name) == ["Studio", "Work"])
+        #expect(kept.hidden(hidden).map(\.name) == ["Home"])
     }
 }

@@ -1,12 +1,13 @@
 import Foundation
 
-/// What `qota usage` prints: every account the person sees, in the panel's order, for an agent that
-/// reads it cold and plans its work by what each account has left.
+/// What `qota usage` prints, and `qota status` and `qota` alone, which are the same command: every account
+/// the person sees, in the panel's order, for a reader with no panel in front of it. That is an agent that
+/// plans its work by what each account has left, or a person in Terminal.
 ///
 /// Each limit's line is the row's own sentence from `AccountNow`, and a failed asking its own
-/// sentence, as the panel and `qota status` say them. What this adds is what a reader with no
-/// panel in front of it cannot guess: the moment, its date and its zone, how many accounts there
-/// are, what a percent counts, how old each account's reading is, and that a verdict is a forecast.
+/// sentence, as the panel says them. What this adds is what such a reader cannot guess: the moment, its
+/// date and its zone, how many accounts there are, what a percent counts, how old each account's reading
+/// is, and that a verdict is a forecast.
 ///
 /// Given the week of the session that asks, it says which account the session runs on: the heading of the one
 /// account that week matches reads "this session's account". With no week, or with none or two accounts
@@ -37,14 +38,9 @@ public enum UsageText {
 
     static func said(_ account: Account, _ readings: [SentReading], _ asked: Asking?, words: TimeWords, isSessions: Bool = false) -> [String] {
         let newest = readings.last { $0.at <= words.now }
-        let now = AccountNow(readings: readings.map(\.reading), asked: asked, words: words)
-        var notes = troubles(account, now?.failed)
-        if notes.isEmpty, newest == nil {
-            notes.append("Waiting for the first reading.")
-        } else if notes.isEmpty, now == nil {
-            notes.append("The newest reading holds no limit.")
-        }
-        return [heading(account, newest, words: words, isSessions: isSessions)] + ((now?.rows ?? []).map(\.spoken) + notes).map { "  " + $0 }
+        let now = AccountNow(account, readings: readings, asked: asked, words: words)
+        let troubles = troubles(now), notes = troubles.isEmpty ? now.sentences : troubles
+        return [heading(account, newest, words: words, isSessions: isSessions)] + ((now.reading?.rows ?? []).map(\.spoken) + notes).map { "  " + $0 }
     }
 
     /// "Attilus (Claude), this session's account, read 5 min ago".
@@ -55,13 +51,16 @@ public enum UsageText {
     }
 
     /// Why the account's numbers may stand still: its newest asking brought no reading, or its sign-in is lost.
-    static func troubles(_ account: Account, _ failed: AccountNow.Failed?) -> [String] {
-        var notes = failed.map { [$0.sentence] } ?? []
-        // A sign-in lost after an asking that failed for another reason is said too: it does not come back by itself.
-        if case .needsSignIn = account.status, failed?.reason != .needsSignIn {
-            notes.append("The account needs a new sign-in.")
+    ///
+    /// The card says a lost sign-in beside the button that mends it, "Needs sign-in." A reader of the text has no
+    /// button, so the text says it whole, and beside every failure whose own sentence does not say it.
+    static func troubles(_ now: AccountNow) -> [String] {
+        switch now.standing {
+        case .read, .waiting, .noLimit: []
+        case .failed(let failed): [failed.sentence]
+        case .needsSignIn(let failed):
+            (failed.map { [$0.sentence] } ?? []) + (failed?.reason == .needsSignIn ? [] : ["The account needs a new sign-in."])
         }
-        return notes
     }
 
     /// How long ago a reading was read: "just now", "38 min ago", "2 h 5 min ago", "3 d ago".

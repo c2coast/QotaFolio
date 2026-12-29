@@ -108,8 +108,6 @@ import QotaFolioCore
             let accounts = catalog.accounts
             _ = accounts.map { visibility.isVisible($0.id) }
             _ = catalog.loadState
-            _ = store.snapshots
-            _ = store.pollStatus
             _ = store.readings
             _ = store.askings
             _ = stripShows?.shows
@@ -132,15 +130,19 @@ import QotaFolioCore
         let now = scheduler.now
         let allAccounts = catalog.accounts
         let visibleAccounts = projectedVisibleAccounts(allAccounts, using: visibility)
-        let strip: Strip = if isDefensiveZeroVisibleState(
-            allAccounts: allAccounts,
-            visibleAccounts: visibleAccounts,
-            loadState: catalog.loadState
-        ) {
-            Strip(saying: "No accounts are visible. Open Settings to show one.")
-        } else {
-            strip(of: visibleAccounts, now: now)
+        let list: Strip.List = switch catalog.loadState {
+        case .loading: .loading
+        case .unreadable: .unreadable
+        case .missing, .loaded: allAccounts.isEmpty ? .empty : .filled
         }
+        let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
+        let strip = Strip(
+            list,
+            visible: visibleAccounts.map {
+                AccountNow(Kit.Account($0), readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
+            },
+            session: (stripShows?.shows ?? .standard) == .session
+        )
         let appearance = surface.currentAppearance
 
         if strip != lastStrip || appearance != lastAppearance {
@@ -183,65 +185,10 @@ import QotaFolioCore
         }
     }
 
-    private func isDefensiveZeroVisibleState(
-        allAccounts: [AccountConfig],
-        visibleAccounts: [AccountConfig],
-        loadState: CatalogLoadState
-    ) -> Bool {
-        guard !allAccounts.isEmpty, visibleAccounts.isEmpty else { return false }
-        switch loadState {
-        case .missing, .loaded:
-            return true
-        case .loading, .unreadable:
-            return false
-        }
-    }
-
-    /// The strip of the visible accounts: each as Kit says it at this moment, or the outline with
-    /// the reason it has no reading.
-    private func strip(of accounts: [AccountConfig], now: Date) -> Strip {
-        switch catalog.loadState {
-        case .unreadable:
-            return Strip(saying: "QotaFolio can't read its saved accounts. Open QotaFolio for details.")
-        case .loading:
-            return Strip(saying: "Loading remaining quota.")
-        case .missing, .loaded:
-            break
-        }
-        guard !accounts.isEmpty else {
-            return Strip(saying: "No accounts configured. Open QotaFolio to add one.")
-        }
-        let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
-        return Strip(accounts.map { account in
-            let level = AccountLevel.make(account: account, snapshot: store.snapshots[account.id], status: store.pollStatus[account.id])
-            // An account whose newest asking failed is said by Kit, with or without a reading, so the
-            // tooltip and the voice give its reason as the card does.
-            if let said = AccountNow(readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
-               level.hasReading || said.failed != nil {
-                return .now(name: account.name, said)
-            }
-            return quiet(account.name, level.state)
-        }, session: (stripShows?.shows ?? .standard) == .session)
-    }
-
-    /// An account with nothing to draw, in the tooltip's line and the spoken sentence.
-    private func quiet(_ name: String, _ state: AccountLevel.State) -> Strip.Account {
-        switch state {
-        case .noReading(.needsSignIn):
-            .quiet(line: "\(name) — needs sign-in", sentence: "\(name) needs sign-in.")
-        case .noReading(.unavailable):
-            .quiet(line: "\(name) — no reading", sentence: "\(name) has no reading.")
-        case .noReading(.setupIssue):
-            .quiet(line: "\(name) — setup issue", sentence: "\(name) has a setup issue.")
-        case .noReading(.waitingForFirstReading), .reading, .low, .spent:
-            .quiet(line: "\(name) — waiting for its first reading", sentence: "\(name) has no reading yet.")
-        }
-    }
-
     /// When the strip's words stop being true without another poll: the soonest reset of a limit
     /// an account last read, after which Kit says that limit has reset.
     private func nextReset(of accounts: [AccountConfig], from now: Date) -> Date? {
-        accounts.compactMap { store.readings[$0.id]?.last }
+        accounts.compactMap { store.readings[$0.id]?.last?.reading }
             .flatMap(\.limits)
             .compactMap { $0.resets?.instant }
             .filter { $0 > now }

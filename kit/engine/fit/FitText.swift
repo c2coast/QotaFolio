@@ -36,9 +36,9 @@ public enum FitText {
         for account in listed {
             let last = newest.first { $0.account == account.id }
             let own = readings.first { $0.first?.account == account.id } ?? []
-            let now = AccountNow(readings: own.map(\.reading), asked: askings.first { $0.account == account.id }, words: words)
+            let now = AccountNow(account, readings: own, asked: askings.first { $0.account == account.id }, words: words)
             lines.append(UsageText.heading(account, last, words: words, isSessions: account == theirs))
-            lines += (rows(launch, projection, account.id, last?.reading, words) + UsageText.troubles(account, now?.failed)
+            lines += (rows(launch, projection, account.id, last?.reading, words) + UsageText.troubles(now)
                       + borrowed(projection, on: account.id)).map { "  " + $0 }
             lines.append("")
         }

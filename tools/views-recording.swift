@@ -21,6 +21,8 @@ import SwiftUI
     let store: AccountsStore
     let visibility: HeldVisibility
     let health: HealthBoard
+    /// The login item, on, which the Health list and Settings' switch both read, as the app's one does.
+    private let login: StageLoginItem
     /// The preferences of this run, in its scratch folder.
     let defaults: UserDefaults
 
@@ -57,15 +59,17 @@ import SwiftUI
         store.stop()
         // The panel counts a device code's seconds down only while it is visible.
         store.setPanelVisible(false)
+        let login = StageLoginItem()
+        login.status = .enabled
         // The recording's accounts on a Mac that is set up, whose person has closed the panel's first steps.
-        let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last) },
+        let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last?.reading) },
                               refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (.connected, nil) }, updating: { .automatic },
-                              login: { .on }, panesAreAllowed: { true }, paneNames: ["Accessibility"])
+                              login: { login.status == .enabled ? .on : .off }, panesAreAllowed: { true }, paneNames: ["Accessibility"])
         defaults = UserDefaults(suiteName: scratch.appending(path: "defaults").path)!
         health = HealthBoard(defaults: defaults, actions: nothing, read: { host.lines(weeks: []) })
         health.closeFirstSteps()
         await health.refresh()
-        (moment, self.catalog, self.store) = (stage.recording.moment, catalog, store)
+        (moment, self.catalog, self.store, self.login) = (stage.recording.moment, catalog, store, login)
         visibility = HeldVisibility(hidden: stage.hidden)
     }
 
@@ -92,7 +96,7 @@ import SwiftUI
     func settings(_ tab: SettingsTab) -> some View {
         let alerts = AlertPreferences(defaults: defaults), clock = freshClock()
         return SettingsView(
-            updater: HeldUpdater(.ready, automatic: true), launchAtLogin: StageLoginItem(), catalog: catalog, addFlow: NoAccounts(),
+            updater: HeldUpdater(.ready, automatic: true), launchAtLogin: login, catalog: catalog, addFlow: NoAccounts(),
             visibility: visibility, uninstall: HeldUninstall(.idle), alertPreferences: alerts,
             alerts: AlertDeliverer(store: store, catalog: catalog, preferences: alerts, center: PrintingAlertCenter(say: { _ in }),
                                    clock: clock, defaults: defaults),

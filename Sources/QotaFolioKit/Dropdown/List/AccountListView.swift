@@ -51,7 +51,7 @@ public struct AccountListView: View {
     /// pointer's return hides it again.
     @State private var keyboardFocusVisible = false
     /// Each account's `AccountNow`, built at the present once per minute of the panel's clock and once
-    /// per change of its readings or its newest asking, so a hover or a carry runs no Engine.
+    /// per change of the account, its readings or its newest asking, so a hover or a carry runs no Engine.
     @State private var nows = AccountNows()
 
     public init(
@@ -110,16 +110,10 @@ public struct AccountListView: View {
     /// askings, so a poll that changes them builds the card again at a moment no earlier than the poll.
     private func card(account: AccountConfig, index: Int, of accounts: [AccountConfig]) -> some View {
         let words = TimeWords(locale: locale, timeZone: timeZone, now: clock.now())
-        let face = AccountFace.make(
-            account: account,
-            snapshot: store.snapshots[account.id],
-            status: store.pollStatus[account.id]
-        )
         let isLifted = lift?.id == account.id
         return AccountCard(
             account: account,
-            face: face,
-            now: nows.now(for: account.id, readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
+            now: nows.now(account, readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
             words: words,
             store: store,
             addFlow: addFlow,

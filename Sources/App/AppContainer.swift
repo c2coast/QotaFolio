@@ -51,7 +51,7 @@ final class AppContainer {
         HealthHost(
             version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development",
             accounts: { [catalog = runtime.catalog] in catalog.accounts },
-            newestReadings: { [store = runtime.store] in store.readings.values.compactMap(\.last) },
+            newestReadings: { [store = runtime.store] in store.readings.values.compactMap(\.last?.reading) },
             refusal: { [catalog = runtime.catalog] in catalog.reason(of: $0) },
             deckIsOn: { [deck = runtime.deckSwitch] in deck.isOn },
             // A build that connects nothing has no Claude Code line, as one with no login item has none for it.
