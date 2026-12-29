@@ -33,6 +33,8 @@ struct FanOutTests {
         (["6", "opus", "ultra"], "\"ultra\" is not an effort."),
         (["6", "opus", "high", "long"], "\"long\" is not a length in minutes from 1 to 10000."),
         (["6", "opus", "high", "60", "4"], "the words end before a model."),
+        (["6", "opus", "high", "4", "claude-opus-5-6", "high"], "\"claude-opus-5-6\" is not a model."),
+        (["6", "opus", "high", "60", "0", "opus", "high"], "\"0\" is not a count from 1 to 10000."),
     ])
     func `words that name no launch say what is wrong and what a group is, in one line`(words: [String], wrong: String) {
         let form = " A group of agents is a count, a model (fable, opus, sonnet, haiku), an effort (low, medium, high, xhigh, max)"

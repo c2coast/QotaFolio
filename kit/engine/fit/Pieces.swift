@@ -8,6 +8,8 @@ import Foundation
 extension Meters {
     /// How many points of the week a price goes back over, and the fewest it stands on.
     static let pointsBack = 5.0, fewestPoints = 2.0
+    /// The least that pieces hold when they hold anything, a cent or a hundredth of a point. Sums that cancel leave less.
+    static let leastAmount = 0.01
 
     /// The pieces of a meter in time order, each from the poll it starts after to the poll of its rise.
     ///
@@ -48,6 +50,6 @@ extension Meters {
             held.amount += amount(piece)
             held.points += points(piece)
         }
-        return held.points >= fewestPoints && held.amount > 0 ? held.amount / held.points : nil
+        return held.points >= fewestPoints && held.amount >= leastAmount ? held.amount / held.points : nil
     }
 }

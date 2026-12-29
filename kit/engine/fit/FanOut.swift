@@ -8,8 +8,8 @@ import Foundation
 ///
 ///     qota usage 6 opus high 60 4 sonnet medium
 ///
-/// The fourth word is a group's minutes. A number with a model after it is the count of the next group, so the words
-/// read one way only. Capitals and commas make no difference.
+/// The fourth word is a group's minutes. A number with a word after it that is no number is the count of the next group,
+/// so the words read one way only. Capitals and commas make no difference.
 public struct FanOut: Sendable, Equatable {
     /// At least one, in the order given.
     public let groups: [Group]
@@ -71,7 +71,7 @@ public struct FanOut: Sendable, Equatable {
             let count = try take("a count from 1 to \(Self.most)", number)
             let family = try take("a model", Family.init(rawValue:))
             let effort = try take("an effort", Effort.init(rawValue:))
-            let opensNext = next + 1 < words.count && Family(rawValue: words[next + 1]) != nil
+            let opensNext = next + 1 < words.count && Int(words[next + 1]) == nil
             let minutes = next == words.count || opensNext ? nil : try take("a length in minutes from 1 to \(Self.most)", number)
             groups.append(Group(count: count, family: family, effort: effort, minutes: minutes))
         } while next < words.count

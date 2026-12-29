@@ -77,6 +77,12 @@ struct FitPriceTests {
         #expect(try world.rows("Work", "100 opus high") == ["Weekly, 88% is left until Fri 13:00."])
     }
 
+    /// Spend that a later minute takes back leaves no price: 0.1 + 0.2 - 0.3 is not zero in a Double.
+    @Test func `spend that evens out to nothing gives no price`() throws {
+        let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 13)], [(-360, 1), (-280, 0.1), (-279, 0.2), (-278, -0.3)])
+        #expect(try world.rows("Work", "100 opus high") == ["Weekly, 87% is left until Fri 13:00."])
+    }
+
     /// Eighty minutes with no poll hold 7 points and $999, and the rise after them, with $500, only starts the walk again.
     /// The whole pieces are 2 points for $60 and 3 for $90.
     @Test func `a gap of more than an hour breaks the walk, and the next rise starts it again`() throws {
