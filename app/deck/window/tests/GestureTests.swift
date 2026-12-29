@@ -4,12 +4,12 @@ import Testing
 
 @Suite("A press and a drag on the Deck")
 struct GestureTests {
-    /// A Deck of 400 by 200 in its own space.
+    /// A Deck of 400 by 200 in its own space, with no hide button showing. HideZoneTests holds the zones with one.
     static let size = CGSize(width: 400, height: 200)
 
     @Test("The whole Deck moves it, an edge band of 6 resizes that edge, and a corner square of 16 resizes both")
     func zones() {
-        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size, hideShows: true) }
+        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size, hideShows: false) }
         #expect(at(200, 100) == .move)
         #expect(at(3, 100) == .left)
         #expect(at(397, 100) == .right)
@@ -26,7 +26,7 @@ struct GestureTests {
 
     @Test("A band is 6 points and a corner is 16, and the point at the limit is outside both")
     func limits() {
-        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size, hideShows: true) }
+        let at = { (x: Double, y: Double) in Zone.at(CGPoint(x: x, y: y), in: Self.size, hideShows: false) }
         #expect(at(5.9, 100) == .left)
         #expect(at(6, 100) == .move)
         #expect(at(394.1, 100) == .right)

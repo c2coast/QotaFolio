@@ -63,7 +63,7 @@ Run these four, in this order, and each at the owner's word.
    2. He presses the button. The Deck goes, and iTerm2 keeps the keyboard: the next letter he types is in the session's prompt.
    3. He deletes the letter and types `/deck`. The Deck comes back on the agent rows at once. Claude Code draws the sentence that answers him when the turn ends.
    4. He presses the button, slides off it and lets go. The Deck stays where it is.
-   5. He drags an edge and a corner next to the button. Each resizes the Deck.
+   5. He drags the top edge and the right edge beside the button, and then the bottom right corner. Each edge resizes alone, and the corner resizes both of its edges. The top right corner is the button's and does not resize.
    6. He ends the session, turns off **Show the Deck over iTerm2** in the lane's Settings, under General, and starts the session again in the same window. No Deck shows while its agents work. He types `/deck`, and the Deck comes up on the agent rows, though the pane's focus never changed. A Deck over the window's foot is a failure.
 
 Write the tool's output to a file and read it as it grows: each line is written as it is printed. `tools/replay --read-frames <file.json>` plays a file of frames through the same reading of a drag, with no screen.

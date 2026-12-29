@@ -1,6 +1,6 @@
 // The hide button on the panel: it shows while the pointer is on the Deck, a press that began on it and is let go on it
 // reaches the Deck's holder once, and nothing else does. The Deck is World's, 670 by 180 at home, so the button's square
-// is from 6 to 22 across and from 148 to 164 up. Every point is worked out by hand from it.
+// is from 651 to 667 across and from 161 to 177 up. Every point is worked out by hand from it.
 import AppKit
 import DeckHost
 @testable import DeckPanel
@@ -11,7 +11,7 @@ import Testing
 @MainActor
 @Suite("The Deck's hide button")
 struct HideButtonTests {
-    static let onButton = CGPoint(x: 14, y: 156), beside = CGPoint(x: 40, y: 156), middle = CGPoint(x: 335, y: 90)
+    static let onButton = CGPoint(x: 659, y: 169), beside = CGPoint(x: 630, y: 169), middle = CGPoint(x: 335, y: 90)
 
     /// A Deck at home that counts the presses of its button.
     @MainActor
@@ -41,7 +41,7 @@ struct HideButtonTests {
         #expect(p.grip.button.alphaValue == 0)
         p.move(to: Self.middle)
         #expect(p.grip.button.alphaValue == 1)
-        #expect(p.grip.button.frame == CGRect(x: 6, y: 148, width: 16, height: 16))
+        #expect(p.grip.button.frame == CGRect(x: 651, y: 161, width: 16, height: 16))
         p.leave()
         #expect(p.grip.button.alphaValue == 0)
         p.world.end()
@@ -55,7 +55,7 @@ struct HideButtonTests {
         #expect(p.grip.button.isPressed)
         #expect(p.count == 0, "the press is the let-go's")
         #expect(p.deck.gesture == nil)
-        p.up(at: CGPoint(x: 20, y: 150))
+        p.up(at: CGPoint(x: 653, y: 163))
         #expect(p.count == 1)
         #expect(!p.grip.button.isPressed)
         #expect(p.deck.frame == PanelTests.home)
@@ -87,7 +87,7 @@ struct HideButtonTests {
         let p = Pressed()
         p.move(to: Self.onButton)
         p.down(at: Self.onButton)
-        p.up(at: CGPoint(x: -30, y: 156))
+        p.up(at: CGPoint(x: 700, y: 169))
         #expect(p.count == 0)
         #expect(p.grip.button.alphaValue == 0)
         p.world.end()
@@ -122,7 +122,7 @@ struct HideButtonTests {
     func stillPointer() {
         let p = Pressed()
         p.down(at: Self.onButton)
-        #expect(p.deck.gesture?.zone == .move)
+        #expect(p.deck.gesture?.zone == .topRight)
         p.up(at: Self.onButton)
         #expect(p.count == 0)
         // The Deck goes out with its window while the pointer is on it, and comes back with the pointer elsewhere.
@@ -138,29 +138,43 @@ struct HideButtonTests {
         p.world.end()
     }
 
-    @Test("A Deck that nothing can hide has no button, and its place there moves the Deck")
+    @Test("A Deck that nothing can hide has no button, and its top right corner resizes both edges")
     func none() {
         let p = Pressed()
         p.deck.hidePressed = nil
         p.move(to: Self.onButton)
         #expect(p.grip.button.isHidden)
         p.down(at: Self.onButton)
-        #expect(p.deck.gesture?.zone == .move)
+        #expect(p.deck.gesture?.zone == .topRight)
         p.up(at: Self.onButton)
         #expect(p.count == 0)
         p.world.end()
     }
 
-    @Test("It keeps its place from the top left as the Deck is resized, and a Deck too small for it has none")
+    @Test("While it shows, a press between it and an edge of the Deck resizes that edge alone")
+    func besideIt() {
+        let p = Pressed()
+        p.move(to: Self.middle)
+        // 1 from the right edge and 11 from the top, and then the other way round.
+        for (point, zone) in [(CGPoint(x: 669, y: 169), Zone.right), (CGPoint(x: 659, y: 179), .top)] {
+            p.down(at: point)
+            #expect(p.deck.gesture?.zone == zone)
+            p.up(at: point)
+        }
+        #expect(p.count == 0)
+        p.world.end()
+    }
+
+    @Test("It keeps its place from the top right as the Deck is resized, and a Deck too small for it has none")
     func resized() {
         let p = Pressed()
         p.deck.panel.setContentSize(CGSize(width: 308, height: 62))
-        #expect(p.grip.button.frame == CGRect(x: 6, y: 30, width: 16, height: 16))
-        p.deck.panel.setContentSize(CGSize(width: 308, height: 47))
+        #expect(p.grip.button.frame == CGRect(x: 289, y: 43, width: 16, height: 16))
+        p.deck.panel.setContentSize(CGSize(width: 308, height: 34))
         #expect(p.grip.button.isHidden)
         p.deck.panel.setContentSize(CGSize(width: 108, height: 170))
         #expect(!p.grip.button.isHidden)
-        #expect(p.grip.button.frame == CGRect(x: 6, y: 138, width: 16, height: 16))
+        #expect(p.grip.button.frame == CGRect(x: 89, y: 151, width: 16, height: 16))
         p.world.end()
     }
 
@@ -185,7 +199,7 @@ struct HideButtonTests {
     func drawn(_ look: Look) throws {
         let picture = NSBitmapImageRep(cgImage: try #require(Panel.overPage(size: CGSize(width: 308, height: 62), look: look)))
         #expect(picture.pixelsWide == 616 && picture.pixelsHigh == 124)
-        // Two pixels to the point, from the top: the square is 12 to 44 across and 32 to 64 down.
+        // Two pixels to the point, from the top: the square is 578 to 610 across and 6 to 38 down.
         var across = Set<Int>(), down = Set<Int>()
         for x in 0..<616 {
             for y in 0..<124 where (picture.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0 {
@@ -193,14 +207,14 @@ struct HideButtonTests {
                 down.insert(y)
             }
         }
-        #expect(across.min() == 12 && across.max() == 43)
-        #expect(down.min() == 32 && down.max() == 63)
+        #expect(across.min() == 578 && across.max() == 609)
+        #expect(down.min() == 6 && down.max() == 37)
         // Inside the disc and off the cross, 3 points from its left: solid grey, 0x76 of 0xFF.
-        let disc = try #require(picture.colorAt(x: 18, y: 48))
+        let disc = try #require(picture.colorAt(x: 584, y: 22))
         #expect(disc.alphaComponent == 1)
         #expect(abs(disc.redComponent - 0.463) < 0.01)
         // The cross's middle is white.
-        let cross = try #require(picture.colorAt(x: 28, y: 48))
+        let cross = try #require(picture.colorAt(x: 594, y: 22))
         #expect(cross.redComponent > 0.95)
     }
 }
