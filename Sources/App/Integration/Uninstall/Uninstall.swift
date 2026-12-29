@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
+import Kit
 import Observation
-import QotaFolioModel
 import ServiceManagement
 import QotaFolioKit
 

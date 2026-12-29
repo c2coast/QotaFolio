@@ -7,9 +7,12 @@ import Foundation
 /// build carries `net.c2coast.QotaFolio.dev`, so it gets its own of each, and a developer can run what
 /// they built without touching the installed app.
 ///
+/// It is names alone, worked out from what it is handed. `app/identity/` reads the identity that the running bundle
+/// declares, and refuses to start a process that has none.
+///
 /// `app/main/tests/AppIdentityTests.swift` pins the release names against the ones version 1.0.0 used.
 /// That test is what stands between a tidy-up and two accounts that have to sign in again.
-public nonisolated struct AppIdentity: Equatable, Sendable {
+public struct AppIdentity: Equatable, Sendable {
     /// The identifier the shipping app is signed and distributed under.
     public static let productionBundleID = "net.c2coast.QotaFolio"
 
@@ -31,30 +34,6 @@ public nonisolated struct AppIdentity: Equatable, Sendable {
     public init(bundleID: String, teamIdentifier: String = AppIdentity.shippingTeamIdentifier) {
         self.bundleID = bundleID
         self.teamIdentifier = teamIdentifier
-    }
-
-    /// The identity a bundle declares: the bundle it is, and the team it was signed by. A bundle that declares no
-    /// identifier has none, and is never taken for the release: a binary run outside its bundle would otherwise
-    /// open the release's sign-ins and store.
-    public init?(bundle: Bundle) {
-        guard let bundleID = bundle.bundleIdentifier, !bundleID.isEmpty else { return nil }
-        let team = (bundle.object(forInfoDictionaryKey: Self.teamIdentifierKey) as? String).flatMap { $0.isEmpty ? nil : $0 }
-        self.init(bundleID: bundleID, teamIdentifier: team ?? Self.shippingTeamIdentifier)
-    }
-
-    /// This process's identity. A process with no bundle identifier refuses to start here, at its first use of a
-    /// name, before it has read or written anything.
-    public static let current: AppIdentity = {
-        guard let identity = AppIdentity(bundle: .main) else { refuseToStart() }
-        return identity
-    }()
-
-    private static func refuseToStart() -> Never {
-        FileHandle.standardError.write(Data((
-            "QotaFolio has no bundle identifier, so it has no identity of its own. Run it from inside its app, " +
-            "such as /Applications/QotaFolio.app.\n"
-        ).utf8))
-        exit(78)  // EX_CONFIG
     }
 
     /// The Keychain service every OAuth credential item is filed under. Uninstall deletes the

@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import OSLog
-import QotaFolioModel
 
 /// How one usage GET ended: in a reading, in a failure, or cancelled.
 nonisolated enum UsageResult: Sendable {
@@ -46,7 +45,7 @@ nonisolated struct Asker: Sendable {
 
     /// Asks once for the account, for `trigger`, and ends by `ceiling` at the latest: a stalled asking is cut there
     /// and ends as a temporary failure. `refused` is the sign-in the provider refused after its refresh before.
-    func ask(_ account: AccountConfig, for trigger: PollTrigger, refused: CredentialRevision?, until ceiling: PollInstant) async -> Flight {
+    func ask(_ account: Account, for trigger: PollTrigger, refused: CredentialRevision?, until ceiling: PollInstant) async -> Flight {
         await withTaskGroup(of: Flight?.self) { flights in
             flights.addTask { await self.ask(account, for: trigger, refused: refused) }
             flights.addTask {
@@ -59,7 +58,7 @@ nonisolated struct Asker: Sendable {
         }
     }
 
-    private func ask(_ account: AccountConfig, for trigger: PollTrigger, refused: CredentialRevision?) async -> Flight {
+    private func ask(_ account: Account, for trigger: PollTrigger, refused: CredentialRevision?) async -> Flight {
         let token: ValidAccessToken
         do {
             token = try await vault.getValidToken(accountID: account.id)
@@ -81,7 +80,7 @@ nonisolated struct Asker: Sendable {
     }
 
     /// One GET with one token, read into an outcome. A 401 here says only that the server refused this token.
-    private func get(_ account: AccountConfig, token: ValidAccessToken, for trigger: PollTrigger) async -> Flight {
+    private func get(_ account: Account, token: ValidAccessToken, for trigger: PollTrigger) async -> Flight {
         let attemptedAt = clock.wallNow()
         let asked = await usage(account, token: token, for: trigger)
         let outcome: FlightOutcome = switch asked.result {
@@ -100,7 +99,7 @@ nonisolated struct Asker: Sendable {
     /// The status decides before any parse, by the rule every provider shares, and only a 200's body
     /// reaches the provider's parser, at the moment the answer came. An answer the parser cannot read is
     /// an unreadable answer, and the bytes the parse failure carries are kept with it.
-    func usage(_ account: AccountConfig, token: ValidAccessToken, for trigger: PollTrigger) async -> Asked {
+    func usage(_ account: Account, token: ValidAccessToken, for trigger: PollTrigger) async -> Asked {
         let provider = ProviderParts.of(account.provider)
         guard let request = URLRequest(usage: provider.usage, of: account.provider, token: token, appVersion: appVersion, for: trigger) else {
             return Asked(result: .failure(.configuration), answer: nil)

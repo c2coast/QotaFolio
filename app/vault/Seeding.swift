@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// A sign-in as it stands in the item store when the vault starts, for a Debug build that runs the
 /// real vault with no real sign-in.

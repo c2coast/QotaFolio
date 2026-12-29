@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Testing
 
@@ -11,12 +10,12 @@ import Testing
 @MainActor
 @Suite("The reconnect rule")
 struct ReconnectRuleTests {
-    nonisolated static let work = ProviderAccountIdentity(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "work@example.com")
+    nonisolated static let work = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "work@example.com")
     /// The same account, its email changed.
-    nonisolated static let workRenamed = ProviderAccountIdentity(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "new@example.com")
+    nonisolated static let workRenamed = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "new@example.com")
     /// The same account in another organization: another set of numbers.
-    nonisolated static let workElsewhere = ProviderAccountIdentity(accountKey: "acct-work", organizationKey: "org-other", emailAddress: "work@example.com")
-    nonisolated static let other = ProviderAccountIdentity(accountKey: "acct-other", organizationKey: nil, emailAddress: "work@example.com")
+    nonisolated static let workElsewhere = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-other", emailAddress: "work@example.com")
+    nonisolated static let other = Account.ProviderIdentity(accountKey: "acct-other", organizationKey: nil, emailAddress: "work@example.com")
 
     @Test("The verdict on each pair of the identity kept and the identity signed in", arguments: [
         (work, work, Reconnect.keep),
@@ -26,8 +25,8 @@ struct ReconnectRuleTests {
         (work, nil, .doubt),
         (nil, work, .keep),
         (nil, nil, .keep),
-    ] as [(ProviderAccountIdentity?, ProviderAccountIdentity?, Reconnect)])
-    func verdict(kept: ProviderAccountIdentity?, signedIn: ProviderAccountIdentity?, expected: Reconnect) {
+    ] as [(Account.ProviderIdentity?, Account.ProviderIdentity?, Reconnect)])
+    func verdict(kept: Account.ProviderIdentity?, signedIn: Account.ProviderIdentity?, expected: Reconnect) {
         #expect(Reconnect(kept: kept, signedIn: signedIn) == expected)
     }
 
@@ -51,7 +50,7 @@ struct ReconnectRuleTests {
         let relaunched = AccountCatalog(recorder: try Recorder(file: file))
         await relaunched.load()
         #expect(relaunched.accounts.map(\.identityInDoubt) == [true, false])
-        #expect(relaunched.accounts.map(\.providerIdentity) == [Self.work, Self.other])
+        #expect(relaunched.accounts.map(\.identity) == [Self.work, Self.other])
         #expect(ProviderIdentityEnrollment.awaitingIdentity(in: relaunched.accounts).map(\.id) == [work])
 
         relaunched.recordProviderIdentity(nil, inDoubt: false, for: home)

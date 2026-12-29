@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// Answers the one question the add flow has to ask before it commits a grant: **is this
 /// provider account already in the app?**
@@ -23,15 +22,15 @@ public nonisolated enum ProviderIdentityEnrollment {
   ///   is not yet known never collides: the app has not asked the provider about it, and
   ///   refusing on a guess would block a legitimate second account.
   public static func existingAccount(
-    matching identity: ProviderAccountIdentity,
+    matching identity: Account.ProviderIdentity,
     provider: Provider,
-    in accounts: [AccountConfig],
+    in accounts: [Account],
     excluding excluded: AccountID? = nil
-  ) -> AccountConfig? {
+  ) -> Account? {
     accounts.first { account in
       guard account.provider == provider else { return false }
       guard account.id != excluded else { return false }
-      guard let known = account.providerIdentity else { return false }
+      guard let known = account.identity else { return false }
       return known.isSameAccount(as: identity)
     }
   }
@@ -42,9 +41,9 @@ public nonisolated enum ProviderIdentityEnrollment {
   /// take part in the check above until the provider says whose account it is. A row
   /// whose sign-in changed while the provider could not say whose it is waits here too, so
   /// the answer can settle its history. This is the list the identity backfill walks.
-  public static func awaitingIdentity(in accounts: [AccountConfig]) -> [AccountConfig] {
+  public static func awaitingIdentity(in accounts: [Account]) -> [Account] {
     accounts
-      .filter { $0.providerIdentity == nil || $0.identityInDoubt }
-      .sorted { $0.displayOrder < $1.displayOrder }
+      .filter { $0.identity == nil || $0.identityInDoubt }
+      .sorted { $0.order < $1.order }
   }
 }

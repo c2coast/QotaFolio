@@ -3,7 +3,6 @@ import Health
 import Kit
 import OSLog
 import QotaFolioKit
-import QotaFolioModel
 import SwiftUI
 
 // The app launched on a recording of `recordings/usage/`, as `ProductionAppRuntime` launches it on the stage, without

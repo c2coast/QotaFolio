@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// One item's sign-in: its revision, when it was received, its provider, its two tokens, when the access token runs
 /// out, and the provider's own id for the account where the grant carries one.

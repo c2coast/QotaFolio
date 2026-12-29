@@ -1,7 +1,7 @@
 import ClaudeCode
 import Foundation
+import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// Uninstall's table against a home folder of the test's own, with every place in it made. The three calls that

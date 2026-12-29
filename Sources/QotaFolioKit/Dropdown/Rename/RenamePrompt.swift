@@ -1,4 +1,4 @@
-import QotaFolioModel
+import Kit
 import SwiftUI
 
 /// Renaming an account, inline in the panel's own window.
@@ -7,7 +7,7 @@ import SwiftUI
 /// keystroke in the field as a click outside the panel and tears the panel down before the
 /// character arrives. The name says prompt because the panel opens no second window.
 public struct RenamePrompt: View {
-    public let account: AccountConfig
+    public let account: Account
     /// Why Save is dimmed, when the rename is refused for a reason outside this prompt.
     ///
     /// The prompt can be open when an uninstall attempt closes persistent writes. Dismissing it
@@ -24,7 +24,7 @@ public struct RenamePrompt: View {
     @FocusState private var nameFocused: Bool
 
     public init(
-        account: AccountConfig,
+        account: Account,
         blockedReason: String?,
         refusalReason: String?,
         save: @escaping (String) -> Void,

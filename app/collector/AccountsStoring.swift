@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import Observation
-import QotaFolioModel
 
 /// The Refresh a person asked for. Each has an `id` of its own, so the panel speaks of each one once.
 public nonisolated enum ManualRefreshActivity: Equatable, Sendable {
@@ -33,7 +32,7 @@ public nonisolated enum ManualRefreshActivity: Equatable, Sendable {
   func stop()
   /// A reconnect starts the account's asking afresh and keeps its history. Only the reconnect rule
   /// forgets the history, through `forgetHistory`, and a removal does.
-  func reconcile(accounts: [AccountConfig], reauthenticated: [AccountID: CredentialRevision])
+  func reconcile(accounts: [Account], reauthenticated: [AccountID: CredentialRevision])
   /// Removes an account's history, its readings, its askings and their answers, from the store and
   /// from what is published. `Reconnect.settle` calls it when a sign-in is another account's. It takes
   /// its place among the store's writes at the call, waits for `after`, and runs `then` once the

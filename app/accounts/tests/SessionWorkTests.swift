@@ -3,7 +3,6 @@ import Foundation
 import Kit
 import OSLog
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Synchronization
 import Testing
@@ -123,13 +122,12 @@ struct SessionWorkTests {
         _ = try await desk.answered()
     }
 
-    static func config(_ id: AccountID, _ name: String, _ provider: Provider, _ order: Int) -> AccountConfig {
-        AccountConfig(id: id, name: name, provider: provider, credentialReference: CredentialReference(accountID: id)!,
-                      displayOrder: order, authorizationState: .connected)
+    static func config(_ id: AccountID, _ name: String, _ provider: Provider, _ order: Int) -> Account {
+        Account(id: id, provider: provider, name: name, order: order, status: .connected, identity: nil)
     }
 
     /// The store on the servers given, as `Polls.desk` builds one, with a sign-in for each account.
-    static func opened(_ servers: Answering, accounts: [AccountConfig], file: URL) async throws -> Desk {
+    static func opened(_ servers: Answering, accounts: [Account], file: URL) async throws -> Desk {
         let record = try await UsageRecord.open(Recorder(file: file), now: { servers.clock.wallNow() },
                                                 log: Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "work"))
         let network = ProviderEndpointGuard(underlying: servers, log: Unheard())

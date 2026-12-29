@@ -1,5 +1,4 @@
 import Kit
-import QotaFolioModel
 import SwiftUI
 
 /// Why a visibility change was refused.
@@ -45,13 +44,13 @@ public struct SettingsAccountsSection: View {
     private let visibility: any AccountVisibilityControlling
 
     /// The account a rename is being typed for, and the name so far.
-    @State private var renaming: AccountConfig?
+    @State private var renaming: Account?
     @State private var renameDraft = ""
     /// Whether the removal prompt is shown.
     @State private var confirmingRemoval = false
     /// The account the removal prompt last asked about. It outlives the answer, so the prompt
     /// keeps its title while it closes.
-    @State private var removing: AccountConfig?
+    @State private var removing: Account?
     /// Why the last rename, sign-in or removal did nothing, drawn under the rows.
     @State private var refusal: String?
 
@@ -132,7 +131,7 @@ public struct SettingsAccountsSection: View {
         }
     }
 
-    private func accountRow(_ account: AccountConfig, index: Int) -> some View {
+    private func accountRow(_ account: Account, index: Int) -> some View {
         let hideRefusal = accountVisibilityRefusal(
             hiding: account.id,
             visibleAccountIDs: visibleAccountIDs
@@ -222,7 +221,7 @@ public struct SettingsAccountsSection: View {
     }
 
     /// Renames, then reads the catalog back: a rename the catalog declined is said, not assumed.
-    private func rename(_ account: AccountConfig, to name: String) {
+    private func rename(_ account: Account, to name: String) {
         let requested = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !requested.isEmpty, requested != account.name else { return }
         catalog.rename(account.id, to: requested)
@@ -237,17 +236,17 @@ public struct SettingsAccountsSection: View {
         }
     }
 
-    private func reconnect(_ account: AccountConfig) {
+    private func reconnect(_ account: Account) {
         refusal = addFlow.beginReauth(account.id).map(accountReconnectRefusalReason)
         if let refusal { AccessibilityAnnouncer.announce(refusal) }
     }
 
-    private func remove(_ account: AccountConfig) {
+    private func remove(_ account: Account) {
         refusal = addFlow.removeAccount(account.id).map(accountRemovalRefusalReason)
         if let refusal { AccessibilityAnnouncer.announce(refusal) }
     }
 
-    private func move(_ account: AccountConfig, from index: Int, toGap gap: Int) {
+    private func move(_ account: Account, from index: Int, toGap gap: Int) {
         let current = catalog.accounts.map(\.id)
         let next = reorderedIDs(current, moving: account.id, toGap: gap)
         guard next != current else { return }

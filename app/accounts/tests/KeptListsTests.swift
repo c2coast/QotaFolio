@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Testing
 
@@ -20,17 +19,17 @@ final class KeptListsTests {
 
     /// The accounts Work and Home of a store that holds their ids in upper case.
     private let catalog: AccountCatalog
-    private var work: AccountConfig { catalog.accounts[0] }
-    private var home: AccountConfig { catalog.accounts[1] }
+    private var work: Account { catalog.accounts[0] }
+    private var home: Account { catalog.accounts[1] }
 
     init() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defaults = UserDefaults(suiteName: folder.appending(path: "preferences").path)!
         let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))
         try await recorder.setAccounts([
-            Kit.Account(id: Kit.AccountID("00000000-0000-4000-8000-00000000000A"), provider: .anthropic, name: "Work", order: 0,
+            Kit.Account(id: AccountID("00000000-0000-4000-8000-00000000000A"), provider: .anthropic, name: "Work", order: 0,
                         status: .connected, identity: nil),
-            Kit.Account(id: Kit.AccountID("00000000-0000-4000-8000-00000000000B"), provider: .anthropic, name: "Home", order: 1,
+            Kit.Account(id: AccountID("00000000-0000-4000-8000-00000000000B"), provider: .anthropic, name: "Home", order: 1,
                         status: .connected, identity: nil),
         ])
         catalog = AccountCatalog(recorder: recorder)
@@ -104,8 +103,8 @@ final class KeptListsTests {
     /// The week spent ten minutes before its reset, and at nothing ten minutes after it, of the store's account.
     private static func backAtItsReset(_ id: String) -> [SentReading] {
         [
-            SentReading(account: Kit.AccountID(id), at: reset - 600, limits: [.init(kind: .week, used: 100, resets: reset)]),
-            SentReading(account: Kit.AccountID(id), at: reset + 600, limits: [.init(kind: .week, used: 0, resets: reset + 7 * 86400)]),
+            SentReading(account: AccountID(id), at: reset - 600, limits: [.init(kind: .week, used: 100, resets: reset)]),
+            SentReading(account: AccountID(id), at: reset + 600, limits: [.init(kind: .week, used: 0, resets: reset + 7 * 86400)]),
         ]
     }
 

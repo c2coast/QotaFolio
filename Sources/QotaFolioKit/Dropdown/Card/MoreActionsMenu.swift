@@ -1,10 +1,9 @@
-import QotaFolioModel
 import SwiftUI
 import Kit
 import Graph
 
 public struct MoreActionsMenu: View {
-    public let account: AccountConfig
+    public let account: Account
     public let canMoveUp: Bool
     public let canMoveDown: Bool
     public let mutationBlocked: Bool
@@ -37,7 +36,7 @@ public struct MoreActionsMenu: View {
     @State private var hoveredSelf = false
 
     public init(
-        account: AccountConfig,
+        account: Account,
         canMoveUp: Bool,
         canMoveDown: Bool,
         mutationBlocked: Bool,

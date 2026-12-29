@@ -1,6 +1,6 @@
 import Foundation
+import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// The link on a home folder of the test's own, to an app the test lays out beside it.

@@ -1,7 +1,6 @@
 import Dispatch
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// The credentials, and the one thread that is allowed to wait on `securityd`.
 ///

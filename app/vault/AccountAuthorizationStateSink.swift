@@ -1,5 +1,4 @@
 import Kit
-import QotaFolioModel
 
 // The vault's reporting seam, and ONLY the vault's. Both members are `async` because a report
 // is not finished until the catalog change it describes is durable on the device. The vault awaits

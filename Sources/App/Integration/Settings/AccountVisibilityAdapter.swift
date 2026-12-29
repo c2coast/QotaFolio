@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import Observation
-import QotaFolioModel
 import SwiftUI
 import QotaFolioKit
 

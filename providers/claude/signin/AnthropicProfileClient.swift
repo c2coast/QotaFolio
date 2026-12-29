@@ -1,11 +1,10 @@
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// Asks Anthropic whose account a grant belongs to.
 ///
 /// One GET with the OAuth beta header and the app's User-Agent, and the answer normalised into
-/// `ProviderAccountIdentity`. No cache, no schedule, no retry — the caller decides when to
+/// `Account.ProviderIdentity`. No cache, no schedule, no retry — the caller decides when to
 /// ask, exactly as it does for usage.
 ///
 /// This never reads another application's credentials. It presents the access token
@@ -34,7 +33,7 @@ public nonisolated struct AnthropicProfileClient: ProviderIdentityFetching {
     self.log = log
   }
 
-  public func fetchIdentity(token: ValidAccessToken) async throws -> ProviderAccountIdentity {
+  public func fetchIdentity(token: ValidAccessToken) async throws -> Account.ProviderIdentity {
     guard let request = makeRequest(token: token) else {
       emit(outcome: .refused, status: nil, durationMS: nil)
       throw UsageProviderError.configuration

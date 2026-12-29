@@ -1,8 +1,8 @@
 import AppKit
+import Kit
 import OSLog
 import Panes
 import QotaFolioKit
-import QotaFolioModel
 
 /// The app, built once and held for as long as the process runs.
 @MainActor

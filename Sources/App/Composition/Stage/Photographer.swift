@@ -1,7 +1,6 @@
 #if DEBUG
 import AppKit
 import QotaFolioKit
-import QotaFolioModel
 
 /// The photographer: what a Debug build does on its own so a script can photograph the app. Its knobs,
 /// set in the environment:

@@ -3,7 +3,6 @@ import Kit
 import OSLog
 import Observation
 @testable import QotaFolioKit
-import QotaFolioModel
 import Synchronization
 import Testing
 
@@ -168,7 +167,7 @@ final class Launched {
     func asked() async {
         let moment = recording.moment
         let asked = catalog.accounts.filter { account in
-            guard case .connected = account.authorizationState,
+            guard case .connected = account.status,
                   let played = recording.accounts.first(where: { StageAccount.id(recording: recording.name, account: $0.name) == account.id })
             else { return false }
             return !played.answers.values.contains { $0.first == .hold }
@@ -177,12 +176,12 @@ final class Launched {
     }
 
     /// The account as the panel and the batteries say it, from what the app holds.
-    func now(_ account: AccountConfig, words: TimeWords) -> AccountNow {
-        AccountNow(Kit.Account(account), readings: polling.readings[account.id] ?? [], asked: polling.askings[account.id], words: words)
+    func now(_ account: Account, words: TimeWords) -> AccountNow {
+        AccountNow(account, readings: polling.readings[account.id] ?? [], asked: polling.askings[account.id], words: words)
     }
 
     /// The menu bar's strip of the `visible` accounts, drawn to the week, as its item makes it.
-    func strip(of visible: [AccountConfig], list: CatalogLoadState? = nil, words: TimeWords) -> Strip {
+    func strip(of visible: [Account], list: CatalogLoadState? = nil, words: TimeWords) -> Strip {
         let list: Strip.List = switch list ?? catalog.loadState {
         case .loading: .loading
         case .unreadable: .unreadable

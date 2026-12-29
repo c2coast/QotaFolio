@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 import Store
 
 /// The store as `qota` reads it, opened to read only: the accounts by the app's own rule, and while
@@ -35,13 +34,13 @@ public nonisolated struct StoredUsage: Sendable {
     }
 
     /// The accounts the person hid: not listed, but still real when a session's account is worked out.
-    public func hidden(_ hidden: Set<AccountID>) -> [Kit.Account] {
+    public func hidden(_ hidden: Set<AccountID>) -> [Account] {
         guard case .loaded(let listed) = accounts else { return [] }
-        return listed.filter { hidden.contains($0.id) }.map { Kit.Account($0) }
+        return listed.filter { hidden.contains($0.id) }
     }
 
-    public func visible(hiding hidden: Set<AccountID>) -> [Kit.Account] {
+    public func visible(hiding hidden: Set<AccountID>) -> [Account] {
         guard case .loaded(let listed) = accounts else { return [] }
-        return listed.filter { !hidden.contains($0.id) }.map { Kit.Account($0) }
+        return listed.filter { !hidden.contains($0.id) }
     }
 }

@@ -2,7 +2,6 @@ import Foundation
 import Kit
 import OSLog
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Testing
 
@@ -39,11 +38,11 @@ struct ReconnectTests {
         let vault: QotaFolioTokenVault
         let store: AccountsStore
 
-        convenience init(status: Kit.Account.Status, signIn: CredentialRevision) async throws {
+        convenience init(status: Account.Status, signIn: CredentialRevision) async throws {
             let folder = FileManager.default.temporaryDirectory.appending(path: "reconnect-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))
-            try await recorder.setAccounts([Kit.Account(
+            try await recorder.setAccounts([Account(
                 id: ReconnectTests.account, provider: .anthropic, name: "Work", order: 0, status: status,
                 identity: .init(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "work@example.com"))])
             for reading in ReconnectTests.held {
@@ -95,30 +94,28 @@ struct ReconnectTests {
         }
 
         /// What the coordinator does when a reconnect's sign-in lands, with the identity the provider gave.
-        func reconnect(signedIn: ProviderAccountIdentity?) {
+        func reconnect(signedIn: Account.ProviderIdentity?) {
             catalog.markConnected(Polls.claude, revision: ReconnectTests.second)
             Reconnect.settle(Polls.claude, signedIn: signedIn, catalog: catalog, store: store)
             store.reconcile(accounts: catalog.accounts, reauthenticated: [Polls.claude: ReconnectTests.second])
         }
 
         /// What the identity backfill does with the provider's later answer.
-        func backfill(answer: ProviderAccountIdentity?) {
+        func backfill(answer: Account.ProviderIdentity?) {
             Reconnect.settle(Polls.claude, signedIn: answer, catalog: catalog, store: store)
         }
 
         /// The store once every write is in and the polling has stopped, read again as a
         /// relaunch reads it: the account's readings, and the account.
-        func kept() async throws -> (readings: [SentReading], account: AccountConfig) {
+        func kept() async throws -> (readings: [SentReading], account: Account) {
             await quit()
             let reader = try Recorder(readingOnly: folder.appending(path: "history.sqlite"))
             defer {
                 try? reader.close()
                 try? FileManager.default.removeItem(at: folder)
             }
-            guard case .loaded(let accounts) = StoredAccounts(try await reader.accounts()), let account = accounts.only else {
-                throw StoredAccounts.Refused(description: "the store does not hold the one account")
-            }
-            return (try await reader.readings().first ?? [], account)
+            guard case .loaded(let accounts) = StoredAccounts(try await reader.accounts()) else { throw AccountCatalogTests.NotHeld() }
+            return (try await reader.readings().first ?? [], try #require(accounts.only, "the store holds one account"))
         }
     }
 
@@ -135,7 +132,7 @@ struct ReconnectTests {
         bench.reconnect(signedIn: Self.workRenamed)
         let kept = try await bench.kept()
         #expect(kept.readings == Self.held)
-        #expect(kept.account.providerIdentity == Self.workRenamed && !kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.workRenamed && !kept.account.identityInDoubt)
     }
 
     @Test("A reconnect to another account forgets the history, and the row takes the new identity once the forgetting is kept")
@@ -143,10 +140,10 @@ struct ReconnectTests {
         let bench = try await running()
         bench.reconnect(signedIn: Self.other)
         // The first of the forgetting's three writes: the row in doubt, its identity the earlier one.
-        #expect(bench.catalog.accounts.only?.providerIdentity == Self.work && bench.catalog.accounts.only?.identityInDoubt == true)
+        #expect(bench.catalog.accounts.only?.identity == Self.work && bench.catalog.accounts.only?.identityInDoubt == true)
         let kept = try await bench.kept()
         #expect(kept.readings == [])
-        #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.other && !kept.account.identityInDoubt)
     }
 
     @Test("A reconnect to another account takes the old account's numbers off the card at once, and one to the same keeps them")
@@ -196,7 +193,7 @@ struct ReconnectTests {
         history.restoreReadings()
         history.record(Polls.claude, Self.asking(of: Polls.claude, .noReading(.misconfigured)), answer: nil)
         func now() throws -> AccountNow {
-            AccountNow(Kit.Account(try #require(bench.catalog.accounts.only)), readings: bench.store.readings[Polls.claude] ?? [],
+            AccountNow(try #require(bench.catalog.accounts.only), readings: bench.store.readings[Polls.claude] ?? [],
                        asked: bench.store.askings[Polls.claude], words: TimeWords(timeZone: .gmt, now: Polls.moment))
         }
         if kept {
@@ -222,7 +219,7 @@ struct ReconnectTests {
         bench.reconnect(signedIn: nil)
         let kept = try await bench.kept()
         #expect(kept.readings == Self.held)
-        #expect(kept.account.providerIdentity == Self.work && kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.work && kept.account.identityInDoubt)
     }
 
     @Test("A reconnect of an account that never had an identity keeps the history and takes the new one")
@@ -232,7 +229,7 @@ struct ReconnectTests {
         bench.reconnect(signedIn: Self.other)
         let kept = try await bench.kept()
         #expect(kept.readings == Self.held)
-        #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.other && !kept.account.identityInDoubt)
     }
 
     @Test("The backfill's later answer of the same account clears the doubt and keeps the history, and asking again changes nothing")
@@ -244,7 +241,7 @@ struct ReconnectTests {
         bench.backfill(answer: Self.work)
         let kept = try await bench.kept()
         #expect(kept.readings == Self.held)
-        #expect(kept.account.providerIdentity == Self.work && !kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.work && !kept.account.identityInDoubt)
     }
 
     @Test("A crash after the forgetting's first write leaves the row in doubt, and the launch's asking again ends as a finished forgetting")
@@ -261,15 +258,16 @@ struct ReconnectTests {
         launched.backfill(answer: Self.other)
         let kept = try await launched.kept()
         #expect(kept.readings == [])
-        #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.other && !kept.account.identityInDoubt)
     }
 
     @Test("A sign-in the sweep repairs at launch keeps the history in doubt, and a later answer of another account forgets it then")
     func theLaunchRepair() async throws {
         // Work's sign-in failed on the first revision, and the second landed before a crash recorded it.
         let bench = try await Bench(status: .needsSignIn(failedRevision: Polls.revision.rawValue.uuidString), signIn: Self.second)
-        let records = bench.catalog.accounts.map {
-            CredentialReconcileRecord(reference: $0.credentialReference, accountID: $0.id, provider: $0.provider, failedRevision: Polls.revision)
+        let records = try bench.catalog.accounts.map {
+            CredentialReconcileRecord(reference: try #require(CredentialReference(accountID: $0.id)), accountID: $0.id, provider: $0.provider,
+                                      failedRevision: Polls.revision)
         }
         let outcome = await bench.vault.reconcile(records)
         #expect(outcome == .completed(reauthenticated: [Polls.claude: Self.second]))
@@ -279,13 +277,13 @@ struct ReconnectTests {
             Reconnect.settle(id, signedIn: nil, catalog: bench.catalog, store: bench.store)
         }
         bench.store.reconcile(accounts: bench.catalog.accounts, reauthenticated: repaired)
-        #expect(bench.catalog.accounts.only?.authorizationState == .connected)
+        #expect(bench.catalog.accounts.only?.status == .connected)
         #expect(bench.catalog.accounts.only?.identityInDoubt == true)
 
         bench.backfill(answer: Self.other)
         let kept = try await bench.kept()
         #expect(kept.readings == [])
-        #expect(kept.account.providerIdentity == Self.other && !kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.other && !kept.account.identityInDoubt)
     }
 }
 

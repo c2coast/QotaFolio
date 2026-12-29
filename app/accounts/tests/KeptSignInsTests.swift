@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Testing
 
@@ -20,7 +19,7 @@ struct KeptSignInsTests {
     static let orphan = CredentialReference(rawValue: "account/00000000-0000-4000-8000-00000000000F")
 
     static func kept(_ id: String, _ name: String, order: Int, status: Kit.Account.Status) -> Kit.Account {
-        Kit.Account(id: Kit.AccountID(id), provider: .anthropic, name: name, order: order, status: status, identity: nil)
+        Kit.Account(id: AccountID(id), provider: .anthropic, name: name, order: order, status: status, identity: nil)
     }
 
     /// Home's item holds the revision that was refused, so it still needs a sign-in. Studio's holds a later one, a

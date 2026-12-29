@@ -1,6 +1,6 @@
 import ClaudeCode
 import Foundation
-import QotaFolioModel
+import Kit
 
 /// Uninstall's table: every place QotaFolio puts on a Mac, with how each goes. Uninstall QotaFolio…, in Settings, runs
 /// the table after it has stopped the polling and deleted the sign-ins, and before it unregisters the login item,

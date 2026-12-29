@@ -2,7 +2,6 @@ import Foundation
 import Kit
 import Observation
 import OSLog
-import QotaFolioModel
 
 /// The Collector: each account's numbers, kept fresh by one loop for each account.
 ///
@@ -133,7 +132,7 @@ import QotaFolioModel
 
     // MARK: - The accounts
 
-    public func reconcile(accounts: [AccountConfig], reauthenticated: [AccountID: CredentialRevision]) {
+    public func reconcile(accounts: [Account], reauthenticated: [AccountID: CredentialRevision]) {
         let incoming = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0) })
         precondition(incoming.count == accounts.count, "duplicate account IDs in polling reconcile")
 
@@ -145,13 +144,13 @@ import QotaFolioModel
         }
         var attended: [AccountID] = []
         for account in accounts {
-            guard let before = loops[account.id]?.config else {
+            guard let before = loops[account.id]?.account else {
                 loops[account.id] = AccountLoop(account)
                 attended.append(account.id)
                 continue
             }
             precondition(before.provider == account.provider, "provider changes require remove and add with a fresh account ID")
-            loops[account.id]?.config = account
+            loops[account.id]?.account = account
 
             if reauthenticated[account.id] != nil {
                 // The history stays, and the card says it until the new sign-in's first reading. Whether it is
@@ -161,7 +160,7 @@ import QotaFolioModel
                 loops[account.id]?.reconnected()
                 history?.signedInAgain(account.id)
                 attended.append(account.id)
-            } else if case .connected = before.authorizationState, case .needsReauthentication = account.authorizationState {
+            } else if case .connected = before.status, case .needsSignIn = account.status {
                 loops[account.id]?.cancel()
                 // Only a new sign-in, or the next launch, has it asked again: a catalog that merely says connected does not.
                 loops[account.id]?.last = .noReading(.needsSignIn)

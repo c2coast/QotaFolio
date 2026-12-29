@@ -1,7 +1,7 @@
 import Foundation
+import Kit
 import OSLog
 import QotaFolioKit
-import QotaFolioModel
 
 nonisolated final class ProductionRedactingLogger: RedactingLog, Sendable {
     // The running bundle's identifier, not the shipping one, so a `.dev` build's lines land in

@@ -14,7 +14,7 @@ export const providers = folders.map((name) => `${name[0].toUpperCase()}${name.s
 export const signins = folders.flatMap((name) => [
   {
     folder: `providers/${name}/signin/`,
-    imports: ["CryptoKit", "Foundation", "Kit", "Network", "QotaFolioModel"],
+    imports: ["CryptoKit", "Foundation", "Kit", "Network"],
     importFix: "A sign-in flow opens the provider's page through the browser it is handed, hears the answer, and trades it for tokens over the transport it is handed, at the addresses its provider.json names in Kit's catalog. What reaches the Mac is in app/signin/system/.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A sign-in flow sends through the transport it is handed. app/collector/system/ holds the URLSession transport." },
@@ -26,7 +26,7 @@ export const signins = folders.flatMap((name) => [
   },
   {
     folder: `providers/${name}/signin/tests/`,
-    imports: ["Foundation", "QotaFolioKit", "QotaFolioModel", "Testing"],
+    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
     importFix: "A sign-in flow's tests run its pure pieces on answers written by hand, and need nothing else.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of a sign-in flow reaches no server. Hand the piece the answer." },

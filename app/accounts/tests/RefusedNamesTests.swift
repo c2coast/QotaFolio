@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Testing
 
@@ -74,6 +73,16 @@ struct RefusedNamesTests {
         #expect(catalog.loadState == .unreadable && reconnected.isEmpty)
         #expect(catalog.recoveryAdvisory == .credentialsWithoutCatalog(count: 1))
         #expect(store.items == [Self.kept: Bench.fresh])
+    }
+
+    /// The door keeps such an account out of the catalog. Were one in it, a sweep that left it out would delete its sign-in.
+    @Test("The sweep asks nothing of any account when one of them has such an id")
+    func theSweep() {
+        let work = Account(id: AccountID("00000000-0000-4000-8000-00000000000A"), provider: .anthropic, name: "Work", order: 0,
+                           status: .connected, identity: nil)
+        let home = Account(id: Self.lowered, provider: .anthropic, name: "Home", order: 1, status: .connected, identity: nil)
+        #expect(LaunchSweep.records(from: [work])?.map(\.reference) == [Self.kept])
+        #expect(LaunchSweep.records(from: [work, home]) == nil)
     }
 }
 

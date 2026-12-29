@@ -1,5 +1,6 @@
 import Foundation
-import QotaFolioModel
+import Kit
+import QotaFolioKit
 import Testing
 
 /// The names the release owns, written out by hand from version 1.0.0, and the development build's apart

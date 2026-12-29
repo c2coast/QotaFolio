@@ -1,7 +1,6 @@
 import CryptoKit
 import Foundation
 import Kit
-import QotaFolioModel
 
 public nonisolated enum DiagOperation: String, Sendable { case performStore, refresh, revoke, profileGET, deviceAuthStart, deviceAuthPoll, exchange, keychainRead, keychainWrite, catalogLoad, catalogPersist, reconcile, quiesce, endpointAdmission }
 

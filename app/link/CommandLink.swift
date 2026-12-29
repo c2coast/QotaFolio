@@ -1,6 +1,6 @@
 import Darwin
 import Foundation
-import QotaFolioModel
+import Kit
 
 /// The link to the app's own `qota`: `~/.local/bin/qota`, where Claude Code's own installer puts `claude`.
 /// The Claude Code plugin runs `qota usage` through it, and a person's terminal finds `qota` there.

@@ -1,5 +1,5 @@
 import AppKit
-import QotaFolioModel
+import Kit
 
 
 @MainActor public final class AppKitStatusItemSurface: NSObject, StatusItemSurface, NSMenuDelegate {

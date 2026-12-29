@@ -1,4 +1,3 @@
-import QotaFolioModel
 import SwiftUI
 import Kit
 import Graph

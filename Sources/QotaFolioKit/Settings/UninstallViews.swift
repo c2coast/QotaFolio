@@ -1,5 +1,5 @@
+import Kit
 import Panes
-import QotaFolioModel
 import SwiftUI
 
 /// Uninstall's three screens in Settings: the confirmation, which says what goes and what stays before anything goes;

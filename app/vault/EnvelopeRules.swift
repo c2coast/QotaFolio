@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// What an envelope is made from, what it hands out, when it must be refreshed, and what a refresh
 /// makes of it. Pure: the clock and the provider's answer come in as values. The bytes the envelope

@@ -3,7 +3,6 @@ import Health
 import Hub
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// The app's side of the Health list: where it reads each fact, and the text that `qota doctor` gets through the app's
@@ -14,15 +13,15 @@ struct HealthHostTests {
     nonisolated static let work = AccountID("00000000-0000-4000-8000-0000000000E1")
     nonisolated static let home = AccountID("00000000-0000-4000-8000-0000000000E2")
 
-    static func config(_ id: AccountID, _ name: String, _ state: AccountAuthorizationState, _ order: Int) -> AccountConfig {
-        AccountConfig(id: id, name: name, provider: .anthropic, credentialReference: CredentialReference(accountID: id)!, displayOrder: order, authorizationState: state)
+    static func config(_ id: AccountID, _ name: String, _ status: Account.Status, _ order: Int) -> Account {
+        Account(id: id, provider: .anthropic, name: name, order: order, status: status, identity: nil)
     }
 
     /// Work signed in and Home refused, the Deck off, the panes not allowed, a login item waiting, and Claude Code not connected.
     static func host(refusal: @escaping @MainActor (AccountID) -> String? = { _ in nil }) -> HealthHost {
         HealthHost(
             version: "1.12.0",
-            accounts: { [config(work, "Work", .connected, 0), config(home, "Home", .needsReauthentication(failedRevision: nil), 1)] },
+            accounts: { [config(work, "Work", .connected, 0), config(home, "Home", .needsSignIn(failedRevision: nil), 1)] },
             newestReadings: { [] },
             refusal: refusal,
             deckIsOn: { false },

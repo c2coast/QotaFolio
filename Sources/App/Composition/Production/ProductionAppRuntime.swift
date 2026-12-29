@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import Kit
 import OSLog
-import QotaFolioModel
 import SwiftUI
 import QotaFolioKit
 

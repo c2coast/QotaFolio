@@ -1,9 +1,8 @@
 import Kit
 import Observation
-import QotaFolioModel
 
 @MainActor public protocol AccountCataloging: AnyObject, Sendable, Observable {
-  var accounts: [AccountConfig] { get }             // ordered by displayOrder. Pending-add reservations do NOT appear here
+  var accounts: [Account] { get }             // in their `order`, from 0. Pending-add reservations do NOT appear here
   var pendingReservationCount: Int { get }          // reservations count toward the ≤5 cap and the "N of 5" header via THIS, so no ghost row renders mid-add and the strip never sees a snapshot-less account
   // What the store said of the accounts at launch, and whether every write since has committed:
   // `.missing` (it never held an account), `.loaded`, or `.unreadable` (it could not say, or a write
@@ -39,7 +38,7 @@ import QotaFolioModel
   // makes `ProviderIdentityEnrollment` able to say "you already added this account": a row with no
   // identity cannot take part in that check, and a row whose provider was never asked
   // starts without one. Only `Reconnect.settle` calls it, with what the reconnect rule decided.
-  func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: AccountID)
+  func recordProviderIdentity(_ identity: Account.ProviderIdentity?, inDoubt: Bool, for id: AccountID)
   // Every catalog mutation is optimistic in memory and durable later, because the write runs on the
   // store's own queue and this protocol is @MainActor. This waits for the outcome of every write
   // scheduled BEFORE the call. It never waits on a write scheduled after it, so it cannot chase a

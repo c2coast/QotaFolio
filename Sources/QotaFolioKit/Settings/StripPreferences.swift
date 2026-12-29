@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import QotaFolioModel
 import SwiftUI
 
 /// Which quantity a person wants the menu-bar batteries drawn to: what this session lets them

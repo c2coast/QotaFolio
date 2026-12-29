@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import Observation
-import QotaFolioModel
 import Store
 
 /// The accounts every part of the app reads, kept in the store.
@@ -24,7 +23,7 @@ import Store
 /// that changes nothing writes nothing.
 @MainActor @Observable
 public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateSink {
-    public private(set) var accounts: [AccountConfig] = []
+    public private(set) var accounts: [Account] = []
     public private(set) var pendingReservationCount = 0
     public private(set) var loadState: CatalogLoadState = .loading
     public private(set) var recoveryAdvisory: CatalogRecoveryAdvisory?
@@ -70,8 +69,8 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         case .missing:
             loadState = .missing
             emitLoad(.ok, "catalog.missing")
-        case .loaded(let configs):
-            accounts = Self.normalized(configs)
+        case .loaded(let held):
+            accounts = Self.renumbered(held)
             loadState = .loaded
             emitLoad(.ok, "catalog.loaded")
         case .unreadable:
@@ -93,11 +92,9 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         guard accounts.count + pendingReservationCount < qotaFolioMaximumAccounts else {
             throw AccountCatalogError.accountLimitReached(maximum: qotaFolioMaximumAccounts)
         }
-        // The id is the UUID in upper case, as the store keeps it, and the sign-in's name is made from the same UUID.
-        let uuid = UUID()
-        let id = AccountID(uuid.uuidString)
-        reservations[id] = Reservation(name: name.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider,
-                                       reference: CredentialReference(uuid: uuid))
+        // The id is a UUID in upper case, as the store keeps it, and the sign-in is named from it.
+        let id = AccountID(UUID().uuidString)
+        reservations[id] = Reservation(name: name.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider)
         pendingReservationCount = reservations.count
         return id
     }
@@ -108,11 +105,8 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         guard takesChanges else { throw AccountCatalogError.catalogUnreadable }
         guard let reservation = reservations.removeValue(forKey: pendingID) else { return }
         pendingReservationCount = reservations.count
-        accounts.append(AccountConfig(
-            id: pendingID, name: reservation.name, provider: reservation.provider,
-            credentialReference: reservation.reference, displayOrder: accounts.count,
-            authorizationState: .connected))
-        accounts = Self.normalized(accounts)
+        accounts.append(Account(id: pendingID, provider: reservation.provider, name: reservation.name,
+                                order: accounts.count, status: .connected, identity: nil))
         lineage[pendingID] = revision
         scheduleWrite(attributedTo: pendingID)
     }
@@ -124,7 +118,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     public func remove(_ id: AccountID) {
         guard takesChanges, accounts.contains(where: { $0.id == id }) else { return }
-        accounts = Self.normalized(accounts.filter { $0.id != id })
+        accounts = Self.renumbered(accounts.filter { $0.id != id })
         lineage[id] = nil
         reasons[id] = nil
         scheduleWrite(attributedTo: id)
@@ -141,11 +135,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     public func reorder(_ orderedIDs: [AccountID]) {
         guard takesChanges, orderedIDs.count == accounts.count, Set(orderedIDs) == Set(accounts.map(\.id)) else { return }
         let byID = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0) })
-        let reordered = orderedIDs.enumerated().map { offset, id in
-            var account = byID[id]!
-            account.displayOrder = offset
-            return account
-        }
+        let reordered = Self.renumbered(orderedIDs.map { byID[$0]! })
         guard reordered != accounts else { return }
         accounts = reordered
         scheduleWrite(attributedTo: nil)
@@ -153,10 +143,10 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     /// Records which provider account a row's grant belongs to, and whether that is in doubt, as the
     /// reconnect rule decided. A row that already carries both is left alone, and nothing is written.
-    public func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: AccountID) {
+    public func recordProviderIdentity(_ identity: Account.ProviderIdentity?, inDoubt: Bool, for id: AccountID) {
         guard let index = accounts.firstIndex(where: { $0.id == id }),
-              accounts[index].providerIdentity != identity || accounts[index].identityInDoubt != inDoubt else { return }
-        accounts[index].providerIdentity = identity
+              accounts[index].identity != identity || accounts[index].identityInDoubt != inDoubt else { return }
+        accounts[index].identity = identity
         accounts[index].identityInDoubt = inDoubt
         if takesChanges { scheduleWrite(attributedTo: id) }
     }
@@ -166,7 +156,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     /// only when the catalog takes changes.
     public func markConnected(_ id: AccountID, revision: CredentialRevision) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
-        accounts[index].authorizationState = .connected
+        accounts[index].status = .connected
         lineage[id] = revision
         reasons[id] = nil
         if takesChanges { scheduleWrite(attributedTo: id) }
@@ -181,7 +171,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     private func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?, reason: String?) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         if let failedRevision, let current = lineage[id], current != failedRevision { return }
-        accounts[index].authorizationState = .needsReauthentication(failedRevision: failedRevision)
+        accounts[index].status = .needsSignIn(failedRevision: failedRevision?.stored)
         reasons[id] = reason
         if takesChanges { scheduleWrite(attributedTo: id) }
     }
@@ -238,7 +228,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         }
         let pending = snapshot()
         do {
-            try await recorder.setAccounts(pending.accounts.map { Kit.Account($0) })
+            try await recorder.setAccounts(pending.accounts)
             if loadState == .missing { loadState = .loaded }
             kept = pending
             for id in attribution { emitPersist(.ok, "catalog.persisted", id) }
@@ -254,16 +244,14 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         Snapshot(accounts: accounts, lineage: lineage)
     }
 
-    /// Ordered by place, then by id, and renumbered from 0.
-    static func normalized(_ source: [AccountConfig]) -> [AccountConfig] {
-        source
-            .sorted { ($0.displayOrder, $0.id.rawValue) < ($1.displayOrder, $1.id.rawValue) }
-            .enumerated()
-            .map { offset, value in
-                var account = value
-                account.displayOrder = offset
-                return account
-            }
+    /// The accounts in the order given, renumbered from 0. The Recorder reads them ordered by place, and
+    /// two at one place by their ids.
+    private static func renumbered(_ source: [Account]) -> [Account] {
+        source.enumerated().map { place, account in
+            var account = account
+            account.order = place
+            return account
+        }
     }
 
     private func emitLoad(_ outcome: DiagOutcome, _ code: StaticString) {
@@ -278,13 +266,12 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
     private struct Reservation {
         let name: String
         let provider: Provider
-        let reference: CredentialReference
     }
 
     /// Exactly what a write keeps: the rows and the lineage of their sign-ins. Not the load state, the
     /// advisory or the reservations, none of which is in the store.
     private struct Snapshot {
-        let accounts: [AccountConfig]
+        let accounts: [Account]
         let lineage: [AccountID: CredentialRevision]
     }
 }

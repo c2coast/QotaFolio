@@ -1,10 +1,10 @@
-import QotaFolioModel
+import Kit
 import SwiftUI
 
 @MainActor public func projectedVisibleAccounts(
-    _ accounts: [AccountConfig],
+    _ accounts: [Account],
     using visibility: any AccountVisibilityControlling
-) -> [AccountConfig] {
+) -> [Account] {
     accounts.filter { visibility.isVisible($0.id) }
 }
 
@@ -215,7 +215,7 @@ public struct PanelContentView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var presentedAccounts: [AccountConfig] {
+    private var presentedAccounts: [Account] {
         projectedVisibleAccounts(catalog.accounts, using: visibility)
     }
 

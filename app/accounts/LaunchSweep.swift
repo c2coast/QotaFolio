@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// The launch's sweep of the Keychain, once the accounts are read: `run` takes the accounts the
 /// catalog loaded and the items the vault finds, and repairs the Keychain only where this launch
@@ -10,26 +9,35 @@ public nonisolated enum LaunchSweep {
     /// by account, for the launch to settle and hand to the polling.
     @MainActor
     public static func run(catalog: any AccountCataloging, vault: QotaFolioTokenVault) async -> [AccountID: CredentialRevision] {
-        let records = records(from: catalog.accounts)
+        guard let records = records(from: catalog.accounts) else {
+            catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
+            return [:]
+        }
         return await apply(catalog: catalog, vault: vault, records: records, scan: await vault.scanStoredCredentials())
     }
 
+    /// What the sweep asks of each account, or nil when an account's id names no sign-in. The sweep then does not run,
+    /// because without that account's record it would take the account's sign-in for one that nobody names and delete it.
+    /// The door in `StoredAccounts` lets no such account in.
     static func records(
-        from accounts: [AccountConfig]
-    ) -> [CredentialReconcileRecord] {
-        accounts.map { account in
-            let failedRevision: CredentialRevision? = if case .needsReauthentication(let revision) = account.authorizationState {
-                revision
+        from accounts: [Account]
+    ) -> [CredentialReconcileRecord]? {
+        var records: [CredentialReconcileRecord] = []
+        for account in accounts {
+            guard let reference = CredentialReference(accountID: account.id) else { return nil }
+            let failedRevision: CredentialRevision? = if case .needsSignIn(let refused?) = account.status {
+                CredentialRevision(stored: refused)
             } else {
                 nil
             }
-            return CredentialReconcileRecord(
-                reference: account.credentialReference,
+            records.append(CredentialReconcileRecord(
+                reference: reference,
                 accountID: account.id,
                 provider: account.provider,
                 failedRevision: failedRevision
-            )
+            ))
         }
+        return records
     }
 
     /// Startup credential reconciliation, and the one rule that makes it safe to run: this launch

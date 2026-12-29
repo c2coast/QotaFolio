@@ -1,6 +1,6 @@
 import Foundation
+import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// Whose account a ChatGPT grant is: a digest of the account id its token carries. The digest is the key the
@@ -11,7 +11,7 @@ struct AccountIdentityTests {
     @Test("The key is the SHA-256 of the account id, in hex, and nothing else of the grant")
     func digest() throws {
         let identity = try #require(OpenAIAccountIdentity.make(chatGPTAccountID: SecretString("acct_abc")))
-        #expect(identity == ProviderAccountIdentity(
+        #expect(identity == Account.ProviderIdentity(
             accountKey: "sha256:89bf4163704db27ea35e95732ffc67fd066329ff45c7a23c15adea9c4c8757a8",
             organizationKey: nil,
             emailAddress: nil

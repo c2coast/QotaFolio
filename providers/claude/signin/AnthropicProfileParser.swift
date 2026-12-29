@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioModel
+import Kit
 
 /// Reads `GET /api/oauth/profile`, which is the only way to learn whose account a grant is.
 ///
@@ -12,7 +12,7 @@ import QotaFolioModel
 /// account UUID is the identity, and a response without one tells the app nothing it can
 /// use.
 public nonisolated enum AnthropicProfileParser {
-  public static func parse(_ body: Data) throws -> ProviderAccountIdentity {
+  public static func parse(_ body: Data) throws -> Account.ProviderIdentity {
     guard body.count <= AnthropicWire.profileMaxResponseBytes else {
       throw UsageProviderError.invalidPayload
     }
@@ -28,7 +28,7 @@ public nonisolated enum AnthropicProfileParser {
       throw UsageProviderError.invalidPayload
     }
 
-    return ProviderAccountIdentity(
+    return Account.ProviderIdentity(
       accountKey: accountKey,
       organizationKey: nonEmpty(dto.organizationUUID),
       emailAddress: nonEmpty(dto.emailAddress)

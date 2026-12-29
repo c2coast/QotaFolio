@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
+import Kit
 import QotaFolioKit
-import QotaFolioModel
 
 extension AppEdges {
     /// The stage's edges for a lane: the recording named by `QOTAFOLIO_RECORDING`, its player as the

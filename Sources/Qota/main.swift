@@ -3,7 +3,6 @@ import Foundation
 import Health
 import Hub
 import Kit
-import QotaFolioModel
 
 // `qota` — QotaFolio's terminal command.
 //

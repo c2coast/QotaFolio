@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
-import QotaFolioModel
 import Testing
 
 /// The sweep at launch, as the runtime sees it: what it scanned, what it did to the items, what it told

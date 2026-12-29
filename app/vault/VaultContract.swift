@@ -1,6 +1,5 @@
 // What the vault is asked to keep, what it answers, and what it says when it cannot. The vault is `QotaFolioTokenVault`.
 import Kit
-import QotaFolioModel
 
 public nonisolated enum TokenVaultError: Error, Sendable {
   case credentialStoreInProgress                                  // a performStore attempt is already active for this account. UNREACHABLE from poller paths — the poller only calls getValidToken/refreshAfterUnauthorized, which never contend for the store slot. Poller: Debug assert + treat as .noReading(.unavailable); never a suspend.

@@ -1,5 +1,4 @@
 import Panes
-import QotaFolioModel
 import SwiftUI
 
 public struct SettingsGeneralSection: View {

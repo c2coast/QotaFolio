@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// The reconnect rule: what the identity of an account's sign-in says of the history the account holds.
 ///
@@ -26,7 +25,7 @@ public nonisolated enum Reconnect: Equatable, Sendable {
     /// - Parameters:
     ///   - kept: the identity the row holds, the earlier sign-in's.
     ///   - signedIn: the identity the provider gave for the row's sign-in, or nil when it did not answer.
-    public init(kept: ProviderAccountIdentity?, signedIn: ProviderAccountIdentity?) {
+    public init(kept: Account.ProviderIdentity?, signedIn: Account.ProviderIdentity?) {
         switch (kept, signedIn) {
         case (nil, _):
             // The earlier sign-in never said whose it was, and it is gone, so nothing can ever be compared.
@@ -49,24 +48,24 @@ public nonisolated enum Reconnect: Equatable, Sendable {
     /// have. The forgetting takes its place among the store's writes at the call, before the caller
     /// resets the polling's lineage, so no reading of the new sign-in goes in ahead of it.
     @discardableResult
-    public static func settle(_ id: AccountID, signedIn: ProviderAccountIdentity?,
+    public static func settle(_ id: AccountID, signedIn: Account.ProviderIdentity?,
                               catalog: any AccountCataloging, store: any AccountsStoring) -> Reconnect? {
         guard let row = catalog.accounts.first(where: { $0.id == id }) else { return nil }
-        let verdict = Reconnect(kept: row.providerIdentity, signedIn: signedIn)
+        let verdict = Reconnect(kept: row.identity, signedIn: signedIn)
         switch verdict {
         case .keep:
             catalog.recordProviderIdentity(signedIn, inDoubt: false, for: id)
         case .forget:
-            let kept = row.providerIdentity
+            let kept = row.identity
             catalog.recordProviderIdentity(kept, inDoubt: true, for: id)
             store.forgetHistory(id, after: { await catalog.drainPendingCommits() }) {
                 // A later sign-in that changed the row meanwhile has settled it by the rule itself.
                 guard let now = catalog.accounts.first(where: { $0.id == id }),
-                      now.providerIdentity == kept, now.identityInDoubt else { return }
+                      now.identity == kept, now.identityInDoubt else { return }
                 catalog.recordProviderIdentity(signedIn, inDoubt: false, for: id)
             }
         case .doubt:
-            catalog.recordProviderIdentity(row.providerIdentity, inDoubt: true, for: id)
+            catalog.recordProviderIdentity(row.identity, inDoubt: true, for: id)
         }
         return verdict
     }

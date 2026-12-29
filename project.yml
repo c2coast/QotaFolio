@@ -118,6 +118,8 @@ targets:
       - app/providers/Catalog.swift
       # The app's one clock, which qota compiles too.
       - app/clock
+      # The identity of the process that runs, which qota compiles too. Its names are Kit's.
+      - app/identity
       # One running copy of the app, version 1.0.0's settings carried once, the accounts a person hid, which qota
       # compiles too, and where the Deck's page is in the bundle. The app calls each at its launch.
       - path: app/lease
@@ -185,7 +187,6 @@ targets:
       - { target: DeckWindow, link: true }
       - { target: ITerm2, link: true }
       - { target: Panes, link: true }
-      - { target: QotaFolioModel, link: true }
       - { package: Sparkle, product: Sparkle }
       - { package: GRDB, product: GRDB-dynamic }
     settings:
@@ -197,7 +198,7 @@ targets:
 
   # `qota`: the terminal command. Reads the accounts and their readings from the store through the
   # Recorder opened to read only, and the hidden accounts from the app's preferences domain, and
-  # says each account in Kit's words as the app does. It links QotaFolioModel and Kit statically, into its own
+  # says each account in Kit's words as the app does. It links Kit statically, into its own
   # binary, and GRDB as the framework the app embeds, which it finds at @executable_path/../Frameworks.
   # It ships inside the app at Contents/MacOS/qota. It links Hub for `qota room` and `qota doctor`, which ask the running app's hub
   # over its socket, and Health for the line that says the app is not running. No daemon, no network, never a token.
@@ -210,11 +211,12 @@ targets:
         excludes: ["tests/**"]
       - app/accounts/StoredAccounts.swift
       - app/accounts/StoredUsage.swift
+      # The identity that the app around qota declares.
+      - app/identity
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
       - app/clock
       - app/stage/StageClock.swift
     dependencies:
-      - { target: QotaFolioModel }
       - { target: Kit }
       - { target: Store }
       - { target: Hub }
@@ -242,7 +244,6 @@ targets:
     dependencies:
       - { target: QotaFolioKit, embed: true }
       # The framework carries these libraries, so the app compiles against their modules and links none.
-      - { target: QotaFolioModel, link: false }
       - { target: Panes, link: false }
       - { target: qota, embed: true, copy: { destination: executables } }
       - { package: Sparkle, product: Sparkle, link: false }
@@ -584,19 +585,6 @@ targets:
           stamp_tmp.write_text(stamp_text)
           stamp_tmp.replace(stamp_path)
           PYTHON
-
-  # The old tree's library, in Sources/: the app's identity, an account in the old tree's words, and what the menu bar
-  # shows. QotaFolioKit links it into the app, once, and qota links its own.
-  QotaFolioModel:
-    type: library.static
-    platform: macOS
-    sources:
-      - Sources/QotaFolioModel
-    dependencies:
-      - { target: Kit }
-    settings:
-      base:
-        SKIP_INSTALL: "YES"
 
   # The new tree's pure Swift: the values and the Engine. Foundation only, no clock, no files.
   # QotaFolioKit links it into the app, once; qota and tools/forecast link their own.
@@ -980,7 +968,6 @@ targets:
       # Each provider's sign-in tests are in project-providers.yml.
     dependencies:
       - { target: QotaFolioKit }
-      - { target: QotaFolioModel, link: false }
       # The tests read tables that no reader reads yet, through GRDB, which is a framework and so has one copy.
       - { package: GRDB, product: GRDB-dynamic }
       - { target: Kit, link: false }
@@ -1092,7 +1079,6 @@ targets:
       - { target: Kit, link: false }
       - { target: Health, link: false }
       - { target: Graph, link: false }
-      - { target: QotaFolioModel, link: false }
     settings:
       base:
         # An identity of its own, a lane's, in the binary: the app's code asks its bundle for one, and the tool keeps

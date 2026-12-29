@@ -2,7 +2,6 @@ import Foundation
 import Kit
 import OSLog
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Synchronization
 import Testing
@@ -28,10 +27,9 @@ enum Polls {
                      access: "codex-access-1", refresh: "codex-refresh-1", expiresAt: moment + 25_200, providerAccount: "codex-workspace-1"),
     ]
 
-    static func config(_ id: AccountID) -> AccountConfig {
-        AccountConfig(id: id, name: id == claude ? "Work" : "Home", provider: id == claude ? .anthropic : .openai,
-                      credentialReference: CredentialReference(accountID: id)!, displayOrder: id == claude ? 0 : 1,
-                      authorizationState: .connected)
+    static func config(_ id: AccountID) -> Account {
+        Account(id: id, provider: id == claude ? .anthropic : .openai, name: id == claude ? "Work" : "Home",
+                order: id == claude ? 0 : 1, status: .connected, identity: nil)
     }
 
     /// The store on the servers given, with their clock, knowing the accounts given and recording into a store of

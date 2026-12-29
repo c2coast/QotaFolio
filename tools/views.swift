@@ -2,7 +2,6 @@ import AppKit
 import Health
 import Kit
 import Observation
-import QotaFolioModel
 import QotaFolioKit
 import SwiftUI
 
@@ -18,7 +17,7 @@ struct Moment {
 }
 
 let sessions = SessionsFact(count: 0, onUnknownAccount: 0, withoutWeek: 0)
-let work = AccountFact(id: Kit.AccountID("work"), name: "Work", provider: "Anthropic", signedIn: true)
+let work = AccountFact(id: AccountID("work"), name: "Work", provider: "Anthropic", signedIn: true)
 let moments = [
     Moment(name: "first-launch", facts: HealthFacts(
         accounts: [], connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
@@ -33,7 +32,7 @@ let moments = [
         accounts: [], connection: .readOnly, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
         updating: .readOnly, login: .off, sessions: sessions)),
     Moment(name: "broken", facts: HealthFacts(
-        accounts: [work, AccountFact(id: Kit.AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
+        accounts: [work, AccountFact(id: AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
         connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
         updating: .failing("The update feed did not answer."), login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
     Moment(name: "not-the-release", facts: HealthFacts(
@@ -43,7 +42,7 @@ let moments = [
 
 /// The panel's parts that the empty state reads, at a first launch: no account, and nothing at work.
 @MainActor @Observable final class NoAccounts: AccountCataloging, AccountsStoring, AddFlowPresenting {
-    var accounts: [AccountConfig] = []
+    var accounts: [Account] = []
     var pendingReservationCount = 0
     var loadState = CatalogLoadState.loaded
     var recoveryAdvisory: CatalogRecoveryAdvisory?
@@ -56,7 +55,7 @@ let moments = [
     func reorder(_ orderedIDs: [AccountID]) {}
     func markConnected(_ id: AccountID, revision: CredentialRevision) {}
     func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?) {}
-    func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: AccountID) {}
+    func recordProviderIdentity(_ identity: Account.ProviderIdentity?, inDoubt: Bool, for id: AccountID) {}
     func drainPendingCommits() async {}
 
     var hasAccount = false
@@ -66,7 +65,7 @@ let moments = [
     var askings: AccountAskings = [:]
     func start() {}
     func stop() {}
-    func reconcile(accounts: [AccountConfig], reauthenticated: [AccountID: CredentialRevision]) {}
+    func reconcile(accounts: [Account], reauthenticated: [AccountID: CredentialRevision]) {}
     func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void) {}
     func setPanelVisible(_ visible: Bool) {}
     func reportWork(on accounts: Set<AccountID>) {}

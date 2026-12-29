@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 @testable import Store
 import Testing
 
@@ -150,14 +149,11 @@ struct MigrationTests {
             switch self {
             case .sixAccounts:
                 try folder.writeCatalog((0..<6).map { k in
-                    let id = AccountID(UUID().uuidString)
-                    return AccountConfig(id: id, name: "A\(k)", provider: .anthropic, credentialReference: CredentialReference(accountID: id)!,
-                                         displayOrder: k, authorizationState: .connected)
+                    Account(id: AccountID(UUID().uuidString), provider: .anthropic, name: "A\(k)", order: k, status: .connected, identity: nil)
                 })
             case .signInOfAnotherAccount:
-                try folder.writeCatalog([AccountConfig(id: Upgrade.home, name: "Home", provider: .openai,
-                                                       credentialReference: CredentialReference(accountID: Upgrade.work)!, displayOrder: 0,
-                                                       authorizationState: .connected)])
+                try folder.writeCatalog([Account(id: Upgrade.home, provider: .openai, name: "Home", order: 0, status: .connected, identity: nil)],
+                                        signIns: [Upgrade.home: Upgrade.work])
             case .failedRevisionWhileConnected:
                 // 1.0.0's encoder cannot write it, so the file is written as a hand would.
                 let id = "00000000-0000-4000-8000-00000000000B", revision = "00000000-0000-4000-8000-0000000000C0"

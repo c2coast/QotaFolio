@@ -31,7 +31,7 @@ export const health = [
   },
   {
     folder: "app/health/host/",
-    imports: ["Foundation", "Health", "Kit", "Panes", "QotaFolioModel"],
+    imports: ["Foundation", "Health", "Kit", "Panes"],
     importFix: "The app's side of the Health list reads each fact where the app keeps it, and hands the pure lines plain values. The lines are in app/health/.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The host is handed the connection, the login item and the accounts as functions. The app wires the real ones." },
@@ -42,7 +42,7 @@ export const health = [
   },
   {
     folder: "app/health/host/tests/",
-    imports: ["Foundation", "Health", "Hub", "Kit", "QotaFolioKit", "QotaFolioModel", "Store", "Testing"],
+    imports: ["Foundation", "Health", "Hub", "Kit", "QotaFolioKit", "Store", "Testing"],
     importFix: "The host's tests hand it closures in place of the Mac, ask it through the hub on a socket in a temporary folder, and run a refused sign-in from the vault through the catalog on a store there.",
     calls: [
       { call: "a permission", pattern: /\bAXIsProcessTrusted\w*|\bPaneAccess\b|\bSMAppService\b/g, fix: "A test hands the host the permission as a closure, and never reads the Mac's." },

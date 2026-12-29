@@ -2,7 +2,6 @@ import Foundation
 import Kit
 import Observation
 import QotaFolioKit
-import QotaFolioModel
 import Synchronization
 
 nonisolated enum TerminationWaitResult<Value: Sendable>: Sendable {
@@ -558,7 +557,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// the commit, and one `channel.id == attempt` check is enough.
     private func finishConnected(
         _ receipt: CredentialStoreReceipt,
-        identity: ProviderAccountIdentity?,
+        identity: Account.ProviderIdentity?,
         channel: Channel
     ) {
         guard channel.id == attempt else { return }
@@ -622,12 +621,12 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     private func fetchProviderIdentity(
         for accountID: AccountID,
         provider: Provider
-    ) async -> ProviderAccountIdentity? {
+    ) async -> Account.ProviderIdentity? {
         let vault = self.vault
         let source = makeIdentitySource(provider)
         let work = Task {
             guard let token = try? await vault.getValidToken(accountID: accountID) else {
-                return ProviderAccountIdentity?.none
+                return Account.ProviderIdentity?.none
             }
             return try? await source.fetchIdentity(token: token)
         }
@@ -654,7 +653,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// by the reconnect rule. This starts when a flow starts, which is many seconds before a
     /// grant comes back from a browser or a device code, so the answers are in place by the time
     /// they are read. Nothing waits for it.
-    private func beginProviderIdentityBackfill(_ awaiting: [AccountConfig]) {
+    private func beginProviderIdentityBackfill(_ awaiting: [Account]) {
         guard identityBackfillTask == nil, !awaiting.isEmpty else { return }
 
         identityBackfillTask = Task { @MainActor [weak self] in

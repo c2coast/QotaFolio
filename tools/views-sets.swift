@@ -1,7 +1,6 @@
 import AppKit
 import Kit
 import QotaFolioKit
-import QotaFolioModel
 import SwiftUI
 
 // The sets of pictures on a recording, each picture light and dark: the open panel, every tab of Settings, and each step

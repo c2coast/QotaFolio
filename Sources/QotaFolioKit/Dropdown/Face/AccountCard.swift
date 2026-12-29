@@ -1,6 +1,5 @@
 import Graph
 import Kit
-import QotaFolioModel
 import SwiftUI
 
 /// One account, one card: the provider's mark, the person's name for the account, the plan, and
@@ -12,7 +11,7 @@ import SwiftUI
 /// The card speaks to VoiceOver as one informational sentence, Kit's `AccountNow.spoken`, and keeps
 /// its controls — the actions menu and the state's own affordance — as their own elements beside it.
 struct AccountCard: View {
-    let account: AccountConfig
+    let account: Account
     /// What Kit says of the account at the present, built by the list.
     let now: AccountNow
     /// The words at the present, on the person's clock.
