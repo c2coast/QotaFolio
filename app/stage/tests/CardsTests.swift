@@ -58,7 +58,7 @@ struct CardsTests {
         defer { launched.remove() }
         await launched.asked()
         let personal = StageAccount.id(recording: "face", account: "Personal")
-        try launched.itemStore.delete(CredentialReference(accountID: personal))
+        try launched.itemStore.delete(CredentialReference(accountID: personal)!)
         launched.clock.advance(by: .seconds(300))
         let later = launched.recording.moment.addingTimeInterval(300)
         launched.polling.requestRefresh(personal)

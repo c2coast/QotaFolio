@@ -151,10 +151,10 @@ enum Upgrade {
     static let revision = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000C0")!)
 
     static let accounts = [
-        AccountConfig(id: work, name: "Work", provider: .anthropic, credentialReference: CredentialReference(accountID: work), displayOrder: 0,
+        AccountConfig(id: work, name: "Work", provider: .anthropic, credentialReference: CredentialReference(accountID: work)!, displayOrder: 0,
                       authorizationState: .connected,
                       providerIdentity: ProviderAccountIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "person@example.com")),
-        AccountConfig(id: home, name: "Home", provider: .openai, credentialReference: CredentialReference(accountID: home), displayOrder: 1,
+        AccountConfig(id: home, name: "Home", provider: .openai, credentialReference: CredentialReference(accountID: home)!, displayOrder: 1,
                       authorizationState: .needsReauthentication(failedRevision: revision)),
     ]
 

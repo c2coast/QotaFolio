@@ -9,19 +9,21 @@ public nonisolated struct CredentialRevision: RawRepresentable, Codable, Hashabl
 public nonisolated struct CredentialReference: Hashable, Sendable {
   public let rawValue: String
 
-  /// A name read back from the Keychain, or written by hand in a test. Code that starts from an account's id takes
-  /// `init(accountID:)`.
+  /// A name read back from the Keychain, or written by hand in a test. Code that starts from an account takes one of the
+  /// two below.
   public init(rawValue: String) { self.rawValue = rawValue }
 
-  /// The one place that makes a name from an account's id. It answers nil for an id of any form but a UUID in upper case,
-  /// because an `AccountID` is text and holds any. A caller refuses what it was asked to do on nil. It never goes on with
-  /// another name, which would point the sweep at a sign-in the vault never wrote, and never stops the app, which could
-  /// then not update itself.
-  ///
-  /// Bind the answer with `guard let`. It is implicitly unwrapped for the tests, whose ids are written by hand.
-  public init!(accountID: AccountID) {
-    guard UUID(uuidString: accountID.rawValue)?.uuidString == accountID.rawValue else { return nil }
-    rawValue = "account/\(accountID.rawValue)"
+  /// The name for an account whose id is this UUID: the one spelling of a name, and the way in for the code that makes a
+  /// new account's id.
+  public init(uuid: UUID) { rawValue = "account/\(uuid.uuidString)" }
+
+  /// The name for an account by its id. It answers nil for an id of any form but a UUID in upper case, because an
+  /// `AccountID` is text and holds any. A caller refuses what it was asked to do on nil. It never goes on with another name,
+  /// which would point the sweep at a sign-in the vault never wrote, and never stops the app, which could then not update
+  /// itself.
+  public init?(accountID: AccountID) {
+    guard let uuid = UUID(uuidString: accountID.rawValue), uuid.uuidString == accountID.rawValue else { return nil }
+    self.init(uuid: uuid)
   }
 }
 

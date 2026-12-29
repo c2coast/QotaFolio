@@ -56,7 +56,7 @@ struct StageTests {
         defer { Stores.remove(store) }
         let stage = try await Stage.open(recording: Recordings.folder("two-accounts"), store: store, macNow: Self.macNow, say: { _ in })
         let work = StageAccount.id(recording: "two-accounts", account: "work")
-        let item = try #require(try stage.itemStore.read(CredentialReference(accountID: work)))
+        let item = try #require(try stage.itemStore.read(CredentialReference(accountID: work)!))
         let envelope = try StoredTokenCoder.decode(item)
         #expect(envelope.revision == StageAccount.revision(recording: "two-accounts", account: "work"))
         #expect(envelope.provider == .anthropic && envelope.account == nil)

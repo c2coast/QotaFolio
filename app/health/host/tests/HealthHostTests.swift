@@ -15,7 +15,7 @@ struct HealthHostTests {
     nonisolated static let home = AccountID("00000000-0000-4000-8000-0000000000E2")
 
     static func config(_ id: AccountID, _ name: String, _ state: AccountAuthorizationState, _ order: Int) -> AccountConfig {
-        AccountConfig(id: id, name: name, provider: .anthropic, credentialReference: CredentialReference(accountID: id), displayOrder: order, authorizationState: state)
+        AccountConfig(id: id, name: name, provider: .anthropic, credentialReference: CredentialReference(accountID: id)!, displayOrder: order, authorizationState: state)
     }
 
     /// Work signed in and Home refused, the Deck off, the panes not allowed, a login item waiting, and Claude Code not connected.

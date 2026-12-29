@@ -151,12 +151,12 @@ struct MigrationTests {
             case .sixAccounts:
                 try folder.writeCatalog((0..<6).map { k in
                     let id = AccountID(UUID().uuidString)
-                    return AccountConfig(id: id, name: "A\(k)", provider: .anthropic, credentialReference: CredentialReference(accountID: id),
+                    return AccountConfig(id: id, name: "A\(k)", provider: .anthropic, credentialReference: CredentialReference(accountID: id)!,
                                          displayOrder: k, authorizationState: .connected)
                 })
             case .signInOfAnotherAccount:
                 try folder.writeCatalog([AccountConfig(id: Upgrade.home, name: "Home", provider: .openai,
-                                                       credentialReference: CredentialReference(accountID: Upgrade.work), displayOrder: 0,
+                                                       credentialReference: CredentialReference(accountID: Upgrade.work)!, displayOrder: 0,
                                                        authorizationState: .connected)])
             case .failedRevisionWhileConnected:
                 // 1.0.0's encoder cannot write it, so the file is written as a hand would.

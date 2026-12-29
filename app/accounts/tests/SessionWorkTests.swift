@@ -124,7 +124,7 @@ struct SessionWorkTests {
     }
 
     static func config(_ id: AccountID, _ name: String, _ provider: AccountProvider, _ order: Int) -> AccountConfig {
-        AccountConfig(id: id, name: name, provider: provider, credentialReference: CredentialReference(accountID: id),
+        AccountConfig(id: id, name: name, provider: provider, credentialReference: CredentialReference(accountID: id)!,
                       displayOrder: order, authorizationState: .connected)
     }
 

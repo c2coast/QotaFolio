@@ -30,7 +30,7 @@ enum Polls {
 
     static func config(_ id: AccountID) -> AccountConfig {
         AccountConfig(id: id, name: id == claude ? "Work" : "Home", provider: id == claude ? .anthropic : .openai,
-                      credentialReference: CredentialReference(accountID: id), displayOrder: id == claude ? 0 : 1,
+                      credentialReference: CredentialReference(accountID: id)!, displayOrder: id == claude ? 0 : 1,
                       authorizationState: .connected)
     }
 

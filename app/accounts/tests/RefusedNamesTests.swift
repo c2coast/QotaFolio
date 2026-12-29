@@ -17,8 +17,7 @@ struct RefusedNamesTests {
 
     @Test("A UUID in upper case names its item")
     func named() {
-        let name: CredentialReference? = CredentialReference(accountID: AccountID("00000000-0000-4000-8000-00000000000A"))
-        #expect(name == Self.kept)
+        #expect(CredentialReference(accountID: AccountID("00000000-0000-4000-8000-00000000000A")) == Self.kept)
     }
 
     @Test("An id in any other form names none", arguments: [
@@ -27,8 +26,7 @@ struct RefusedNamesTests {
         "work", "",
     ])
     func refused(_ id: String) {
-        let name: CredentialReference? = CredentialReference(accountID: AccountID(id))
-        #expect(name == nil)
+        #expect(CredentialReference(accountID: AccountID(id)) == nil)
     }
 
     @Test("The vault hands out no token for such an id, and removes nothing and says so")

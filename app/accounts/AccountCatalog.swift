@@ -93,11 +93,11 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         guard accounts.count + pendingReservationCount < qotaFolioMaximumAccounts else {
             throw AccountCatalogError.accountLimitReached(maximum: qotaFolioMaximumAccounts)
         }
-        // In upper case, as the store keeps an id and the Keychain names a sign-in. An id that names no sign-in is refused
-        // here, before a person signs in for it.
-        let id = AccountID(UUID().uuidString)
-        guard let reference = CredentialReference(accountID: id) else { throw AccountCatalogError.idNamesNoSignIn }
-        reservations[id] = Reservation(name: name.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider, reference: reference)
+        // The id is the UUID in upper case, as the store keeps it, and the sign-in's name is made from the same UUID.
+        let uuid = UUID()
+        let id = AccountID(uuid.uuidString)
+        reservations[id] = Reservation(name: name.trimmingCharacters(in: .whitespacesAndNewlines), provider: provider,
+                                       reference: CredentialReference(uuid: uuid))
         pendingReservationCount = reservations.count
         return id
     }
