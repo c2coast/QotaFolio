@@ -1,12 +1,13 @@
 import Foundation
 
-/// What `qota usage` prints: every account the person sees, in the panel's order, for an agent that
-/// reads it cold and plans its work by what each account has left.
+/// What `qota usage` prints, and `qota status` and `qota` alone, which are the same command: every account
+/// the person sees, in the panel's order, for a reader with no panel in front of it. That is an agent that
+/// plans its work by what each account has left, or a person in Terminal.
 ///
 /// Each limit's line is the row's own sentence from `AccountNow`, and a failed asking its own
-/// sentence, as the panel and `qota status` say them. What this adds is what a reader with no
-/// panel in front of it cannot guess: the moment, its date and its zone, how many accounts there
-/// are, what a percent counts, how old each account's reading is, and that a verdict is a forecast.
+/// sentence, as the panel says them. What this adds is what such a reader cannot guess: the moment, its
+/// date and its zone, how many accounts there are, what a percent counts, how old each account's reading
+/// is, and that a verdict is a forecast.
 ///
 /// Given the week of the session that asks, it says which account the session runs on: the heading of the one
 /// account that week matches reads "this session's account". With no week, or with none or two accounts

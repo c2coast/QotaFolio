@@ -44,7 +44,7 @@ struct MigrationTests {
                      SentReading.Limit(kind: .week, used: 43, resets: Upgrade.start + 3 * 86400 + 1, severity: .warning)],
             plan: "Max 5x", extraUsage: .init(isEnabled: true, monthlyLimit: 50, usedCredits: 12.5, utilization: 25, currency: "USD"),
             credits: .init(count: 7, dollars: 0.7)))
-        #expect(try await recorder.newestReadings() == [readings[2]])
+        #expect(try await recorder.recentReadings().map(\.last) == [readings[2]])
         #expect(try await recorder.migrations().map(\.outcome) == [.carried])
     }
 

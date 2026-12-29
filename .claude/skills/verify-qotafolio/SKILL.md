@@ -160,7 +160,7 @@ Each `qfv launch` creates a run folder `<repo>/.artifacts/verify/<date>-<time>-<
 "$Q" snap panel-open                          # <run>/panel-open.ax.json, the accessibility tree
 "$Q" shot panel-open id=qotafolio.panel        # <run>/panel-open.png, the window that holds the element
 "$Q" shot strip id=qotafolio.statusItem --frame   # <run>/strip.png, exactly the element's frame on screen
-"$Q" qota status --json                        # <run>/qota-N.txt: command, stdout, stderr, exit code
+"$Q" qota status                               # <run>/qota-N.txt: command, stdout, stderr, exit code
 ```
 
 The run folder also holds `launch.env` (the exact environment), `manifest.jsonl` (one line per artifact with the command that made it) and, after `qfv stop`, `app.log`.

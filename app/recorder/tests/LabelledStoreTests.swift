@@ -83,7 +83,6 @@ struct LabelledStoreTests {
         let first = try await recorder.db.write { try Recorder.ingest(self.labelled, from: .poll, recordedAt: self.t, $0) }
         #expect(first.added)
         #expect(try await recorder.readings() == [[labelled]])
-        #expect(try await recorder.newestReadings() == [labelled])
         #expect(try await recorder.recentReadings(of: account) == [labelled])
         let again = try await recorder.db.write { try Recorder.ingest(self.labelled, from: .poll, recordedAt: self.t, $0) }
         #expect(again.id == first.id && !again.added)

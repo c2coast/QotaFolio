@@ -210,7 +210,7 @@ public struct SettingsGeneralSection: View {
                         .accessibilityIdentifier("qotafolio.settings.terminal.copy")
                     }
                 }
-                Text("Prints every visible account's current usage in Terminal. Add --json for scripts.")
+                Text("Prints every visible account's current usage in Terminal.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

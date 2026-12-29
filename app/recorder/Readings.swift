@@ -109,17 +109,6 @@ nonisolated extension Recorder {
         }
     }
 
-    /// Each account's newest reading: what the card shows before the first asking.
-    public func newestReadings() async throws -> [SentReading] {
-        try await db.read(Self.newestReadings)
-    }
-
-    static func newestReadings(_ db: Database) throws -> [SentReading] {
-        try Row.fetchAll(db, sql: "SELECT account, MAX(at) AS at FROM reading GROUP BY account ORDER BY MIN(id)").map { row in
-            Self.folded(try Self.readings(db, where: "reading.account = ? AND reading.at = ?", [row["account"] as String, row["at"] as Double])).last!
-        }
-    }
-
     /// Each account's readings of the week before its newest reading, with the newest reading
     /// before that week which carries the week. That is all the Engine reads to say the week in
     /// force and the poll before it, so the app says each account as it would on the whole history,
