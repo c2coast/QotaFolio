@@ -83,13 +83,23 @@ struct CorrectionsTests {
         #expect(almost.menuBar.text == "1% left this session")
     }
 
-    @Test("A used-up account with old numbers says how old they are, to VoiceOver", arguments: [
-        (HandAccount.signedIn, "No reading at Wed 12:05. The provider could not be reached."),
-        (HandAccount.signedOut, "No reading at Wed 12:05. The provider could not be reached. Needs sign-in."),
-    ])
-    func usedUpAndOld(account: Account, says: String) {
-        let now = HandAccount.now(account, Self.usedUp, asked: HandAccount.failed(.unavailable))
+    @Test("A used-up account that could not be reached says when it is back, and how old its numbers are to VoiceOver")
+    func usedUpAndOld() {
+        let now = HandAccount.now(HandAccount.signedIn, Self.usedUp, asked: HandAccount.failed(.unavailable))
         #expect(now.note == "Back at Wed 14:00")
-        #expect(now.spoken == "Spent, back at Wed 14:00. \(Self.kept) Session, 100% used, resets Wed 14:00. \(says) Numbers as of Wed 12:00.")
+        #expect(now.spoken == "Spent, back at Wed 14:00. \(Self.kept) Session, 100% used, resets Wed 14:00. "
+            + "No reading at Wed 12:05. The provider could not be reached. Numbers as of Wed 12:00.")
+    }
+
+    /// Its session resets at 14:00, or at a time the provider did not name, and either way nothing can
+    /// be used before a sign-in.
+    @Test("A used-up account that needs a sign-in is not said to come back: it says how old its numbers are", arguments: [
+        (HandAccount.session(100), "Session, 100% used, resets Wed 14:00."),
+        (HandAccount.session(100, resets: nil), "Session, 100% used."),
+    ])
+    func usedUpAndSignedOut(session: SentReading.Limit, row: String) {
+        let now = HandAccount.now(HandAccount.signedOut, [HandAccount.reading([HandAccount.week(47), session])])
+        #expect(now.note == "As of Wed 12:00")
+        #expect(now.spoken == "\(Self.kept) \(row) Needs sign-in. Numbers as of Wed 12:00.")
     }
 }

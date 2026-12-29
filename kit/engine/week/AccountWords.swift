@@ -36,7 +36,7 @@ extension AccountNow {
     /// "Spent" when the provider named no time, else when last-known numbers were read, "As of Thu
     /// 13:13". None otherwise.
     public var note: String? {
-        if let usedUp = reading?.usedUp {
+        if let usedUp {
             return usedUp.back.map { "Back at \(words.day($0.instant))" } ?? "Spent"
         }
         return lastKnown.map { "As of \($0.words)" }
@@ -50,13 +50,19 @@ extension AccountNow {
     /// used, resets Fri 13:00, lasts with about 31% left. Session, 38% used, resets Thu 16:00."
     public var spoken: String {
         var said = plan.map { ["\($0)."] } ?? []
-        if let usedUp = reading?.usedUp {
+        if let usedUp {
             said.append(usedUp.back.map { "Spent, back at \(words.day($0.instant))." } ?? "Spent.")
         }
         said += reading?.rows.map(\.spoken) ?? []
         said += sentences
         if let lastKnown { said.append("Numbers as of \(lastKnown.words).") }
         return said.joined(separator: " ")
+    }
+
+    /// That the account is used up, while its reset alone brings it back. One that needs a sign-in is not
+    /// back before that, so only its rows say what is spent.
+    private var usedUp: UsedUp? {
+        if case .needsSignIn = standing { nil } else { reading?.usedUp }
     }
 
     /// The reading while its numbers are the last known: nothing newer comes until the standing changes.

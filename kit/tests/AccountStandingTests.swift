@@ -95,21 +95,33 @@ struct AccountStandingTests {
 
     // MARK: - Used up
 
-    /// The limits of a reading at 12:00, and the note and the first words after the plan at 12:10. The
-    /// week resets Fri 13:00 and the session Wed 14:00.
-    @Test("A used-up account's header and VoiceOver say when it is back, by the week before the session", arguments: [
-        ([HandAccount.session(100), HandAccount.week(47)], "Back at Wed 14:00", "Plus. Spent, back at Wed 14:00. Weekly, "),
-        ([HandAccount.session(20), HandAccount.week(100)], "Back at Fri 13:00", "Plus. Spent, back at Fri 13:00. Weekly, "),
-        ([HandAccount.session(100), HandAccount.week(100)], "Back at Fri 13:00", "Plus. Spent, back at Fri 13:00. Weekly, "),
-        ([HandAccount.session(100, resets: nil)], "Spent", "Plus. Spent. Session, 100% used."),
-        ([HandAccount.session(100), HandAccount.week(100, resets: nil)], "Spent", "Plus. Spent. Weekly, 100% used"),
-        ([HandAccount.session(20), HandAccount.week(47)], nil, "Plus. Weekly, "),
-    ] as [([SentReading.Limit], String?, String)])
-    func usedUp(limits: [SentReading.Limit], note: String?, spoken: String) {
+    /// The limits of a reading at 12:00, and at 12:10 the note, the first words after the plan and the
+    /// battery's words. The week resets Fri 5 Dec 13:00 and the session Wed 14:00, unless a row says
+    /// otherwise. The 30 days reset on Mon 15 Dec, twelve days on, so their day has its date.
+    @Test("A used-up account's header, VoiceOver and battery say it is back when the last of its spent limits resets", arguments: [
+        ([HandAccount.session(100), HandAccount.week(47)], "Back at Wed 14:00", "Plus. Spent, back at Wed 14:00. Weekly, ",
+         "53% left this week, 0% this session"),
+        ([HandAccount.session(20), HandAccount.week(100)], "Back at Fri 13:00", "Plus. Spent, back at Fri 13:00. Weekly, ", "week spent, back Fri 13:00"),
+        ([HandAccount.session(100), HandAccount.week(100)], "Back at Fri 13:00", "Plus. Spent, back at Fri 13:00. Weekly, ", "week spent, back Fri 13:00"),
+        ([HandAccount.session(100), HandAccount.week(100, resets: HandAccount.date(3, 13, 0))], "Back at Wed 14:00",
+         "Plus. Spent, back at Wed 14:00. Weekly, 100% used, resets Wed 13:00, spent.", "session spent, back Wed 14:00"),
+        ([HandAccount.session(100), HandAccount.week(100, resets: HandAccount.date(3, 14, 0))], "Back at Wed 14:00",
+         "Plus. Spent, back at Wed 14:00. Weekly, ", "week spent, back Wed 14:00"),
+        ([.init(kind: month, used: 100, resets: HandAccount.date(15, 12, 0))], "Back at Mon 15 Dec 12:00",
+         "Plus. Spent, back at Mon 15 Dec 12:00. 30 days, 100% used, resets Mon 15 Dec 12:00.", "30 days spent, back Mon 15 Dec 12:00"),
+        ([HandAccount.session(100, resets: nil)], "Spent", "Plus. Spent. Session, 100% used.", "session spent"),
+        ([HandAccount.session(100), HandAccount.week(100, resets: nil)], "Spent", "Plus. Spent. Weekly, 100% used", "week spent"),
+        ([HandAccount.session(100, resets: nil), HandAccount.week(100)], "Spent", "Plus. Spent. Weekly, 100% used", "session spent"),
+        ([HandAccount.session(20), HandAccount.week(47)], nil, "Plus. Weekly, ", "53% left this week, 80% this session"),
+    ] as [([SentReading.Limit], String?, String, String)])
+    func usedUp(limits: [SentReading.Limit], note: String?, spoken: String, battery: String) {
         let now = HandAccount.now(HandAccount.signedIn, [HandAccount.reading(limits, plan: "Plus")])
         #expect(now.note == note)
         #expect(now.spoken.hasPrefix(spoken), "\(now.spoken)")
+        #expect(now.menuBar.text == battery)
     }
+
+    static let month = Limit.Kind(model: nil, period: .other(seconds: 2_592_000))
 
     @Test("One model's week at its limit, or a limit under the provider's label, does not use the account up")
     func modelSpent() throws {

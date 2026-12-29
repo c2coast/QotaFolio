@@ -58,9 +58,11 @@ public struct AccountNow: Sendable {
         public let usedUp: UsedUp?
     }
 
-    /// That nothing of the account can be used: its week or its session, over every model, reads 100
-    /// percent, and has not reset since.
+    /// That nothing of the account can be used: a limit over every model, its week, its session or one of
+    /// another length, reads 100 percent, and has not reset since.
     public struct UsedUp: Hashable, Sendable {
+        /// The spent limit that resets last, which the account waits for.
+        public let limit: Limit.Kind
         /// When it can be used again. None when the provider named no reset.
         public let back: ResetTime?
     }

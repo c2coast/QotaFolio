@@ -47,7 +47,10 @@ extension AccountNow.MenuBar {
             return
         }
         if limit.used.value >= 100 {
-            let spent = "\(what) spent" + (limit.resets.map { ", back \(words.day($0.instant))" } ?? "")
+            // A used-up account is back when the card says it is, by the limit it waits for. Only one
+            // model's limit can be spent here with the account not used up, and it is back at its own reset.
+            let (last, back) = AccountNow.UsedUp(limits, at: now).map { ($0.limit, $0.back) } ?? (limit.kind, limit.resets)
+            let spent = "\(last.subject) spent" + (back.map { ", back \(words.day($0.instant))" } ?? "")
             self.init(fill: .init(limit: limit.kind, left: 0, level: Level(used: limit.used.value)), text: spent, spoken: spent)
             return
         }

@@ -98,19 +98,19 @@ extension AccountNow.Read {
             reset ? AccountNow.Week(picture: nil, sentences: Sentences(forecast: said.weekReset(picture.resets), record: nil))
                 : AccountNow.Week(picture: picture, sentences: picture.sentences(in: words))
         } ?? AccountNow.Week(picture: nil, sentences: Sentences(forecast: Said.noWeek(read: known.contains { $0.limit(.week) != nil }), record: nil))
-        usedUp = AccountNow.UsedUp(newest, at: now)
+        usedUp = AccountNow.UsedUp(newest.limits, at: now)
     }
 }
 
 extension AccountNow.UsedUp {
-    /// Used up by the week, or else by the session, and back when that one resets. A limit whose reset
-    /// has passed is not counted: nothing has been read of it since, and its row says it has reset.
-    init?(_ newest: Reading, at now: Date) {
-        let spent = [Limit.Kind.week, .session].compactMap(newest.limit).first { limit in
-            limit.used.value >= 100 && limit.resets.map { now < $0.instant } ?? true
-        }
-        guard let spent else { return nil }
-        back = spent.resets
+    /// Used up while any limit over every model is spent, whatever its length, and back when the last of
+    /// them resets: at no named time when one of them names none. A limit whose reset has passed is not
+    /// counted: nothing has been read of it since, and its row says it has reset.
+    init?(_ limits: [Limit], at now: Date) {
+        func reset(_ limit: Limit) -> Date { limit.resets?.instant ?? .distantFuture }
+        let spent = AccountNow.order(limits).filter { $0.kind.scope == .everyModel && $0.used.value >= 100 && now < reset($0) }
+        guard let last = spent.max(by: { reset($0) < reset($1) }) else { return nil }
+        (limit, back) = (last.kind, last.resets)
     }
 }
 

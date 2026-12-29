@@ -16,11 +16,10 @@
 # pace, or 22.5 and the lower, it does not reach 100 either, so it speaks.
 #
 # Spare was last read Wed 21:00, with its week spent since 19:00, until Fri 27 Nov 09:00. That is still
-# to come, so the account is used up: the header says "Back at Fri 09:00", the value says it before the
-# rows, and the week's row says "spent" in the place of a forecast. Its usage request is refused, 401,
-# and so is the renewal it then tries. The header has room for one thing and says when the account is
-# back, and the value says that the numbers are Wednesday's too. "plus" is the plan OpenAI's clients
-# print as "Plus".
+# to come, so the week's row says "spent" in the place of a forecast. Its usage request is refused, 401,
+# and so is the renewal it then tries. The account needs a new sign-in, and without one Friday does not
+# bring it back: the header does not say "Back at", and the value says "spent" in the week's row alone.
+# Both say how old the numbers are, "As of Wed 21:00". "plus" is the plan OpenAI's clients print as "Plus".
 #
 # Under its sentences a card has up to three more lines. `note:` is what its header says of its state,
 # and a card without the line has no note. `hover:` is what the batteries' hover text says after the
@@ -41,10 +40,9 @@ Personal, Anthropic
 
 Spare, ChatGPT
   Plus.
-  Spent, back at Fri 09:00.
   Weekly, 100% used, resets Fri 09:00, spent.
   No reading at Thu 14:05. The account needs a new sign-in.
   Numbers as of Wed 21:00.
-  note: Back at Fri 09:00
+  note: As of Wed 21:00
   hover: — needs sign-in
   aloud: needs sign-in
