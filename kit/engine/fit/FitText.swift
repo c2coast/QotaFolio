@@ -1,11 +1,201 @@
 import Foundation
 
-/// What `qota usage` prints when it is given a launch.
+/// What `qota usage` prints when it is given a launch: for each visible Claude account, the share of each limit that
+/// the launch is likely to take, what is left of that limit, and whether the launch fits, then where the figures come
+/// from. Claude reads it cold, and weighs its plan with it.
+///
+/// It is a projection and no rule. It says a likely figure first and never a warning, tells Claude nothing to do, and
+/// says percents of the person's limits and never dollars. It says how many agents each figure stands on, so a
+/// reader can judge how far to trust it.
+///
+/// The session's account comes first, then the panel's order. An account's heading, its age and its troubles are
+/// `UsageText`'s own.
 public enum FitText {
+    /// The last line whenever a figure is given: how to use one.
+    static let howToUse = "This is a projection to plan with, and not a limit."
+        + " The shares show where a better-fitting model, effort or brief would do the same work on less."
+
+    /// - `accounts`: the ones the person sees, in the panel's order. `hidden` ones are not listed, and their work counts.
+    /// - `readings`: each account's, for what is left now. The record's own are for what a percent has lately taken.
     public static func text(
         _ launch: FanOut, _ accounts: [Account], hidden: [Account], readings: [[SentReading]], askings: [Asking],
         record: WorkRecord, words: TimeWords, sessionWeek: SessionWeek?
     ) -> String {
-        fatalError("the arithmetic's piece writes this")
+        let made = "QotaFolio's projection at \(words.date(words.now)) (\(words.calendar.timeZone.identifier)) for \(said(launch))."
+        let shown = accounts.filter { $0.provider == .anthropic }
+        guard !shown.isEmpty else {
+            return made + " No Claude account to show: none has been added, or every one is hidden in QotaFolio's Settings."
+        }
+        let newest = readings.compactMap { $0.last { $0.at <= words.now } }
+        let theirs = sessionWeek.flatMap { SessionAccounts.account(on: $0, among: accounts + hidden, newest: newest.map(\.reading)) }
+        let listed = shown.filter { $0 == theirs } + shown.filter { $0 != theirs }
+        let projection = Projection(of: launch, for: (accounts + hidden).filter { $0.provider == .anthropic }, from: record)
+
+        var lines = [made + " Each percent is a share of that limit.", ""]
+        for account in listed {
+            let last = newest.first { $0.account == account.id }
+            let own = readings.first { $0.first?.account == account.id } ?? []
+            let now = AccountNow(readings: own.map(\.reading), asked: askings.first { $0.account == account.id }, words: words)
+            lines.append(UsageText.heading(account, last, words: words, isSessions: account == theirs))
+            lines += (rows(launch, projection, account.id, last?.reading, words) + UsageText.troubles(account, now?.failed)
+                      + borrowed(projection, on: account.id)).map { "  " + $0 }
+            lines.append("")
+        }
+        if projection.parts.isEmpty {
+            lines.append("What this launch takes is not known yet: the record of this person's agents is too short, and it fills as Claude Code works.")
+        } else {
+            lines += shares(projection, on: listed[0].id) + projection.leftOut.map(leftOut) + [source(projection.parts)]
+        }
+        if theirs == nil {
+            lines.append("Which account this session runs on is not known.")
+        } else if hidden.contains(where: { $0 == theirs }) {
+            lines.append("This session runs on an account that is hidden in QotaFolio's Settings.")
+        }
+        if !projection.parts.isEmpty { lines.append(howToUse) }
+        return lines.joined(separator: "\n")
     }
+
+    // MARK: - An account
+
+    /// A row for the week, for the own limit of each model that the launch names, and for the session.
+    private static func rows(_ launch: FanOut, _ projection: Projection, _ account: AccountID, _ newest: Reading?, _ words: TimeWords) -> [String] {
+        let limits = AccountNow.order(newest?.limits ?? []).filter { limit in
+            limit.kind == .week || limit.kind == .session || launch.groups.contains { $0.family.isCounted(by: limit.kind) }
+        }
+        let week = projection.takes(of: .week, on: account)
+        let rows = limits.map { limit in
+            let takes = projection.takes(of: limit.kind, on: account)
+            return row(limit.kind, takes: takes, read: limit, words, isUnmeasured: limit.kind == .session && takes == nil && week != nil)
+        }
+        return limits.contains { $0.kind == .week } ? rows : [row(.week, takes: week, read: nil, words)] + rows
+    }
+
+    /// "Weekly, takes about 1%, rarely more than 4%. 91% is left until Fri 13:00, so it fits." With no figure it says
+    /// what is left alone. `isUnmeasured`: the launch has a figure, and what it is of this limit is not known yet.
+    private static func row(_ kind: Limit.Kind, takes likely: Double?, read limit: Limit?, _ words: TimeWords, isUnmeasured: Bool = false) -> String {
+        guard let limit else {
+            guard let likely else { return "\(kind.title), what is left has not been read." }
+            return "\(kind.title), \(takes(likely)). What is left has not been read."
+        }
+        let reset = limit.resets.map { words.now >= $0.instant } ?? false
+        let used = reset ? 0 : limit.used.value
+        let left = "\(Whole.left(used))% is left" + (limit.resets.map { (reset ? " since it reset " : " until ") + words.day($0.instant) } ?? "")
+        guard let likely else {
+            return "\(kind.title), \(left)" + (isUnmeasured ? ", and what the launch takes of it is not known yet." : ".")
+        }
+
+        let fits = if used + likely * Projection.higher <= 100 {
+            "fits"
+        } else if used + likely <= 100 {
+            "likely fits"
+        } else if limit.resets == nil || reset || likely > 100 {
+            // A launch that takes more than the whole limit does not fit after the reset either.
+            "does not fit"
+        } else {
+            "does not fit before then"
+        }
+        return "\(kind.title), \(takes(likely)). \(left), so it \(fits)."
+    }
+
+    private static func takes(_ likely: Double) -> String {
+        let higher = likely * Projection.higher
+        if isUnderOne(higher) { return "takes under 1%, and rarely more" }
+        return "takes \(isUnderOne(likely) ? "" : "about ")\(percent(likely)), rarely more than \(percent(higher))"
+    }
+
+    /// That the account's figures, or some of them, stand on another account's price.
+    private static func borrowed(_ projection: Projection, on account: AccountID) -> [String] {
+        let borrowed = Set(projection.borrowed(on: account).map(\.group.family))
+        guard !borrowed.isEmpty else { return [] }
+        guard projection.hasPrice(account) else {
+            return ["Little work is on record on this account yet, so its figures take the dearest price of the others."]
+        }
+        let families = list(FanOut.Family.allCases.filter(borrowed.contains).map(\.name))
+        return ["Little \(families) work is on record on this account yet, so the figures for \(families) take the dearest price of the others."]
+    }
+
+    // MARK: - The launch
+
+    /// "6 Opus agents at high, 60 minutes each", or several groups as a list.
+    private static func said(_ launch: FanOut) -> String {
+        guard launch.groups.count == 1, let group = launch.groups.first else { return list(launch.groups.map(name)) }
+        return agents(group) + (length(group).map { ", " + $0 } ?? "")
+    }
+
+    /// A group among others: "4 Opus agents at high", "4 Opus agents at high (60 minutes each)".
+    private static func name(_ group: FanOut.Group) -> String {
+        agents(group) + (length(group).map { " (\($0))" } ?? "")
+    }
+
+    private static func agents(_ group: FanOut.Group) -> String {
+        "\(group.count) \(group.family.name) \(group.count == 1 ? "agent" : "agents") at \(group.effort.rawValue)"
+    }
+
+    private static func length(_ group: FanOut.Group) -> String? {
+        group.minutes.map { minutes(Double($0)) + (group.count == 1 ? "" : " each") }
+    }
+
+    /// Each group's share of the launch, when there are several.
+    private static func shares(_ projection: Projection, on account: AccountID) -> [String] {
+        guard projection.parts.count > 1 else { return [] }
+        let points = projection.parts.map { projection.points($0, on: account) }
+        let whole = points.reduce(0, +)
+        let said = zip(projection.parts, points).enumerated().map { i, part in
+            name(part.0.group) + (i > 0 ? " " : part.0.group.count == 1 ? " is " : " are ") + percent(100 * part.1 / whole)
+        }
+        return ["Of what the launch takes, \(list(said))."]
+    }
+
+    private static func leftOut(_ group: FanOut.Group, _ why: Projection.Missing) -> String {
+        let name = name(group) + (group.count == 1 ? " is" : " are") + " not in these figures: "
+        return switch why {
+        case .agents: name + "fewer than five \(group.family.name) agents\(longEnough(group)) are on record."
+        case .price: name + "too little \(group.family.name) work is on record to say what it takes of an account."
+        }
+    }
+
+    /// Where the figures come from, so that a reader can judge them.
+    private static func source(_ parts: [Projection.Part]) -> String {
+        var stands: [String] = []
+        for (group, agent) in parts.map({ ($0.group, $0.agent) }) {
+            let one = "the latest \(agent.agents) \(group.family.name) agents at \(agent.anyEffort ? "any effort" : group.effort.rawValue)"
+                + (group.minutes == nil ? " (\(about(agent.minutes)) each)" : longEnough(group))
+                + (agent.anyEffort ? ", as fewer than five at \(group.effort.rawValue) \(group.minutes == nil ? "are on record" : "ran that long")" : "")
+            if !stands.contains(one) { stands.append(one) }
+        }
+        return "The figures come from this person's own record of work: the \(stands.count == 1 ? "average" : "averages") of \(list(stands)),"
+            + " at what a percent of each account has lately taken. The higher figure is three times the likely one."
+            + " This session's own turns come on top."
+    }
+
+    private static func longEnough(_ group: FanOut.Group) -> String {
+        group.minutes == nil ? "" : " that ran \(minutes(group.shortest)) or more"
+    }
+
+    // MARK: - Numbers and lists
+
+    /// Below this a percent rounds to none, or to a one that it does not reach.
+    private static func isUnderOne(_ percent: Double) -> Bool { percent < 0.95 }
+
+    private static func percent(_ value: Double) -> String { isUnderOne(value) ? "under 1%" : "\(Whole.points(value))%" }
+
+    /// "60 minutes", "1 minute", "2.5 minutes".
+    private static func minutes(_ value: Double) -> String {
+        let number = value == value.rounded() ? "\(Int(value))" : "\(value)"
+        return "\(number) \(value == 1 ? "minute" : "minutes")"
+    }
+
+    private static func about(_ minutes: Double) -> String {
+        minutes < 0.5 ? "under 1 min" : "about \(Whole.points(minutes)) min"
+    }
+
+    /// "a", "a and b", "a, b and c".
+    private static func list(_ items: [String]) -> String {
+        items.count < 2 ? items.joined() : items.dropLast().joined(separator: ", ") + " and " + items[items.count - 1]
+    }
+}
+
+private extension FanOut.Family {
+    /// "Opus".
+    var name: String { rawValue.capitalized }
 }
