@@ -15,7 +15,8 @@ import QotaFolioCore
   /// moment: "today", a reset that has passed.
   var readings: AccountReadings { get }
   /// Each account's newest asking, as the store holds it: read when the store opens and replaced as
-  /// each asking is recorded. An account the app has not yet asked has none.
+  /// each asking is recorded. An account the app has not yet asked has none, and nor has one that was
+  /// just signed in again, until its next asking.
   var askings: AccountAskings { get }
   func start()
   func stop()

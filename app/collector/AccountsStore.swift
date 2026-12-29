@@ -20,7 +20,7 @@ import QotaFolioCore
     public internal(set) var manualRefresh: ManualRefreshActivity?
 
     /// Each account's readings, as the record last read them from the store. Replaced whole when
-    /// they change, after each recorded asking that added a reading and each account forgotten.
+    /// they change, after each recorded asking that added a reading and at each account's forgetting.
     public private(set) var readings: AccountReadings = [:]
 
     /// Each account's newest asking, as the record last published it.
@@ -158,6 +158,7 @@ import QotaFolioCore
                 // before the reconnect reaches here.
                 loops[account.id]?.cancel()
                 loops[account.id]?.reconnected()
+                history?.signedInAgain(account.id)
                 publish(account.id)
                 if isRunning { attend(account.id, .accountAdded) }
             } else if case .connected = before.authorizationState, case .needsReauthentication = account.authorizationState {
@@ -173,8 +174,6 @@ import QotaFolioCore
 
     public func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void,
                               then: @escaping @MainActor () -> Void) {
-        // Another account's numbers leave the card at once, not once the store has written that they went.
-        (readings[id], askings[id]) = (nil, nil)
         history?.forget(id, after: after, then: then)
     }
 
