@@ -120,13 +120,13 @@ struct MigrationTests {
           arguments: [Breach.sixAccounts, .signInOfAnotherAccount, .failedRevisionWhileConnected])
     func aBrokenCatalog(_ breach: Breach) async throws {
         let first = try LegacyFolder()
-        try first.writeBooks((0..<3).map { (Upgrade.work, Upgrade.poll($0)) })
+        try first.writeBooks((0..<3).map { Upgrade.poll($0) })
         let recorder = try Recorder(file: first.store)
         _ = try await recorder.migrate(from: [first.folder], at: at)
         let readings = try await recorder.readings()
 
         let broken = try LegacyFolder()
-        try broken.writeBooks([(Upgrade.home, Upgrade.poll(5))])
+        try broken.writeBooks([Upgrade.poll(5, of: Upgrade.home)])
         try breach.write(into: broken)
         await #expect(throws: (any Error).self) { try await recorder.migrate(from: [broken.folder], at: at + 60) }
 
