@@ -105,6 +105,14 @@ struct FitTextTests {
     }
 
     /// Fable's limit rose once, so no piece of it is whole, and Fable's agents have dollars and no price.
+    /// The record holds 50 Opus agents of eight minutes, and no Haiku. Two groups that miss the same thing say it once.
+    @Test func `when no group has a figure, the sentence names what is missing and not the whole record`() throws {
+        #expect(try FitWorld.work().ending("1 haiku low 6 haiku high").first
+            == "What this launch takes is not known yet: fewer than five Haiku agents are on record, and the record fills as Claude Code works.")
+        #expect(try FitWorld.work().ending("6 opus high 60").first
+            == "What this launch takes is not known yet: fewer than five Opus agents that ran 30 minutes or more are on record, and the record fills as Claude Code works.")
+    }
+
     @Test func `a group whose model has no price on any account is left out, and its limit's row says what is left`() throws {
         var world = FitWorld()
         world.add("Work", resets: FitWorld.friday, [.init(-200, 10, fable: 20), .init(-150, 11, fable: 21), .init(-100, 13, fable: 21), .init(-50, 13, fable: 21)])

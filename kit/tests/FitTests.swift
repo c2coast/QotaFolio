@@ -170,7 +170,7 @@ struct FitTests {
         New (Claude), never read
           Weekly, what is left has not been read.
 
-        What this launch takes is not known yet: the record of this person's agents is too short, and it fills as Claude Code works.
+        What this launch takes is not known yet: fewer than five Fable agents are on record and fewer than five Opus agents are on record, and the record fills as Claude Code works.
         """)
     }
 

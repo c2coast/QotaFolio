@@ -43,7 +43,7 @@ public enum FitText {
             lines.append("")
         }
         if projection.parts.isEmpty {
-            lines.append("What this launch takes is not known yet: the record of this person's agents is too short, and it fills as Claude Code works.")
+            lines.append(notKnown(projection.leftOut))
         } else {
             lines += shares(projection, on: listed[0].id) + projection.leftOut.map(leftOut)
                 + [source(projection.parts, besideSession: listed.contains { showsSession($0, newest) })]
@@ -140,11 +140,22 @@ public enum FitText {
         return ["Of what the launch takes of the week, \(list(said)).", ""]
     }
 
-    private static func leftOut(_ group: FanOut.Group, _ why: Projection.Missing) -> String {
-        let name = agents(group) + (group.count == 1 ? " is" : " are") + " not in these figures: "
-        return switch why {
-        case .agents: name + "fewer than five \(group.family.name) agents\(longEnough(group)) are on record."
-        case .price: name + "too little \(group.family.name) work is on record to say what it takes of an account."
+    /// "1 Haiku agent at low is not in these figures: fewer than five Haiku agents are on record."
+    private static func leftOut(_ group: FanOut.Group, _ missing: Projection.Missing) -> String {
+        "\(agents(group)) \(group.count == 1 ? "is" : "are") not in these figures: \(why(group, missing))."
+    }
+
+    /// That no group has a figure, with what is missing, each said once.
+    private static func notKnown(_ leftOut: [(group: FanOut.Group, why: Projection.Missing)]) -> String {
+        var missing: [String] = []
+        for one in leftOut.map({ why($0.group, $0.why) }) where !missing.contains(one) { missing.append(one) }
+        return "What this launch takes is not known yet: \(list(missing)), and the record fills as Claude Code works."
+    }
+
+    private static func why(_ group: FanOut.Group, _ missing: Projection.Missing) -> String {
+        switch missing {
+        case .agents: "fewer than five \(group.family.name) agents\(longEnough(group)) are on record"
+        case .price: "too little \(group.family.name) work is on record to say what it takes of an account"
         }
     }
 
