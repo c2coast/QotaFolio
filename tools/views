@@ -30,11 +30,13 @@
 # README.md's two pictures are `tools/views panel face docs/images`.
 #
 # To compare two versions of the app, draw both in this form on one Mac into two new folders and run `diff -rq` on them:
-# two runs of one version write the same bytes, in any worktree and however long a run takes. A picture that never came
-# to rest is named on its line, and so is an account that had no answer in time. The tool holds the clock, two pixels a
-# point, light and dark, and the Mac's accent colour, glass tint, scroll bars and region. It does not hold the version
-# of macOS, the Mac's accessibility settings, or whether the terminal may read iTerm2's panes, which the General tab
-# says, so change none of them between the two runs.
+# two runs of one version write the same bytes, in any worktree, however long a run takes, wherever the pointer is, on a
+# display of one pixel a point or of two, and with other work on the Mac, such as four more runs of this tool or a
+# shortage of memory. A picture that never came to rest is named on its line, and so is an account that had no answer in
+# time. The tool holds the clock, light and dark, the pointer, the display, at two pixels a point and in sRGB, and the
+# Mac's accent colour, glass tint, scroll bars and region. It does not hold the version of macOS, the Mac's accessibility
+# settings, or whether the terminal may read iTerm2's panes, which the General tab says, so change none of them between
+# the two runs.
 #
 # The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: an opened card, a
 # menu, the prompts that rename and remove an account, a card below the panel's fold, a shadow that the window server

@@ -179,8 +179,7 @@ struct Slab<Content: View>: View {
 /// A first launch whose person presses Connect Claude Code, through the app's own connection and host in a scratch
 /// home, as `AppContainer` wires them. `writable` false makes `~/.claude/skills` a folder he cannot write in.
 @MainActor func pressConnect(name: String, writable: Bool, defaults: UserDefaults, into folder: URL) async throws {
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: scratch) }
+    let scratch = Scratch.folder.appending(path: name)
     let home = scratch.appending(path: "home"), app = scratch.appending(path: "Applications/QotaFolio.app")
     let skills = home.appending(path: ".claude/skills")
     try FileManager.default.createDirectory(at: skills, withIntermediateDirectories: true)
@@ -268,10 +267,7 @@ struct Slab<Content: View>: View {
 
 @MainActor func run(into folder: URL) async throws {
     // Preferences named by a path are kept at that path, and by a word in ~/Library/Preferences, where they stay.
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: scratch) }
-    try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-    func fresh() -> UserDefaults { UserDefaults(suiteName: scratch.appending(path: UUID().uuidString).path)! }
+    func fresh() -> UserDefaults { UserDefaults(suiteName: Scratch.folder.appending(path: UUID().uuidString).path)! }
     for moment in moments {
         let board = HealthBoard(defaults: fresh(), actions: nothing, read: { Health.lines(moment.facts) })
         await board.refresh()
@@ -284,17 +280,60 @@ struct Slab<Content: View>: View {
 }
 
 /// What the pictures would take from this Mac and from the folder the tool was built in, held for this process alone, so
-/// that a mouse plugged in, another accent colour or another worktree changes no picture.
+/// that a mouse plugged in or moved, another display, another accent colour or another worktree changes no picture.
 enum HeldMac {
     static func hold() {
         let settings: [String: Any] = ["AppleShowScrollBars": "WhenScrolling", "AppleAccentColor": 4, "AppleLocale": "en_GB", "NSGlassTintAmount": 0.5]
         UserDefaults.standard.setVolatileDomain(settings, forName: UserDefaults.argumentDomain)
         object_setClass(Bundle.main, InstalledBundle.self)
+        holdPointer()
+        holdDisplay()
+    }
+
+    /// The pointer, held where no window of the tool reaches. AppKit lights the control under the pointer in a window that
+    /// no screen shows too, and such a window lies at the bottom left of the main screen, so a person's pointer there lit a
+    /// tab or the title bar's buttons. All of AppKit that lights a control asks this one method for the pointer.
+    private static func holdPointer() {
+        let away: @convention(block) (AnyObject) -> NSPoint = { _ in NSPoint(x: -100_000, y: -100_000) }
+        method_setImplementation(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.mouseLocation))!, imp_implementationWithBlock(away))
+    }
+
+    /// The display, held at two pixels a point and sRGB's colours. A window that no screen shows takes both from the main
+    /// display, and a person may change that in the middle of a run. The window and its screen say the same here: where the
+    /// window alone said two, a tab bar came out in another size.
+    private static func holdDisplay() {
+        let scale: @convention(block) (AnyObject) -> CGFloat = { _ in Paint.scale }
+        let colours: @convention(block) (AnyObject) -> NSColorSpace? = { _ in .sRGB }
+        for held in [NSWindow.self, NSScreen.self] as [AnyClass] {
+            method_setImplementation(class_getInstanceMethod(held, #selector(getter: NSWindow.backingScaleFactor))!, imp_implementationWithBlock(scale))
+            method_setImplementation(class_getInstanceMethod(held, #selector(getter: NSWindow.colorSpace))!, imp_implementationWithBlock(colours))
+        }
     }
 
     /// The tool's bundle, which says it is where a person has the app: the General tab shows that path.
     private final class InstalledBundle: Bundle, @unchecked Sendable {
         override var bundleURL: URL { URL(filePath: "/Applications/QotaFolio.app", directoryHint: .isDirectory) }
+    }
+}
+
+/// The run's scratch folder. It goes when the run ends, and when a person or a script stops it.
+enum Scratch {
+    static let folder = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
+    private static let stops = [SIGINT, SIGTERM, SIGHUP].map { stop in
+        signal(stop, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: stop, queue: .global())
+        source.setEventHandler { leave(128 + stop) }
+        return source
+    }
+
+    static func make() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        stops.forEach { $0.resume() }
+    }
+
+    static func leave(_ status: Int32) -> Never {
+        try? FileManager.default.removeItem(at: folder)
+        exit(status)
     }
 }
 
@@ -309,15 +348,16 @@ enum ViewsTool {
         Task { @MainActor in
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Scratch.make()
                 if let sets, arguments.count > 1 {
                     try await draw(sets, recording: URL(filePath: arguments[1]), into: folder)
                 } else {
                     try await run(into: folder)
                 }
-                exit(0)
+                Scratch.leave(0)
             } catch {
                 FileHandle.standardError.write(Data("views: \(error)\n".utf8))
-                exit(1)
+                Scratch.leave(1)
             }
         }
         RunLoop.main.run()
