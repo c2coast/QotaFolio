@@ -48,6 +48,9 @@ public struct NameProviderStep: View {
 
     @FocusState private var nameFocused: Bool
 
+    /// The step's heading, which VoiceOver also speaks when the step arrives.
+    nonisolated static let heading = "Add an account"
+
     public init(
         name: Binding<String>,
         provider: Binding<AccountProvider>,
@@ -64,7 +67,7 @@ public struct NameProviderStep: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Add an account")
+            Text(Self.heading)
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AXIdentifiers.authHeading)

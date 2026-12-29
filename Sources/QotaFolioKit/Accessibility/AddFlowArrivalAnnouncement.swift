@@ -54,7 +54,7 @@ public nonisolated func addFlowArrivalAnnouncement(
     case .naming:
         // The step's own heading, not a second sentence about it. `AuthFailureStep`'s title is
         // announced the same way, and one string cannot disagree with itself.
-        return "Add an account"
+        return NameProviderStep.heading
 
     case .starting:
         // The answer to the Continue press. Without it the press that starts a sign-in is the one

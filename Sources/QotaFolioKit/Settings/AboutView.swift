@@ -21,7 +21,13 @@ public struct AboutView: View {
 
             Group {
                 Text("Anthropic, Claude, OpenAI, and ChatGPT are trademarks of their respective owners. QotaFolio is an independent product and is not affiliated with, endorsed by, or sponsored by Anthropic or OpenAI.")
-                Text("QotaFolio sends nothing anywhere except its requests to Anthropic and OpenAI about your sign-ins and usage, and to GitHub, where it looks for a new version of itself every hour. With automatic updates turned off, it looks only when you press Check for Updates… in Settings. No analytics and no telemetry.")
+                VStack(spacing: 4) {
+                    Text("What leaves this Mac")
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("QotaFolio sends nothing anywhere except its requests to Anthropic and OpenAI about your sign-ins and usage, and to GitHub, where it looks for a new version of itself every hour. With automatic updates turned off, it looks only when you press Check for Updates… in Settings. No analytics and no telemetry.")
+                }
             }
             .font(.body)
             .foregroundStyle(.secondary)

@@ -47,7 +47,10 @@ public struct SettingsAccountsSection: View {
     /// The account a rename is being typed for, and the name so far.
     @State private var renaming: AccountConfig?
     @State private var renameDraft = ""
-    /// The account a removal is being confirmed for.
+    /// Whether the removal prompt is shown.
+    @State private var confirmingRemoval = false
+    /// The account the removal prompt last asked about. It outlives the answer, so the prompt
+    /// keeps its title while it closes.
     @State private var removing: AccountConfig?
     /// Why the last rename, sign-in or removal did nothing, drawn under the rows.
     @State private var refusal: String?
@@ -116,7 +119,7 @@ public struct SettingsAccountsSection: View {
         }
         .confirmationDialog(
             removing.map(RemoveConfirmation.question) ?? "",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            isPresented: $confirmingRemoval,
             titleVisibility: .visible,
             presenting: removing
         ) { account in
@@ -161,6 +164,7 @@ public struct SettingsAccountsSection: View {
                 Divider()
                 Button("Remove Account", role: .destructive) {
                     removing = account
+                    confirmingRemoval = true
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
