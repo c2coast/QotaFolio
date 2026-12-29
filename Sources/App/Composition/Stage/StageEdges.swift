@@ -32,7 +32,6 @@ extension AppEdges {
             itemStore: stage.itemStore,
             browser: PrintingBrowser(say: say),
             alertCenter: PrintingAlertCenter(say: say),
-            screenProbe: StageScreenProbe(),
             launchAtLogin: StageLoginItem(),
             updates: updates(environment: environment),
             legacyFiles: stage.recording.legacyFiles,

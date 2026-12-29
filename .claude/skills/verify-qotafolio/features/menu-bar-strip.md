@@ -1,6 +1,6 @@
 # Menu-bar batteries
 
-The status item draws one battery per visible account, in the panel's order. Each battery shows how much of the week is left, or, by choice, the session, and a spent account says when it comes back. VoiceOver reads the whole strip as one sentence, which is also the item's accessibility label. With names hidden, each account is called by its provider.
+The status item draws one battery per visible account, in the panel's order. Each battery shows how much of the week is left, or, by choice, the session, and a spent account says when it comes back. VoiceOver reads the whole strip as one sentence, which is also the item's accessibility label.
 
 ## Sub-features
 
@@ -9,14 +9,12 @@ The status item draws one battery per visible account, in the panel's order. Eac
 - `strip-states` speaks waiting and signed-out accounts, and an account whose newest asking failed, in words.
 - `strip-empty` says no account is configured.
 - `strip-session-picture` draws the batteries to the session instead of the week.
-- `strip-hidden-names` replaces account names with their providers.
 
 ## How to get to it (user POV)
 
 - Look at the menu bar.
 - Hover the batteries for the tooltip, or move VoiceOver onto them.
 - Choose Settings, General, Menu bar, `This session` or `This week`.
-- Choose Settings, Privacy, `Hide account names`.
 
 ## Driving it with qfv
 
@@ -31,7 +29,6 @@ Preconditions:
 - **Read no reading.** Run `"$Q" clean && "$Q" launch failing`. The label contains `Attilus: 45 percent left this week, 29 percent this session, as of Thu 13:27.` followed by the `No reading at …` sentences of `Attilus`'s card in `failing/says.txt`. It also contains `Work: no reading at Thu 14:05.` followed by the reason on `Work`'s card. `Attilus`'s battery keeps its last fill, and `Work`'s is the outline. The tooltip's line for `Work` is `Work — no reading at …`.
 - **Read the empty strip.** Run `"$Q" clean && "$Q" launch empty`. The `launch` output's `statusItem` is `QotaFolio. No accounts configured. Open QotaFolio to add one.`
 - **Draw the session.** The week is the default. Run `"$Q" clean && "$Q" launch face QOTAFOLIO_UI_STRIP=session`, then `"$Q" shot strip-session id=qotafolio.statusItem --frame`. Compare it with the week's shot. Each account with a session is drawn to it, so its fill and colour differ. `Attilus` has no session and draws its week in both. `Spare` has 12 percent of its week left and its session spent, so it changes most: a hairline in the session shot.
-- **Hide names.** Run `"$Q" clean && "$Q" launch face QOTAFOLIO_UI_HIDE_NAMES=1`. The label reads `QotaFolio. Anthropic account: 53 percent left this week, … ChatGPT account: …` and contains no account name.
 - **Proof.** Keep the sentence before and after a change, from `"$Q" ax find id=qotafolio.statusItem`, and the strip PNGs.
 
 ## Gotchas

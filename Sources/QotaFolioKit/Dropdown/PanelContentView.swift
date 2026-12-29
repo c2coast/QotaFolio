@@ -15,8 +15,6 @@ public struct PanelContentView: View {
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
     private let visibility: any AccountVisibilityControlling
-    /// The privacy blanket, when the app has one. Read in `body`, so the names come and go with it.
-    private let privacy: ScreenPrivacy?
     /// Whether macOS put the batteries on the bar. Read in `body`; a refusal draws one sentence.
     private let menuBarPlacement: () -> MenuBarPlacement
     /// The Health list, whose first steps the panel shows under the cards, or under the ask for a first account.
@@ -36,7 +34,6 @@ public struct PanelContentView: View {
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
         visibility: any AccountVisibilityControlling,
-        privacy: ScreenPrivacy? = nil,
         health: HealthBoard,
         menuBarPlacement: @escaping () -> MenuBarPlacement = { .placed }
     ) {
@@ -44,7 +41,6 @@ public struct PanelContentView: View {
         self.store = store
         self.addFlow = addFlow
         self.visibility = visibility
-        self.privacy = privacy
         self.menuBarPlacement = menuBarPlacement
         self.health = health
     }
@@ -57,7 +53,6 @@ public struct PanelContentView: View {
             }
             content
         }
-        .environment(\.namesHidden, privacy?.isBlanketed ?? false)
         .accessibilityElement(children: .contain)
         // The first steps read the Health list while the panel shows and they are not over.
         .task(id: store.isPanelVisible && !health.firstStepsAreOver) {

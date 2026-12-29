@@ -16,18 +16,7 @@ private struct SettingsIsPresentingAddFlowKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-private struct NamesHiddenKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 public extension EnvironmentValues {
-    /// Whether account names are off the panel — the screen is shared, or the person asked.
-    /// A card then calls its account by the provider (`presentedAccountName`).
-    var namesHidden: Bool {
-        get { self[NamesHiddenKey.self] }
-        set { self[NamesHiddenKey.self] = newValue }
-    }
-
     /// Whether the surface rendering this view is on screen.
     ///
     /// Read this to decide whether a per-second re-render is worth running. It is not the same

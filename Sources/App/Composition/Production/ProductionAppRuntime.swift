@@ -26,7 +26,6 @@ final class ProductionAppRuntime {
     /// The Health list reads it, for the line about opening at login.
     let launchAtLogin: any LoginAtStartupControlling
 
-    private let privacy: ScreenPrivacy
     private let alerts: AlertDeliverer
     /// Held here and read nowhere: `openSettings` captures the route weakly, and the menu's items point at their
     /// controller weakly.
@@ -143,9 +142,7 @@ final class ProductionAppRuntime {
         let updater = edges.updates.updater
         let launchAtLogin = edges.launchAtLogin
 
-        // The privacy blanket and the alerts. Both keep their preferences in the app's own
-        // defaults domain, beside the account visibility.
-        let privacy = ScreenPrivacy(probe: edges.screenProbe)
+        // The alerts' preferences are in the app's own defaults domain, beside the account visibility.
         let alertPreferences = AlertPreferences()
         // Which appearance QotaFolio's own windows wear. Not the application's: the menu-bar
         // batteries follow the bar they sit in, and `AppearancePreferences` says why.
@@ -189,7 +186,6 @@ final class ProductionAppRuntime {
         let statusMenu = ProductionStatusMenuController(
             updater: updates,
             store: store,
-            privacy: privacy,
             openSettings: settingsRoute.openSettings
         )
         let statusSurface = AppKitStatusItemSurface(rightClickMenu: statusMenu.menu)
@@ -199,7 +195,6 @@ final class ProductionAppRuntime {
             visibility: visibility,
             scheduler: scheduler,
             surface: statusSurface,
-            privacy: privacy,
             stripShows: stripPreferences
         )
         let panelController = MenuBarPanelController(
@@ -216,7 +211,6 @@ final class ProductionAppRuntime {
                     store: store,
                     addFlow: addFlow,
                     visibility: visibility,
-                    privacy: privacy,
                     health: health,
                     menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
                 )
@@ -273,7 +267,6 @@ final class ProductionAppRuntime {
             uninstall: uninstall,
             alertPreferences: alertPreferences,
             alerts: alerts,
-            privacy: privacy,
             panelShortcut: panelShortcut,
             appearance: appearancePreferences,
             stripShows: stripPreferences,
@@ -297,7 +290,6 @@ final class ProductionAppRuntime {
             visibility: visibility,
             updater: updater,
             launchAtLogin: launchAtLogin,
-            privacy: privacy,
             alerts: alerts,
             settingsRoute: settingsRoute,
             statusMenu: statusMenu,
@@ -313,7 +305,7 @@ final class ProductionAppRuntime {
             panelController.takesKeyboardFocus = false
             runtime.photographer = Photographer(
                 options: photography, statusSurface: statusSurface, statusItem: statusItem,
-                settingsPresenter: settingsPresenter, privacy: privacy
+                settingsPresenter: settingsPresenter
             )
         }
         #endif
@@ -329,7 +321,6 @@ final class ProductionAppRuntime {
         visibility: PersistedAccountVisibilityController,
         updater: Updater?,
         launchAtLogin: any LoginAtStartupControlling,
-        privacy: ScreenPrivacy,
         alerts: AlertDeliverer,
         settingsRoute: ProductionSettingsRoute,
         statusMenu: ProductionStatusMenuController,
@@ -348,7 +339,6 @@ final class ProductionAppRuntime {
         self.visibility = visibility
         self.updater = updater
         self.launchAtLogin = launchAtLogin
-        self.privacy = privacy
         self.alerts = alerts
         self.settingsRoute = settingsRoute
         self.statusMenu = statusMenu
@@ -377,9 +367,8 @@ final class ProductionAppRuntime {
         updater?.start(inUse: { [store, accountLifecycle] in store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
-        // The blanket watches for a shared screen from here on; the deliverer watches the
-        // readings and asks the system for permission only when an alert is first due.
-        privacy.start()
+        // The deliverer watches the readings from here on, and asks the system for permission only
+        // when an alert is first due.
         alerts.start()
         #if DEBUG
         photographer?.start()
@@ -423,7 +412,6 @@ final class ProductionAppRuntime {
     func beginOrdinaryTermination() async {
         guard started else { return }
         started = false
-        privacy.stop()
         #if DEBUG
         photographer?.stop()
         #endif

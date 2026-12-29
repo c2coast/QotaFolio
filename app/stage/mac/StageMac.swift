@@ -5,7 +5,7 @@ import QotaFolioCore
 import SwiftUI
 
 /// The stage's stand-ins for the parts of the Mac the app reaches beside the network and the
-/// Keychain: the browser, the notification centre, the screen probe, the login item and the updater.
+/// Keychain: the browser, the notification centre, the login item and the updater.
 /// None touches anything of the Mac's. The browser, the notification centre and the updater say what
 /// they were asked, a `QF_` line on the stage's output.
 
@@ -38,14 +38,6 @@ public nonisolated struct PrintingBrowser: BrowserOpening {
     public func deliver(id: String, body: String) async throws {
         say("QF_ALERT \(id) \(body)")
     }
-}
-
-@MainActor public final class StageScreenProbe: ScreenWatcherProbing {
-    public let isAvailable = true
-
-    public init() {}
-
-    public func isScreenWatched() -> Bool { false }
 }
 
 /// The login item: off, and a switch that changes nothing of the Mac's.

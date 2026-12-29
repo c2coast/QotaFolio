@@ -4,7 +4,7 @@ import QotaFolioCore
 import QotaFolioKit
 
 /// What the app reaches of the Mac: the network, the Keychain, the browser, the notification centre,
-/// the screen probe, the login item, the updater, the clock and 1.0.0's files. `ProductionAppRuntime`
+/// the login item, the updater, the clock and 1.0.0's files. `ProductionAppRuntime`
 /// is built on them, and nothing above them knows which ones it was handed: the Mac's, or, in a Debug
 /// build under a lane, the stage's.
 @MainActor
@@ -16,7 +16,6 @@ struct AppEdges {
     let itemStore: any CredentialItemStore
     let browser: any BrowserOpening
     let alertCenter: any AlertCenter
-    let screenProbe: any ScreenWatcherProbing
     let launchAtLogin: any LoginAtStartupControlling
     /// The updater, or what Settings shows in a build that has none.
     let updates: AppUpdates
@@ -42,7 +41,6 @@ struct AppEdges {
             itemStore: KeychainTokenStore(service: identity.keychainService),
             browser: WorkspaceBrowserOpener(),
             alertCenter: UserNotificationAlertCenter(),
-            screenProbe: SkyLightScreenWatcherProbe(),
             // Only the release identity has a login item: a development build never opens at login.
             launchAtLogin: SMAppServiceLoginAtStartupAdapter(
                 source: identity.bundleID == AppIdentity.productionBundleID ? MainAppLoginItemServiceSource() : NoLoginItemServiceSource()),

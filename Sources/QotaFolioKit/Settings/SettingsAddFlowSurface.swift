@@ -113,10 +113,6 @@ public nonisolated enum SettingsAXIdentifiers {
     public static let deckPanes = "qotafolio.settings.deck.panes"
     public static let alertsEnabled = "qotafolio.settings.alerts.enabled"
     public static let alertsPermission = "qotafolio.settings.alerts.permission"
-    public static let privacyHideNames = "qotafolio.settings.privacy.hideNames"
-    public static let privacyHideNamesWhileShared = "qotafolio.settings.privacy.hideNamesWhileShared"
-    public static let privacyBlanket = "qotafolio.settings.privacy.blanket"
-    public static let privacyLeaves = "qotafolio.settings.privacy.leaves"
     public static func accountActions(_ id: AccountID) -> String {
         "qotafolio.settings.account.\(id.rawValue.uuidString.lowercased()).actions"
     }

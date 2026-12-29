@@ -22,7 +22,6 @@ import QotaFolioCore
     private let uninstall: any UninstallPresenting
     private let alertPreferences: AlertPreferences
     private let alerts: AlertDeliverer
-    private let privacy: ScreenPrivacy
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
@@ -49,7 +48,6 @@ import QotaFolioCore
         uninstall: any UninstallPresenting,
         alertPreferences: AlertPreferences,
         alerts: AlertDeliverer,
-        privacy: ScreenPrivacy,
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
@@ -66,7 +64,6 @@ import QotaFolioCore
         self.uninstall = uninstall
         self.alertPreferences = alertPreferences
         self.alerts = alerts
-        self.privacy = privacy
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
@@ -152,7 +149,6 @@ import QotaFolioCore
                 uninstall: uninstall,
                 alertPreferences: alertPreferences,
                 alerts: alerts,
-                privacy: privacy,
                 panelShortcut: panelShortcut,
                 appearance: appearance,
                 stripShows: stripShows,

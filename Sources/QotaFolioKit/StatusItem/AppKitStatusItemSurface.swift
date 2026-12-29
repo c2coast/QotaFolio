@@ -10,7 +10,6 @@ import QotaFolioCore
     private let renderer: StatusStripRenderer
     private let appearanceProbe: EffectiveAppearanceProbe
     private var lastStrip: Strip?
-    private var lastColourless = false
     private var isRemoved = false
     private var placementSettleTimer: Timer?
     public var onPlacementChange: (() -> Void)?
@@ -99,13 +98,8 @@ import QotaFolioCore
         return "origin (\(frame.origin.x), \(frame.origin.y)) size \(frame.width) x \(frame.height)"
     }
 
-    public func apply(
-        _ strip: Strip,
-        appearance: MenuBarAppearance,
-        colourless: Bool
-    ) {
+    public func apply(_ strip: Strip, appearance: MenuBarAppearance) {
         lastStrip = strip
-        lastColourless = colourless
         guard let button = statusItem.button else { return }
 
         let accessibility = NSWorkspace.shared
@@ -116,7 +110,7 @@ import QotaFolioCore
             for: strip.batteries,
             appearance: appearance,
             increaseContrast: increaseContrast,
-            differentiateWithoutColor: differentiateWithoutColor || colourless
+            differentiateWithoutColor: differentiateWithoutColor
         )
         button.imageScaling = .scaleNone
         statusItem.length = StatusStripRenderer.itemLength(cellCount: strip.batteries.count)
@@ -216,7 +210,7 @@ import QotaFolioCore
     private func refreshAppearance(invalidateCache: Bool) {
         guard let lastStrip, !isRemoved else { return }
         if invalidateCache { renderer.invalidate() }
-        apply(lastStrip, appearance: currentAppearance, colourless: lastColourless)
+        apply(lastStrip, appearance: currentAppearance)
     }
 
     private func prepareForRemoval() {

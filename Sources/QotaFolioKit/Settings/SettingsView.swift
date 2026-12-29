@@ -4,7 +4,7 @@ import QotaFolioCore
 
 /// The Settings window's tabs, in the order they are shown.
 public enum SettingsTab: String, CaseIterable, Sendable {
-    case general, health, accounts, alerts, privacy, updates, about
+    case general, health, accounts, alerts, updates, about
 }
 
 public struct SettingsView: View {
@@ -16,7 +16,6 @@ public struct SettingsView: View {
     private let uninstall: any UninstallPresenting
     private let alertPreferences: AlertPreferences
     private let alerts: AlertDeliverer
-    private let privacy: ScreenPrivacy
     private let panelShortcut: GlobalShortcutStore
     private let appearance: AppearancePreferences
     private let stripShows: StripPreferences
@@ -34,7 +33,6 @@ public struct SettingsView: View {
         uninstall: any UninstallPresenting,
         alertPreferences: AlertPreferences,
         alerts: AlertDeliverer,
-        privacy: ScreenPrivacy,
         panelShortcut: GlobalShortcutStore,
         appearance: AppearancePreferences,
         stripShows: StripPreferences,
@@ -50,7 +48,6 @@ public struct SettingsView: View {
         self.uninstall = uninstall
         self.alertPreferences = alertPreferences
         self.alerts = alerts
-        self.privacy = privacy
         self.panelShortcut = panelShortcut
         self.appearance = appearance
         self.stripShows = stripShows
@@ -114,15 +111,6 @@ public struct SettingsView: View {
                     )
                 }
                 .tag(SettingsTab.alerts)
-
-            SettingsPrivacySection(privacy: privacy)
-                .tabItem {
-                    Label(
-                        qfLocalized("settings.tab.privacy", defaultValue: "Privacy", comment: "Privacy Settings tab."),
-                        systemImage: "hand.raised"
-                    )
-                }
-                .tag(SettingsTab.privacy)
 
             SettingsUpdatesSection(updater: updater)
                 .tabItem {

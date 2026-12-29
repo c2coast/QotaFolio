@@ -10,9 +10,6 @@ import QotaFolioCore
     @ObservationIgnored private let visibility: any AccountVisibilityControlling
     @ObservationIgnored private let scheduler: any CandidacyScheduling
     @ObservationIgnored private let surface: any StatusItemSurface
-    /// The privacy blanket, when the app has one: names off the strip's words, colour off
-    /// the batteries, while the screen is watched or the person asked.
-    @ObservationIgnored private let privacy: ScreenPrivacy?
     /// Which quantity the batteries are drawn to. Nil is the default one, `StripShows.standard`.
     @ObservationIgnored private let stripShows: StripPreferences?
 
@@ -31,7 +28,6 @@ import QotaFolioCore
     public var strip: Strip? { lastStrip }
     @ObservationIgnored private var lastStrip: Strip?
     @ObservationIgnored private var lastAppearance: MenuBarAppearance?
-    @ObservationIgnored private var lastColourless = false
     @ObservationIgnored private var resetWake: (any CandidacyWake)?
     @ObservationIgnored private var resetWakeDeadline: Date?
     @ObservationIgnored private var observationRebuildScheduled = false
@@ -47,7 +43,6 @@ import QotaFolioCore
         visibility: any AccountVisibilityControlling,
         scheduler: any CandidacyScheduling,
         surface: any StatusItemSurface = AppKitStatusItemSurface(),
-        privacy: ScreenPrivacy? = nil,
         stripShows: StripPreferences? = nil
     ) {
         self.catalog = catalog
@@ -55,7 +50,6 @@ import QotaFolioCore
         self.visibility = visibility
         self.scheduler = scheduler
         self.surface = surface
-        self.privacy = privacy
         self.stripShows = stripShows
 
         // The item's window arrives after this initializer returns, so the answer to
@@ -118,7 +112,6 @@ import QotaFolioCore
             _ = store.pollStatus
             _ = store.readings
             _ = store.askings
-            _ = privacy?.isBlanketed
             _ = stripShows?.shows
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -139,7 +132,6 @@ import QotaFolioCore
         let now = scheduler.now
         let allAccounts = catalog.accounts
         let visibleAccounts = projectedVisibleAccounts(allAccounts, using: visibility)
-        let blanketed = privacy?.isBlanketed ?? false
         let strip: Strip = if isDefensiveZeroVisibleState(
             allAccounts: allAccounts,
             visibleAccounts: visibleAccounts,
@@ -151,17 +143,14 @@ import QotaFolioCore
                 comment: "Menu-bar strip words when configured accounts exist but every account is hidden."
             ))
         } else {
-            strip(of: visibleAccounts, now: now, namesHidden: blanketed)
+            strip(of: visibleAccounts, now: now)
         }
         let appearance = surface.currentAppearance
 
-        if strip != lastStrip
-            || appearance != lastAppearance
-            || blanketed != lastColourless {
-            surface.apply(strip, appearance: appearance, colourless: blanketed)
+        if strip != lastStrip || appearance != lastAppearance {
+            surface.apply(strip, appearance: appearance)
             lastStrip = strip
             lastAppearance = appearance
-            lastColourless = blanketed
         }
 
         reconcileWake(nextReset(of: visibleAccounts, from: now))
@@ -214,7 +203,7 @@ import QotaFolioCore
 
     /// The strip of the visible accounts: each as Kit says it at this moment, or the outline with
     /// the reason it has no reading.
-    private func strip(of accounts: [AccountConfig], now: Date, namesHidden: Bool) -> Strip {
+    private func strip(of accounts: [AccountConfig], now: Date) -> Strip {
         switch catalog.loadState {
         case .unreadable:
             return Strip(saying: qfLocalized(
@@ -232,15 +221,14 @@ import QotaFolioCore
         }
         let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
         return Strip(accounts.map { account in
-            let name = presentedAccountName(account, namesHidden: namesHidden)
             let level = AccountLevel.make(account: account, snapshot: store.snapshots[account.id], status: store.pollStatus[account.id])
             // An account whose newest asking failed is said by Kit, with or without a reading, so the
             // tooltip and the voice give its reason as the card does.
             if let said = AccountNow(readings: store.readings[account.id] ?? [], asked: store.askings[account.id], words: words),
                level.hasReading || said.failed != nil {
-                return .now(name: name, said)
+                return .now(name: account.name, said)
             }
-            return quiet(name, level.state)
+            return quiet(account.name, level.state)
         }, session: (stripShows?.shows ?? .standard) == .session)
     }
 

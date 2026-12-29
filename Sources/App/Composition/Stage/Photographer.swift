@@ -9,8 +9,7 @@ import QotaFolioKit
 /// - `QOTAFOLIO_UI_APPEARANCE=dark|light` — the app's own windows wear that appearance, with a backdrop
 ///   of the Sonoma wallpaper and the real strip drawn on it at the real bar's geometry.
 /// - `QOTAFOLIO_UI_STRIP=session|week` — which quantity the batteries are drawn to.
-/// - `QOTAFOLIO_UI_HIDE_NAMES=1` — the names blanket is on.
-/// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|health|accounts|alerts|privacy|updates|about>` — Settings opens on
+/// - `QOTAFOLIO_UI_OPEN_SETTINGS=<general|health|accounts|alerts|updates|about>` — Settings opens on
 ///   that tab, with no backdrop.
 ///
 /// - `QOTAFOLIO_UI_DECK=1` — the lane may show the Deck over iTerm2. A lane shows none without it, because
@@ -27,7 +26,6 @@ final class Photographer {
         var appearance: NSAppearance.Name?
         /// Which quantity the batteries are drawn to, when the photographer says.
         var stripShows: StripShows?
-        var namesHiddenByHand = false
         var settingsTab: SettingsTab?
         var showsDeck = false
         var deckReport: URL?
@@ -39,7 +37,6 @@ final class Photographer {
             default: break
             }
             stripShows = environment["QOTAFOLIO_UI_STRIP"].flatMap(StripShows.init(rawValue:))
-            namesHiddenByHand = environment["QOTAFOLIO_UI_HIDE_NAMES"] == "1"
             showsDeck = environment["QOTAFOLIO_UI_DECK"] == "1"
             deckReport = environment["QOTAFOLIO_UI_DECK_REPORT"].map { URL(fileURLWithPath: $0) }
             settingsTab = environment["QOTAFOLIO_UI_OPEN_SETTINGS"].flatMap(SettingsTab.init(rawValue:))
@@ -59,15 +56,13 @@ final class Photographer {
         options: Options,
         statusSurface: AppKitStatusItemSurface,
         statusItem: StatusItemController,
-        settingsPresenter: SettingsWindowPresenter,
-        privacy: ScreenPrivacy
+        settingsPresenter: SettingsWindowPresenter
     ) {
         self.options = options
         self.statusSurface = statusSurface
         self.statusItem = statusItem
         self.settingsPresenter = settingsPresenter
         settingsPresenter.initialTab = options.settingsTab ?? settingsPresenter.initialTab
-        privacy.namesHiddenByHand = options.namesHiddenByHand || privacy.namesHiddenByHand
     }
 
     func start() {

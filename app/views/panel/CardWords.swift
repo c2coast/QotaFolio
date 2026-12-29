@@ -16,8 +16,7 @@ public nonisolated struct CardWords: Equatable, Sendable {
     /// The one thing a resting card's header says of its state: a spent account's return, "Back at
     /// Thu 14:52", or the time its last-known numbers were read, "As of Thu 13:13". None otherwise.
     public let note: String?
-    /// "Personal, Anthropic": the account's name, or `hiddenAccountName` while names are hidden, then
-    /// the provider's name.
+    /// "Personal, Anthropic": the account's name, then the provider's name.
     public let label: String
     /// The plan, then each limit's row as Kit says it, then why the newest asking brought no reading
     /// and how old the numbers are: "Max 20x. Weekly, 47% used, resets Fri 13:00, lasts with about
@@ -28,7 +27,7 @@ public nonisolated struct CardWords: Equatable, Sendable {
     /// moment, `now`, and the words at that moment. The numbers are last known when the live poll
     /// did not land, or when the store's newest asking of the account failed, as after a relaunch.
     /// The reason of a failed asking takes the place of the state's own words.
-    public init(account: AccountConfig, face: AccountFace, now: AccountNow?, words: TimeWords, namesHidden: Bool) {
+    public init(account: AccountConfig, face: AccountFace, now: AccountNow?, words: TimeWords) {
         var backAt: String?
         var asOf: String?
         if face.isSpent {
@@ -49,7 +48,7 @@ public nonisolated struct CardWords: Equatable, Sendable {
         let provider = Provider(account.provider).name
         label = qfLocalized(
             "account.ax.label",
-            defaultValue: "\(presentedAccountName(account, namesHidden: namesHidden)), \(provider)",
+            defaultValue: "\(account.name), \(provider)",
             comment: "VoiceOver label for an account card: the user's name for the account, then the provider."
         )
         value = Self.clauses(face: face, rows: now?.rows.map(\.spoken) ?? [], backAt: backAt, asOf: asOf,
@@ -100,18 +99,4 @@ public nonisolated struct CardWords: Equatable, Sendable {
     private static var setupIssue: String {
         qfLocalized("face.setupIssue.sentence", defaultValue: "Setup issue.", comment: "Complete sentence stating that the account cannot be polled until it is repaired.")
     }
-}
-
-/// The name a surface shows for an account while names are hidden.
-///
-/// One rule for the strip's tooltip and sentence, the card and its spoken sentence: while the
-/// screen is shared, or while the person has asked for it, an account is called by its provider
-/// and nothing else. The person's own name for it is theirs and stays off screen.
-public nonisolated func presentedAccountName(_ account: AccountConfig, namesHidden: Bool) -> String {
-    namesHidden ? hiddenAccountName(for: account.provider) : account.name
-}
-
-/// The provider's name and the word "account": "Anthropic account".
-public nonisolated func hiddenAccountName(for provider: AccountProvider) -> String {
-    "\(Provider(provider).name) account"
 }

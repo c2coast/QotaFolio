@@ -38,7 +38,6 @@ struct AccountCard: View {
     @Environment(AccountPromptState.self) private var panelQuestions: AccountPromptState?
     @Environment(\.openQotaFolioSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.namesHidden) private var namesHidden
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -97,7 +96,7 @@ struct AccountCard: View {
     /// The header and the rows, spoken as one sentence. The actions menu floats beside the
     /// header as its own element, and the state's affordance sits under the rows as another.
     private func summary(_ now: AccountNow?, _ words: TimeWords) -> some View {
-        let said = CardWords(account: account, face: face, now: now, words: words, namesHidden: namesHidden)
+        let said = CardWords(account: account, face: face, now: now, words: words)
         return VStack(alignment: .leading, spacing: 8) {
             header(note: said.note)
             if case .windows = face.body, let now {
@@ -135,7 +134,7 @@ struct AccountCard: View {
                     .frame(width: PanelMetrics.markSize, height: PanelMetrics.markSize)
                     .opacity(face.isSpent ? 0.7 : 1)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(presentedAccountName(account, namesHidden: namesHidden))
+                    Text(account.name)
                         .font(Tokens.Typography.title.font)
                         .lineLimit(1)
                         .contentTransition(.opacity)

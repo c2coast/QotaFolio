@@ -14,8 +14,6 @@ Click the batteries, and a panel opens with a card for each account. The card li
 
 **Alerts.** QotaFolio tells you when a limit that was spent is back.
 
-**A shared screen.** While your screen is shared or recorded, the batteries lose their colour and the panel hides your account names.
-
 ## With Claude Code
 
 Press **Connect Claude Code**, in the panel's first steps or in **Settings → Health**. Claude then has two tools:

@@ -22,18 +22,15 @@ final class ProductionStatusMenuController: NSObject, NSMenuItemValidation {
 
     private let updater: any SettingsUpdating
     private let store: any AccountsStoring
-    private let privacy: ScreenPrivacy
     private let openSettings: OpenSettings
 
     init(
         updater: any SettingsUpdating,
         store: any AccountsStoring,
-        privacy: ScreenPrivacy,
         openSettings: @escaping OpenSettings
     ) {
         self.updater = updater
         self.store = store
-        self.privacy = privacy
         self.openSettings = openSettings
         self.menu = NSMenu()
         super.init()
@@ -44,13 +41,6 @@ final class ProductionStatusMenuController: NSObject, NSMenuItemValidation {
             keyEquivalent: "r"
         )
         refresh.target = self
-
-        let hideNames = NSMenuItem(
-            title: qfLocalized("settings.privacy.hideNames", defaultValue: "Hide account names", comment: "Switch that hides account names on the panel and in the strip's words."),
-            action: #selector(toggleHideNames(_:)),
-            keyEquivalent: ""
-        )
-        hideNames.target = self
 
         let check = NSMenuItem(
             title: "Check for Updates…",
@@ -76,8 +66,6 @@ final class ProductionStatusMenuController: NSObject, NSMenuItemValidation {
         menu.items = [
             refresh,
             .separator(),
-            hideNames,
-            .separator(),
             check,
             settings,
             .separator(),
@@ -92,11 +80,6 @@ final class ProductionStatusMenuController: NSObject, NSMenuItemValidation {
 
     @objc private func checkForUpdates(_ sender: NSMenuItem) {
         updater.checkForUpdates()
-    }
-
-    /// The person's own blanket, from the bar: the same flag Settings → Privacy sets.
-    @objc private func toggleHideNames(_ sender: NSMenuItem) {
-        privacy.namesHiddenByHand.toggle()
     }
 
     @objc private func openSettingsItem(_ sender: NSMenuItem) {
@@ -118,9 +101,6 @@ final class ProductionStatusMenuController: NSObject, NSMenuItemValidation {
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(toggleHideNames(_:)):
-            menuItem.state = privacy.namesHiddenByHand ? .on : .off
-            return true
         case #selector(checkForUpdates(_:)):
             return updater.updateCheckAvailability == .ready
         case #selector(refreshNow(_:)):
