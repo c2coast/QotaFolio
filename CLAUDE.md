@@ -99,7 +99,7 @@ This page is a map. The detail is in the code: a file or a type says what it is 
 Other checks hold these rules:
 
 - A target imports only a module that it depends on: the compiler refuses any other. A new folder that others import is a library with its own target, as `Store` and `Hub` are.
-- A release holds none of the stage, nor an errand, and its plugin is exactly the tracked files of `plugin/`: `tools/release/no-stage.sh` and `tools/release/plugin-copy.sh` read every export.
+- A release holds none of the stage, nor an errand. It holds every library its programs link, and its plugin is exactly the tracked files of `plugin/`: `no-stage.sh`, `libraries.sh` and `plugin-copy.sh`, in `tools/release/`, read every export.
 - Version 1.4.0 still opens a store and reads a Keychain item that a later build writes, so a person can go back to 1.4.0. The tests of `app/recorder/` and `app/vault/` hold the bytes.
 - No capture of the kept flow answers "no" more often than the budget allows, and the Deck's page makes no request that the Deck's host refuses: `DeckProofTests`, in `make test`.
 

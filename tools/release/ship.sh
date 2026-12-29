@@ -157,14 +157,10 @@ verify() {
     local expect="Developer ID Application"
     [ "$METHOD" = development ] && expect="Apple Development"
     codesign --verify --deep --strict "$APP" || fail "the signature does not verify"
-    for object in \
-        "$APP" \
-        "$APP/Contents/Frameworks/Sparkle.framework" \
-        "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate" \
-        "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app" \
-        "$APP/Contents/Frameworks/QotaFolioKit.framework" \
-        "$APP/Contents/Frameworks/QotaFolioCoreXcode.framework" \
-        "$APP/Contents/MacOS/qota"; do
+    # What the bundle holds, read from it: the app, every program and every framework. Sparkle's two programs lie
+    # inside its framework, so they are named. libraries.sh and no-stage.sh, below, refuse an export that lacks one.
+    local object sparkle="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+    for object in "$APP" "$APP"/Contents/MacOS/* "$APP"/Contents/Frameworks/* "$sparkle/Autoupdate" "$sparkle/Updater.app"; do
         codesign -dvv "$object" 2>&1 | grep "Authority=$expect" >/dev/null \
             || fail "$(basename "$object") is not signed by $expect"
     done
@@ -199,9 +195,10 @@ verify() {
             || fail "the app does not satisfy the release requirement in app/outside/iterm2/panes/Asker.swift, so it would never read iTerm2's panes"
     fi
     "$ROOT/tools/release/no-stage.sh" "$APP" || fail "the shipped app carries what only a Debug build may"
+    "$ROOT/tools/release/libraries.sh" "$APP" || fail "the app would not start, because it links a library it does not carry"
     "$ROOT/tools/release/plugin-copy.sh" "$APP" || fail "the plugin the app carries is not plugin/'s tracked files"
     verify_updates "$APP"
-    say "verified: $expect, no sandbox, entitlements intact, versions agree, the plugin as tracked, the update keys as decided"
+    say "verified: $expect, no sandbox, entitlements intact, versions agree, every library in the app, the plugin as tracked, the update keys as decided"
 }
 
 # --- notarize: submits the app to Apple, staples its ticket, and hears Gatekeeper's ruling.

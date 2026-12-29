@@ -1,12 +1,12 @@
 // A release is made by two commands, ship.sh and the go.sh it writes, and the lane refuses what would
 // break the second release: a version with no notes, a tree that is not a commit, a build the public
-// feed already has, and an export whose update settings are not the ones decided. The rule runs the lane's own
-// script on the scratch tree of release-lane.mjs, with a feed that is a file. It reaches no network and reads no
-// Keychain. go.sh, its tag and its publishing calls are release-go.test.mjs. The expected values are worked out by
-// hand from the lane's words.
+// feed already has, an export whose update settings are not the ones decided, and an app that links a library
+// it does not carry. The rule runs the lane's own scripts on the scratch tree of release-lane.mjs, with a feed that
+// is a file. It reaches no network and reads no Keychain. go.sh, its tag and its publishing calls are
+// release-go.test.mjs. The expected values are worked out by hand from the lane's words.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { scratch } from "./release-lane.mjs";
@@ -92,4 +92,27 @@ test("verify reads the shipped app's update settings: the feed, the key, hourly 
   assert.match(verify(plist("daily.app", wrong("SUScheduledCheckInterval", "86400"))).stderr, /does not check for updates every hour/);
   assert.match(verify(plist("asking.app", wrong("SUAutomaticallyUpdate", "false"))).stderr, /does not install updates by itself/);
   assert.match(verify(plist("elsewhere.app", wrong("SUFeedURL", "https://example.com/appcast.xml"))).stderr, /SUFeedURL is not/);
+});
+
+test("an app that links a library it does not carry is refused, though the build folder still holds the library", () => {
+  const { dir, tree } = scratch();
+  const app = join(dir, "QotaFolio.app");
+  for (const folder of ["build", "QotaFolio.app/Contents/MacOS", "QotaFolio.app/Contents/Frameworks"]) mkdirSync(join(dir, folder), { recursive: true });
+  // The app's shape: the program links the framework Kit, and Kit links GRDB. Each also looks in the build folder, as a
+  // Debug build does.
+  const link = (code, ...args) => execFileSync("xcrun", ["clang", ...args, "-x", "c", "-"], { cwd: dir, input: code });
+  const library = (name, code, ...uses) => link(code, "-dynamiclib", "-install_name", `@rpath/${name}`, "-o", `build/${name}`, ...uses);
+  library("GRDB", "int kept(void) { return 0; }");
+  library("Kit", "int kept(void); int shown(void) { return kept(); }", "build/GRDB");
+  link("int shown(void); int main(void) { return shown(); }", "build/Kit", "-rpath", "@executable_path/../Frameworks", "-rpath", join(dir, "build"), "-o", join(app, "Contents/MacOS/QotaFolio"));
+  const verdict = () => spawnSync("bash", [join(tree, "tools/release/libraries.sh"), app], { encoding: "utf8" });
+  const carry = (name) => copyFileSync(join(dir, "build", name), join(app, "Contents/Frameworks", name));
+
+  carry("Kit");
+  const without = verdict();
+  assert.equal(without.status, 1);
+  assert.match(without.stderr, /Contents\/Frameworks\/Kit links @rpath\/GRDB, which is not in the app/);
+  carry("GRDB");
+  const whole = verdict();
+  assert.equal(whole.status, 0, whole.stderr);
 });
