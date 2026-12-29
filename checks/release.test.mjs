@@ -94,13 +94,16 @@ test("verify reads the shipped app's update settings: the feed, the key, hourly 
   assert.match(verify(plist("elsewhere.app", wrong("SUFeedURL", "https://example.com/appcast.xml"))).stderr, /SUFeedURL is not/);
 });
 
-test("an app that links a library it does not carry is refused, though the build folder still holds the library", () => {
+test("an app that links a library it does not carry, for each architecture it holds, is refused, though the build folder still holds the library", () => {
   const { dir, tree } = scratch();
   const app = join(dir, "QotaFolio.app");
   for (const folder of ["build", "QotaFolio.app/Contents/MacOS", "QotaFolio.app/Contents/Frameworks"]) mkdirSync(join(dir, folder), { recursive: true });
-  // The app's shape: the program links the framework Kit, and Kit links GRDB. Each also looks in the build folder, as a
-  // Debug build does.
-  const link = (code, ...args) => execFileSync("xcrun", ["clang", ...args, "-x", "c", "-"], { cwd: dir, input: code });
+  // The app's shape: the program links the framework Kit, and Kit links GRDB, each for both of the Mac's chips. The
+  // program also looks in the build folder, as a Debug build does.
+  const link = (code, ...args) => {
+    writeFileSync(join(dir, "code.c"), code);
+    execFileSync("xcrun", ["clang", "-arch", "arm64", "-arch", "x86_64", ...args, "code.c"], { cwd: dir });
+  };
   const library = (name, code, ...uses) => link(code, "-dynamiclib", "-install_name", `@rpath/${name}`, "-o", `build/${name}`, ...uses);
   library("GRDB", "int kept(void) { return 0; }");
   library("Kit", "int kept(void); int shown(void) { return kept(); }", "build/GRDB");
@@ -111,8 +114,24 @@ test("an app that links a library it does not carry is refused, though the build
   carry("Kit");
   const without = verdict();
   assert.equal(without.status, 1);
-  assert.match(without.stderr, /Contents\/Frameworks\/Kit links @rpath\/GRDB, which is not in the app/);
+  assert.match(without.stderr, /Contents\/Frameworks\/Kit links @rpath\/GRDB, which is not in the app for arm64/);
+  // GRDB for one chip: the app would start on that one and not on the other.
+  const lipo = (...args) => execFileSync("lipo", args, { cwd: dir });
+  lipo("build/GRDB", "-thin", "arm64", "-output", join(app, "Contents/Frameworks/GRDB"));
+  const half = verdict();
+  assert.equal(half.status, 1);
+  assert.equal(half.stderr, "libraries: Contents/Frameworks/Kit links @rpath/GRDB, which is not in the app for x86_64\n");
   carry("GRDB");
   const whole = verdict();
   assert.equal(whole.status, 0, whole.stderr);
+  assert.match(whole.stdout, /for 1 programs: Contents\/MacOS\/QotaFolio \((arm64 x86_64|x86_64 arm64)\)/);
+  // One chip's half of the program with no run path to the bundle, which the other half's does not make up for.
+  const program = join(app, "Contents/MacOS/QotaFolio");
+  lipo(program, "-thin", "arm64", "-output", "build/arm64");
+  lipo(program, "-thin", "x86_64", "-output", "build/x86_64");
+  execFileSync("install_name_tool", ["-delete_rpath", "@executable_path/../Frameworks", "build/x86_64"], { cwd: dir, stdio: "ignore" });
+  lipo("-create", "build/arm64", "build/x86_64", "-output", program);
+  const lost = verdict();
+  assert.equal(lost.status, 1);
+  assert.equal(lost.stderr, "libraries: Contents/MacOS/QotaFolio links @rpath/Kit, which is not in the app for x86_64\n");
 });
