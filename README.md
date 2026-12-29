@@ -49,8 +49,8 @@ QotaFolio signs each account in with an OAuth grant of its own, keeps it in its 
 
 QotaFolio's network traffic is this, and nothing else:
 
-- **To Anthropic or OpenAI, directly:** your sign-in and its renewal, and the usage read. For a Claude account QotaFolio also asks whose account the sign-in is, and asks Anthropic to end the grant when you remove the account.
-- **To GitHub:** QotaFolio looks for a new version of itself every hour and downloads it, unless you turn that off, as [Trust](#trust) says.
+- **To Anthropic or OpenAI, directly:** your sign-in and its renewal, and the usage read. For a Claude account QotaFolio also asks whose account the sign-in is, and asks Anthropic to end the grant when you remove the account, uninstall QotaFolio, or sign in to an account it already has.
+- **To GitHub:** QotaFolio looks for a new version of itself every hour and downloads it. With that turned off, as [Trust](#trust) says, it looks only when you press **Check for Updates…**.
 
 There is no analytics. What Claude Code sessions tell QotaFolio travels over a socket on your Mac and stays there.
 
