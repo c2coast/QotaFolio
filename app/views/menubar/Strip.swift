@@ -1,17 +1,23 @@
 import Kit
 
-/// The menu bar's strip: a battery for each account in the panel's order, what VoiceOver reads, and
-/// the tooltip, made together from Kit's value so the picture, the voice and the hover never
-/// disagree. Each account's battery and words are its `AccountNow.MenuBar`: the week by default,
-/// and why the newest asking brought no reading when it did not.
+/// The menu bar's strip: a battery for each of the first five accounts in the panel's order, what
+/// VoiceOver reads, and the tooltip, made together from Kit's value so the picture, the voice and the
+/// hover never disagree. Each account's battery and words are its `AccountNow.MenuBar`: the week by
+/// default, and why the newest asking brought no reading when it did not. The accounts past the fifth
+/// have no battery, and the voice and the hover end with how many of them are in the panel.
 ///
 /// The menu bar's item hands in what the app holds at a moment, and draws and speaks the strip that
 /// comes back, so a test reads what the batteries say with no menu bar.
 public nonisolated struct Strip: Hashable, Sendable {
+    /// The most batteries the strip draws. The menu bar gives an item no more room than is left beside
+    /// the notch and the other apps' items, and macOS hides an item that does not fit without telling the
+    /// app. An item of five batteries is 128 points wide, and one of twenty would be 521.
+    public static let most = 5
+
     public let batteries: [Battery]
-    /// "QotaFolio.", then one sentence for each account.
+    /// "QotaFolio.", then one sentence for each battery's account, and one for the accounts with none.
     public let spoken: String
-    /// One line for each account.
+    /// One line for each battery's account, and one for the accounts with none.
     public let tooltip: String
 
     /// The app's list of accounts, the hidden ones among them, as far as the strip asks.
@@ -26,7 +32,10 @@ public nonisolated struct Strip: Hashable, Sendable {
     /// The strip of the `visible` accounts of the list, in the panel's order, or the one sentence that
     /// says why there is none to show. With `session`, an account with an open session draws that
     /// session's share instead of the week's.
-    public init(_ list: List, visible: [AccountNow], session: Bool) {
+    ///
+    /// `now` makes the account now, which runs the forecast, so it is asked only of the accounts that
+    /// get a battery.
+    public init<Visible>(_ list: List, visible: [Visible], session: Bool, now: (Visible) -> AccountNow) {
         switch list {
         case .unreadable:
             self.init(saying: "QotaFolio can't read its saved accounts. Open QotaFolio for details.")
@@ -37,15 +46,23 @@ public nonisolated struct Strip: Hashable, Sendable {
         case .filled where visible.isEmpty:
             self.init(saying: "No accounts are visible. Open Settings to show one.")
         case .filled:
-            self.init(visible, session: session)
+            let drawn = visible.prefix(Self.most)
+            self.init(drawn.map(now), more: visible.count - drawn.count, session: session)
         }
     }
 
-    /// The strip of the accounts. The words say the week and the session, whichever is drawn.
-    init(_ accounts: [AccountNow], session: Bool) {
+    /// The strip of the accounts, with `more` in the panel that have no battery. The words say the week
+    /// and the session, whichever is drawn.
+    init(_ accounts: [AccountNow], more: Int = 0, session: Bool) {
         batteries = accounts.map { Battery(fill: session ? Battery.session($0) ?? Battery.week($0) : Battery.week($0)) }
-        spoken = (["QotaFolio."] + accounts.map { "\($0.account.name): \($0.menuBar.spoken)." }).joined(separator: " ")
-        tooltip = accounts.map { "\($0.account.name)\($0.menuBar.fill == nil ? " —" : "") \($0.menuBar.text)" }.joined(separator: "\n")
+        var sentences = ["QotaFolio."] + accounts.map { "\($0.account.name): \($0.menuBar.spoken)." }
+        var lines = accounts.map { "\($0.account.name)\($0.menuBar.fill == nil ? " —" : "") \($0.menuBar.text)" }
+        if more > 0 {
+            sentences.append(more == 1 ? "1 more account is in the panel." : "\(more) more accounts are in the panel.")
+            lines.append("\(more) more in the panel")
+        }
+        spoken = sentences.joined(separator: " ")
+        tooltip = lines.joined(separator: "\n")
     }
 
     /// A strip with no battery to draw and one sentence to say: the item stays on the bar as one

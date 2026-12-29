@@ -188,7 +188,7 @@ final class Launched {
         case .unreadable: .unreadable
         case .missing, .loaded: catalog.accounts.isEmpty ? .empty : .filled
         }
-        return Strip(list, visible: visible.map { now($0, words: words) }, session: false)
+        return Strip(list, visible: visible, session: false) { now($0, words: words) }
     }
 
     /// What the panel and the batteries say at `moment`, the recording's when unsaid: each visible card
