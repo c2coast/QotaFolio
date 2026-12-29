@@ -14,7 +14,8 @@ public struct WorkRecord: Sendable, Equatable {
     public var spend: [SpentMinute]
     /// By the time they ended, oldest first.
     public var runs: [AgentRun]
-    /// Each account's readings, oldest first. Every account of the store is here, of every provider.
+    /// Each account's readings, oldest first, one list for each account that was read in that time, of every provider.
+    /// The readings say whose they are.
     public var readings: [[Reading]]
 
     public init(spend: [SpentMinute], runs: [AgentRun], readings: [[Reading]]) {
