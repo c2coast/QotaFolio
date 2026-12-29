@@ -26,18 +26,23 @@ public struct RemoveConfirmation: View {
         self.cancel = cancel
     }
 
+    /// The question and what a removal does, in the words Settings asks it with too.
+    static func question(_ account: AccountConfig) -> String {
+        "Remove \(account.name)?"
+    }
+
+    static let promise = "Its saved sign-in will be deleted from this Mac. Where the provider allows it, QotaFolio also ends the permission it created for itself. Your account is not touched and no other app is signed out."
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(verbatim: "Remove \(account.name)?")
+            Text(Self.question(account))
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
 
-            Text(
-                "Its saved sign-in will be deleted from this Mac. Where the provider allows it, QotaFolio also ends the permission it created for itself. Your account is not touched and no other app is signed out."
-            )
-            .font(.body)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+            Text(Self.promise)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             AccountPromptCaption(
                 refusalReason: refusalReason,

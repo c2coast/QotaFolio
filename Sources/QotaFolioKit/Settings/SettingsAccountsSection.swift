@@ -82,7 +82,7 @@ public struct SettingsAccountsSection: View {
                             .accessibilityIdentifier(AXIdentifiers.authError)
                     }
                     Text("This order is the panel's and the menu bar's.")
-                    Text("Hidden accounts remain connected but do not appear in the panel or status-strip election.")
+                    Text("Hidden accounts stay connected, but do not appear in the panel, in the menu bar's batteries or in the usage that qota prints.")
                     Text("One account always stays visible.")
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -115,7 +115,7 @@ public struct SettingsAccountsSection: View {
             Text(verbatim: "Your name for this \(Provider(account.provider).name) account, as the panel and the menu bar say it.")
         }
         .confirmationDialog(
-            "Remove this account?",
+            removing.map(RemoveConfirmation.question) ?? "",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible,
             presenting: removing
@@ -124,8 +124,8 @@ public struct SettingsAccountsSection: View {
                 remove(account)
             }
             Button("Cancel", role: .cancel) {}
-        } message: { account in
-            Text(verbatim: "\(account.name) leaves QotaFolio and its saved sign-in is deleted from this Mac. Nothing changes at the provider except that this sign-in ends.")
+        } message: { _ in
+            Text(RemoveConfirmation.promise)
         }
     }
 
