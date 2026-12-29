@@ -1,0 +1,127 @@
+import AppKit
+import CoreImage
+import Metal
+import QuartzCore
+
+// The painter of the pictures on a recording: a window that is never ordered in, and Core Animation's own renderer,
+// which composites the window's layers inside this process as the window server does for a window on screen. So the
+// panel's Liquid Glass is macOS's own, sampling the wallpaper laid under it.
+
+/// A window no screen ever shows. It says it is the key window, so a field takes the focus as in a window a person opened,
+/// and that its screen has two pixels a point, so the pictures are the same whichever display this Mac has.
+final class UnseenWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { Paint.scale }
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+}
+
+/// The same for the menu bar's panel, with `MenuBarPanel`'s own style.
+final class UnseenPanel: NSPanel {
+    override var backingScaleFactor: CGFloat { Paint.scale }
+    override var isKeyWindow: Bool { true }
+
+    init(content: NSViewController) {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        contentViewController = content
+    }
+}
+
+@MainActor enum Paint {
+    /// Pixels a point.
+    nonisolated static let scale = 2.0
+    private static let space = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    /// Paints layers, the first at the back, into a PNG of `size` points. It paints again until two paintings in a row are
+    /// the same, so a view that is still loading is not caught half drawn, and says whether they came to rest.
+    static func write(_ layers: [CALayer], size: CGSize, to file: URL) async throws -> Bool {
+        let picture = CALayer(), root = CALayer()
+        picture.anchorPoint = .zero
+        picture.bounds.size = size
+        picture.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+        layers.forEach(picture.addSublayer)
+        root.frame = CGRect(x: 0, y: 0, width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        // Time stands still in the picture, so a spinner is painted at one angle.
+        root.speed = 0
+        root.addSublayer(picture)
+        let canvas = try Canvas(root)
+        var before = Data(), same = 0
+        for _ in 0..<30 where same < 3 {
+            try await Task.sleep(for: .milliseconds(60))
+            let now = canvas.paint()
+            same = now == before ? same + 1 : 0
+            before = now
+        }
+        try canvas.png().write(to: file)
+        return same >= 3
+    }
+
+    /// Core Animation's renderer over one tree of layers, into one texture.
+    @MainActor private struct Canvas {
+        let renderer: CARenderer, texture: any MTLTexture, queue: any MTLCommandQueue
+
+        init(_ root: CALayer) throws {
+            let shape = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(root.bounds.width),
+                                                                 height: Int(root.bounds.height), mipmapped: false)
+            shape.usage = [.renderTarget, .shaderRead]
+            shape.storageMode = .shared
+            guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
+                  let texture = device.makeTexture(descriptor: shape) else { throw CocoaError(.featureUnsupported) }
+            (self.texture, self.queue) = (texture, queue)
+            renderer = CARenderer(mtlTexture: texture, options: [kCARendererMetalCommandQueue: queue, kCARendererColorSpace: space])
+            renderer.layer = root
+            renderer.bounds = root.frame
+        }
+
+        /// One frame, and its bytes.
+        func paint() -> Data {
+            CATransaction.flush()
+            renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+            renderer.addUpdate(renderer.bounds)
+            renderer.render()
+            renderer.endFrame()
+            // The queue runs in order, so once this empty buffer is done the frame is. Read sooner, the bytes are half a frame.
+            let done = queue.makeCommandBuffer()
+            done?.commit()
+            done?.waitUntilCompleted()
+            let row = texture.width * 4
+            var bytes = Data(count: row * texture.height)
+            bytes.withUnsafeMutableBytes {
+                texture.getBytes($0.baseAddress!, bytesPerRow: row, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+            }
+            return bytes
+        }
+
+        func png() throws -> Data {
+            guard let image = CIImage(mtlTexture: texture, options: [.colorSpace: space]),
+                  let pixels = CIContext().createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: space)
+            else { throw CocoaError(.fileWriteUnknown) }
+            let rep = NSBitmapImageRep(cgImage: pixels)
+            // The size in points, so the file says it has two pixels a point, as a screenshot does.
+            rep.size = NSSize(width: Double(pixels.width) / scale, height: Double(pixels.height) / scale)
+            guard let png = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+            return png
+        }
+    }
+}
+
+/// A desktop of 1440 by 900 points with macOS's own Sonoma wallpaper, and the part of it that README.md's pictures show.
+enum Desktop {
+    static let size = CGSize(width: 1440, height: 900)
+    static let left = 600.0
+    static let menuBar = 30.0
+
+    /// The wallpaper filling the desktop, behind a picture whose top left is `left` points along the desktop's top edge.
+    static func layer(dark: Bool, picture: CGSize) throws -> CALayer {
+        let file = URL(filePath: "/System/Library/Desktop Pictures/Sonoma.heic")
+        // The file's second image is the wallpaper's dark one. Both are square.
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, dark ? 1 : 0, nil)
+        else { throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: file.path]) }
+        let layer = CALayer(), side = max(size.width, size.height)
+        layer.contents = image
+        layer.frame = CGRect(x: -left, y: picture.height - (side + size.height) / 2, width: side, height: side)
+        return layer
+    }
+}

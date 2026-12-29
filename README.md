@@ -12,8 +12,6 @@ Click the batteries, and a panel opens with a card for each account. The card li
 |---|---|
 | ![The panel over a light desktop](docs/images/panel-light.png) | ![The panel over a dark desktop](docs/images/panel-dark.png) |
 
-These pictures are of version 1.0.0, before the forecast.
-
 **Alerts.** QotaFolio tells you when a limit that was spent is back.
 
 **A shared screen.** While your screen is shared or recorded, the batteries lose their colour and the panel hides your account names.

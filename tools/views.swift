@@ -9,7 +9,8 @@ import SwiftUI
 
 // The Health list's views and Uninstall's screens drawn into PNG files, on Macs described here, with no window on
 // screen: the panel's first steps and Settings' Health tab, each light and dark, a press of Connect Claude Code through
-// the app's own connection in a scratch home, Uninstall's confirmation and end, and Settings' Updates tab. See tools/views for what it writes.
+// the app's own connection in a scratch home, Uninstall's confirmation and end, and Settings' Updates tab. The pictures on a recording are in
+// views-sets.swift. See tools/views for what it writes.
 
 /// A Mac at one moment of being set up, as the Health list reads it.
 struct Moment {
@@ -91,7 +92,7 @@ let moments = [
     func removeAccount(_ id: QotaFolioModel.AccountID) -> AccountRemovalRefusal? { nil }
 }
 
-/// The panel's slab, opaque: the glass needs a desktop behind it, and a file has none.
+/// The panel's slab, opaque: the glass needs a desktop behind it, and these pictures have none.
 struct Slab<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @ViewBuilder let content: Content
@@ -268,14 +269,11 @@ struct Slab<Content: View>: View {
 }
 
 @MainActor func run(into folder: URL) async throws {
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let domain = "views-tool-\(UUID().uuidString)"
-    defer { UserDefaults().removePersistentDomain(forName: domain) }
-    func fresh() -> UserDefaults {
-        let defaults = UserDefaults(suiteName: domain)!
-        defaults.removePersistentDomain(forName: domain)
-        return defaults
-    }
+    // Preferences named by a path are kept at that path, and by a word in ~/Library/Preferences, where they stay.
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: scratch) }
+    try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+    func fresh() -> UserDefaults { UserDefaults(suiteName: scratch.appending(path: UUID().uuidString).path)! }
     for moment in moments {
         let board = HealthBoard(defaults: fresh(), actions: nothing, read: { Health.lines(moment.facts) })
         await board.refresh()
@@ -290,11 +288,18 @@ struct Slab<Content: View>: View {
 @main
 enum ViewsTool {
     static func main() {
-        let folder = URL(filePath: CommandLine.arguments.dropFirst().first ?? NSTemporaryDirectory() + "qf-views")
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        let sets = arguments.first == "all" ? PictureSet.allCases : arguments.first.flatMap(PictureSet.init).map { [$0] }
+        let folder = URL(filePath: arguments.dropFirst(sets == nil ? 0 : 2).first ?? NSTemporaryDirectory() + "qf-views")
         MainActor.assumeIsolated { _ = NSApplication.shared.setActivationPolicy(.prohibited) }
         Task { @MainActor in
             do {
-                try await run(into: folder)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                if let sets, arguments.count > 1 {
+                    try await draw(sets, recording: URL(filePath: arguments[1]), into: folder)
+                } else {
+                    try await run(into: folder)
+                }
                 exit(0)
             } catch {
                 FileHandle.standardError.write(Data("views: \(error)\n".utf8))

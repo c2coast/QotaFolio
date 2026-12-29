@@ -1120,6 +1120,9 @@ targets:
     platform: macOS
     sources:
       - tools/views.swift
+      - tools/views-paint.swift
+      - tools/views-recording.swift
+      - tools/views-sets.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }
@@ -1131,6 +1134,11 @@ targets:
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
         SKIP_INSTALL: "YES"
         LD_RUNPATH_SEARCH_PATHS: "@executable_path"
+        # An identity of its own, a lane's, in the binary: the app's code asks its bundle for one, and the tool keeps
+        # its store and its preferences in a scratch folder.
+        PRODUCT_BUNDLE_IDENTIFIER: net.c2coast.QotaFolio.dev.views
+        GENERATE_INFOPLIST_FILE: "YES"
+        CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
 
 schemes:
   QotaFolio:

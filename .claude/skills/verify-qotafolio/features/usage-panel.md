@@ -52,6 +52,7 @@ Preconditions:
 - `qfv ax scroll` scrolls the panel by moving the list's scroll bar, because `AXScrollToVisible` on a panel element scrolls nothing. A press needs no scroll, since AXPress reaches a card below the fold, but a `shot` shows only what is in view.
 - The lane's clock runs on from 14:05. A run longer than a few minutes moves the times that count from now, such as `As of`, and a reset that passes changes its row.
 - `Refresh Now` asks each account again through the player, which gives the recording's last answer again. The engine leaves three minutes between two requests of one account, so a refresh in the first three minutes after the launch asks nothing.
+- For a picture of the panel with its glass and nothing on the owner's screen, run `tools/views panel <recording> <folder>`, which made README.md's two. It opens no app, so it proves how the panel looks and no press.
 - The panel shot is a window capture, so its glass is a flat grey. See Evidence in `../SKILL.md` for a picture with glass.
 - A card's More button and the footer's More button both carry the label `More`. Select them by id.
 - Finder, Spotlight and the Dock start no second process when the app already runs. They send the running app a reopen event, and `qfv` sends none, so that entry point is not verified here. `qfv reopen` proves the second-copy path only.
