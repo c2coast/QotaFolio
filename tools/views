@@ -19,7 +19,7 @@
 # nothing in the menu bar and no window on screen:
 #
 #   panel        panel-<light|dark>.png: the open panel over macOS's Sonoma wallpaper, under its batteries.
-#   settings     settings-<tab>-<light|dark>.png: Settings' window on each tab but Privacy. A tab that scrolls has a picture
+#   settings     settings-<tab>-<light|dark>.png: Settings' window on each tab. A tab that scrolls has a picture
 #                for each screenful: settings-general-2-light.png.
 #   add-account  add-<step>-<panel|sheet>-<light|dark>.png: each step of adding an account and each way it fails, on the
 #                panel and on Settings' sheet.
@@ -27,11 +27,13 @@
 # README.md's two pictures are `tools/views panel face docs/images`.
 #
 # To compare two versions of the app, draw both on one Mac and run `diff -rq` on the two folders: two runs of one version
-# write the same bytes. A picture that never came to rest is named on its line. What this Mac says of itself is in the
-# pictures too: the version of macOS and its accessibility settings, and, on the General tab, whether the terminal may read
-# iTerm2's panes and the folder the tool was built in, so build both versions in one worktree. The panel's glass is
-# macOS's own, painted by Core Animation in this process. Not in the pictures: a shadow that the window server draws round
-# a window, and the colour a switch has in the active window.
+# write the same bytes, in any worktree and however long a run takes. A picture that never came to rest is named on its
+# line. The tool holds the clock, two pixels a point, light and dark, and the Mac's accent colour, scroll bars and region.
+# It does not hold the version of macOS, the Mac's accessibility settings, or whether the terminal may read iTerm2's
+# panes, which the General tab says, so change none of them between the two runs.
+#
+# The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: a shadow that the
+# window server draws round a window, and the colour a switch has in the active window.
 #
 # The first form, with no recording, writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png, <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png
 # into the folder, or into $TMPDIR/qf-views, and prints, for each moment, the summary, the first steps and each file's path.

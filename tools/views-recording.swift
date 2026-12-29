@@ -13,7 +13,10 @@ import SwiftUI
 /// The app as a launch on the stage leaves it, once its accounts are asked: the store seeded from the recording, the
 /// catalog, the sweep, and the Collector, which asks each account once through the recording's player.
 @MainActor final class Launched {
-    let clock: AppClock
+    /// The clock of one picture. It starts half a minute past the recording's moment, so a picture says the same minute
+    /// however long the run before it took.
+    var clock: AppClock { AppClock(saying: moment.addingTimeInterval(30), at: Date()) }
+    private let moment: Date
     let catalog: AccountCatalog
     let store: AccountsStore
     let visibility: HeldVisibility
@@ -47,6 +50,8 @@ import SwiftUI
         while ContinuousClock.now < deadline, !catalog.accounts.allSatisfy({ (store.askings[$0.id]?.at ?? .distantPast) >= stage.recording.moment }) {
             try await Task.sleep(for: .milliseconds(50))
         }
+        // Each account is asked once. Asked again in a long run, three minutes on, its pictures would say the later time.
+        store.stop()
         // The recording's accounts on a Mac that is set up, whose person has closed the panel's first steps.
         let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last) },
                               refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (.connected, nil) }, updating: { .automatic },
@@ -55,7 +60,7 @@ import SwiftUI
         health = HealthBoard(defaults: defaults, actions: nothing, read: { host.lines(weeks: []) })
         health.closeFirstSteps()
         await health.refresh()
-        (self.clock, self.catalog, self.store) = (clock, catalog, store)
+        (moment, self.catalog, self.store) = (stage.recording.moment, catalog, store)
         visibility = HeldVisibility(hidden: stage.hidden)
     }
 
@@ -93,10 +98,7 @@ import SwiftUI
         .environment(\.appClock, clock)
     }
 
-    func stop() async {
-        store.stop()
-        await store.closeHistory()
-    }
+    func close() async { await store.closeHistory() }
 }
 
 /// The recording's hidden accounts, held.

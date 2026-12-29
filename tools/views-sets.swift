@@ -29,8 +29,7 @@ enum PictureSet: String, CaseIterable {
             case .panel:
                 try await picture("panel") { try await paintPanel(launched, launched.panel(NoAccounts()), dark: dark, to: $0) }
             case .settings:
-                // The Privacy tab is going, so no picture of it is kept to compare with.
-                for tab in SettingsTab.allCases where tab.rawValue != "privacy" {
+                for tab in SettingsTab.allCases {
                     // A tab that scrolls is drawn a screenful at a time.
                     var screens = 1, screen = 0
                     while screen < screens {
@@ -55,7 +54,7 @@ enum PictureSet: String, CaseIterable {
             }
         }
     }
-    await launched.stop()
+    await launched.close()
 }
 
 /// The panel over the wallpaper, under the menu bar's batteries.

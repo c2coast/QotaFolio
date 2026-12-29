@@ -1142,7 +1142,8 @@ targets:
 
 schemes:
   QotaFolio:
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: all } }
+    # views-tool runs on the stage, which only a Debug build has, so the release's archive, which is Release, leaves it out.
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test] } }
     test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }

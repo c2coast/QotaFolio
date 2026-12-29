@@ -285,12 +285,28 @@ struct Slab<Content: View>: View {
     try drawUpdates(into: folder)
 }
 
+/// What the pictures would take from this Mac and from the folder the tool was built in, held for this process alone, so
+/// that a mouse plugged in, another accent colour or another worktree changes no picture.
+enum HeldMac {
+    static func hold() {
+        UserDefaults.standard.setVolatileDomain(["AppleShowScrollBars": "WhenScrolling", "AppleAccentColor": 4, "AppleLocale": "en_GB"],
+                                                forName: UserDefaults.argumentDomain)
+        object_setClass(Bundle.main, InstalledBundle.self)
+    }
+
+    /// The tool's bundle, which says it is where a person has the app: the General tab shows that path.
+    private final class InstalledBundle: Bundle, @unchecked Sendable {
+        override var bundleURL: URL { URL(filePath: "/Applications/QotaFolio.app", directoryHint: .isDirectory) }
+    }
+}
+
 @main
 enum ViewsTool {
     static func main() {
         let arguments = Array(CommandLine.arguments.dropFirst())
         let sets = arguments.first == "all" ? PictureSet.allCases : arguments.first.flatMap(PictureSet.init).map { [$0] }
         let folder = URL(filePath: arguments.dropFirst(sets == nil ? 0 : 2).first ?? NSTemporaryDirectory() + "qf-views")
+        HeldMac.hold()
         MainActor.assumeIsolated { _ = NSApplication.shared.setActivationPolicy(.prohibited) }
         Task { @MainActor in
             do {
