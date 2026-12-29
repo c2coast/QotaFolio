@@ -114,4 +114,14 @@ struct StoredAccountsTests {
         #expect(kept.visible(hiding: hidden).map(\.name) == ["Studio", "Work"])
         #expect(kept.hidden(hidden).map(\.name) == ["Home"])
     }
+
+    /// Two accounts at one place can only come from the store, which reads them in the order of their ids' text.
+    @Test("Two accounts the store holds at one place load in the order of their ids")
+    func equalInOrder() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([
+            Self.kept(Self.studio, "Studio", order: 1), Self.kept(Self.home, "Home", order: 1), Self.kept(Self.work, "Work", order: 1),
+        ])
+        #expect(await Self.loaded(recorder).1.map(\.name) == ["Work", "Home", "Studio"])
+    }
 }
