@@ -4,6 +4,7 @@ import Foundation
 import Health
 import Hub
 import Kit
+import Store
 
 /// `tools/hub`: the app's real hub on a socket path it is given, until Ctrl-C or SIGTERM stops it and
 /// removes the socket's file. The shell script `tools/hub` builds this.
