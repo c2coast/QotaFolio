@@ -17,9 +17,8 @@ let package = Package(
         // to the main actor, and `qota`, which decodes off the main actor, cannot use a
         // main-actor conformance — the compiler refuses it (`isolated-conformances`). So the
         // types that cross into `qota` are compiled with no default isolation at all, stay
-        // `nonisolated`, and decode wherever they are read. No resources either: `qota` is a
-        // bare executable with no bundle to look them up in, and nothing here has a word to
-        // say to the user. Words are Core's.
+        // `nonisolated`, and decode wherever they are read. Nothing here has a word to say to
+        // the user. Words are Core's.
         .target(
             name: "QotaFolioModel",
             swiftSettings: [
@@ -29,7 +28,6 @@ let package = Package(
         .target(
             name: "QotaFolioCore",
             dependencies: ["QotaFolioModel"],
-            resources: [.process("Resources")],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .defaultIsolation(MainActor.self),

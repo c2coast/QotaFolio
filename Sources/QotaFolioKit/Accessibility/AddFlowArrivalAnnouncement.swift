@@ -54,40 +54,26 @@ public nonisolated func addFlowArrivalAnnouncement(
     case .naming:
         // The step's own heading, not a second sentence about it. `AuthFailureStep`'s title is
         // announced the same way, and one string cannot disagree with itself.
-        return qfLocalized(
-            "auth.add.heading",
-            defaultValue: "Add an account",
-            comment: "Heading for the add-account naming step."
-        )
+        return "Add an account"
 
     case .starting:
         // The answer to the Continue press. Without it the press that starts a sign-in is the one
         // press on this panel that says nothing at all: the naming step leaves the screen, the
         // Continue button is destroyed, and a VoiceOver user is left standing on a dead element.
-        return qfLocalized(
-            "announce.auth.starting",
-            defaultValue: "Starting sign-in to \(Provider(provider).name)",
-            comment: "VoiceOver announcement when a sign-in starts and the naming step is replaced by the progress step."
-        )
+        return "Starting sign-in to \(Provider(provider).name)"
 
     case .waitingInBrowser(let authorizationURL):
         // The hand-off. This is the sentence that decides whether the user knows to go to their
         // browser or is simply stranded, and the panel survives the hand-off, so "QotaFolio is
         // waiting" is a promise the app keeps. Only the HOST is spoken: the query carries the live
         // CSRF state and the PKCE challenge, which are never rendered anywhere.
-        return qfLocalized("announce.auth.browser",
-            defaultValue: "Finish signing in to \(authorizationURL.host() ?? authorizationURL.absoluteString) in your browser. QotaFolio is waiting.",
-            comment: "VoiceOver announcement when a browser sign-in hands the user to their browser. Only the host is spoken."
-        )
+        return "Finish signing in to \(authorizationURL.host() ?? authorizationURL.absoluteString) in your browser. QotaFolio is waiting."
 
     case .awaitingDeviceCode(let userCode, _, _):
         // The one credential-adjacent value this app displays on purpose, and the user has to copy
         // it by hand. The sentence says what to do first and ends with the code, so nothing follows
         // the characters they are trying to write down.
-        return qfLocalized("announce.auth.deviceCode",
-            defaultValue: "Enter this code on the \(Provider(provider).name) authorization page in your browser: \(spokenDeviceCode(userCode))",
-            comment: "VoiceOver announcement when a device code appears, with the provider's name. The code is spelled one character at a time so it can be transcribed."
-        )
+        return "Enter this code on the \(Provider(provider).name) authorization page in your browser: \(spokenDeviceCode(userCode))"
 
     case .exchanging, .storing:
         return nil

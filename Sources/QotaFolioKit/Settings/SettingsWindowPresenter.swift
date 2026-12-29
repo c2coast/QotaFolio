@@ -136,7 +136,7 @@ import QotaFolioCore
             backing: .buffered,
             defer: false
         )
-        window.title = qfLocalized("settings.window.title", defaultValue: "QotaFolio Settings", comment: "Title of the AppKit-owned Settings window.")
+        window.title = "QotaFolio Settings"
         window.isReleasedWhenClosed = false
         window.preventsApplicationTerminationWhenModal = false
         window.contentView = NSHostingView(

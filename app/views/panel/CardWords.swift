@@ -34,23 +34,19 @@ public nonisolated struct CardWords: Equatable, Sendable {
             if let back = face.returnsAt {
                 let day = words.day(ResetTime(back).instant)
                 backAt = day
-                note = qfLocalized("face.backAt", defaultValue: "Back at \(day)", comment: "Header note on an account with nothing spendable now: the day and time it comes back.")
+                note = "Back at \(day)"
             } else {
-                note = qfLocalized("face.spent", defaultValue: "Spent", comment: "Header note on an account with nothing spendable now and no return time reported.")
+                note = "Spent"
             }
         } else if face.isLastKnown || now?.failed != nil, let read = now?.readWords ?? face.observedAt.map(words.day) {
             asOf = read
-            note = qfLocalized("face.asOf", defaultValue: "As of \(read)", comment: "Header note when the numbers on the card are the last known ones: the day and time they were read.")
+            note = "As of \(read)"
         } else {
             note = nil
         }
 
         let provider = Provider(account.provider).name
-        label = qfLocalized(
-            "account.ax.label",
-            defaultValue: "\(account.name), \(provider)",
-            comment: "VoiceOver label for an account card: the user's name for the account, then the provider."
-        )
+        label = "\(account.name), \(provider)"
         value = Self.clauses(face: face, rows: now?.rows.map(\.spoken) ?? [], backAt: backAt, asOf: asOf,
                              noReading: now?.failed?.sentence).joined(separator: " ")
     }
@@ -58,23 +54,23 @@ public nonisolated struct CardWords: Equatable, Sendable {
     private static func clauses(face: AccountFace, rows: [String], backAt: String?, asOf: String?, noReading: String?) -> [String] {
         var clauses: [String] = []
         if let plan = face.planName {
-            clauses.append(qfLocalized("face.ax.plan", defaultValue: "\(plan).", comment: "VoiceOver clause naming the account's plan, as the provider spells it."))
+            clauses.append("\(plan).")
         }
         switch face.body {
         case .needsSignIn:
             clauses.append(noReading ?? needsSignIn)
         case .waitingForFirstReading:
-            clauses.append(noReading ?? qfLocalized("face.waiting.sentence", defaultValue: "Waiting for the first reading.", comment: "Complete sentence stating that the account is connected and its first reading has not arrived."))
+            clauses.append(noReading ?? "Waiting for the first reading.")
         case .setupIssue:
             clauses.append(noReading ?? setupIssue)
         case .noReading:
-            clauses.append(noReading ?? qfLocalized("face.noReading.sentence", defaultValue: "No reading.", comment: "Complete sentence stating that the provider answered with nothing usable and no earlier number exists."))
+            clauses.append(noReading ?? "No reading.")
         case .windows:
             if face.isSpent {
                 if let backAt {
-                    clauses.append(qfLocalized("face.ax.spentBack", defaultValue: "Spent, back at \(backAt).", comment: "VoiceOver clause for an account with nothing spendable now, and the clock time it comes back."))
+                    clauses.append("Spent, back at \(backAt).")
                 } else {
-                    clauses.append(qfLocalized("face.ax.spent", defaultValue: "Spent.", comment: "VoiceOver clause for an account with nothing spendable now and no return time reported."))
+                    clauses.append("Spent.")
                 }
             }
             clauses += rows
@@ -86,17 +82,17 @@ public nonisolated struct CardWords: Equatable, Sendable {
                 clauses.append(noReading)
             }
             if let asOf {
-                clauses.append(qfLocalized("face.ax.asOf", defaultValue: "Numbers as of \(asOf).", comment: "VoiceOver clause saying the numbers on the card are the last known ones, with the clock time they were true at."))
+                clauses.append("Numbers as of \(asOf).")
             }
         }
         return clauses
     }
 
     private static var needsSignIn: String {
-        qfLocalized("face.needsSignIn.sentence", defaultValue: "Needs sign-in.", comment: "Complete sentence stating that the account's grant has lapsed and the person signs in again.")
+        "Needs sign-in."
     }
 
     private static var setupIssue: String {
-        qfLocalized("face.setupIssue.sentence", defaultValue: "Setup issue.", comment: "Complete sentence stating that the account cannot be polled until it is repaired.")
+        "Setup issue."
     }
 }

@@ -116,13 +116,10 @@ public struct AuthFailureStep: View {
             }
 
             HStack {
-                Button(
-                    qfLocalized("action.dismiss", defaultValue: "Dismiss", comment: "Dismiss a terminal sign-in failure."),
-                    action: dismiss
-                )
-                .keyboardShortcut(.cancelAction)
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.authDismissFailure)
+                Button("Dismiss", action: dismiss)
+                    .keyboardShortcut(.cancelAction)
+                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+                    .accessibilityIdentifier(AXIdentifiers.authDismissFailure)
 
                 Spacer()
 

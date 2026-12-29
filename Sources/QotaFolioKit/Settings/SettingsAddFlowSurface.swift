@@ -93,11 +93,7 @@ public struct SettingsAddFlowSheet: View {
             // answers here too. A reader who greps for the value finds both suppliers.
             .environment(\.surfaceIsOnScreen, true)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(qfLocalized(
-                "settings.accounts.addFlow.label",
-                defaultValue: "Add account",
-                comment: "VoiceOver label for the add-account sheet the Settings window presents."
-            ))
+            .accessibilityLabel("Add account")
             .accessibilityIdentifier(SettingsAXIdentifiers.addFlow)
             .onAppear { AccessibilityAnnouncer.screenChanged() }
     }

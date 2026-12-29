@@ -74,37 +74,28 @@ public struct DeviceCodeStep: View {
         let remaining = max(0, Int(ceil(expiresAt.timeIntervalSince(now))))
 
         return VStack(alignment: .leading, spacing: 16) {
-            Text(qfLocalized("auth.heading.signIn.deviceCode", defaultValue: "Sign in to \(providerName)", comment: "Heading for a device-code sign-in, with the provider's name."))
+            Text(verbatim: "Sign in to \(providerName)")
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AXIdentifiers.authHeading)
 
             if expired {
-                Label(
-                    qfLocalized("auth.deviceCode.expired", defaultValue: "Code expired", comment: "The device code is no longer valid."),
-                    systemImage: "clock.badge.exclamationmark"
-                )
-                .font(.headline)
-                .foregroundStyle(.orange)
+                Label("Code expired", systemImage: "clock.badge.exclamationmark")
+                    .font(.headline)
+                    .foregroundStyle(.orange)
 
-                Text(qfLocalized("auth.deviceCode.expired.body",
-                    defaultValue: "Get a new code to continue. The \(providerName) authorization page remains the correct page.",
-                    comment: "Instructions after a device code expires, with the provider's name."
-                ))
-                .foregroundStyle(.secondary)
+                Text(verbatim: "Get a new code to continue. The \(providerName) authorization page remains the correct page.")
+                    .foregroundStyle(.secondary)
             } else {
-                Text(qfLocalized("auth.deviceCode.instructions",
-                    defaultValue: "Open the page below and enter this code:",
-                    comment: "Instructions for the active device-code sign-in."
-                ))
-                .font(.body)
-                .foregroundStyle(.secondary)
+                Text("Open the page below and enter this code:")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
 
                 HStack(spacing: 10) {
                     Text(userCode)
                         .font(.system(.title2, design: .monospaced, weight: .semibold))
                         .textSelection(.enabled)
-                        .accessibilityLabel(qfLocalized("auth.deviceCode.code.label", defaultValue: "\(providerName) device code", comment: "VoiceOver label for the exact device code, with the provider's name."))
+                        .accessibilityLabel(Text(verbatim: "\(providerName) device code"))
                         .accessibilityValue(spokenCode)
                         .accessibilityIdentifier(AXIdentifiers.deviceCode)
 
@@ -112,14 +103,9 @@ public struct DeviceCodeStep: View {
 
                     Button {
                         copy(userCode, concealed: true)
-                        AccessibilityAnnouncer.announce(
-                            qfLocalized("announce.codeCopied", defaultValue: "Code copied", comment: "VoiceOver announcement after copying a device code.")
-                        )
+                        AccessibilityAnnouncer.announce("Code copied")
                     } label: {
-                        Label(
-                            qfLocalized("auth.deviceCode.copyCode", defaultValue: "Copy code", comment: "Copy the exact device code."),
-                            systemImage: "doc.on.doc"
-                        )
+                        Label("Copy code", systemImage: "doc.on.doc")
                     }
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
                     .accessibilityIdentifier(AXIdentifiers.deviceCodeCopy)
@@ -156,22 +142,16 @@ public struct DeviceCodeStep: View {
                 .accessibilityHidden(expired)
 
             HStack {
-                Button(
-                    qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation."),
-                    action: cancel
-                )
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier(AXIdentifiers.authCancel)
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+                Button("Cancel", action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(AXIdentifiers.authCancel)
+                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
 
                 Spacer()
 
                 if expired {
                     Button(action: requestNewCode) {
-                        Label(
-                            qfLocalized("auth.deviceCode.getNewCode", defaultValue: "Get a new code", comment: "Request a fresh device code."),
-                            systemImage: "arrow.clockwise"
-                        )
+                        Label("Get a new code", systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.borderedProminent)
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
@@ -185,10 +165,7 @@ public struct DeviceCodeStep: View {
         Button {
             openURL(verificationURL)
         } label: {
-            Label(
-                qfLocalized("auth.deviceCode.openPage", defaultValue: "Open \(providerName) authorization page", comment: "Open the provider's device authorization page, with the provider's name."),
-                systemImage: "arrow.up.forward.app"
-            )
+            Label(String("Open \(providerName) authorization page"), systemImage: "arrow.up.forward.app")
         }
         .buttonStyle(.borderedProminent)
         .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
@@ -198,14 +175,9 @@ public struct DeviceCodeStep: View {
     private var copyAddressButton: some View {
         Button {
             copy(verificationURL.absoluteString)
-            AccessibilityAnnouncer.announce(
-                qfLocalized("announce.addressCopied", defaultValue: "Web address copied", comment: "VoiceOver announcement after copying the device authorization URL.")
-            )
+            AccessibilityAnnouncer.announce("Web address copied")
         } label: {
-            Label(
-                qfLocalized("auth.deviceCode.copyAddress", defaultValue: "Copy web address", comment: "Copy the provider's device authorization URL."),
-                systemImage: "link"
-            )
+            Label("Copy web address", systemImage: "link")
         }
         .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
         .accessibilityIdentifier(AXIdentifiers.deviceCodeCopyAddress)
@@ -222,10 +194,7 @@ public struct DeviceCodeStep: View {
     private func expirationText(_ seconds: Int) -> String {
         let minutes = seconds / 60
         let remainder = seconds % 60
-        return qfLocalized("auth.deviceCode.expires",
-            defaultValue: "Code expires in \(minutes)m \(remainder)s",
-            comment: "Visible countdown for the active device code. Never announce every tick."
-        )
+        return "Code expires in \(minutes.formatted())m \(remainder.formatted())s"
     }
 
     /// Puts a value on the general pasteboard, optionally marked as one that must not travel.

@@ -1,7 +1,6 @@
 import Graph
 import Health
 import Kit
-import QotaFolioCore
 import SwiftUI
 
 /// The panel's first steps: one plate under the cards, or under the empty state's own ask for an account, that lists
@@ -35,18 +34,14 @@ public struct FirstStepsView: View {
     private func plate(_ steps: [HealthLine]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
-                Text(qfLocalized("firstSteps.title", defaultValue: "First steps", comment: "The heading of the panel's list of the steps that set QotaFolio up."))
+                Text("First steps")
                     .font(Tokens.Typography.title.font)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 PanelChromeButton(
                     symbol: "xmark",
-                    label: qfLocalized("firstSteps.close", defaultValue: "Close the first steps", comment: "The spoken name of the cross that closes the panel's first steps for good."),
-                    help: qfLocalized(
-                        "firstSteps.close.help",
-                        defaultValue: "Close the first steps. Settings keeps the whole list under Health.",
-                        comment: "The tip on the cross that closes the panel's first steps: where the list stays."
-                    )
+                    label: "Close the first steps",
+                    help: "Close the first steps. Settings keeps the whole list under Health."
                 ) { board.closeFirstSteps() }
                 .frame(width: PanelMetrics.hitTarget, height: PanelMetrics.hitTarget)
                 .accessibilityIdentifier("qotafolio.firstSteps.close")

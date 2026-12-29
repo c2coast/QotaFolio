@@ -44,13 +44,7 @@ import QotaFolioCore
             button.action = #selector(statusButtonClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.setAccessibilityLabel("QotaFolio")
-            button.setAccessibilityHelp(
-                qfLocalized(
-                    "strip.ax.help",
-                    defaultValue: "Open QotaFolio remaining quota",
-                    comment: "VoiceOver help for the native status-item button."
-                )
-            )
+            button.setAccessibilityHelp("Open QotaFolio remaining quota")
             button.setAccessibilityIdentifier(AXIdentifiers.statusItem)
 
             appearanceProbe.frame = button.bounds

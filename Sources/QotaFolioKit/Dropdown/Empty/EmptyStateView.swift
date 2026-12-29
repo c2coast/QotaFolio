@@ -33,18 +33,14 @@ public struct EmptyStateView: View {
                     .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .accessibilityHidden(true)
 
-                Text(qfLocalized("empty.title", defaultValue: "No accounts yet", comment: "First-run empty-state title."))
+                Text("No accounts yet")
                     .font(.title3.weight(.semibold))
 
-                Text(qfLocalized(
-                    "empty.body",
-                    defaultValue: "Add up to five accounts to see remaining quota and reset times in one place.",
-                    comment: "First-run empty-state explanation."
-                ))
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                Text("Add up to five accounts to see remaining quota and reset times in one place.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
 
@@ -55,11 +51,8 @@ public struct EmptyStateView: View {
             Button {
                 addFlow.beginAddFlow()
             } label: {
-                Label(
-                    qfLocalized("empty.primaryAction", defaultValue: "Add your first account…", comment: "Primary first-run add-account button."),
-                    systemImage: "plus.circle.fill"
-                )
-                .frame(maxWidth: .infinity, minHeight: PanelMetrics.hitTarget)
+                Label("Add your first account…", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity, minHeight: PanelMetrics.hitTarget)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut("n", modifiers: .command)

@@ -5,9 +5,9 @@ import Foundation
 /// This is a PRESENTATION vocabulary, not the wire's. `session` and `weekly` are the two
 /// windows that belong to the whole account. `fable` is the category of a **model-scoped
 /// window**, whatever model the provider has scoped: the case keeps its historic name
-/// because the string catalog and the status-item contract are keyed by it, but the row it
-/// draws is titled by `UsageReading.scope` — the provider's own display name — so an
-/// account scoped to Opus reads "Opus", not "Fable".
+/// because the status-item contract is keyed by it, but the row it draws is titled by
+/// `UsageReading.scope` — the provider's own display name — so an account scoped to Opus
+/// reads "Opus", not "Fable".
 public nonisolated enum UsageWindowKind: String, CaseIterable, Sendable { case session, weekly, fable }
 
 /// How long the window one reading measures runs for.

@@ -36,17 +36,9 @@ public nonisolated struct RetryCountdown: Equatable, Sendable {
         let minutes = remainingSeconds / 60
         let seconds = remainingSeconds % 60
         if minutes > 0 {
-            return qfLocalized(
-                "auth.retry.minutesSeconds",
-                defaultValue: "You can try again in \(minutes)m \(seconds)s",
-                comment: "Countdown until a rate-limited sign-in attempt can be retried."
-            )
+            return "You can try again in \(minutes.formatted())m \(seconds.formatted())s"
         }
-        return qfLocalized(
-            "auth.retry.seconds",
-            defaultValue: "You can try again in \(seconds)s",
-            comment: "Countdown in seconds until a rate-limited sign-in attempt can be retried."
-        )
+        return "You can try again in \(seconds.formatted())s"
     }
 
     private static func ceilingWholeSeconds(_ duration: Duration) -> Int64? {

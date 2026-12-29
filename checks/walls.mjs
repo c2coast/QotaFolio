@@ -81,7 +81,7 @@ export const walls = [
   },
   {
     folder: "app/views/health/",
-    imports: ["Foundation", "Graph", "Health", "Kit", "Observation", "Panes", "QotaFolioCore", "SwiftUI"],
+    imports: ["Foundation", "Graph", "Health", "Kit", "Observation", "Panes", "SwiftUI"],
     importFix: "The Health list's views show Kit's lines in the design values, and each button does an action the app hands them. They read no fact themselves: the app's side of the Health list, in app/health/host/, reads the facts.",
     calls: [
       ...pure("The Health list's views"),

@@ -42,23 +42,11 @@ public nonisolated enum AccountPromptRefusal: Equatable, Sendable {
 public nonisolated func accountRenameRefusalReason(_ refusal: AccountRenameRefusal) -> String {
     switch refusal {
     case .accountChangesAreClosed:
-        qfLocalized(
-            "rename.refused.finishingQuit",
-            defaultValue: "QotaFolio is finishing quitting. The name was not changed.",
-            comment: "Shown in the rename prompt while a quit holds account changes closed."
-        )
+        "QotaFolio is finishing quitting. The name was not changed."
     case .accountListUnreadable:
-        qfLocalized(
-            "rename.refused.unreadable",
-            defaultValue: "QotaFolio cannot read your account list right now. The name was not changed.",
-            comment: "Shown in the rename prompt when the account list became unreadable before the new name was written."
-        )
+        "QotaFolio cannot read your account list right now. The name was not changed."
     case .renameWasNotApplied:
-        qfLocalized(
-            "rename.refused.notApplied",
-            defaultValue: "QotaFolio could not change this name. The account still uses its old name.",
-            comment: "Shown in the rename prompt when the account list was written and the new name is not there."
-        )
+        "QotaFolio could not change this name. The account still uses its old name."
     }
 }
 
@@ -69,29 +57,13 @@ public nonisolated func accountRenameRefusalReason(_ refusal: AccountRenameRefus
 public nonisolated func accountRemovalRefusalReason(_ refusal: AccountRemovalRefusal) -> String {
     switch refusal {
     case .accountChangesAreClosed:
-        qfLocalized(
-            "remove.refused.finishingQuit",
-            defaultValue: "This account was not removed. QotaFolio is finishing quitting, and nothing is being deleted.",
-            comment: "Shown in the remove prompt when a quit holds account changes closed. Nothing is being deleted."
-        )
+        "This account was not removed. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
-        qfLocalized(
-            "remove.refused.unreadable",
-            defaultValue: "QotaFolio cannot read your account list right now. This account was not removed.",
-            comment: "Shown in the remove prompt when the account list could not be read."
-        )
+        "QotaFolio cannot read your account list right now. This account was not removed."
     case .accountAlreadyRemoved:
-        qfLocalized(
-            "remove.refused.alreadyRemoved",
-            defaultValue: "This account is no longer in your list.",
-            comment: "Shown in the remove prompt when the account had already gone before Remove was pressed."
-        )
+        "This account is no longer in your list."
     case .removalWasNotApplied:
-        qfLocalized(
-            "remove.refused.notApplied",
-            defaultValue: "QotaFolio could not remove this account. It is still in your list.",
-            comment: "Shown in the remove prompt when the account list was asked to remove the account and it is still there."
-        )
+        "QotaFolio could not remove this account. It is still in your list."
     }
 }
 
@@ -105,29 +77,13 @@ public nonisolated func accountRemovalRefusalReason(_ refusal: AccountRemovalRef
 public nonisolated func accountReconnectRefusalReason(_ refusal: AccountReconnectRefusal) -> String {
     switch refusal {
     case .accountChangesAreClosed:
-        qfLocalized(
-            "reconnect.refused.finishingQuit",
-            defaultValue: "Reconnecting did not start. QotaFolio is finishing quitting, and nothing is being deleted.",
-            comment: "Shown on an account card when a quit holds account changes closed and Reconnect was pressed. Nothing is being deleted."
-        )
+        "Reconnecting did not start. QotaFolio is finishing quitting, and nothing is being deleted."
     case .anotherAccountFlowIsOpen:
-        qfLocalized(
-            "reconnect.refused.flowOpen",
-            defaultValue: "Reconnecting did not start. QotaFolio was already signing in to an account.",
-            comment: "Shown on an account card when Reconnect was pressed while another account sign-in was already running."
-        )
+        "Reconnecting did not start. QotaFolio was already signing in to an account."
     case .accountListUnreadable:
-        qfLocalized(
-            "reconnect.refused.unreadable",
-            defaultValue: "Reconnecting did not start. QotaFolio cannot read your account list right now.",
-            comment: "Shown on an account card when the account list could not be read and Reconnect was pressed."
-        )
+        "Reconnecting did not start. QotaFolio cannot read your account list right now."
     case .accountIsNoLongerListed:
-        qfLocalized(
-            "reconnect.refused.notListed",
-            defaultValue: "Reconnecting did not start. This account is no longer in your list.",
-            comment: "Shown on an account card when Reconnect was pressed for an account that has left the list."
-        )
+        "Reconnecting did not start. This account is no longer in your list."
     }
 }
 

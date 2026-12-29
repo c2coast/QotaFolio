@@ -342,11 +342,7 @@ public struct AccountListView: View {
 
         guard let position = orderedVisibleIDs.firstIndex(of: movedAccount.id) else { return true }
         AccessibilityAnnouncer.announce(
-            qfLocalized(
-                "announce.moved",
-                defaultValue: "Moved \(movedAccount.name) to position \(position + 1) of \(orderedVisibleIDs.count)",
-                comment: "VoiceOver announcement after account reorder."
-            )
+            "Moved \(movedAccount.name) to position \((position + 1).formatted()) of \(orderedVisibleIDs.count.formatted())"
         )
         return true
     }

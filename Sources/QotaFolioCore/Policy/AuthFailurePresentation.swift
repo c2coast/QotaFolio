@@ -72,17 +72,17 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         case .browserOpenFailed:
             // On this path the listener and the transaction are already dead, so retry is the ONLY affordance.
             return retryPresentation(
-                title: qfLocalized("auth.fail.browserOpen", defaultValue: "Couldn't open your browser", comment: "A browser sign-in's authorization page could not open."),
-                detail: qfLocalized("auth.fail.browserOpen.detail", defaultValue: "Start a fresh sign-in attempt.", comment: "A browser-open failure ends the current browser sign-in."),
-                actionTitle: qfLocalized("action.tryAgain", defaultValue: "Try again", comment: "Start a fresh attempt after a failure."),
+                title: "Couldn't open your browser",
+                detail: "Start a fresh sign-in attempt.",
+                actionTitle: "Try again",
                 steps: steps
             )
 
         case .startFailed(.unavailable):
             return AuthFailurePresentation(
-                title: qfLocalized("auth.fail.deviceUnavailable", defaultValue: "Device-code sign-in is turned off", comment: "Device-code sign-in is disabled by the account or workspace."),
-                detail: qfLocalized("auth.fail.deviceUnavailable.detail", defaultValue: "QotaFolio can't add this \(providerName) account until its security setting or workspace policy changes.", comment: "Why device-code sign-in is unavailable, with the provider's name."),
-                supporting: qfLocalized("auth.fail.readOnlyScope", defaultValue: "QotaFolio only reads usage. It never posts, changes account settings, or signs you out.", comment: "Read-only reassurance after device-code sign-in is unavailable."),
+                title: "Device-code sign-in is turned off",
+                detail: "QotaFolio can't add this \(providerName) account until its security setting or workspace policy changes.",
+                supporting: "QotaFolio only reads usage. It never posts, changes account settings, or signs you out.",
                 actionTitle: "",
                 action: .none,
                 retryWindow: nil
@@ -93,10 +93,10 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             // The deadline is the provider's own, carried by the failure. It is read, never computed.
             let countdown = RetryCountdown(deadline: retryAt)
             return AuthFailurePresentation(
-                title: qfLocalized("auth.fail.rateLimited", defaultValue: "Too many attempts", comment: "A device-code sign-in's start was rate-limited."),
-                detail: qfLocalized("auth.fail.rateLimited.detail", defaultValue: "Try again shortly.", comment: "Rate-limited device-code start guidance."),
+                title: "Too many attempts",
+                detail: "Try again shortly.",
                 supporting: countdown.remainingText(at: now),
-                actionTitle: qfLocalized("action.tryAgain", defaultValue: "Try again", comment: "Start a fresh attempt after a failure."),
+                actionTitle: "Try again",
                 action: .retry(
                     enabled: countdown.isEnabled(at: now),
                     accessibilityIdentifier: retryAccessibilityIdentifier(for: steps)
@@ -106,51 +106,51 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
 
         case .startFailed(.transport):
             return retryPresentation(
-                title: qfLocalized("auth.fail.startTransport", defaultValue: "Couldn't reach \(providerName)", comment: "A device-code sign-in could not reach the provider, named."),
-                detail: qfLocalized("auth.fail.startTransport.detail", defaultValue: "Check your connection and try again.", comment: "Device-code start transport guidance."),
-                actionTitle: qfLocalized("action.tryAgain", defaultValue: "Try again", comment: "Start a fresh attempt after a failure."),
+                title: "Couldn't reach \(providerName)",
+                detail: "Check your connection and try again.",
+                actionTitle: "Try again",
                 steps: steps
             )
 
         case .deadlineExpired:
             if steps == .deviceCode {
                 return AuthFailurePresentation(
-                    title: qfLocalized("auth.fail.expired", defaultValue: "This sign-in request expired", comment: "Provider sign-in deadline expired."),
-                    detail: qfLocalized("auth.fail.expired.deviceCode", defaultValue: "Get a new \(providerName) device code to continue.", comment: "Deadline-expired guidance for a device-code sign-in, with the provider's name."),
+                    title: "This sign-in request expired",
+                    detail: "Get a new \(providerName) device code to continue.",
                     supporting: nil,
-                    actionTitle: qfLocalized("auth.deviceCode.getNewCode", defaultValue: "Get a new code", comment: "Request a fresh device code."),
+                    actionTitle: "Get a new code",
                     action: .newCode(accessibilityIdentifier: AXIdentifiers.deviceCodeGetNew),
                     retryWindow: nil
                 )
             }
             return retryPresentation(
-                title: qfLocalized("auth.fail.expired", defaultValue: "This sign-in request expired", comment: "Provider sign-in deadline expired."),
-                detail: qfLocalized("auth.fail.expired.browser", defaultValue: "Start a fresh \(providerName) sign-in attempt.", comment: "Deadline-expired guidance for a browser sign-in, with the provider's name."),
-                actionTitle: qfLocalized("action.tryAgain", defaultValue: "Try again", comment: "Start a fresh attempt after a failure."),
+                title: "This sign-in request expired",
+                detail: "Start a fresh \(providerName) sign-in attempt.",
+                actionTitle: "Try again",
                 steps: steps
             )
 
         case .denied:
             return retryPresentation(
-                title: qfLocalized("auth.fail.denied", defaultValue: "Sign-in was denied", comment: "Provider denied authorization."),
-                detail: qfLocalized("auth.fail.denied.detail", defaultValue: "Start over when you're ready.", comment: "Provider authorization denial guidance."),
-                actionTitle: qfLocalized("action.startOver", defaultValue: "Start over", comment: "Start a fresh provider sign-in after a terminal failure."),
+                title: "Sign-in was denied",
+                detail: "Start over when you're ready.",
+                actionTitle: "Start over",
                 steps: steps
             )
 
         case .listenerUnavailable:
             return retryPresentation(
-                title: qfLocalized("auth.fail.listener", defaultValue: "Couldn't start the local sign-in listener", comment: "A browser sign-in's loopback listener could not start."),
-                detail: qfLocalized("auth.fail.listener.detail", defaultValue: "Try again. If this persists, check the app's network permissions.", comment: "Guidance when a browser sign-in's loopback listener fails."),
-                actionTitle: qfLocalized("action.tryAgain", defaultValue: "Try again", comment: "Start a fresh attempt after a failure."),
+                title: "Couldn't start the local sign-in listener",
+                detail: "Try again. If this persists, check the app's network permissions.",
+                actionTitle: "Try again",
                 steps: steps
             )
 
         case .exchangeFailed:
             return retryPresentation(
-                title: qfLocalized("auth.fail.exchange", defaultValue: "Couldn't complete sign-in", comment: "Provider token exchange failed."),
-                detail: qfLocalized("auth.fail.exchange.detail", defaultValue: "The authorization code can't be reused. Start over.", comment: "Single-use token exchange failure guidance."),
-                actionTitle: qfLocalized("action.startOver", defaultValue: "Start over", comment: "Start a fresh provider sign-in after a terminal failure."),
+                title: "Couldn't complete sign-in",
+                detail: "The authorization code can't be reused. Start over.",
+                actionTitle: "Start over",
                 steps: steps
             )
 
@@ -159,18 +159,18 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             // for. "Try again" is the wrong instruction — the same flow grants the same
             // nothing — so the action names what has to change instead.
             return retryPresentation(
-                title: qfLocalized("auth.fail.scope", defaultValue: "QotaFolio wasn't given permission to read your usage", comment: "The provider granted the sign-in but withheld the profile permission."),
-                detail: qfLocalized("auth.fail.scope.detail", defaultValue: "Sign in again and approve the request to see your account's quota.", comment: "Guidance when the granted scope is short of the requested one."),
-                actionTitle: qfLocalized("action.startOver", defaultValue: "Start over", comment: "Start a fresh provider sign-in after a terminal failure."),
+                title: "QotaFolio wasn't given permission to read your usage",
+                detail: "Sign in again and approve the request to see your account's quota.",
+                actionTitle: "Start over",
                 steps: steps
             )
 
         case .storeFailed:
             // The Keychain write was attempted and rejected. Deliberately distinct from .storageUnavailable below.
             return retryPresentation(
-                title: qfLocalized("auth.fail.store", defaultValue: "Couldn't save your sign-in", comment: "Keychain credential write failed."),
-                detail: qfLocalized("auth.fail.store.detail", defaultValue: "QotaFolio couldn't save the credential to this Mac's Keychain.", comment: "Credential write failure guidance."),
-                actionTitle: qfLocalized("action.tryAgain", defaultValue: "Try again", comment: "Start a fresh attempt after a failure."),
+                title: "Couldn't save your sign-in",
+                detail: "QotaFolio couldn't save the credential to this Mac's Keychain.",
+                actionTitle: "Try again",
                 steps: steps
             )
 
@@ -179,8 +179,8 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             // sign-in grants the same account — so the step offers only its Dismiss button, and
             // nothing was added or changed.
             return AuthFailurePresentation(
-                title: qfLocalized("auth.fail.alreadyConnected", defaultValue: "You have already added this account", comment: "The grant just made belongs to a provider account the app already holds."),
-                detail: qfLocalized("auth.fail.alreadyConnected.detail", defaultValue: "This sign-in is the same account as \(accountName), so nothing was added.", comment: "Names the existing account a duplicate sign-in collides with."),
+                title: "You have already added this account",
+                detail: "This sign-in is the same account as \(accountName), so nothing was added.",
                 supporting: nil,
                 actionTitle: "",
                 action: .none,
@@ -190,9 +190,9 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         case .storageUnavailable:
             // "Could not write NOW" is not "the write failed". This copy is user-actionable and must stay distinct.
             return retryPresentation(
-                title: qfLocalized("auth.fail.storageUnavailable", defaultValue: "Your Keychain is locked", comment: "Keychain is temporarily unavailable during credential storage."),
-                detail: qfLocalized("auth.fail.storageUnavailable.detail", defaultValue: "Unlock your Mac and try again so QotaFolio can save your sign-in.", comment: "Actionable Keychain-unavailable guidance."),
-                actionTitle: qfLocalized("action.tryAgain", defaultValue: "Try again", comment: "Start a fresh attempt after a failure."),
+                title: "Your Keychain is locked",
+                detail: "Unlock your Mac and try again so QotaFolio can save your sign-in.",
+                actionTitle: "Try again",
                 steps: steps
             )
 

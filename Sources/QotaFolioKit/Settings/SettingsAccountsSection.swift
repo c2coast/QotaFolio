@@ -21,11 +21,7 @@ public nonisolated func accountVisibilityRefusalReason(
 ) -> String {
     switch refusal {
     case .lastVisibleAccount:
-        qfLocalized(
-            "settings.accounts.visibility.lastVisible",
-            defaultValue: "This is the only visible account. Show another account first, then hide this one.",
-            comment: "Why the last visible account cannot be hidden."
-        )
+        "This is the only visible account. Show another account first, then hide this one."
     }
 }
 
@@ -70,7 +66,7 @@ public struct SettingsAccountsSection: View {
         Form {
             Section {
                 if catalog.accounts.isEmpty {
-                    Text(qfLocalized("settings.accounts.empty", defaultValue: "No accounts are configured.", comment: "Settings Accounts tab empty state."))
+                    Text("No accounts are configured.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(Array(catalog.accounts.enumerated()), id: \.element.id) { index, account in
@@ -78,28 +74,16 @@ public struct SettingsAccountsSection: View {
                     }
                 }
             } header: {
-                Text(qfLocalized("settings.accounts.section", defaultValue: "Accounts", comment: "Settings Accounts section title."))
+                Text("Accounts")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     if let refusal {
                         Label(refusal, systemImage: "exclamationmark.triangle.fill")
                             .accessibilityIdentifier(AXIdentifiers.authError)
                     }
-                    Text(qfLocalized(
-                        "settings.accounts.order.help",
-                        defaultValue: "This order is the panel's and the menu bar's.",
-                        comment: "Explains that the order in Settings is the order everywhere."
-                    ))
-                    Text(qfLocalized(
-                        "settings.accounts.visibility.help",
-                        defaultValue: "Hidden accounts remain connected but do not appear in the panel or status-strip election.",
-                        comment: "Explains the account visibility preference boundary."
-                    ))
-                    Text(qfLocalized(
-                        "settings.accounts.visibility.alwaysOne",
-                        defaultValue: "One account always stays visible.",
-                        comment: "States the rule that the last visible account cannot be hidden."
-                    ))
+                    Text("This order is the panel's and the menu bar's.")
+                    Text("Hidden accounts remain connected but do not appear in the panel or status-strip election.")
+                    Text("One account always stays visible.")
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,10 +93,7 @@ public struct SettingsAccountsSection: View {
                 Button {
                     addFlow.beginAddFlow()
                 } label: {
-                    Label(
-                        qfLocalized("footer.addAccount", defaultValue: "Add Account…", comment: "Button that opens the add-account flow, in the panel footer and in Settings."),
-                        systemImage: "plus"
-                    )
+                    Label("Add Account…", systemImage: "plus")
                 }
                 .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
                 .disabled(addBlocked)
@@ -121,41 +102,30 @@ public struct SettingsAccountsSection: View {
         }
         .formStyle(.grouped)
         .alert(
-            qfLocalized("settings.accounts.rename.title", defaultValue: "Rename Account", comment: "Title of the rename dialog in Settings."),
+            "Rename Account",
             isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
             presenting: renaming
         ) { account in
-            TextField(
-                qfLocalized("auth.name.label", defaultValue: "Account name", comment: "Display-name field in the add-account flow."),
-                text: $renameDraft
-            )
-            Button(qfLocalized("action.save", defaultValue: "Save", comment: "Save an edited account name.")) {
+            TextField("Account name", text: $renameDraft)
+            Button("Save") {
                 rename(account, to: renameDraft)
             }
-            Button(qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation."), role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: { account in
-            Text(qfLocalized(
-                "settings.accounts.rename.message",
-                defaultValue: "Your name for this \(Provider(account.provider).name) account, as the panel and the menu bar say it.",
-                comment: "Body of the rename dialog in Settings. The argument is the provider's name."
-            ))
+            Text(verbatim: "Your name for this \(Provider(account.provider).name) account, as the panel and the menu bar say it.")
         }
         .confirmationDialog(
-            qfLocalized("settings.accounts.remove.title", defaultValue: "Remove this account?", comment: "Title of the removal confirmation in Settings."),
+            "Remove this account?",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible,
             presenting: removing
         ) { account in
-            Button(qfLocalized("action.removeAccount", defaultValue: "Remove Account", comment: "Remove one connected account and its saved sign-in."), role: .destructive) {
+            Button("Remove Account", role: .destructive) {
                 remove(account)
             }
-            Button(qfLocalized("action.cancel", defaultValue: "Cancel", comment: "Cancel an in-progress operation."), role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: { account in
-            Text(qfLocalized(
-                "settings.accounts.remove.message",
-                defaultValue: "\(account.name) leaves QotaFolio and its saved sign-in is deleted from this Mac. Nothing changes at the provider except that this sign-in ends.",
-                comment: "Body of the removal confirmation in Settings. The argument is the account name."
-            ))
+            Text(verbatim: "\(account.name) leaves QotaFolio and its saved sign-in is deleted from this Mac. Nothing changes at the provider except that this sign-in ends.")
         }
     }
 
@@ -180,16 +150,16 @@ public struct SettingsAccountsSection: View {
             Spacer()
 
             Menu {
-                Button(qfLocalized("action.rename", defaultValue: "Rename…", comment: "Rename an account.")) {
+                Button("Rename…") {
                     renameDraft = account.name
                     renaming = account
                 }
-                Button(qfLocalized("action.reconnect", defaultValue: "Reconnect…", comment: "Reconnect an account with the provider.")) {
+                Button("Reconnect…") {
                     reconnect(account)
                 }
                 .disabled(renderableFlow(addFlow.activeFlow) != nil)
                 Divider()
-                Button(qfLocalized("action.removeAccount", defaultValue: "Remove Account", comment: "Remove one connected account and its saved sign-in."), role: .destructive) {
+                Button("Remove Account", role: .destructive) {
                     removing = account
                 }
             } label: {
@@ -200,24 +170,17 @@ public struct SettingsAccountsSection: View {
             .fixedSize()
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(catalog.loadState == .unreadable)
-            .help(qfLocalized("settings.accounts.actions", defaultValue: "Rename, reconnect, remove", comment: "Tooltip for an account row's actions menu in Settings."))
-            .accessibilityLabel(qfLocalized(
-                "action.more.forAccount",
-                defaultValue: "More actions for \(account.name)",
-                comment: "VoiceOver label for one account row's actions menu. The placeholder is the account's name."
-            ))
+            .help("Rename, reconnect, remove")
+            .accessibilityLabel(Text(verbatim: "More actions for \(account.name)"))
             .accessibilityIdentifier(SettingsAXIdentifiers.accountActions(account.id))
 
-            Toggle(
-                qfLocalized("settings.accounts.show", defaultValue: "Show", comment: "Show an account in the panel and status strip."),
-                isOn: visibility.visibilityBinding(for: account.id)
-            )
-            .toggleStyle(.switch)
-            .labelsHidden()
-            .disabled(hideRefusal != nil)
-            .help(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
-            .accessibilityLabel(qfLocalized("settings.accounts.show.label", defaultValue: "Show account", comment: "VoiceOver label for showing an account in the panel and status strip."))
-            .accessibilityHint(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
+            Toggle("Show", isOn: visibility.visibilityBinding(for: account.id))
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .disabled(hideRefusal != nil)
+                .help(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
+                .accessibilityLabel("Show account")
+                .accessibilityHint(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
 
             Button {
                 move(account, from: index, toGap: index - 1)
@@ -226,7 +189,7 @@ public struct SettingsAccountsSection: View {
             }
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(index == 0 || catalog.loadState == .unreadable)
-            .help(qfLocalized("action.moveUp", defaultValue: "Move Up", comment: "Move an account earlier in display order."))
+            .help("Move Up")
 
             Button {
                 move(account, from: index, toGap: index + 2)
@@ -235,7 +198,7 @@ public struct SettingsAccountsSection: View {
             }
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(index == catalog.accounts.count - 1 || catalog.loadState == .unreadable)
-            .help(qfLocalized("action.moveDown", defaultValue: "Move Down", comment: "Move an account later in display order."))
+            .help("Move Down")
         }
     }
 
@@ -264,11 +227,7 @@ public struct SettingsAccountsSection: View {
             catalog.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied
         )
         if applied {
-            AccessibilityAnnouncer.announce(qfLocalized(
-                "announce.renamed",
-                defaultValue: "Renamed to \(requested)",
-                comment: "VoiceOver announcement after an account is renamed. The argument is the new name."
-            ))
+            AccessibilityAnnouncer.announce("Renamed to \(requested)")
         } else if let refusal {
             AccessibilityAnnouncer.announce(refusal)
         }
@@ -292,11 +251,7 @@ public struct SettingsAccountsSection: View {
         catalog.reorder(next)
 
         AccessibilityAnnouncer.announce(
-            qfLocalized(
-                "announce.moved",
-                defaultValue: "Moved \(account.name) to position \((next.firstIndex(of: account.id) ?? index) + 1) of \(next.count)",
-                comment: "VoiceOver announcement after account reorder."
-            )
+            "Moved \(account.name) to position \(((next.firstIndex(of: account.id) ?? index) + 1).formatted()) of \(next.count.formatted())"
         )
     }
 

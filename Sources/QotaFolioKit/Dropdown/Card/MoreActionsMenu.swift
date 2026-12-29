@@ -67,10 +67,7 @@ public struct MoreActionsMenu: View {
     public var body: some View {
         Menu {
             Button(action: rename) {
-                Label(
-                    qfLocalized("action.rename", defaultValue: "Rename…", comment: "Rename an account."),
-                    systemImage: "pencil"
-                )
+                Label("Rename…", systemImage: "pencil")
             }
             .disabled(mutationBlocked)
 
@@ -80,29 +77,20 @@ public struct MoreActionsMenu: View {
                 // same place the card's own Reconnect button puts it.
                 recordReconnectAnswer(reconnect(), for: account.id, in: panelQuestions)
             } label: {
-                Label(
-                    qfLocalized("action.reconnect", defaultValue: "Reconnect…", comment: "Reconnect an account with the provider."),
-                    systemImage: "key.fill"
-                )
+                Label("Reconnect…", systemImage: "key.fill")
             }
             .disabled(mutationBlocked || flowBlocked)
 
             Divider()
 
             Button(action: moveUp) {
-                Label(
-                    qfLocalized("action.moveUp", defaultValue: "Move Up", comment: "Move an account earlier in display order."),
-                    systemImage: "arrow.up"
-                )
+                Label("Move Up", systemImage: "arrow.up")
             }
             .disabled(mutationBlocked || !canMoveUp)
             .accessibilityIdentifier(AXIdentifiers.accountMoveUp(account.id))
 
             Button(action: moveDown) {
-                Label(
-                    qfLocalized("action.moveDown", defaultValue: "Move Down", comment: "Move an account later in display order."),
-                    systemImage: "arrow.down"
-                )
+                Label("Move Down", systemImage: "arrow.down")
             }
             .disabled(mutationBlocked || !canMoveDown)
             .accessibilityIdentifier(AXIdentifiers.accountMoveDown(account.id))
@@ -110,10 +98,7 @@ public struct MoreActionsMenu: View {
             Divider()
 
             Button(role: .destructive, action: remove) {
-                Label(
-                    qfLocalized("action.removeAccount", defaultValue: "Remove Account", comment: "Remove one connected account and its saved sign-in."),
-                    systemImage: "trash"
-                )
+                Label("Remove Account", systemImage: "trash")
             }
             .disabled(mutationBlocked)
         } label: {
@@ -135,7 +120,7 @@ public struct MoreActionsMenu: View {
         .onHover { hoveredSelf = $0 }
         .animation(PanelMotion.hover, value: isRaised)
         .animation(PanelMotion.hover, value: hoveredSelf)
-        .help(blockedReason ?? qfLocalized("action.more", defaultValue: "More actions", comment: "Account actions menu help text."))
+        .help(blockedReason ?? "More actions")
         .accessibilityLabel(spokenLabel)
         .accessibilityHint(blockedReason ?? "")
         .accessibilityIdentifier(AXIdentifiers.accountMoreActions(account.id))
@@ -151,10 +136,6 @@ public struct MoreActionsMenu: View {
     /// about to rename or remove. The tooltip keeps the short wording: a pointer is already on
     /// the row it is asking about.
     var spokenLabel: String {
-        qfLocalized(
-            "action.more.forAccount",
-            defaultValue: "More actions for \(account.name)",
-            comment: "VoiceOver label for one account row's actions menu. The placeholder is the account's name."
-        )
+        "More actions for \(account.name)"
     }
 }

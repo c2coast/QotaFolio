@@ -21,21 +21,14 @@ public struct SettingsAlertsSection: View {
     public var body: some View {
         Form {
             Section {
-                Toggle(
-                    qfLocalized("settings.alerts.enabled", defaultValue: "Show alerts", comment: "Master switch for the app's notifications."),
-                    isOn: preferences.enabledBinding()
-                )
-                .accessibilityIdentifier(SettingsAXIdentifiers.alertsEnabled)
+                Toggle("Show alerts", isOn: preferences.enabledBinding())
+                    .accessibilityIdentifier(SettingsAXIdentifiers.alertsEnabled)
             } header: {
-                Text(qfLocalized("settings.alerts.section", defaultValue: "Alerts", comment: "Settings Alerts section title."))
+                Text("Alerts")
             } footer: {
-                Text(qfLocalized(
-                    "settings.alerts.help",
-                    defaultValue: "An alert is one sentence in a notification: a limit you had spent is back, by its reset or by a banked reset. Nothing in it asks you to do anything.",
-                    comment: "Explains the app's one alert, that a spent limit is back, and that it carries no actions."
-                ))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("An alert is one sentence in a notification: a limit you had spent is back, by its reset or by a banked reset. Nothing in it asks you to do anything.")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if !catalog.accounts.isEmpty {
@@ -49,14 +42,10 @@ public struct SettingsAlertsSection: View {
                             }
                         }
                         .disabled(!preferences.isEnabled)
-                        .accessibilityLabel(qfLocalized(
-                            "settings.alerts.account.label",
-                            defaultValue: "Alerts for \(account.name)",
-                            comment: "VoiceOver label for one account's alerts switch. The argument is the account name."
-                        ))
+                        .accessibilityLabel(Text(verbatim: "Alerts for \(account.name)"))
                     }
                 } header: {
-                    Text(qfLocalized("settings.alerts.accounts", defaultValue: "Accounts", comment: "Settings Alerts per-account section title."))
+                    Text("Accounts")
                 }
             }
 
@@ -76,15 +65,12 @@ public struct SettingsAlertsSection: View {
                     Button {
                         openNotificationSettings()
                     } label: {
-                        Label(
-                            qfLocalized("settings.alerts.openSystemSettings", defaultValue: "Open Notification settings…", comment: "Opens System Settings at the Notifications pane."),
-                            systemImage: "gearshape"
-                        )
+                        Label("Open Notification settings…", systemImage: "gearshape")
                     }
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
                 }
             } header: {
-                Text(qfLocalized("settings.alerts.permission", defaultValue: "Permission", comment: "Settings Alerts section about the system's notification permission."))
+                Text("Permission")
             }
         }
         .formStyle(.grouped)
@@ -94,13 +80,13 @@ public struct SettingsAlertsSection: View {
     private var permissionSentence: String {
         switch alerts.authorization {
         case .authorized:
-            qfLocalized("settings.alerts.permission.on", defaultValue: "macOS allows notifications from QotaFolio.", comment: "Permission state: notifications are allowed.")
+            "macOS allows notifications from QotaFolio."
         case .denied:
-            qfLocalized("settings.alerts.permission.off", defaultValue: "Notifications from QotaFolio are turned off. Turn them on in System Settings → Notifications → QotaFolio.", comment: "Permission state: notifications are denied, and where to turn them on.")
+            "Notifications from QotaFolio are turned off. Turn them on in System Settings → Notifications → QotaFolio."
         case .notDetermined:
-            qfLocalized("settings.alerts.permission.notAsked", defaultValue: "macOS will ask for permission the first time an alert is due.", comment: "Permission state: the system has not been asked yet.")
+            "macOS will ask for permission the first time an alert is due."
         case .unknown:
-            qfLocalized("settings.alerts.permission.unknown", defaultValue: "QotaFolio could not read the notification permission.", comment: "Permission state: the system gave no readable answer.")
+            "QotaFolio could not read the notification permission."
         }
     }
 

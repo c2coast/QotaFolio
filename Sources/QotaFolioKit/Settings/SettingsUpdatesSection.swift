@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 public struct SettingsUpdatesSection: View {
     private let updater: any SettingsUpdating
@@ -25,7 +24,7 @@ public struct SettingsUpdatesSection: View {
     @ViewBuilder private var controls: some View {
         Section {
             Toggle(
-                qfLocalized("settings.updates.automatic", defaultValue: "Update QotaFolio automatically", comment: "The one update switch: on, QotaFolio looks every hour and installs a new version with no question."),
+                "Update QotaFolio automatically",
                 isOn: Binding(get: { updater.isAutomatic }, set: { updater.isAutomatic = $0 })
             )
             .accessibilityIdentifier("qotafolio.settings.updates.automatic")
@@ -35,10 +34,7 @@ public struct SettingsUpdatesSection: View {
             Button {
                 updater.checkForUpdates()
             } label: {
-                Label(
-                    qfLocalized("settings.updates.checkNow", defaultValue: "Check for Updates…", comment: "Manually check for a QotaFolio update."),
-                    systemImage: "arrow.triangle.2.circlepath"
-                )
+                Label("Check for Updates…", systemImage: "arrow.triangle.2.circlepath")
             }
             .disabled(updater.updateCheckAvailability != .ready)
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
@@ -62,11 +58,7 @@ public struct SettingsUpdatesSection: View {
 struct SettingsUpdatesUnavailableNotice: View {
     var body: some View {
         Label(
-            qfLocalized(
-                "settings.updates.unavailable",
-                defaultValue: "This copy of QotaFolio cannot update itself. Download the app again to get future versions.",
-                comment: "Shown in place of the update controls when the updater could not start."
-            ),
+            "This copy of QotaFolio cannot update itself. Download the app again to get future versions.",
             systemImage: "exclamationmark.triangle"
         )
         .font(.callout)
@@ -81,11 +73,7 @@ struct SettingsUpdatesUnavailableNotice: View {
 struct SettingsUpdatesDevelopmentNotice: View {
     var body: some View {
         Label(
-            qfLocalized(
-                "settings.updates.development",
-                defaultValue: "This is a development build of QotaFolio. It does not update itself, so that it never replaces itself with the release.",
-                comment: "Shown in place of the update controls in a development build, which has no updater."
-            ),
+            "This is a development build of QotaFolio. It does not update itself, so that it never replaces itself with the release.",
             systemImage: "hammer"
         )
         .font(.callout)

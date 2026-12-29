@@ -137,11 +137,7 @@ import QotaFolioCore
             visibleAccounts: visibleAccounts,
             loadState: catalog.loadState
         ) {
-            Strip(saying: qfLocalized(
-                "strip.noVisibleAccounts",
-                defaultValue: "No accounts are visible. Open Settings to show one.",
-                comment: "Menu-bar strip words when configured accounts exist but every account is hidden."
-            ))
+            Strip(saying: "No accounts are visible. Open Settings to show one.")
         } else {
             strip(of: visibleAccounts, now: now)
         }
@@ -206,18 +202,14 @@ import QotaFolioCore
     private func strip(of accounts: [AccountConfig], now: Date) -> Strip {
         switch catalog.loadState {
         case .unreadable:
-            return Strip(saying: qfLocalized(
-                "strip.catalogUnreadable",
-                defaultValue: "QotaFolio can't read its saved accounts. Open QotaFolio for details.",
-                comment: "Menu-bar strip words when the saved account list cannot be read. The panel says what to do, so this points there."
-            ))
+            return Strip(saying: "QotaFolio can't read its saved accounts. Open QotaFolio for details.")
         case .loading:
-            return Strip(saying: qfLocalized("strip.loading", defaultValue: "Loading remaining quota.", comment: "Menu-bar strip words while the account list or the first reading is loading."))
+            return Strip(saying: "Loading remaining quota.")
         case .missing, .loaded:
             break
         }
         guard !accounts.isEmpty else {
-            return Strip(saying: qfLocalized("strip.noAccounts", defaultValue: "No accounts configured. Open QotaFolio to add one.", comment: "Menu-bar strip words when no account has been added yet."))
+            return Strip(saying: "No accounts configured. Open QotaFolio to add one.")
         }
         let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
         return Strip(accounts.map { account in
@@ -236,17 +228,13 @@ import QotaFolioCore
     private func quiet(_ name: String, _ state: AccountLevel.State) -> Strip.Account {
         switch state {
         case .noReading(.needsSignIn):
-            .quiet(line: qfLocalized("strip.tooltip.needsSignIn", defaultValue: "\(name) — needs sign-in", comment: "Menu-bar strip tooltip line for an account whose grant has lapsed."),
-                   sentence: qfLocalized("strip.ax.account.needsSignIn", defaultValue: "\(name) needs sign-in.", comment: "Spoken menu-bar strip sentence for an account whose grant has lapsed."))
+            .quiet(line: "\(name) — needs sign-in", sentence: "\(name) needs sign-in.")
         case .noReading(.unavailable):
-            .quiet(line: qfLocalized("strip.tooltip.unavailable", defaultValue: "\(name) — no reading", comment: "Menu-bar strip tooltip line for an account the provider answered nothing usable for."),
-                   sentence: qfLocalized("strip.ax.account.unavailable", defaultValue: "\(name) has no reading.", comment: "Spoken menu-bar strip sentence for an account the provider answered nothing usable for."))
+            .quiet(line: "\(name) — no reading", sentence: "\(name) has no reading.")
         case .noReading(.setupIssue):
-            .quiet(line: qfLocalized("strip.tooltip.setupIssue", defaultValue: "\(name) — setup issue", comment: "Menu-bar strip tooltip line for an account that cannot be polled until it is repaired."),
-                   sentence: qfLocalized("strip.ax.account.setupIssue", defaultValue: "\(name) has a setup issue.", comment: "Spoken menu-bar strip sentence for an account that cannot be polled until it is repaired."))
+            .quiet(line: "\(name) — setup issue", sentence: "\(name) has a setup issue.")
         case .noReading(.waitingForFirstReading), .reading, .low, .spent:
-            .quiet(line: qfLocalized("strip.tooltip.waiting", defaultValue: "\(name) — waiting for its first reading", comment: "Menu-bar strip tooltip line for an account whose first reading has not arrived."),
-                   sentence: qfLocalized("strip.ax.account.waiting", defaultValue: "\(name) has no reading yet.", comment: "Spoken menu-bar strip sentence for an account whose first reading has not arrived."))
+            .quiet(line: "\(name) — waiting for its first reading", sentence: "\(name) has no reading yet.")
         }
     }
 

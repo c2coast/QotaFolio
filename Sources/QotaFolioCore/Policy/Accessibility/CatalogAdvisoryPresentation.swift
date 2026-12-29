@@ -28,29 +28,13 @@ public nonisolated struct CatalogAdvisoryPresentation: Equatable, Sendable {
             switch loadState {
             case .missing:
                 let message = count == 1
-                    ? qfLocalized(
-                        "catalog.advisory.credentialsWithoutCatalog.one",
-                        defaultValue: "QotaFolio's account list is missing, but 1 saved sign-in is still in your Mac's Keychain. Nothing has been deleted. Add your account again to continue.",
-                        comment: "Recovery advisory when one Keychain credential survives a missing account catalog."
-                    )
-                    : qfLocalized(
-                        "catalog.advisory.credentialsWithoutCatalog.many",
-                        defaultValue: "QotaFolio's account list is missing, but \(count) saved sign-ins are still in your Mac's Keychain. Nothing has been deleted. Add your accounts again to continue.",
-                        comment: "Recovery advisory when multiple Keychain credentials survive a missing account catalog."
-                    )
+                    ? "QotaFolio's account list is missing, but 1 saved sign-in is still in your Mac's Keychain. Nothing has been deleted. Add your account again to continue."
+                    : "QotaFolio's account list is missing, but \(count.formatted()) saved sign-ins are still in your Mac's Keychain. Nothing has been deleted. Add your accounts again to continue."
                 return CatalogAdvisoryPresentation(message: message, accessibilityValue: message)
             case .unreadable:
                 let message = count == 1
-                    ? qfLocalized(
-                        "catalog.advisory.credentialsUnreadableCatalog.one",
-                        defaultValue: "1 saved sign-in is still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read.",
-                        comment: "Recovery advisory when one Keychain credential survives an account list that cannot be read."
-                    )
-                    : qfLocalized(
-                        "catalog.advisory.credentialsUnreadableCatalog.many",
-                        defaultValue: "\(count) saved sign-ins are still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read.",
-                        comment: "Recovery advisory when multiple Keychain credentials survive an account list that cannot be read."
-                    )
+                    ? "1 saved sign-in is still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read."
+                    : "\(count.formatted()) saved sign-ins are still in your Mac's Keychain, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read."
                 return CatalogAdvisoryPresentation(message: message, accessibilityValue: message)
             case .loading, .loaded:
                 return nil
@@ -59,18 +43,10 @@ public nonisolated struct CatalogAdvisoryPresentation: Equatable, Sendable {
         case .credentialStoreUnreachable:
             switch loadState {
             case .missing:
-                let message = qfLocalized(
-                    "catalog.advisory.storeUnreachable",
-                    defaultValue: "QotaFolio couldn't check your saved sign-ins, so it doesn't know which of them are still there. Nothing has been deleted or changed. Quit and reopen QotaFolio to let it check again, or add an account now.",
-                    comment: "Recovery advisory when the account catalog is missing and the credential store could not be checked."
-                )
+                let message = "QotaFolio couldn't check your saved sign-ins, so it doesn't know which of them are still there. Nothing has been deleted or changed. Quit and reopen QotaFolio to let it check again, or add an account now."
                 return CatalogAdvisoryPresentation(message: message, accessibilityValue: message)
             case .unreadable:
-                let message = qfLocalized(
-                    "catalog.advisory.storeUnreachableUnreadableCatalog",
-                    defaultValue: "QotaFolio also couldn't check your saved sign-ins, so it doesn't know which of them remain. Nothing has been deleted or changed, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read.",
-                    comment: "Recovery advisory when the account list cannot be read and the credential store could not be checked."
-                )
+                let message = "QotaFolio also couldn't check your saved sign-ins, so it doesn't know which of them remain. Nothing has been deleted or changed, so do not sign in again yet. Adding and changing accounts stays unavailable until the list can be read."
                 return CatalogAdvisoryPresentation(message: message, accessibilityValue: message)
             case .loading, .loaded:
                 return nil

@@ -21,23 +21,19 @@ public struct MenuBarPlacementAdvisoryRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: PanelMetrics.markSize, height: PanelMetrics.markSize)
                 .accessibilityHidden(true)
-            Text(qfLocalized(
-                "placement.hidden",
-                defaultValue: "macOS has hidden QotaFolio's batteries. Turn them on in System Settings → Menu Bar.",
-                comment: "Panel advisory when macOS refused to place the status item on the menu bar, and where to allow it."
-            ))
-            .font(Tokens.Typography.body.font)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text("macOS has hidden QotaFolio's batteries. Turn them on in System Settings → Menu Bar.")
+                .font(Tokens.Typography.body.font)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 openMenuBarSettings()
             } label: {
-                Text(qfLocalized("placement.openSettings", defaultValue: "Open…", comment: "Button on the hidden-item advisory that opens System Settings at the Menu Bar pane."))
+                Text("Open…")
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
             .frame(minHeight: PanelMetrics.hitTarget)
-            .help(qfLocalized("placement.openSettings.help", defaultValue: "Open System Settings → Menu Bar", comment: "Tooltip on the hidden-item advisory's button."))
+            .help("Open System Settings → Menu Bar")
         }
         .padding(PanelMetrics.cardPadding)
         .background { PanelPlate() }
