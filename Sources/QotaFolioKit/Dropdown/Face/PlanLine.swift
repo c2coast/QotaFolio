@@ -1,37 +1,24 @@
 import SwiftUI
 import Kit
 import Graph
-import QotaFolioCore
 
 /// What an opened card shows under its rows: the plan, and the account's own numbers, the extra
-/// usage spent against its monthly cap or its prepaid credits.
+/// usage spent against its monthly cap or its prepaid credits, in Kit's sentence.
 struct PlanLine: View {
-    let face: AccountFace
-    let snapshot: UsageSnapshot?
-
-    @Environment(\.sentenceStyle) private var style
+    let now: AccountNow
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let plan = face.planName {
+            if let plan = now.plan {
                 Text(plan)
                     .font(Tokens.Typography.label.font)
                 Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
             }
-            Text(spendLine)
+            // Kit says no money of an account that was never read. The opened card has always said this there.
+            Text(now.spend ?? "No extra usage")
                 .font(Tokens.Typography.bodyFigures.font)
                 .foregroundStyle(.secondary)
             Spacer()
         }
-    }
-
-    private var spendLine: String {
-        if let extra = snapshot?.extraUsage, extra.isEnabled, let limit = extra.monthlyLimit {
-            return PlanSentences.extraUsage(extra, limit: limit, style: style)
-        }
-        if let credits = snapshot?.credits, credits.count > 0 {
-            return PlanSentences.credits(credits, style: style)
-        }
-        return PlanSentences.noExtraUsage()
     }
 }

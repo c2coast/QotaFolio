@@ -9,15 +9,12 @@ import SwiftUI
 /// in place to show the account's week as the Ceiling graph with its two sentences, then its plan
 /// and spend, with its chrome pinned.
 ///
-/// The card speaks to VoiceOver as one informational sentence (`CardWords`, in
-/// `app/views/panel/`) and keeps its controls — the actions menu and the state's own
-/// affordance — as their own elements beside it.
+/// The card speaks to VoiceOver as one informational sentence, Kit's `AccountNow.spoken`, and keeps
+/// its controls — the actions menu and the state's own affordance — as their own elements beside it.
 struct AccountCard: View {
     let account: AccountConfig
-    let face: AccountFace
-    /// What Kit says of the account at the present, built by the list. None before its first
-    /// reading, unless its newest asking failed.
-    let now: AccountNow?
+    /// What Kit says of the account at the present, built by the list.
+    let now: AccountNow
     /// The words at the present, on the person's clock.
     let words: TimeWords
     let store: any AccountsStoring
@@ -41,12 +38,12 @@ struct AccountCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            summary(now, words)
+            summary
             stateLine
             if isExpanded {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let week = now?.week { OpenedWeek(week: week, words: words) }
-                    PlanLine(face: face, snapshot: store.snapshots[account.id])
+                    if let week = now.reading?.week { OpenedWeek(week: week, words: words) }
+                    PlanLine(now: now)
                 }
                 .padding(.top, 4)
                 // A dissolve, in place. The opened part is laid out where it will rest and fades
@@ -95,23 +92,22 @@ struct AccountCard: View {
 
     /// The header and the rows, spoken as one sentence. The actions menu floats beside the
     /// header as its own element, and the state's affordance sits under the rows as another.
-    private func summary(_ now: AccountNow?, _ words: TimeWords) -> some View {
-        let said = CardWords(account: account, face: face, now: now, words: words)
-        return VStack(alignment: .leading, spacing: 8) {
-            header(note: said.note)
-            if case .windows = face.body, let now {
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if let reading = now.reading {
                 // Why nothing newer came stands with "As of", above the numbers it speaks of. Under
                 // the last row it would read as that one limit's verdict.
-                if let failed, !face.needsSignIn, !face.hasSetupIssue {
-                    stateText(failed)
+                if now.step == nil, !now.sentences.isEmpty {
+                    stateText
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                LimitRows(rows: now.rows)
+                LimitRows(rows: reading.rows)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(said.label)
-        .accessibilityValue(said.value)
+        .accessibilityLabel(now.label)
+        .accessibilityValue(now.spoken)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(
             isExpanded
@@ -127,18 +123,18 @@ struct AccountCard: View {
     /// true at. Room is left for the `…` that floats beside it.
     ///
     /// The header is part of the face the card is carried by (`summary`).
-    private func header(note: String?) -> some View {
+    private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
                 ProviderMark(provider: account.provider)
                     .frame(width: PanelMetrics.markSize, height: PanelMetrics.markSize)
-                    .opacity(face.isSpent ? 0.7 : 1)
+                    .opacity(now.reading?.usedUp == nil ? 1 : 0.7)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(account.name)
                         .font(Tokens.Typography.title.font)
                         .lineLimit(1)
                         .contentTransition(.opacity)
-                    if let plan = face.planName {
+                    if let plan = now.plan {
                         Text(plan)
                             .font(Tokens.Typography.caption.font)
                             .foregroundStyle(.secondary)
@@ -146,7 +142,7 @@ struct AccountCard: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if let note {
+                if let note = now.note {
                     Text(note)
                         .font(Tokens.Typography.note.font)
                         .foregroundStyle(.secondary)
@@ -170,44 +166,43 @@ struct AccountCard: View {
 
     // MARK: The state's own line and affordance
 
-    /// Kit's sentence for the newest asking, when it brought no reading. It is the state line's words
-    /// wherever the card has one, and a line of its own between the header and the last reading
-    /// otherwise. The live poll's state decides the button beside it.
-    private var failed: String? { now?.failed?.sentence }
-
+    /// The standing's sentences beside the one thing a person can do about it. With no step they stand
+    /// above the last reading, in the summary, or here alone when there is none. A wait turns a spinner.
     @ViewBuilder private var stateLine: some View {
-        switch face.body {
-        case .windows:
-            if face.needsSignIn {
-                signInLine
-            } else if face.hasSetupIssue {
-                setupIssueLine
+        switch now.step {
+        case .signIn:
+            // The grant has lapsed: the level cannot be read until the person signs in again. The
+            // button is the state's own affordance, not advice.
+            stateLine {
+                Button("Sign In…") { reconnect() }
+                    .disabled(renderableFlow(addFlow.activeFlow) != nil)
+                    .help(reconnectRefusalReason ?? "")
+                    .accessibilityHint(reconnectRefusalReason ?? "")
+                    .accessibilityIdentifier(AXIdentifiers.accountReauthenticate(account.id))
             }
-        case .needsSignIn:
-            signInLine
-        case .waitingForFirstReading:
+        case .openSettings:
+            stateLine {
+                Button("Open Settings…") { openSettings() }
+                    .accessibilityIdentifier(AXIdentifiers.accountOpenSettings(account.id))
+            }
+        case .askAgain:
+            stateLine {
+                Button("Retry") { store.requestRefresh(account.id) }
+                    .accessibilityIdentifier(AXIdentifiers.accountRetry(account.id))
+            }
+        case nil where now.reading == nil:
             HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityHidden(true)
-                stateText(failed ?? "Waiting for the first reading")
+                if now.standing == .waiting {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                }
+                stateText
                 Spacer(minLength: 0)
             }
             .padding(.top, 1)
-        case .setupIssue:
-            setupIssueLine
-        case .noReading:
-            HStack(spacing: 8) {
-                stateText(failed ?? "No reading")
-                Spacer(minLength: 8)
-                Button("Retry") {
-                    store.requestRefresh(account.id)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .frame(minHeight: PanelMetrics.hitTarget)
-                .accessibilityIdentifier(AXIdentifiers.accountRetry(account.id))
-            }
+        case nil:
+            EmptyView()
         }
         if let reason = reconnectRefusalReason {
             ReconnectRefusalCaption(reason: reason)
@@ -215,43 +210,21 @@ struct AccountCard: View {
         }
     }
 
-    /// The grant has lapsed: the level cannot be read until the person signs in again. The
-    /// button is the state's own affordance, not advice.
-    private var signInLine: some View {
+    private func stateLine(@ViewBuilder button: () -> some View) -> some View {
         HStack(spacing: 8) {
-            stateText(failed ?? "Needs sign-in")
+            stateText
             Spacer(minLength: 8)
-            Button("Sign In…") {
-                reconnect()
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .frame(minHeight: PanelMetrics.hitTarget)
-            .disabled(renderableFlow(addFlow.activeFlow) != nil)
-            .help(reconnectRefusalReason ?? "")
-            .accessibilityHint(reconnectRefusalReason ?? "")
-            .accessibilityIdentifier(AXIdentifiers.accountReauthenticate(account.id))
+            button()
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .frame(minHeight: PanelMetrics.hitTarget)
         }
     }
 
-    private var setupIssueLine: some View {
-        HStack(spacing: 8) {
-            stateText(failed ?? "Setup issue")
-            Spacer(minLength: 8)
-            Button("Open Settings…") {
-                openSettings()
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .frame(minHeight: PanelMetrics.hitTarget)
-            .accessibilityIdentifier(AXIdentifiers.accountOpenSettings(account.id))
-        }
-    }
-
-    /// The state's words, hidden from VoiceOver because the card's sentence already says them. A
+    /// The standing's words, hidden from VoiceOver because the card's sentence already says them. A
     /// sentence that needs two lines gets them, at any text size.
-    private func stateText(_ text: String) -> some View {
-        Text(text)
+    private var stateText: some View {
+        Text(now.sentences.joined(separator: " "))
             .font(Tokens.Typography.body.font)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

@@ -108,8 +108,6 @@ import QotaFolioCore
             let accounts = catalog.accounts
             _ = accounts.map { visibility.isVisible($0.id) }
             _ = catalog.loadState
-            _ = store.snapshots
-            _ = store.pollStatus
             _ = store.readings
             _ = store.askings
             _ = stripShows?.shows
@@ -132,11 +130,18 @@ import QotaFolioCore
         let now = scheduler.now
         let allAccounts = catalog.accounts
         let visibleAccounts = projectedVisibleAccounts(allAccounts, using: visibility)
+        let list: Strip.List = switch catalog.loadState {
+        case .loading: .loading
+        case .unreadable: .unreadable
+        case .missing, .loaded: allAccounts.isEmpty ? .empty : .filled
+        }
+        let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
         let strip = Strip(
-            list: catalog.loadState, accounts: allAccounts, visible: visibleAccounts,
-            readings: store.readings, askings: store.askings, snapshots: store.snapshots, statuses: store.pollStatus,
-            shows: stripShows?.shows ?? .standard,
-            words: TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
+            list,
+            visible: visibleAccounts.map {
+                AccountNow(Kit.Account($0), readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
+            },
+            session: (stripShows?.shows ?? .standard) == .session
         )
         let appearance = surface.currentAppearance
 
@@ -183,7 +188,7 @@ import QotaFolioCore
     /// When the strip's words stop being true without another poll: the soonest reset of a limit
     /// an account last read, after which Kit says that limit has reset.
     private func nextReset(of accounts: [AccountConfig], from now: Date) -> Date? {
-        accounts.compactMap { store.readings[$0.id]?.last }
+        accounts.compactMap { store.readings[$0.id]?.last?.reading }
             .flatMap(\.limits)
             .compactMap { $0.resets?.instant }
             .filter { $0 > now }

@@ -44,9 +44,3 @@ enum HandAccount {
         AccountNow(account, readings: readings, asked: asked, words: words(at: moment))
     }
 }
-
-extension Account {
-    static func made(_ name: String, _ provider: Provider, _ status: Status = .connected) -> Account {
-        Account(id: AccountID(name), provider: provider, name: name, order: 0, status: status, identity: nil)
-    }
-}
