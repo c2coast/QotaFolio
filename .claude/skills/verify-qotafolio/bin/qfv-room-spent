@@ -22,8 +22,9 @@ from collections import defaultdict
 # Dollars per million tokens, input and output, as Claude Code prices a request of each model. The stand-in sends no
 # cache tokens. A Haiku request of more than 100,000 input tokens costs five times as much, its output too: measured on
 # 2.1.332 and 2.1.346 with the design report's method, at 100,000, 100,001, 105,000 and 300,000 tokens. The others cost
-# the same up to 300,000.
-PRICES = {"claude-fable-5-2": (8, 40), "claude-opus-5-5": (4, 20), "claude-sonnet-5-5": (2, 10), "claude-haiku-5-5": (0.1, 0.5)}
+# the same up to 300,000. Opus 5.6 and Sonnet 5.6 cost what 5.5 did, measured the same way on 2.1.358.
+PRICES = {"claude-fable-5-2": (8, 40), "claude-opus-5-5": (4, 20), "claude-opus-5-6": (4, 20), "claude-sonnet-5-5": (2, 10),
+          "claude-sonnet-5-6": (2, 10), "claude-haiku-5-5": (0.1, 0.5)}
 LONG = {"claude-haiku-5-5": (100_000, 5)}
 CENT = 0.01
 

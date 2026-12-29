@@ -24,13 +24,40 @@ async function findQota($: any, words: Words): Promise<{ qota: string } | { refu
   return { qota }
 }
 
-/** What one `qota <verb>` printed, or the one sentence that says why it printed nothing. */
-export async function runQota($: any, verb: string, words: Words, env: Record<string, string> = {}): Promise<{ out: string } | { refused: string }> {
+/** A launch, the `usage` tool's `agents`, as the words after `usage`: each group's count, model, effort and, when it
+ * has one, minutes. Kit's `FanOut` is the one parser and the one validator, so nothing is checked here: whatever
+ * was sent becomes words, and `qota` says what is wrong with them. No launch gives no word. */
+export function launchWords(agents: unknown): string[] {
+  if (agents === undefined || agents === null) return []
+  if (!Array.isArray(agents)) return [wordOf(agents)]
+  return agents.flatMap((group: any) =>
+    typeof group === 'object' && group !== null
+      ? [group.count, group.model, group.effort, ...(group.minutes == null ? [] : [group.minutes])].map(wordOf)
+      : [wordOf(group)],
+  )
+}
+
+/** A value as one word. A field that is not there, or a string that would give no word, reads `missing`, so that
+ * the word after it is not read in its place. */
+function wordOf(value: unknown): string {
+  if (value === undefined || value === null) return 'missing'
+  if (typeof value !== 'string') return JSON.stringify(value)
+  return /[^\s,]/.test(value) ? value : 'missing'
+}
+
+/** What one `qota <verb>`, with the words `after` it, printed, or the one sentence that says why it printed nothing. */
+export async function runQota(
+  $: any,
+  verb: string,
+  words: Words,
+  env: Record<string, string> = {},
+  after: string[] = [],
+): Promise<{ out: string } | { refused: string }> {
   const found = await findQota($, words)
   if ('refused' in found) return found
   let answer: { exitCode: number; stdout: string; stderr: string }
   try {
-    answer = await $.process.run([found.qota, verb], { timeoutMs: WAIT_MS, env })
+    answer = await $.process.run([found.qota, verb, ...after], { timeoutMs: WAIT_MS, env })
   } catch (err: any) {
     // Claude Code 2.1.334 rejects both with a HooksError and no code; only its message tells them apart:
     // "... aborted: still running after 4000ms" and "... failed to start: EACCES: permission denied, ...".

@@ -31,7 +31,8 @@ The first user text of a loop that holds `QF-` picks the script:
   QF-SIX                six Bash calls one after another, then an answer.
   QF-ROOMTOOL           launch one agent in the background, wait a second, call the plugin's room tool, then
                         answer with its result.
-  QF-USAGETOOL          one Bash call, then the plugin's usage tool, then an answer with its result.
+  QF-USAGETOOL          one Bash call, then the plugin's usage tool, then an answer with its result. The call carries
+                        the JSON object in QF_USAGE_INPUT, and none when it is not set.
   QF-TEAM               launch one teammate (name + team_name) with QF-LEAF, then answer.
   QF-TEAM-AFTER         the same after a /clear: launch the teammate latemate into the same team, then answer.
   QF-DECK, QF-PARENT, QF-KIDS, QF-LIST, QF-CTX, QF-LIMIT, QF-PROSE, QF-HOLD, QF-BG, QF-REPEAT, QF-LONG
@@ -261,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
             if turns == 0:
                 return self.reply([("tool", "Bash", {"command": "true", "description": "an answer first"})], "tool_use")
             if turns == 1:
-                return self.reply([("tool", "mcp__qotafolio__usage", {})], "tool_use")
+                return self.reply([("tool", "mcp__qotafolio__usage", json.loads(os.environ.get("QF_USAGE_INPUT", "{}")))], "tool_use")
             return self.reply([("text", "USAGETOOL-FINAL " + last_tool_result(body)[:200])], "end_turn")
         if verb == "QF-TEAM":
             if turns == 0:

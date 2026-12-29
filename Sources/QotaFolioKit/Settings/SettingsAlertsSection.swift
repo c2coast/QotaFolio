@@ -31,8 +31,8 @@ public struct SettingsAlertsSection: View {
             } footer: {
                 Text(qfLocalized(
                     "settings.alerts.help",
-                    defaultValue: "An alert is one sentence in a notification: an account running out before its reset, a window that has just reset, or part of a week that will expire unused. Nothing in it asks you to do anything.",
-                    comment: "Explains what the app's alerts say and that they carry no actions."
+                    defaultValue: "An alert is one sentence in a notification: a limit you had spent is back, by its reset or by a banked reset. Nothing in it asks you to do anything.",
+                    comment: "Explains the app's one alert, that a spent limit is back, and that it carries no actions."
                 ))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

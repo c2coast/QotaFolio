@@ -23,7 +23,7 @@ struct UsageTests {
         defer { launched.remove() }
         await launched.asked()
         await launched.stop()
-        let kept = try await StoredUsage(readingOnly: launched.store)
+        let kept = try await StoredUsage(readingOnly: launched.store, workSince: nil)
         let said: String
         switch kept.accounts {
         case .missing: said = "exit: missing"

@@ -83,7 +83,7 @@ private struct Said {
     let week: Verdict?
 
     func row(_ limit: Limit, _ verdict: Verdict?, now: Date) -> AccountNow.Row {
-        let name = title(limit.kind)
+        let name = limit.kind.title
         if let resets = limit.resets, now >= resets.instant {
             let reset = "reset \(words.day(resets.instant))"
             return AccountNow.Row(limit: limit.kind, title: name, state: .reset(at: resets, words: reset), spoken: "\(name), \(reset), not read since.")
@@ -149,7 +149,7 @@ private struct Said {
         }
         let left = Whole.left(limit.used.value)
         let session = limits.dropFirst().first { other in
-            other.kind == Limit.Kind(model: nil, period: .session) && other.resets.map { now < $0.instant } ?? true
+            other.kind == .session && other.resets.map { now < $0.instant } ?? true
         }.map { Whole.left($0.used.value) }
         return AccountNow.MenuBar(fill: .init(limit: limit.kind, left: left, level: Level(used: limit.used.value)),
                                   text: "\(left)% left \(span)" + (session.map { ", \($0)% this session" } ?? ""),
@@ -164,19 +164,7 @@ private struct Said {
         switch (kind.name, kind.period) {
         case (nil, .week): "week"
         case (nil, .session): "session"
-        default: title(kind)
-        }
-    }
-
-    /// "Weekly", "Fable", "Session", "Fable session", "30 days". The week is "Weekly", as the graph
-    /// names it. A labelled kind is titled as a model's is, by its label: "Spark", "Spark session".
-    func title(_ kind: Limit.Kind) -> String {
-        switch (kind.name, kind.period) {
-        case (nil, .week): "Weekly"
-        case (let model?, .week): model
-        case (nil, .session): "Session"
-        case (let model?, .session): "\(model) session"
-        case (let model, .other(let seconds)): (model.map { "\($0), " } ?? "") + TimeWords.length(seconds)
+        default: kind.title
         }
     }
 
@@ -185,6 +173,23 @@ private struct Said {
         case .week: "this week"
         case .session: "this session"
         case .other: "until it resets"
+        }
+    }
+}
+
+extension Limit.Kind {
+    /// The account's session, over every model.
+    static let session = Limit.Kind(model: nil, period: .session)
+
+    /// "Weekly", "Fable", "Session", "Fable session", "30 days". The week is "Weekly", as the graph
+    /// names it. A labelled kind is titled as a model's is, by its label: "Spark", "Spark session".
+    var title: String {
+        switch (name, period) {
+        case (nil, .week): "Weekly"
+        case (let model?, .week): model
+        case (nil, .session): "Session"
+        case (let model?, .session): "\(model) session"
+        case (let model, .other(let seconds)): (model.map { "\($0), " } ?? "") + TimeWords.length(seconds)
         }
     }
 }

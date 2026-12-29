@@ -7,6 +7,7 @@
 - `qota-status` prints one block per account and an `Updated` line.
 - `qota-json` prints the same as JSON with `schemaVersion`, `generatedAt` and `accounts[]`.
 - `qota-usage` prints the text an agent reads.
+- `qota-projection` prints, for a launch of agents given as words, such as `qota usage 6 opus high 60 4 sonnet medium`, the share of each Claude account's limits that the launch is likely to take.
 - `qota-version` prints the version, and `qota-help` prints the usage.
 - `qota-errors` exits 64 on an unknown argument and 2 when the app has written nothing.
 - `qota-agrees` shows the same accounts, percentages and reset times as the panel.
@@ -27,6 +28,7 @@ Preconditions:
 - **JSON.** Run `"$Q" qota status --json`. Exit 0. `schemaVersion` is 2. `accounts` has four entries with `id`, `name`, `plan`, `provider`, `needsSignIn`, `observedAt`, `noReading` and `rows[]` of `title`, `usedPercent`, `resetsAt`, `verdict` and `said`, the row's sentence. `noReading` is absent while the account's newest asking read.
 - **No reading.** Run `"$Q" clean && "$Q" launch failing`, then `"$Q" qota status`. The `Attilus` block ends, after its rows, with the `No reading at …` line of its card in `recordings/usage/failing/says.txt`. The `Work` block is the one line of `Work`'s card. With `--json`, `Attilus`'s `noReading` has `reason` `rateLimited`, `at`, and `said`, the same sentences. `Work`'s has `reason` `unavailable`, and its `rows` is empty.
 - **Usage.** Run `"$Q" clean && "$Q" launch failing`, then `"$Q" qota usage`. Exit 0. Stdout is the `== failing` section of `app/stage/tests/usage.txt`, except that the first line's moment and each heading's age move on with the lane's clock. The other sections of that file are the other recordings. `"$Q" qota usage --json` exits 64.
+- **Projection.** Run `"$Q" clean && "$Q" launch face`, then `"$Q" qota usage 6 opus high`. Exit 0. A recording holds no record of work, so the text says that what the launch takes is not known yet, and each Claude account's rows say what is left. The figures are proved by `"$Q" room` (`room.md`, `usage-projection`), on a store with a record. `"$Q" qota usage 6 opus ultra` exits 64, and stderr is one line that names the efforts.
 - **Version and help.** Run `"$Q" qota --version`. It prints `qota <version>`, where the version is `MARKETING_VERSION` in `project.yml`. Run `"$Q" qota --help`. It prints the usage text, which names `status` and `usage`, and exits 0.
 - **Unknown argument.** Run `"$Q" qota frobnicate`. Exit 64, and stderr starts `qota: unknown argument frobnicate`.
 - **Nothing written.** Run `"$Q" clean`, then `"$Q" qota status`. Exit 2, and stderr is `qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.` `clean` removes the lane's store, and the transcript still lands in the last run folder.
