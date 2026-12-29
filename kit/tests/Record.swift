@@ -17,6 +17,15 @@ enum Record {
         return try! LegacyHistory.readings(history: data, snapshots: nil)
     }()
 
+    /// The same readings as the store keeps them, from which the account now is made.
+    static let sent: [[SentReading]] = {
+        let data = try! Data(contentsOf: fixtures.appending(path: "usage-history.json"))
+        return try! LegacyHistory.trace(data)
+    }()
+
+    /// The two accounts, both signed in. The record names no provider; both were Anthropic's.
+    static let signedIn = ["A", "B"].map { Account.made($0, .anthropic) }
+
     static let a = Forecast(readings: accounts[0])
     static let b = Forecast(readings: accounts[1])
 
