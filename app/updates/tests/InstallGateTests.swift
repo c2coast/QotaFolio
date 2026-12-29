@@ -1,4 +1,5 @@
 import Foundation
+@testable import QotaFolioKit
 import Testing
 
 /// The moment an update installs, against moments of a person at the Mac written out by hand. Each case counts the

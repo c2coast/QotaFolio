@@ -1,6 +1,7 @@
 import Foundation
 @testable import Hub
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// What a post spent, through the hub's real socket, at 14:32:05 UTC on 10 December 2026. The dollars are halves and

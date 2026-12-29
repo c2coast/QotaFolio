@@ -42,7 +42,7 @@ export const install = [
   },
   {
     folder: "app/uninstall/tests/",
-    imports: ["ClaudeCode", "Foundation", "QotaFolioModel", "Testing"],
+    imports: ["ClaudeCode", "Foundation", "QotaFolioKit", "QotaFolioModel", "Testing"],
     importFix: "Uninstall's tests run the table on a home folder of their own, with stand-ins for the system's calls, and need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of Uninstall works in a temporary folder, never in the home folder." },

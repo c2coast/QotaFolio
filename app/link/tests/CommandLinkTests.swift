@@ -1,4 +1,5 @@
 import Foundation
+@testable import QotaFolioKit
 import QotaFolioModel
 import Testing
 

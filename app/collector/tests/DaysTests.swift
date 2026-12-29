@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// Random days through the pace: one account a day, Claude or ChatGPT, under random openings of the panel, dark

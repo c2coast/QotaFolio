@@ -26,7 +26,7 @@ export const signins = folders.flatMap((name) => [
   },
   {
     folder: `providers/${name}/signin/tests/`,
-    imports: ["Foundation", "QotaFolioCore", "Testing"],
+    imports: ["Foundation", "QotaFolioCore", "QotaFolioKit", "Testing"],
     importFix: "A sign-in flow's tests run its pure pieces on answers written by hand, and need nothing else.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of a sign-in flow reaches no server. Hand the piece the answer." },

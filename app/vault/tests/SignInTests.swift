@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// Storing a new sign-in, as the add flow and a reconnect see it. The item a sign-in lands in is named

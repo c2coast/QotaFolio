@@ -112,7 +112,7 @@ export const deck = [
   },
   {
     folder: "app/deck/holder/tests/",
-    imports: ["DeckWindow", "Foundation", "ITerm2", "Kit", "Testing"],
+    imports: ["DeckWindow", "Foundation", "ITerm2", "Kit", "QotaFolioKit", "Testing"],
     importFix: "The holder's tests give it a Mac written by hand and stand-in Decks, and need nothing else.",
     calls: [
       ...panel("A test of the holder"),

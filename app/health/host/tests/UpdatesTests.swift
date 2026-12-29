@@ -1,6 +1,7 @@
 import Foundation
 import Health
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// What a person sees of updates in Settings' Health tab, and what its button does: the board, the host and the
@@ -10,7 +11,7 @@ import Testing
 @MainActor
 struct UpdatesTests {
     /// The updater less Sparkle: the switch writes the state, and the value is the state's at the test's moment.
-    final class Updater {
+    final class HandUpdater {
         var state: UpdaterState
         var now = Date(timeIntervalSinceReferenceDate: 0)
 
@@ -31,7 +32,7 @@ struct UpdatesTests {
     let folder = FileManager.default.temporaryDirectory.appending(path: "UpdatesTests-\(UUID().uuidString)")
 
     /// The board as the app makes it: the host reads `updating()`, and the line's button sets `isAutomatic`.
-    func board(_ updater: Updater?) -> HealthBoard {
+    func board(_ updater: HandUpdater?) -> HealthBoard {
         let host = HealthHost(
             version: "1.14.0", accounts: { [] }, newestReadings: { [] }, refusal: { _ in nil }, deckIsOn: { true },
             claudeCode: { nil }, updating: { updater?.updating() }, login: { nil }, panesAreAllowed: { true }, paneNames: ["Accessibility"]
@@ -49,7 +50,7 @@ struct UpdatesTests {
     @Test("Switched off, the line says so with Turn On, and a press switches the updater on, so the line says it updates by itself")
     func turnOn() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let updater = Updater(UpdaterState(readOnly: false, automatic: false))
+        let updater = HandUpdater(UpdaterState(readOnly: false, automatic: false))
         let board = board(updater)
         await board.refresh()
         let off = try #require(updates(board))
@@ -69,7 +70,7 @@ struct UpdatesTests {
     @Test("Looks that fail say nothing for a day, and then the line says the updater's last words, until a look works")
     func failing() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let updater = Updater(UpdaterState(readOnly: false, automatic: true))
+        let updater = HandUpdater(UpdaterState(readOnly: false, automatic: true))
         let start = updater.now
         updater.state.looked(failing: "The request timed out.", at: start)
         updater.state.looked(failing: "The network connection was lost", at: start.addingTimeInterval(3_600))
@@ -95,7 +96,7 @@ struct UpdatesTests {
     @Test("A copy from a disk image says so with the switch off too, and its step is words with no button")
     func readOnly() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        let board = board(Updater(UpdaterState(readOnly: true, automatic: false)))
+        let board = board(HandUpdater(UpdaterState(readOnly: true, automatic: false)))
         await board.refresh()
         let line = try #require(updates(board))
         #expect(line.state == .needsYou)

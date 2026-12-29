@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// The end of a grant, as Uninstall and Disconnect see it. Uninstall deletes every item,

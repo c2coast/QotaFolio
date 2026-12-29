@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// The reader of a recording, on the repository's own and on folders written by the test.

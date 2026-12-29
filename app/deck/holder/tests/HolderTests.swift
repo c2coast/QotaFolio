@@ -2,6 +2,7 @@ import DeckWindow
 import Foundation
 import ITerm2
 @testable import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// The holder with a Mac written by hand and stand-in Decks that say what they were told. Each expected list is worked

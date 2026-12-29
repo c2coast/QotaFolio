@@ -3,6 +3,7 @@ import Health
 import Hub
 import Kit
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// The app's side of the Health list: where it reads each fact, and the text that `qota doctor` gets through the app's

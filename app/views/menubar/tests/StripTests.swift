@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// The menu bar's strip on made-up readings, worked by hand. One reading at noon on Mon 2 Mar 2026

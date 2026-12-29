@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// A refresh as the Collector sees it, on the item store in memory and a token endpoint made for

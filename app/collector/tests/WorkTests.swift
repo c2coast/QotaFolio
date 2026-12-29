@@ -1,5 +1,6 @@
 import Foundation
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// The pace of an account that sessions report work on. Every expected time is worked by hand from the rule: a

@@ -88,24 +88,31 @@ targets:
       - Sources/QotaFolioKit
       - path: app/poll
         excludes: ["tests/**"]
+      # StoredUsage.swift is qota's reading of the store. The app does not call it, and its tests reach it here.
       - path: app/accounts
-        excludes: ["tests/**", "StoredUsage.swift"]
-      # The vault: the one code that touches the Keychain. Only this framework and AppTests compile it;
-      # qota holds no token.
+        excludes: ["tests/**"]
+      # The vault: the one code that touches the Keychain. Only this framework compiles it; qota holds no token.
       - path: app/vault
         excludes: ["tests/**"]
       # The Collector: one loop for each account, the accounts store, the pace and the transport. Its edges are
       # in app/collector/system, which this entry compiles too; a second entry would compile it twice.
-      # Only this framework and AppTests compile it.
       - path: app/collector
         excludes: ["tests/**"]
       # Each provider's parts, its usage request and its parser, which the Collector sends and reads.
       - app/providers/Parts.swift
       - app/providers/Catalog.swift
-      # The app's one clock, which qota and AppTests compile too.
+      # The app's one clock, which qota compiles too.
       - app/clock
-      # The stage, in Debug builds only: every file in it is inside `#if DEBUG`. Its stand-ins for the
-      # Mac, in mac/, conform to this framework's own protocols, so only this framework compiles them.
+      # One running copy of the app, version 1.0.0's settings carried once, the accounts a person hid, which qota
+      # compiles too, and where the Deck's page is in the bundle. The app calls each at its launch.
+      - path: app/lease
+        excludes: ["tests/**"]
+      - path: app/settings/legacy
+        excludes: ["tests/**"]
+      - path: app/settings/hidden
+        excludes: ["tests/**"]
+      - app/main/DeckPage.swift
+      # The stage, in Debug builds only: every file in it is inside `#if DEBUG`.
       - path: app/stage
         excludes: ["tests/**"]
       # What every sign-in is handed, and which flow is each provider's. Each provider's sign-in reads the old
@@ -142,7 +149,7 @@ targets:
       - path: app/link
         excludes: ["tests/**"]
       # The updater: Sparkle as the app runs it, in sparkle/, the one code that imports Sparkle, and beside it the pure
-      # rules of when an install happens and whether this copy updates itself, which AppTests compiles without Sparkle.
+      # rules of when an install happens and whether this copy updates itself.
       - path: app/updates
         excludes: ["tests/**"]
     dependencies:
@@ -207,13 +214,6 @@ targets:
     platform: macOS
     sources:
       - Sources/App
-      - path: app/lease
-        excludes: ["tests/**"]
-      - path: app/settings/legacy
-        excludes: ["tests/**"]
-      - path: app/settings/hidden
-        excludes: ["tests/**"]
-      - app/main/DeckPage.swift
       # The Deck's page, copied whole into Resources as `deck/`. `DeckPage.folder()` finds it, and DeckHost serves it.
       - { path: deck, type: folder, buildPhase: resources }
       - Assets/Assets.xcassets
@@ -603,7 +603,7 @@ targets:
         SKIP_INSTALL: "YES"
 
   # The Recorder, the one writer of the store, with its reader of version 1.0.0's files: the module Store.
-  # QotaFolioKit links it into the app, once; qota, the tools and the tests link their own.
+  # QotaFolioKit links it into the app, once; qota, the tools and the tests of Kit and the graph link their own.
   Store:
     type: library.static
     platform: macOS
@@ -633,17 +633,17 @@ targets:
       base:
         SKIP_INSTALL: "YES"
 
-  # The hub's tests, with no host application, on sockets in a temporary folder. They compile the app's hold on
-  # the hub from source, as the app's framework does.
+  # The hub's tests, with no host application, on sockets in a temporary folder, with the app's hold on the hub from
+  # the app's framework, which carries the libraries.
   HubTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - app/hub/tests
-      - app/hub/host
     dependencies:
-      - { target: Hub }
-      - { target: Kit }
+      - { target: QotaFolioKit }
+      - { target: Hub, link: false }
+      - { target: Kit, link: false }
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
@@ -869,19 +869,17 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
 
   # The holder's tests, with no host application: a hand-written Mac and stand-in Decks that are never put on screen.
-  # They compile the holder from source, as the app's framework does.
+  # The holder is the app's framework's, which carries the libraries.
   DeckHolderTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - app/deck/holder
+      - app/deck/holder/tests
     dependencies:
-      - { target: DeckPanel }
-      - { target: DeckHost }
-      - { target: DeckWindow }
-      - { target: ITerm2 }
-      - { target: Panes }
-      - { target: Kit }
+      - { target: QotaFolioKit }
+      - { target: DeckWindow, link: false }
+      - { target: ITerm2, link: false }
+      - { target: Kit, link: false }
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
@@ -939,62 +937,50 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
 
-  # The tests of the app's shell, with no host application. They compile the shell's folders from source,
-  # as the app does, and pin the names the identity derives.
+  # The tests of the app's own code, with no host application. They link the app's framework and import it with
+  # @testable, so they run the code that the app runs, and no folder of the app is compiled a second time for them.
+  # The framework carries the libraries below, so the tests compile against their modules and link none: a second copy
+  # of Kit in the test bundle would be other types. checks/hostless.test.mjs refuses the framework's types that
+  # reach the Mac.
   AppTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - app/lease
-      - app/link
-      - app/uninstall
+      - app/lease/tests
+      - app/link/tests
+      - app/uninstall/tests
       - app/outside/claude-code/tests
-      - app/settings/legacy
-      - app/settings/hidden
-      - app/main/DeckPage.swift
+      - app/settings/legacy/tests
+      - app/settings/hidden/tests
+      - app/settings/deck/tests
       - app/main/tests
-      - app/settings/deck
       - app/recorder/tests
-      - app/poll
-      - app/accounts
-      - app/vault
-      - app/collector
-      - app/clock
+      - app/poll/tests
+      - app/accounts/tests
+      - app/vault/tests
+      - app/collector/tests
       # usage.txt is read from the source tree, not copied in.
-      - path: app/stage
-        excludes: ["mac/**", "tests/usage.txt"]
-      - app/providers
-      # What every sign-in is handed, without the Mac's edges. Each provider's sign-in, its tests with it, is
-      # in project-providers.yml, so the vault's tests run each provider's own refresh.
-      - path: app/signin
-        excludes: ["system/**"]
-      - app/views/menubar/Strip.swift
+      - path: app/stage/tests
+        excludes: ["usage.txt"]
+      - app/providers/tests
+      # What one reading says otherwise than another, which tools/capture compiles too and the app does not.
+      - app/providers/Differences.swift
       - app/views/menubar/tests
-      # The app's hold on the hub, which the join's test starts on a socket in a temporary folder.
-      - app/hub/host
-      # The app's side of the Health list, with its tests, and the connection it reads, which the tests press. The
-      # steps' actions wire the app framework's own parts, so only that framework compiles them.
-      - path: app/health/host
-        excludes: ["AppActions.swift"]
-      - app/settings/claude-code
-      # What the Health list's views read and what their buttons do, with its tests. The views themselves are the
-      # app framework's.
-      - app/views/health/HealthBoard.swift
       - app/views/health/tests
-      # The updater's pure rules, with their tests. Its Sparkle wiring is the app framework's.
-      - path: app/updates
-        excludes: ["sparkle/**"]
+      - app/health/host/tests
+      - app/updates/tests
+      # Each provider's sign-in tests are in project-providers.yml.
     dependencies:
-      - { target: QotaFolioCore }
-      - { target: QotaFolioModel }
+      - { target: QotaFolioKit }
+      - { target: QotaFolioCore, link: false }
+      - { target: QotaFolioModel, link: false }
+      # The tests read tables that no reader reads yet, through GRDB, which is a framework and so has one copy.
       - { package: GRDB, product: GRDB-dynamic }
-      - { target: Kit }
-      - { target: Store }
-      - { target: Hub }
-      - { target: Health }
-      - { target: Panes }
-      - { target: ITerm2 }
-      - { target: ClaudeCode }
+      - { target: Kit, link: false }
+      - { target: Store, link: false }
+      - { target: Hub, link: false }
+      - { target: Health, link: false }
+      - { target: ClaudeCode, link: false }
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"

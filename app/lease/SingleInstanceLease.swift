@@ -10,8 +10,8 @@ import Foundation
 ///
 /// The lease cannot see version 1.0.0, whose lock is inside its sandbox container. The app makes that check
 /// itself, where it starts.
-nonisolated final class SingleInstanceLease {
-    nonisolated enum Acquired {
+public nonisolated final class SingleInstanceLease {
+    public nonisolated enum Acquired {
         case held(SingleInstanceLease)
         /// Another process holds the lease. The doorbell reaches it.
         case taken(Doorbell)
@@ -43,11 +43,11 @@ nonisolated final class SingleInstanceLease {
         }
     }
 
-    nonisolated struct Doorbell: Sendable {
+    public nonisolated struct Doorbell: Sendable {
         let file: URL
 
         /// Throws rather than failing quietly: a ring that does not arrive is a second launch that does nothing.
-        func ring() throws {
+        public func ring() throws {
             let descriptor = Darwin.open(file.path, O_WRONLY | O_CLOEXEC | O_NOFOLLOW)
             guard descriptor >= 0 else { throw LeaseError.ringFailed(errno) }
             defer { _ = close(descriptor) }
@@ -73,7 +73,7 @@ nonisolated final class SingleInstanceLease {
     }
 
     /// Takes the lease on `file`, making its folder owner-only, or finds it taken.
-    static func acquire(at file: URL) throws -> Acquired {
+    public static func acquire(at file: URL) throws -> Acquired {
         let folder = file.deletingLastPathComponent()
         try FileManager.default.createDirectory(
             at: folder,
@@ -107,7 +107,7 @@ nonisolated final class SingleInstanceLease {
     ///
     /// The watch opens the file `O_EVTONLY`: it takes no lock, so it cannot disturb the one this lease holds.
     /// A delete or a rename means the file was taken away, and the watch ends with it.
-    func observeDoorbell(_ handler: @escaping @Sendable @MainActor () -> Void) {
+    public func observeDoorbell(_ handler: @escaping @Sendable @MainActor () -> Void) {
         guard doorbellWatch == nil else { return }
         let watched = Darwin.open(file.path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW)
         guard watched >= 0 else { return }

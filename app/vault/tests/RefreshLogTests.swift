@@ -1,5 +1,6 @@
 import Foundation
 import QotaFolioCore
+@testable import QotaFolioKit
 import Testing
 
 /// What a refresh writes into the log. Each expected line is worked by hand from the line's fields and from what the
