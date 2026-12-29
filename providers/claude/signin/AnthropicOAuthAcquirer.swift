@@ -1,9 +1,9 @@
 import CryptoKit
 import Foundation
-import QotaFolioModel
+import Kit
 
 public nonisolated struct AnthropicOAuthAcquirer: OAuthTokenAcquirer {
-  public let provider: AccountProvider = .anthropic
+  public let provider: Provider = .anthropic
 
   private let transport: any HTTPTransport
   private let makeListener: @Sendable () -> any AnthropicCallbackListening

@@ -1,6 +1,5 @@
 import Foundation
-import struct Kit.Provider
-import QotaFolioModel
+import Kit
 
 /// A device code as it has to be HEARD: one character at a time.
 ///
@@ -47,7 +46,7 @@ public nonisolated func spokenDeviceCode(_ userCode: String) -> String {
 ///   - now: read only by the failure taxonomy, whose rate-limit copy counts down.
 public nonisolated func addFlowArrivalAnnouncement(
     _ phase: AccountFlowPhase,
-    provider: AccountProvider,
+    provider: Provider,
     now: ContinuousClock.Instant
 ) -> String? {
     switch phase {
@@ -60,7 +59,7 @@ public nonisolated func addFlowArrivalAnnouncement(
         // The answer to the Continue press. Without it the press that starts a sign-in is the one
         // press on this panel that says nothing at all: the naming step leaves the screen, the
         // Continue button is destroyed, and a VoiceOver user is left standing on a dead element.
-        return "Starting sign-in to \(Provider(provider).name)"
+        return "Starting sign-in to \(provider.name)"
 
     case .waitingInBrowser(let authorizationURL):
         // The hand-off. This is the sentence that decides whether the user knows to go to their
@@ -73,7 +72,7 @@ public nonisolated func addFlowArrivalAnnouncement(
         // The one credential-adjacent value this app displays on purpose, and the user has to copy
         // it by hand. The sentence says what to do first and ends with the code, so nothing follows
         // the characters they are trying to write down.
-        return "Enter this code on the \(Provider(provider).name) authorization page in your browser: \(spokenDeviceCode(userCode))"
+        return "Enter this code on the \(provider.name) authorization page in your browser: \(spokenDeviceCode(userCode))"
 
     case .exchanging, .storing:
         return nil
@@ -93,7 +92,7 @@ public nonisolated func addFlowArrivalAnnouncement(
         // is never announced, and a view that appears again re-announces a failure the user heard
         // already.
         return AuthFailurePresentation.make(
-            failure: failure, steps: ProviderSignIns.steps(for: provider), providerName: Provider(provider).name, now: now
+            failure: failure, steps: ProviderSignIn.of(provider).steps, providerName: provider.name, now: now
         ).title
     }
 }

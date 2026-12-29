@@ -1,4 +1,4 @@
-import QotaFolioModel
+import Kit
 
 public nonisolated enum OAuthLoginError: Error, Sendable {   // login-side failures; the coordinator maps 1:1 → AccountFlowFailure (except .storeFailed, which is the vault's commit half)
   case browserOpenFailed        // A BROWSER SIGN-IN ONLY — thrown when the authorize browser cannot open; the listener is stopped first, so the transaction is dead and the only affordance is retryActiveFlow(). A device-code flow must NEVER throw this: it needs no local browser — a failed open leaves .awaitingDeviceCode LIVE and the panel offers copy-URL from the phase payload.
@@ -24,5 +24,5 @@ public nonisolated enum DeviceCodeStartFailure: Equatable, Sendable {
   case transport }
 
 public nonisolated protocol OAuthTokenAcquirer: Sendable {
-  var provider: AccountProvider { get }
+  var provider: Provider { get }
   func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet }

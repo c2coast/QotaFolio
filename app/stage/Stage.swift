@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 import Kit
-import QotaFolioModel
 import Store
 
 /// The stage: the real wiring of the app, run on a recording in place of the Mac. The runtime takes
@@ -74,7 +73,7 @@ public nonisolated final class Stage: Sendable {
         // list would be one whose accounts were all removed.
         guard !recording.accounts.isEmpty else { return }
         try await recorder.setAccounts(recording.accounts.enumerated().map { order, account in
-            Kit.Account(id: id(recording, account), provider: Kit.Provider(account.provider),
+            Kit.Account(id: id(recording, account), provider: account.provider,
                         name: account.name, order: order, status: .connected, identity: nil)
         })
         for account in recording.accounts {
@@ -92,7 +91,7 @@ public nonisolated final class Stage: Sendable {
         let named = recording.accounts.compactMap { account in account.signIn.map { (account.name, account.provider, $0) } }
         let unnamed = recording.unnamedSignIns.map { ($0.name, $0.provider, $0.signIn) }
         return (named + unnamed).map { name, provider, signIn in
-            let shape = ProviderSignIns.token(for: provider)
+            let shape = ProviderSignIn.of(provider).token
             return SeededSignIn(
                 account: StageAccount.id(recording: recording.name, account: name),
                 revision: StageAccount.revision(recording: recording.name, account: name),

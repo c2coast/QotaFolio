@@ -4,7 +4,7 @@ import QotaFolioModel
 
 /// What one referenced account's item said when the sweep read it.
 nonisolated enum CredentialProbe: Equatable, Sendable {
-    case present(revision: CredentialRevision, provider: AccountProvider)
+    case present(revision: CredentialRevision, provider: Provider)
     case absent
     case unreadable
 }

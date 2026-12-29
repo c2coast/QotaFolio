@@ -14,18 +14,18 @@ public nonisolated enum TokenVaultError: Error, Sendable {
 
 public nonisolated enum CredentialStorePurpose: Sendable { case add; case reauthenticate }
 
-public nonisolated struct CredentialStoreRequest: Sendable { public let accountID: AccountID; public let provider: AccountProvider; public let purpose: CredentialStorePurpose
-  public init(accountID: AccountID, provider: AccountProvider, purpose: CredentialStorePurpose) { self.accountID = accountID; self.provider = provider; self.purpose = purpose } }
+public nonisolated struct CredentialStoreRequest: Sendable { public let accountID: AccountID; public let provider: Provider; public let purpose: CredentialStorePurpose
+  public init(accountID: AccountID, provider: Provider, purpose: CredentialStorePurpose) { self.accountID = accountID; self.provider = provider; self.purpose = purpose } }
 
-public nonisolated struct CredentialStoreReceipt: Sendable { public let accountID: AccountID; public let provider: AccountProvider; public let revision: CredentialRevision
-  public init(accountID: AccountID, provider: AccountProvider, revision: CredentialRevision) { self.accountID = accountID; self.provider = provider; self.revision = revision } }
+public nonisolated struct CredentialStoreReceipt: Sendable { public let accountID: AccountID; public let provider: Provider; public let revision: CredentialRevision
+  public init(accountID: AccountID, provider: Provider, revision: CredentialRevision) { self.accountID = accountID; self.provider = provider; self.revision = revision } }
 
 public nonisolated struct CredentialReconcileRecord: Sendable, Equatable {
   public let reference: CredentialReference
   public let accountID: AccountID
-  public let provider: AccountProvider
+  public let provider: Provider
   public let failedRevision: CredentialRevision?
-  public init(reference: CredentialReference, accountID: AccountID, provider: AccountProvider, failedRevision: CredentialRevision?) {
+  public init(reference: CredentialReference, accountID: AccountID, provider: Provider, failedRevision: CredentialRevision?) {
     self.reference = reference; self.accountID = accountID; self.provider = provider; self.failedRevision = failedRevision } }
 
 public nonisolated enum StoredCredentialScan: Equatable, Sendable {
@@ -83,5 +83,5 @@ public nonisolated enum CredentialReconcileOutcome: Equatable, Sendable {
 /// Every credential the vault holds came from one of QotaFolio's own sign-in flows, and the app reads no
 /// other application's credential store, so there is nothing else here to reach.
 public nonisolated protocol GrantRevoking: Sendable {
-  var provider: AccountProvider { get }
+  var provider: Provider { get }
   func revoke(refreshToken: SecretString) async }

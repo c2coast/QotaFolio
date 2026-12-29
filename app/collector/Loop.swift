@@ -18,7 +18,7 @@ nonisolated struct AccountLoop: Sendable {
 
     init(_ config: AccountConfig) {
         self.config = config
-        pace = AccountPace(provider: Provider(config.provider))
+        pace = AccountPace(provider: config.provider)
         if case .needsReauthentication = config.authorizationState { last = .noReading(.needsSignIn) }
     }
 

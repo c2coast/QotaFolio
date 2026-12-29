@@ -10,12 +10,12 @@ public nonisolated enum DiagOutcome: String, Sendable { case ok, transient, perm
 /// One line of the log, made only of values that are safe to print: closed codes, numbers, a revision, a hashed
 /// account, and the provider's own refusal kept as `OAuthRefusal` keeps it. No token and no part of one has a field.
 public nonisolated struct DiagEvent: Sendable {
-  public let provider: AccountProvider?; public let operation: DiagOperation; public let outcome: DiagOutcome; public let host: String?; public let path: String?; public let httpStatus: Int?; public let durationMS: Int?; public let sizeBucket: Int?; public let machineErrorCode: StaticString?; public let revision: CredentialRevision?; public let accountHash: String?
+  public let provider: Provider?; public let operation: DiagOperation; public let outcome: DiagOutcome; public let host: String?; public let path: String?; public let httpStatus: Int?; public let durationMS: Int?; public let sizeBucket: Int?; public let machineErrorCode: StaticString?; public let revision: CredentialRevision?; public let accountHash: String?
   /// Where a new token set stands in its account's lineage, on the line that stores one.
   public let lineage: DiagLineage?
   /// What the provider said when it refused a refresh.
   public let refusal: OAuthRefusal?
-  public init(provider: AccountProvider?, operation: DiagOperation, outcome: DiagOutcome, host: String? = nil, path: String? = nil, httpStatus: Int? = nil, durationMS: Int? = nil, sizeBucket: Int? = nil, machineErrorCode: StaticString? = nil, revision: CredentialRevision? = nil, accountHash: String? = nil, lineage: DiagLineage? = nil, refusal: OAuthRefusal? = nil) { self.provider = provider; self.operation = operation; self.outcome = outcome; self.host = host; self.path = path; self.httpStatus = httpStatus; self.durationMS = durationMS; self.sizeBucket = sizeBucket; self.machineErrorCode = machineErrorCode; self.revision = revision; self.accountHash = accountHash; self.lineage = lineage; self.refusal = refusal }
+  public init(provider: Provider?, operation: DiagOperation, outcome: DiagOutcome, host: String? = nil, path: String? = nil, httpStatus: Int? = nil, durationMS: Int? = nil, sizeBucket: Int? = nil, machineErrorCode: StaticString? = nil, revision: CredentialRevision? = nil, accountHash: String? = nil, lineage: DiagLineage? = nil, refusal: OAuthRefusal? = nil) { self.provider = provider; self.operation = operation; self.outcome = outcome; self.host = host; self.path = path; self.httpStatus = httpStatus; self.durationMS = durationMS; self.sizeBucket = sizeBucket; self.machineErrorCode = machineErrorCode; self.revision = revision; self.accountHash = accountHash; self.lineage = lineage; self.refusal = refusal }
 }
 
 /// How the unified log keeps a line: `.info` in memory only, `.kept` at the default level, which the log persists, and

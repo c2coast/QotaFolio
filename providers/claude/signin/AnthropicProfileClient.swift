@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import QotaFolioModel
 
 /// Asks Anthropic whose account a grant belongs to.
@@ -11,7 +12,7 @@ import QotaFolioModel
 /// QotaFolio's own PKCE flow minted, from QotaFolio's own Keychain item, and it presents
 /// nothing else.
 public nonisolated struct AnthropicProfileClient: ProviderIdentityFetching {
-  public let provider: AccountProvider = .anthropic
+  public let provider: Provider = .anthropic
 
   private let transport: any HTTPTransport
   private let appVersion: String

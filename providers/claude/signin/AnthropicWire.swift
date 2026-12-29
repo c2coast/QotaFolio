@@ -4,7 +4,7 @@ import Kit
 /// What Claude's sign-in sends that is not an address. Each address is the one `provider.json` names, read from
 /// the catalog.
 nonisolated enum AnthropicWire {
-  static let provider = Kit.Provider.anthropic
+  static let provider = Provider.anthropic
   static let token = provider.address("token")!
   static let revoke = provider.address("revoke")!
   static let profile = provider.address("profile")!

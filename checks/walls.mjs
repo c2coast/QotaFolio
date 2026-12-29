@@ -59,7 +59,7 @@ export const walls = [
   {
     folder: "app/log/",
     imports: ["CryptoKit", "Foundation", "Kit", "QotaFolioModel"],
-    importFix: "What the log may hold is a line of closed codes, numbers, a revision and a hash of Kit's account id. The app writes the line to the Mac's log.",
+    importFix: "What the log may hold is a line of closed codes, numbers, a revision, Kit's provider and a hash of Kit's account id. The app writes the line to the Mac's log.",
     calls: pure("What the log may hold"),
   },
   {

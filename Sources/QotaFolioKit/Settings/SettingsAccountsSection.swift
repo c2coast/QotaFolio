@@ -115,7 +115,7 @@ public struct SettingsAccountsSection: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { account in
-            Text(verbatim: "Your name for this \(Provider(account.provider).name) account, as the panel and the menu bar say it.")
+            Text(verbatim: "Your name for this \(account.provider.name) account, as the panel and the menu bar say it.")
         }
         .confirmationDialog(
             removing.map(RemoveConfirmation.question) ?? "",
@@ -145,7 +145,7 @@ public struct SettingsAccountsSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.name)
                     .font(.body.weight(.semibold))
-                Text(Provider(account.provider).name)
+                Text(account.provider.name)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

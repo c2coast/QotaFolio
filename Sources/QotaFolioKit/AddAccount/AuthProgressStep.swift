@@ -1,17 +1,16 @@
-import QotaFolioModel
 import SwiftUI
-import struct Kit.Provider
+import Kit
 
 public struct AuthProgressStep: View {
     public let phase: AccountFlowPhase
-    public let provider: AccountProvider
+    public let provider: Provider
     public let cancel: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         phase: AccountFlowPhase,
-        provider: AccountProvider,
+        provider: Provider,
         cancel: (() -> Void)?
     ) {
         self.phase = phase
@@ -21,7 +20,7 @@ public struct AuthProgressStep: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(verbatim: "Sign in to \(Provider(provider).name)")
+            Text(verbatim: "Sign in to \(provider.name)")
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AXIdentifiers.authHeading)

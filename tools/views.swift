@@ -48,7 +48,7 @@ let moments = [
     var loadState = CatalogLoadState.loaded
     var recoveryAdvisory: CatalogRecoveryAdvisory?
     func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) {}
-    func reserveAddSlot(name: String, provider: AccountProvider) throws -> AccountID { throw CocoaError(.featureUnsupported) }
+    func reserveAddSlot(name: String, provider: Provider) throws -> AccountID { throw CocoaError(.featureUnsupported) }
     func finalizeAdd(_ pendingID: AccountID, revision: CredentialRevision) throws {}
     func releaseReservation(_ pendingID: AccountID) {}
     func remove(_ id: AccountID) {}
@@ -74,12 +74,12 @@ let moments = [
     func requestRefresh(_ id: AccountID) {}
 
     var activeFlow: AccountFlowPhase?
-    var activeFlowProvider: AccountProvider?
+    var activeFlowProvider: Provider?
     var pendingConnectedAnnouncement: AccountID?
     func consumeConnectedAnnouncement() -> AccountID? { nil }
     var addFlowRefusal: AddFlowRefusal?
     func beginAddFlow() {}
-    func submitAdd(name: String, provider: AccountProvider) -> AddFlowRefusal? { nil }
+    func submitAdd(name: String, provider: Provider) -> AddFlowRefusal? { nil }
     func beginReauth(_ id: AccountID) -> AccountReconnectRefusal? { nil }
     func cancelActiveFlow(_ reason: FlowDismissalReason) {}
     func acknowledgeFailure() {}

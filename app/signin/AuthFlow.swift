@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import Observation
-import QotaFolioModel
 
 /// What a person does to sign in to a provider, as its folder's `provider.json` says: approve the grant on the
 /// provider's page in the browser, or type a code the app shows on the provider's page. The screens draw a step of
@@ -103,7 +102,7 @@ public nonisolated enum FlowDismissalReason: Equatable, Sendable { case userCanc
 
 @MainActor public protocol AddFlowPresenting: AnyObject, Observable {
   var activeFlow: AccountFlowPhase? { get }              // nil = no flow; the panel renders a projection and NEVER owns flow state
-  var activeFlowProvider: AccountProvider? { get }       // set for the flow's whole lifetime INCLUDING terminal .failed — without it `.deadlineExpired`'s affordance copy and the retry identifier of its kind of sign-in are underivable from any declared surface
+  var activeFlowProvider: Provider? { get }       // set for the flow's whole lifetime INCLUDING terminal .failed — without it `.deadlineExpired`'s affordance copy and the retry identifier of its kind of sign-in are underivable from any declared surface
   var pendingConnectedAnnouncement: AccountID? { get }   // set on EVERY receipt (the finalize order is unconditional — it does not consult visibility); consumed on one of the two triggers below, so it is pending only for as long as it takes the nearer one to fire
   func consumeConnectedAnnouncement() -> AccountID?      // The announcement's DECLARED CONSUMER — returns the pending ID and CLEARS it ATOMICALLY (one @MainActor call; a read-then-clear pair would race the panel's own read on the same edge). The property above stays for the panel's rendering and observation; THIS is the only clearer. Idempotent: a second call on the same trigger returns nil.
     // ── **TWO CONSUMER TRIGGERS, NOT ONE.** The panel calls `consumeConnectedAnnouncement()` and announces a non-nil result:
@@ -127,7 +126,7 @@ public nonisolated enum FlowDismissalReason: Equatable, Sendable { case userCanc
   // Deliberately NOT `@discardableResult`: under warnings-as-errors a caller that drops the answer
   // does not compile, so a further guard cannot be added without a case, and a case cannot be added
   // without a sentence for the user to read.
-  func submitAdd(name: String, provider: AccountProvider) -> AddFlowRefusal?
+  func submitAdd(name: String, provider: Provider) -> AddFlowRefusal?
   // The reconnect answers. Deliberately NOT `@discardableResult`, for the
   // reason `removeAccount` is not: under warnings-as-errors a caller that drops the answer does
   // not compile, so a further guard cannot be added without a case, and a case cannot be added

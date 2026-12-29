@@ -79,7 +79,7 @@ struct RefusedNamesTests {
 
 /// A sign-in that reports a phase as soon as it is asked for tokens.
 private struct AskingSignIn: OAuthTokenAcquirer {
-    let provider = AccountProvider.anthropic
+    let provider = Provider.anthropic
 
     func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet {
         await report(.starting)

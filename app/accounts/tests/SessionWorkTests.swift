@@ -123,7 +123,7 @@ struct SessionWorkTests {
         _ = try await desk.answered()
     }
 
-    static func config(_ id: AccountID, _ name: String, _ provider: AccountProvider, _ order: Int) -> AccountConfig {
+    static func config(_ id: AccountID, _ name: String, _ provider: Provider, _ order: Int) -> AccountConfig {
         AccountConfig(id: id, name: name, provider: provider, credentialReference: CredentialReference(accountID: id)!,
                       displayOrder: order, authorizationState: .connected)
     }

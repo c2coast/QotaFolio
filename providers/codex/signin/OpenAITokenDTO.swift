@@ -56,7 +56,7 @@ nonisolated enum OpenAILoginTokenDecoder {
         }
 
         return OAuthTokenSet(
-            provider: OpenAIWire.provider.app,
+            provider: OpenAIWire.provider,
             accessToken: accessToken,
             refreshToken: refreshToken,
             expiresAt: OpenAIIDTokenDecoder.accessExpiry(accessToken),

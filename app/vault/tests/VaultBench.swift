@@ -40,7 +40,7 @@ enum Bench {
         _ store: any CredentialItemStore,
         network: TokenEndpoint = .silent(),
         catalog: any AccountAuthorizationStateSink,
-        revokers: [AccountProvider: any GrantRevoking] = [:],
+        revokers: [Provider: any GrantRevoking] = [:],
         log: (any RedactingLog)? = nil
     ) -> QotaFolioTokenVault {
         QotaFolioTokenVault(
@@ -186,7 +186,7 @@ final class TokenEndpoint: HTTPTransport, @unchecked Sendable {
 
 /// A provider that can end a grant: the refresh tokens it was asked to revoke.
 actor Revocations {
-    nonisolated let provider: AccountProvider = .anthropic
+    nonisolated let provider: Provider = .anthropic
     private(set) var revoked: [String] = []
 
     func revoke(refreshToken: SecretString) async {
@@ -198,7 +198,7 @@ extension Revocations: GrantRevoking {}
 
 /// A sign-in that has already happened: it hands over its tokens and reports nothing.
 struct FinishedSignIn: OAuthTokenAcquirer {
-    let provider: AccountProvider
+    let provider: Provider
     let tokens: OAuthTokenSet
 
     func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet {

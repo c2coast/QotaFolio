@@ -17,7 +17,7 @@ struct SweepTests {
     static let orphan = CredentialReference(rawValue: "account/00000000-0000-4000-8000-00000000000F")
 
     static func record(
-        _ account: AccountID, _ provider: AccountProvider, failed: CredentialRevision? = nil
+        _ account: AccountID, _ provider: Provider, failed: CredentialRevision? = nil
     ) -> CredentialReconcileRecord {
         CredentialReconcileRecord(reference: Bench.item(account), accountID: account, provider: provider, failedRevision: failed)
     }

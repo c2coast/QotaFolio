@@ -1,6 +1,5 @@
-import QotaFolioModel
 import SwiftUI
-import struct Kit.Provider
+import Kit
 
 /// Why the naming step is back on screen, in the words a user reads and VoiceOver speaks.
 public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> String {
@@ -36,7 +35,7 @@ public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> Strin
 
 public struct NameProviderStep: View {
     @Binding public var name: String
-    @Binding public var provider: AccountProvider
+    @Binding public var provider: Provider
     /// Why the last Continue did not start a flow, or nil.
     ///
     /// The five-account cap unpicks the chosen provider and puts this step back on screen, so
@@ -53,7 +52,7 @@ public struct NameProviderStep: View {
 
     public init(
         name: Binding<String>,
-        provider: Binding<AccountProvider>,
+        provider: Binding<Provider>,
         refusalReason: String?,
         continueAction: @escaping () -> Void,
         cancel: @escaping () -> Void
@@ -78,7 +77,7 @@ public struct NameProviderStep: View {
                 .accessibilityIdentifier(AXIdentifiers.authNameField)
 
             Picker("Provider", selection: $provider) {
-                ForEach(AccountProvider.allCases, id: \.self) { provider in
+                ForEach(Provider.all, id: \.self) { provider in
                     providerChoice(provider)
                         .tag(provider)
                 }
@@ -130,11 +129,11 @@ public struct NameProviderStep: View {
     }
 
     /// The provider's own mark beside its name, the way the cards carry it.
-    private func providerChoice(_ provider: AccountProvider) -> some View {
+    private func providerChoice(_ provider: Provider) -> some View {
         HStack(spacing: 8) {
             ProviderMark(provider: provider)
                 .frame(width: 18, height: 18)
-            Text(Provider(provider).name)
+            Text(provider.name)
         }
         .frame(minHeight: 24)
     }

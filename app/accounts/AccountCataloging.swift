@@ -13,7 +13,7 @@ import QotaFolioModel
   var recoveryAdvisory: CatalogRecoveryAdvisory? { get }   // see CatalogRecoveryAdvisory below
   func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?)   // composition root ONLY, after the startup vault-enumeration check
   // ADD is two-phase: reserve (counts toward the ≤5 cap) → coordinator runs performStore → finalize or release.
-  func reserveAddSlot(name: String, provider: AccountProvider) throws -> AccountID   // throws AccountCatalogError
+  func reserveAddSlot(name: String, provider: Provider) throws -> AccountID   // throws AccountCatalogError
   func finalizeAdd(_ pendingID: AccountID, revision: CredentialRevision) throws      // durable finalization throws .catalogUnreadable
   func releaseReservation(_ pendingID: AccountID)   // synchronous, nonthrowing, idempotent cleanup; NOT `remove` (which is for real rows)
   // Only `releaseReservation` is nonthrowing; reserveAddSlot and finalizeAdd remain throwing.

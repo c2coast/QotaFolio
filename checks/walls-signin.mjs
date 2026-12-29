@@ -7,7 +7,7 @@ export const signin = [
   {
     folder: "app/signin/",
     imports: ["Foundation", "Kit", "Observation", "QotaFolioModel"],
-    importFix: "What every sign-in flow is handed, implements and reports is a contract: the browser, the clock and the random bytes, the flow itself, its steps and its failures. It names an account by Kit's id. Beside them are the two readers of a provider's words that the flows share. What reaches the Mac is in app/signin/system/.",
+    importFix: "What every sign-in flow is handed, implements and reports is a contract: the browser, the clock and the random bytes, the flow itself, its steps and its failures. It names an account by Kit's id, and a provider by Kit's Provider. Beside them are the two readers of a provider's words that the flows share. What reaches the Mac is in app/signin/system/.",
     calls: pure("What a sign-in flow is handed"),
   },
   {
@@ -25,7 +25,7 @@ export const signin = [
   {
     folder: "app/vault/",
     imports: ["Dispatch", "Foundation", "Kit", "QotaFolioModel", "Security", "Synchronization"],
-    importFix: "The vault keeps the sign-ins in the item store it is handed and refreshes them over the network it is handed. It takes an account's id from Kit, and its sign-in's name and revision from QotaFolioModel, and needs no other module.",
+    importFix: "The vault keeps the sign-ins in the item store it is handed and refreshes them over the network it is handed. It takes an account's id and its provider from Kit, and its sign-in's name and revision from QotaFolioModel, and needs no other module.",
     calls: [
       ...pure("The vault"),
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "The vault takes its Keychain service from the runtime, which derives it from the app's identity." },

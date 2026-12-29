@@ -72,7 +72,7 @@ public nonisolated struct ProviderAccountIdentity: Equatable, Hashable, Sendable
 public nonisolated enum AccountAuthorizationState: Equatable, Sendable { case connected; case needsReauthentication(failedRevision: CredentialRevision?) }
 
 public nonisolated struct AccountConfig: Equatable, Sendable, Identifiable {
-  public let id: AccountID; public var name: String; public let provider: AccountProvider; public let credentialReference: CredentialReference; public var displayOrder: Int; public var authorizationState: AccountAuthorizationState
+  public let id: AccountID; public var name: String; public let provider: Provider; public let credentialReference: CredentialReference; public var displayOrder: Int; public var authorizationState: AccountAuthorizationState
   /// Which provider account this grant belongs to, once the provider has been asked. `nil`
   /// until then.
   public var providerIdentity: ProviderAccountIdentity?
@@ -80,5 +80,5 @@ public nonisolated struct AccountConfig: Equatable, Sendable, Identifiable {
   /// the earlier sign-in's, the history stays, and the provider is asked again. `Reconnect` sets it and
   /// clears it.
   public var identityInDoubt: Bool
-  public init(id: AccountID, name: String, provider: AccountProvider, credentialReference: CredentialReference, displayOrder: Int, authorizationState: AccountAuthorizationState, providerIdentity: ProviderAccountIdentity? = nil, identityInDoubt: Bool = false) {
+  public init(id: AccountID, name: String, provider: Provider, credentialReference: CredentialReference, displayOrder: Int, authorizationState: AccountAuthorizationState, providerIdentity: ProviderAccountIdentity? = nil, identityInDoubt: Bool = false) {
     self.id = id; self.name = name; self.provider = provider; self.credentialReference = credentialReference; self.displayOrder = displayOrder; self.authorizationState = authorizationState; self.providerIdentity = providerIdentity; self.identityInDoubt = identityInDoubt } }

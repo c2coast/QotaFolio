@@ -72,7 +72,7 @@ nonisolated enum AnthropicLoginTokenDecoder {
     let expiresAt = receivedAt.addingTimeInterval(expiresIn)
     guard expiresAt.timeIntervalSince1970.isFinite else { return nil }
     return OAuthTokenSet(
-      provider: AnthropicWire.provider.app,
+      provider: AnthropicWire.provider,
       accessToken: accessToken,
       refreshToken: refreshToken,
       expiresAt: expiresAt,

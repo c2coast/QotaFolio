@@ -9,14 +9,14 @@ public nonisolated struct SeededSignIn: Sendable {
     public let account: AccountID
     public let revision: CredentialRevision
     public let receivedAt: Date
-    public let provider: AccountProvider
+    public let provider: Provider
     public let access: String
     public let refresh: String
     public let expiresAt: Date?
     /// The provider's own id for the account, for a provider whose grant carries one.
     public let providerAccount: String?
 
-    public init(account: AccountID, revision: CredentialRevision, receivedAt: Date, provider: AccountProvider,
+    public init(account: AccountID, revision: CredentialRevision, receivedAt: Date, provider: Provider,
                 access: String, refresh: String, expiresAt: Date?, providerAccount: String?) {
         (self.account, self.revision, self.receivedAt, self.provider) = (account, revision, receivedAt, provider)
         (self.access, self.refresh, self.expiresAt, self.providerAccount) = (access, refresh, expiresAt, providerAccount)

@@ -24,7 +24,7 @@ public nonisolated enum ProviderIdentityEnrollment {
   ///   refusing on a guess would block a legitimate second account.
   public static func existingAccount(
     matching identity: ProviderAccountIdentity,
-    provider: AccountProvider,
+    provider: Provider,
     in accounts: [AccountConfig],
     excluding excluded: AccountID? = nil
   ) -> AccountConfig? {

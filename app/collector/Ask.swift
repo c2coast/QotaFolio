@@ -101,7 +101,7 @@ nonisolated struct Asker: Sendable {
     /// reaches the provider's parser, at the moment the answer came. An answer the parser cannot read is
     /// an unreadable answer, and the bytes the parse failure carries are kept with it.
     func usage(_ account: AccountConfig, token: ValidAccessToken, for trigger: PollTrigger) async -> Asked {
-        let provider = ProviderParts.of(Kit.Provider(account.provider))
+        let provider = ProviderParts.of(account.provider)
         guard let request = URLRequest(usage: provider.usage, of: account.provider, token: token, appVersion: appVersion, for: trigger) else {
             return Asked(result: .failure(.configuration), answer: nil)
         }
@@ -152,7 +152,7 @@ nonisolated extension URLRequest {
     /// Absent when it cannot be sent as the data says: a token of another provider, which would carry one
     /// provider's sign-in to another's server; a sign-in that carries no account for a header that names
     /// one; or a version of the app that a header cannot carry.
-    init?(usage: UsageRequest, of provider: AccountProvider, token: ValidAccessToken, appVersion: String, for trigger: PollTrigger) {
+    init?(usage: UsageRequest, of provider: Provider, token: ValidAccessToken, appVersion: String, for trigger: PollTrigger) {
         var address = URLComponents()
         (address.scheme, address.host, address.path) = ("https", usage.host, usage.path)
         guard token.provider == provider, let url = address.url else { return nil }

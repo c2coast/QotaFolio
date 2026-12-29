@@ -87,7 +87,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     private struct FlowContext {
         let purpose: CredentialStorePurpose
-        var provider: AccountProvider?
+        var provider: Provider?
         var accountID: AccountID?
         var name: String?
         var reservationHeld: Bool
@@ -109,7 +109,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     // The phase as the provider produced it. `.rateLimited` carries the provider's own absolute deadline, so the
     // phase is handed to the view unchanged — there is nothing to re-anchor and nothing that can drift.
     private(set) var activeFlow: AccountFlowPhase?
-    private(set) var activeFlowProvider: AccountProvider?
+    private(set) var activeFlowProvider: Provider?
     private(set) var pendingConnectedAnnouncement: AccountID?
 
     /// Why the naming step is back on screen after a Continue that could not start a flow.
@@ -123,12 +123,12 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private let store: any AccountsStoring
     @ObservationIgnored private let vault: QotaFolioTokenVault
     /// A new sign-in flow of a provider, for one attempt.
-    @ObservationIgnored private let makeSignInFlow: @Sendable (AccountProvider) -> any OAuthTokenAcquirer
+    @ObservationIgnored private let makeSignInFlow: @Sendable (Provider) -> any OAuthTokenAcquirer
     @ObservationIgnored private let browser: any BrowserOpening
     @ObservationIgnored private let monotonic: any MonotonicClock
     @ObservationIgnored private let log: any RedactingLog
     /// Where "whose account is this grant?" is answered, per provider.
-    @ObservationIgnored private let makeIdentitySource: @Sendable (AccountProvider) -> any ProviderIdentityFetching
+    @ObservationIgnored private let makeIdentitySource: @Sendable (Provider) -> any ProviderIdentityFetching
 
     @ObservationIgnored private var context: FlowContext?
     @ObservationIgnored private var flowTask: Task<Void, Never>?
@@ -155,11 +155,11 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         vault: QotaFolioTokenVault,
-        makeSignInFlow: @escaping @Sendable (AccountProvider) -> any OAuthTokenAcquirer,
+        makeSignInFlow: @escaping @Sendable (Provider) -> any OAuthTokenAcquirer,
         browser: any BrowserOpening,
         monotonic: any MonotonicClock,
         log: any RedactingLog,
-        makeIdentitySource: @escaping @Sendable (AccountProvider) -> any ProviderIdentityFetching
+        makeIdentitySource: @escaping @Sendable (Provider) -> any ProviderIdentityFetching
     ) {
         self.catalog = catalog
         self.store = store
@@ -201,7 +201,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// naming step announces, and under warnings-as-errors a caller cannot drop it, so a further
     /// guard cannot be added here without a case and a sentence. `addFlowRefusal` stays — it is
     /// the observable the step draws its caption from, and it outlives the press.
-    func submitAdd(name: String, provider: AccountProvider) -> AddFlowRefusal? {
+    func submitAdd(name: String, provider: Provider) -> AddFlowRefusal? {
         guard accountChangesAreOpen else {
             return refuseAddSubmission(.accountChangesAreClosed)
         }
@@ -305,7 +305,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     }
 
     func requestNewDeviceCode() {
-        guard let provider = activeFlowProvider, ProviderSignIns.steps(for: provider) == .deviceCode,
+        guard let provider = activeFlowProvider, ProviderSignIn.of(provider).steps == .deviceCode,
               accountChangesAreOpen,
               retryIsAllowedNow() else {
             return
@@ -324,7 +324,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     func reopenAuthorizationBrowser() {
         guard accountChangesAreOpen,
-              let provider = activeFlowProvider, ProviderSignIns.steps(for: provider) == .browser,
+              let provider = activeFlowProvider, ProviderSignIn.of(provider).steps == .browser,
               case .some(.waitingInBrowser(let authorizationURL)) = activeFlow,
               browserOpenTask == nil else {
             return
@@ -621,7 +621,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// all where the grant already carries the account id.
     private func fetchProviderIdentity(
         for accountID: AccountID,
-        provider: AccountProvider
+        provider: Provider
     ) async -> ProviderAccountIdentity? {
         let vault = self.vault
         let source = makeIdentitySource(provider)
@@ -880,7 +880,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     private func replaceLiveDeviceCodeAttempt() {
         guard let flowContext = context,
-              let provider = flowContext.provider, ProviderSignIns.steps(for: provider) == .deviceCode,
+              let provider = flowContext.provider, ProviderSignIn.of(provider).steps == .deviceCode,
               let accountID = flowContext.accountID else {
             return
         }

@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioModel
+import Kit
 
 /// Why a refresh gave no new tokens, with what the provider said when it refused.
 public nonisolated enum TokenRefreshError: Error, Sendable, Equatable {
@@ -28,7 +28,7 @@ public nonisolated struct OAuthTokenRefreshDelta: Sendable, CustomStringConverti
 /// tokens, and the reading of the answer. Pure: the vault sends the request over the network it is handed, and
 /// hands back the answer with the moment it came.
 public nonisolated protocol GrantRefreshing: Sendable {
-  var provider: AccountProvider { get }
+  var provider: Provider { get }
   /// The refresh request, carrying this refresh token. It goes to an address the provider's `provider.json` names.
   func request(refreshing refreshToken: SecretString) -> URLRequest
   /// What the provider's answer says: the new tokens, with an expiry said at `receivedAt`, or why there are none.

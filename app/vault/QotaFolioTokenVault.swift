@@ -48,7 +48,7 @@ public actor QotaFolioTokenVault {
     }
 
     let itemStore: any CredentialItemStore
-    let revokers: [AccountProvider: any GrantRevoking]
+    let revokers: [Provider: any GrantRevoking]
     let transport: any HTTPTransport
     let now: @Sendable () -> Date
     let sink: any AccountAuthorizationStateSink
@@ -62,14 +62,14 @@ public actor QotaFolioTokenVault {
     /// network a refresh and a revoke go out on, the clock, the catalog that hears what became of
     /// each account's authorization, and each provider's way to end a grant. A provider whose folder
     /// names no revoke address has no revoker. How each provider's sign-in is kept and refreshed is
-    /// what its folder gives, through `ProviderSignIns`.
+    /// what its folder gives, through `ProviderSignIn.all`.
     public init(
         itemStore: any CredentialItemStore,
         transport: any HTTPTransport,
         now: @Sendable @escaping () -> Date,
         sink: any AccountAuthorizationStateSink,
         log: (any RedactingLog)?,
-        revokers: [AccountProvider: any GrantRevoking]
+        revokers: [Provider: any GrantRevoking]
     ) {
         self.itemStore = itemStore
         self.transport = transport
@@ -227,7 +227,7 @@ public actor QotaFolioTokenVault {
         operation: DiagOperation,
         outcome: DiagOutcome,
         accountID: AccountID?,
-        provider: AccountProvider?,
+        provider: Provider?,
         code: StaticString,
         revision: CredentialRevision? = nil,
         httpStatus: Int? = nil,

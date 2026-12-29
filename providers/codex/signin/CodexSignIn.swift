@@ -1,5 +1,5 @@
 /// Codex's sign-in, as the app makes it on the environment every sign-in is handed. The catalog that
-/// `tools/gen` writes, `ProviderSignIns`, names it by its folder: `providers/codex/signin/` is `CodexSignIn`.
+/// `tools/gen` writes, `ProviderSignIn.all`, names it by its folder: `providers/codex/signin/` is `CodexSignIn`.
 nonisolated enum CodexSignIn {
     /// A new sign-in flow, for one attempt: a device code, polled until the person approves it, and traded
     /// for tokens.

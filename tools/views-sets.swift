@@ -1,4 +1,5 @@
 import AppKit
+import Kit
 import QotaFolioKit
 import QotaFolioModel
 import SwiftUI
@@ -133,7 +134,7 @@ enum PictureSet: String, CaseIterable {
 /// One step of adding an account, and the provider whose sign-in has it.
 struct Step {
     let name: String
-    let provider: AccountProvider
+    let provider: Provider
     var refusal: AddFlowRefusal?
     var countsDown = false
     let phase: @MainActor (AppClock) -> AccountFlowPhase
@@ -157,7 +158,7 @@ struct Step {
         Step(name: "storing", provider: .anthropic) { _ in .storing },
     ] + failures.map { name, provider, failure in Step(name: "failed-\(name)", provider: provider) { _ in .failed(failure) } }
 
-    private static let failures: [(String, AccountProvider, AccountFlowFailure)] = [
+    private static let failures: [(String, Provider, AccountFlowFailure)] = [
         ("browser", .anthropic, .browserOpenFailed), ("start-limited", .openai, .startFailed(.rateLimited(retryAt: nil))),
         ("start-unavailable", .openai, .startFailed(.unavailable)), ("start-transport", .openai, .startFailed(.transport)),
         ("deadline", .anthropic, .deadlineExpired), ("deadline-code", .openai, .deadlineExpired), ("denied", .anthropic, .denied),

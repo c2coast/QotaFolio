@@ -1,5 +1,5 @@
 import AppKit
-import struct Kit.Provider
+import Kit
 import SwiftUI
 
 /// An image of the app's asset catalog, by its name.

@@ -88,7 +88,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         recoveryAdvisory = advisory
     }
 
-    public func reserveAddSlot(name: String, provider: AccountProvider) throws -> AccountID {
+    public func reserveAddSlot(name: String, provider: Provider) throws -> AccountID {
         guard takesChanges else { throw AccountCatalogError.catalogUnreadable }
         guard accounts.count + pendingReservationCount < qotaFolioMaximumAccounts else {
             throw AccountCatalogError.accountLimitReached(maximum: qotaFolioMaximumAccounts)
@@ -277,7 +277,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     private struct Reservation {
         let name: String
-        let provider: AccountProvider
+        let provider: Provider
         let reference: CredentialReference
     }
 

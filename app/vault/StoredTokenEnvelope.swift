@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 import QotaFolioModel
 
 /// One item's sign-in: its revision, when it was received, its provider, its two tokens, when the access token runs
@@ -14,7 +15,7 @@ nonisolated struct StoredTokenEnvelope: Codable, Equatable, Sendable {
     let schemaVersion: UInt16
     let revision: CredentialRevision
     let receivedAt: Date
-    let provider: AccountProvider
+    let provider: Provider
     let accessToken: SecretString
     let refreshToken: SecretString
     let expiresAt: Date?
@@ -23,7 +24,7 @@ nonisolated struct StoredTokenEnvelope: Codable, Equatable, Sendable {
     init(
         revision: CredentialRevision,
         receivedAt: Date,
-        provider: AccountProvider,
+        provider: Provider,
         accessToken: SecretString,
         refreshToken: SecretString,
         expiresAt: Date?,
@@ -35,12 +36,12 @@ nonisolated struct StoredTokenEnvelope: Codable, Equatable, Sendable {
     }
 
     /// The shape the provider's folder gives its sign-in.
-    var shape: TokenShape { ProviderSignIns.token(for: provider) }
+    var shape: TokenShape { ProviderSignIn.of(provider).token }
 }
 
 /// The bytes, as version 1.4.0 writes them: a binary property list of one dictionary, its keys in this order.
-/// `payloadType` is the provider's word a second time. The expiry and the account are under the keys the
-/// provider's shape names, the account first, and an expiry the grant did not say is left out.
+/// `provider` is the provider's word, and `payloadType` is the same word a second time. The expiry and the account are
+/// under the keys the provider's shape names, the account first, and an expiry the grant did not say is left out.
 extension StoredTokenEnvelope {
     private struct Key: CodingKey {
         let stringValue: String
@@ -62,11 +63,14 @@ extension StoredTokenEnvelope {
         }
         let revision = try values.decode(CredentialRevision.self, forKey: .revision)
         let receivedAt = try values.decode(Date.self, forKey: .receivedAt)
-        let provider = try values.decode(AccountProvider.self, forKey: .provider)
+        // A word no folder names refuses the item. Read as another provider's, it would cost its account the sign-in.
+        guard let provider = Provider(rawValue: try values.decode(String.self, forKey: .provider)) else {
+            throw EnvelopeError.unknownProvider
+        }
         guard try values.decode(String.self, forKey: .payloadType) == provider.rawValue else {
             throw EnvelopeError.providerPayloadMismatch
         }
-        let shape = ProviderSignIns.token(for: provider)
+        let shape = ProviderSignIn.of(provider).token
         let accessToken = try values.decode(SecretString.self, forKey: .accessToken)
         let refreshToken = try values.decode(SecretString.self, forKey: .refreshToken)
         let account = try shape.accountKey.map { try values.decode(SecretString.self, forKey: Key($0)) }
@@ -87,7 +91,7 @@ extension StoredTokenEnvelope {
         try values.encode(schemaVersion, forKey: .schemaVersion)
         try values.encode(revision, forKey: .revision)
         try values.encode(receivedAt, forKey: .receivedAt)
-        try values.encode(provider, forKey: .provider)
+        try values.encode(provider.rawValue, forKey: .provider)
         try values.encode(provider.rawValue, forKey: .payloadType)
         try values.encode(accessToken, forKey: .accessToken)
         try values.encode(refreshToken, forKey: .refreshToken)
@@ -118,6 +122,7 @@ nonisolated enum StoredTokenCoder {
 nonisolated enum EnvelopeError: Error, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     case unknownSchema(UInt16)
     case malformed
+    case unknownProvider
     case providerPayloadMismatch
 
     var description: String {
@@ -126,6 +131,8 @@ nonisolated enum EnvelopeError: Error, Sendable, CustomStringConvertible, Custom
             "credential envelope schema is unsupported"
         case .malformed:
             "credential envelope is malformed"
+        case .unknownProvider:
+            "credential envelope provider is unknown"
         case .providerPayloadMismatch:
             "credential envelope provider does not match its payload"
         }

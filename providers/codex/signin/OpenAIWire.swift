@@ -4,7 +4,7 @@ import Kit
 /// What Codex's sign-in sends that is not an address. Each address is the one `provider.json` names, read from
 /// the catalog.
 nonisolated enum OpenAIWire {
-    static let provider = Kit.Provider.openai
+    static let provider = Provider.openai
     static let deviceStart = provider.address("deviceStart")!
     static let devicePoll = provider.address("devicePoll")!
     static let token = provider.address("token")!

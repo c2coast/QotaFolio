@@ -56,7 +56,7 @@ public nonisolated extension AccountConfig {
         case .needsSignIn(let revision): .needsReauthentication(failedRevision: try revision.map { CredentialRevision(rawValue: try Self.uuid($0)) })
         }
         self.init(
-            id: account.id, name: account.name, provider: account.provider.app, credentialReference: reference,
+            id: account.id, name: account.name, provider: account.provider, credentialReference: reference,
             displayOrder: account.order, authorizationState: state,
             providerIdentity: account.identity.map {
                 ProviderAccountIdentity(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress)
@@ -81,30 +81,11 @@ public nonisolated extension Kit.Account {
         case .needsReauthentication(let revision): .needsSignIn(failedRevision: revision?.rawValue.uuidString)
         }
         self.init(
-            id: config.id, provider: Provider(config.provider), name: config.name, order: config.displayOrder,
+            id: config.id, provider: config.provider, name: config.name, order: config.displayOrder,
             status: status,
             identity: config.providerIdentity.map {
                 ProviderIdentity(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress)
             },
             identityInDoubt: config.identityInDoubt)
-    }
-}
-
-nonisolated extension Kit.Provider {
-    /// The provider the old tree's word names. `tools/gen` writes `AccountProvider` and `Provider.all` from
-    /// the same folders, so every case names one.
-    init(_ provider: AccountProvider) {
-        guard let known = Self(rawValue: provider.rawValue) else {
-            preconditionFailure("\(provider.rawValue) is no provider: run tools/gen, which writes both from the same folders.")
-        }
-        self = known
-    }
-
-    /// The old tree's word for the provider.
-    var app: AccountProvider {
-        guard let word = AccountProvider(rawValue: rawValue) else {
-            preconditionFailure("\(rawValue) is no AccountProvider: run tools/gen, which writes both from the same folders.")
-        }
-        return word
     }
 }
