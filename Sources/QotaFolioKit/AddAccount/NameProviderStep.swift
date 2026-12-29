@@ -16,6 +16,13 @@ public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> Strin
     }
 }
 
+/// Why no account can be added while the list is full, or nil while it has room. The two Add buttons, the panel's `+`
+/// and Settings', are dimmed by it and say it in their help.
+@MainActor func accountLimitReason(_ catalog: any AccountCataloging) -> String? {
+    let held = occupancy(accountCount: catalog.accounts.count, pendingReservationCount: catalog.pendingReservationCount)
+    return held >= qotaFolioMaximumAccounts ? addFlowRefusalReason(.accountLimitReached) : nil
+}
+
 /// Records the answer a Continue on the naming step produced, and says it out loud.
 ///
 /// The caption the step draws comes from `AddFlowPresenting.addFlowRefusal`, which the presenter
