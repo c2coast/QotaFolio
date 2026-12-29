@@ -45,7 +45,7 @@ public enum FitText {
         if projection.parts.isEmpty {
             lines.append(notKnown(projection.leftOut))
         } else {
-            lines += shares(projection, on: listed[0].id) + projection.leftOut.map(leftOut)
+            lines += shares(projection, on: listed[0]) + projection.leftOut.map(leftOut)
                 + [source(projection.parts, besideSession: listed.contains { showsSession($0, newest) })]
         }
         if theirs == nil {
@@ -129,15 +129,15 @@ public enum FitText {
         "\(group.count) \(group.family.name) \(group.count == 1 ? "agent" : "agents") at \(group.effort.rawValue)"
     }
 
-    /// Each group's share of the launch, when there are several.
-    private static func shares(_ projection: Projection, on account: AccountID) -> [String] {
+    /// Each group's share of the launch on one account, when there are several. Another account's prices give other shares.
+    private static func shares(_ projection: Projection, on account: Account) -> [String] {
         guard projection.parts.count > 1 else { return [] }
-        let points = projection.parts.map { projection.points($0, on: account) }
+        let points = projection.parts.map { projection.points($0, on: account.id) }
         let whole = points.reduce(0, +)
         let said = zip(projection.parts, points).enumerated().map { i, part in
             agents(part.0.group) + (i > 0 ? " " : part.0.group.count == 1 ? " is " : " are ") + percent(100 * part.1 / whole)
         }
-        return ["Of what the launch takes of the week, \(list(said)).", ""]
+        return ["Of what the launch takes of \(account.name)'s week, \(list(said)).", ""]
     }
 
     /// "1 Haiku agent at low is not in these figures: fewer than five Haiku agents are on record."
@@ -170,7 +170,9 @@ public enum FitText {
             if !stands.contains(one) { stands.append(one) }
         }
         return "The figures come from this person's own record of work: the \(stands.count == 1 ? "average" : "averages") of \(list(stands)),"
-            + " at the rate each account has lately counted such work. The higher figure is three times the likely one."
+            + " at the rate each account has lately counted such work."
+            + " Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high."
+            + " The higher figure is three times the likely one."
             + " This session's own turns come on top."
             + (besideSession ? " A Session row is the provider's short limit of a few hours, and an account without one reports no such limit." : "")
     }

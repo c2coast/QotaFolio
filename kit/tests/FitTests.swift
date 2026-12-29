@@ -129,9 +129,9 @@ struct FitTests {
           Weekly, takes about 15%, rarely more than 45%. 81% is left until Fri 13:00, so it fits.
           Fable, takes about 10%, rarely more than 30%. 74% is left until Fri 13:00, so it fits.
 
-        Of what the launch takes of the week, 100 Opus agents at high are 67% and 10 Fable agents at high 33%.
+        Of what the launch takes of Work's week, 100 Opus agents at high are 67% and 10 Fable agents at high 33%.
 
-        The figures come from this person's own record of work: the averages of the latest 50 Opus agents at high (about 8 min each) and the latest 14 Fable agents at high (about 7 min each), at the rate each account has lately counted such work. The higher figure is three times the likely one. This session's own turns come on top.
+        The figures come from this person's own record of work: the averages of the latest 50 Opus agents at high (about 8 min each) and the latest 14 Fable agents at high (about 7 min each), at the rate each account has lately counted such work. Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high. The higher figure is three times the likely one. This session's own turns come on top.
         \(Self.closing)
         """)
     }
@@ -150,7 +150,7 @@ struct FitTests {
         Work (Claude), read 10 min ago
           Weekly, takes under 1%, rarely more than 2%. 81% is left until Fri 13:00, so it fits.
 
-        The figures come from this person's own record of work: the average of the latest 50 Opus agents at high (about 8 min each), at the rate each account has lately counted such work. The higher figure is three times the likely one. This session's own turns come on top.
+        The figures come from this person's own record of work: the average of the latest 50 Opus agents at high (about 8 min each), at the rate each account has lately counted such work. Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high. The higher figure is three times the likely one. This session's own turns come on top.
         \(Self.closing)
         """)
     }

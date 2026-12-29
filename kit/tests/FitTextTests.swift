@@ -89,9 +89,9 @@ struct FitTextTests {
     /// One agent of $3 beside 1,000 of the same is a tenth of a percent of the launch.
     @Test func `a group's share of the launch, for one agent first and for a share under one`() throws {
         #expect(try FitWorld.work().shares("1 opus high 1 opus high")
-            == "Of what the launch takes of the week, 1 Opus agent at high is 50% and 1 Opus agent at high 50%.")
+            == "Of what the launch takes of Work's week, 1 Opus agent at high is 50% and 1 Opus agent at high 50%.")
         #expect(try FitWorld.work().shares("1000 opus high 1 opus high")
-            == "Of what the launch takes of the week, 1000 Opus agents at high are 100% and 1 Opus agent at high under 1%.")
+            == "Of what the launch takes of Work's week, 1000 Opus agents at high are 100% and 1 Opus agent at high under 1%.")
     }
 
     /// Four Haiku agents are too few, and the ten Opus agents are projected alone.
@@ -146,6 +146,7 @@ struct FitTextTests {
 
     static func source(_ stands: String) -> String {
         "The figures come from this person's own record of work: the \(stands), at the rate each account has lately counted such work."
+            + " Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high."
             + " The higher figure is three times the likely one. This session's own turns come on top."
     }
 

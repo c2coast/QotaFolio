@@ -20,7 +20,7 @@ The launch is eight Opus agents at high, twenty minutes each, and one Fable agen
 minutes are the six, $5 on average, so the launch is $40 of Opus and $8 of Fable:
 
   Beta   40/10 + 8/10 = 4.8 of the week, 14.4 at three times that, and 50 is left. Fable 1.6, 4.8, and 100 left. The session
-         8 x 4.8 = 38.4, 115.2, and 60 left: the likely figure fits, and the higher does not. Of the launch, 4/4.8 is Opus.
+         8 x 4.8 = 38.4, 115.2, and 60 left: the likely figure fits, and the higher does not. Of the launch, 4/4.8 is Opus: Beta is the account the shares are of.
   Alpha  40/20 + 8/10 = 2.8, 8.4, and 70 left. Fable 1.6, 4.8, and 75 left.
   Gamma  40/10 + 8/10 = 4.8, 14.4, and 3 left: it does not fit. Fable 1.6, 4.8, and 100 left.
 
@@ -87,9 +87,9 @@ Gamma (Claude), read AGE
   Fable, takes about 2%, rarely more than 5%. 100% is left until {when['Gamma Weekly']}, so it fits.
   Little work is on record on this account yet, so its figures use the highest rate among the others.
 
-Of what the launch takes of the week, 8 Opus agents at high are 83% and 1 Fable agent at xhigh 17%.
+Of what the launch takes of Beta's week, 8 Opus agents at high are 83% and 1 Fable agent at xhigh 17%.
 
-The figures come from this person's own record of work: the averages of the latest 6 Opus agents at high that ran 10 minutes or more and the latest 5 Fable agents at xhigh (about 12 min each), at the rate each account has lately counted such work. The higher figure is three times the likely one. This session's own turns come on top. A Session row is the provider's short limit of a few hours, and an account without one reports no such limit.
+The figures come from this person's own record of work: the averages of the latest 6 Opus agents at high that ran 10 minutes or more and the latest 5 Fable agents at xhigh (about 12 min each), at the rate each account has lately counted such work. Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high. The higher figure is three times the likely one. This session's own turns come on top. A Session row is the provider's short limit of a few hours, and an account without one reports no such limit.
 This is a projection to plan with, and not a rule. The shares show where a better-fitting model, effort or brief would do the same work on less, and a second call with that launch compares the two.
 """
 

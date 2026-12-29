@@ -10,7 +10,7 @@ import QotaFolioModel
 // `status` and `usage` read the app's store, `history.sqlite`, opened to read only: the accounts and their
 // readings. They print the current usage of every account the person has not hidden: `status` for a person,
 // `usage` for an agent. Given a launch, `usage` reads the store's record of work too, and prints what share of each
-// account's week the launch is likely to take. `room` asks the running app's hub, over its socket, for the Room's
+// Claude account's week the launch is likely to take. `room` asks the running app's hub, over its socket, for the Room's
 // text, and `socket` prints that socket's path. No daemon, no network, never a token. It ships inside the app at
 // Contents/MacOS/qota and takes its identity from that app, so a development build's `qota` reads the
 // development build's store and asks its hub, and nobody else's.
@@ -42,7 +42,7 @@ nonisolated func usage() -> String {
     usage prints the same rows for an agent to read cold: the moment with its date and zone, how old
     each account's reading is, and how to read a forecast. With QOTA_SESSION_WEEK set to the ISO time at which
     the session's week resets, it also says which account the session runs on, when exactly one matches.
-    Given a launch of agents, usage prints instead what share of each account's week the launch is likely to take,
+    Given a launch of agents, usage prints instead what share of each Claude account's week the launch is likely to take,
     from this person's own record of work, and whether that fits in what is left. A launch is one group or more,
     each a count, a model (fable, opus, sonnet, haiku), an effort (low, medium, high, xhigh, max) and, when a
     length is known, its minutes: qota usage 6 opus high 60 4 sonnet medium.

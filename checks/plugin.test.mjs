@@ -139,7 +139,7 @@ test("Agent's description ends with the sentence, after whatever was there", asy
   assert.deepEqual(bare, { description: SENTENCE, isDeferred: true });
   assert.equal(
     SENTENCE,
-    "Before a large launch, a workflow or about ten agents or more, pass its plan to the `usage` tool, each group's count, model and effort: it projects the share of each account's week the plan takes, from this person's own record of work.",
+    "Before a large launch, a workflow or about ten agents or more, pass its plan to the `usage` tool, each group's count, model and effort: it projects the share of each Claude account's week the plan takes, from this person's own record of work.",
   );
 });
 

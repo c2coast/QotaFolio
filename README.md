@@ -27,7 +27,7 @@ Press **Connect Claude Code**, in the panel's first steps or in **Settings → H
 
 While agents work in iTerm2, **the Deck** shows one card for each of them over the window. If you allow QotaFolio to read iTerm2's panes, the cards sit on the agents' own rows. It stores none of the text it reads. Drag the Deck where you want it, or double-click it to send it home. **Settings → General → Agents** turns it off.
 
-The projection rests on a record of how much work your sessions and their agents do, which QotaFolio keeps from the day you connect Claude Code. The record stays on your Mac.
+The projection rests on a record of how much work your sessions and their agents do, which QotaFolio keeps while Claude Code is connected. The record stays on your Mac.
 
 ## In Terminal
 
@@ -53,7 +53,7 @@ QotaFolio's network traffic is this, and nothing else:
 - **To Anthropic or OpenAI, directly:** your sign-in and its renewal, and the usage read. For a Claude account QotaFolio also asks whose account the sign-in is, and asks Anthropic to end a grant when you remove the account, when you uninstall QotaFolio, and when a new sign-in turns out to be for an account you have already added.
 - **To GitHub:** QotaFolio looks for a new version of itself every hour and downloads it. With that turned off, as [Trust](#trust) says, it looks only when you press **Check for Updates…**.
 
-There is no analytics. What Claude Code sessions tell QotaFolio travels over a socket on your Mac and stays there. When Claude calls `usage` or `room`, the answer becomes part of your Claude Code conversation, as any tool's answer does. The answer of `usage` holds the names, plans and usage of the accounts you have not hidden, ChatGPT accounts included.
+There is no analytics. What Claude Code sessions tell QotaFolio travels over a socket on your Mac and stays there. When Claude calls `usage` or `room`, the answer becomes part of your Claude Code conversation, as any tool's answer does. The answer of `usage` holds the names, plans and usage of the accounts you have not hidden, ChatGPT accounts included. Given a launch, it holds figures worked out from the record of your agents' work instead, for your Claude accounts, and it says so when the session runs on an account you have hidden.
 
 **A Claude account.** You sign in at claude.ai, in your own browser, through Anthropic's own OAuth flow. QotaFolio asks for that grant with the same public client identity Claude Code uses, and for one scope, `user:profile`, which the usage endpoint needs. Two things about that are worth knowing. Anthropic's [legal and compliance page for Claude Code](https://code.claude.com/docs/en/legal-and-compliance) says third-party developers may not offer Claude.ai login in their own applications, and may not collect, store or intermediate Claude.ai credentials. So this is a door Anthropic can close at any time. And that usage endpoint is the one third-party Claude usage monitors read; most of them read it with the token Claude Code already stored on your Mac, and QotaFolio does not. If the door closes, QotaFolio fails closed: the account shows **Needs sign-in** and stays there until a reviewed update.
 

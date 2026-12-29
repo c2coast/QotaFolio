@@ -1,7 +1,7 @@
 // QotaFolio's plugin. It gives Claude two tools and adds one sentence to the Agent tool's description:
 //
 // - `usage`, whose answer is what the app's `qota usage` prints: what each account has left, or, given the agents of
-//   a launch, the share of each account's week that the launch takes;
+//   a launch, the share of each Claude account's week that the launch takes;
 // - `room`, whose answer is the app's Room: every agent of this session that has not ended, with its model, its
 //   effort, its context and what it is doing now;
 // - the sentence that asks Claude to pass the plan of a large launch to `usage`.
@@ -20,11 +20,11 @@ import type { Chunk, Event } from './statement.ts'
 export const VERSION = '1.4.0' // the plugin's version, as .claude-plugin/plugin.json says it
 
 export const SENTENCE =
-  "Before a large launch, a workflow or about ten agents or more, pass its plan to the `usage` tool, each group's count, model and effort: it projects the share of each account's week the plan takes, from this person's own record of work."
+  "Before a large launch, a workflow or about ten agents or more, pass its plan to the `usage` tool, each group's count, model and effort: it projects the share of each Claude account's week the plan takes, from this person's own record of work."
 
 export const DESCRIPTION =
   "Shows how much usage each of the user's AI accounts has left, from the QotaFolio app. Given `agents`, a " +
-  "launch you are planning, it projects the share of each account's week that the launch takes, from what the " +
+  "launch you are planning, it projects the share of each Claude account's week that the launch takes, from what the " +
   "user's own agents have cost, and says whether it fits in what is left. One call answers one launch, so a " +
   'second call with a lighter launch compares the two. It is useful before work that spends a lot, and when ' +
   'the user asks which account has room.'
