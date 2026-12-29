@@ -9,8 +9,9 @@ import QotaFolioModel
 //
 // `status` and `usage` read the app's store, `history.sqlite`, opened to read only: the accounts and their
 // readings. They print the current usage of every account the person has not hidden: `status` for a person,
-// `usage` for an agent. `room` asks the running app's hub, over its socket, for the Room's text, and `socket`
-// prints that socket's path. No daemon, no network, never a token. It ships inside the app at
+// `usage` for an agent. Given a launch, `usage` reads the store's record of work too, and prints what share of each
+// account's week the launch is likely to take. `room` asks the running app's hub, over its socket, for the Room's
+// text, and `socket` prints that socket's path. No daemon, no network, never a token. It ships inside the app at
 // Contents/MacOS/qota and takes its identity from that app, so a development build's `qota` reads the
 // development build's store and asks its hub, and nobody else's.
 
@@ -28,7 +29,7 @@ nonisolated enum QotaExit: Int32 {
 nonisolated func usage() -> String {
     """
     usage: qota status [--json]
-           qota usage
+           qota usage [<count> <model> <effort> [<minutes>]]...
            qota room [agent]
            qota socket
            qota doctor
@@ -41,9 +42,13 @@ nonisolated func usage() -> String {
     usage prints the same rows for an agent to read cold: the moment with its date and zone, how old
     each account's reading is, and how to read a forecast. With QOTA_SESSION_WEEK set to the ISO time at which
     the session's week resets, it also says which account the session runs on, when exactly one matches.
+    Given a launch of agents, usage prints instead what share of each account's week the launch is likely to take,
+    from this person's own record of work, and whether that fits in what is left. A launch is one group or more,
+    each a count, a model (fable, opus, sonnet, haiku), an effort (low, medium, high, xhigh, max) and, when a
+    length is known, its minutes: qota usage 6 opus high 60 4 sonnet medium.
     room prints every agent of the Claude Code session it runs in, from QotaFolio's Room: each one's model,
     effort, context and what it is doing. Outside a session it prints every session. room <agent> prints
-    one agent, named by its number, lead, or its name, with its latest lines or its final answer.
+    one agent that has not ended, named by its number, lead, or its name, with its latest lines.
     doctor prints what is set up and what has stopped working, one line for each part, with the step to take when
     there is one. The running app writes it, because macOS judges its permissions for each program. When the app
     is not running, doctor says so and exits 2.
@@ -151,6 +156,7 @@ nonisolated func run(arguments: [String]) async -> Never {
 
     var wantsJSON = false
     var command = "status"
+    var launch: [String] = []
     for argument in arguments.dropFirst() {
         switch argument {
         case "--json": wantsJSON = true
@@ -161,12 +167,21 @@ nonisolated func run(arguments: [String]) async -> Never {
             let version = hostBundle()?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             print("qota \(version ?? "development")")
             exit(QotaExit.ok.rawValue)
+        // After `usage`, every word that is no option is the launch's, and `FanOut` says what is wrong with it.
+        case _ where command == "usage": launch.append(argument)
         case "status", "usage": command = argument
         default:
             fail("qota: unknown argument \(argument)\n" + usage(), .usage)
         }
     }
     if command == "usage", wantsJSON { fail("qota: usage has no --json\n" + usage(), .usage) }
+    // One line and no help after it: the plugin shows Claude the first line.
+    let fanOut: FanOut?
+    do {
+        fanOut = try launch.isEmpty ? nil : FanOut(words: launch)
+    } catch {
+        fail("qota: \(error)", .usage)
+    }
 
     let identity = hostIdentity(command)
     let store = identity.historyStore(home: .homeDirectory)
@@ -179,7 +194,8 @@ nonisolated func run(arguments: [String]) async -> Never {
     // whose migration from 1.0.0 failed or did not finish cannot say which there are.
     let kept: StoredUsage
     do {
-        kept = try await StoredUsage(readingOnly: store)
+        // The record of work answers a launch, and nothing else reads it.
+        kept = try await StoredUsage(readingOnly: store, workSince: fanOut == nil ? nil : now.addingTimeInterval(-WorkRecord.window))
     } catch {
         fail("qota: QotaFolio's store at \(store.path) cannot be read by this build: \(error)", .unreadable)
     }
@@ -205,7 +221,13 @@ nonisolated func run(arguments: [String]) async -> Never {
         // The week comes in the environment, not as an argument, so a `qota` that does not know it ignores it
         // where it would refuse an unknown argument. A value that is not a time is ignored.
         let week = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
-        print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week, hidden: kept.hidden(hidden)))
+        if let fanOut, let record = kept.work {
+            print(FitText.text(
+                fanOut, kept.visible(hiding: hidden), hidden: kept.hidden(hidden), readings: kept.readings,
+                askings: kept.askings, record: record, words: words, sessionWeek: week))
+        } else {
+            print(UsageText.text(kept.visible(hiding: hidden), readings: kept.readings, askings: kept.askings, words: words, sessionWeek: week, hidden: kept.hidden(hidden)))
+        }
         exit(QotaExit.ok.rawValue)
     }
 
