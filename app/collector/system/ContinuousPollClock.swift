@@ -22,12 +22,6 @@ public nonisolated struct ContinuousPollClock: PollClock {
         wall.now()
     }
 
-    public func wallDate(for instant: PollInstant) -> Date {
-        let wall = wallNow()
-        let remaining = now().duration(to: instant)
-        return wall.addingProjectedInterval(remaining.wallProjectionTimeIntervalValue)
-    }
-
     public func sleep(until deadline: PollInstant, tolerance: Duration?) async throws {
         while true {
             let remaining = now().duration(to: deadline)
