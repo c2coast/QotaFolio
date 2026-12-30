@@ -21,15 +21,6 @@ import AppKit
     func hide(reason: PanelDismissReason)
 }
 
-public nonisolated enum PanelDismissReason: Equatable, Sendable {
-    case outsideApplicationClick
-    case outsideLocalClick
-    case statusItemToggle
-    case escape
-    case supersededBySettings
-    case termination
-}
-
 /// Whether a panel dismissal is the user saying they are done with the failure on the panel.
 ///
 /// The panel's own visibility does not answer it. Opening Settings hides the panel, so a failure
@@ -64,7 +55,7 @@ public nonisolated func panelDismissalAcknowledgesFailure(_ reason: PanelDismiss
     switch reason {
     case .statusItemToggle, .escape:
         true
-    case .outsideApplicationClick, .outsideLocalClick, .supersededBySettings, .termination:
+    case .outsideApplicationClick, .outsideLocalClick, .supersededBySettings, .termination, .takenByMacOS:
         false
     }
 }

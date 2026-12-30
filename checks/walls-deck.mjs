@@ -3,8 +3,9 @@
 // walls.
 
 // What the window's rules and iTerm2's rules may not reach: they are pure. They take the time, the screen, the
-// window list and the mouse as values the app reads. A window, a panel, a screen and an event are the app's.
-const rules = (who) => [
+// window list and the mouse as values the app reads. A window, a panel, a screen and an event are the app's. The rules of
+// a sign-in's place, in walls-signin.mjs, are held to the same.
+export const rules = (who) => [
   { call: "a clock", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b|\b(Continuous|Suspending)Clock\b|\bDispatchTime\b|\bCACurrentMediaTime\b|\bmach_\w*time\w*|\bsystemUptime\b|\bTimer\b/g, fix: `${who} is pure. It takes the time as a Duration from the caller.` },
   { call: "Process", pattern: /\bProcess\b|\bposix_spawn\w*/g, fix: `${who} is pure. The app runs programs and hands it the result.` },
   { call: "FileManager", pattern: /\bFileManager\b/g, fix: `${who} is pure. The app reads files and hands it the values.` },

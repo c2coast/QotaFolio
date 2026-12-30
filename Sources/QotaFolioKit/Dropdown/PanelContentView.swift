@@ -92,10 +92,10 @@ public struct PanelContentView: View {
     @ViewBuilder private var content: some View {
         switch panelBody(
             loadState: catalog.loadState,
-            hasAddFlow: panelPresentsAddFlow(
+            signInPlace: panelPresentsAddFlow(
                 addFlow.activeFlow,
                 settingsIsPresentingAddFlow: settingsIsPresentingAddFlow
-            ),
+            ) ? .panel : nil,
             hasAccountPrompt: promptedAccount(accountPrompt.prompt, in: presentedAccounts) != nil,
             accountCount: catalog.accounts.count,
             visibleAccountCount: presentedAccounts.count

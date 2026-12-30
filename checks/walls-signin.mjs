@@ -1,4 +1,5 @@
 import { pure } from "./pure.mjs";
+import { rules } from "./walls-deck.mjs";
 
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, what a person reads when one
 // fails, the presses that add, reconnect and remove an account, and the vault that keeps what a sign-in brings. walls.mjs
@@ -43,17 +44,27 @@ export const signin = [
     calls: pure("What a person reads of a failed sign-in"),
   },
   {
+    folder: "app/views/signin/place/",
+    imports: ["Foundation"],
+    importFix: "Where a sign-in shows is a value, worked out from the step and from what the controller or the view knows. An account comes to it as its name, and what the answer does to the Mac is in app/views/signin/mac/.",
+    calls: [
+      ...rules("Where a sign-in shows"),
+      { call: "the flow itself", pattern: /\bAddFlowPresenting\b|\bactiveFlow\b|\bAccountLifecycleCoordinator\b/g, fix: "A rule takes the step it is handed and gives back what to do. The controller or the view reads the flow, and calls it." },
+      { call: "VoiceOver", pattern: /\bAccessibility\w*|\bVoice\b/g, fix: "A rule gives back the sentence. The view says it." },
+    ],
+  },
+  {
     folder: "app/views/signin/mac/",
     imports: ["AppKit", "SwiftUI"],
     importFix: "What the panel and Settings do to the Mac for a sign-in is a call of AppKit's or SwiftUI's, each behind a function that a bench replaces. It needs nothing else.",
     calls: [
-      { call: "the step of a sign-in", pattern: /\bactiveFlow\b|\bAccountFlowPhase\b/g, fix: "These functions carry out and decide nothing. The panel's controller and Settings' presenter say when each is called." },
+      { call: "the step of a sign-in", pattern: /\bactiveFlow\b|\bAccountFlowPhase\b/g, fix: "These functions carry out and decide nothing. The rules in app/views/signin/place/ say what to do, and the panel's controller and Settings' presenter call these." },
     ],
   },
   {
     folder: "app/views/signin/tests/",
     imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
-    importFix: "The tests of what a person reads of a sign-in hold each sentence, written by hand, and need nothing else.",
+    importFix: "The tests of what a person reads of a sign-in hold each sentence and each rule of a sign-in's place, written by hand, and need nothing else.",
     calls: [],
   },
   {

@@ -22,6 +22,6 @@ import QotaFolioKit
 
     /// Whether a new version waits to install because the person uses QotaFolio outside its windows.
     static func inUse(_ store: any AccountsStoring, _ accountLifecycle: any AddFlowPresenting) -> Bool {
-        store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true
+        UpdateHold.holds(panelIsOpen: store.isPanelVisible, step: accountLifecycle.activeFlow)
     }
 }

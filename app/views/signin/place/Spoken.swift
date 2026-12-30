@@ -1,0 +1,38 @@
+/// The sentence a place has spoken last about the sign-in it draws, so that VoiceOver hears of each arrival once.
+///
+/// It keeps the sentence and not the step. A code can come twice, with a deadline a few seconds further out: that is another
+/// step and the same nine characters, and he is not made to hear them again. It keeps the sentence while the panel is away
+/// too, so a step he has heard is not said again when the panel opens on it.
+nonisolated struct SpokenArrival: Equatable, Sendable {
+    private var last: String?
+
+    /// What to say now, or nil. `words` gives a step's sentence, and nil for a step that has none.
+    ///
+    /// A sign-in that is over clears the sentence even with nobody looking, so that the next one's first step is said.
+    mutating func sentence(at step: AccountFlowPhase?, onScreen: Bool, words: (AccountFlowPhase) -> String?) -> String? {
+        guard let step else {
+            last = nil
+            return nil
+        }
+        guard onScreen, let sentence = words(step), sentence != last else { return nil }
+        last = sentence
+        return sentence
+    }
+}
+
+/// The word that an account is connected. The flow gives it once, to the place that asks first.
+nonisolated enum ConnectedWord {
+    /// Whether Settings asks for the word: its sheet was asked for, and is no more. A Settings that was opened once and
+    /// closed asks for the sheet as well (see `SignInPlace.sheetIsAskedFor`), so it asks for the word of a sign-in in the
+    /// panel. The panel asks too, and finds the word taken, because SwiftUI has drawn Settings first. That is a fault, kept
+    /// until it is addressed on its own.
+    static func settingsAskForIt(sheetWasAskedFor: Bool, isAskedFor: Bool) -> Bool {
+        sheetWasAskedFor && !isAskedFor
+    }
+
+    /// What `place` says of an account with this name. The panel says nothing of a hidden account, which it does not show.
+    static func sentence(of name: String?, isHidden: Bool, in place: SignInPlace) -> String? {
+        guard !isHidden || place == .settings else { return nil }
+        return "\(name ?? "Account") connected"
+    }
+}
