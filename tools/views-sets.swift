@@ -25,10 +25,7 @@ struct PanelForm {
 /// Draws the sets on the recording into the folder, and prints each file's path. A picture that never came to rest is
 /// named, because two runs of it may differ.
 @MainActor func draw(_ sets: [PictureSet], recording: URL, form: PanelForm, into folder: URL) async throws {
-    let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: scratch) }
-    try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-    let launched = try await Launched(recording: recording, scratch: scratch)
+    let launched = try await Launched(recording: recording, scratch: Scratch.folder)
     launched.cardDensity.density = form.density
     let opened = form.opened.flatMap(launched.card)
     if let n = form.opened, opened == nil { throw Usage(says: "the recording has no card \(n)") }
@@ -90,6 +87,7 @@ struct PanelForm {
     // A card measures itself after its first layout, and the slab's height follows.
     try await Task.sleep(for: .milliseconds(300))
     host.layoutSubtreeIfNeeded()
+    removeScrollBars(in: host)
 
     let strip = launched.strip(dark: dark), side = 40.0, below = 49.0
     let barMargin = (Desktop.menuBar - strip.size.height) / 2
@@ -111,6 +109,7 @@ struct PanelForm {
     let window = UnseenWindow(contentRect: .zero, styleMask: titled ? [.titled, .closable, .miniaturizable] : [.borderless],
                               backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
+    window.depthLimit = .twentyfourBitRGB
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     let host = NSHostingView(rootView: content)
     window.contentView = host
@@ -130,12 +129,20 @@ struct PanelForm {
     return Int((list.frame.height / shown).rounded(.up))
 }
 
+/// Takes the scroll bars out of a view that is about to be painted. AppKit shows a list's bar at a scroll and later fades it
+/// on the ticks of the Mac's display. With no tick the bar stands still in the picture, as if at rest. That happened in the
+/// seconds when one display was changed for another.
+@MainActor func removeScrollBars(in view: NSView) {
+    for scroll in scrollViews(in: view) { (scroll.hasVerticalScroller, scroll.hasHorizontalScroller) = (false, false) }
+}
+
 /// The window's frame and content, on the window's own background.
 @MainActor func paintWindow(_ window: NSWindow, to file: URL, rest: Int = Paint.rest) async throws -> Bool {
     let frame = window.contentView!.superview!
     frame.layoutSubtreeIfNeeded()
     try await Task.sleep(for: .milliseconds(300))
     frame.layoutSubtreeIfNeeded()
+    removeScrollBars(in: frame)
     frame.displayIfNeeded()
     // Painted whole, the frame's own layer comes out blank, so the layers in it are painted without it: the title bar with
     // the tabs, and the content.
