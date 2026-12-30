@@ -63,7 +63,10 @@ extension QotaFolioTokenVault {
     ///
     /// `endEveryGrant()` is this for the whole app, and the two must never disagree about what
     /// ending a grant means.
-    public func deleteTokens(for accountID: AccountID) async throws {
+    ///
+    /// A person's removal always ends the grant. `endsGrant` is false for the sign-in of a new account that the list could
+    /// not take, when it may be the grant of an account that the list holds: it goes from this Mac alone.
+    public func deleteTokens(for accountID: AccountID, endsGrant: Bool = true) async throws {
         let reference = try reference(for: accountID)
         lifecycleGeneration[accountID] = generation(for: accountID) &+ 1
         if let flight = inFlightRefresh.removeValue(forKey: accountID) {
@@ -93,7 +96,7 @@ extension QotaFolioTokenVault {
             )
         }
 
-        if let grant, let revoker = revokers[grant.provider] {
+        if endsGrant, let grant, let revoker = revokers[grant.provider] {
             await revoker.revoke(refreshToken: grant.refreshToken)
         }
 

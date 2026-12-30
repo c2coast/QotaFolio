@@ -100,7 +100,7 @@ struct SigningInTests {
         #expect(bench.kept == bench.named)
         #expect(try bench.saved(Self.work) == "claude-access-1")
         #expect(bench.coordinator.pendingConnectedAnnouncement == nil)
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == [])
         await bench.quit()
     }
 
@@ -169,12 +169,13 @@ struct SigningInTests {
         await bench.settled()
         #expect(bench.catalog.accounts == before)
         #expect(try bench.saved(Self.work) == "claude-access-1" && bench.saved(Self.home) == "access-home")
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == [])
         await bench.quit()
     }
 
     /// He signs in again to Work, and the browser gives an account that is not in QotaFolio. Work works, asks for a sign-in,
-    /// or is in doubt. Then he takes the step's offer, and signs in to the other account for itself.
+    /// or is in doubt. The other account's grant is ended, but for the last: the sign-in that Work has may be the other
+    /// account's. Then he takes the step's offer, and signs in to the other account for itself.
     @Test("A reconnect that gives an account not in the list leaves the account as it was, says so, and offers to add the other",
           arguments: [(Account.Status.connected, false), (.needsSignIn(failedRevision: Polls.revision.rawValue.uuidString), false), (.connected, true)])
     func aReconnectToAnAccountNotInTheList(status: Account.Status, inDoubt: Bool) async throws {
@@ -188,7 +189,7 @@ struct SigningInTests {
         #expect(bench.catalog.accounts == [work])
         #expect(try bench.saved(Self.work) == "claude-access-1" && bench.kept == bench.named)
         #expect(bench.coordinator.pendingConnectedAnnouncement == nil)
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == (inDoubt ? [] : ["refresh-other"]))
 
         bench.coordinator.acknowledgeFailure()
         bench.add("Personal", .granting("other-again"))
@@ -199,6 +200,26 @@ struct SigningInTests {
         #expect(left.accounts.first == work)
         #expect(left.accounts.map(\.name) == ["Work", "Personal"] && left.accounts.last?.identity == Self.otherIdentity)
         #expect(left.readings == ReconnectTests.held)
+    }
+
+    /// Home's provider never said whose Home is, so the grant that the reconnect of Work brought may be Home's. Or the grant
+    /// is Work's own at the provider, in another organization.
+    @Test("A reconnect refused as another account's asks the provider to end nothing when the grant may be an account's of the list",
+          arguments: [(otherIdentity, true), (ReconnectRuleTests.workElsewhere, false)])
+    func aRefusedReconnectThatMayBeListed(answer: Account.ProviderIdentity, isBesideAnUnknown: Bool) async throws {
+        var home = CutShortSignInTests.account(Self.home, .connected, Self.otherIdentity, order: 1)
+        home.identity = nil
+        let bench = try await SignInBench(
+            holding: [CutShortSignInTests.account(Self.work, .connected, Self.workIdentity)] + (isBesideAnUnknown ? [home] : []),
+            signIns: [Self.workSignIn] + (isBesideAnUnknown ? [Self.homeSignIn] : []))
+        let before = bench.catalog.accounts
+        bench.reconnect(Self.work, .granting("other"))
+        bench.provider.answer(answer, question: try await bench.asked(about: "access-other"))
+        try await bench.until("the reconnect was refused") { bench.coordinator.activeFlow == .failed(.anotherAccount(accountName: "Work")) }
+        await bench.settled()
+        #expect(bench.catalog.accounts == before && bench.kept == bench.named)
+        #expect(await bench.ended() == [])
+        await bench.quit()
     }
 
     @Test("The step of a sign-in that was for another account says that nothing changed, in the words it shows and speaks")

@@ -18,8 +18,11 @@ extension QotaFolioTokenVault {
     ///
     /// `admit` runs between the tokens and the item, on the main actor, with the access half of the new sign-in: the
     /// coordinator asks there whose account it is. Until it returns nothing is written, so whatever it throws, and every
-    /// cancellation up to then, leaves the account the sign-in it had. A grant that arrived and is not kept, for whatever
-    /// reason, is ended at the provider. With no `admit` every sign-in is kept.
+    /// cancellation up to then, leaves the account the sign-in it had. With no `admit` every sign-in is kept.
+    ///
+    /// When a grant arrived and is not kept, for whatever reason, the vault asks `endsWhatIsNotKept` once, after `admit` has
+    /// ended. True ends the grant at the provider. False drops it: its tokens were only ever in memory, so nothing can use
+    /// it. The caller knows the list, so the rule is the caller's: `ProviderIdentityEnrollment.mayBeListed`.
     ///
     /// `report` is a main-actor closure, so each phase is awaited where it happens and arrives in order, and the caller
     /// sets its own state in it directly. `.storing` is reported once the sign-in is admitted, and is the end of what can be
@@ -32,7 +35,8 @@ extension QotaFolioTokenVault {
         _ request: CredentialStoreRequest,
         using acquirer: any OAuthTokenAcquirer,
         report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void,
-        admit: @MainActor @Sendable (ValidAccessToken) async throws -> Void = { _ in }
+        admit: @MainActor @Sendable (ValidAccessToken) async throws -> Void = { _ in },
+        endsWhatIsNotKept: @MainActor @Sendable () -> Bool = { false }
     ) async throws -> CredentialStoreReceipt {
         guard acquirer.provider == request.provider else {
             throw TokenVaultError.providerMismatch
@@ -69,7 +73,7 @@ extension QotaFolioTokenVault {
             }
             return try write(envelope, for: request, to: reference)
         } catch {
-            end(tokens)
+            if await endsWhatIsNotKept() { end(tokens) }
             throw error
         }
     }
@@ -130,7 +134,7 @@ extension QotaFolioTokenVault {
         }
     }
 
-    /// Waits until the provider has answered for each grant that was not kept. For the quit, which owns the deadline.
+    /// Waits until the provider has answered for each grant that is being ended. For the quit, which owns the deadline.
     public func awaitEndings() async {
         for ending in endings.values { await ending.value }
     }

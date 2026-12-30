@@ -136,6 +136,15 @@ final class SignInBench {
         coordinator.cancelActiveFlow(.escape)
     }
 
+    /// Stops the vault where it is until the test lets it go, as a Keychain that does not answer does. The provider's answer
+    /// about a sign-in can then reach the app, and the vault's next step cannot begin.
+    func stopTheVault() async -> VaultStop {
+        let stop = VaultStop()
+        Task { [vault] in await vault.stand(at: stop) }
+        while !stop.isStanding.withLock({ $0 }) { await Task.yield() }
+        return stop
+    }
+
     // MARK: - What is left
 
     /// The items in the Keychain.
@@ -163,12 +172,9 @@ final class SignInBench {
         return sent.map { $0.replacing("Bearer ", with: "") }
     }
 
-    /// The grants that are still good at the provider and that nothing on this Mac can end: handed over by a sign-in, and
-    /// neither kept in the Keychain nor revoked.
-    func lost() async throws -> Set<String> {
-        let kept = try mac.items.items.values.map { Bench.text(try StoredTokenCoder.decode($0).refreshToken) }
-        let granted = mac.signIns.granted
-        return await granted.subtracting(kept).subtracting(mac.revocations.revoked)
+    /// The grants that the provider was asked to end, by their refresh tokens.
+    func ended() async -> Set<String> {
+        Set(await mac.revocations.revoked)
     }
 
     /// The accounts and the readings that the store holds once the app has quit.

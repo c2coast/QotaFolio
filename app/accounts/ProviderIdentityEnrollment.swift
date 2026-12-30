@@ -8,6 +8,8 @@ import Kit
 /// before the vault keeps it. A match is not an error the app recovers from — it is the
 /// user having granted the same account twice, which the browser will do silently every
 /// time it is already signed in.
+///
+/// It answers what follows for a grant that is not kept, too: whether it may be a grant of an account in the list.
 public nonisolated enum ProviderIdentityEnrollment {
   /// The account this identity collides with, or `nil` when it is new.
   ///
@@ -32,6 +34,27 @@ public nonisolated enum ProviderIdentityEnrollment {
       guard account.id != excluded else { return false }
       guard let known = account.identity else { return false }
       return known.isSameAccount(as: identity)
+    }
+  }
+
+  /// Whether a grant that is not kept may be a grant of an account in the list. The app ends such a grant at the provider
+  /// only when this is false.
+  ///
+  /// The two mistakes do not cost the same. Nobody has seen whether the end of one grant at a provider ends the same
+  /// account's others, and if it does, an account that works is signed out. A grant that is dropped harms nobody, because
+  /// its tokens were only ever in memory. So every doubt answers yes: the provider has not said whose the grant is, or an
+  /// account of that provider has a sign-in whose identity is unknown or in doubt. The organization is left out, because
+  /// two organizations of one provider account are two accounts of the list and one account at the provider.
+  public static func mayBeListed(
+    _ identity: Account.ProviderIdentity?,
+    provider: Provider,
+    in accounts: [Account]
+  ) -> Bool {
+    guard let identity else { return true }
+    return accounts.contains { account in
+      guard account.provider == provider else { return false }
+      guard let known = account.identity, !account.identityInDoubt else { return true }
+      return known.accountKey == identity.accountKey
     }
   }
 

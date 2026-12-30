@@ -72,11 +72,13 @@ struct SavedSignInTests {
         await bench.settled()
         #expect(bench.catalog.accounts == [] && bench.kept == [])
         #expect(bench.coordinator.pendingConnectedAnnouncement == nil)
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == ["refresh-new"])
         await bench.quit()
     }
 
-    @Test("A sign-in that the locked Keychain refuses leaves the account the one it had, and its grant is ended", arguments: [true, false])
+    /// The add was of an account that is not in the list, and the reconnect's grant is the account's own.
+    @Test("A sign-in that the locked Keychain refuses leaves the account the one it had, and only a new account's grant is ended",
+          arguments: [true, false])
     func theKeychainIsLocked(isAdd: Bool) async throws {
         let bench = try await SignInBench(holding: [CutShortSignInTests.account(Self.work, .connected, Self.workIdentity)], signIns: [Self.workSignIn])
         if isAdd { bench.add("Home", .granting("new")) } else { bench.reconnect(Self.work, .granting("new")) }
@@ -88,14 +90,16 @@ struct SavedSignInTests {
         #expect(bench.catalog.accounts.map(\.name) == ["Work"] && bench.catalog.accounts.map(\.status) == [.connected])
         #expect(bench.kept == bench.named)
         #expect(try bench.saved(Self.work) == "claude-access-1")
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == (isAdd ? ["refresh-new"] : []))
         await bench.quit()
     }
 
     /// The list fails before the sign-in is written, and refuses the row, or while it is written, and takes the row back out.
+    /// The provider said that the sign-in is not Home's, or it could not say, and then it may be Home's and is not ended.
     @Test("An account list that fails while a new account's sign-in is being saved leaves no sign-in that no account names",
-          arguments: [true, false], [true, false])
-    func theListFails(isBeforeTheWrite: Bool, deletesAtOnce: Bool) async throws {
+          arguments: [(true, true), (true, false), (false, true), (false, false)], [workIdentity, nil])
+    func theListFails(when: (isBeforeTheWrite: Bool, deletesAtOnce: Bool), answer: Account.ProviderIdentity?) async throws {
+        let (isBeforeTheWrite, deletesAtOnce) = when
         let bench = try await SignInBench(holding: [CutShortSignInTests.account(SignInBench.home, .connected, Self.otherIdentity)],
                                           signIns: [CutShortSignInTests.homeSignIn])
         bench.add("Work", .granting("new"))
@@ -109,7 +113,7 @@ struct SavedSignInTests {
             bench.mac.keychain.hold()
         }
         if !deletesAtOnce { bench.mac.items.refuse([.delete]) }
-        bench.provider.answer(Self.workIdentity)
+        bench.provider.answer(answer)
         if !isBeforeTheWrite {
             try await bench.until("the sign-in was in the Keychain") { bench.mac.keychain.isHolding }
             try bench.recorder.close()
@@ -123,6 +127,6 @@ struct SavedSignInTests {
         bench.mac.items.refuse([])
         await bench.quit()
         #expect(bench.kept == bench.named)
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == (answer == nil ? [] : ["refresh-new"]))
     }
 }

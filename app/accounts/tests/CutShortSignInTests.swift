@@ -6,8 +6,9 @@ import Testing
 /// What a sign-in leaves when it is cut short: by Escape, by a quit, by the account list or by the Keychain. Each test
 /// presses what a person presses and holds what he finds afterwards, worked out by hand from three sentences. The Keychain
 /// holds the sign-ins of the accounts in the list and no other. An account that asks for a sign-in has none that works. A
-/// grant that the app does not keep is ended at the provider. What comes once the vault has begun to write is
-/// `SavedSignInTests`.
+/// grant that the app does not keep is ended at the provider only when the provider has said whose it is and it cannot be an
+/// account's of the list, and any other is dropped, because nobody knows whether the end of one grant ends the account's
+/// others. What comes once the vault has begun to write is `SavedSignInTests`.
 @MainActor
 @Suite("What a sign-in cut short leaves")
 struct CutShortSignInTests {
@@ -44,7 +45,7 @@ struct CutShortSignInTests {
 
         let next = try await bench.relaunched()
         #expect(next.catalog.recoveryAdvisory == nil)
-        #expect(try await next.lost() == [])
+        #expect(await next.ended() == [])
         await next.quit()
     }
 
@@ -60,7 +61,7 @@ struct CutShortSignInTests {
             bench.provider.answer(Self.workIdentity)
         }
         await quit.value
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == [])
         let accounts = try await bench.onDisk().accounts
         #expect(bench.kept == SignInBench.items(of: accounts))
     }
@@ -77,9 +78,10 @@ struct CutShortSignInTests {
         await bench.quit()
         let accounts = try await bench.onDisk().accounts
         #expect(bench.kept == SignInBench.items(of: accounts))
+        #expect(await bench.ended() == [])
     }
 
-    @Test("Escape as the provider hands over a grant leaves no grant good that nothing on the Mac can end")
+    @Test("Escape as the provider hands over a grant drops it, and asks the provider to end nothing")
     func escapeAsTheGrantArrives() async throws {
         let bench = try await SignInBench()
         let signIn = ScriptedSignIn.granting("new", waits: true)
@@ -89,12 +91,12 @@ struct CutShortSignInTests {
         signIn.letGo()
         await bench.settled()
         #expect(bench.kept == [] && bench.named == [])
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == [])
         await bench.quit()
     }
 
     /// The quit cancels the attempt, and the grant is on its way all the same.
-    @Test("A quit as the provider hands over a grant waits for the grant's end at the provider")
+    @Test("A quit as the provider hands over a grant drops it, and asks the provider to end nothing")
     func quitAsTheGrantArrives() async throws {
         let bench = try await SignInBench()
         let signIn = ScriptedSignIn.granting("new", waits: true)
@@ -106,7 +108,33 @@ struct CutShortSignInTests {
         try await bench.until("the grant arrived") { signIn.granted != nil }
         await quit.value
         #expect(bench.kept == [])
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == [])
+    }
+
+    /// The provider's answer has come, and the vault has not begun to write.
+    @Test("A new account's sign-in cancelled after the provider said whose it is, an account not in the list, is ended there",
+          arguments: [true, false])
+    func cancelledOnceItIsKnown(isQuit: Bool) async throws {
+        let bench = try await SignInBench(holding: [Self.account(Self.home, .connected, Self.otherIdentity)], signIns: [Self.homeSignIn])
+        bench.add("Work", .granting("new"))
+        try await bench.asked()
+        let stop = await bench.stopTheVault()
+        bench.provider.answer(Self.workIdentity)
+        await bench.settled()
+        #expect(bench.coordinator.activeFlow == .exchanging)
+        if isQuit {
+            let quit = Task { await bench.quit() }
+            try await bench.until("the quit began") { bench.coordinator.beginReauth(Self.home) == .accountChangesAreClosed }
+            stop.letGo()
+            await quit.value
+        } else {
+            bench.escape()
+            stop.letGo()
+            await bench.settled()
+        }
+        #expect(bench.catalog.accounts.map(\.name) == ["Home"] && bench.kept == bench.named)
+        #expect(await bench.ended() == ["refresh-new"])
+        if !isQuit { await bench.quit() }
     }
 
     // MARK: - A reconnect
@@ -129,12 +157,45 @@ struct CutShortSignInTests {
 
         let next = try await bench.relaunched()
         try holdsTheSignIn(of: next, before: before)
+        #expect(await next.ended() == [])
         await next.quit()
     }
 
     private func holdsTheSignIn(of bench: SignInBench, before: String?) throws {
         let (saved, status) = try (bench.saved(Self.work), bench.account(Self.work).status)
         #expect(saved == before || status == .connected, "The account is \(status), and \(saved ?? "nothing") is saved under its name.")
+    }
+
+    /// How far a sign-in had come when he pressed Escape.
+    enum Moment: CaseIterable { case finishing, asking, known }
+
+    /// The new grant is the account's own, or nobody has said yet whose it is. To end it might end the one that works.
+    @Test("Escape from a reconnect of an account that works asks the provider to end nothing, and the account's sign-in works on",
+          arguments: Moment.allCases)
+    func escapeFromTheReconnectOfAnAccountThatWorks(moment: Moment) async throws {
+        let bench = try await SignInBench(holding: [Self.account(Self.work, .connected, Self.workIdentity)], signIns: [Self.workSignIn])
+        let signIn = ScriptedSignIn.granting("new", waits: moment == .finishing)
+        bench.reconnect(Self.work, signIn)
+        if moment == .finishing {
+            try await bench.until("the sign-in was finishing") { bench.coordinator.activeFlow == .exchanging }
+            bench.escape()
+            signIn.letGo()
+        } else {
+            try await bench.asked()
+            let stop = await bench.stopTheVault()
+            if moment == .known {
+                bench.provider.answer(Self.workIdentity)
+                await bench.settled()
+            }
+            bench.escape()
+            stop.letGo()
+        }
+        await bench.settled()
+        #expect(signIn.granted == "refresh-new")
+        #expect(await bench.ended() == [])
+        #expect(try bench.saved(Self.work) == "claude-access-1")
+        try await holdsTheCard(of: bench)
+        await bench.quit()
     }
 
     /// The browser gave the sign-in of another account, which is not in the list.
@@ -154,6 +215,7 @@ struct CutShortSignInTests {
         let next = try await bench.relaunched()
         next.coordinator.askIdentitiesInDoubt()
         try await holdsTheCard(of: next)
+        #expect(await next.ended() == [])
         await next.quit()
     }
 
@@ -180,6 +242,7 @@ struct CutShortSignInTests {
         await bench.settled()
         #expect(try bench.account(Self.work).status == .connected)
         #expect(bench.kept == bench.named)
+        #expect(await bench.ended() == [])
         await bench.quit()
     }
 
@@ -203,7 +266,7 @@ struct CutShortSignInTests {
         await bench.settled()
         #expect(bench.coordinator.activeFlow == nil)
         #expect(try bench.saved(Self.work) == "access-second")
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == [])
         await bench.quit()
     }
 
@@ -273,7 +336,7 @@ struct CutShortSignInTests {
         #expect(accounts.map(\.name) == ["Work"] && accounts.map(\.identity) == [answer ?? nil])
         #expect(bench.kept == SignInBench.items(of: accounts))
         #expect(try bench.saved(#require(accounts.first?.id)) == "access-new")
-        #expect(try await bench.lost() == [])
+        #expect(await bench.ended() == [])
     }
 
     @Test("A sign-in that the provider refuses with a wait leaves nothing, and Try again begins once the wait is over")

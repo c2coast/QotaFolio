@@ -70,7 +70,8 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private var browserOpenTask: Task<Void, Never>?
     @ObservationIgnored private var browserOpenTaskIdentifier: UUID?
     @ObservationIgnored private var removalTasks: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var pendingCredentialDeletionIDs: Set<AccountID> = []
+    /// The sign-ins that the Keychain would not delete, and whether each one's grant ends at the provider with it.
+    @ObservationIgnored private var pendingCredentialDeletions: [AccountID: Bool] = [:]
     @ObservationIgnored private var identityBackfillTask: Task<Void, Never>?
     /// The sign-in that each account got from this coordinator last. An answer about whose account a row is counts only for
     /// the sign-in it was asked with, and this says whether another has come since.
@@ -202,9 +203,10 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         return nil
     }
 
-    /// Ends the flow without an account. Until the sign-in is being saved, a cancel leaves nothing on this Mac and ends at
-    /// the provider the grant that it gave. "Saving sign-in…" is the write alone and offers no Cancel, and a cancel that
-    /// comes there all the same, from Escape or a quit, changes nothing: the write and the row belong together.
+    /// Ends the flow without an account. Until the sign-in is being saved, a cancel leaves nothing on this Mac, and the
+    /// grant that the provider gave is dropped, or ended there when `mayEnd` says so. "Saving sign-in…" is the write alone
+    /// and offers no Cancel, and a cancel that comes there all the same, from Escape or a quit, changes nothing: the write
+    /// and the row belong together.
     public func cancelActiveFlow(_ reason: FlowDismissalReason) {
         guard activeFlow != .storing else { return }
         switch reason {
@@ -301,13 +303,13 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
             return .removalWasNotApplied
         }
 
-        deleteSignIn(of: id)
+        deleteSignIn(of: id, endsGrant: true)
         return nil
     }
 
     /// Deletes the sign-in of an account that is not in the list, in a task that the quit waits for. A delete that the
     /// Keychain refuses is tried once more at the quit.
-    private func deleteSignIn(of id: AccountID) {
+    private func deleteSignIn(of id: AccountID, endsGrant: Bool) {
         let removalIdentifier = UUID()
         let vault = self.vault
         removalTasks[removalIdentifier] = Task { @MainActor [weak self] in
@@ -316,6 +318,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
                 self?.removalDidFinish(
                     removalIdentifier,
                     accountID: id,
+                    endsGrant: endsGrant,
                     deleted: deleted
                 )
             }
@@ -324,7 +327,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
                 // way to end one. Nothing here waits on that answer or reads it: the row is already
                 // gone from the list, and a network that will not answer never keeps a credential
                 // on this Mac.
-                try await vault.deleteTokens(for: id)
+                try await vault.deleteTokens(for: id, endsGrant: endsGrant)
                 deleted = true
             } catch {
                 // Removal has no failure carrier by contract, and it does not need one: the
@@ -338,7 +341,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     ///
     /// The close is one-way, because this runs on the way out of the process. A sign-in that is being saved ends as it would
     /// have: written, with its row in the list, so the account is there when the app opens again. Any other is cancelled,
-    /// and the wait is for the end of the grant it may have brought. A removal pressed a moment before Command-Q finishes
+    /// and the wait is for the end of a grant that is being ended. A removal pressed a moment before Command-Q finishes
     /// removing, instead of leaving a credential behind on a Mac whose owner may never open the app again.
     ///
     /// Nothing here can refuse the quit. What did not end in time is at worst a Keychain item with no account row, which
@@ -361,13 +364,13 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     }
 
     private func retryPendingCredentialDeletions() async {
-        let pendingDeletionIDs = pendingCredentialDeletionIDs.sorted {
-            $0.rawValue < $1.rawValue
+        let pendingDeletions = pendingCredentialDeletions.sorted {
+            $0.key.rawValue < $1.key.rawValue
         }
-        for accountID in pendingDeletionIDs {
+        for (accountID, endsGrant) in pendingDeletions {
             do {
-                try await vault.deleteTokens(for: accountID)
-                pendingCredentialDeletionIDs.remove(accountID)
+                try await vault.deleteTokens(for: accountID, endsGrant: endsGrant)
+                pendingCredentialDeletions[accountID] = nil
             } catch {
                 // Still on the device. The account row is already gone, so what is left is an
                 // orphan credential, and the next launch's reconciliation sweeps exactly those.
@@ -420,13 +423,15 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
             let receipt = try await vault.performStore(
                 request,
                 using: acquirer,
-                report: channel.report
-            ) { token in
-                identity = try await whose(request.provider) { token }
-                if let failure = refusal(of: identity, for: request) { throw Refused(failure: failure) }
-            }
+                report: channel.report,
+                admit: { token in
+                    identity = try await whose(request.provider) { token }
+                    if let failure = refusal(of: identity, for: request) { throw Refused(failure: failure) }
+                },
+                endsWhatIsNotKept: { mayEnd(identity, of: request.provider) }
+            )
             finishConnected(receipt, identity: identity, channel: channel)
-            if request.purpose == .add { await deleteUnlessListed(request.accountID) }
+            if request.purpose == .add { await deleteUnlessListed(request.accountID, identity: identity, provider: request.provider) }
         } catch let refused as Refused {
             finishFailed(refused.failure, channel: channel)
         } catch let error as OAuthLoginError {
@@ -503,10 +508,16 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     /// Deletes the sign-in of a new account that the list could not take: the list was already unreadable, or it took the
     /// row back out when the store could not keep it.
-    private func deleteUnlessListed(_ id: AccountID) async {
+    private func deleteUnlessListed(_ id: AccountID, identity: Account.ProviderIdentity?, provider: Provider) async {
         await catalog.drainPendingCommits()
         guard catalog.loadState == .unreadable, !catalog.accounts.contains(where: { $0.id == id }) else { return }
-        deleteSignIn(of: id)
+        deleteSignIn(of: id, endsGrant: mayEnd(identity, of: provider))
+    }
+
+    /// Whether a grant that is not kept is ended at the provider: only when the provider said whose it is, and it cannot be
+    /// a grant of an account in the list. Any other is dropped.
+    private func mayEnd(_ identity: Account.ProviderIdentity?, of provider: Provider) -> Bool {
+        !ProviderIdentityEnrollment.mayBeListed(identity, provider: provider, in: catalog.accounts)
     }
 
     private func finishFailed(
@@ -806,14 +817,11 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     private func removalDidFinish(
         _ identifier: UUID,
         accountID: AccountID,
+        endsGrant: Bool,
         deleted: Bool
     ) {
         removalTasks[identifier] = nil
-        if deleted {
-            pendingCredentialDeletionIDs.remove(accountID)
-        } else {
-            pendingCredentialDeletionIDs.insert(accountID)
-        }
+        pendingCredentialDeletions[accountID] = deleted ? nil : endsGrant
     }
 
     private var accountChangesAreOpen: Bool { !accountChangesAreClosedForQuit }

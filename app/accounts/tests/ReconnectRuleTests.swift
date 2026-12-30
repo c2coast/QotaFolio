@@ -30,6 +30,25 @@ struct ReconnectRuleTests {
         #expect(Reconnect(kept: kept, signedIn: signedIn) == expected)
     }
 
+    /// The list holds one account, whose identity is the first and is in doubt or not. The second is what the provider said of
+    /// a grant that is not kept, nil when it said nothing. A yes is a grant that is dropped, and only a no is one that is ended.
+    @Test("Whether a grant that is not kept may be a grant of an account in the list", arguments: [
+        (work, false, .anthropic, work, true),
+        (work, false, .anthropic, workElsewhere, true),
+        (work, false, .anthropic, other, false),
+        (work, true, .anthropic, other, true),
+        (nil, false, .anthropic, other, true),
+        (work, false, .anthropic, nil, true),
+        // The one account is ChatGPT's, and an identifier says nothing across providers.
+        (work, false, .openai, work, false),
+        (nil, false, .openai, other, false),
+        (work, false, .openai, nil, true),
+    ] as [(Account.ProviderIdentity?, Bool, Provider, Account.ProviderIdentity?, Bool)])
+    func mayBeListed(kept: Account.ProviderIdentity?, inDoubt: Bool, keptProvider: Provider, grant: Account.ProviderIdentity?, expected: Bool) {
+        let account = Account(id: Bench.work, provider: keptProvider, name: "Work", order: 0, status: .connected, identity: kept, identityInDoubt: inDoubt)
+        #expect(ProviderIdentityEnrollment.mayBeListed(grant, provider: .anthropic, in: [account]) == expected)
+    }
+
     @Test("An identity in doubt outlasts a relaunch, and the backfill's list holds it beside the accounts with no identity")
     func theMarkIsKept() async throws {
         let file = try LegacyFolder().store

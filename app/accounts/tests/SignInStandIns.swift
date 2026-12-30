@@ -43,6 +43,23 @@ final class HeldWrites: CredentialItemStore {
     func enumerateReferences() throws -> Set<CredentialReference> { try base.enumerateReferences() }
 }
 
+/// The vault at a standstill, on its own thread. See `SignInBench.stopTheVault`.
+final class VaultStop: Sendable {
+    let isStanding = Mutex(false)
+    private let gate = DispatchSemaphore(value: 0)
+
+    fileprivate func stand() {
+        isStanding.withLock { $0 = true }
+        gate.wait()
+    }
+
+    func letGo() { gate.signal() }
+}
+
+extension QotaFolioTokenVault {
+    func stand(at stop: VaultStop) { stop.stand() }
+}
+
 /// The provider, asked whose account a sign-in is. Each question waits until the test answers it, or until the app gives
 /// it up, as a request ends when its task is cancelled.
 final class AskedProvider: ProviderIdentityFetching {
@@ -145,27 +162,20 @@ final class ScriptedSignIn: OAuthTokenAcquirer {
 /// The sign-ins the coordinator gets, one for each attempt, in the order the test wrote them. An attempt that the test did
 /// not write fails the test.
 final class ScriptedSignIns: Sendable {
-    private let state = Mutex<(coming: [ScriptedSignIn], begun: [ScriptedSignIn])>(([], []))
+    private let coming = Mutex<[ScriptedSignIn]>([])
 
     func append(_ signIn: ScriptedSignIn) {
-        state.withLock { $0.coming.append(signIn) }
+        coming.withLock { $0.append(signIn) }
     }
 
     func next() -> ScriptedSignIn {
-        let signIn = state.withLock { state -> ScriptedSignIn? in
-            guard !state.coming.isEmpty else { return nil }
-            state.begun.append(state.coming.removeFirst())
-            return state.begun.last
-        }
+        let signIn = coming.withLock { $0.isEmpty ? nil : $0.removeFirst() }
         guard let signIn else {
             Issue.record("An attempt began that the test did not write.")
             return .failing(.exchangeFailed)
         }
         return signIn
     }
-
-    /// The refresh token of each grant handed over so far.
-    var granted: Set<String> { Set(state.withLock { $0.begun }.compactMap(\.granted)) }
 }
 
 /// The monotonic clock, which stands where the test moves it.
