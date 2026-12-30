@@ -14,8 +14,9 @@ proofs:
 # test's line, and under each issue the words it was recorded with; the whole log is .build/test.log. An error is
 # a line that starts with error: or has it after a colon, as the compiler and xcodebuild write it, so WebKit's own
 # log lines in the host's tests, which say "had an error:" and ", error:", stay in the log.
-# Then tools/tests/test-start.sh starts each tool once and prints a line for each: it builds the Release tools, which the
-# app scheme's Debug build does not, when a source of them is newer.
+# Then tools/tests/test-start.sh starts each tool twice, the second time after a build of forecast alone, and prints a
+# line for each start: it builds the Release tools, which the app scheme's Debug build does not, when a source of them
+# is newer.
 test:
 	@xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
 	@mkdir -p .build; xcodebuild test -project QotaFolio.xcodeproj -scheme QotaFolio \
