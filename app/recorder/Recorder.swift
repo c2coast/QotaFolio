@@ -26,7 +26,14 @@ public nonisolated final class Recorder: Sendable {
         if !FileManager.default.fileExists(atPath: file.path) {
             FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600])
         }
-        db = try DatabasePool(path: file.path)
+        var configuration = Configuration()
+        // What a delete or an update frees is written over as it is freed. SQLite on a Mac starts at FAST, which writes over
+        // a row inside a page that stays in use, and leaves a page that goes free as it was. Only ON writes over both.
+        configuration.prepareDatabase { try $0.execute(sql: "PRAGMA secure_delete = ON") }
+        // A launch does not wait for another program that reads the store. What needs the store alone is tried again at
+        // the next opening.
+        configuration.busyMode = .immediateError
+        db = try DatabasePool(path: file.path, configuration: configuration)
         try Self.schema.migrate(db)
         addressesLeft = Self.forgetAddresses(in: db)
     }
@@ -38,26 +45,30 @@ public nonisolated final class Recorder: Sendable {
     /// keeps the next address, and come here again. The accounts' column stays, empty: 1.4.0 names it in
     /// each write of its accounts.
     ///
-    /// SQLite writes nothing over a page of the file that a delete set free, so an answer that is gone, here or with
-    /// an account that an older version removed, can still be read there. A store with free pages is written anew
-    /// without them, and an opening with nothing to clean is short. One free page is no sign of a delete, because GRDB
-    /// frees one at most openings. A table made and dropped takes that page, which SQLite clears first, and gives it back.
-    ///
     /// The log is emptied at every opening too, whether a row changed or not, because SQLite cannot empty it while
-    /// another program reads the store, and the opening after that one finds no row to change. A store that could not
-    /// be cleaned now, for that or on a full disk, still opens. The answer says why, and the next opening does this
-    /// again.
+    /// another program reads the store, and the opening after that one finds no row to change.
+    ///
+    /// A version before 1.25.0 left what it deleted in the pages that it set free, so a store with free pages is written
+    /// anew without them, once. SQLite keeps a number in each store for the app that owns it, `user_version`. No version
+    /// before this one set it, so it is 0 until the rewrite is done and in the file, and 1 from then on. An older version
+    /// passes over it. So an account that a person removes in an older version, after this one marked the store, leaves
+    /// pages that are not written over again.
+    ///
+    /// The rewrite starts only once the log is empty, which SQLite refuses while another program is in the middle of a
+    /// read. A store that could not be cleaned now, for that or on a full disk, still opens. The answer says why, and the
+    /// next opening does this again.
     private static func forgetAddresses(in db: any DatabaseWriter) -> (any Error)? {
         do {
             try db.writeWithoutTransaction { db in
                 try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
                 try forgetAddressesInAnswers(db)
-                try db.inTransaction {
-                    try db.execute(sql: "CREATE TABLE cleared (one INTEGER); DROP TABLE cleared")
-                    return .commit
-                }
-                if try Int.fetchOne(db, sql: "PRAGMA freelist_count") ?? 0 > 1 { try db.execute(sql: "VACUUM") }
                 try db.checkpoint(.truncate)
+                guard try Int.fetchOne(db, sql: "PRAGMA user_version") == 0 else { return }
+                if try Int.fetchOne(db, sql: "PRAGMA freelist_count") != 0 {
+                    try db.execute(sql: "VACUUM")
+                    try db.checkpoint(.truncate)
+                }
+                try db.execute(sql: "PRAGMA user_version = 1")
             }
             return nil
         } catch {

@@ -110,13 +110,13 @@ struct AnswerAddressTests {
     }
 
     /// As its answers are deleted, SQLite moves those still there out of pages that are nearly empty, and writes nothing over
-    /// the pages it then sets free. The account's two answers here leave one such page, and the 302 leave more. This
-    /// version opened the store before the older one did, and the older one did not close it, as after a quit.
+    /// the pages it then sets free. The account's two answers here leave one such page, and the 302 leave more. No recorder
+    /// of this version has opened the store, and the older one did not close it, as after a quit.
     @Test("The answers of an account that an earlier version removed are gone from the store's files too", arguments: [0, 300])
     func ofARemovedAccount(more: Int) async throws {
         let file = try LegacyFolder().store
-        try Recorder(file: file).close()
         let pool = try DatabasePool(path: file.path)
+        try Recorder.schema.migrate(pool)
         try await pool.write { db in
             func keep(_ hash: String, _ text: String, bytes: Int) throws {
                 let answer = Data((text + String(repeating: "x", count: bytes - text.count)).utf8)
@@ -140,6 +140,72 @@ struct AnswerAddressTests {
         #expect(try await recorder.db.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM answer") } == 2)
         try recorder.close()
         try pool.close()
+    }
+
+    /// The answers hold no address, so nothing but the delete itself takes them out of the file, and the pages it leaves free
+    /// show that no opening wrote the store anew. The first recorder is not closed, as after a quit.
+    @Test("The answers of an account that this version removes are gone from the store's files, which are not written anew")
+    func ofAnAccountRemovedHere() async throws {
+        let file = try LegacyFolder().store
+        let recorder = try Recorder(file: file)
+        for n in 0..<300 {
+            let (account, words) = n % 2 == 0 ? (work, "the answer of Work") : (home, "the answer of Home")
+            try await recorder.record(Asking(account: account, at: t + Double(n), trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable)),
+                                      answer: Data("\(words), number \(n)\(String(repeating: ".", count: 600 + 7 * n))".utf8))
+        }
+        #expect(try AddressTests.holdsAddress(file, "the answer of Work"))
+        try await recorder.forget(work)
+
+        let next = try Recorder(file: file)
+        #expect(try !AddressTests.holdsAddress(file, "the answer of Work"))
+        #expect(try AddressTests.holdsAddress(file, "the answer of Home"))
+        #expect(try await next.db.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM answer") } == 150)
+        #expect(try await next.db.read(Self.freePages) > 1)
+        try next.close()
+        try recorder.close()
+    }
+
+    static func freePages(_ db: Database) throws -> Int { try Int.fetchOne(db, sql: "PRAGMA freelist_count") ?? 0 }
+
+    /// A rewrite leaves no free page, so the count of them says whether there was one.
+    @Test("A later opening does not write the store anew, though it has free pages")
+    func laterOpening() async throws {
+        let file = try LegacyFolder().store
+        let recorder = try Recorder(file: file)
+        try await recorder.db.write { db in
+            for n in 0..<40 { try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, zeroblob(2000))", arguments: ["\(n)"]) }
+            try db.execute(sql: "DELETE FROM answer")
+        }
+        let free = try await recorder.db.read(Self.freePages)
+        #expect(free > 1)
+        try recorder.close()
+
+        let later = try Recorder(file: file)
+        #expect(later.addressesLeft == nil)
+        #expect(try await later.db.read(Self.freePages) == free)
+        try later.close()
+    }
+
+    static func schema(_ db: Database) throws -> [String] {
+        try String.fetchAll(db, sql: "SELECT concat_ws(' ', type, name, rootpage, sql) FROM sqlite_schema ORDER BY name")
+            + [String(Int.fetchOne(db, sql: "PRAGMA schema_version") ?? 0)]
+    }
+
+    /// SQLite counts each change of the schema, so a table that is made and dropped shows too. GRDB makes and drops one of
+    /// its own when it opens a store with an empty log. The first recorder is not closed, so the log is not empty here.
+    @Test("A later opening changes nothing in the store's schema, and no opening leaves a table named cleared")
+    func schemaOfALaterOpening() async throws {
+        let file = try await earlier()
+        let recorder = try Recorder(file: file)
+        try await recorder.beat(at: t, gap: 60)
+        let before = try await recorder.db.read(Self.schema)
+        #expect(!before.contains { $0.hasPrefix("table cleared") })
+
+        let later = try Recorder(file: file)
+        #expect(later.addressesLeft == nil)
+        #expect(try await later.db.read(Self.schema) == before)
+        try later.close()
+        try recorder.close()
     }
 
     /// `qota` or a tool reads the store at the moment the app opens it, so SQLite cannot empty its log. The first recorder is
