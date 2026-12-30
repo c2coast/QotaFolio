@@ -87,10 +87,10 @@ targetTemplates:
   # for its libraries there. A framework of this project is beside it. A framework that the build makes from a package's
   # source, such as GRDB's, is in PackageFrameworks. Xcode adds that second path by itself to a Debug build, and to a
   # Release build it adds none, so without these lines a Release tool that links a package's framework builds and does
-  # not start. A package's binary framework, such as Sparkle's, is beside the tool only until the next build of a scheme
-  # that does not use it: Xcode then deletes it. So a tool that needs one takes it from the app, as views-tool does. A
-  # new tool needs this template, a script in tools/ that ends in exec "$tool", and a line in tools/tests/test-start.sh,
-  # which starts each.
+  # not start. A package's binary framework, such as Sparkle's, is beside the tool only until the next build, in the same
+  # configuration, of a scheme that does not use it: Xcode then deletes it. So a tool that needs one takes it from the
+  # app, as views-tool does. A new tool needs this template, a script in tools/ that ends in exec "$tool", and a line in
+  # tools/tests/test-start.sh, which starts each.
   Tool:
     type: tool
     platform: macOS
@@ -1081,7 +1081,8 @@ targets:
   # It links the app's framework, which carries the libraries below, so it compiles against their modules and links none.
   # Only the app scheme builds it: the framework links its packages as the app embeds them only in that scheme.
   # It finds Sparkle, which that framework needs, in the app that the same build makes beside it, so it depends on the
-  # app. The app's copy is the app's own, and no other scheme's build deletes it, as one does the copy in the build folder.
+  # app. The app's copy is the app's own, and no other scheme's build deletes it, as one in the same configuration does
+  # the copy in the build folder.
   views-tool:
     templates: [Tool]
     sources:

@@ -8,9 +8,12 @@
 #
 # It starts them all twice, because the tools share one build folder and a build of one can take a library from another.
 # Xcode keeps a package's binary framework, Sparkle's here, in that folder only while the scheme that it builds uses
-# it, and deletes it at the next build of a scheme that does not. So before the second round it deletes the program
-# forecast, whose script then builds it through its own scheme. The six others are built by then, so each starts on what
-# that build left.
+# it, and deletes it at the next build, in the same configuration, of a scheme that does not. So before the second round
+# it deletes the program forecast, a Debug tool that does not use Sparkle, so its build is of the configuration of views,
+# which needs it. The script of forecast then builds it through its own scheme. The six others are built by then, so
+# each starts on what that build left. When the program is not where this script looks for it, that is a failure, and
+# there is no second round. There is none either after a first round that failed, as it would only print each error
+# again, under a reason that is not the cause.
 #
 #   tools/tests/test-start.sh
 #
@@ -22,8 +25,9 @@
 #
 # It reads the repository's own data, shows nothing on screen and asks macOS for no permission. The tools' answers go
 # into a scratch folder, and their builds write .build and the project file. It prints a line for each start, and exits 1
-# when one does not answer. It needs no line that clears the loader's DYLD_ variables: macOS takes them away from a
-# script that /bin/bash runs, so a caller's library path reaches no tool.
+# when one does not answer, when the program that it deletes is not there, or when a tool has no line here. It needs no
+# line that clears the loader's DYLD_ variables: macOS takes them away from a script that /bin/bash runs, so a caller's
+# library path reaches no tool.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 scratch="$(mktemp -d /tmp/qf-start.XXXXXX)" || exit 1
@@ -59,9 +63,16 @@ start_all() {
 }
 
 start_all
-rm -f .build/DerivedData/Build/Products/Debug/forecast
-again=" again, after a build of forecast alone"
-start_all
+if [[ $failed == 0 ]]; then
+  program=.build/DerivedData/Build/Products/Debug/forecast
+  if rm "$program"; then
+    again=" again, after a build of forecast alone"
+    start_all
+  else
+    failed=1
+    echo "✘ the program of tools/forecast was not where this test expects it, $program, so no tool was started again."
+  fi
+fi
 
 # A tool, for this script, is a script of tools/ that ends in exec "$tool", the start of the program it built.
 for script in $(grep -ls '^exec "$tool"' tools/*); do
