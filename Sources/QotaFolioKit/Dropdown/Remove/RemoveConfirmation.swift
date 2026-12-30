@@ -31,7 +31,7 @@ public struct RemoveConfirmation: View {
         "Remove \(account.name)?"
     }
 
-    static let promise = "Its saved sign-in and its usage history will be deleted from this Mac. Where the provider allows it, QotaFolio also ends the permission it created for itself. Your account is not touched and no other app is signed out."
+    static let promise = "Its saved sign-in and its usage history will be deleted from this Mac. Adding the account again does not bring the history back. Where the provider allows it, QotaFolio also ends the permission it created for itself. Your account is not touched and no other app is signed out."
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -60,7 +60,8 @@ public struct RemoveConfirmation: View {
                 // Return does nothing here: an action that cannot be taken back is never the default.
                 Button("Remove", role: .destructive, action: remove)
                     // Prominent because it is what the user came for, and red because it destroys
-                    // something: in the safe button's blue it would be pressed by reflex.
+                    // something: in the blue of Save, the prominent button of the rename question, it
+                    // would be pressed by reflex.
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
                     .frame(minHeight: PanelMetrics.hitTarget)
