@@ -45,6 +45,22 @@ public struct AccountNow: Sendable {
         case signIn, openSettings, askAgain
     }
 
+    /// The one thing said of the account beside its name, as what a surface has to tell apart: that it is used
+    /// up or that its line's limit runs out, or only how old its numbers are. A warning is drawn with more weight than a
+    /// time.
+    public enum Note: Hashable, Sendable {
+        /// "Back at Thu 14:52", "Spent", or a line's "runs out Thu 20:00".
+        case warning(String)
+        /// "As of Thu 13:13".
+        case readAt(String)
+
+        public var words: String {
+            switch self {
+            case .warning(let words), .readAt(let words): words
+            }
+        }
+    }
+
     /// The newest reading, which holds a limit: its time, its rows and its week, together.
     public struct Read: Sendable {
         public let at: Date

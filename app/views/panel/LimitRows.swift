@@ -4,8 +4,10 @@ import SwiftUI
 
 /// The limits of one account at rest, a line each, as Kit says them: the limit's name, how much of it is used, a bar in
 /// its level's colour, and its reset with its day. The verdict stands under it in a few words, so the card says whether
-/// each limit lasts without a tap. A limit whose reset has passed keeps its line: its name, an empty bar, and Kit's
-/// words in the reset's place.
+/// each limit lasts without a tap. A verdict that the limit runs out is a warning, and has the weight a card's note has
+/// when it warns. "spent" keeps the quiet ink, because the full bar and the 100% beside it have said it: the weight is for what
+/// the row's numbers do not show. A limit whose reset has passed keeps its line: its name, an empty bar, and Kit's words in the reset's
+/// place.
 ///
 /// One table holds a card's lines, so its bars are of one length: `LimitColumns` says how wide each column is. A name that
 /// is cut has it whole in its tooltip.
@@ -47,8 +49,10 @@ struct LimitRows: View {
             .fixedSize()
             .layoutValue(key: LimitTable.Cell.self, value: .reset)
         if let verdict = read?.verdict {
-            small(verdict)
-                .foregroundStyle(.secondary)
+            let warns = read?.runsOut != nil
+            Text(verdict)
+                .font((warns ? Tokens.Typography.warning : Tokens.Typography.captionFigures).font)
+                .foregroundStyle(warns ? .primary : .secondary)
                 .layoutValue(key: LimitTable.Cell.self, value: .verdict)
         }
     }
@@ -81,15 +85,35 @@ private struct UsedWord: View {
 
 /// A limit on a card of one line: its bar and the percent used, which says "used" as a row does, because the menu bar's
 /// battery fills by what is left. A limit whose reset has passed is an empty bar, with no percent, because nothing has
-/// been read of it since.
+/// been read of it since. A limit that is not the week has its name under its bar, as a subtitle, because room beside the
+/// bar would come out of the account's name. The bar gives way upward, and the line stays as high as the rest.
 struct LineGauge: View {
     let row: AccountNow.Row
+    /// Which limit it is, from Kit, or none for the week.
+    let word: String?
+    /// "Session" is a little wider than its bar, and what stands before it is a note. It keeps this far clear of the note,
+    /// so that "Back at Thu 14:52" and "Session" are not read as one sentence.
+    private static let air = 5.0
 
     var body: some View {
         let percent: String? = if case .read(let read) = row.state { read.percent } else { nil }
         HStack(spacing: 0) {
-            LevelBar(row)
-                .frame(width: Tokens.Panel.shortestBar, height: Tokens.Panel.barHeight)
+            VStack(alignment: .trailing, spacing: 1) {
+                LevelBar(row)
+                    .frame(width: Tokens.Panel.shortestBar, height: Tokens.Panel.barHeight)
+                if let word {
+                    Text(word)
+                        .font(Tokens.Typography.lineWord.font)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: Tokens.Panel.nameColumn)
+                        .fixedSize()
+                }
+            }
+            .offset(y: word == nil ? 0 : 1)
+            .frame(height: Tokens.Panel.lineHeight)
+            .padding(.leading, word == nil ? 0 : Self.air)
             Text(percent ?? "")
                 .font(Tokens.Typography.figure.font)
                 .contentTransition(.numericText())
