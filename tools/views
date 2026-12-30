@@ -49,8 +49,8 @@
 # hold the version of macOS or the Mac's accessibility settings, so change neither between the two runs.
 #
 # The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: a menu, the
-# dialogs in which Settings renames and removes an account, which macOS draws in windows of its own, a question's answer
-# when it was refused, a card outside the part of the list that shows, any motion, a scroll bar, a shadow that the window
+# dialogs in which Settings renames and removes an account, which macOS draws in windows of its own, the sentence that a
+# question shows when Save or Remove is refused, a card outside the part of the list that shows, any motion, a scroll bar, a shadow that the window
 # server draws round a window, and the colours that a switch and a prominent button have in the active window: Save and
 # Remove are drawn in grey.
 #

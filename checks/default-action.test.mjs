@@ -2,15 +2,21 @@
 // button of the destructive role is the default one, in either tree: an action that cannot be taken back takes a click,
 // or the keyboard's focus and Space. Escape still cancels, and Return does nothing.
 //
-// The rule reads each Button whose own arguments say role: .destructive, and the modifiers written after it. A button in
-// a system dialog, an .alert or a .confirmationDialog, needs no more than its role: macOS gives Return to a dialog's
-// first button, and to none when that one is destructive.
+// The rule reads each Button whose own arguments say role: .destructive, and the modifiers written after it. It does not
+// see a red button that has no role, nor a shortcut that is given to a view around the button, inside a style or a modifier
+// of the app's own, or by the key's character.
+//
+// A button in a system dialog, an .alert or a .confirmationDialog, needs no more than its role. Settings' dialog was put
+// together again in a scratch program, in a window that was never shown, and was sent real keys. While its button is
+// destructive, Return and the keypad's Enter press nothing, and Escape presses Cancel. Without the role, Return presses the
+// first button.
 import { swiftCode } from "./swift.mjs";
 import { appFiles, lineAt, read, report } from "./tree.mjs";
 
 const BUTTON = /\bButton\s*\(/g;
 const DESTRUCTIVE = /\brole\s*:\s*(?:ButtonRole)?\s*\.\s*destructive\b/;
-const RETURN = /^\s*(?:(?:KeyboardShortcut)?\s*\.\s*defaultAction\b|(?:KeyEquivalent)?\s*\.\s*return\s*,\s*modifiers\s*:\s*\[\s*\])/;
+// Anywhere in a shortcut's arguments, so inside a condition and inside KeyboardShortcut(...) or .init(...) too.
+const RETURN = /\.\s*defaultAction\b|\.\s*return\b[^]*?\bmodifiers\s*:[^,]*?\[\s*\]/;
 const CLOSES = { "(": ")", "{": "}", "[": "]" };
 
 // The index after the bracket that closes the one at this index.
@@ -59,7 +65,7 @@ report(
     const code = swiftCode(read(p));
     return defaults(code).map(
       (index) =>
-        `${p}:${lineAt(code, index)} gives Return to a destructive button. Take the shortcut away, so that Return does nothing, and leave .keyboardShortcut(.cancelAction) on Cancel.`,
+        `${p}:${lineAt(code, index)} gives Return to a destructive button. Take the shortcut away, so that Return does nothing, and keep .keyboardShortcut(.cancelAction) on Cancel, adding it if it is missing.`,
     );
   }),
 );
