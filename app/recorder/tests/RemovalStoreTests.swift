@@ -51,6 +51,36 @@ struct RemovalStoreTests {
             ? "CREATE TRIGGER full BEFORE DELETE ON \(table) BEGIN SELECT RAISE(ABORT, 'full'); END" : "DROP TRIGGER full") }
     }
 
+    /// In place of a history that takes seconds to delete, the delete of the first reading stands until the test lets it go,
+    /// or for twenty seconds.
+    static func holdDeletes(in recorder: Recorder) async throws -> HeldDelete {
+        let held = HeldDelete()
+        try await recorder.db.write { db in
+            db.add(function: DatabaseFunction("hold", argumentCount: 0) { _ in
+                held.stand()
+                return nil
+            })
+            try db.execute(sql: "CREATE TEMP TRIGGER held BEFORE DELETE ON main.reading BEGIN SELECT hold(); END")
+        }
+        return held
+    }
+
+    final class HeldDelete: @unchecked Sendable {
+        private let lock = NSLock(), gate = DispatchSemaphore(value: 0)
+        private var began = false, ended = false
+
+        /// The delete has begun and has not been let go.
+        var stands: Bool { lock.withLock { began && !ended } }
+
+        func letGo() { gate.signal() }
+
+        fileprivate func stand() {
+            guard lock.withLock({ began ? false : { began = true; return true }() }) else { return }
+            _ = gate.wait(timeout: .now() + 20)
+            lock.withLock { ended = true }
+        }
+    }
+
     /// Every table with a row that holds this text in any of its columns.
     static func tables(naming text: String, in recorder: Recorder) async throws -> [String] {
         try await recorder.db.read { db in

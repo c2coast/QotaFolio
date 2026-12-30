@@ -168,15 +168,21 @@ public final class UsageRecord {
     }
 
     /// Waits for every write made so far, stops the beat, and closes the store, so its files can be
-    /// removed. Nothing is recorded after it.
+    /// removed. Nothing is recorded after it. The delete of a long history can run for seconds, and the close waits for it,
+    /// off the main actor, so that a quit that waits no longer than its limit can go on.
     public func close() async {
         stopWatching()
         await settled()
         do {
-            try recorder.close()
+            try await Self.close(recorder)
         } catch {
             log.error("The store did not close: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    @concurrent
+    private nonisolated static func close(_ recorder: Recorder) async throws {
+        try recorder.close()
     }
 
     /// Waits for every write made so far, and what each ran once it was kept.

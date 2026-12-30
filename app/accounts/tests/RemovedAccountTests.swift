@@ -284,6 +284,25 @@ struct RemovedAccountTests {
         #expect(try await Self.unfinished(bench.mac) == [Self.cafe.id])
     }
 
+    /// The quit gives the removals two seconds and then closes the store, which waits for the delete. The limit is the test's
+    /// own, a second after that. The runtime's is five seconds, on the same call.
+    @Test("A quit goes on at its limit while the delete of a history still runs, and the next launch has nothing of the account left")
+    func theQuitDoesNotHang() async throws {
+        let bench = try await Self.bench()
+        let held = try await RemovalStoreTests.holdDeletes(in: bench.recorder)
+        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
+        try await bench.until("the delete began") { held.stands }
+
+        let quit: Void? = await awaitWithinTerminationDeadline(.seconds(3)) { await bench.quit() }
+        #expect(quit == nil && held.stands, "the limit came first, and the delete was still running")
+
+        held.letGo()
+        let next = try await bench.relaunched()
+        try await Self.finished(next)
+        await next.quit()
+        #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == [])
+    }
+
     @Test("A launch whose list cannot be read finishes nothing, and the launch that reads it again does")
     func anUnreadableList() async throws {
         let bench = try await Self.bench(), folders = [bench.mac.group, bench.mac.older]
