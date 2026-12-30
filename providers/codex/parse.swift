@@ -8,7 +8,8 @@ import Kit
 /// is an entry of `additional_rate_limits` with two slots of its own. A slot says how long it runs in
 /// `limit_window_seconds`, and that length alone says which limit it is: OpenAI moves the surviving
 /// window into the primary slot when it switches a limit off, so the slot says nothing. The answer's
-/// other objects, such as `spend_control`, are not read. The Recorder keeps the answer whole.
+/// other objects, such as `spend_control`, are not read. The Recorder keeps the answer, all but the
+/// email addresses in it.
 public enum Codex {
     /// The reading of one answer, true at the moment the caller names, each limit in the order sent.
     ///

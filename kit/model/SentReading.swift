@@ -9,7 +9,7 @@ public struct SentReading: Hashable, Sendable {
     public let at: Date
     /// In the order the provider sent them, one of each kind: of two of one kind, the one more used
     /// stands, in the place of the first, as version 1.4.0's parsers kept it. The Recorder keeps the
-    /// provider's answer whole, so the other is not lost.
+    /// provider's answer, all but the email addresses in it, so the other is not lost.
     public let limits: [Limit]
     /// The plan's name as the provider printed it, such as "Pro 20x".
     public let plan: String?

@@ -3,7 +3,7 @@ import Foundation
 import Kit
 import Store
 
-/// `tools/capture`: the providers' answers a store kept, written into a folder as they came, or read
+/// `tools/capture`: the providers' answers a store kept, written into a folder as it kept them, or read
 /// again by today's parsers. It opens the store to read only, sends no request and needs no sign-in.
 /// The shell script `tools/capture` builds this.
 @main

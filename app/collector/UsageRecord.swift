@@ -70,7 +70,7 @@ public final class UsageRecord {
         onPublish?(readings, askings)
     }
 
-    /// Records an account's asking, with the provider's answer whole, and publishes it as the account's
+    /// Records an account's asking, with the provider's answer, and publishes it as the account's
     /// newest asking, with the account's readings read back from the store when the asking added one.
     func record(_ id: AccountID, _ kept: Asking, answer: Data?) {
         let before = dropped[id, default: Dropped()]

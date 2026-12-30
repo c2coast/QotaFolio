@@ -2,9 +2,9 @@ import Foundation
 internal import GRDB
 import Kit
 
-/// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole,
-/// every asking and how it ended, the spans the app watched, what Claude Code work cost and each agent that
-/// finished, and each migration from version 1.0.0.
+/// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole but for
+/// the email addresses in it, every asking and how it ended, the spans the app watched, what Claude Code
+/// work cost and each agent that finished, and each migration from version 1.0.0.
 ///
 /// Every write runs on the store's own queue, GRDB's writer, and the calls are `async`, so a caller on
 /// the main actor waits without blocking it. A read-only store, as `qota` and the tools open it, reads
@@ -14,43 +14,38 @@ import Kit
 /// The Recorder reads no clock. Each write takes its time from the caller.
 public nonisolated final class Recorder: Sendable {
     let db: any DatabaseWriter
-    /// Why an email address beside an account may still be in the store's files. Nil when this opening left none there, and
-    /// for a store opened to read only, which it does not clean.
+    /// Why this opening could not take every email address it looks for out of the store's files, so one may still be
+    /// there, beside an account or in an answer. Nil says that it did, but for one limit: what an older version deleted
+    /// after the store was last written anew can still be read in pages that it freed. Nil also for a store opened to
+    /// read only, which is not cleaned.
     public let addressesLeft: (any Error)?
 
     /// Opens the store at the file, creating it and its folder when they are absent, and brings its
-    /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: a
-    /// provider's answer can hold an email address. SQLite gives the store's side files the store's own
-    /// permissions.
-    public init(file: URL) throws {
+    /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: what
+    /// it keeps is a person's own. SQLite gives the store's side files the store's own permissions.
+    public convenience init(file: URL) throws {
+        try self.init(file: file) { file in
+            try URL(fileURLWithPath: file.path).resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0
+        }
+    }
+
+    /// `room` says how many bytes are free on the disk that holds the store.
+    init(file: URL, room: (URL) throws -> Int) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: file.path) {
             FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600])
         }
-        db = try DatabasePool(path: file.path)
+        var configuration = Configuration()
+        // What a delete or an update frees is written over as it is freed. SQLite on a Mac starts at FAST, which writes over
+        // a row inside a page that stays in use, and leaves a page that goes free as it was. Only ON writes over both.
+        configuration.prepareDatabase { try $0.execute(sql: "PRAGMA secure_delete = ON") }
+        // A launch does not wait for another program that reads the store. What needs the store alone is tried again at
+        // the next opening. GRDB does this without being told, and it is said here so that a later GRDB with another
+        // default cannot make an opening wait.
+        configuration.busyMode = .immediateError
+        db = try DatabasePool(path: file.path, configuration: configuration)
         try Self.schema.migrate(db)
-        addressesLeft = Self.forgetAddresses(in: db)
-    }
-
-    /// Takes out the email addresses that a version before 1.24.0 kept beside the accounts, from the file
-    /// and from its log, where an earlier write would still spell them.
-    ///
-    /// It runs at every opening, and is no migration, because a person can go back to such a version, which
-    /// keeps the address of the next sign-in, and come here again. The column stays, empty: 1.4.0 names it in
-    /// each write of its accounts. The log is emptied at every opening too, whether a row changed or not, because
-    /// SQLite cannot empty it while another program reads the store, and the opening after that one finds no row to
-    /// change. A store that could not be cleaned now, for that or on a full disk, still opens. The answer says why,
-    /// and the next opening does this again.
-    private static func forgetAddresses(in db: any DatabaseWriter) -> (any Error)? {
-        do {
-            try db.writeWithoutTransaction { db in
-                try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
-                try db.checkpoint(.truncate)
-            }
-            return nil
-        } catch {
-            return error
-        }
+        addressesLeft = Self.forgetAddresses(in: db) { try room(file) }
     }
 
     /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.
@@ -189,7 +184,8 @@ public nonisolated final class Recorder: Sendable {
     }
 
     /// The tables, migration by migration. Each one after "1" only adds tables of its own. So version 1.4.0, which knows
-    /// "1" alone, still opens a store that a later build wrote, and a Mac can go back to it.
+    /// "1" alone, still opens a store that a later build wrote, and a Mac can go back to it. One index is made outside
+    /// the migrations, and `forgetAddressesInAnswers` says why.
     static let schema: DatabaseMigrator = {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("1") { db in

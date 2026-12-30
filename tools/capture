@@ -5,8 +5,12 @@
 #   tools/capture <history.sqlite> --into <folder> [--provider <folder of providers/>]
 #   tools/capture <history.sqlite> --replay [--provider <folder of providers/>]
 #
-# --into writes each answer once, byte for byte, as <provider>-<time>-<hash>.raw.json, to start a
-# fixture from. A real answer is a person's own: make up its numbers before it is committed.
+# --into writes each answer once, byte for byte as the store keeps it, as <provider>-<time>-<hash>.raw.json,
+# to start a fixture from. The app takes the email addresses out of the answers it keeps, from version 1.25.0 on, and
+# writes "[email removed]" for each. A store can still hold one: only an earlier version opened it, or wrote in
+# it since, or the cleaning failed, or the address is in a spelling that is not found (the head of
+# app/recorder/EmailAddress.swift names them). A real answer is a person's own and this repository is public, so
+# read each file, and make up its numbers, its names and its addresses, before it is committed.
 # --replay runs today's parser over every answer and prints, for each asking, whether the reading is
 # the one the store kept, differs from it and in what, or fails and why, then the counts. It prints
 # no value.
