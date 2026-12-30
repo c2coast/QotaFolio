@@ -51,11 +51,12 @@ import SwiftUI
         // While the Mac is locked the Collector asks only an account that a session reports work on.
         store.reportWork(on: Set(catalog.accounts.map(\.id)))
         // An account that is signed out, or whose answer the recording holds back, never has its asking kept, and its card says so.
+        // Every other one has, at the moment itself, where the launch's clock stands.
         let deadline = ContinuousClock.now + .seconds(3)
-        while ContinuousClock.now < deadline, !catalog.accounts.allSatisfy({ (store.askings[$0.id]?.at ?? .distantPast) >= stage.recording.moment }) {
+        while ContinuousClock.now < deadline, !catalog.accounts.allSatisfy({ store.askings[$0.id]?.at == stage.recording.moment }) {
             try await Task.sleep(for: .milliseconds(50))
         }
-        for account in catalog.accounts where (store.askings[account.id]?.at ?? .distantPast) < stage.recording.moment {
+        for account in catalog.accounts where store.askings[account.id]?.at != stage.recording.moment {
             print("\(account.name) has no answer: its card says what the store held")
         }
         // Each account is asked once. Asked again in a long run, three minutes on, its pictures would say the later time.
@@ -125,7 +126,6 @@ struct HeldPollClock: PollClock {
     let wall: Date
     private let running = ContinuousPollClock(wall: .mac)
 
-    init(wall: Date) { self.wall = wall }
     func now() -> PollInstant { running.now() }
     func wallNow() -> Date { wall }
     func sleep(until deadline: PollInstant, tolerance: Duration?) async throws {
