@@ -1,23 +1,26 @@
-// QotaFolio's plugin. It gives Claude two tools and adds one sentence to the Agent tool's description:
+// QotaFolio's plugin. It gives Claude two tools, adds one sentence to the Agent tool's description, and gives the
+// person one command:
 //
 // - `usage`, whose answer is what the app's `qota usage` prints: what each account has left, or, given the agents of
 //   a launch, the share of each Claude account's week that the launch takes;
 // - `room`, whose answer is the app's Room: every agent of this session that has not ended, with its model, its
 //   effort, its context and what it is doing now;
-// - the sentence that asks Claude to pass the plan of a large launch to `usage`.
+// - the sentence that asks Claude to pass the plan of a large launch to `usage`;
+// - `/deck`, which turns the Deck of the session it is typed in off or on. The app decides, and answers the sentence the
+//   person reads. The model is asked nothing.
 //
 // For the Room, Claude Code's own list of agents says who exists and in what state, and hub.ts reads it before each
 // post. The hooks here feed the Room's notes of what only the stream says (room.ts): each agent's phase, its tool's
 // caption and its lines. The posts go to the app's socket (hub.ts), with the session's limits and whether its terminal
 // pane has the focus. It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
-// stream, and its end is the agent's next step. No hook waits for the app, and it writes no file.
+// stream, and its end is the agent's next step. Only the two tools and `/deck` wait for the app, and it writes no file.
 
-import { ask, hubOf, kick, kindOf, last, listedOf, noteFocus, noteLimits, retire, word, type Hub, type Session } from './hub.ts'
-import { launchWords, NOT_INSTALLED, runQota } from './qota.ts'
+import { ask, hubOf, kick, kindOf, last, listedOf, noteFocus, noteLimits, press, retire, word, type Hub, type Session } from './hub.ts'
+import { launchWords, runQota } from './qota.ts'
 import { Room } from './room.ts'
 import type { Chunk, Event } from './statement.ts'
 
-export const VERSION = '1.4.0' // the plugin's version, as .claude-plugin/plugin.json says it
+export const VERSION = '1.5.0' // the plugin's version, as .claude-plugin/plugin.json says it
 
 export const SENTENCE =
   "Before a large launch, a workflow or about ten agents or more, pass its plan to the `usage` tool, each group's count, model and effort: it projects the share of each Claude account's week the plan takes, from this person's own record of work."
@@ -72,7 +75,8 @@ export async function usageText($: any, agents?: unknown): Promise<string> {
   // The week this session's account resets, so that the app can say which account the session runs on.
   const week = hub?.limits?.find(l => l.kind === 'seven_day')?.resetsAt
   const env: Record<string, string> = week ? { QOTA_SESSION_WEEK: week } : {}
-  const said = await runQota($, 'usage', { what: 'the usage', failed: 'QotaFolio could not read the usage' }, env, launchWords(agents))
+  const words = { cannot: 'the usage cannot be read', failed: 'QotaFolio could not read the usage', again: 'ask again' }
+  const said = await runQota($, 'usage', words, env, launchWords(agents))
   return 'refused' in said ? said.refused : said.out
 }
 
@@ -91,6 +95,26 @@ const FOCUS = { plugin: 'engine', key: 'focus' } as const
 /** The focus as the engine last said it, and how many changes of it the mod has heard, so that a session's start
  * keeps what it reads only when no change came while it read. It outlives a cleared session: the pane is the same. */
 const pane: { focus: unknown; heard: number } = { focus: undefined, heard: 0 }
+
+/** Whether `/deck` in this session is the plugin's. Claude Code refuses the name to a plugin when the person has a
+ * command or a skill of his own called `deck`, and still hands his `/deck` to the plugin's hook. */
+let deckIsOurs = false
+
+/** Gives the person `/deck`. It is `immediate`, so one typed while a turn runs reaches the app at once, and not when the
+ * turn ends. A session that refuses it still gets the tools. */
+async function registerDeck($: any): Promise<void> {
+  try {
+    await $.command.register({
+      name: 'deck',
+      description: "Turn QotaFolio's Deck off or on for this session",
+      argumentHint: '[on|off]',
+      immediate: true,
+    })
+    deckIsOurs = true
+  } catch {
+    deckIsOurs = false
+  }
+}
 
 /** Takes one event into the Room and posts the Room. A fault in the Room never reaches the session. Returns the
  * calls of the agent's last step that ended with the event. */
@@ -192,8 +216,9 @@ const STATUS = { completed: 'finished', failed: 'failed' } as const
 
 export function register(on: any) {
   on('session.start', async ($: any, e: any, next: any) => {
-    // Both at once: the session's start waits for its hooks.
+    // All at once: the session's start waits for its hooks.
     await Promise.all([
+      registerDeck($),
       $.tool.register({
         name: 'usage',
         description: DESCRIPTION,
@@ -238,8 +263,15 @@ export function register(on: any) {
 
   on('tool.call', { tool: ROOM_TOOL }, async ($: any, e: any) => {
     const agent = typeof e?.agent === 'string' || typeof e?.agent === 'number' ? String(e.agent).trim() : ''
-    return { result: hub ? await ask($, hub, agent || undefined) : NOT_INSTALLED }
+    return { result: await ask($, hub, agent || undefined) }
   })
+
+  // What a person types after `/deck` goes to the app, and the app's sentence is for him. Claude Code keeps the line he
+  // typed in the transcript, as it keeps every command's. The sentence stays out of it, but for a /deck typed while a
+  // turn runs, where 2.1.332 and 2.1.358 both keep it.
+  on('command.run', { command: 'deck' }, async ($: any, e: any, next: any) =>
+    deckIsOurs ? { text: await press($, hub, String(e?.args ?? '')), isTextDisplayOnly: true } : next(e),
+  )
 
   // Appended on the way out, so it lands on whatever text the engine and the mods beneath wrote.
   on('tool.describe', { tool: 'Agent' }, async ($: any, e: any, next: any) => {

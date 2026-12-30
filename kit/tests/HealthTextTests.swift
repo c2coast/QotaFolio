@@ -12,7 +12,7 @@ struct HealthTextTests {
             HealthLine(part: .claudeCode, title: "Claude Code", says: "Claude Code is not connected to QotaFolio.", state: .needsYou,
                        step: .init(.connectClaudeCode)),
             HealthLine(part: .accounts, subject: .init(account: AccountID("B"), name: "Home"), title: "Account", says: "Home needs sign-in.", state: .broken),
-            HealthLine(part: .deck, title: "The Deck", says: "The Deck is off.", state: .off,
+            HealthLine(part: .deck, title: "The Deck", says: "The Deck is off by default.", state: .off,
                        step: .init(.turnDeckOn)),
         ]
         #expect(HealthLine.text(of: lines) == """
@@ -20,7 +20,7 @@ struct HealthTextTests {
             needs you  Claude Code: Claude Code is not connected to QotaFolio.
                        Step: Press Connect Claude Code in QotaFolio's Settings.
             broken     Account Home: Home needs sign-in.
-            off        The Deck: The Deck is off.
+            off        The Deck: The Deck is off by default.
                        Step: Turn on Show the Deck over iTerm2 in QotaFolio's Settings.
 
             1 step waits for you. 1 part stopped working.

@@ -86,8 +86,8 @@ def rows(recording, panes_allowed, deck_on, macos, claude=None):
                        "After you connect, type /reload-plugins in any Claude Code session that is already open.", "Connect Claude Code", setup=True))
     elif claude == "connected":
         out.append(Row("claudeCode", "Claude Code", "ok", "Claude Code is connected to QotaFolio.", setup=True))
-    out.append(Row("deck", "The Deck", "ok", "The Deck shows over iTerm2.") if deck_on
-               else Row("deck", "The Deck", "off", "The Deck is off.", None, "Turn On"))
+    out.append(Row("deck", "The Deck", "ok", "The Deck shows over iTerm2 by default.") if deck_on
+               else Row("deck", "The Deck", "off", "The Deck is off by default.", None, "Turn On"))
     if panes_allowed:
         out.append(Row("panes", "Reading iTerm2's panes", "ok", "QotaFolio is allowed to read iTerm2's panes, so the Deck sits on the agents' rows."))
     else:

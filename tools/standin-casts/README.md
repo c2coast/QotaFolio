@@ -8,6 +8,8 @@ Each file here is a cast: agents with their own scripts, in plain words (`tools/
 
 `room-resume` and `room-reload` are not recordings either. `qfv room` plays them on a real Claude Code, interactive (`.claude/skills/verify-qotafolio/features/room.md`). In `room-resume` an agent ends and, 42 s later, after Claude Code's list has forgotten it, the main loop resumes it by its id with `send_id`. In `room-reload` three agents work in the background while `qfv room` changes the plugin copy's code, so that Claude Code loads the plugin again when the main loop's turn ends.
 
+`deck-press` is not a recording either, and it launches no agent. `qfv room` plays it interactive to type `/deck` into a real session: the main loop's turn waits six seconds in Bash, so that the first `/deck` is typed while a turn runs.
+
 Each row of the second table, "Which rule each case is for", names a rule of what a card says, in a few words. A card is an agent of the main session. "ctx" is the share of the window, as a card says it, at the end.
 
 | Recording | Cards | Agents | The agents, by name |

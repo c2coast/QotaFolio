@@ -11,7 +11,7 @@ The Deck draws one card for each agent of a Claude Code session: its name, its m
 
 ## How to get to it (user POV)
 
-- A person sees the Deck over an iTerm2 window, and the page alone in the pictures `tools/replay --draw` writes, on the stand-in's grey.
+- A person sees the Deck over an iTerm2 window, and the page alone in the pictures `tools/replay --draw` writes, on the stand-in's grey. With `--pointer`, a picture is the Deck as it looks with the pointer on it: the page with the glass's round corners, and the hide button over it.
 
 ## Driving it with make test and tools/replay
 

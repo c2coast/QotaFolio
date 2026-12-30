@@ -70,6 +70,47 @@ struct DecksTests {
         #expect(focus() == ["lead focused unknown"], "a lead that says nothing of its focus")
     }
 
+    /// A post as the hub hands it to the Room: with the process that sent it, as the kernel says it.
+    static func post(_ id: String, teammate: String? = nil, by process: ProcessStamp, _ agents: String...) -> SessionPost {
+        var post = post(id, teammate: teammate, agents.joined(separator: ","))
+        post.session.process = process
+        return post
+    }
+
+    static let lead = ProcessStamp(pid: 10, started: 1_796_911_200_000_010)
+    static let pane = ProcessStamp(pid: 11, started: 1_796_911_260_000_011)
+    static let solo = ProcessStamp(pid: 20, started: 1_796_911_200_000_020)
+
+    @Test("A session is known by its lead's process: a pane's deck and its lead's are one, until the lead ends")
+    func process() {
+        var room = Room()
+        func decks() -> [String: ProcessStamp?] {
+            Dictionary(uniqueKeysWithValues: room.decks(after: Decks(), at: Hand.at(60)).all.map { ($0.session, $0.process) })
+        }
+        #expect(room.lead(of: 11) == nil, "it holds no seat")
+        _ = room.take(Self.post("pane", teammate: "mate@team", by: Self.pane), from: 11, at: Hand.at(1))
+        #expect(room.lead(of: 11) == Self.pane, "no lead has named it yet")
+        _ = room.take(Self.post("lead", by: Self.lead, Self.mate), from: 10, at: Hand.at(2))
+        _ = room.take(Self.post("solo", by: Self.solo), from: 20, at: Hand.at(2))
+        #expect([10, 11, 20].map { room.lead(of: $0) } == [Self.lead, Self.lead, Self.solo])
+        #expect(decks() == ["lead": Self.lead, "solo": Self.solo])
+        room.end(10)
+        #expect(room.lead(of: 10) == nil)
+        #expect(room.lead(of: 11) == Self.pane)
+        #expect(decks() == ["pane": Self.pane, "solo": Self.solo])
+    }
+
+    @Test("A post cannot say which process sent it, and a session whose process is not known has none on its deck")
+    func processIsNotSaid() throws {
+        let json = #"{"session": {"id": "s", "process": {"pid": 10, "started": 5}, "started": 5, "pid": 10}, "agents": []}"#
+        let post = try JSONDecoder().decode(SessionPost.self, from: Data(json.utf8))
+        #expect(post.session.process == nil)
+        var room = Room()
+        _ = room.take(post, from: 10, at: Hand.at(1))
+        #expect(room.lead(of: 10) == nil)
+        #expect(room.decks(after: Decks(), at: Hand.at(1)).all.map(\.process) == [nil])
+    }
+
     /// Each change of the Room that a deck could miss: a post, a focus, a pane that joins, a new agent, an agent that
     /// leaves, a seat that ends, and a new session in a process that held another.
     @Test("The decks made after the last are always the decks made anew")

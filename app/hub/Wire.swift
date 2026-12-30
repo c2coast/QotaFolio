@@ -65,7 +65,7 @@ nonisolated struct Wire {
 }
 
 /// What a request asks, by its method and path. The first segment of the path is the protocol's version. The app
-/// reads a post in version 2, as the head of Kit's `Said.swift` says, and `room` and `health` in version 1.
+/// reads a post in version 2, as the head of Kit's `Said.swift` says, and `room`, `health` and `deck` in version 1.
 nonisolated enum Question: Equatable {
     /// `POST /v2/session`: a session's post, still to be decoded.
     case session(Data)
@@ -73,6 +73,9 @@ nonisolated enum Question: Equatable {
     case room(agent: String?, width: Int?)
     /// `GET /v1/health`: the Health list's text, which the app writes from what it knows of itself.
     case health
+    /// `POST /v1/deck`, with `say=on`, `say=off`, or no `say`: what a person typed after `/deck` in the session that
+    /// asks. Nil when it is none of these.
+    case deck(DeckWord?)
     /// A question this app no longer reads, or reads in no version it knows: `POST /v1/session`, the post of
     /// protocol 1, or a path in a version that is neither 1 nor 2.
     case gone
@@ -87,6 +90,7 @@ nonisolated enum Question: Equatable {
         case ("POST", "v2", "session"): self = .session(request.body)
         case ("GET", "v1", "room"): self = .room(agent: value("agent"), width: value("width").flatMap { Int($0) }.map { max(1, $0) })
         case ("GET", "v1", "health"): self = .health
+        case ("POST", "v1", "deck"): self = .deck(DeckWord(value("say")))
         case ("POST", "v1", "session"): self = .gone
         case (_, let version?, _) where !["v1", "v2"].contains(version) && version.wholeMatch(of: /v[0-9]+/) != nil: self = .gone
         default: self = .unknown

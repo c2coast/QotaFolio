@@ -1,4 +1,9 @@
 // What every rule reads, and how a rule reports.
+//
+// A rule is a node test in this folder, a file <name>.test.mjs, and make check runs them all. A wall is a rule about the
+// Swift of one folder or one file, and a new wall is a row of walls.mjs or of a walls-*.mjs beside it. A rule arrives with
+// the code that it fences. See it red once before it lands: run make check on code that breaks the rule, and read the
+// breach.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

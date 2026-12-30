@@ -66,10 +66,76 @@ struct PaneHolderTests {
         await holder.focusRead?.value
     }
 
+    /// Takes the switch's new value and waits for the reads of the focused pane that it started.
+    static func turn(_ holder: DeckHolder, _ choices: DeckChoices) async {
+        holder.turn(choices)
+        await holder.focusRead?.value
+    }
+
+    /// The person types `/deck` where he has been all along: the last focus event came while a's Deck was off, so
+    /// nothing after it says to read the pane.
+    @Test("/deck typed in a pane whose focus never moved puts the Deck on that pane, not over the window")
+    func turnedOnInItsPane() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(.off)
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        await Self.take(holder, [T.deck("a", .focused, agents: 2)])
+        #expect(holder.held.isEmpty)
+        #expect(mac.panes.reads == 0)
+        await Self.turn(holder, .off(but: "a"))
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+        #expect(mac.panes.reads == 1)
+        // Off and on again: the same pane.
+        await Self.turn(holder, .off)
+        #expect(holder.held.isEmpty)
+        await Self.turn(holder, .off(but: "a"))
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+    }
+
+    @Test("/deck typed before the first agent reads the pane too, and the first agent's Deck lies on it")
+    func turnedOnBeforeItsAgents() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(.off)
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 0)])
+        await Self.turn(holder, .off(but: "a"))
+        #expect(holder.held.isEmpty)
+        await Self.take(holder, [T.deck("a", .focused, agents: 2)])
+        #expect(mac.made.map(\.pane) == [Self.p1])
+    }
+
+    @Test("A Deck turned on for a session that says nothing of its focus takes the focused pane when it shows agent rows")
+    func turnedOnWithNoFocusSaid() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(.off)
+        mac.panes.focused = Self.p1
+        mac.panes.lines = [Self.p1: Self.rows]
+        await Self.take(holder, [T.deck("a", agents: 2)])
+        #expect(mac.panes.reads == 0)
+        await Self.turn(holder, .off(but: "a"))
+        #expect(Set(holder.held.keys) == [.pane(Self.p1)])
+    }
+
+    @Test("Only the session whose Deck may show again is read for: not one whose Deck is off, nor one that showed all along")
+    func readsForThatSessionAlone() async {
+        let mac = T.Mac(), holder = mac.holder()
+        holder.turn(.on(but: "a", "b"))
+        mac.panes.focused = Self.p1
+        await Self.take(holder, [T.deck("a", .focused, agents: 1), T.deck("b", .blurred, agents: 1)])
+        #expect(mac.panes.reads == 0, "a's focus while its Deck is off")
+        await Self.turn(holder, .on(but: "a"))
+        #expect(mac.panes.reads == 0, "b says that its pane has not the focus")
+        await Self.turn(holder, .on)
+        #expect(mac.panes.reads == 1)
+        await Self.turn(holder, .on(but: "b"))
+        #expect(mac.panes.reads == 1, "a's Deck showed already")
+    }
+
     @Test("A focus binds the focused pane: the first agent makes a Deck on it, and more agents ask it to read its pane")
     func focusBindsAPane() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         holder.take([T.deck("a", .focused, agents: 2)])
@@ -83,7 +149,7 @@ struct PaneHolderTests {
     @Test("A focus read that gets no answer keeps the session's pane and is asked again, up to three times")
     func silentFocusKeepsThePane() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         holder.take([T.deck("a", .focused, agents: 2)])
@@ -106,7 +172,7 @@ struct PaneHolderTests {
     @Test("A focus read that gets no answer once is asked again, and the second finds the pane")
     func silentFocusAsksAgain() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         mac.panes.silent = 1
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
@@ -118,7 +184,7 @@ struct PaneHolderTests {
     @Test("A change of tab posts a blur, which asks the Deck to read its pane, and the Deck stays held for the return")
     func tabLeavesAndReturns() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         holder.take([T.deck("a", .focused, agents: 2)])
@@ -134,7 +200,7 @@ struct PaneHolderTests {
     @Test("Two sessions in two panes of one window each have a Deck, and another session's pane taking the focus hides neither")
     func twoPanes() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         holder.take([T.deck("a", .focused, agents: 2)])
@@ -154,7 +220,7 @@ struct PaneHolderTests {
     @Test("A teammate's pane taking the focus reads no pane, and the lead's Deck stays on the lead's pane")
     func teammateTakesTheFocus() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         holder.take([T.deck("a", .focused, agents: 2)])
@@ -178,7 +244,7 @@ struct PaneHolderTests {
     @Test("A session whose pane is never read keeps its Deck over the window, and its end closes the Deck on a pane")
     func neverKnownAndEnded() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         holder.take([T.deck("a", .focused, agents: 2)])
         #expect(Set(holder.held.keys) == [.window(T.w1)])
@@ -194,14 +260,14 @@ struct PaneHolderTests {
         #expect(mac.made.map(\.said) == [["show", "offer 2"], ["show", "offer 1", "close"]])
     }
 
-    @Test("No pane is read while the switch is off, or at a focus while iTerm2 is not the active app")
+    @Test("No pane is read while the switch is off, or at a focus or the switch's change while iTerm2 is not the active app")
     func readsNothing() async {
         let mac = T.Mac(), holder = mac.holder()
         mac.panes.focused = Self.p1
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         #expect(mac.panes.reads == 0)
-        holder.turn(true)
         mac.world = World(itermIsActive: false, front: T.w1)
+        await Self.turn(holder, .on)
         await Self.take(holder, [T.deck("a", .blurred, agents: 0)])
         await Self.take(holder, [T.deck("a", .focused, agents: 0)])
         #expect(mac.panes.reads == 0)
@@ -214,7 +280,7 @@ struct PaneHolderTests {
     @Test("A session that says nothing of its focus takes the focused pane at its first agent when the pane shows agent rows")
     func guessAtFirstAgent() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         mac.panes.lines = [Self.p1: Self.rows]
         await Self.take(holder, [T.deck("a", agents: 0)])
@@ -228,7 +294,7 @@ struct PaneHolderTests {
     @Test("A focused pane with no agent rows is read four times and not taken, and a focus in no pane is read once")
     func noGuess() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.focused = Self.p1
         mac.panes.lines = [Self.p1: Self.shell]
         await Self.take(holder, [T.deck("a", agents: 2)])
@@ -243,7 +309,7 @@ struct PaneHolderTests {
     @Test("A session that said its focus is not guessed for")
     func noGuessAfterFocus() async {
         let mac = T.Mac(), holder = mac.holder()
-        holder.turn(true)
+        holder.turn(.on)
         mac.panes.lines = [Self.p1: Self.rows]
         await Self.take(holder, [T.deck("a", .blurred, agents: 0)])
         mac.panes.focused = Self.p1

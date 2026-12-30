@@ -90,9 +90,9 @@ struct LineTests {
 
     @Test("The Deck is on or off")
     func deck() {
-        #expect(say(DeckLine.line(isOn: true)) == ["ok", "The Deck shows over iTerm2.", nil, nil])
+        #expect(say(DeckLine.line(isOn: true)) == ["ok", "The Deck shows over iTerm2 by default.", nil, nil])
         #expect(say(DeckLine.line(isOn: false)) == [
-            "off", "The Deck is off.", nil, "turnDeckOn",
+            "off", "The Deck is off by default.", nil, "turnDeckOn",
         ])
     }
 

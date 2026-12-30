@@ -40,7 +40,7 @@ def stand_in(sessions, summary):
     return "\n".join([
         "ok         QotaFolio: QotaFolio stand-in is running.",
         "ok         Account Alpha: Alpha is signed in.",
-        BETA, CLAUDE, "ok         The Deck: The Deck shows over iTerm2.", PANES, UPDATES, sessions, "", summary,
+        BETA, CLAUDE, "ok         The Deck: The Deck shows over iTerm2 by default.", PANES, UPDATES, sessions, "", summary,
     ]) + "\n"
 
 

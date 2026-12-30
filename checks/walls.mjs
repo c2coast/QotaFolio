@@ -230,8 +230,8 @@ export const walls = [
   },
   {
     folder: "app/settings/deck/",
-    imports: ["Foundation", "Observation"],
-    importFix: "The Deck's switch is a flag in the defaults it is handed, with a stream of its changes. A knob of the stage, a window or a view belongs to the app, which hands it the one value it needs.",
+    imports: ["Foundation", "Kit", "Observation"],
+    importFix: "The Deck's switch is Kit's choices in the defaults it is handed, with a stream of their changes. The kernel's word on a process, a knob of the stage, a window or a view belongs to the app, which hands it what it needs.",
     calls: [
       { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "The switch writes the defaults it is handed. The app hands it UserDefaults.standard." },
       { call: "a knob of the stage", pattern: /QOTAFOLIO_\w+|ProcessInfo/g, fix: "The switch knows no stage. A lane's launch hands it allowedHere." },
@@ -239,8 +239,8 @@ export const walls = [
   },
   {
     folder: "app/settings/deck/tests/",
-    imports: ["Foundation", "QotaFolioKit", "Testing"],
-    importFix: "The switch's tests run it on defaults of their own, and need nothing else.",
+    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
+    importFix: "The switch's tests run it on defaults of their own and processes named by hand, and need nothing else.",
     calls: [
       { call: "UserDefaults.standard", pattern: /\.standard\b/g, fix: "A test of the switch never opens a real defaults domain. Make a suite of its own." },
     ],
