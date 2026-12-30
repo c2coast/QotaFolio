@@ -4,9 +4,11 @@ import Graph
 import QotaFolioCore
 
 /// The panel's own chrome, and one fact about the panel itself: when its readings were last
-/// updated, then `+`, then the `…` menu that holds Refresh Now, Compact Cards, Settings… and Quit — the way
-/// Apple's own menu-bar panels keep one entry at the bottom. No sentence about the accounts
-/// lives here; the cards say everything there is to say about them.
+/// updated, then the button that switches the cards between regular and compact, then `+`, then the
+/// `…` menu that holds Refresh Now, Compact Cards, Settings… and Quit — the way Apple's own menu-bar
+/// panels keep one entry at the bottom. The button is the menu's Compact Cards in view, and both are there
+/// only when there is an account. No sentence about the accounts lives here; the cards say everything there
+/// is to say about them.
 public struct PanelFooterView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
@@ -47,6 +49,13 @@ public struct PanelFooterView: View {
 
             Spacer(minLength: 4)
 
+            if hasAccount {
+                CompactCardsToggle()
+                    .toggleStyle(CompactCardsButtonStyle())
+                    .padding(.vertical, -6)
+                    .accessibilityIdentifier(AXIdentifiers.footerCompactCardsButton)
+            }
+
             if showsAddButton {
                 PanelChromeButton(symbol: "plus", label: "Add Account…", help: addHelp) {
                     addFlow.beginAddFlow()
@@ -76,7 +85,10 @@ public struct PanelFooterView: View {
             .disabled(!store.canRefresh(hasAccount: hasAccount))
             .accessibilityIdentifier(AXIdentifiers.footerRefresh)
 
-            if hasAccount { CompactCardsItem() }
+            if hasAccount {
+                CompactCardsToggle()
+                    .accessibilityIdentifier(AXIdentifiers.footerCompactCards)
+            }
 
             Divider()
 
@@ -128,25 +140,6 @@ public struct PanelFooterView: View {
 
     private var addHelp: String {
         accountLimitReason(catalog) ?? "Add an account (⌘N)"
-    }
-}
-
-/// The one switch between regular and compact cards: an item of the footer's menu with a checkmark while they are
-/// compact. Every card changes in one motion, asked for at the change as a card's opening is, so the slab travels
-/// with them.
-private struct CompactCardsItem: View {
-    @Environment(CardDensityChoice.self) private var choice
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Toggle("Compact Cards", isOn: Binding {
-            choice.density == .compact
-        } set: { compact in
-            withAnimation(PanelMotion.card(reduceMotion: reduceMotion)) {
-                choice.density = compact ? .compact : .regular
-            }
-        })
-        .accessibilityIdentifier(AXIdentifiers.footerCompactCards)
     }
 }
 

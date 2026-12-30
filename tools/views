@@ -28,7 +28,7 @@
 #                failed sign-in, on the panel and on Settings' sheet.
 #   all          these three, and none of the first form's.
 #
-# --compact draws the panel with its cards compact, as "Compact Cards" in the footer's menu makes them, and --open draws
+# --compact draws the panel with its cards compact, as "Compact Cards" in the footer makes them, and --open draws
 # it with the nth card opened, counted from one, scrolled to as a press scrolls. A picture drawn with a flag has a name
 # of its own, so that it replaces no plain one: panel-compact-light.png, panel-open-2-light.png and
 # panel-compact-open-2-light.png.
