@@ -5,7 +5,7 @@ import Kit
 import Testing
 
 /// When the store is written anew whole: at the first opening by version 1.25.0 or a later one, because an earlier version
-/// left what it deleted in the file, and after each cleaning that took an address out. An opening that cannot do it, because
+/// left what it deleted in the file, after each cleaning that took an address out, and after each removal. An opening that cannot do it, because
 /// another program is reading the store or the disk has no room, leaves it to the next one. `user_version` is 1 once it is
 /// done. The stores are written by hand.
 @Suite("The store is written anew")
@@ -135,6 +135,75 @@ struct RewriteTests {
             if try AddressTests.holdsAddress(file, "@example.com") { back += 1 }
         }
         #expect((first, back) == (0, 0), "the stores of 50 that hold an address after each opening")
+    }
+
+    /// Which account each asking is of and how long its answer is are drawn from fixed seeds, as above. When a removal called
+    /// for no rewrite, the id stayed in 12 of these 20 stores.
+    @Test("No byte of a removed account's id can be read in a small store's files after the opening that comes after its removal")
+    func anOldCopyOfARemovedAccount() async throws {
+        let empty = try LegacyFolder().store
+        let made = try Recorder(file: empty)
+        let accounts = [RemovalStoreTests.work, RemovalStoreTests.home].enumerated().map { place, account in
+            var account = account
+            account.order = place
+            return account
+        }
+        try await made.setAccounts(accounts)
+        try made.close()
+        let (gone, stays) = (accounts[0], accounts[1])
+        var left = 0
+        for store in 0..<20 {
+            let file = try LegacyFolder().store, drawn = Seeded(UInt64(store))
+            defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+            try FileManager.default.copyItem(at: empty, to: file)
+            let recorder = try Recorder(file: file)
+            #expect(try await recorder.db.read(Self.found).mark == 1)
+            for minutes in 0..<400 {
+                let account = drawn.int(in: 0...2) == 0 ? stays : gone
+                let answer = Data(String(repeating: "x", count: drawn.int(in: 1...600)).utf8)
+                try await recorder.record(RemovalStoreTests.read(account, at: Double(minutes)), answer: answer)
+            }
+            let kept = try await recorder.askings(of: stays.id)
+            var home = stays
+            home.order = 0
+            try await recorder.setAccounts([home])
+            try await recorder.forget(gone.id)
+            try await recorder.finishRemoval(of: gone.id)
+            try recorder.close()
+
+            let next = try Recorder(file: file)
+            #expect(next.addressesLeft == nil)
+            #expect(try await next.db.read(Self.found).mark == 1)
+            #expect(try await next.askings(of: stays.id) == kept)
+            try next.close()
+            if try AddressTests.holdsAddress(file, gone.id.rawValue) { left += 1 }
+        }
+        #expect(left == 0, "the stores of 20 that hold the id")
+    }
+
+    /// The note of a removal that waits for a folder is cleared after the opening that wrote the store anew, and an account
+    /// that was never read has no history to delete.
+    @Test("The delete of a history and the clearing of a note each call for a rewrite, and one that takes nothing out does not")
+    func whatCallsForARewrite() async throws {
+        let file = try LegacyFolder().store
+        let work = RemovalStoreTests.work.id
+        func opened(_ step: (Recorder) async throws -> Void) async throws -> Int {
+            let recorder = try Recorder(file: file)
+            #expect(try await recorder.db.read(Self.found).mark == 1)
+            try await step(recorder)
+            let mark = try await recorder.db.read(Self.found).mark
+            try recorder.close()
+            return mark
+        }
+        #expect(try await opened { recorder in
+            try await recorder.setAccounts([RemovalStoreTests.work])
+            try await recorder.record(RemovalStoreTests.failed(RemovalStoreTests.work, at: 0), answer: nil)
+            try await recorder.setAccounts([])
+        } == 1)
+        #expect(try await opened { try await $0.forget(work) } == 0)
+        #expect(try await opened { try await $0.forget(work) } == 1)
+        #expect(try await opened { try await $0.finishRemoval(of: work) } == 0)
+        #expect(try await opened { try await $0.finishRemoval(of: work) } == 1)
     }
 
     /// The reader is in the way of the rewrite and not of the cleaning, as a quit or a crash between the two is.

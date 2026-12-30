@@ -46,7 +46,7 @@ public extension UsageRecord {
         do {
             let recorder = try Recorder(file: file)
             if let failure = recorder.addressesLeft {
-                log.error("The store may still hold an email address, and the next launch tries again: \(String(describing: failure), privacy: .private)")
+                log.error("The store may still hold an email address or an old row of a removed account, and the next launch tries again: \(String(describing: failure), privacy: .private)")
             }
             if try await !recorder.migrations().contains(where: { $0.outcome == .carried }) {
                 do {

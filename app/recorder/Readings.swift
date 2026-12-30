@@ -56,14 +56,14 @@ nonisolated extension Recorder {
     /// Each account's newest asking: the last recorded at its latest time. The app says from it
     /// whether the account's newest asking brought no reading, and why, after a relaunch as before.
     /// Each is found through the index of an account's askings by time, so a year of askings costs
-    /// what a day costs.
+    /// what a day costs. An account whose removal is noted has none.
     public func newestAskings() async throws -> [Asking] {
         try await db.read(Self.newestAskings)
     }
 
     static func newestAskings(_ db: Database) throws -> [Asking] {
         try Row.fetchAll(db, sql: """
-            SELECT asking.* FROM (SELECT DISTINCT account FROM asking) AS each
+            SELECT asking.* FROM (SELECT DISTINCT account FROM asking WHERE \(try Self.isNotRemoved(db))) AS each
             JOIN asking ON asking.id = (
                 SELECT id FROM asking AS newest WHERE newest.account = each.account ORDER BY newest.at DESC, newest.id DESC LIMIT 1)
             ORDER BY asking.id
@@ -110,10 +110,11 @@ nonisolated extension Recorder {
     /// Each account's readings of the week before its newest reading, with the newest reading
     /// before that week which carries the week. That is all the Engine reads to say the week in
     /// force and the poll before it, so the app says each account as it would on the whole history,
-    /// at the cost of one week. The accounts in the order the store first heard of them.
+    /// at the cost of one week. The accounts in the order the store first heard of them, and none whose
+    /// removal is noted.
     public func recentReadings() async throws -> [[SentReading]] {
         try await db.read { db in
-            try Row.fetchAll(db, sql: "SELECT account FROM reading GROUP BY account ORDER BY MIN(id)").map {
+            try Row.fetchAll(db, sql: "SELECT account FROM reading WHERE \(try Self.isNotRemoved(db)) GROUP BY account ORDER BY MIN(id)").map {
                 try Self.recentReadings(of: AccountID($0["account"]), db)
             }
         }
@@ -123,19 +124,6 @@ nonisolated extension Recorder {
     /// store holds no reading of.
     public func recentReadings(of account: AccountID) async throws -> [SentReading] {
         try await db.read { db in try Self.recentReadings(of: account, db) }
-    }
-
-    /// Removes an account's history: its readings, its askings, and every answer no other asking
-    /// points to. An answer that another account was sent too stays, for that account. The account itself stays in
-    /// the list: a removal deletes the history with the row, in `setAccounts(_:)`.
-    public func forget(_ account: AccountID) async throws {
-        try await db.write { try Self.forget(account, $0) }
-    }
-
-    static func forget(_ account: AccountID, _ db: Database) throws {
-        try db.execute(sql: "DELETE FROM asking WHERE account = ?", arguments: [account.rawValue])
-        try db.execute(sql: "DELETE FROM reading WHERE account = ?", arguments: [account.rawValue])
-        try db.execute(sql: "DELETE FROM answer WHERE hash NOT IN (SELECT answer FROM asking WHERE answer IS NOT NULL)")
     }
 
     static let week: TimeInterval = 7 * 86400

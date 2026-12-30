@@ -143,9 +143,9 @@ struct AnswerAddressTests {
         try pool.close()
     }
 
-    /// The answers hold no address, so nothing but the delete itself takes them out of the file, and the pages it leaves free
-    /// show that no opening wrote the store anew. The first recorder is not closed, as after a quit.
-    @Test("The answers of an account that this version removes are gone from the store's files, which are not written anew")
+    /// The pages that the delete leaves free show that nothing wrote the store anew, so the delete took them out by itself.
+    /// The next opening writes it anew, as `RewriteTests` holds.
+    @Test("The answers of an account that this version removes are gone from the store's files, its log too, before the store is written anew")
     func ofAnAccountRemovedHere() async throws {
         let file = try LegacyFolder().store
         let recorder = try Recorder(file: file)
@@ -157,12 +157,10 @@ struct AnswerAddressTests {
         #expect(try AddressTests.holdsAddress(file, "the answer of Work"))
         try await recorder.forget(work)
 
-        let next = try Recorder(file: file)
         #expect(try !AddressTests.holdsAddress(file, "the answer of Work"))
         #expect(try AddressTests.holdsAddress(file, "the answer of Home"))
-        #expect(try await next.db.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM answer") } == 150)
-        #expect(try await next.db.read(Self.freePages) > 1)
-        try next.close()
+        #expect(try await recorder.db.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM answer") } == 150)
+        #expect(try await recorder.db.read(Self.freePages) > 1)
         try recorder.close()
     }
 

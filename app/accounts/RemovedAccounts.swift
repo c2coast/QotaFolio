@@ -2,15 +2,16 @@ import Foundation
 import Kit
 import Store
 
-/// What still names an account once a person has removed it, and the one place that takes it away: the folders of files
-/// that version 1.0.0 and the builds before it left, the alerts that the system still lists, and the two lists of the
-/// preferences that `AlertDeliverer` keeps. The list of hidden accounts follows the catalog by itself.
+/// What this Mac still holds of an account once a person has removed it, and the one place that takes it away: its usage
+/// history in the store, the folders of files that version 1.0.0 and the builds before it left, the alerts that the system
+/// still lists, and the two lists of the preferences that `AlertDeliverer` keeps. The list of hidden accounts follows the
+/// catalog by itself.
 ///
-/// The write of the list deletes the row and the history and notes the removal in the store. `finish()` works through those
-/// notes. The removal calls it once the list is written, the quit calls it again, and the next launch does once more. An
-/// account's note is cleared when nothing here failed for it, so a folder that cannot be written costs the removal nothing
-/// and is tried again. The person is told nothing, because for him the account is gone. The log says what is not finished,
-/// under the account's hash.
+/// The write of the list drops the row and notes the removal in the store. `finish()` works through those notes, the
+/// history first. The removal calls it once the list is written, the quit calls it again, and the next launch does once
+/// more. An account's note is cleared when nothing here failed for it, so a full disk or a folder that cannot be written
+/// costs the removal nothing and is tried again. The person is told nothing, because for him the account is gone. The log
+/// says what is not finished, under the account's hash.
 ///
 /// Left on purpose: the record of what Claude Code work cost, which names no account, and the lists of ids in 1.0.0's two
 /// own preferences files, the App Group's and its sandbox container's. An id whose entry in the catalog is gone names
@@ -52,11 +53,19 @@ public final class RemovedAccounts {
         guard catalog.loadState == .loaded, let store else { return }
         do {
             for account in try await store.recorder.unfinishedRemovals() {
-                await alerts.forget(account)
-                guard await Self.forget(account, in: folders) else {
-                    say("removal.files_unfinished", account)
-                    continue
+                var isDone = true
+                do {
+                    try await store.recorder.forget(account)
+                } catch {
+                    isDone = false
+                    say("removal.history_unfinished", account)
                 }
+                if await !Self.forget(account, in: folders) {
+                    isDone = false
+                    say("removal.files_unfinished", account)
+                }
+                await alerts.forget(account)
+                guard isDone else { continue }
                 // An asking made before the removal can still wait to be recorded, and only the note refuses it.
                 await store.history.settled()
                 try await store.recorder.finishRemoval(of: account)

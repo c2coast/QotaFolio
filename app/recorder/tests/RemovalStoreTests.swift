@@ -4,9 +4,10 @@ import Kit
 @testable import Store
 import Testing
 
-/// The store's fifth migration, and what the write that drops an account does: the row, its history and the note of the
-/// removal go in one transaction, and an asking that was on its way is refused while the note stands. Version 1.25.0
-/// still opens the store, and a store that 1.25.0 wrote is read as before. Each expected value is worked by hand.
+/// The store's fifth migration, and the steps of a removal: the write of the list drops the row and notes the removal and
+/// touches no reading, `forget` deletes the history, and `finishRemoval` clears the note. While the note stands an asking
+/// that was on its way is refused, and what is read of all accounts leaves this one out. Version 1.25.0 still opens the
+/// store, and a store that 1.25.0 wrote is read as before. Each expected value is worked by hand.
 @Suite("The store and a removal")
 struct RemovalStoreTests {
     static let t = Date(timeIntervalSince1970: 1_764_000_000)
@@ -43,6 +44,12 @@ struct RemovalStoreTests {
         return recorder
     }
 
+    /// In place of a full disk, a trigger of SQLite's refuses each delete of a reading until it is taken away.
+    static func refuseDeletes(_ isRefused: Bool, in recorder: Recorder) async throws {
+        try await recorder.db.write { try $0.execute(sql: isRefused
+            ? "CREATE TRIGGER full BEFORE DELETE ON reading BEGIN SELECT RAISE(ABORT, 'full'); END" : "DROP TRIGGER full") }
+    }
+
     /// Every table with a row that holds this text in any of its columns.
     static func tables(naming text: String, in recorder: Recorder) async throws -> [String] {
         try await recorder.db.read { db in
@@ -53,12 +60,48 @@ struct RemovalStoreTests {
         }
     }
 
-    @Test("The write that drops an account deletes its history with its row, leaves what another account was sent too, and notes the removal")
-    func theRowAndTheHistoryGoTogether() async throws {
+    /// Every row of the tables that hold a history, as text.
+    static func history(in recorder: Recorder) async throws -> [String] {
+        try await recorder.db.read { db in
+            try ["asking", "reading", "readingLimit", "labelledLimit", "answer"].flatMap { table in
+                try Row.fetchAll(db, sql: "SELECT * FROM \(table) ORDER BY rowid").map { "\(table) \($0)" }
+            }
+        }
+    }
+
+    /// A history can be most of the store, and a disk with room for the list may have none for its delete.
+    @Test("The write that drops an account notes the removal and touches no row of a reading, however long the history is")
+    func theListsWriteIsSmall() async throws {
+        let recorder = try await Self.holdingBoth(try LegacyFolder().store)
+        for minutes in 2..<1000 { try await recorder.record(Self.read(Self.work, at: Double(minutes)), answer: nil) }
+        let before = try await Self.history(in: recorder)
+        let changes = try await recorder.db.write { $0.totalChangesCount }
+
+        try await recorder.setAccounts([Self.home])
+
+        #expect(try await Self.history(in: recorder) == before)
+        // The note, the two rows of the accounts deleted, one written again, the doubt, and the mark that accounts were held.
+        #expect(try await recorder.db.write { $0.totalChangesCount } - changes == 6)
+        #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["asking", "reading", "removal"])
+        #expect(try await recorder.unfinishedRemovals() == [Self.work.id])
+    }
+
+    @Test("While a removal is noted, what is read of all accounts leaves the account out, though its history is still there")
+    func aNotedRemovalIsNotRead() async throws {
+        let recorder = try await Self.holdingBoth(try LegacyFolder().store)
+        try await recorder.setAccounts([Self.home])
+        #expect(try await recorder.recentReadings().map { $0.map(\.account) } == [[Self.home.id]])
+        #expect(try await recorder.newestAskings() == [Self.failed(Self.home, at: 1)])
+        #expect(try await recorder.work(since: Self.t).readings.map { $0.map(\.account) } == [[Self.home.id]])
+    }
+
+    @Test("The history of a removed account goes whole, what another account was sent too stays, and then the note goes")
+    func theHistoryGoes() async throws {
         let recorder = try await Self.holdingBoth(try LegacyFolder().store)
         #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["account", "asking", "identityInDoubt", "reading"])
 
         try await recorder.setAccounts([Self.home])
+        try await recorder.forget(Self.work.id)
 
         #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["removal"])
         #expect(try await recorder.unfinishedRemovals() == [Self.work.id])
@@ -84,6 +127,7 @@ struct RemovalStoreTests {
     func anAskingOnItsWay() async throws {
         let recorder = try await Self.holdingBoth(try LegacyFolder().store)
         try await recorder.setAccounts([Self.home])
+        try await recorder.forget(Self.work.id)
         try await recorder.record(Self.read(Self.work, at: 2), answer: Self.workAlone)
         try await recorder.record(Self.read(Self.home, at: 2), answer: Self.homeAlone)
         #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["removal"])

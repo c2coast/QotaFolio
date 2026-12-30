@@ -39,7 +39,11 @@ struct RemovedAccountTests {
     static func tables(naming account: Account, on mac: SignInBench.Mac) async throws -> Set<String> {
         let reader = try Recorder(readingOnly: mac.file)
         defer { try? reader.close() }
-        return Set(try await RemovalStoreTests.tables(naming: account.id.rawValue, in: reader)
+        return try await tables(naming: account, in: reader)
+    }
+
+    static func tables(naming account: Account, in reader: Recorder) async throws -> Set<String> {
+        Set(try await RemovalStoreTests.tables(naming: account.id.rawValue, in: reader)
                    + RemovalStoreTests.tables(naming: #require(account.identity).accountKey, in: reader))
     }
 
@@ -177,6 +181,34 @@ struct RemovedAccountTests {
         #expect(try folders.map(Files.read) == [Files.groupAfter, Files.olderAfter])
         await third.quit()
         #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == [])
+    }
+
+    @Test("With a history that cannot be deleted the account is gone at once and everything else of it goes, the note stays, and the next launch that can deletes the history and clears it")
+    func theHistoryCannotBeDeleted() async throws {
+        let bench = try await Self.bench(), folders = [bench.mac.group, bench.mac.older]
+        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
+        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
+        await bench.quit()
+        #expect(bench.catalog.loadState == .loaded && bench.catalog.accounts.map(\.name) == ["Work", "Studio"])
+        #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == ["asking", "reading", "removal"])
+        #expect(try folders.map(Files.read) == [Files.groupAfter, Files.olderAfter])
+
+        // A launch that still cannot shows nothing of the account.
+        let second = try await bench.relaunched()
+        #expect(second.catalog.accounts.map(\.name) == ["Work", "Studio"])
+        second.store.history?.restoreReadings()
+        #expect(Set(second.store.readings.keys) == [Self.work.id, Self.studio.id])
+        await second.settled()
+        #expect(try await second.recorder.unfinishedRemovals() == [Self.cafe.id])
+        try await RemovalStoreTests.refuseDeletes(false, in: second.recorder)
+        // A launch, and not this one's quit, has to finish it.
+        try second.recorder.close()
+
+        let third = try await second.relaunched()
+        try await Self.finished(third)
+        #expect(try await Self.tables(naming: Self.cafe, in: third.recorder) == [])
+        await third.quit()
+        #expect(try await Self.tables(naming: Self.work, on: bench.mac) == ["account", "asking", "reading"])
     }
 
     @Test("The quit finishes a removal that could not write the files when it was pressed")

@@ -138,7 +138,7 @@ public final class UsageRecord {
     }
 
     /// Takes an account's readings and newest asking out of what is published, and lets no write already made bring them
-    /// back. For an account that was removed: the write of the list that leaves it out deletes its history from the store.
+    /// back. For an account that was removed: `RemovedAccounts` deletes its history from the store.
     func drop(_ id: AccountID) {
         dropped[id, default: Dropped()].histories += 1
         (readings[id], askings[id]) = (nil, nil)

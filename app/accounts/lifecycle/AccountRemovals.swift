@@ -1,13 +1,14 @@
 import Foundation
 import Kit
 
-/// The removal of an account: its row with its usage history, its place in the polling, its sign-in in the Keychain, and
-/// what else on this Mac names it.
+/// The removal of an account: its row, its place in the polling, its sign-in in the Keychain, its usage history, and what
+/// else on this Mac names it.
 ///
-/// The account is off the list at once. The write of the list deletes its history with its row, in one transaction. The
-/// sign-in goes in a task that nobody watches and the quit waits for, and so does the rest, which `RemovedAccounts` lists. A
-/// sign-in that the Keychain will not delete is tried once more at the quit, and the next launch's sweep deletes what is left
-/// even then. What `RemovedAccounts` could not finish is tried again at the same two moments.
+/// The account is off the list at once. The write of the list drops its row and notes the removal, in one transaction. The
+/// sign-in goes in a task that nobody watches and the quit waits for, and so do the history and the rest, which
+/// `RemovedAccounts` lists. A sign-in that the Keychain will not delete is tried once more at the quit, and the next
+/// launch's sweep deletes what is left even then. What `RemovedAccounts` could not finish is tried again at the same two
+/// moments.
 @MainActor
 final class AccountRemovals {
     private let catalog: any AccountCataloging
@@ -38,7 +39,7 @@ final class AccountRemovals {
         return true
     }
 
-    /// Takes away what still names a removed account, once the list is written, because the note of the removal comes with
+    /// Deletes the history of a removed account and what else names it, once the list is written, because the note of the removal comes with
     /// that write. The launch calls it too, for a removal that an earlier run of the app did not finish.
     func finishRemovals() {
         run { [catalog, removed] in
