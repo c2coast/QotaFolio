@@ -47,16 +47,20 @@ final class SignInIdentities {
     /// Why a sign-in of this account is not kept, or nil when it is. An identity that nobody knows refuses nothing.
     func refusal(of identity: Account.ProviderIdentity?, for request: CredentialStoreRequest) -> AccountFlowFailure? {
         guard let identity else { return nil }
-        let collision = ProviderIdentityEnrollment.existingAccount(
+        let listed = ProviderIdentityEnrollment.existingAccount(
             matching: identity, provider: request.provider, in: catalog.accounts, excluding: request.accountID)
-        if let collision { return .alreadyConnected(accountName: collision.name) }
-        // By the reconnect rule this sign-in would forget the account's history. A person who signs in again to an account
-        // did not ask for that, so the account stays as it is.
-        if request.purpose == .reauthenticate, let row = catalog.accounts.first(where: { $0.id == request.accountID }),
-           Reconnect(kept: row.identity, signedIn: identity) == .forget {
-            return .anotherAccount(accountName: row.name)
+        switch request.purpose {
+        case .add:
+            return listed.map { .alreadyConnected(accountName: $0.name) }
+        case .reauthenticate:
+            // An account that is gone from the list was removed, and its reconnect was cancelled with it.
+            guard let row = catalog.accounts.first(where: { $0.id == request.accountID }) else { return nil }
+            if let listed { return .anotherAccount(accountName: row.name, other: .listed(name: listed.name)) }
+            // By the reconnect rule this sign-in would forget the account's history. A person who signs in again to an
+            // account did not ask for that, so the account stays as it is.
+            guard Reconnect(kept: row.identity, signedIn: identity) == .forget else { return nil }
+            return .anotherAccount(accountName: row.name, other: catalog.isFull ? .newInAFullList : .new)
         }
-        return nil
     }
 
     /// Whether a grant that is not kept is ended at the provider: only when the provider said whose it is, and it cannot be

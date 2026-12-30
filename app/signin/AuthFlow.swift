@@ -13,18 +13,25 @@ public nonisolated enum SignInSteps: Sendable, Equatable {
 public nonisolated enum AccountFlowFailure: Equatable, Sendable {   // Why a sign-in ended with no account: what the provider's half answered, as it was thrown, or what only the store and the list can say. A cancel is no failure: it clears the flow.
   case signIn(OAuthLoginError)     // the sign-in itself: `OAuthLoginError` says each. The payload is what the sentence is chosen by, so "too many attempts" and "your admin turned this off" stay two answers
   case storeFailed                // Keychain commit failed (the write itself was attempted and rejected/aborted) — copy: "Couldn't save the credential"
-  // The sign-in worked and the provider says this grant belongs to an account QotaFolio already
+  // The sign-in of an add worked and the provider says this grant belongs to an account QotaFolio already
   // holds. The browser grants whichever account it is already signed in to, so this is what a
   // second add looks like when the user is signed in to the first one — two rows, identical bars,
   // and nothing said. The colliding account's NAME is carried because the sentence the user reads
   // names it: "the same account as Work" is an answer, "duplicate account" is a code. Terminal,
   // and "try again" is the wrong instruction — the same sign-in grants the same account.
   case alreadyConnected(accountName: String)
-  // A reconnect whose sign-in the provider says is another account's, one that is not in the list. The sign-in is not kept
-  // and the account stays as it was, its history and its earlier sign-in with it. The name is the account's that he signed
-  // in again. The step offers to add the other one as a new account, which takes a sign-in of its own.
-  case anotherAccount(accountName: String)
+  // A reconnect whose sign-in the provider says is another account's. The sign-in is not kept and the account stays as it
+  // was, its history and its earlier sign-in with it. The name is the account's that he signed in again. `OtherAccount` says
+  // what the list makes of the other one.
+  case anotherAccount(accountName: String, other: OtherAccount)
   case storageUnavailable         // Keychain LOCKED / interactionNotAllowed / entitlement — "could not write NOW" ≠ "the write failed". USER-ACTIONABLE and deliberately DISTINCT from .storeFailed: the copy is "unlock your Keychain and try again", and collapsing it into .storeFailed would destroy the contract's own "'could not read NOW' ≠ absent" distinction (TokenVaultError.storageTemporarilyUnavailable) on the write side
+}
+
+/// The account that a reconnect landed on in place of its own, as the list has it, which decides what the step says and offers.
+public nonisolated enum OtherAccount: Equatable, Sendable {
+  case new                        // not in the list, which has a place for it. The step offers to add it, which takes a sign-in of its own
+  case newInAFullList             // not in the list, and the list is full, so nothing is offered
+  case listed(name: String)       // in the list already, under this name
 }
 
 public nonisolated enum AccountFlowPhase: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {   // The UI-facing projection of a sign-in. The coordinator owns the machine and the panel only switches on it; the acquirer emits the mid-flow subset (WaitingInBrowser/AwaitingDevice/exchanging) through `report`.

@@ -26,8 +26,12 @@ struct ArrivalWordsTests {
         (.storageUnavailable, "Your Keychain is locked"),
         (.alreadyConnected(accountName: "Work"),
          "You have already added this account. This sign-in is the same account as Work, so nothing was added."),
-        (.anotherAccount(accountName: "Work"),
-         "This sign-in was for another account. Nothing changed for Work. You can add the other account as a new one."),
+        (.anotherAccount(accountName: "Work", other: .new),
+         "This sign-in was for another account. Nothing changed for the account Work. To sign in to it, switch accounts in your browser and reconnect. Or add the other account as a new one."),
+        (.anotherAccount(accountName: "Work", other: .newInAFullList),
+         "This sign-in was for another account. Nothing changed for the account Work. To sign in to it, switch accounts in your browser and reconnect."),
+        (.anotherAccount(accountName: "Personal", other: .listed(name: "Work")),
+         "This sign-in was for another account. It was for the account Work. Nothing changed for Personal. To sign in to Personal, switch accounts in your browser and reconnect."),
     ] as [(AccountFlowFailure, String)])
     func failures(_ failure: AccountFlowFailure, _ sentence: String) {
         #expect(said(.failed(failure)) == sentence)

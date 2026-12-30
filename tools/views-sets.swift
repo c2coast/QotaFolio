@@ -184,6 +184,8 @@ struct Step {
         ("deadline", .anthropic, .signIn(.deadlineExpired)), ("deadline-code", .openai, .signIn(.deadlineExpired)), ("denied", .anthropic, .signIn(.denied)),
         ("listener", .anthropic, .signIn(.listenerUnavailable)), ("exchange", .anthropic, .signIn(.exchangeFailed)), ("scope", .anthropic, .signIn(.scopeNotGranted)),
         ("store", .anthropic, .storeFailed), ("already-connected", .anthropic, .alreadyConnected(accountName: "Work")),
-        ("another-account", .anthropic, .anotherAccount(accountName: "Work")), ("keychain", .anthropic, .storageUnavailable),
+        ("another-account", .anthropic, .anotherAccount(accountName: "Work", other: .new)),
+        ("another-account-full", .anthropic, .anotherAccount(accountName: "Work", other: .newInAFullList)),
+        ("another-account-listed", .anthropic, .anotherAccount(accountName: "Personal", other: .listed(name: "Work"))), ("keychain", .anthropic, .storageUnavailable),
     ]
 }

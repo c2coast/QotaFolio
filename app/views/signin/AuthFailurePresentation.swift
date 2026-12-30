@@ -190,28 +190,34 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             // One sentence, and it names the account. There is nothing to retry — the same
             // sign-in grants the same account — so the step offers only its Dismiss button, and
             // nothing was added or changed.
-            return AuthFailurePresentation(
-                kind: .toKnow,
+            return toKnow(
                 title: "You have already added this account",
-                detail: "This sign-in is the same account as \(accountName), so nothing was added.",
-                supporting: nil,
-                actionTitle: "",
-                action: .none,
-                retryWindow: nil
+                detail: "This sign-in is the same account as \(accountName), so nothing was added."
             )
 
-        case .anotherAccount(let accountName):
-            // The same sign-in grants the same account, so there is nothing to retry. What can be done with it is to
-            // add the account it was for.
-            return AuthFailurePresentation(
-                kind: .toKnow,
-                title: "This sign-in was for another account",
-                detail: "Nothing changed for \(accountName). You can add the other account as a new one.",
-                supporting: nil,
-                actionTitle: "Add as a new account",
-                action: .addAccount(accessibilityIdentifier: AXIdentifiers.authAddAnother),
-                retryWindow: nil
-            )
+        case .anotherAccount(let accountName, let other):
+            // The same browser grants the same account, so there is nothing to retry here. He came to sign in to the account
+            // he pressed Reconnect on, so each says how.
+            let title = "This sign-in was for another account"
+            switch other {
+            case .new:
+                return toKnow(
+                    title: title,
+                    detail: "Nothing changed for the account \(accountName). To sign in to it, switch accounts in your browser and reconnect. Or add the other account as a new one.",
+                    actionTitle: "Add as a new account",
+                    action: .addAccount(accessibilityIdentifier: AXIdentifiers.authAddAnother)
+                )
+            case .newInAFullList:
+                return toKnow(
+                    title: title,
+                    detail: "Nothing changed for the account \(accountName). To sign in to it, switch accounts in your browser and reconnect."
+                )
+            case .listed(let name):
+                return toKnow(
+                    title: title,
+                    detail: "It was for the account \(name). Nothing changed for \(accountName). To sign in to \(accountName), switch accounts in your browser and reconnect."
+                )
+            }
 
         case .storageUnavailable:
             // "Could not write NOW" is not "the write failed". This copy is user-actionable and must stay distinct.
@@ -222,6 +228,12 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
         }
+    }
+
+    /// A step where nothing went wrong and nothing changed.
+    private static func toKnow(title: String, detail: String, actionTitle: String = "", action: Action = .none) -> AuthFailurePresentation {
+        AuthFailurePresentation(
+            kind: .toKnow, title: title, detail: detail, supporting: nil, actionTitle: actionTitle, action: action, retryWindow: nil)
     }
 
     private static func retryPresentation(

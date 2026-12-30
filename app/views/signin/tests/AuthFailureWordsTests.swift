@@ -66,10 +66,16 @@ struct AuthFailureWordsTests {
         Case(failure: .alreadyConnected(accountName: "Work"),
              title: "You have already added this account",
              detail: "This sign-in is the same account as Work, so nothing was added."),
-        Case(failure: .anotherAccount(accountName: "Work"),
+        Case(failure: .anotherAccount(accountName: "Work", other: .new),
              title: "This sign-in was for another account",
-             detail: "Nothing changed for Work. You can add the other account as a new one.",
+             detail: "Nothing changed for the account Work. To sign in to it, switch accounts in your browser and reconnect. Or add the other account as a new one.",
              actionTitle: "Add as a new account", action: .addAccount(accessibilityIdentifier: "qotafolio.auth.addAnother")),
+        Case(failure: .anotherAccount(accountName: "Work", other: .newInAFullList),
+             title: "This sign-in was for another account",
+             detail: "Nothing changed for the account Work. To sign in to it, switch accounts in your browser and reconnect."),
+        Case(failure: .anotherAccount(accountName: "Personal", other: .listed(name: "Work")),
+             title: "This sign-in was for another account",
+             detail: "It was for the account Work. Nothing changed for Personal. To sign in to Personal, switch accounts in your browser and reconnect."),
     ]
 
     @Test("Each says what happened and offers what can be done", arguments: cases)
@@ -83,12 +89,13 @@ struct AuthFailureWordsTests {
         #expect(shown.action == expected.action)
     }
 
-    @Test("Two have something to tell, where nothing failed and nothing changed, and every other went wrong")
+    @Test("A sign-in that landed on another account has something to tell, where nothing failed and nothing changed, and every other went wrong")
     func kinds() {
         let toKnow = Self.cases.filter {
             AuthFailurePresentation.make(failure: $0.failure, steps: $0.steps, providerName: $0.provider, now: Self.now).kind == .toKnow
         }
-        #expect(toKnow.map(\.title) == ["You have already added this account", "This sign-in was for another account"])
+        #expect(toKnow.map(\.title) == ["You have already added this account", "This sign-in was for another account",
+                                         "This sign-in was for another account", "This sign-in was for another account"])
     }
 
     /// A step that counts nothing down redraws nothing.
