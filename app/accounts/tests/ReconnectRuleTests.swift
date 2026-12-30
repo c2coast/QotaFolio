@@ -6,20 +6,17 @@ import Testing
 
 /// The reconnect rule as a table, and the mark it leaves on the list. Each verdict is worked by hand
 /// from the rule: the history goes only when both identities are known and name two accounts, where
-/// the same account is the same account key and the same organization key, the email ignored.
+/// the same account is the same account key and the same organization key.
 @MainActor
 @Suite("The reconnect rule")
 struct ReconnectRuleTests {
-    nonisolated static let work = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "work@example.com")
-    /// The same account, its email changed.
-    nonisolated static let workRenamed = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "new@example.com")
+    nonisolated static let work = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-work")
     /// The same account in another organization: another set of numbers.
-    nonisolated static let workElsewhere = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-other", emailAddress: "work@example.com")
-    nonisolated static let other = Account.ProviderIdentity(accountKey: "acct-other", organizationKey: nil, emailAddress: "work@example.com")
+    nonisolated static let workElsewhere = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-other")
+    nonisolated static let other = Account.ProviderIdentity(accountKey: "acct-other", organizationKey: nil)
 
     @Test("The verdict on each pair of the identity kept and the identity signed in", arguments: [
         (work, work, Reconnect.keep),
-        (work, workRenamed, .keep),
         (work, workElsewhere, .forget),
         (work, other, .forget),
         (work, nil, .doubt),

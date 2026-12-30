@@ -20,7 +20,6 @@ import Testing
 @Suite("A reconnect and the account's history")
 struct ReconnectTests {
     static let work = ReconnectRuleTests.work
-    static let workRenamed = ReconnectRuleTests.workRenamed
     static let other = ReconnectRuleTests.other
     static let second = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000B2")!)
     static let account = Polls.claude
@@ -47,7 +46,7 @@ struct ReconnectTests {
             let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))
             try await recorder.setAccounts([Account(
                 id: ReconnectTests.account, provider: .anthropic, name: "Work", order: 0, status: status,
-                identity: .init(accountKey: "acct-work", organizationKey: "org-work", emailAddress: "work@example.com"))])
+                identity: .init(accountKey: "acct-work", organizationKey: "org-work"))])
             for reading in ReconnectTests.held {
                 try await recorder.record(Asking(account: ReconnectTests.account, at: reading.at, trigger: .scheduled, took: .seconds(2),
                                                  outcome: .reading(reading)), answer: nil)
@@ -129,13 +128,13 @@ struct ReconnectTests {
         return bench
     }
 
-    @Test("A reconnect to the same account keeps its history, and the row takes the sign-in's email")
+    @Test("A reconnect to the same account keeps its history and its identity")
     func theSameAccount() async throws {
         let bench = try await running()
-        bench.reconnect(signedIn: Self.workRenamed)
+        bench.reconnect(signedIn: Self.work)
         let kept = try await bench.kept()
         #expect(kept.readings == Self.held)
-        #expect(kept.account.identity == Self.workRenamed && !kept.account.identityInDoubt)
+        #expect(kept.account.identity == Self.work && !kept.account.identityInDoubt)
     }
 
     @Test("A reconnect to another account forgets the history, and the row takes the new identity once the forgetting is kept")
@@ -151,7 +150,7 @@ struct ReconnectTests {
 
     @Test("A reconnect to another account takes the old account's numbers off the card at once, and one to the same keeps them")
     func theCardsNumbers() async throws {
-        for (signedIn, shown) in [(Self.other, nil), (Self.workRenamed, Self.held)] {
+        for (signedIn, shown) in [(Self.other, nil), (Self.work, Self.held)] {
             let bench = try await running()
             bench.store.start()
             #expect(bench.store.readings[Polls.claude] == Self.held)
@@ -203,7 +202,7 @@ struct ReconnectTests {
             await history.settled()
             #expect(try now().step == .openSettings)
         }
-        bench.reconnect(signedIn: Self.workRenamed)
+        bench.reconnect(signedIn: Self.work)
         #expect(try now().standing == .read)
         await history.settled()
         #expect(try now().standing == .read)

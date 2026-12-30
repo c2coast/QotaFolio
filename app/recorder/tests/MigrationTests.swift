@@ -19,7 +19,7 @@ struct MigrationTests {
 
         let accounts = [
             Account(id: work, provider: .anthropic, name: "Work", order: 0, status: .connected,
-                    identity: .init(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "person@example.com")),
+                    identity: .init(accountKey: "acct-1", organizationKey: "org-1")),
             Account(id: AccountID("00000000-0000-4000-8000-00000000000B"), provider: .openai, name: "Home", order: 1,
                     status: .needsSignIn(failedRevision: "00000000-0000-4000-8000-0000000000C0"), identity: nil),
         ]

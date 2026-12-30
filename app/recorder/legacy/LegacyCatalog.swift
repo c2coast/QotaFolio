@@ -5,7 +5,7 @@ import Kit
 /// that breaks one of its rules is not a catalog, and nothing of it is read: no more than five
 /// accounts, no id twice, each sign-in named from its own id, a failed revision only on an account
 /// that needs a new sign-in, and 128 KiB at most. A provider identity that does not read is left
-/// out, as 1.0.0 left it out.
+/// out, as 1.0.0 left it out, and the email address 1.0.0 wrote in it is not read.
 ///
 /// A pure function of the file's bytes, which the migration reads.
 public nonisolated enum LegacyCatalog {
@@ -41,7 +41,7 @@ public nonisolated enum LegacyCatalog {
                 throw LegacyHistory.Unreadable(description: "a catalog account of the provider \(row.provider)")
             }
             return Account(id: AccountID(id.uuidString), provider: provider, name: row.name, order: row.displayOrder, status: status,
-                           identity: row.providerIdentity.map { .init(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress) })
+                           identity: row.providerIdentity.map { .init(accountKey: $0.accountKey, organizationKey: $0.organizationKey) })
         }
     }
 }
@@ -83,6 +83,5 @@ private nonisolated struct Catalog: Decodable {
     struct Identity: Decodable {
         let accountKey: String
         let organizationKey: String?
-        let emailAddress: String?
     }
 }

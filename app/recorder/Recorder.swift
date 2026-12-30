@@ -16,9 +16,9 @@ public nonisolated final class Recorder: Sendable {
     let db: any DatabaseWriter
 
     /// Opens the store at the file, creating it and its folder when they are absent, and brings its
-    /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: an
-    /// account and a provider's answer can hold an email address. SQLite gives the store's side files
-    /// the store's own permissions.
+    /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: a
+    /// provider's answer can hold an email address. SQLite gives the store's side files the store's own
+    /// permissions.
     public init(file: URL) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: file.path) {
@@ -26,6 +26,21 @@ public nonisolated final class Recorder: Sendable {
         }
         db = try DatabasePool(path: file.path)
         try Self.schema.migrate(db)
+        forgetAddresses()
+    }
+
+    /// Takes out the email addresses that a version before 1.24.0 kept beside the accounts, from the file
+    /// and from its log, where an earlier write would still spell them.
+    ///
+    /// It runs at every opening, and is no migration, because a person can go back to such a version, which
+    /// keeps the address of the next sign-in, and come here again. The column stays, empty: 1.4.0 names it in
+    /// each write of its accounts. A store that could not be written now, on a full disk, still opens, and the
+    /// next opening does this.
+    private func forgetAddresses() {
+        try? db.writeWithoutTransaction { db in
+            try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
+            if db.changesCount > 0 { try db.checkpoint(.truncate) }
+        }
     }
 
     /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.
@@ -102,7 +117,7 @@ public nonisolated final class Recorder: Sendable {
             return Account(
                 id: AccountID(id), provider: try word(Provider.self, row["provider"]), name: row["name"], order: row["position"],
                 status: row["status"] == "connected" ? .connected : .needsSignIn(failedRevision: failed),
-                identity: key.map { .init(accountKey: $0, organizationKey: row["identityOrganization"], emailAddress: row["identityEmail"]) },
+                identity: key.map { .init(accountKey: $0, organizationKey: row["identityOrganization"]) },
                 identityInDoubt: key != nil && doubted.contains(id))
         })
     }
@@ -113,10 +128,10 @@ public nonisolated final class Recorder: Sendable {
             let failed: String? = if case .needsSignIn(let revision) = account.status { revision } else { nil }
             let status = account.status == .connected ? "connected" : "needsSignIn"
             try db.execute(sql: """
-                INSERT INTO account (id, provider, name, position, status, failedRevision, identityAccount, identityOrganization, identityEmail)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO account (id, provider, name, position, status, failedRevision, identityAccount, identityOrganization)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, arguments: [account.id.rawValue, account.provider.rawValue, account.name, account.order, status, failed,
-                                 account.identity?.accountKey, account.identity?.organizationKey, account.identity?.emailAddress])
+                                 account.identity?.accountKey, account.identity?.organizationKey])
         }
         try db.execute(sql: "DELETE FROM identityInDoubt")
         for account in accounts where account.identityInDoubt && account.identity != nil {

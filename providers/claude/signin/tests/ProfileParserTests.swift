@@ -8,16 +8,16 @@ import Testing
 /// the provider has sent. The cases are 1.0.0's, written by hand.
 @Suite("Claude's profile")
 struct ProfileParserTests {
-    @Test("The account, the organization and the email are read where the provider puts them")
+    @Test("The account and the organization are read where the provider puts them, and the email beside them is not")
     func whole() throws {
         let identity = try AnthropicProfileParser.parse(Data(
             #"{"account":{"uuid":"acct-1","email_address":"a@example.com"},"organization":{"uuid":"org-1"}}"#.utf8
         ))
-        #expect(identity == Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "a@example.com"))
+        #expect(identity == Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1"))
     }
 
     @Test(
-        "The email is read wherever the provider spelled it, and never decides who the account is",
+        "An email never decides who the account is, wherever and however the provider spells it",
         arguments: [
             #"{"account":{"uuid":"a","email_address":"x@example.com"}}"#,
             #"{"account":{"uuid":"a","emailAddress":"x@example.com"}}"#,
@@ -27,10 +27,7 @@ struct ProfileParserTests {
     )
     func email(_ answer: String) throws {
         let identity = try AnthropicProfileParser.parse(Data(answer.utf8))
-        #expect(identity.accountKey == "a")
-        #expect(identity.emailAddress == "x@example.com")
-        let renamed = Account.ProviderIdentity(accountKey: "a", organizationKey: nil, emailAddress: "new@example.com")
-        #expect(identity.isSameAccount(as: renamed))
+        #expect(identity == Account.ProviderIdentity(accountKey: "a", organizationKey: nil))
     }
 
     @Test(

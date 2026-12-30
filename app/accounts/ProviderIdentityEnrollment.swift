@@ -32,8 +32,7 @@ public nonisolated enum ProviderIdentityEnrollment {
     accounts.first { account in
       guard account.provider == provider else { return false }
       guard account.id != excluded else { return false }
-      guard let known = account.identity else { return false }
-      return known.isSameAccount(as: identity)
+      return account.identity == identity
     }
   }
 

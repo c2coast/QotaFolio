@@ -107,7 +107,7 @@ struct SigningInTests {
     /// One person can hold several organizations at a provider, each with limits of its own.
     @Test("A second organization of an account already here is an account of its own")
     func aSecondOrganization() async throws {
-        let consulting = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-consulting", emailAddress: "work@example.com")
+        let consulting = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-consulting")
         let bench = try await Self.holdingWork()
         bench.add("Consulting", .granting("consulting"))
         try await bench.asked()
@@ -117,6 +117,23 @@ struct SigningInTests {
         #expect(bench.catalog.accounts.map(\.name) == ["Work", "Consulting"])
         #expect(bench.catalog.accounts.map(\.identity) == [Self.workIdentity, consulting])
         #expect(bench.kept == bench.named)
+        await bench.quit()
+    }
+
+    /// Claude's profile as Anthropic answers it, through the parser the app reads it with.
+    @Test("The email address in a provider's answer is nowhere in the store")
+    func theAddressIsNotKept() async throws {
+        let bench = try await SignInBench()
+        bench.add("Work", .granting("new"))
+        try await bench.asked()
+        bench.provider.answer(try AnthropicProfileParser.parse(Data(
+            #"{"account":{"uuid":"acct-new","email_address":"person@example.com"},"email":"person@example.com"}"#.utf8)))
+        try await bench.until("the add ended") { bench.coordinator.activeFlow == nil }
+        await bench.settled()
+        #expect(bench.catalog.accounts.map(\.identity) == [Account.ProviderIdentity(accountKey: "acct-new", organizationKey: nil)])
+        let files = try FileManager.default.contentsOfDirectory(at: bench.mac.folder, includingPropertiesForKeys: nil).map { try Data(contentsOf: $0) }
+        #expect(files.contains { $0.range(of: Data("acct-new".utf8)) != nil })
+        #expect(!files.contains { $0.range(of: Data("person@example.com".utf8)) != nil })
         await bench.quit()
     }
 

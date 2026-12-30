@@ -6,8 +6,8 @@ import Kit
 /// The two mistakes do not cost the same. Forgetting weeks of an account's history because one request
 /// for its profile failed is a large loss that nobody sees. Joining two accounts' histories takes a
 /// deliberate sign-in to another account, and a later answer of the provider still catches it. So the
-/// history goes only when both identities are known and name two accounts. "The same account" is
-/// `isSameAccount`: the same account key and the same organization key, the email ignored.
+/// history goes only when both identities are known and name two accounts. "The same account" is the
+/// same identity: the same account key and the same organization key.
 ///
 /// A reconnect never comes to a forgetting. `SignInIdentities` asks this rule before the new sign-in is kept, and refuses
 /// one that is another account's, so the account stays as it is. A forgetting is left to a later answer about an account in
@@ -37,7 +37,7 @@ public nonisolated enum Reconnect: Equatable, Sendable {
         case (.some, nil):
             self = .doubt
         case (.some(let kept), .some(let signedIn)):
-            self = kept.isSameAccount(as: signedIn) ? .keep : .forget
+            self = kept == signedIn ? .keep : .forget
         }
     }
 }

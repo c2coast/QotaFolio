@@ -106,13 +106,13 @@ struct AccountCatalogTests {
     func providerIdentity() async throws {
         let (catalog, recorder, codes, _) = try await twoAccounts()
         let work = catalog.accounts[0].id
-        let identity = Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: nil)
+        let identity = Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1")
         catalog.recordProviderIdentity(identity, inDoubt: false, for: work)
         catalog.recordProviderIdentity(identity, inDoubt: false, for: work)
         await catalog.drainPendingCommits()
         #expect(codes.written == 1)
         guard case .held(let accounts) = try await recorder.accounts() else { throw NotHeld() }
-        #expect(accounts[0].identity == Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: nil))
+        #expect(accounts[0].identity == Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1"))
     }
 
     @Test("The vault's report is kept before it returns, and a refusal of an older sign-in is dropped")

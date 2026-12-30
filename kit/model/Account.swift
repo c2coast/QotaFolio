@@ -46,6 +46,11 @@ public struct Account: Hashable, Sendable, Identifiable {
     /// and neither does one whose provider could not answer. That is a normal state: the account is
     /// polled, shows its numbers and behaves in every way like any other. It cannot take part in
     /// finding a duplicate until the provider has said whose it is.
+    ///
+    /// Two identities are equal when they are one account acting in one place. A different organization
+    /// on the same account is a different set of numbers, so it is a second account of the list. The email
+    /// address a provider sends beside them is not read: a person can change it and still be the same
+    /// account, and nothing in the app shows it.
     public struct ProviderIdentity: Hashable, Sendable {
         /// The provider's own identifier for the account, as its sign-in reads it from the provider's
         /// answer or from the grant itself.
@@ -53,20 +58,9 @@ public struct Account: Hashable, Sendable, Identifiable {
         /// The organization the grant acts within, when the provider names one. One account can hold
         /// several organizations with separate quotas, so this is part of the identity.
         public let organizationKey: String?
-        /// The address the provider prints for the account. It never decides the identity.
-        public let emailAddress: String?
 
-        public init(accountKey: String, organizationKey: String?, emailAddress: String?) {
-            (self.accountKey, self.organizationKey, self.emailAddress) = (accountKey, organizationKey, emailAddress)
-        }
-
-        /// Whether two grants are the same account acting in the same place.
-        ///
-        /// The email is left out on purpose: a person can change it and still be the same account. A
-        /// different organization on the same account is a different set of numbers, so it is a second
-        /// account of the list.
-        public func isSameAccount(as other: ProviderIdentity) -> Bool {
-            accountKey == other.accountKey && organizationKey == other.organizationKey
+        public init(accountKey: String, organizationKey: String?) {
+            (self.accountKey, self.organizationKey) = (accountKey, organizationKey)
         }
     }
 }
