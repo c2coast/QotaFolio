@@ -153,9 +153,9 @@ targets:
       # The Deck's switch: the one place that says whether a Deck may be on screen.
       - path: app/settings/deck
         excludes: ["tests/**"]
-      # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each spot that shows one,
-      # a session's pane or an iTerm2 window. Compiled here beside the hub's hold, so the app holds one copy of the
-      # Deck's libraries.
+      # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each iTerm2 window
+      # or session's pane that shows one. Compiled here beside the hub's hold, so the app holds one copy of the Deck's
+      # libraries.
       - path: app/deck/holder
         excludes: ["tests/**"]
       # Connect Claude Code, as the app holds it, and Uninstall's table of every place the product puts on a Mac, with
