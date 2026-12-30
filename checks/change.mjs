@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 const root = new URL("../", import.meta.url);
 const git = (...args) => execFileSync("git", args, { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString();
 
-// The commit where this branch left main. Undefined where git names no main, as in a clone of one branch.
+// The last commit that this branch shares with main. Undefined where git finds none, as in a clone of one branch.
 export function base() {
   for (const main of ["origin/main", "main"]) {
     try {

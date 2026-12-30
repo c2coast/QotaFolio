@@ -1,6 +1,6 @@
 // .ci.toml says which stacks of the landing check read each path. The landing check runs every stack for a path
 // that no prefix matches, unless the path is prose, which then no stack reads. So a new top-level folder with no
-// prefix lands, slowly, and its markdown is read by nothing. A folder's prefix says on purpose what reads it.
+// prefix lands, slowly, and no stack reads its markdown. A folder's prefix says on purpose what reads it.
 import { appFiles, lineAt, read, report } from "./tree.mjs";
 
 const TABLE = ".ci.toml";

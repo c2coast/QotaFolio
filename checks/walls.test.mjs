@@ -23,9 +23,8 @@ for (const wall of walls) {
   report(`the wall of ${wall.folder}`, held.length, breaches);
 }
 
-// A Swift file with no wall is fenced by nothing, and no breach says so. So every Swift file of the new tree has a wall.
-// A tool is the one kind that has none: a program that a session runs by hand, which no code imports and which reads
-// the Mac on purpose.
+// A Swift file that no wall holds may import and call anything. So every Swift file of the new tree has a wall. A tool is
+// the one kind that has none: a program of its own, which the app does not import and which may have to read the Mac.
 const UNWALLED = ["tools/"];
 const swift = files.filter((p) => p.endsWith(".swift"));
 report(

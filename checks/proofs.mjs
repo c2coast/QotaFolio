@@ -1,5 +1,5 @@
 // make proofs: what a change calls for beyond make check. It prints each row of checks/proofs.json that names a path
-// this branch changes, with the paths that called for it.
+// this branch changes, with the first path that called for it and how many more did.
 //
 //   make proofs                          the rows for what this branch changes from main
 //   node checks/proofs.mjs <path> ...    the rows for these paths
@@ -35,7 +35,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   } else {
     const paths = asked.length > 0 ? asked : changed();
     if (!paths) {
-      console.log("git names no main here, so this is every row. For the rows of some paths: node checks/proofs.mjs <path> ...");
+      console.log("git finds no commit that this branch shares with main, so this is every row. For the rows of some paths: node checks/proofs.mjs <path> ...");
       print(every);
     } else {
       const found = proofsFor(paths);

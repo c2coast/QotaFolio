@@ -1,11 +1,11 @@
 .PHONY: check proofs test
 
-# The house rules, in about a second. Each breach prints as file:line and the fix.
+# The house rules, in a few seconds. Each breach prints as file:line and the fix.
 check:
 	@node --test --test-reporter=./checks/reporter.mjs checks/*.test.mjs
 
 # What a change calls for beyond make check: each row of checks/proofs.json that names a path this branch changes
-# from main, with the paths that called for it.
+# from main.
 proofs:
 	@node checks/proofs.mjs
 

@@ -1,5 +1,5 @@
-// CLAUDE.md is in every session and every agent, whatever its task. A sentence about one part of the product is paid
-// for by every one of them and needed by few, and it is false as soon as that part changes. So a branch that changes
+// CLAUDE.md is in every session, whatever its task. A sentence about one part of the product is paid for by every
+// session and needed by few, and it is false as soon as that part changes. So a branch that changes
 // the product or its tools adds nothing to the page: it may take sentences out, and it may not put one in. What the
 // change built is said where a session that works on it reads it: at the head of its code, in the breach of its rule,
 // in its row of checks/proofs.json.
@@ -30,4 +30,4 @@ if (was !== undefined && built.length > 0) {
     );
   }
 }
-report(paths ? "the page gains no sentence from a change to the product, which" : "git names no main here, so nobody judged the page, and the rule", 1, breaches);
+report(paths ? "the page gains no sentence from a change to the product, which" : "git finds no commit that this branch shares with main, so nobody judged the page, and the rule", 1, breaches);
