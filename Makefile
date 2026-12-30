@@ -1,8 +1,13 @@
-.PHONY: check test
+.PHONY: check proofs test
 
 # The house rules, in about a second. Each breach prints as file:line and the fix.
 check:
 	@node --test --test-reporter=./checks/reporter.mjs checks/*.test.mjs
+
+# What a change calls for beyond make check: each row of checks/proofs.json that names a path this branch changes
+# from main, with the paths that called for it.
+proofs:
+	@node checks/proofs.mjs
 
 # The Swift tests: the app scheme's test action, which runs KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests and DeckHolderTests with no host
 # application, so nothing opens on screen. Unsigned, into .build/, which git ignores. It prints each

@@ -1,0 +1,88 @@
+{
+  "about": "What proves a change, by the paths it touches. `make proofs` prints the rows that name a path this branch changes, and `make check` holds the table true: every path here holds a file, every recipe here exists, and every recipe of the verify skill is named by a row. A path is a plain prefix, as in .ci.toml. `make check` is not a row, because every change runs it. A new proof arrives as a row here, with the code it proves. `qfv` is the verify skill's `bin/qfv`, and a recipe is a file of its `features/`. CLAUDE.md says what `his word` asks of a session.",
+  "proofs": [
+    {
+      "changed": "Swift, the project, a fixture, a recording, the Deck's page or a tool",
+      "paths": ["Sources/", "kit/", "app/", "providers/", "deck/", "tools/", "recordings/", "Assets/", "project.yml", "project-providers.yml"],
+      "proof": "Run `make test`. It builds the app unsigned, runs every Swift test and starts each tool it builds, in minutes. It ends with `test: pass` or `test: fail`."
+    },
+    {
+      "changed": "The forecast or its sentences",
+      "paths": ["kit/engine/forecast/", "kit/engine/week/", "tools/forecast"],
+      "proof": "Run `tools/forecast`, which prints every poll's verdict on the frozen record, and the score."
+    },
+    {
+      "changed": "The graph",
+      "paths": ["app/views/panel/graph/", "tools/forecast-draw.swift"],
+      "proof": "Run `tools/forecast --draw after-banked-reset`, and read the PNG whose path it prints."
+    },
+    {
+      "changed": "A provider, its parser or a fixture",
+      "paths": ["providers/", "app/providers/"],
+      "proof": "Run `tools/capture <store> --replay` on a store that holds real answers, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`, which it opens to read only. The head of `tools/capture` says each line it prints. Your change explains every asking whose reading now differs or now fails. For a new provider, copy the folder of a provider with the same kind of sign-in, rename the provider in its files and types, and write its `provider.json`. Run `tools/gen`, which says what is wrong in it, and add a recording."
+    },
+    {
+      "changed": "The Recorder or the migration",
+      "paths": ["app/recorder/", "tools/migrate"],
+      "proof": "Run `tools/migrate --from <folder> --into /tmp/<name>.sqlite` on a copy of version 1.0.0's files, never on the live ones. Then run `tools/forecast --json` on the folder and on the store. The two print the same lines."
+    },
+    {
+      "changed": "A design value",
+      "paths": ["design/"],
+      "proof": "Edit `design/tokens.json`, run `tools/gen`, and commit the source with every file it writes."
+    },
+    {
+      "changed": "What a person sees or does: the panel, the menu bar, Settings, adding an account, `qota`",
+      "paths": ["Sources/", "app/views/", "app/settings/", "app/signin/", "kit/model/", "kit/engine/week/"],
+      "proof": "For each recording of `recordings/usage/` whose state the change can touch, run `tools/views all <recording> <folder>` before the change and into a second folder after it, and read the pictures that `diff -rq` names. Nothing shows on screen. The head of `tools/views` says what the pictures hold and what they leave out. For what they leave out, and for anything of `Sources/App`, at his word: read the verify skill, run `qfv launch <recording>`, and follow the recipe for what you changed. If an account's card or battery now says something else, change the `says.txt` of each recording that shows it, by hand.",
+      "recipes": ["usage-panel.md", "menu-bar-strip.md", "qota-cli.md", "add-account.md", "settings.md", "alerts.md"]
+    },
+    {
+      "changed": "The Room, the hub, the mod, the session's week, the projection or the `usage` text",
+      "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "Sources/Qota/"],
+      "proof": "Run `qfv room`, and `qfv room --build 2.1.332`, the oldest build of Claude Code in use. Each ends with `room: pass` or `room: fail`.",
+      "recipes": ["room.md"]
+    },
+    {
+      "changed": "The Health list, a line, its text, its route in the hub or `qota doctor`",
+      "paths": ["kit/health/", "app/health/"],
+      "proof": "Run `qfv health`. It ends with `health: pass` or `health: fail`.",
+      "recipes": ["health.md"]
+    },
+    {
+      "changed": "The first steps, Settings' Health tab, the words of a line, Connect's press or Uninstall's screens",
+      "paths": ["app/views/health/", "app/health/", "kit/health/", "app/uninstall/"],
+      "proof": "Run `tools/views` with no recording, and read the pictures whose paths it prints. Then, at his word, the recipe's launches and `qfv steps`, which ends with `steps: pass` or `steps: fail`.",
+      "recipes": ["first-steps.md"]
+    },
+    {
+      "changed": "The Deck's page, the cards, the Deck's host, the proof or a recording of the Room",
+      "paths": ["deck/", "kit/room/", "app/deck/", "recordings/room/", "tools/standin-casts/", "tools/replay"],
+      "proof": "Run `tools/replay <recording> --draw <width>x<height>`, and read the picture. If the cards or how the page draws them changed, run `tools/replay cards-20 --perf` too. One push of twenty cards takes Kit 8 ms or less to make the cards and their JSON, and the page 8 ms or less to draw them, each at the 95th percentile, and only this run holds that. Its last line is `replay: pass` when both keep within 8 ms. The head of `tools/standin` says how a recording is made again.",
+      "recipes": ["deck.md"]
+    },
+    {
+      "changed": "The Deck's panel, the window's rules, the holder, the binding, the Deck's switch or the reading of iTerm2",
+      "paths": ["app/deck/window/", "app/deck/holder/", "app/outside/iterm2/", "app/settings/deck/"],
+      "proof": "His word, and nobody may type or touch the mouse while `qfv deck` runs. Run `qfv deck`, then `tools/replay cards-3 --over-iterm 60` and `tools/replay cards-20 --over-iterm 25 --perf`, in which he drags with his own hand. They end with `deck:` and `replay:` verdicts.",
+      "recipes": ["deck-window.md"]
+    },
+    {
+      "changed": "Connect, the plugin's link, the plugin's copy in the bundle, Uninstall's table or an errand",
+      "paths": ["app/outside/claude-code/", "app/settings/claude-code/", "app/link/", "app/uninstall/", "plugin/"],
+      "proof": "Run `qfv room --link --build 2.1.332`, the same with the newest build of Claude Code on this Mac, and `qfv uninstall`. They end with `room:` and `uninstall:` verdicts. `qfv uninstall --access` resets the lane's Accessibility entry, only at his word.",
+      "recipes": ["room.md", "uninstall.md"]
+    },
+    {
+      "changed": "The updater, the switch for updates or the install's moment",
+      "paths": ["app/updates/", "kit/health/Updating.swift"],
+      "proof": "Run `qfv update --dry`, which shows nothing, then `qfv update` at his word. Each ends with an `update:` verdict.",
+      "recipes": ["update.md"]
+    },
+    {
+      "changed": "The release lane",
+      "paths": ["tools/release/", "docs/release/"],
+      "proof": "`make check` runs the lane's refusals, its tag and its publishing calls on a scratch tree. `docs/release/README.md` says how a release is made and what proves the rest of the lane."
+    }
+  ]
+}
