@@ -102,6 +102,7 @@ public struct SettingsAddFlowSheet: View {
 /// Accessibility identifiers the Settings surface owns.
 public nonisolated enum SettingsAXIdentifiers {
     public static let addFlow = "qotafolio.settings.accounts.addFlow"
+    public static let accountsFull = "qotafolio.settings.accounts.full"
     public static let launchAtLogin = "qotafolio.settings.launchAtLogin"
     public static let appearance = "qotafolio.settings.appearance"
     public static let stripShows = "qotafolio.settings.stripShows"

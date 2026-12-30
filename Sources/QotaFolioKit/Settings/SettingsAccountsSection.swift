@@ -84,6 +84,15 @@ public struct SettingsAccountsSection: View {
                 .help(accountLimitReason(catalog) ?? "")
                 .accessibilityHint(accountLimitReason(catalog) ?? "")
                 .accessibilityIdentifier(AXIdentifiers.settingsAccountsAdd)
+            } footer: {
+                // A tooltip is found only by a person who already asks. The sentence stands under the button while it is
+                // true.
+                if let reason = accountLimitReason(catalog) {
+                    Text(reason)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier(SettingsAXIdentifiers.accountsFull)
+                }
             }
 
             Section {
