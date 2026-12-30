@@ -152,6 +152,11 @@ targets:
         excludes: ["tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
+      # What every view leans on: the marks, the accessibility identifiers and the voice, and what the panel and Settings
+      # hand the views in them.
+      - app/views/accessibility
+      - app/views/brand
+      - app/views/surface
       # The Health list as the panel's first steps and Settings' Health tab show it.
       - path: app/views/health
         excludes: ["tests/**"]

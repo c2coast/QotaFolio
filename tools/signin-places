@@ -17,7 +17,7 @@
 #
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
 # presenter and all their views run here. A press is a press of the view's own button, as VoiceOver presses it. What stands
-# in is the Mac under them: the functions of app/views/signin/mac/, the browser, the servers, the Keychain, the page the
+# in is the Mac under them: the functions of app/views/signin/mac/, the voice, the browser, the servers, the Keychain, the page the
 # browser goes back to, and the clock of a sign-in's deadline. Nothing is read of the person's, no window is ordered in,
 # nothing is spoken, no monitor is installed and no request is sent.
 #

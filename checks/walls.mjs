@@ -6,6 +6,7 @@ import { providers, signins } from "./walls-providers.mjs";
 import { settings } from "./walls-settings.mjs";
 import { signin } from "./walls-signin.mjs";
 import { updates } from "./walls-updates.mjs";
+import { views } from "./walls-views.mjs";
 
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
 // only the modules its wall lists, and it may not make the calls its wall names. Each refusal names its fix.
@@ -44,6 +45,7 @@ export const walls = [
   ...settings,
   ...signin,
   ...updates,
+  ...views,
   {
     folder: "app/providers/",
     imports: ["Foundation", "Kit", ...providers],
