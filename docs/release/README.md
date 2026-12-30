@@ -15,7 +15,7 @@ A release is two commands, run after the change has landed on `main` and the own
    ```
 
    `ship` refuses at its start, before the long steps, when the version has no notes, when the tree has uncommitted changes, or when the public feed already offers this build or a higher one. `archive` refuses uncommitted changes on its own too. `ship` ends by printing `go.sh`, and publishes nothing.
-5. **Prove the update, when the change touched the updater.** At the owner's word, run the verify skill's `qfv update`, whose recipe is `.claude/skills/verify-qotafolio/features/update.md`.
+5. **Prove the update.** Before every version that goes to the public feed, run the verify skill's `qfv update --dry`, which shows nothing. When the change touched the updater, the app's quit or its lease, run the whole `qfv update` too, at the owner's word. The recipe of both is `.claude/skills/verify-qotafolio/features/update.md`.
 6. **Publish it, on the owner's word:**
 
    ```bash
@@ -46,7 +46,7 @@ Notarizing sends the signed app to Apple, which scans it and records that this e
 
 ## The appcast
 
-The appcast is the update feed Sparkle reads: an XML file listing each version, its download URL, its length, its signature and its notes. The app ships `SUPublicEDKey` in its `Info.plist`; the matching private EdDSA key lives in the login Keychain of the Mac that releases, and it never travels. Sparkle refuses any download whose signature that public key does not verify, so an update cannot be substituted even by whoever controls the download host.
+The appcast is the update feed Sparkle reads: an XML file listing each version, its download URL, its length, its signature and its notes. The app ships `SUPublicEDKey` in its `Info.plist`; the matching private EdDSA key lives in the login Keychain of the Mac that releases, and an encrypted copy is kept in the owner's credential store, so a lost Mac does not end updates for every installed copy. Sparkle refuses any download whose signature that public key does not verify, so an update cannot be substituted even by whoever controls the download host.
 
 The app's feed URL is `releases/latest/download/appcast.xml`, which GitHub answers with the appcast of the newest published release. So each appcast holds exactly one item, the new zip with its notes: a copy that is many versions behind is offered the newest build directly, and no older item or delta is needed. The lane checks that the file holds one item, for this version and this build, with this version's notes inside it, and that the signature verifies against the key the app ships with. It also reads the exported app's `Info.plist` and refuses a build whose feed, key or update settings are not the ones decided.
 

@@ -1,0 +1,84 @@
+"""qfv room's part for /deck: a person types it in a real Claude Code session, and it reaches the app's real hub.
+
+qfv-room runs this file with its own names in scope and calls prove(), while its hub is up. The session plays the cast
+deck-press: a main loop alone, whose turn waits six seconds in Bash. The first /deck is typed during that wait, so a
+turn is running. The others are typed after the turn has ended, and last a prompt, whose request carries the whole
+transcript. tools/hub answers with Kit's own rule, on choices that start on, and logs each press with its time.
+
+What it holds: the presses the hub logged are the ones typed, each for the session's own process and within a second of
+its Enter; the first came before the turn's Bash call ended, so /deck does not wait for a turn; the screen shows the
+app's sentence for each, in order, under the plugin's name; and none of them made a request to the model. When a
+sentence is drawn is Claude Code's own: a build draws the first one only as the turn ends, so its time is said and not
+held. The sentences below are written by hand, as Kit's DeckChoices says them.
+"""
+
+OFF = "The Deck is off for this session. /deck turns it on."
+ON = "The Deck is on for this session. It shows over iTerm2 while agents work. /deck turns it off."
+USAGE = "Type /deck, /deck on or /deck off."
+# Each thing typed: seconds after the session's prompt, the text, the word and the state the hub then logs, and the
+# sentence. The turn ends about seven seconds after the prompt.
+TYPED = [(2.5, "/deck", ("flip", "off"), OFF), (10, "/deck", ("flip", "on"), ON), (12, "/deck OFF", ("off", "off"), OFF),
+         (14, "/deck on", ("on", "on"), ON), (16, "/deck sideways", None, USAGE)]
+PROMPT = "Go on."
+KEYS = [key for at, text, *_ in [*TYPED, (18, PROMPT)] for key in ([at, text], [at + 0.5, "\r"])]
+
+
+def presses(pid):
+    """The hub's log of the presses for one process: each one's time in seconds, its word and the state it left."""
+    lines = [line.split() for line in open(f"{evidence}/press.log")]
+    return [(int(ms) / 1000, (word, state)) for ms, process, word, state in lines if int(process) == pid]
+
+
+def drawn(folder):
+    """When the session's screen first held each sentence, each looked for after the one before it, or None."""
+    raw = open(f"{folder}/tty.raw", "rb").read()
+    reads = [(float(t), int(size)) for t, size in (line.split() for line in open(f"{folder}/tty.times"))]
+    times, start = [], 0
+    for *_, sentence in TYPED:
+        t, start = next(((t, size) for t, size in reads if f"qotafolio: {sentence}" in plain(raw[start:size])), (None, start))
+        times.append(t)
+    return times
+
+
+def plain(raw):
+    return " ".join(re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", " ", raw.decode("utf-8", "replace")).split())
+
+
+def prove():
+    s = session("cast deck-press", True, env={"QF_KEYS": json.dumps(KEYS)})
+    say(f"--- /deck typed in a session, interactive: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check("/deck: the session ran its cast", s["passed"], " / ".join(s["told"][-3:]))
+    folder = f"{evidence}/deck-press-interactive"
+    enters = [float(t) for t in open(f"{folder}/keys.log")][1::2]
+    requests = [json.loads(line) for line in open(f"{folder}/index.jsonl")]
+    heard, screen_at = presses(s["pid"]), drawn(folder)
+
+    want = [logged for _, _, logged, _ in TYPED if logged]
+    check(f"/deck: the hub took {', '.join(f'{word} and left it {state}' for word, state in want)}, each for the session's own process",
+          [logged for _, logged in heard] == want, f"it logged {heard} for process {s['pid']}: see {evidence}/press.log")
+    late = [f"{text!r} after {t - enter:.2f} s" for (t, _), enter, (_, text, *_) in zip(heard, enters, TYPED) if not 0 <= t - enter <= 1]
+    say("    from Enter to the hub: " + ", ".join(f"{(t - enter) * 1000:.0f} ms" for (t, _), enter in zip(heard, enters)))
+    check("/deck: each press reaches the hub within 1 s of its Enter", heard and not late, f"{late or 'none did'}")
+
+    # The request that follows the turn's Bash call: the turn still runs when it goes.
+    ending = next((r["t"] for r in requests if r["assistant_turns"] > 0), None)
+    if heard and ending:
+        say(f"    typed while the turn ran: the hub heard it {ending - heard[0][0]:.1f} s before the turn's Bash call ended"
+            + (f", and its sentence was drawn {screen_at[0] - ending:.1f} s after that" if screen_at[0] else ""))
+    check("/deck: typed while a turn runs, it reaches the hub before the turn ends", heard and ending and heard[0][0] < ending,
+          "the hub heard none" if not heard else f"the hub heard it at {heard[0][0]:.2f}, and the turn's last request went at {ending}")
+
+    for (_, text, _, sentence), t in zip(TYPED, screen_at):
+        if t:
+            say(f"      {text}: qotafolio: {sentence}")
+    unseen = [text for (_, text, *_), t in zip(TYPED, screen_at) if t is None]
+    check(f"/deck: the session's screen shows the app's sentence for each of the {len(TYPED)}, in order", not unseen,
+          f"none for {unseen}: see {folder}/tty.raw")
+
+    # The first is typed in a turn that has requests of its own, so the count starts at the second.
+    own = [r["k"] for r in requests if enters[1] <= r["t"] < enters[-1]]
+    after = [s["bodies"][r["k"]] for r in requests if r["t"] >= enters[-1]]
+    told = [sentence for sentence in (ON, USAGE) if any(sentence in body for body in after)]
+    check("/deck: typed at rest it makes no request, and the next prompt's request carries none of its sentences",
+          any(PROMPT in body for body in after) and not own and not told,
+          f"requests {own} went between the second /deck and the prompt" if own else f"it carries {told}" if told else "no request carries the prompt")

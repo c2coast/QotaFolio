@@ -7,25 +7,46 @@ import QuartzCore
 // which composites the window's layers inside this process as the window server does for a window on screen. So the
 // panel's Liquid Glass is macOS's own, sampling the wallpaper laid under it.
 
-/// A window no screen ever shows. It says it is the key window, so a field takes the focus as in a window a person opened,
-/// and that its screen has two pixels a point, so the pictures are the same whichever display this Mac has.
+/// A window no screen ever shows. It says it is the key window, so a field takes the focus as in a window a person opened.
+/// Its depth is set where it is made: a window's own is the deepest screen's, and with no screen a field's text came out in
+/// its other form, one step in 255 off.
 final class UnseenWindow: NSWindow {
-    override var backingScaleFactor: CGFloat { Paint.scale }
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
+    private let editor = OwnFieldEditor()
+    override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
+        editor.instead(of: super.fieldEditor(createFlag, for: object))
+    }
 }
 
 /// The same for the menu bar's panel, with `MenuBarPanel`'s own style.
 final class UnseenPanel: NSPanel {
-    override var backingScaleFactor: CGFloat { Paint.scale }
     override var isKeyWindow: Bool { true }
+    private let editor = OwnFieldEditor()
+    override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
+        editor.instead(of: super.fieldEditor(createFlag, for: object))
+    }
 
     init(content: NSViewController) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        depthLimit = .twentyfourBitRGB
         contentViewController = content
+    }
+}
+
+/// A window's own field editor, so that a field is drawn as in the first window of a process. SwiftUI gives every window one
+/// editor, whose text keeps the pixels of the picture before. Drawn over them in another colour, it came out one step in 255
+/// off on a display of one pixel a point, but not on one of two, nor once macOS, short of memory, had taken them back.
+@MainActor final class OwnFieldEditor {
+    private var editor: NSTextView?
+
+    func instead(of shared: NSText?) -> NSText? {
+        guard let shared = shared as? NSTextView else { return shared }
+        if editor == nil { editor = type(of: shared).fieldEditor() }
+        return editor
     }
 }
 
@@ -79,6 +100,11 @@ final class UnseenPanel: NSPanel {
         }
 
         func paint() -> Data {
+            // Given its layers anew, the renderer computes each painting whole. Left with them, it kept the blur of the
+            // footer's glass from its first painting, and there the panel's glass under it is mostly, not always, a step off.
+            let root = renderer.layer
+            renderer.layer = nil
+            renderer.layer = root
             CATransaction.flush()
             renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
             renderer.addUpdate(renderer.bounds)

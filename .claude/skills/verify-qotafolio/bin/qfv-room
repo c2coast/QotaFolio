@@ -4,7 +4,7 @@
   qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>] [--link]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
-path the lane's `qota socket` prints, with a work log, and runs twelve stand-in sessions with the worktree's plugin and the lane's
+path the lane's `qota socket` prints, with a work log, and runs thirteen stand-in sessions with the worktree's plugin and the lane's
 qota. Four have no limits: the room script headless, the room script interactive, the team script interactive and the
 roomtool script. While each runs, it asks `qota room` four times a second, and `qota room <number>` for the agent
 three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
@@ -50,6 +50,9 @@ folder, and it is removed when the three sessions end.
 Then the projection: the usagetool script twice more, on a store whose every row is chosen by hand, with a launch of
 agents as the tool's input. Its answer must be the text worked out by hand, and a launch with a word that is none must be
 refused in words. qfv-room-fit says the rows and the arithmetic.
+
+Then /deck: a person types it in a session, once while a turn runs and four times after, and the hub must hear each and the
+screen show the app's sentence for each. qfv-room-deck says what is typed and what is held.
 
 With --link, every session gets the plugin as a person's Claude Code does once Connect is pressed: through the link
 ~/.claude/skills/qotafolio that the app's connect errand makes in the session's scratch home, into a copy of the lane's
@@ -217,6 +220,11 @@ def first_answer(folder):
         return None
 
 
+def bodies(folder):
+    """Each request the stand-in model got, as it came, by its number in the index."""
+    return {int(name[:-5]): open(f"{folder}/dump/{name}").read() for name in os.listdir(f"{folder}/dump") if re.fullmatch(r"\d+\.json", name)}
+
+
 def tool_answer(folder, tool):
     """What the model was told the plugin's tool answered: the tool_result that follows its call, in the stand-in's
     saved requests, as (text, is_error), or None when the model never called it."""
@@ -288,7 +296,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
     first = proc.stdout.readline()
     folder = first.split(" ", 1)[1].strip() if first.startswith("logs ") else None
     sessions.append((proc, folder))
-    found = {"all": [], "one": [], "ended": None, "gone": None, "tool": None, "changed": None, "reloaded": None}
+    found = {"all": [], "one": [], "pid": None, "ended": None, "gone": None, "tool": None, "changed": None, "reloaded": None}
     stop = threading.Event()
 
     def poll():
@@ -313,6 +321,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
             time.sleep(0.05)
         if pid is None:
             return
+        found["pid"] = pid
         kq = select.kqueue()
         try:
             kq.control([select.kevent(pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
@@ -341,6 +350,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
     found["dials"] = dials(folder) if folder else {}
     found["requests"] = requests(folder) if folder else {}
     found["first"] = first_answer(folder) if folder else None
+    found["bodies"] = bodies(folder) if folder else {}
     if folder and script in ("roomtool", "usagetool"):
         found["tool"] = tool_answer(folder, script.removesuffix("tool"))
     if folder:
@@ -348,7 +358,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
         if LINK:
             link_of(name, folder)
         for part in ("dump/index.jsonl", "dump/usage.jsonl", "dump/finals.log", "stderr.txt", "model.err", "stdout.json", "it2.log", "focus.log", "tty.raw",
-                     "connect.txt", "plugins.json"):
+                     "tty.times", "keys.log", "connect.txt", "plugins.json"):
             if os.path.exists(f"{folder}/{part}"):
                 shutil.copy(f"{folder}/{part}", f"{evidence}/{name}/{os.path.basename(part)}")
         shutil.rmtree(folder, ignore_errors=True)
@@ -712,7 +722,7 @@ def start_hub(sock, prefix=""):
     """tools/hub at `sock`, with its logs in the evidence under `prefix`, once its socket is there; or None."""
     log = open(f"{evidence}/{prefix}hub.log", "w")
     proc = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--work-log", f"{evidence}/{prefix}work.log", "--deck-log", f"{evidence}/{prefix}deck.log",
-                             "--store", f"{evidence}/{prefix}spend.sqlite"],
+                             "--press-log", f"{evidence}/{prefix}press.log", "--store", f"{evidence}/{prefix}spend.sqlite"],
                             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     begin = time.time()
     while not os.path.exists(sock) and proc.poll() is None and time.time() - begin < 600:
@@ -793,6 +803,7 @@ def main():
                    agents=set(ROOM.values()) - {ROOM["lead"]})
 
     usage_sessions(f"{folder}/history.sqlite")
+    runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-room-deck", init_globals=globals())["prove"]()
 
     say("--- the cases")
     status, body = raw(sock, "/v3/room")

@@ -11,8 +11,8 @@ final class AppContainer {
     /// The Room's socket. The app holds it while it holds the single-instance lease, which the delegate took
     /// before it made this container and lets go only after `beginOrdinaryTermination`.
     private let hub: AppHub
-    /// The Decks over iTerm2's windows: the one reader of the hub's decks and of the Deck's switch. None when the
-    /// bundle holds no page.
+    /// The Decks over iTerm2's windows: the one reader of the hub's decks and of the Deck's switch. None in a lane whose
+    /// launch did not ask for the Deck, and when the bundle holds no page.
     private let decks: DeckHolder?
     #if DEBUG
     /// What a lane's Decks show, for `qfv deck`, when its launch names a file.
@@ -20,9 +20,11 @@ final class AppContainer {
     #endif
 
     /// Each post the hub takes reports its session's work: the accounts its week falls on are asked as soon as
-    /// their newest reading is 180 seconds old. What a post spent goes into the store's record. A lane joins its hub the same way, as the stage is the real
-    /// wiring on a recording: the lane's socket is its own and no link names it, and its store asks the
-    /// recording's player, never the network.
+    /// their newest reading is 180 seconds old. What a post spent goes into the store's record. A lane joins its hub
+    /// the same way, as the stage is the real wiring on a recording: the lane's socket is its own and no link names
+    /// it, and its store asks the recording's player, never the network. `/deck` typed in a session is a press of the
+    /// Deck's switch, and so is the hide button on a Deck. A lane whose launch did not ask for the Deck hands the hub
+    /// no switch, as it keeps no Deck.
     private init(runtime: ProductionAppRuntime, deckReport: URL? = nil) {
         self.runtime = runtime
         let identity = AppIdentity.current
@@ -32,15 +34,23 @@ final class AppContainer {
                              SessionWork.report(week, among: catalog.accounts, to: store)
                          },
                          spent: { [record = runtime.record] in await record?.keep($0) },
-                         health: { health.text(weeks: $0) })
+                         health: { health.text(weeks: $0) },
+                         deck: runtime.deckSwitch.allowedHere ? runtime.deckSwitch.press : nil)
         self.hub = hub
         // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks. A press of
         // Connect makes the link, and the board reads the lines again at once, so the line says what the press did.
         runtime.health.attach(read: { health.lines(weeks: await hub.weeks()) },
                               connectClaudeCode: { [claudeCode = runtime.claudeCode] in claudeCode?.connect() })
-        decks = DeckPage.folder().map { DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID) }
-        if decks == nil {
-            Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
+        if runtime.deckSwitch.allowedHere {
+            decks = DeckPage.folder().map {
+                DeckHolder(page: $0, preferences: .standard, subsystem: identity.bundleID,
+                           hide: { [deckSwitch = runtime.deckSwitch] in _ = deckSwitch.press(.off, for: $0) })
+            }
+            if decks == nil {
+                Logger(subsystem: identity.bundleID, category: "deck").error("The bundle holds no Deck's page, so no Deck shows.")
+            }
+        } else {
+            decks = nil
         }
         #if DEBUG
         if let decks, let deckReport { self.deckReport = DeckReport(holder: decks, file: deckReport) }
@@ -116,11 +126,6 @@ final class AppContainer {
         runtime.ordinaryTerminationIsAllowed
     }
 
-    /// The one place that says whether the Deck may be on screen, and tells when that changes.
-    var deckSwitch: DeckSwitch {
-        runtime.deckSwitch
-    }
-
     func start() {
         runtime.start()
         hub.start()
@@ -128,7 +133,7 @@ final class AppContainer {
         #if DEBUG
         if let deckReport { told = deckReport.tee(told) }
         #endif
-        decks?.start(decks: told, isOn: deckSwitch.changes())
+        decks?.start(decks: told, choices: runtime.deckSwitch.changes())
     }
 
     /// Puts the panel in front of a user who just asked for an app that is already running.

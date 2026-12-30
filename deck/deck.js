@@ -1,4 +1,6 @@
-// The Deck: one card for each agent of the session, in an exact grid that fills the page.
+// The Deck: one card for each agent that the session's main loop launched, twenty at most, in an exact grid that fills
+// the page. Kit says what a card says. The page says how it fits, by the width of a text and the size of the Deck, and
+// which cards leave past twenty (`shownCards`).
 // The app calls `show(cards)` with Kit's cards, as their JSON or its value, at most once a display frame. The page
 // redraws only the cards whose value or size changed. Motion is CSS and never waited on: a card fades in through
 // `@starting-style`, fades out and is removed, and when the grid changes shape the cards travel together to their new

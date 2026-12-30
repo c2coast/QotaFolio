@@ -1,8 +1,9 @@
 import Darwin
+import Kit
 
 /// What the kernel says of a process: which one is at the other end of a socket, its parents, its arguments,
-/// and whether it still runs.
-nonisolated enum ProcessTable {
+/// when it started, and whether it still runs.
+public nonisolated enum ProcessTable {
     static func peer(of fd: Int32) -> Int32? {
         var pid: pid_t = 0
         var size = socklen_t(MemoryLayout<pid_t>.size)
@@ -22,6 +23,12 @@ nonisolated enum ProcessTable {
     static func alive(_ pid: Int32) -> Bool {
         guard let info = info(pid) else { return false }
         return info.kp_proc.p_stat != SZOMB && info.kp_proc.p_flag & P_WEXIT == 0
+    }
+
+    /// The process with this id now, by when it started. Nil when there is none.
+    public static func stamp(of pid: Int32) -> ProcessStamp? {
+        guard let began = info(pid)?.kp_proc.p_starttime else { return nil }
+        return ProcessStamp(pid: pid, started: Int64(began.tv_sec) * 1_000_000 + Int64(began.tv_usec))
     }
 
     /// The arguments the process was started with, its program first, as `ps` shows them. Nil when the

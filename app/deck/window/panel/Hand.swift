@@ -1,5 +1,5 @@
 // The owner's hand on a Deck: a press, a drag and a resize through the grip, a let-go that keeps the place or settles
-// home, and a double-click that sends the Deck home. A place is kept against what the Deck lies on, its pane or its
+// home, a double-click that sends the Deck home, and the hide button's press, which goes to the holder. A place is kept against what the Deck lies on, its pane or its
 // window, under that kind in the memory, and home is that one's home.
 import AppKit
 import DeckWindow
@@ -42,6 +42,10 @@ extension WindowDeck: GripHolder {
         remember(place, against: anchor.reference)
         if place == nil { settleHome(over: Self.settle.letGo) } else { follower.ownerDrag(false) }
         loops?.update()
+    }
+
+    func pressHide() {
+        hidePressed?()
     }
 
     func canShrink(from zone: Zone) -> Bool {

@@ -13,7 +13,7 @@ nonisolated final class Connection {
     var outbox: [UInt8] = []
     /// Set when the hub refused a request: the connection closes once the refusal is written.
     var closing = false
-    /// Set while the Health list is awaited for this connection, and the requests that came meanwhile, in order.
+    /// Set while the host's answer is awaited for this connection, and the requests that came meanwhile, in order.
     var awaiting = false
     var held: [Request] = []
 

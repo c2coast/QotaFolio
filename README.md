@@ -21,7 +21,7 @@ Press **Connect Claude Code**, in the panel's first steps or in **Settings → H
 - `usage` is how much each of your accounts has left, with the forecast. Given a launch of agents, by their count, model and effort, it answers with a projection: the share of each Claude account's limits that the launch is likely to take, worked out from your own agents' work. QotaFolio asks Claude for it before a large launch, a workflow or about ten agents or more.
 - `room` is every agent of the session that has not ended, with its model, its effort, how full its context is and what it is doing now.
 
-While agents work in iTerm2, **the Deck** shows one card for each of them over the window. If you allow QotaFolio to read iTerm2's panes, the cards sit on the agents' own rows. It stores none of the text it reads. Drag the Deck where you want it, or double-click it to send it home. **Settings → General → Agents** turns it off.
+While agents work in iTerm2, **the Deck** shows one card for each of them over the window. If you allow QotaFolio to read iTerm2's panes, the cards sit on the agents' own rows. It stores none of the text it reads. Drag the Deck where you want it, or double-click it to send it home. **Settings → General → Agents** turns it off or on for every session. For one session, type `/deck` there. You can also hide its Deck with the button that shows on the Deck while your pointer is over it, and `/deck` brings it back. A session keeps your choice until you quit that Claude Code or change the switch in Settings.
 
 The projection rests on a record of how much work your sessions and their agents do, which QotaFolio keeps while Claude Code is connected. The record stays on your Mac.
 

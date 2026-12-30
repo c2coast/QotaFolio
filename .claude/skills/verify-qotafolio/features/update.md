@@ -1,6 +1,6 @@
 # Updates
 
-QotaFolio installs each new version by itself, with no question and no window. Sparkle looks every hour, downloads and prepares the new version, and hands the app the install. The app installs at once unless the person is using its panel or windows, or a sign-in waits on him in the browser, and then at the first moment none holds. Sparkle quits the app through its own quit, swaps the bundle, and starts the new version. An open Claude Code session loads the new plugin by itself. `qfv update` shows all of this on a scratch copy of a lane's build, under the real Sparkle, before a version goes to the public feed.
+QotaFolio installs each new version by itself, with no question and no window. Sparkle looks every hour, downloads and prepares the new version, and hands the app the install. The app installs at once unless the person is using its panel or windows, or a sign-in waits on him in the browser, and then at the first moment none holds. Sparkle quits the app through its own quit, swaps the bundle, and starts the new version. An open Claude Code session loads the new plugin by itself. `qfv update` shows all of this on a scratch copy of a lane's build, under the real Sparkle. `docs/release/README.md` says which of its two runs a release calls for.
 
 ## Sub-features
 

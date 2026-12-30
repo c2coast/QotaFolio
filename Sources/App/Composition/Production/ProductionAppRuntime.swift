@@ -34,7 +34,7 @@ final class ProductionAppRuntime {
     private let statusItem: StatusItemController
     private let panelController: any PanelToggling
     private let uninstall: Uninstall
-    /// The one place that says whether a Deck may be on screen.
+    /// The one place that says whether each session's Deck may be on screen.
     let deckSwitch: DeckSwitch
     /// The Health list as the panel's first steps and Settings read it. `AppContainer` attaches its reading.
     let health: HealthBoard
@@ -152,9 +152,9 @@ final class ProductionAppRuntime {
         let stripPreferences = StripPreferences(defaults: .standard)
         // A lane's app runs a hub too, so a lane shows no Deck unless its launch asks.
         #if DEBUG
-        let deckSwitch = DeckSwitch(defaults: .standard, allowedHere: edges.photography?.showsDeck ?? true)
+        let deckSwitch = DeckSwitch(defaults: .standard, allowedHere: edges.photography?.showsDeck ?? true, stamp: AppHub.stamp)
         #else
-        let deckSwitch = DeckSwitch(defaults: .standard)
+        let deckSwitch = DeckSwitch(defaults: .standard, stamp: AppHub.stamp)
         #endif
         // At each launch a link of QotaFolio's is pointed at this app again, so a moved app stays connected.
         let claudeCode = edges.claudeHome.map { ClaudeCodeConnection(app: Bundle.main.bundleURL, home: $0) }
