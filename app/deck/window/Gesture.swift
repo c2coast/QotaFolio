@@ -1,9 +1,13 @@
 import CoreGraphics
 import Foundation
+import Kit
 
-/// What a press on the Deck does: the whole Deck moves it, a band along each edge resizes that edge, and a square
-/// in each corner resizes both edges. A flat list of nine, so a zone that cannot happen cannot be written.
+/// What a press on the Deck does: the whole Deck moves it, a band along each edge resizes that edge, a square in each
+/// corner resizes both edges, and the hide button, while it shows, takes the top right corner's place and hides it. A flat
+/// list of ten, so a zone that cannot happen cannot be written.
 public nonisolated enum Zone: Equatable, Sendable, CaseIterable {
+    /// The hide button. A press here starts no `Gesture`: it hides the Deck when it is let go here too.
+    case hide
     case move
     case left, right, bottom, top
     case bottomLeft, bottomRight, topLeft, topRight
@@ -12,10 +16,42 @@ public nonisolated enum Zone: Equatable, Sendable, CaseIterable {
     public static let edgeBand: Double = 6
     public static let cornerSquare: Double = 16
 
+    /// How far the hide button's square lies from the Deck's top edge and from its right edge: the least whole number
+    /// of points at which the disc in it lies inside the glass's round corner. The corner is an arc of radius R, and the
+    /// disc has radius r. The disc touches the arc from inside when their centres are R - r apart, on the corner's
+    /// diagonal, so by (R - r) / √2 along each edge. The disc's edge is then R - r - (R - r) / √2 from the Deck's. With
+    /// R 18 and r 8 that is 10 - 7.07 = 2.93, so 3.
+    static let hideInset: Double = {
+        let apart = Tokens.DeckWindow.corner - Tokens.DeckWindow.hideSize / 2
+        return (apart - apart / 2.0.squareRoot()).rounded(.up)
+    }()
+
+    /// The hide button's square in a Deck of `size`, in the Deck's own space: in the top right corner, inside the
+    /// glass's round corner. Nil in a Deck where it would reach the square of another corner, which is one narrower or
+    /// shorter than 35 points, the inset of 3, the button's 16 and the corner's 16: such a Deck has no button, and
+    /// resizes from all four corners. No Deck on screen is that small, because its smallest cards are 92 by 46 in a
+    /// grid with 8 around it.
+    public static func hideSquare(in size: CGSize) -> CGRect? {
+        let side = Tokens.DeckWindow.hideSize
+        let square = CGRect(x: size.width - hideInset - side, y: size.height - hideInset - side, width: side, height: side)
+        return square.minX >= cornerSquare && square.minY >= cornerSquare ? square : nil
+    }
+
     /// The zone under a point in the Deck, which is `size` big. The point is in the Deck's own space: its origin at
-    /// the Deck's bottom left, y growing up. A point outside the Deck is in no zone.
-    public static func at(_ point: CGPoint, in size: CGSize) -> Zone? {
+    /// the Deck's bottom left, y growing up. A point outside the Deck is in no zone. `hideShows` says whether the hide
+    /// button is on the Deck now: a press where a person sees no button is a press on the Deck.
+    ///
+    /// While the button shows, the top right corner has no square that resizes both edges. The button's square hides
+    /// the Deck. What is left of the corner's square is a strip 3 wide along the top edge and one along the right edge,
+    /// both inside the edges' bands, and a point there resizes the edge it is nearer to, or the top edge when it is as
+    /// near to both. So each band runs on past the button to the corner, and every other point is as without the button.
+    public static func at(_ point: CGPoint, in size: CGSize, hideShows: Bool) -> Zone? {
         guard point.x >= 0, point.y >= 0, point.x <= size.width, point.y <= size.height else { return nil }
+        if hideShows, let button = hideSquare(in: size) {
+            if button.contains(point) { return .hide }
+            let toRight = size.width - point.x, toTop = size.height - point.y
+            if toRight < cornerSquare, toTop < cornerSquare { return toRight < toTop ? .right : .top }
+        }
         func side(_ p: Double, _ length: Double, _ band: Double) -> (low: Bool, high: Bool) {
             let low = p < band && p <= length - p
             return (low, !low && length - p < band)

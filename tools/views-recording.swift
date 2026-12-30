@@ -102,7 +102,7 @@ import SwiftUI
                                    clock: clock, defaults: defaults),
             panelShortcut: GlobalShortcutStore(defaults: defaults, center: HotKeyCenter()),
             appearance: AppearancePreferences(defaults: defaults), stripShows: StripPreferences(defaults: defaults),
-            deck: DeckSwitch(defaults: defaults), health: health, initialTab: tab
+            deck: DeckSwitch(defaults: defaults, stamp: { _ in nil }), health: health, initialTab: tab
         )
         .environment(\.appClock, clock)
     }

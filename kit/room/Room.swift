@@ -93,6 +93,12 @@ public nonisolated struct Room: Sendable {
         roots.map { SessionWeek($0.session.limits) }
     }
 
+    /// The Claude Code process that leads the room of this process's seat: the seat's own, or its lead's when it is a
+    /// teammate in a pane of its own. Nil when it holds no seat, or the kernel gave no start for that process.
+    public func lead(of pid: Int32) -> ProcessStamp? {
+        seats[pid].flatMap { root(of: $0).session.process }
+    }
+
     public mutating func end(_ pid: Int32) {
         seats[pid] = nil
         number()

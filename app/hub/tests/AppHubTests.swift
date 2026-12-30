@@ -47,6 +47,26 @@ struct AppHubTests {
         await hub.stop()
     }
 
+    /// The ask blocks its thread, so it runs off the main actor, which the host's closure needs.
+    @Test("A word typed after /deck reaches the host on the main actor, and the host's sentence comes back")
+    func deck() async throws {
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphub-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let socket = folder.appending(path: "h.sock")
+        var words: [DeckWord] = []
+        let hub = AppHub(socket: socket, subsystem: "net.c2coast.QotaFolio.tests", spent: { _ in }, deck: { word, process in
+            words.append(word)
+            return "process \(process.pid)"
+        })
+        hub.start()
+        #expect(try await within { Hub.askRoom(socket) == .answer(status: 200, text: HubTests.empty) })
+        let heard = await Task.detached { Hub.ask(socket, "POST /v1/deck?say=off", within: hung) }.value
+        #expect(heard == .answer(status: 200, text: "process \(getpid())"))
+        #expect(words == [.off])
+        await hub.stop()
+    }
+
     /// Three processes post a session each, and the reader reads nothing until the third is answered. One caller is one
     /// process, so each session here is a child `nc`, as in the hub's test of a seat that ends.
     @Test("A reader that reads late gets the newest decks, with every change in them, and then each change after", .timeLimit(.minutes(1)))

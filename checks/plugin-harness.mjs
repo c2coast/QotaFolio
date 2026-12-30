@@ -1,5 +1,5 @@
 // The harness of the plugin's rules: the mod loaded with a hand-made `on` and `$`, and the Mac as the mod sees it.
-// plugin.test.mjs and plugin-limits.test.mjs run on it.
+// Every plugin*.test.mjs runs on it.
 import assert from "node:assert/strict";
 import { register, TOOL } from "../plugin/mod/register.ts";
 
@@ -47,12 +47,14 @@ export const entry = (id, more = {}) => ({
 
 // The Mac as the mod sees it. `run` answers `qota usage`; `qota socket` prints SOCKET. `fetch` answers the
 // app's socket; by default it never answers, as a paused app. `focus` answers the read of the engine's focus.
-// `list` is Claude Code's list of agents, which a test changes as Claude Code would: `spawn` adds an entry.
-export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {}, focus = async () => NO_FOCUS, list = [] }) {
-  const calls = { run: [], registered: [], fetch: [], timers: [], state: [], lists: 0 };
+// `list` is Claude Code's list of agents, which a test changes as Claude Code would: `spawn` adds an entry. `command`
+// answers the registration of `/deck`, which Claude Code refuses when the person has a command of that name.
+export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {}, focus = async () => NO_FOCUS, list = [], command = async () => {} }) {
+  const calls = { run: [], registered: [], commands: [], fetch: [], timers: [], state: [], lists: 0 };
   const link = { real }; // where ~/.local/bin/qota leads: a test may change it, as opening QotaFolio does
   const allowed = {
     tool: { register: async (tool) => void calls.registered.push(tool) },
+    command: { register: async (spec) => (calls.commands.push(spec), command(spec)) },
     env: { get: async (name) => (name === "HOME" ? HOME : assert.fail(`${MOD} read the variable ${name}.`)) },
     fs: {
       stat: async (path, options) =>
@@ -109,6 +111,12 @@ export const answer = async (state) => hook("tool.call", TOOL)(state.$, {}, null
 
 export const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+};
+/** Lets the time of every timer pass, once each. */
+export const elapse = async (state) => {
+  await settle();
+  for (const fire of state.calls.timers.splice(0)) fire();
+  await settle();
 };
 export const begin = async (state) => {
   await hook("session.start")(state.$, { cwd: "/work" }, async (e) => e);

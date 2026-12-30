@@ -1,5 +1,6 @@
 import AppKit
 import DeckHost
+import DeckPanel
 import DeckProof
 import Foundation
 import Kit
@@ -39,7 +40,7 @@ enum ReplayTool {
 
     static let usage = """
         tools/replay <recording> [--post <n|busy|failed|last>] --json
-        tools/replay <recording> [--post <n|busy|failed|last>] --draw <width>x<height> [--look <light|dark>[,contrast][,transparency]] [--picture <file.png>]
+        tools/replay <recording> [--post <n|busy|failed|last>] --draw <width>x<height> [--look <light|dark>[,contrast][,transparency]] [--pointer] [--picture <file.png>]
         tools/replay <recording> [--post <n|busy|failed|last>] --perf [<width>x<height>]
         tools/replay <recording> --over-iterm [<seconds>] [--perf] [--frames]
         tools/replay --read-frames <file.json>
@@ -79,6 +80,7 @@ enum ReplayTool {
         var folder: String?
         var over: Double?
         var frames = false
+        var pointer = false
         while !args.isEmpty {
             let arg = args.removeFirst()
             switch arg {
@@ -101,6 +103,7 @@ enum ReplayTool {
                     args.removeFirst()
                 }
             case "--frames": frames = true
+            case "--pointer": pointer = true
             case "--read-frames":
                 guard let path = args.first else { fail("--read-frames takes the path of a JSON file of frames.") }
                 mode = .readFrames(path)
@@ -145,9 +148,9 @@ enum ReplayTool {
         case .json:
             print(recording.cards(after: post).json(pretty: true))
         case .draw(let size):
-            let name = "\(recording.name)-\(post)-\(Int(size.width))x\(Int(size.height))-\(look.scheme == .dark ? "dark" : "light")"
+            let name = "\(recording.name)-\(post)-\(Int(size.width))x\(Int(size.height))-\(look.scheme == .dark ? "dark" : "light")\(pointer ? "-pointer" : "")"
             let file = picture.map { URL(filePath: $0) } ?? Proof.root.appending(path: ".build/replay/\(name).png")
-            run { try await draw(recording, post: post, size: size, look: look, picture: file) }
+            run { try await draw(recording, post: post, size: size, look: look, pointer: pointer, picture: file) }
         case .perf(let size):
             run { try await perf(recording, post: post, size: size) }
         case .overITerm(let hold, let perf, let frames):
@@ -192,12 +195,12 @@ enum ReplayTool {
     }
 
     @MainActor
-    static func draw(_ recording: Recording, post: Int, size: CGSize, look: Look, picture: URL) async throws -> Verdict {
+    static func draw(_ recording: Recording, post: Int, size: CGSize, look: Look, pointer: Bool, picture: URL) async throws -> Verdict {
         let drawn = try await Proof.draw(recording, after: post, size: size, look: look, picture: true)
         print("\(recording.name), after post \(post) of \(recording.count), at \(Int(size.width)) by \(Int(size.height)), \(look.scheme == .dark ? "dark" : "light"): \(drawn.cards.count) cards")
         print(drawn.table)
         try FileManager.default.createDirectory(at: picture.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try drawn.picture?.write(to: picture)
+        try (pointer ? drawn.picture.flatMap { underPointer($0, size: size, look: look) } : drawn.picture)?.write(to: picture)
         print("The picture is \(picture.path).")
         let failing = drawn.questions.filter(\.must).compactMap { question -> String? in
             let n = drawn.cards.filter { $0.answers[question.id] == .no }.count
@@ -205,6 +208,23 @@ enum ReplayTool {
         }
         let refused = drawn.refused.isEmpty ? [] : ["\(drawn.refused.count) refused"]
         return drawn.passes ? .pass() : .fail((failing + refused).joined(separator: ", "))
+    }
+
+    /// The Deck with the pointer on it: the page's picture, cut to the glass's round corners, and over it what the panel
+    /// itself draws there, the hide button.
+    @MainActor
+    static func underPointer(_ page: Data, size: CGSize, look: Look) -> Data? {
+        guard let page = NSBitmapImageRep(data: page)?.cgImage, let over = Panel.overPage(size: size, look: look),
+              let context = CGContext(data: nil, width: page.width, height: page.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        let whole = CGRect(x: 0, y: 0, width: page.width, height: page.height)
+        let corner = Tokens.DeckWindow.corner * Double(DeckHost.pixelsPerPoint)
+        context.addPath(CGPath(roundedRect: whole, cornerWidth: corner, cornerHeight: corner, transform: nil))
+        context.clip()
+        context.draw(page, in: whole)
+        context.draw(over, in: whole)
+        return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
     }
 
     @MainActor

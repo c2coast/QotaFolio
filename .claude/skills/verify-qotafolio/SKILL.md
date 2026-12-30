@@ -63,7 +63,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 "$Q" room --link             # every session through ~/.claude/skills/qotafolio into a copy of the lane's bundle, then a swap of the bundle
 ```
 
-`room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered, the week each post told the hub, the account the `usage` tool marks, the projection it gives for a launch, and the decks the hub told the app of, with each session's focus. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
+`room` launches no app. It runs the app's real hub at the lane's socket and Claude Code sessions on a stand-in model with the worktree's plugin and the lane's `qota`, and holds what `qota room` and the `room` tool answered, the week each post told the hub, the account the `usage` tool marks, the projection it gives for a launch, the decks the hub told the app of, with each session's focus, and each `/deck` typed in a session, with the sentence on its screen. It prints a line for each check, not JSON. [features/room.md](features/room.md) is its recipe.
 
 With `--link`, each session gets the plugin as a person's Claude Code does once Connect is pressed, through the link into a copy of the lane's app, and a last session holds that an open session loads the new plugin by itself when the bundle is replaced, as an update replaces it.
 

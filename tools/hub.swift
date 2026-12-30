@@ -22,6 +22,11 @@ import Store
 /// milliseconds, then for each session's deck a space, its session id, its focus and its count of cards, joined by
 /// `:`. A change that leaves no deck is the time alone.
 ///
+/// `/deck` typed in a session is answered as the app answers it, by Kit's `DeckChoices`, on choices of the tool's own that
+/// start with every session's Deck on. `--press-log <file>` writes one line for each: the Mac's time in epoch
+/// milliseconds, the id of the process whose Deck it turns, the word, `flip`, `on` or `off`, and what the Deck then is,
+/// `on` or `off`. A word that `/deck` does not take turns nothing, so it has no line.
+///
 /// `--store <file>` keeps what each post spent in a store at that path, made new, through the Recorder's `add(_:)`, as
 /// the app keeps it: its `spend` and `agentRun` tables can then be read with `sqlite3`. Every write is in the store
 /// when the tool has stopped.
@@ -33,12 +38,12 @@ enum HubTool {
         var rest = arguments.dropFirst()
         let health = rest.last == "--health"
         if health { rest = rest.dropLast() }
-        while rest.count >= 2, let flag = rest.first, ["--work-log", "--deck-log", "--store"].contains(flag), logs[flag] == nil {
+        while rest.count >= 2, let flag = rest.first, ["--work-log", "--deck-log", "--press-log", "--store"].contains(flag), logs[flag] == nil {
             logs[flag] = rest.dropFirst().first
             rest = rest.dropFirst(2)
         }
         guard let path = arguments.first, !path.hasPrefix("-"), rest.isEmpty else {
-            say("usage: tools/hub <socket path> [--work-log <file>] [--deck-log <file>] [--store <file>] [--health]")
+            say("usage: tools/hub <socket path> [--work-log <file>] [--deck-log <file>] [--press-log <file>] [--store <file>] [--health]")
             exit(64)
         }
         let socket = URL(filePath: path)
@@ -48,6 +53,7 @@ enum HubTool {
         let changed: (@Sendable ([Deck]) -> Void)? = deckLog.map { log in
             { @Sendable decks in log.add(decks.map { " \($0.session):\($0.focus):\($0.cards.cards.count)" }.joined()) }
         }
+        let presses = Presses(log: logs["--press-log"].map { WorkLog(path: $0) })
         let refused: @Sendable (SessionPost.Refused) -> Void = { row in say("tools/hub: skipped a row of agent \(row.id ?? "with no id"): \(row.why)") }
         let recorder: Recorder?
         do {
@@ -66,7 +72,8 @@ enum HubTool {
                 do { try await recorder?.add(one) } catch { say("tools/hub: the store did not keep what a post spent: \(error)") }
             }
         }
-        let hub = Hub(socket: socket, posted: posted, spent: { spent.yield($0) }, refused: refused, changed: changed, health: health ? standInHealth : nil)
+        let hub = Hub(socket: socket, posted: posted, spent: { spent.yield($0) }, refused: refused, changed: changed,
+                      health: health ? standInHealth : nil, deck: { await presses.take($0, for: $1) })
         do {
             try await hub.start()
         } catch {
@@ -111,6 +118,21 @@ enum HubTool {
 
     static func say(_ line: String) {
         FileHandle.standardError.write(Data((line + "\n").utf8))
+    }
+}
+
+/// What `/deck` turns: Kit's rule, on choices that live as long as the tool.
+actor Presses {
+    private var choices = DeckChoices(byDefault: true)
+    private let log: WorkLog?
+
+    init(log: WorkLog?) { self.log = log }
+
+    /// Takes one press, logs it, and returns the sentence the person reads.
+    func take(_ word: DeckWord, for process: ProcessStamp) -> String {
+        let said = choices.take(word, for: process)
+        log?.add(" \(process.pid) \(word) \(choices.shows(process) ? "on" : "off")")
+        return said
     }
 }
 

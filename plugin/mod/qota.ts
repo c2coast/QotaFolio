@@ -5,22 +5,23 @@ export const WAIT_MS = 4000
 /** What any `qota` verb says when the app's command did not answer within its wait. */
 export const TOO_SLOW = `QotaFolio did not answer within ${WAIT_MS / 1000} seconds.`
 
-export const NOT_INSTALLED =
-  'QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again.'
-export const notOurs = (what: string): string => `~/.local/bin/qota is not QotaFolio's command, so ${what} cannot be read.`
+/** The words of one who asks the app, for the sentences that say why there is no answer: what then cannot be done, how
+ * a failure begins, and what to do once QotaFolio is open. */
+export type Words = { cannot: string; failed: string; again: string }
 
-/** The words a caller says when `qota` cannot answer: what it asks for, and what it says of a failure. */
-export type Words = { what: string; failed: string }
+export const notInstalled = (words: Words): string =>
+  `QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ${words.again}.`
+const notOurs = (words: Words): string => `~/.local/bin/qota is not QotaFolio's command, so ${words.cannot}.`
 
 /** The `qota` the link leads to, or the sentence that says why there is none. */
 async function findQota($: any, words: Words): Promise<{ qota: string } | { refused: string }> {
   const home = await $.env.get('HOME')
-  if (!home) return { refused: NOT_INSTALLED }
+  if (!home) return { refused: notInstalled(words) }
   // A missing path rejects, and a dangling link answers with no realPath.
   const found = await $.fs.stat(`${home}/.local/bin/qota`, { resolve: true }).catch(() => undefined)
   const qota: string | undefined = found?.realPath
-  if (qota === undefined) return { refused: NOT_INSTALLED }
-  if (!qota.endsWith('.app/Contents/MacOS/qota')) return { refused: notOurs(words.what) }
+  if (qota === undefined) return { refused: notInstalled(words) }
+  if (!qota.endsWith('.app/Contents/MacOS/qota')) return { refused: notOurs(words) }
   return { qota }
 }
 
