@@ -125,6 +125,7 @@ test("while an agent of the list is at work a post goes once a second, the repor
   const state = mac({ run: no, fetch: answers() });
   await begin(state);
   await spawn(state, "a1");
+  assert.deepEqual(state.calls.timers.map((t) => t.ms), [100], "the next post waits for the gap between posts");
   await drain(state, 1);
   assert.deepEqual(state.calls.timers.filter((t) => !t.cancelled).map((t) => t.ms), [1000], "a1 is at work: the next post in a second");
   // Inside the agent.report hook Claude Code's list still says running, and just after it says completed.
