@@ -1,13 +1,15 @@
 import Foundation
 
-/// The stretches of an account's readings that a price is taken over, and the price.
+/// The pieces of an account's readings that its work is measured over, and what a point takes over the latest of them.
 ///
-/// A percent is read whole. So a rise carries the work since the rise before it, and work since the last rise shows in
-/// no rise yet. A stretch that began or ended between two rises would count work without its points, or points without
-/// their work. A piece therefore runs from one rise of a meter to the next.
+/// A meter moves in steps, of a tenth of a percent or of a whole one. So a rise carries the work since the rise before it,
+/// and work since the last rise shows in no rise yet. A stretch that began or ended between two rises would count work
+/// without its points, or points without their work. A piece therefore runs from one rise of a meter to the next.
 extension Meters {
-    /// How many points of the week a price goes back over, and the fewest it stands on.
-    static let pointsBack = 5.0, fewestPoints = 2.0
+    /// How many points of the week the session's measure goes back over.
+    static let pointsBack = 5.0
+    /// The fewest points of the week that a price or the session's measure stands on.
+    static let fewestPoints = 2.0
     /// The least that pieces hold when they hold anything, a cent or a hundredth of a point. Sums that cancel leave less.
     static let leastAmount = 0.01
 
@@ -40,16 +42,19 @@ extension Meters {
         return zip(piece, piece.dropFirst()).reduce(0) { $0 + max(0, used[$1.1] - used[$1.0]) }
     }
 
+    /// Whether so many points are held. Ten tenths do not add up to 1 in a `Double`, so a thousandth less counts as held.
+    static func holds(_ points: Double, _ least: Double) -> Bool { points >= least - 0.001 }
+
     /// What one point has lately taken: the amount over the points of the newest pieces, back until they hold five
     /// points. None under two points, and none when the pieces hold no amount.
     static func perPoint(
         _ pieces: [ClosedRange<Int>], amount: (ClosedRange<Int>) -> Double, points: (ClosedRange<Int>) -> Double
     ) -> Double? {
         var held = (amount: 0.0, points: 0.0)
-        for piece in pieces.reversed() where held.points < pointsBack {
+        for piece in pieces.reversed() where !holds(held.points, pointsBack) {
             held.amount += amount(piece)
             held.points += points(piece)
         }
-        return held.points >= fewestPoints && held.amount >= leastAmount ? held.amount / held.points : nil
+        return holds(held.points, fewestPoints) && held.amount >= leastAmount ? held.amount / held.points : nil
     }
 }

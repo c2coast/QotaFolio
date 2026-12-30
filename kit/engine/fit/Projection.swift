@@ -69,7 +69,23 @@ struct Projection {
 
     /// Whether the account has a price of its own for any model.
     func hasPrice(_ account: AccountID) -> Bool {
-        prices[account].map { $0.own != nil || $0.others != nil } ?? false
+        prices[account].map { $0.own.price != nil || $0.others.price != nil } ?? false
+    }
+
+    /// The parts whose price on the account is that of other work there, because the account's record holds too little of
+    /// their own to tell the two apart. The other work is Opus's for Sonnet, and Sonnet's for any other.
+    func sharing(on account: AccountID) -> [Part] {
+        parts.filter { part in
+            guard let (window, column) = prices[account]?.place(of: part.group.family), case .shared(_, fewer: column) = window.price else { return false }
+            return true
+        }
+    }
+
+    /// When the account began to count work at a new rate, when a figure stands on under five points since. The later
+    /// moment, when both of its prices began again.
+    func newRate(on account: AccountID) -> Date? {
+        let windows = parts.compactMap { prices[account]?.place(of: $0.group.family).window }
+        return windows.filter { !Meters.holds($0.points, 5) }.compactMap(\.step).max().map(Date.init(timeIntervalSince1970:))
     }
 }
 
