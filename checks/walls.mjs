@@ -84,7 +84,7 @@ export const walls = [
   {
     folder: "app/views/panel/tests/",
     imports: ["QotaFolioKit", "Testing"],
-    importFix: "The panel's tests work out where the list scrolls on numbers made up in the test, and need nothing else.",
+    importFix: "The panel's tests work out where the list scrolls and how wide a card's columns are, on numbers made up in the test, and need nothing else.",
     calls: [],
   },
   {
