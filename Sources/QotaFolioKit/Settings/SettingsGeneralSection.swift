@@ -178,7 +178,7 @@ public struct SettingsGeneralSection: View {
                 Toggle("Show the Deck over iTerm2", isOn: Binding(get: { deck.wanted }, set: { deck.wanted = $0 }))
                     .accessibilityIdentifier(SettingsAXIdentifiers.deck)
 
-                Text("While Claude Code agents work, one card for each agent sits over the bottom of the iTerm2 window that runs them. This is the setting for every session. Type /deck in a Claude Code session to turn its Deck off or on there.")
+                Text("While Claude Code agents work, one card for each agent sits over the bottom of the iTerm2 window that runs them. This is the default for every session. Type /deck in a Claude Code session to turn its Deck off or on there.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 

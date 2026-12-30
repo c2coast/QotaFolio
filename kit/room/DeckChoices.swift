@@ -2,7 +2,7 @@
 /// turned against it by typing `/deck` or with the hide button on the Deck. A Deck that may show still shows only while
 /// its session has agents.
 ///
-/// A session is its Claude Code process, by its stamp, so a choice lasts exactly as long as that Claude Code: through
+/// A session is its Claude Code process, by its stamp, so a choice lasts as long as that Claude Code, unless Settings' switch is set meanwhile: through
 /// a `/clear`, a reload of the plugin and a restart of the app. A choice is kept only as a session's place in
 /// `against`, so one that equals the default cannot be written down, and that session follows Settings again.
 public nonisolated struct DeckChoices: Equatable, Sendable {

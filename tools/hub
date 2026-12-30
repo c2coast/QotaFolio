@@ -14,7 +14,7 @@
 # file is made new at the start.
 #
 # /deck typed in a session is answered with Kit's own rule, on choices of the tool's own that start with every session's
-# Deck on. --press-log writes one line for each: epoch milliseconds, the id of the process whose Deck it turns, the word
+# Deck on. --press-log writes one line for each that it takes: epoch milliseconds, the id of the process whose Deck it turns, the word
 # (flip, on or off), and what the Deck then is (on or off). The file is made new at the start.
 #
 # --health answers GET /v1/health for a stand-in Mac, which the head of tools/hub.swift describes.

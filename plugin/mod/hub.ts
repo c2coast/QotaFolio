@@ -22,13 +22,14 @@ export const TICK_MS = 1000
 export const ASK_AGAIN_MS = 30_000
 
 const TOO_LATE = `QotaFolio did not answer within ${ASK_MS / 1000} seconds.`
-/** The words of a question, with the sentence for an app too old to know it. */
-type Asking = Words & { outdated: string }
+/** The words of a question, with the sentence for an app too old to know it and the one for an app that answers late. */
+type Asking = Words & { outdated: string; late: string }
 const ROOM: Asking = {
   cannot: 'the room cannot be read',
   failed: 'QotaFolio could not read the room',
   again: 'ask again',
   outdated: 'QotaFolio is older than this plugin and must be updated before the room can be read.',
+  late: TOO_LATE,
 }
 // The plugin lies in the app's own bundle, so for a person the older app is one that still runs after a newer one took
 // its place on the disk.
@@ -37,6 +38,8 @@ const DECK: Asking = {
   failed: 'QotaFolio could not turn the Deck off or on',
   again: 'type /deck again',
   outdated: 'QotaFolio is older than its plugin and does not know /deck. Quit QotaFolio and open it again, or update it, then type /deck again.',
+  // The app may take a press it answers late, and a second /deck would then turn the Deck back.
+  late: `${TOO_LATE} Look at the Deck before you type /deck again.`,
 }
 
 /** What a session says of itself in each post. `loaded` is when this copy of the mod started: after Claude Code loads
@@ -362,8 +365,9 @@ function inTime<T>($: any, work: Promise<T>): Promise<T | undefined> {
 }
 
 /** The app's text for one question, or the one sentence that says why there is none. The session posts its Room first,
- * so that the hub answers with it as it is now, and knows whose room this process sits in. An app that does not take
- * that post in time is asked nothing, so that no `/deck` reaches it after the person has read that it did not answer. */
+ * so that the hub answers with it as it is now, and knows whose room this process sits in. An app that answers
+ * late may still take what it was asked: the hub's queue takes a press while the app's main thread is busy. So the late
+ * sentence of `/deck` says to look at the Deck first. */
 async function question($: any, hub: Hub | undefined, words: Asking, method: 'GET' | 'POST', target: string): Promise<string> {
   if (!hub) return notInstalled(words)
   const found = await reach($, hub, 0, words)
@@ -375,7 +379,7 @@ async function question($: any, hub: Hub | undefined, words: Asking, method: 'GE
     for (let i = 0; i < 3 && hub.flight; i++) await hub.flight
     return true
   }
-  if (!(await inTime($, posted()))) return TOO_LATE
+  if (!(await inTime($, posted()))) return words.late
   if (hub.outdated) return words.outdated
   let answer: { status: number; text: string } | undefined
   try {
@@ -386,10 +390,10 @@ async function question($: any, hub: Hub | undefined, words: Asking, method: 'GE
     // within 3000ms" for an app that does not answer.
     const message = String(err?.message ?? err)
     if (/failed: (ENOENT|ECONNREFUSED)\b/.test(message)) return `QotaFolio is not running, so ${words.cannot}. Open QotaFolio, then ${words.again}.`
-    if (/aborted: no complete answer within/.test(message)) return TOO_LATE
+    if (/aborted: no complete answer within/.test(message)) return words.late
     return `${words.failed}: ${message.split(/ (?:failed|aborted): /).pop()!.split('\n')[0]}`
   }
-  if (!answer) return TOO_LATE
+  if (!answer) return words.late
   if (answer.status === 200) return answer.text
   if (answer.status === 404) return words.outdated // a question the app does not know
   return `${words.failed}: ${answer.text.split('\n')[0]!.trim() || `the app answered ${answer.status}.`}`

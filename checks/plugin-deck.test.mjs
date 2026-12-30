@@ -78,7 +78,7 @@ for (const [what, there, said] of [
   ["the qota is not an app's", { real: "/opt/homebrew/bin/qota" }, "~/.local/bin/qota is not QotaFolio's command, so the Deck cannot be turned off or on."],
   ["there is no socket file", { fetch: failed("failed: ENOENT: ENOENT: Was there a typo?") }, NOT_RUNNING],
   ["nobody listens at the socket", { fetch: failed("failed: ECONNREFUSED: ECONNREFUSED") }, NOT_RUNNING],
-  ["the app does not answer", { fetch: failed("aborted: no complete answer within 3000ms") }, "QotaFolio did not answer within 3 seconds."],
+  ["the app does not answer", { fetch: failed("aborted: no complete answer within 3000ms") }, "QotaFolio did not answer within 3 seconds. Look at the Deck before you type /deck again."],
   ["the app is older than its plugin", { fetch: says("QotaFolio has no question POST /v1/deck.\n", 404) }, OLDER],
   ["the app is so old that it refuses the session's post", { fetch: async () => ({ status: 410, text: "" }) }, OLDER],
   ["the app refuses the question", { fetch: says("The process that asked has ended.\n", 400) }, "QotaFolio could not turn the Deck off or on: The process that asked has ended."],
@@ -91,7 +91,7 @@ for (const [what, there, said] of [
 
 // Claude Code 2.1.332 ignores a request's timeout and waits thirty seconds, and skips the hook of a command after ten
 // with a line for a programmer. So the mod keeps its own time.
-test("an app that hangs is given three seconds, and a press it did not take in time never reaches it", async () => {
+test("an app that hangs is given three seconds, and the person is told to look at the Deck before he types /deck again", async () => {
   const held = [];
   const state = mac({ run: noUsage, fetch: () => new Promise((answer) => held.push(answer)) });
   await begin(state);
@@ -99,7 +99,7 @@ test("an app that hangs is given three seconds, and a press it did not take in t
   await settle();
   assert.deepEqual(state.calls.timers.filter((t) => !t.cancelled).map((t) => t.ms), [3000]);
   await elapse(state);
-  assert.deepEqual(await said, { text: "QotaFolio did not answer within 3 seconds.", isTextDisplayOnly: true });
+  assert.deepEqual(await said, { text: "QotaFolio did not answer within 3 seconds. Look at the Deck before you type /deck again.", isTextDisplayOnly: true });
   // The app wakes, and takes the posts it was sent.
   for (let i = 0; i < 3; i++) {
     for (const answer of held.splice(0)) answer({ status: 200, text: '{"want":[]}' });
@@ -113,7 +113,7 @@ test("an app that takes the session's post and hangs on the press is given three
   await begin(state);
   const said = hook("command.run")(state.$, { command: "deck", args: "off" }, null);
   await elapse(state);
-  assert.equal((await said).text, "QotaFolio did not answer within 3 seconds.");
+  assert.equal((await said).text, "QotaFolio did not answer within 3 seconds. Look at the Deck before you type /deck again.");
 });
 
 test("a session that began before QotaFolio was opened finds it at the next /deck", async () => {
