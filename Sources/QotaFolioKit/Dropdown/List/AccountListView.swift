@@ -238,7 +238,6 @@ public struct AccountListView: View {
             mutationBlocked: catalog.loadState == .unreadable,
             flowBlocked: renderableFlow(addFlow.activeFlow) != nil,
             rename: { accountPrompt.ask(.rename(account.id)) },
-            // A press that starts no sign-in has an answer, and the card it was made on prints it.
             reconnect: { reconnect(account.id) },
             moveToTop: { move(account: account, toGap: 0, in: accounts) },
             moveUp: { move(account: account, toGap: index - 1, in: accounts) },

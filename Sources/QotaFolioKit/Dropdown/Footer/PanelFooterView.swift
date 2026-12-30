@@ -67,7 +67,6 @@ public struct PanelFooterView: View {
         .contentShape(Rectangle())
     }
 
-    /// Refresh, the cards' density, Settings and Quit behind one button.
     private var moreMenu: some View {
         Menu {
             Button(refreshLabel) {

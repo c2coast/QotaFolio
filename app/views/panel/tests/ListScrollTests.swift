@@ -9,8 +9,8 @@ struct ListScrollTests {
         list.offset(showing: card, margin: 12, maxHeight: 704)
     }
 
-    /// Twenty lines are 617 points, and the eighteenth, opened from 28 points to 352, makes the list's content 973. It
-    /// lies from 539 to 891, so with its margin it ends at 903, and 903 - 660 = 243.
+    /// The list's content is 973 points and the slab shows 660 of them. The opened card lies from 539 to 891, so with its
+    /// margin it ends at 903, and 903 - 660 = 243.
     @Test("A card that opens below the fold scrolls until its bottom shows, and no further")
     func belowTheFold() {
         #expect(Self.offset(ListScroll(offset: 0, contentHeight: 973, footerHeight: 44), 539...891) == 243)
@@ -33,23 +33,23 @@ struct ListScrollTests {
         #expect(Self.offset(ListScroll(offset: 900, contentHeight: 2000, footerHeight: 44), 500...1200) == 488)
     }
 
-    /// The last card ends 12 points before the content does, so the end is as far as the list goes. The first starts 12
-    /// points in, so the start is.
+    /// The last card ends 8 points before the content does, nearer than its margin, so the end is as far as the list goes.
+    /// The first starts 5 points in, so the start is.
     @Test("The first card and the last scroll to the list's ends, and not past them")
     func ends() {
         #expect(Self.offset(ListScroll(offset: 0, contentHeight: 973, footerHeight: 44), 620...965) == 973 - 660)
         #expect(Self.offset(ListScroll(offset: 200, contentHeight: 973, footerHeight: 44), 5...340) == 0)
     }
 
-    /// Three lines are high enough for a slab of 143 points, and the last of them opened makes a content of 440. The slab
-    /// is still growing to it, and will show it whole.
+    /// A short list whose last card has opened has a content of 440 points, which the slab can show whole. The slab is
+    /// still growing to it.
     @Test("A short list that grows to show the whole card scrolls nothing")
     func shortList() {
         #expect(Self.offset(ListScroll(offset: 0, contentHeight: 440, footerHeight: 44), 74...428) == 0)
     }
 
-    /// Twenty lines are 617 points and all show, so the list can only stand at its start. A list of 973 can stand
-    /// anywhere up to 973 - 660 = 313.
+    /// A content of 617 points all shows, so the list can only stand at its start. A content of 973 can stand anywhere up
+    /// to 973 - 660 = 313.
     @Test("The nearest offset a list can have is the one asked for, or its end")
     func nearest() {
         #expect(ListScroll(offset: 243, contentHeight: 617, footerHeight: 44).offset(nearest: 100, maxHeight: 704) == 0)

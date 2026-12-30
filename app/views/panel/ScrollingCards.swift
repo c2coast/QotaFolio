@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The scrolling of the panel's list, which a card asks to show it when it opens.
 ///
-/// A `ScrollPosition` told to scroll in an animation goes on a curve and at a moment of AppKit's own: the card opened
-/// first and the list followed an eighth of a second behind. So the list is told where to be on every frame, by the
+/// A `ScrollPosition` told to scroll in an animation goes on a curve and at a moment of AppKit's own: the card opens
+/// first and the list follows an eighth of a second behind. So the list is told where to be on every frame, by the
 /// spring that opens the card, and the two are one motion.
 @MainActor @Observable final class CardScroll {
     fileprivate var position = ScrollPosition()

@@ -105,10 +105,9 @@ struct MoreActionsMenu: View {
 
     /// What VoiceOver says when it reaches this button.
     ///
-    /// The account's name is in it. Five of these buttons sit in one list, each opens a menu whose
-    /// last item removes an account, and the tree that tells them apart tells them apart by
-    /// identifier — which VoiceOver never speaks. Measured in the shipping panel with five
-    /// accounts: every one of the five announced "More actions" and nothing else, so a user
+    /// The account's name is in it. Up to twenty of these buttons sit in one list, each opens a menu whose
+    /// last item removes an account, and the tree tells them apart by identifier, which VoiceOver never
+    /// speaks. Without the name every one of them announces "More actions" and nothing else, so a user
     /// arriving at one by rotor or by control navigation could not tell which account they were
     /// about to rename or remove. The tooltip keeps the short wording: a pointer is already on
     /// the row it is asking about.

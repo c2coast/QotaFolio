@@ -126,8 +126,8 @@ struct AccountCard: View {
 
     // MARK: The summary: what the card says, in one element
 
-    /// The header and the rows, spoken as one sentence. The actions menu floats beside the
-    /// header as its own element, and the state's affordance sits under the rows as another.
+    /// The header and the rows, or a line's header alone, spoken as one sentence. A card's actions menu floats
+    /// beside the header as its own element, and the state's affordance is another: under the rows, or beside a line.
     private var summary: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.cardSpacing) {
             header

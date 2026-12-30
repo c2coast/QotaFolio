@@ -3,7 +3,7 @@ import Kit
 /// The form an account's card has on the panel, one of three. The density the person chose says what a closed card
 /// is, and an opened card is the same in both densities.
 nonisolated enum CardFace: Hashable, Sendable {
-    /// Compact and closed: one line, with the account's first limit.
+    /// Compact and closed: one line, with the one limit Kit names for a line.
     case line
     /// Regular and closed: a row for each limit.
     case rows
@@ -23,7 +23,6 @@ nonisolated enum CardFace: Hashable, Sendable {
 }
 
 extension CardDensity {
-    /// The space between two cards.
     nonisolated var cardGap: Double {
         switch self {
         case .regular: Tokens.Panel.cardGap
