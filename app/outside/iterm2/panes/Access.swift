@@ -13,8 +13,17 @@ public nonisolated enum PaneAccess {
     /// Whether the app may read iTerm2's accessibility tree now. It never shows anything, so a caller may ask it as
     /// often as it likes.
     public static var isAllowed: Bool {
-        Asker.this.mayAsk && AXIsProcessTrusted()
+        #if DEBUG
+        if let held { return held }
+        #endif
+        return Asker.this.mayAsk && AXIsProcessTrusted()
     }
+
+    #if DEBUG
+    /// The answer `isAllowed` gives in macOS's place, or none. Only `tools/views` sets it, once, before it draws: macOS
+    /// answers for the terminal that ran the tool, and a picture of the app must not depend on it.
+    nonisolated(unsafe) public static var held: Bool?
+    #endif
 
     /// Whether this program may ask at all: no for a program under the release's identifier that is not the signed
     /// release, which `Asker` refuses, so that it is never allowed whatever the person's switch says.

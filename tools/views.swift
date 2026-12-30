@@ -5,6 +5,7 @@ import Observation
 import QotaFolioCore
 import QotaFolioModel
 import QotaFolioKit
+import Panes
 import SwiftUI
 
 // The Health list's views and Uninstall's screens drawn into PNG files, on Macs described here, with no window on
@@ -288,6 +289,9 @@ enum HeldMac {
         let settings: [String: Any] = ["AppleShowScrollBars": "WhenScrolling", "AppleAccentColor": 4, "AppleLocale": "en_GB", "NSGlassTintAmount": 0.5]
         UserDefaults.standard.setVolatileDomain(settings, forName: UserDefaults.argumentDomain)
         object_setClass(Bundle.main, InstalledBundle.self)
+        // The General tab asks macOS itself whether it may read iTerm2's panes, and macOS answers for the terminal that ran
+        // the tool. The Mac of a recording is set up, so the answer is the one `Launched` gives the Health list.
+        PaneAccess.held = true
         holdPointer()
         holdDisplay()
     }
