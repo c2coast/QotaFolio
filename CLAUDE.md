@@ -1,140 +1,49 @@
 # QotaFolio
 
-QotaFolio is a macOS menu-bar app. It shows how much usage each AI account has left, and when each limit runs out.
+QotaFolio is a macOS menu-bar app. It shows how much usage each AI account has left, and when each limit runs out. The owner decides what the product is, and the work runs on his Mac.
 
-`Sources/`, the old tree, is the live shell of the app: its start-up and wiring, the panel, the menu bar's item, Settings, the add-account screens and the `qota` command. It began as version 1.0.0 and has changed a great deal since. Few rules read it and few tests reach it, so a change there is proved by step 9. The new tree is every other folder. Put new code there. The owner decides what the product is, and the work runs on his Mac.
+This page holds what a session needs whatever its task. It describes no part of the product, because each part says what it is.
 
-This page is a map. The detail is in the comment at the head of each file or type. `project.yml` says which target compiles each folder.
+## Where each thing is said
+
+- **What a part is.** A file or a type says what it is in the comment at its head, and so does each tool of `tools/`. Search the tree for a word you do not know. The head of the code that owns it says what it means.
+- **What code may do.** The rules are the node tests of `checks/`. A rule that reads the source prints a breach as `file:line` and then what to do instead, and the head of a rule says why it exists.
+- **What proves a change.** `checks/proofs.json`, by the paths that the change touches.
+- **How the app is driven as a person drives it.** The verify skill, `.claude/skills/verify-qotafolio/`. Its script is `bin/qfv`, and a recipe is a file of its `features/`.
+- **How the app is built.** `project.yml`, the XcodeGen spec, says which target compiles each folder. `README.md` says how to build without tests.
+- **How a release is made.** `docs/release/README.md`.
+
+## The two trees
+
+`Sources/`, the old tree, is the live shell of the app. Few rules read it and few tests reach it. The new tree is every other folder. Put new code there.
 
 ## What this Mac gives a session
 
 - For Apple work, load the skill `axiom:axiom-guide`. Its specialists are agents, launched as `axiom:<name>`, and `axiom:health-check` audits the whole app. `/apple` says which instrument does each job on this Mac, and its guide `apple-xcode` teaches the compiler's errors after an edit, with no build, and Apple's bridge to Xcode.
 - For how work is done, `/pstack:poteto-mode`. For anything a person looks at, `/ask-emil`. Before you write Swift, `write-swift`.
 
-## The folders
-
-| Path | What it holds |
-|---|---|
-| `Sources/` | The old tree: the app's live shell, the `qota` command and their libraries. |
-| `kit/` | Pure Swift, the target `Kit`: the values, the Engine, what the app says of an account at a moment, the projection of a launch, in `kit/engine/fit/`, the Room and its cards, in `kit/room/`, and the Health list's value and text, in `kit/health/`. It uses Foundation only, and reads no clock and no file. |
-| `providers/` | One folder for each provider. |
-| `plugin/` | The Claude Code plugin, in TypeScript, whose code is the mod, `plugin/mod/`: the tool `usage`, whose answer is what `qota usage` prints; the tool `room`, whose answer is the app's Room; one fixed sentence at the end of the Agent tool's description; the command `/deck`, which turns its session's Deck off or on; and the Room's watch on its session, which posts the whole Room to the app's socket. Every build copies its tracked files into the app's `Contents/Resources/Plugin/`, which Claude Code loads through the plugin's link. |
-| `app/` | The app's code in the new tree, one folder for each part, such as `recorder/`, `vault/`, `collector/`, `hub/`, `health/`, `signin/`, `stage/`, `views/`, `deck/`, `uninstall/`, `updates/` and `outside/`, which holds iTerm2's rules and Claude Code's link. |
-| `deck/` | The Deck's page: static ES modules, in JavaScript and CSS. |
-| `design/` | `tokens.json`: every design value, with its why. `tools/gen` writes the values into Kit's `Tokens`, and into `deck/tokens.css` and `deck/tokens.js`, which the Deck's page reads. |
-| `checks/` | The rules, as node tests. |
-| `tools/` | The tools: `forecast`, the Engine on a history; `migrate`, version 1.0.0's files into a store; `capture`, the answers a store kept; `gen`, the generated files; `standin`, a Claude Code session against a stand-in model, and the casts of `tools/standin-casts/`; `screens`, the fixtures of the rows, from stand-in sessions; `hub`, the app's real hub on a socket it is given; `panes`, iTerm2's panes as the reader of panes reads them; `replay`, a recording of the Room played into the Deck's page; `views`, the panel, Settings, the steps of adding an account, the first steps and Uninstall's screens as PNG files. Each tool says at its head what it does and takes. `release/` is the release lane, and its `publish.sh` holds the steps that make a release public. |
-| `recordings/` | `usage/<name>/`: the recordings the stage runs. `room/<name>/`: a stand-in session's events, as the mod took them, and its posts, each with the app's answer. `three-levels` and `limits` prove the Room, and the six others, each made from the cast of its name, prove the Deck. |
-| `Assets/`, `docs/` | The app icon. The release documents and the pictures in `README.md`. |
-| `project.yml` | The XcodeGen spec of every target, the old tree's libraries `QotaFolioModel` and `QotaFolioCore` with them. It includes the generated `project-providers.yml`. |
-| `.claude/skills/verify-qotafolio/` | The verify skill, which proves the app on the stage with its script `bin/qfv`. |
-
-## The words
-
-- **The old tree** is `Sources/`. **The new tree** is every other folder except `.claude/`.
-- **The app's framework** is `QotaFolioKit`: the app's own code but `Sources/App` and `qota`. It links the libraries. `AppTests`, `HubTests` and `DeckHolderTests` link it, for `@testable`, and every other test links the libraries it tests.
-- **A provider** is a folder `providers/<name>/`. It holds exactly `provider.json`, what the provider is as data, `request.swift`, its usage request, `parse.swift`, its parser, `fixtures/`, `signin/`, its sign-in flow, and `mark.xcassets/`, its mark. `tools/gen` writes the catalog of providers from the folders, so no list outside a folder names a provider.
-- **A reading** is what one poll of an account said: each limit, how much of it is used, and when it resets. **A limit** is the week, a model's week, a session, or another length that a provider sends.
-- **The Engine** forecasts an account's week from its readings. It is in `kit/engine/forecast/`.
-- **The projection** is what `usage` answers when Claude passes it a launch of agents, `FanOut`: the share of each account's limits that the launch is likely to take, from the record of work. `FitText` writes it, and the head of each file of `kit/engine/fit/` holds its rule.
-- **The Recorder** is the one writer of the store, `history.sqlite`. It is the library `Store`. **The record of work** is its two tables of what Claude Code work cost, by migration "4", written in `app/recorder/Spend.swift` and read back in `Work.swift`: `spend`, the dollars for each minute, session's week and model, which every post only adds to, and `agentRun`, each finished agent's first run whole, its model, effort, start, end and cost. A post that says no week adds to neither. **The vault** is the one keeper of the sign-ins. **The Collector** asks each provider for each account's usage, in one loop for each account. **The pace**, in `app/collector/pace/`, is the one function that says when an account is next asked. **The hub** is the app's one socket, `hub.sock` in the support folder: a Claude Code session posts to the Room and sends `/deck` through it, `qota room` and `qota doctor` ask through it, and the app learns the decks from it. Each is a folder of `app/`.
-- **The updater** is `Updater`, in `app/updates/sparkle/`: Sparkle 2.9.4 as the app runs it, and the one code that imports Sparkle. Only the release identity has one, as only it has a login item: a development build would otherwise replace itself with the public release. `qfv update` gives its lane one, on a feed on this Mac. **The switch** is "Update QotaFolio automatically", in Settings' Updates tab. **The install's moment** is `InstallGate`, in `app/updates/`: at once, unless the person is using QotaFolio, with its panel open, a sign-in waiting on him in the browser, or QotaFolio the active app, and then at the first moment none holds.
-- **The Health list** is the ordered list that says what is set up and what has stopped working. **A line** is one value of it, `HealthLine`, in `kit/health/`: what is true now of one part, its state, `ok`, `needsYou`, `broken` or `off`, and **the step** a person takes when there is one. The head of its file says each field, and `HealthLine.Part` lists the parts in order. **The summary**, `HealthLine.summary(of:)`, is the sentence that counts what waits for the person and what stopped. Each line is one file in `app/health/`, a pure function from the fact it reads, and the app's side, `app/health/host/`, reads the facts where the app keeps them.
-- **The Room** is every agent of every Claude Code session that posts to the app, with its model, its effort, its context and what it is doing. **A statement** is what a session says of its agents, **a post** is a statement sent to the hub, and **a seat** is the place in the Room of one Claude Code process. A teammate in a pane of its own has a seat of its own in its lead's room. **What a post spent**, `Spent`, in `kit/room/`, is the rise in dollars since the seat's post before it, by model, and each agent that the post first says has ended. The head of `kit/room/RoomSpent.swift` is the rule. The head of `kit/room/Said.swift` is the contract of a post. Kit keeps the Room in memory, in `kit/room/`, and writes its text once.
-- **The Deck** is a strip of cards, one for each agent that a Claude Code session's main loop launched, twenty at most. Past twenty, `shownCards` in `deck/grid.js` says which cards leave. **The Deck's panel** puts it on screen.
-- **A card** is one agent on the Deck. The agents it launched sit at its foot, as **its family**. **The cards** are what Kit says of one session's room at one moment for the Deck: `Room.cards(for:at:)`, in `kit/room/`. The head of `Cards.swift` is their contract, field by field. **A deck**, with a small d, is a value: one session's cards, with the session's id and its **focus**: whether its terminal pane has the focus, `focused`, `blurred` or `unknown`. Kit makes the deck of every session, `Room.decks(after:at:)`, and the head of `Decks.swift` says each field. The panel's cards are accounts, and this page calls one of them **an account's card**.
-- **The Deck's page** is `deck/`. The app loads it through its scheme `deck:`. Its one entry is `show(cards)` in `deck/deck.js`, and its one input is the cards' JSON. Kit holds **the rules about meaning**, which say what a card says. The Deck's page holds **the rules about fit**, which need the width of a text or the size of the Deck.
-- **The Deck's host** is the library `DeckHost`, in `app/deck/`. It draws the Deck's page in a `WKWebView`.
-- **The window's rules** are the library `DeckWindow`, in `app/deck/window/`. They are pure. They are the rules of the Deck's window that need no AppKit, no clock and no read of the Mac.
-- **A place** is where the owner put the Deck: its offset from the bottom centre of its iTerm2 window, or of its pane, and its size. **Home** is where a Deck with no place is: `Home.frame(of:rows:primaryHeight:in:)`, in `app/deck/window/PaneHome.swift`. **The rows** are Claude Code's agent rows in a pane's text, `AgentRows.find(in:)`: the main row, the agent rows and "↓ 1 more" under it, and the prompt's lower rule above. **The smallest sizes** are a short list of corner sizes that the Deck's page gives for the present count of cards. **A gesture** is a press and a drag on the Deck, in one of nine zones. **The memory**, `DeckMemory`, keeps one place for each kind of reference, `window` and `pane`.
-- **The follower** says how often to look at iTerm2's window: never while no Deck shows, four times a second while it shows and nothing moves, and on every frame while something moves. **The binding**, `DeckBinding`, says where each Deck lies and whose cards it shows, by **its spot**, `DeckSpot`: a session's pane, or an iTerm2 window. **The push** says which newest value goes to the page next, and when. **The level** is floating while iTerm2 is the active app, and normal, ordered just above its window, while another app is active or another iTerm2 window covers the Deck.
-- **The Deck's panel** is the library `DeckPanel`, in `app/deck/window/panel/`. It is one real Deck over one iTerm2 window, or on one pane of it. **The anchor**, `Anchor`, is what the Deck lies on: the window, or the pane as the Deck last read it, `PaneReading`. **The grip** is a clear view over the page that takes every mouse event, and holds **the hide button**. **The reader**, `WindowReader`, turns the system's window list into window records. **The loops** are the slow timer, the display link, a watch on mouse-downs and the system's notices, and none runs while the Deck is hidden.
-- **The holder** is `DeckHolder`, in `app/deck/holder/`. It keeps one Deck for each spot that shows one.
-- **The Deck's switch** is `DeckSwitch`, in `app/settings/deck/`: whether each session's Deck may show. It keeps **the default**, Settings' "Show the Deck over iTerm2", and the sessions that `/deck` or the hide button turned against it. Kit's `DeckChoices` holds the rule.
-- **iTerm2's rules** are the library `ITerm2`, in `app/outside/iterm2/`. They are pure. A **window record** is one record of the system's window list as a value. The rules choose iTerm2's front window, and say whether a window is on screen and whether another iTerm2 window covers the Deck.
-- **A pane** is one text area of iTerm2's accessibility tree: a tab, or one part of a split. `Pane`, in `app/outside/iterm2/`, is its bounds, its first cell and its visible rows as a value. **A handle**, `PaneHandle`, names a pane for as long as it lives. A read of a pane answers as a `PaneAnswer`: `found`, `gone` or `unanswered`.
-- **The reader of panes** is the library `Panes`, in `app/outside/iterm2/panes/`, the one code in the new tree that calls Accessibility. It answers `PaneSource`, in `app/outside/iterm2/`: the pane that has the focus, and a pane's read. It reads and never acts.
-- **The proof** is the library `DeckProof`, in `app/deck/proof/`. It plays a recording of the Room through Kit into the Deck's page, in the Deck's host, and asks every card the questions of `questions.js`. **The kept flow**, `DeckProofTests`, draws the Deck's six recordings at four sizes, in light and dark. It holds each capture's count of "no" to **the budget**, `app/deck/proof/tests/budget.json`, which may only fall while the recordings stand. Its `about` says what to do when a recording is made again.
-- **The session's limits** are the limits of the plan that a Claude Code session runs on, which Claude Code reads from the answers to its requests. **The session's week** is when the all-models week of those limits resets. In these two terms a session is a Claude Code session, and not the provider's short limit that a reading can hold.
-- **The first steps** are the lines of the parts a person sets up, the accounts, Claude Code, iTerm2's panes and open at login, while each waits for him or is off and has a step: `Health.firstSteps`, in `app/health/`. **The board**, `HealthBoard`, in `app/views/health/`, is what the first steps and Settings read: the lines as last read, and what each step's button does, `HealthActions`.
-- **The identity** is the app's bundle identifier: `net.c2coast.QotaFolio`, with `.dev` added for a development build. `AppIdentity` derives every name the app owns from it.
-- **The link** is `~/.local/bin/qota`, which points at the `qota` inside the running app. The plugin runs `qota usage` and `qota socket` through it. The release identity remakes it at every launch, and a development build or a lane keeps none. `app/link/` holds it.
-- **The plugin's link** is `~/.claude/skills/qotafolio`, a symbolic link to `Contents/Resources/Plugin` inside the app's own bundle. Claude Code loads a plugin in its skills folder as `qotafolio@skills-dir`, with no install, marketplace or line in its settings, and writes nothing into it. **Connect** is a person's press that makes it. **The connection**, Kit's `Connection` in `kit/health/`, says whether Claude Code has the app's plugin. The library `ClaudeCode`, in `app/outside/claude-code/`, makes the link, and `ClaudeCodeConnection`, in `app/settings/claude-code/`, is the app's hold on it. The release identity's link is in the person's own home. A development build or a lane has one only in the scratch home its launch names in `QOTAFOLIO_CLAUDE_HOME`.
-- **Uninstall's table** is `UninstallPlaces`, in `app/uninstall/`: every place the product puts on a Mac, in the order Uninstall removes them. **Uninstall** is the button "Uninstall QotaFolio…" in Settings' General tab. Its words are in `app/uninstall/UninstallSteps.swift`, its screens in `Sources/QotaFolioKit/Settings/UninstallViews.swift`.
-- **An errand** is one piece of the app's own work that a lane's app does at its launch and then exits, with nothing on screen: `QOTAFOLIO_ERRAND=connect` or `uninstall`, in a Debug build only. `Sources/App/Composition/Stage/Errand.swift` says each. `tools/standin --app` and `qfv` prove Connect and Uninstall's table with them.
-- **The stage** is the real app on a recording instead of the Mac. It reaches no login Keychain. A Debug build runs it under **a lane**, an identity of its own such as `net.c2coast.QotaFolio.dev.verify`.
-- **A fixture** is data in a `fixtures/` folder. **A fixture pair** is a provider's answer as it came, `<name>.raw.json`, beside what it must give, `<name>.reading.json`, which is worked out by hand. The header of `app/providers/tests/Expected.swift` says what a `.reading.json` holds.
-- **A recording** is the app's world at one moment, in `recordings/usage/<name>/`. It holds the accounts, their history, the answer each request gets, and `says.txt`, what the panel and the batteries say, which is worked out by hand. **A recording of the Room** is a stand-in session, in `recordings/room/<name>/`: `events.jsonl`, what the mod took, with Claude Code's list before each post, and `posts.jsonl`, what it posted and what the app answered.
-- **A cast** is a stand-in session written as a script: a file `tools/standin-casts/<name>.py`. `tools/standin cast <name> --record recordings/room/<name>` plays it and makes the recording of the Room of the same name. `tools/standin-casts/README.md` says which rule of the cards each case is for.
-- **The frozen record** is `kit/tests/fixtures/usage-history.json`: nine days of the owner's two accounts. **The prototype** and **the chart page** are the web prototypes that the Engine and the graph follow. Their answers on the record are frozen in the same folder, and nothing in this repository writes them.
-- **A rule** is a node test in `checks/` that reads the source. **A wall** is a rule about one folder: the modules its Swift may import, and the calls it may not make. A new wall, or a new call a wall refuses, is a row in `checks/walls.mjs`. The providers' walls are derived from their folders, in `checks/walls-providers.mjs`. The Deck's and iTerm2's are in `checks/walls-deck.mjs`. Any other new rule is a file `checks/<name>.test.mjs`. **A breach** prints as `file:line` and then the fix.
-- **A hostless test** puts nothing on screen, leaves the login Keychain alone, and writes no preferences into `~/Library/Preferences`: its suite of `UserDefaults` is named by a path in the temporary folder.
-
-## The rules
-
-`make check` runs every rule in `checks/`. Each line below names the file that holds the rule. Read that file's head for the why, and a breach for the fix.
-
-- The Swift of each folder keeps to its wall: `walls.test.mjs`, and `walls.mjs` lists them. Kit, the pace, the Health list's lines, the window's rules, iTerm2's rules and the updater's rules are pure: they read no clock and no file, and take what they need of the Mac as values.
-- Code that touches the person's Mac takes the home folder and the system's calls from its caller, so a test reaches neither: `walls-install.mjs`, and the rows for `app/link/` and `app/recorder/` in `walls.mjs`.
-- The hub is transport, and writes no store. The Room's rules, its text and its decks are Kit's: `walls.mjs`, and the head of `app/hub/Hub.swift`.
-- Only `app/vault/` touches the Keychain: `keychain.test.mjs`.
-- Only the reader of panes calls Accessibility: `accessibility.test.mjs`. It reads and never acts: `walls-deck.mjs`. The app asks to read iTerm2's panes only at a person's press, and an unsigned build that claims the release's identifier never asks: `Asker`, in `app/outside/iterm2/panes/`, held by `AskerTests`.
-- Only the updater imports Sparkle, in either tree: `sparkle.test.mjs`.
-- The app opens a page or another app only through the browser edge, `BrowserOpening`, in either tree: `browser.test.mjs`.
-- The Deck's panel never takes the keyboard and never comes forward by itself: `walls-deck.mjs`.
-- The Deck's page is a closed room: it makes markup only through nodes, makes no request, and reads every colour and font size from its tokens: `deck.test.mjs`. Each rule about fit is a pure function, held by a `deck-*.test.mjs`.
-- The plugin gives Claude its two tools and its one sentence, and a person `/deck`. It puts no `tool.call` hook on a tool of Claude Code's own, and hooks no event that Claude Code 2.1.332, the oldest build in use, does not know. It writes no file, runs only a `qota` inside an app's bundle, and sends a request only to the app's socket: `plugin.test.mjs`. The `plugin-*.test.mjs` beside it hold what it asks `qota`, what `/deck` asks and prints, and, with `room-list.test.mjs`, what a post says.
-- The mod replays each recording of the Room and gives each recorded post back: `room.test.mjs`, `room-limits.test.mjs` and `room-recordings.test.mjs`. Kit's tests read the same posts, so each recording is held from both sides.
-- A release has notes, a tag at the commit that was built, the update settings decided, and a signing tool with Sparkle's own bytes: `release.test.mjs`, `release-go.test.mjs` and `release-signing.test.mjs`. `docs/release/README.md` says how a release is made.
-- A release holds no knob of a Debug build: `no-stage.test.mjs`.
-- The build number in `project.yml` is a whole number above 100: `version.test.mjs`.
-- The app runs outside the App Sandbox: `entitlements.test.mjs`.
-- A fixture or a recording holds no email address, account id or home path, because the repository is public: `privacy.test.mjs`.
-- Every test is hostless: `hostless.test.mjs`.
-- A provider's folder holds exactly its six names, and `providers/` holds nothing else: `shape.test.mjs`.
-- An actor lists its conformances in an extension, never in its declaration: `actors.test.mjs`.
-- A hand-written code file in the new tree has 400 lines at most: `size.test.mjs`.
-- This page keeps to a size: `page.test.mjs`. When it is full, move a detail to the head of the code it describes, or to a recipe.
-- A generated file holds exactly what `tools/gen` writes from its source, and is committed. Edit the source and run `tools/gen`, never edit the file: `generated.test.mjs`.
-- Outside tests, the new tree's Swift writes no font size and no colour as a number. It reads `Tokens`: `design.test.mjs`.
-
-Other checks hold these rules:
-
-- A target imports only a module that it depends on: the compiler refuses any other. A new folder that others import is a library with its own target, as `Store` and `Hub` are.
-- A release holds none of the stage, nor an errand. It holds every library its programs link, and its plugin is exactly the tracked files of `plugin/`: `no-stage.sh`, `libraries.sh` and `plugin-copy.sh`, in `tools/release/`, read every export.
-- Version 1.4.0 still opens a store and reads a Keychain item that a later build writes, so a person can go back to 1.4.0. The tests of `app/recorder/` and `app/vault/` hold the bytes.
-- No capture of the kept flow answers "no" more often than the budget allows, and the Deck's page makes no request that the Deck's host refuses: `DeckProofTests`, in `make test`.
-
-No check holds these rules, so keep them yourself:
-
-- One push of twenty cards takes Kit 8 ms or less to make the cards and their JSON, and takes the Deck's page 8 ms or less to draw them, each at the 95th percentile. When the cards or how the page draws change, run `tools/replay cards-20 --perf`. It prints a `kit:` and a `page:` verdict, and its last line is `replay: pass` when both keep within 8 ms.
-- A new rule arrives with the code that it fences. Show it red once: run `make check` on code that breaks the rule, and see the breach.
-- Read an answer you copy from a provider before it becomes a fixture. A name, a token or an organization in it passes `privacy.test.mjs`.
-- A test's expected value comes from the owner's data, a case worked out by hand, or the prototype. It never comes from the code that it tests.
-- A new top-level folder adds its prefix to `.ci.toml` in the same pull request. If a rule reads the folder, its list has `node`.
-
 ## Proving a change
 
-`make test`, `qfv` and the tools all write `QotaFolio.xcodeproj`, so run one of them at a time in a worktree. None waits for another session's build: a Mac app uses no simulator, so nothing here asks this Mac's `turn`.
+1. Before you edit, run `node checks/proofs.mjs <path> ...` on the paths you expect to change. It prints what the change will call for.
+2. After the change, run `make check`. It runs every rule in a few seconds, and ends with `check: pass` or `check: fail`.
+3. Run `make proofs`. It prints the same for the paths this branch changes. It goes by path, so it can print a row that your change does not reach. A row's first line names the change it proves. Run the proof when that is your change, and say which rows you left out and why.
 
-`qfv` is the verify skill's `bin/qfv`, and a recipe is a file of the skill's `features/`. A verdict is a run's last line, such as `room: pass`. A step marked **his word** shows something on the owner's screen or changes a setting of his Mac, so ask him first, each time. The others show nothing.
+A proof that judges itself ends with its verdict, such as `test: pass` or `room: fail`. The others print something for you to read.
 
-1. **Always.** Run `make check`. It ends with `check: pass` or `check: fail`.
-2. **Any Swift, `project.yml`, a fixture, a recording or the Deck's page.** Run `make test`. It builds the app unsigned, runs every Swift test and starts each tool it builds. It ends with `test: pass` or `test: fail`.
-3. **The forecast or its sentences.** Run `tools/forecast`, which prints every poll's verdict on the frozen record, and the score.
-4. **The graph.** Run `tools/forecast --draw after-banked-reset`, and read the PNG whose path it prints.
-5. **A parser or a fixture.** Run `tools/capture <store> --replay` on a store that holds real answers, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`, which it opens to read only. Each line is `same`, or a difference that your change explains.
-6. **The Recorder or the migration.** Run `tools/migrate --from <folder> --into /tmp/<name>.sqlite` on a copy of version 1.0.0's files, never on the live ones. Then run `tools/forecast --json` on the folder and on the store. The two print the same lines.
-7. **A design value.** Edit `design/tokens.json`, run `tools/gen`, and commit the source with every file it writes.
-8. **A new provider.** Copy the folder of a provider with the same kind of sign-in, rename the provider in its files and types, and write its `provider.json`. Run `tools/gen`, which says what is wrong in it, and add a recording.
-9. **What a person sees or does.** Run `tools/views all <recording> <folder>` before the change and into a second folder after it, for each recording whose state the change can touch, and read the pictures that `diff -rq` names: the panel with its cards closed, Settings and the steps of adding an account. Nothing shows on screen. They hold no opened card, menu, menu bar item, press or motion, and nothing of `Sources/App`. For those, at **his word**: read the verify skill, run `qfv launch <recording>`, and follow the recipe for what you changed. If an account's card or battery says something else, change the `says.txt` of each recording that shows it, by hand.
-10. **The Room, the hub, the mod, `/deck`, the session's week, the projection or the account's mark in the `usage` text.** Run `qfv room`, and `qfv room --build 2.1.332`. Verdict `room:`. Recipe `room.md`.
-11. **The Health list, a line, its text, its route in the hub or `qota doctor`.** Run `qfv health`. Verdict `health:`. Recipe `health.md`.
-12. **The first steps, Settings' Health tab, the words of a line, Connect's press or Uninstall's screens.** Run `tools/views`, and read the pictures whose paths it prints. Then, at **his word**, `qfv launch empty` and `qfv steps`. Verdict `steps:`. Recipe `first-steps.md`.
-13. **The Deck's page, the cards, the Deck's host, the proof or a recording of the Room.** Run `tools/replay <recording> --draw <width>x<height>`, and read the picture. If the cards or how the page draws them changed, run `tools/replay cards-20 --perf` too. Verdict `replay:`. Recipe `deck.md`. The head of `tools/standin` says how a recording is made again.
-14. **The Deck's panel, the hide button, the window's rules, the holder, the binding or the Deck's switch. His word**, and nobody may type or touch the mouse while `qfv deck` runs. Run `qfv deck`, then `tools/replay cards-3 --over-iterm 60` and `tools/replay cards-20 --over-iterm 25 --perf`, in which he drags with his own hand. The recipe's last step is his hand on the hide button and `/deck`. Verdicts `deck:` and `replay:`. Recipe `deck-window.md`.
-15. **Connect, the plugin's link, its copy in the bundle, Uninstall's table or an errand.** Run `qfv room --link --build 2.1.332`, the same with the newest build on this Mac, and `qfv uninstall`. Verdicts `room:` and `uninstall:`. Recipes `room.md` and `uninstall.md`. `qfv uninstall --access` resets the lane's Accessibility entry, only at **his word**.
-16. **The updater, the switch, the install's moment or `Updating`, and before a version goes to the public feed.** Run `qfv update --dry`, which shows nothing, then `qfv update` at **his word**. Verdict `update:`. Recipe `update.md`.
-17. **The release lane.** `make check` runs it on a scratch tree.
+A proof marked **his word** shows something on the owner's screen or changes a setting of his Mac. Ask him first, each time. Every other proof shows nothing.
 
-To build without tests, follow "Build from source" in `README.md`.
+`make test`, `qfv` and the tools that build all write `QotaFolio.xcodeproj`, so run one of them at a time in a worktree.
+
+## What no check holds
+
+A test's expected value comes from the owner's data, a case worked out by hand, or the prototype, and not from the code that it tests. Two kinds of test keep the code's own answer on purpose, to see when it changes: a recording of the Room, and the Deck's budget. Each says so at its head.
+
+## What a change leaves behind
+
+A change says what it built where the next session that works on it will read it:
+
+- What a new thing is goes at the head of its code.
+- A new rule is a check in `checks/`, whose breach says what to do instead.
+- What proves the change is a row of `checks/proofs.json`, and a recipe of the verify skill when a person sees the change.
+
+This page takes nothing from it.

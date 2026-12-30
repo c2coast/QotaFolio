@@ -146,4 +146,10 @@ export const deck = [
       { call: "Accessibility", pattern: /\bAXUIElement\w*|\bAXIsProcessTrusted\w*|\bLivePanes\b|\bPaneAccess\b/g, fix: "A test process has no permission. The live reads are proven by tools/panes." },
     ],
   },
+  {
+    folder: "app/main/DeckPage.swift",
+    imports: ["Foundation"],
+    importFix: "It finds the page's folder in the app's bundle, and needs Foundation alone.",
+    calls: [],
+  },
 ];
