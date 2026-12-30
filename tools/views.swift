@@ -292,7 +292,8 @@ enum HeldMac {
 
     /// The pointer, held where no window of the tool reaches. AppKit lights the control under the pointer in a window that
     /// no screen shows too, and such a window lies at the bottom left of the main screen, so a person's pointer there lit a
-    /// tab or the title bar's buttons. All of AppKit that lights a control asks this one method for the pointer.
+    /// tab or the title bar's buttons. In AppKit's code on macOS 27.2, all that lights a control asks this one method for the
+    /// pointer. A picture with a control lit as if under the pointer says that a later macOS asks elsewhere.
     private static func holdPointer() {
         let away: @convention(block) (AnyObject) -> NSPoint = { _ in NSPoint(x: -100_000, y: -100_000) }
         method_setImplementation(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.mouseLocation))!, imp_implementationWithBlock(away))

@@ -33,14 +33,15 @@
 # two runs of one version write the same bytes, in any worktree, however long a run takes, wherever the pointer is, on a
 # display of one pixel a point or of two, and with other work on the Mac, such as four more runs of this tool or a
 # shortage of memory. A picture that never came to rest is named on its line, and so is an account that had no answer in
-# time. The tool holds the clock, light and dark, the pointer, the display, at two pixels a point and in sRGB, and the
+# time. When one run names what the other does not, draw that run again with less at work on the Mac before you read what
+# differs. The tool holds the clock, light and dark, the pointer, the display, at two pixels a point and in sRGB, and the
 # Mac's accent colour, glass tint, scroll bars and region. It does not hold the version of macOS, the Mac's accessibility
 # settings, or whether the terminal may read iTerm2's panes, which the General tab says, so change none of them between
 # the two runs.
 #
 # The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: an opened card, a
-# menu, the prompts that rename and remove an account, a card below the panel's fold, a shadow that the window server
-# draws round a window, and the colour a switch has in the active window.
+# menu, the prompts that rename and remove an account, a card below the panel's fold, a scroll bar, a shadow that the
+# window server draws round a window, and the colour a switch has in the active window.
 #
 # The first form, with no recording, writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png,
 # <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png into the
