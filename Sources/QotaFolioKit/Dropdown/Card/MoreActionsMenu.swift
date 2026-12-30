@@ -16,6 +16,7 @@ struct AccountActions {
     /// Starts the sign-in again, and puts the answer where the card can print it. The menu closes on the press, so
     /// it cannot show the answer itself.
     let reconnect: @MainActor () -> Void
+    let moveToTop: @MainActor () -> Void
     let moveUp: @MainActor () -> Void
     let moveDown: @MainActor () -> Void
     let remove: @MainActor () -> Void
@@ -37,6 +38,12 @@ struct AccountActionItems: View {
         .disabled(actions.mutationBlocked || actions.flowBlocked)
 
         Divider()
+
+        Button(action: actions.moveToTop) {
+            Label("Move to Top", systemImage: "arrow.up.to.line")
+        }
+        .disabled(actions.mutationBlocked || !actions.canMoveUp)
+        .accessibilityIdentifier(AXIdentifiers.accountMoveToTop(actions.account.id))
 
         Button(action: actions.moveUp) {
             Label("Move Up", systemImage: "arrow.up")

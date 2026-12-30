@@ -136,8 +136,11 @@ public enum Tokens {
         /// The space between two cards. Eight and not ten: a card is a plate with an edge of its own, so the
         /// gap only has to part two edges.
         public static let cardGap: Double = 8
-        /// The space between two compact cards. Twenty lines of 28 points and their gaps are 617 points,
-        /// which the slab shows with its footer and no scrolling. At four points they would scroll.
+        /// The space between two compact cards. Twenty lines of 28 points and nineteen gaps are 617 points,
+        /// and 641 with the slab's padding, of the 660 that the slab shows above its footer. So twenty lines
+        /// need no scrolling, and 19 points are left, which is enough for the two lines of words that say a
+        /// Reconnect did not start to show above the footer, even under the last line. At four points between
+        /// them the lines would take all 660.
         public static let lineGap: Double = 3
         /// The space between the menu bar item and the slab's top.
         public static let anchorGap: Double = 6
@@ -166,8 +169,9 @@ public enum Tokens {
         /// The bar's height. The strip's fill box is 15 by 6, and the row's bar is the same shape at panel
         /// size, chosen against 5 and 8.
         public static let barHeight: Double = 6
-        /// The limit's name column. Session, Weekly and a model's name all fit; fixing it lines the
-        /// percentages up down every card.
+        /// The least width of the limits' name column. Session, Weekly and a model's name all fit, so the
+        /// percentages line up down every card that has no longer one. A longer name, such as a provider's
+        /// own label, widens the column of its own card.
         public static let nameColumn: Double = 64
         /// The percentage column, right-aligned so 8% sits under 38% and 100%.
         public static let percentColumn: Double = 38
@@ -176,17 +180,20 @@ public enum Tokens {
         /// are that short has a bar of one length. A longer reset, with a date or on a 12-hour clock, widens
         /// the column of its own card.
         public static let resetColumn: Double = 98
-        /// The bar of a compact card. Long enough to tell a third from a half at a glance, short enough to
-        /// leave the name its room.
-        public static let lineBar: Double = 72
-        /// The percentage of a compact card, right-aligned at the card's edge. It holds 100%.
+        /// The shortest bar: a compact card's, and the least a regular card's gives way to when the name of a
+        /// limit or its reset is long. Long enough to tell a third from a half at a glance, short enough to
+        /// leave the words their room.
+        public static let shortestBar: Double = 36
+        /// The percentage of a compact card, right-aligned before the word used. It holds 100%.
         public static let linePercent: Double = 36
-        /// A provider's mark on a compact card, centred where the header's mark stands, so the name starts at
-        /// one place in both and the mark grows there as the card opens.
+        /// A provider's mark on a compact card, centred in the column of the header's mark, so the name
+        /// starts as far from the edge in both.
         public static let lineMark: Double = 16
         /// A provider's mark, and the advisory's icon in its place.
         public static let markSize: Double = 22
-        /// Every control on the panel is reachable inside at least this square.
+        /// Every control on the panel is reachable inside at least this square, with one exception: a compact
+        /// card's button has the 28 points of its line, because a taller reach would lie over the lines above
+        /// and below.
         public static let hitTarget: Double = 40
         /// A control's glyph sits in this square inside its hit target.
         public static let glyphWell: Double = 28
@@ -269,6 +276,10 @@ public enum Tokens {
         /// snaps, so the length need not supply the gentleness; it arrives at nine tenths of the distance in
         /// 0.19 s and eases the rest.
         public static let card = Timing(curve: .smooth, duration: 0.3)
+        /// A part of a card going from the spot where another part comes: it is all but gone in the first
+        /// tenth of a second, before the one that comes on the card's spring can be read, so two texts are
+        /// never legible in one place.
+        public static let leave = Timing(curve: .easeOut, duration: 0.1)
         /// How a change arrives when nothing may travel: the panel takes its new height in one frame and the
         /// content dissolves into it.
         public static let dissolve = Timing(curve: .easeInOut, duration: 0.2)

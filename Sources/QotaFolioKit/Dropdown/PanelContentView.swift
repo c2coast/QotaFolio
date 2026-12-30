@@ -123,15 +123,16 @@ public struct PanelContentView: View {
     }
 
     /// The cards, scrolling when the fleet outgrows the panel, with the footer pinned beneath
-    /// them on a soft scroll edge.
+    /// them on a hard scroll edge.
     private var accountListContent: some View {
         ScrollingCards(scroll: scroll) {
-            VStack(spacing: PanelMetrics.cardGap) {
+            VStack(spacing: 0) {
                 if let advisory = catalog.recoveryAdvisory {
                     CatalogRecoveryAdvisoryRow(
                         advisory: advisory,
                         loadState: catalog.loadState
                     )
+                    .padding(.bottom, PanelMetrics.cardGap)
                 }
 
                 AccountListView(
@@ -143,7 +144,7 @@ public struct PanelContentView: View {
                     opened: opened
                 )
 
-                FirstStepsView(board: health)
+                FirstStepsView(board: health, above: PanelMetrics.cardGap)
             }
             .padding(PanelMetrics.panelPadding)
         }

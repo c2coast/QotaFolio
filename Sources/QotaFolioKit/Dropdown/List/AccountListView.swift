@@ -47,9 +47,10 @@ public struct AccountListView: View {
         var gap: Int
     }
 
-    /// Where a card rests in the list, and what it rests as. The list scrolls to show a card when it opens, when the
-    /// density changes around it while it is open, and when an arrow key brings the keyboard to it, which is at once
-    /// and not a motion. A poll that moves a card scrolls nothing.
+    /// Where a card rests in the list, and what it rests as. The list scrolls to show a card when it opens and when the
+    /// density changes around it while it is open, on the card's own motion, and at once when an arrow key brings the
+    /// keyboard to it and when the cards are laid out for the first time or for a new visit of the panel. A card that closes
+    /// while the list is on its way to show it sends the list back. A poll that moves a card scrolls nothing.
     private struct Resting: Equatable {
         let opened: Bool
         let hasKeyboard: Bool
@@ -114,15 +115,21 @@ public struct AccountListView: View {
                         Double(proxy.size.height)
                     } action: { rowHeights[account.id] = $0 }
                     // The frame a card will rest at comes here once, with the change that moved it, and not on each frame
-                    // of its motion. The first time, `before` is `now`: a card can be open from the start.
+                    // of its motion. The first time, `before` is `now`: the cards are made again at each visit of the panel,
+                    // and one of them can be open from the start.
                     .onGeometryChange(for: Resting.self) { [
                         opened = expanded == account.id, hasKeyboard = keyboardFocusVisible && focusedCard == account.id, density
                     ] proxy in
                         let frame = proxy.frame(in: .panelList)
                         return Resting(opened: opened, hasKeyboard: hasKeyboard, density: density, top: frame.minY, bottom: frame.maxY)
                     } action: { before, now in
-                        if now.opened, before == now || !before.opened || before.density != now.density {
-                            show(now, animation: PanelMotion.card(reduceMotion: reduceMotion))
+                        let motion = PanelMotion.card(reduceMotion: reduceMotion)
+                        if now.opened, before == now {
+                            show(now, animation: nil)
+                        } else if now.opened, !before.opened || before.density != now.density {
+                            show(now, animation: motion)
+                        } else if before.opened, !now.opened, expanded == nil {
+                            scroll?.turnBack(maxHeight: PanelLayout.preferredMaxHeight, animation: motion)
                         } else if now.hasKeyboard, !before.hasKeyboard {
                             show(now, animation: nil)
                         }
@@ -180,11 +187,11 @@ public struct AccountListView: View {
             // The keyboard's ring: outside the card, in the accent, only while the keyboard has
             // the panel. Drawn here because the system draws none for arrow-key moves unless
             // Full Keyboard Access is on, and a typist must see where Return will land.
-            RoundedRectangle(cornerRadius: PanelMetrics.cardRadius + 3, style: .continuous)
-                .inset(by: -3)
+            RoundedRectangle(cornerRadius: PanelMetrics.cardRadius + density.ring.distance, style: .continuous)
+                .inset(by: -density.ring.distance)
                 .stroke(
                     Color.accentColor.opacity(keyboardFocusVisible && focusedCard == account.id ? 0.9 : 0),
-                    lineWidth: 3
+                    lineWidth: density.ring.width
                 )
                 .accessibilityHidden(true)
         }
@@ -232,11 +239,21 @@ public struct AccountListView: View {
             flowBlocked: renderableFlow(addFlow.activeFlow) != nil,
             rename: { accountPrompt.ask(.rename(account.id)) },
             // A press that starts no sign-in has an answer, and the card it was made on prints it.
-            reconnect: { recordReconnectAnswer(addFlow.beginReauth(account.id), for: account.id, in: accountPrompt) },
+            reconnect: { reconnect(account.id) },
+            moveToTop: { move(account: account, toGap: 0, in: accounts) },
             moveUp: { move(account: account, toGap: index - 1, in: accounts) },
             moveDown: { move(account: account, toGap: index + 2, in: accounts) },
             remove: { accountPrompt.ask(.remove(account.id)) }
         )
+    }
+
+    /// Starts the sign-in again. A sentence that says why it did not start makes the card taller, on the card's motion. A
+    /// sign-in that starts takes the panel, which is no motion of a card's.
+    private func reconnect(_ id: AccountID) {
+        let refusal = addFlow.beginReauth(id)
+        withAnimation(refusal == nil ? nil : PanelMotion.card(reduceMotion: reduceMotion)) {
+            recordReconnectAnswer(refusal, for: id, in: accountPrompt)
+        }
     }
 
     /// Opens one card's instrument, or closes it. One card at a time: the panel is a glance

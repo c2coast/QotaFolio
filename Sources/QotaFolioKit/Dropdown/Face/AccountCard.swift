@@ -6,12 +6,13 @@ import SwiftUI
 /// One account, one card, in one of three faces (`CardFace`). A regular card at rest is the provider's mark, the
 /// person's name for the account, the plan, and a row for each limit as Kit says it at the panel's moment, with its
 /// verdict, and Kit's sentence when the newest asking brought no reading. A compact one is a line: the mark, the name,
-/// a note, and the first limit's bar and percent, or the step the account waits for in their place. Nothing on it
-/// directs. Behind a click the card grows in place to show, under its rows, the account's week as the Ceiling graph
-/// with its two sentences, then its plan and spend, with its chrome pinned.
+/// a note, and the bar and percent of the one limit Kit names for a line, or the step the account waits for in their
+/// place. Nothing on it directs. Behind a click the card grows in place to show, under its rows, the account's week as
+/// the Ceiling graph with its two sentences, then its plan and spend, with its chrome pinned.
 ///
-/// One header serves every face, so the mark grows where it stands and the name stays the same text while the card
-/// opens or the density changes. Everything else belongs to one face or the other, and dissolves.
+/// One header serves every face, so the mark and the name stay the same views while the card opens or the density
+/// changes: they move down together by the few points the header is taller, and the mark grows. Everything else belongs
+/// to one face or the other, and dissolves.
 ///
 /// The card speaks to VoiceOver as one informational sentence, Kit's `AccountNow.spoken`, and keeps
 /// its controls — the actions menu and the state's own affordance — as their own elements beside it.
@@ -47,7 +48,7 @@ struct AccountCard: View {
                 // Beside the summary and not in it, because VoiceOver reads the summary as one element.
                 if face == .line, let step = now.step {
                     button(for: step, reach: PanelMetrics.lineHeight + 2 * face.verticalPadding)
-                        .transition(dissolve)
+                        .transition(trade)
                 }
             }
             if face != .line {
@@ -55,8 +56,9 @@ struct AccountCard: View {
                     .transition(dissolve)
             }
             if let reason = reconnectRefusalReason {
-                ReconnectRefusalCaption(reason: reason)
+                RefusalCaption(reason: reason)
                     .accessibilityIdentifier(AXIdentifiers.accountReconnectRefusal(account.id))
+                    .transition(dissolve)
             }
             // Kit says no money of an account that was never read. That account has no plan and no week either,
             // so its card opens to nothing more.
@@ -94,7 +96,7 @@ struct AccountCard: View {
                 MoreActionsMenu(actions: actions, isRaised: isHovered)
                     .padding(.top, face.verticalPadding + (PanelMetrics.headerHeight - PanelMetrics.hitTarget) / 2)
                     .padding(.trailing, PanelMetrics.cardPadding - (PanelMetrics.hitTarget - PanelMetrics.glyphWell) / 2)
-                    .transition(dissolve)
+                    .transition(trade)
             }
         }
         .contextMenu { AccountActionItems(actions: actions) }
@@ -107,6 +109,12 @@ struct AccountCard: View {
     /// its new height in one frame, and this fade is then the whole of the change a person is shown.
     private var dissolve: AnyTransition {
         reduceMotion ? .opacity.animation(PanelMotion.dissolve) : .opacity
+    }
+
+    /// How a part comes and goes whose spot belongs to another part on another face: the one that goes is gone before the
+    /// one that comes can be read.
+    private var trade: AnyTransition {
+        .asymmetric(insertion: dissolve, removal: .opacity.animation(PanelMotion.leave))
     }
 
     /// The plate the card is: frosted, on the panel's one slab of glass, lifting a step under
@@ -139,14 +147,19 @@ struct AccountCard: View {
         .accessibilityLabel(now.label)
         .accessibilityValue(now.spoken)
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint(
-            face == .opened
-                ? "Closes the account's history. The actions menu can move it up or down."
-                : "Opens the account's history. The actions menu can move it up or down."
-        )
+        .accessibilityHint(hint)
         .accessibilityAction { toggleExpanded() }
         .accessibilityActions { if face == .line { spokenActions } }
         .accessibilityIdentifier(AXIdentifiers.accountSummary(account.id))
+    }
+
+    /// What a press does, and where the person finds what else he can do: a line has no menu.
+    private var hint: String {
+        switch face {
+        case .line: "Opens the account's history. This card's own actions can move it."
+        case .rows: "Opens the account's history. The actions menu can move it."
+        case .opened: "Closes the account's history. The actions menu can move it."
+        }
     }
 
     /// The `…` menu's items as VoiceOver's actions on a line, those the person can take now. They are written last
@@ -155,14 +168,18 @@ struct AccountCard: View {
         if !actions.mutationBlocked {
             Button("Remove Account", role: .destructive, action: actions.remove)
             if actions.canMoveDown { Button("Move Down", action: actions.moveDown) }
-            if actions.canMoveUp { Button("Move Up", action: actions.moveUp) }
+            if actions.canMoveUp {
+                Button("Move Up", action: actions.moveUp)
+                Button("Move to Top", action: actions.moveToTop)
+            }
             if !actions.flowBlocked { Button("Reconnect…", action: actions.reconnect) }
             Button("Rename…", action: actions.rename)
         }
     }
 
-    /// The mark and the name, which every face has, and what one face says beside them. The name gives way
-    /// before anything beside it does.
+    /// The mark and the name, which every face has, and what one face says beside them. The name takes all the room that
+    /// is free. On a line it gives way before the note and the state do, and on a regular card the plan gives way before
+    /// it. Its tooltip has it whole.
     ///
     /// The header is part of the face the card is carried by (`summary`).
     private var header: some View {
@@ -176,30 +193,29 @@ struct AccountCard: View {
                     .font(Tokens.Typography.title.font)
                     .lineLimit(1)
                     .contentTransition(.opacity)
+                    .help(account.name)
+                    .layoutPriority(face == .line ? 0 : 1)
                 if face == .line {
                     if let note = now.lineNote {
                         self.note(note)
                             .padding(.leading, 8)
                             .layoutPriority(1)
-                            .transition(dissolve)
+                            .transition(trade)
                     }
                 } else if let plan = now.plan {
-                    Text(plan)
-                        .font(Tokens.Typography.caption.font)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .padding(.leading, 6)
-                        .layoutPriority(1)
-                        .transition(dissolve)
+                    PlanBesideName(plan: plan)
+                        .transition(trade)
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if face == .line {
                 lineState
-                    .transition(dissolve)
+                    .layoutPriority(1)
+                    .transition(trade)
             } else {
                 headerNote
-                    .transition(dissolve)
+                    .layoutPriority(1)
+                    .transition(trade)
             }
         }
         .frame(minHeight: face.headerHeight)
@@ -212,7 +228,6 @@ struct AccountCard: View {
             if let note = now.note { self.note(note) }
             Color.clear.frame(width: PanelMetrics.glyphWell, height: 1)
         }
-        .layoutPriority(1)
     }
 
     private func note(_ words: String) -> some View {
@@ -223,13 +238,13 @@ struct AccountCard: View {
             .contentTransition(.numericText())
     }
 
-    /// At a line's trailing edge, the first limit's bar and percent, or why there is none: a spinner while the
+    /// At a line's trailing edge, the bar and percent of the line's limit, or why there is none: a spinner while the
     /// account waits for its first reading, else the standing's first sentence. An account with a step has its
     /// button there, beside the summary.
     @ViewBuilder private var lineState: some View {
         if now.step == nil {
-            if let first = now.reading?.rows.first {
-                LineGauge(row: first)
+            if let row = now.lineRow {
+                LineGauge(row: row)
             } else if now.standing == .waiting {
                 spinner
             } else if let sentence = now.sentences.first {
@@ -282,16 +297,16 @@ struct AccountCard: View {
         case .signIn:
             // The grant has lapsed: the level cannot be read until the person signs in again. The
             // button is the state's own affordance, not advice.
-            StepButton(title: "Sign In…", reach: reach, action: actions.reconnect)
+            StepButton(title: "Sign In…", account: account.name, reach: reach, action: actions.reconnect)
                 .disabled(actions.flowBlocked)
                 .help(reconnectRefusalReason ?? "")
                 .accessibilityHint(reconnectRefusalReason ?? "")
                 .accessibilityIdentifier(AXIdentifiers.accountReauthenticate(account.id))
         case .openSettings:
-            StepButton(title: "Open Settings…", reach: reach, action: openSettings)
+            StepButton(title: "Open Settings…", account: account.name, reach: reach, action: openSettings)
                 .accessibilityIdentifier(AXIdentifiers.accountOpenSettings(account.id))
         case .askAgain:
-            StepButton(title: "Retry", reach: reach) { store.requestRefresh(account.id) }
+            StepButton(title: "Retry", account: account.name, reach: reach) { store.requestRefresh(account.id) }
                 .accessibilityIdentifier(AXIdentifiers.accountRetry(account.id))
         }
     }
@@ -313,10 +328,34 @@ struct AccountCard: View {
     }
 }
 
+/// The plan beside an account's name, in the room the name leaves: whole, else cut, and nothing where only a letter or two
+/// would show. The opened card says it whole.
+private struct PlanBesideName: View {
+    let plan: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            words
+            words.frame(idealWidth: 40, maxWidth: .infinity, alignment: .leading)
+            Color.clear.frame(width: 0, height: 0)
+        }
+    }
+
+    private var words: some View {
+        Text(plan)
+            .font(Tokens.Typography.caption.font)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.leading, 6)
+    }
+}
+
 /// A small bordered button that a press reaches in a taller band than it draws, and that takes only its own height of
-/// the layout: the band lies behind it, over the card's padding.
+/// the layout: the band lies behind it, over the card's padding. VoiceOver hears whose it is, because many cards can
+/// show the same button.
 private struct StepButton: View {
     let title: String
+    let account: String
     let reach: CGFloat
     let action: @MainActor () -> Void
 
@@ -325,6 +364,7 @@ private struct StepButton: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
             .fixedSize()
+            .accessibilityLabel(Text(verbatim: "\(title) for \(account)"))
             .background {
                 Color.clear
                     .frame(height: reach)
@@ -335,12 +375,13 @@ private struct StepButton: View {
     }
 }
 
-/// The answer to a Reconnect press, drawn where the press was made.
+/// Why a press did nothing, drawn where the press was made: a Reconnect on a card, and a rename, a Reconnect or a
+/// removal on its row in Settings.
 ///
-/// Its own accessibility element, outside the card's combined sentence, so VoiceOver reaches it
+/// Its own accessibility element, outside a card's combined sentence, so VoiceOver reaches it
 /// by ordinary navigation as well as hearing it announced at the moment of the press. It carries
 /// no `lineLimit`: a sentence that needs two lines gets two lines, at any text size.
-struct ReconnectRefusalCaption: View {
+struct RefusalCaption: View {
     let reason: String
 
     var body: some View {

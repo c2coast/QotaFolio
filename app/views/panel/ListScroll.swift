@@ -21,30 +21,44 @@ nonisolated struct ListScroll: Equatable, Sendable {
         } else {
             offset
         }
-        return max(0, min(wanted, contentHeight - room))
+        return offset(nearest: wanted, maxHeight: maxHeight)
+    }
+
+    /// The offset nearest `wanted` that the list can have at its present content.
+    func offset(nearest wanted: Double, maxHeight: Double) -> Double {
+        max(0, min(wanted, contentHeight - min(contentHeight, maxHeight - footerHeight)))
     }
 }
 
-/// One travel of the list, from an offset to another, on whatever curve moves `leg`.
+/// The travel of the list to an offset. A curve moves `reach`, in points, and `base` is where the list would be with
+/// `reach` at zero.
 ///
-/// `leg` counts the travels, and a curve moves it from one whole number to the next. A travel that starts while the
-/// one before it is under way finds the curve short of its number, and sets its own start so that the list goes on
-/// from where it is.
+/// A new travel moves `base` at once, so that the list goes on from where it is, and `reach` alone on the curve. The
+/// curve's value never jumps, so a spring that is sent elsewhere halfway keeps its speed.
 nonisolated struct ListTravel: Equatable, Sendable {
-    private(set) var leg = 0.0
-    private var start = 0.0
-    private var end = 0.0
+    private(set) var reach = 0.0
+    /// Where the list was when the travel began.
+    private(set) var start = 0.0
+    private(set) var isGivenUp = false
+    private var base = 0.0
 
     /// The travel after this one, for a list that is at `offset` while the curve is at `now`.
     func next(from offset: Double, to end: Double, now: Double) -> ListTravel {
-        let done = now - leg
         var next = ListTravel()
-        (next.leg, next.start, next.end) = (leg + 1, (offset - end * done) / (1 - done), end)
+        (next.base, next.start, next.reach) = (offset - now, offset, end - (offset - now))
         return next
     }
 
-    /// Where the list is when the curve is at `now`.
-    func offset(at now: Double) -> Double {
-        end - (end - start) * (leg - now)
+    /// This travel, given up: the list no longer follows the curve. The curve runs on to its end, because SwiftUI stops no
+    /// animation: a value set while one runs is moved by what is left of it.
+    func givenUp() -> ListTravel {
+        var next = self
+        next.isGivenUp = true
+        return next
     }
+
+    /// Where the list belongs when the curve is at `now`.
+    func offset(at now: Double) -> Double { base + now }
+
+    func isUnderWay(at now: Double) -> Bool { !isGivenUp && now != reach }
 }

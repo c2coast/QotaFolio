@@ -30,4 +30,13 @@ extension CardDensity {
         case .compact: Tokens.Panel.lineGap
         }
     }
+
+    /// The keyboard's ring round a card: how thick it is, and how far outside the card its middle runs. Between two
+    /// compact cards it lies in the middle of the gap and touches neither.
+    nonisolated var ring: (width: Double, distance: Double) {
+        switch self {
+        case .regular: (3, 3)
+        case .compact: (2, Tokens.Panel.lineGap / 2)
+        }
+    }
 }

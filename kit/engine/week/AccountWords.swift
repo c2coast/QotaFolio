@@ -2,7 +2,7 @@ import Foundation
 
 /// What the account now says as a whole, worked out from its standing and its reading, so that no
 /// surface words it: the standing's sentences, the step a person can take, the header's note, a
-/// line's note, and what VoiceOver says of the card.
+/// line's row and note, and what VoiceOver says of the card.
 extension AccountNow {
     /// What the standing says, a sentence each, in order. Empty while the account is read.
     public var sentences: [String] {
@@ -42,12 +42,18 @@ extension AccountNow {
         return lastKnown.map { "As of \($0.words)" }
     }
 
+    /// The one limit a card of one line shows: the spent limit that a used-up account waits for, else the account's
+    /// first. None while there are no numbers.
+    public var lineRow: Row? {
+        reading?.rows.first { $0.limit == usedUp?.limit } ?? reading?.rows.first
+    }
+
     /// The one thing a card of one line says beside its name: the header's note when there is one, else that the
-    /// card's first limit runs out, and when: "runs out Thu 20:00". A limit that lasts says nothing on a line.
+    /// line's limit runs out, and when: "runs out Thu 20:00". A limit that lasts says nothing on a line.
     public var lineNote: String? {
         if let note { return note }
-        guard case .read(let first)? = reading?.rows.first?.state else { return nil }
-        return first.runsOut
+        guard case .read(let read)? = lineRow?.state else { return nil }
+        return read.runsOut
     }
 
     /// What VoiceOver calls the card: "Personal, Anthropic".

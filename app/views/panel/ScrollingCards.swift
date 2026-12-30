@@ -9,19 +9,37 @@ import SwiftUI
     fileprivate var position = ScrollPosition()
     fileprivate var travel = ListTravel()
     @ObservationIgnored fileprivate var list = ListScroll()
-    /// Where the travel's spring is.
-    @ObservationIgnored fileprivate var leg = 0.0
+    /// Where the travel's curve is.
+    @ObservationIgnored fileprivate var now = 0.0
 
     /// Scrolls the list until the card shows, by its top and its bottom in the space `panelList`.
     ///
     /// The distance is worked out on the main actor's next turn, a frame at most: the card says where it will rest
     /// while the list is still being laid out, and the list's own numbers follow it.
     func show(_ card: ClosedRange<Double>, margin: Double, maxHeight: Double, animation: Animation?) {
+        Task { go(to: list.offset(showing: card, margin: margin, maxHeight: maxHeight), animation: animation) }
+    }
+
+    /// Sends a travel that is under way back to where it began, because the card it went to show has closed. With none
+    /// under way the list stays, and a list that is now too short comes back by itself as its cards shrink.
+    func turnBack(maxHeight: Double, animation: Animation?) {
         Task {
-            let offset = list.offset(showing: card, margin: margin, maxHeight: maxHeight)
-            guard offset != list.offset else { return }
-            withAnimation(animation) { travel = travel.next(from: list.offset, to: offset, now: leg) }
+            guard travel.isUnderWay(at: now) else { return }
+            go(to: list.offset(nearest: travel.start, maxHeight: maxHeight), animation: animation)
         }
+    }
+
+    private func go(to end: Double, animation: Animation?) {
+        guard end != list.offset || travel.isUnderWay(at: now) else { return }
+        withAnimation(animation) { travel = travel.next(from: list.offset, to: end, now: now) }
+    }
+
+    /// The person has scrolled the list to `offset`, and it is his: a travel that is under way is given up. The list is
+    /// told to be where he put it, because the travel's last frame may still wait to be laid out, and would undo his.
+    fileprivate func giveUp(at offset: Double) {
+        guard travel.isUnderWay(at: now) else { return }
+        travel = travel.givenUp()
+        position.scrollTo(y: offset)
     }
 }
 
@@ -38,24 +56,30 @@ struct ScrollingCards<Content: View>: View {
             } action: { [scroll] _, list in
                 scroll.list = list
             }
+            // AppKit says this of every scroll of a person's and of none of the app's. SwiftUI's scroll phase is less: it
+            // stays idle while a plain mouse wheel turns, because AppKit brackets no gesture around a wheel.
+            .onReceive(NotificationCenter.default.publisher(for: NSScrollView.didLiveScrollNotification)) { [scroll] said in
+                if let list = said.object as? NSScrollView { scroll.giveUp(at: list.contentView.bounds.minY) }
+            }
             .modifier(Travelling(scroll: scroll, travel: scroll.travel))
     }
 }
 
-/// Puts the list where its travel is on each frame of the spring.
+/// Puts the list where its travel is on each frame of the curve.
 private struct Travelling: ViewModifier, Animatable {
     let scroll: CardScroll
     let travel: ListTravel
     var animatableData: Double
 
     init(scroll: CardScroll, travel: ListTravel) {
-        (self.scroll, self.travel, animatableData) = (scroll, travel, travel.leg)
+        (self.scroll, self.travel, animatableData) = (scroll, travel, travel.reach)
     }
 
     func body(content: Content) -> some View {
-        content.onChange(of: animatableData) { _, leg in
-            scroll.leg = leg
-            scroll.position.scrollTo(y: travel.offset(at: leg))
+        content.onChange(of: animatableData) { _, now in
+            scroll.now = now
+            guard !travel.isGivenUp else { return }
+            scroll.position.scrollTo(y: travel.offset(at: now))
         }
     }
 }

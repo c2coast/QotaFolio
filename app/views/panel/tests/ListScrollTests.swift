@@ -48,24 +48,48 @@ struct ListScrollTests {
         #expect(Self.offset(ListScroll(offset: 0, contentHeight: 440, footerHeight: 44), 74...428) == 0)
     }
 
-    @Test("A travel goes from its start to its end as the curve goes from one whole number to the next")
-    func travel() {
-        let travel = ListTravel().next(from: 40, to: 240, now: 0)
-        #expect(travel.leg == 1)
-        #expect([0, 0.25, 0.5, 1].map(travel.offset(at:)) == [40, 90, 140, 240])
-        let back = travel.next(from: 240, to: 0, now: 1)
-        #expect([1, 1.5, 2].map(back.offset(at:)) == [240, 120, 0])
+    /// Twenty lines are 617 points and all show, so the list can only stand at its start. A list of 973 can stand
+    /// anywhere up to 973 - 660 = 313.
+    @Test("The nearest offset a list can have is the one asked for, or its end")
+    func nearest() {
+        #expect(ListScroll(offset: 243, contentHeight: 617, footerHeight: 44).offset(nearest: 100, maxHeight: 704) == 0)
+        let long = ListScroll(offset: 0, contentHeight: 973, footerHeight: 44)
+        #expect([0, 100, 400].map { long.offset(nearest: $0, maxHeight: 704) } == [0, 100, 313])
     }
 
-    /// Three quarters of the way from 0 to 200 the list is at 150, and it is sent back to 50. The curve goes on from
-    /// 0.75 to 2, so the new travel must give 150 at 0.75, where the list is, and 50 at 2, and move evenly between.
-    @Test("A travel that interrupts another goes on from where the list is")
+    /// The list stands at 40 and goes to 240, 200 points on. Then the person scrolls it to 60, and it goes to 0: the
+    /// curve is still at 200 and goes to 140, 60 points back.
+    @Test("A travel goes from where the list is to its end, point for point with the curve")
+    func travel() {
+        let travel = ListTravel().next(from: 40, to: 240, now: 0)
+        #expect(travel.reach == 200)
+        #expect([0, 50, 200].map(travel.offset(at:)) == [40, 90, 240])
+        let back = travel.next(from: 60, to: 0, now: 200)
+        #expect(back.reach == 140)
+        #expect([200, 170, 140].map(back.offset(at:)) == [60, 30, 0])
+    }
+
+    /// At 150 on its way from 0 to 200 the list is sent to 50. The curve is at 150 too, and a point of it is a point
+    /// of the list before and after, so the speed the curve has is the list's.
+    @Test("A travel that interrupts another goes on from where the list is, at the speed it has")
     func interrupted() {
         let first = ListTravel().next(from: 0, to: 200, now: 0)
-        #expect(first.offset(at: 0.75) == 150)
-        let second = first.next(from: 150, to: 50, now: 0.75)
-        #expect(abs(second.offset(at: 0.75) - 150) < 0.001)
-        #expect(abs(second.offset(at: 1.375) - 100) < 0.001)
-        #expect(second.offset(at: 2) == 50)
+        #expect(first.isUnderWay(at: 150))
+        let second = first.next(from: 150, to: 50, now: 150)
+        #expect([150, 151, 50].map(second.offset(at:)) == [150, 151, 50])
+        #expect(second.reach == 50)
+        #expect(first.start == 0 && second.start == 150)
+    }
+
+    /// Given up at 50 of 200, with the list at 90, which the person scrolls to 30. The curve runs on, and at 120 a card is
+    /// opened that belongs at 230: the list goes from 30 to 230 as the curve goes from 120 to 320.
+    @Test("A travel that is given up is over, and the next one starts from where the person put the list")
+    func givenUp() {
+        let givenUp = ListTravel().next(from: 40, to: 240, now: 0).givenUp()
+        #expect(!givenUp.isUnderWay(at: 50))
+        let next = givenUp.next(from: 30, to: 230, now: 120)
+        #expect(next.isUnderWay(at: 120) && next.reach == 320)
+        #expect([120, 220, 320].map(next.offset(at:)) == [30, 130, 230])
+        #expect(!ListTravel().isUnderWay(at: 0))
     }
 }

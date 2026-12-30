@@ -76,6 +76,10 @@ public nonisolated enum AXIdentifiers {
         "qotafolio.account.\(id.rawValue.uuidString.lowercased()).openSettings"
     }
 
+    public static func accountMoveToTop(_ id: AccountID) -> String {
+        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).moveToTop"
+    }
+
     public static func accountMoveUp(_ id: AccountID) -> String {
         "qotafolio.account.\(id.rawValue.uuidString.lowercased()).moveUp"
     }
