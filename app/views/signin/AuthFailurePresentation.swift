@@ -215,7 +215,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             case .listed(let name):
                 return toKnow(
                     title: title,
-                    detail: "It was for the account \(name). Nothing changed for \(accountName). To sign in to \(accountName), switch accounts in your browser and reconnect."
+                    detail: "Nothing changed for the account \(accountName). The sign-in was for the account \(name). To sign in to \(accountName), switch accounts in your browser and reconnect."
                 )
             }
 

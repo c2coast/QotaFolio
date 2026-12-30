@@ -75,7 +75,7 @@ struct AuthFailureWordsTests {
              detail: "Nothing changed for the account Work. To sign in to it, switch accounts in your browser and reconnect."),
         Case(failure: .anotherAccount(accountName: "Personal", other: .listed(name: "Work")),
              title: "This sign-in was for another account",
-             detail: "It was for the account Work. Nothing changed for Personal. To sign in to Personal, switch accounts in your browser and reconnect."),
+             detail: "Nothing changed for the account Personal. The sign-in was for the account Work. To sign in to Personal, switch accounts in your browser and reconnect."),
     ]
 
     @Test("Each says what happened and offers what can be done", arguments: cases)

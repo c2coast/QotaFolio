@@ -31,7 +31,7 @@ struct ArrivalWordsTests {
         (.anotherAccount(accountName: "Work", other: .newInAFullList),
          "This sign-in was for another account. Nothing changed for the account Work. To sign in to it, switch accounts in your browser and reconnect."),
         (.anotherAccount(accountName: "Personal", other: .listed(name: "Work")),
-         "This sign-in was for another account. It was for the account Work. Nothing changed for Personal. To sign in to Personal, switch accounts in your browser and reconnect."),
+         "This sign-in was for another account. Nothing changed for the account Personal. The sign-in was for the account Work. To sign in to Personal, switch accounts in your browser and reconnect."),
     ] as [(AccountFlowFailure, String)])
     func failures(_ failure: AccountFlowFailure, _ sentence: String) {
         #expect(said(.failed(failure)) == sentence)
