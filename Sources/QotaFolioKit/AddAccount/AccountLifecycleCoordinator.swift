@@ -1,81 +1,9 @@
 import Foundation
 import Kit
 import Observation
-import QotaFolioKit
-import Synchronization
-
-nonisolated enum TerminationWaitResult<Value: Sendable>: Sendable {
-    case completed(Value)
-    case expired
-}
-
-/// Resolves once. The first of the two racers wins and every later resolution is dropped,
-/// so a wait can never be lost between the racer starting and the caller suspending.
-nonisolated final class TerminationWaitLatch<Value: Sendable>: Sendable {
-    private struct State {
-        var result: TerminationWaitResult<Value>?
-        var continuation: CheckedContinuation<TerminationWaitResult<Value>, Never>?
-    }
-
-    private let state = Mutex(State())
-
-    func wait() async -> TerminationWaitResult<Value> {
-        await withCheckedContinuation { continuation in
-            let immediate = state.withLock { state -> TerminationWaitResult<Value>? in
-                if let result = state.result {
-                    return result
-                }
-                state.continuation = continuation
-                return nil
-            }
-            if let immediate {
-                continuation.resume(returning: immediate)
-            }
-        }
-    }
-
-    func resolve(_ result: TerminationWaitResult<Value>) {
-        let continuation = state.withLock { state -> CheckedContinuation<TerminationWaitResult<Value>, Never>? in
-            guard state.result == nil else { return nil }
-            state.result = result
-            defer { state.continuation = nil }
-            return state.continuation
-        }
-        continuation?.resume(returning: result)
-    }
-}
-
-/// Waits at most `timeout` for `work`, and returns nil when the deadline wins.
-///
-/// The work keeps running after the deadline; only the caller stops waiting. A structured
-/// timeout cannot do that: a task group does not leave its scope until every child returns,
-/// so one cancellation-resistant Keychain or browser task would hold the group — and, above
-/// it, AppKit's `terminateLater` — open forever. Cancellation is a request, never a
-/// guarantee, so every shutdown wait needs a deadline that does not depend on it.
-nonisolated func awaitWithinTerminationDeadline<Value: Sendable>(
-    _ timeout: Duration,
-    _ work: @escaping @Sendable () async -> Value
-) async -> Value? {
-    let latch = TerminationWaitLatch<Value>()
-    Task { @concurrent in
-        latch.resolve(.completed(await work()))
-    }
-    let deadline = Task { @concurrent in
-        try? await ContinuousClock().sleep(for: timeout)
-        latch.resolve(.expired)
-    }
-    defer { deadline.cancel() }
-
-    switch await latch.wait() {
-    case .completed(let value):
-        return value
-    case .expired:
-        return nil
-    }
-}
 
 @MainActor @Observable
-final class AccountLifecycleCoordinator: AddFlowPresenting {
+public final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// How long an add waits for the provider to say whose account a grant is.
     ///
     /// The answer is a courtesy — an account whose identity nobody knows works normally — so a
@@ -107,16 +35,16 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     // The phase as the provider produced it. `.rateLimited` carries the provider's own absolute deadline, so the
     // phase is handed to the view unchanged — there is nothing to re-anchor and nothing that can drift.
-    private(set) var activeFlow: AccountFlowPhase?
-    private(set) var activeFlowProvider: Provider?
-    private(set) var pendingConnectedAnnouncement: AccountID?
+    public private(set) var activeFlow: AccountFlowPhase?
+    public private(set) var activeFlowProvider: Provider?
+    public private(set) var pendingConnectedAnnouncement: AccountID?
 
     /// Why the naming step is back on screen after a Continue that could not start a flow.
     ///
     /// Without it the user's own half-filled form reappears, with the provider they picked
     /// unpicked, and nothing said. Set only where a start is refused and the flow survives; every
     /// other path either starts or ends, and both of those are visible.
-    private(set) var addFlowRefusal: AddFlowRefusal?
+    public private(set) var addFlowRefusal: AddFlowRefusal?
 
     @ObservationIgnored private let catalog: any AccountCataloging
     @ObservationIgnored private let store: any AccountsStoring
@@ -150,7 +78,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// quits behind it.
     @ObservationIgnored private var accountChangesAreClosedForQuit = false
 
-    init(
+    public init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         vault: QotaFolioTokenVault,
@@ -170,12 +98,12 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         self.makeIdentitySource = makeIdentitySource
     }
 
-    func consumeConnectedAnnouncement() -> AccountID? {
+    public func consumeConnectedAnnouncement() -> AccountID? {
         defer { pendingConnectedAnnouncement = nil }
         return pendingConnectedAnnouncement
     }
 
-    func beginAddFlow() {
+    public func beginAddFlow() {
         guard accountChangesAreOpen else { return }
         clearNonrenderableCancelledFlowIfNeeded()
         guard activeFlow == nil else { return }
@@ -200,7 +128,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// naming step announces, and under warnings-as-errors a caller cannot drop it, so a further
     /// guard cannot be added here without a case and a sentence. `addFlowRefusal` stays — it is
     /// the observable the step draws its caption from, and it outlives the press.
-    func submitAdd(name: String, provider: Provider) -> AddFlowRefusal? {
+    public func submitAdd(name: String, provider: Provider) -> AddFlowRefusal? {
         guard accountChangesAreOpen else {
             return refuseAddSubmission(.accountChangesAreClosed)
         }
@@ -245,7 +173,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// is broken.
     ///
     /// Four answers for four guards. See `AccountReconnectRefusal`.
-    func beginReauth(_ id: AccountID) -> AccountReconnectRefusal? {
+    public func beginReauth(_ id: AccountID) -> AccountReconnectRefusal? {
         guard accountChangesAreOpen else {
             return .accountChangesAreClosed
         }
@@ -269,7 +197,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         return nil
     }
 
-    func cancelActiveFlow(_ reason: FlowDismissalReason) {
+    public func cancelActiveFlow(_ reason: FlowDismissalReason) {
         guard let phase = activeFlow else { return }
         if case .failed = phase {
             clearFlow()
@@ -285,7 +213,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         }
     }
 
-    func acknowledgeFailure() {
+    public func acknowledgeFailure() {
         guard let phase = activeFlow else { return }
         guard case .failed = phase else {
             assertionFailure("A live account flow cannot be acknowledged as a failure.")
@@ -294,7 +222,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         clearFlow()
     }
 
-    func retryActiveFlow() {
+    public func retryActiveFlow() {
         guard case .some(.failed) = activeFlow,
               accountChangesAreOpen,
               retryIsAllowedNow() else {
@@ -303,7 +231,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         restartTerminalFlow()
     }
 
-    func requestNewDeviceCode() {
+    public func requestNewDeviceCode() {
         guard let provider = activeFlowProvider, ProviderSignIn.of(provider).steps == .deviceCode,
               accountChangesAreOpen,
               retryIsAllowedNow() else {
@@ -321,7 +249,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
         }
     }
 
-    func reopenAuthorizationBrowser() {
+    public func reopenAuthorizationBrowser() {
         guard accountChangesAreOpen,
               let provider = activeFlowProvider, ProviderSignIn.of(provider).steps == .browser,
               case .some(.waitingInBrowser(let authorizationURL)) = activeFlow,
@@ -344,7 +272,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// confirmation and leave the row exactly where it was. One of the four is invisible from the
     /// panel: a quit that has already closed account changes, in which case Remove looks live and
     /// does nothing. See `AccountRemovalRefusal`.
-    func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? {
+    public func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? {
         guard accountChangesAreOpen else {
             return .accountChangesAreClosed
         }
@@ -396,7 +324,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// next launch's reconciliation sweeps. What the wait buys is the ordinary case — a removal
     /// pressed a moment before Command-Q finishes removing, instead of leaving a credential
     /// behind on a Mac whose owner may never open the app again.
-    func beginOrdinaryShutdown(
+    public func beginOrdinaryShutdown(
         timeout: Duration = TERMINATION_DRAIN_TIMEOUT
     ) async {
         accountChangesAreClosedForQuit = true
@@ -641,7 +569,7 @@ final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// Asks the provider again for each account whose identity is in doubt, in the background. The
     /// launch calls it, so a sign-in whose identity could not be told is settled at the next launch,
     /// not at the next add. Nothing waits for it.
-    func askIdentitiesInDoubt() {
+    public func askIdentitiesInDoubt() {
         beginProviderIdentityBackfill(catalog.accounts.filter(\.identityInDoubt))
     }
 
