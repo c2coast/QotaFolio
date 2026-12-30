@@ -43,6 +43,14 @@ export const signin = [
     calls: pure("What a person reads of a failed sign-in"),
   },
   {
+    folder: "app/views/signin/mac/",
+    imports: ["AppKit", "SwiftUI"],
+    importFix: "What the panel and Settings do to the Mac for a sign-in is a call of AppKit's or SwiftUI's, each behind a function that a bench replaces. It needs nothing else.",
+    calls: [
+      { call: "the step of a sign-in", pattern: /\bactiveFlow\b|\bAccountFlowPhase\b/g, fix: "These functions carry out and decide nothing. The panel's controller and Settings' presenter say when each is called." },
+    ],
+  },
+  {
     folder: "app/views/signin/tests/",
     imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
     importFix: "The tests of what a person reads of a sign-in hold each sentence, written by hand, and need nothing else.",

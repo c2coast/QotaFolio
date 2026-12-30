@@ -48,7 +48,7 @@ public struct AuthFailureStep: View {
             // Nothing a user reads is derived from that bound — the copy and the enabled-state are
             // re-derived on every tick from the provider's absolute deadline and the clock.
             if surfaceIsOnScreen, case .waiting(let remainingSeconds)? = presentation.retryWindow {
-                TimelineView(.explicit(ticks(remainingSeconds))) { _ in
+                Countdown(ticks(remainingSeconds)) { _ in
                     content(makePresentation(now: ContinuousClock.now))
                 }
             } else {

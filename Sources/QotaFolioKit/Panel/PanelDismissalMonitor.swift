@@ -26,7 +26,12 @@ import AppKit
     private var globalMonitor: Any?
     private var dismiss: ((PanelDismissReason) -> Void)?
 
-    public init() {}
+    /// How the clicks and keys are watched.
+    private let mac: PanelMac
+
+    public init(mac: PanelMac) {
+        self.mac = mac
+    }
 
     public func start(
         panel: NSPanel,
@@ -39,14 +44,14 @@ import AppKit
         self.dismiss = dismiss
 
         let mouseEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [mouseEvents, .keyDown]) { [weak self] event in
+        localMonitor = mac.watchHere([mouseEvents, .keyDown]) { [weak self] event in
             guard let self else { return event }
             return self.handleLocal(event)
         }
 
         // A menu-bar panel closes as the user goes elsewhere: that is the convention, and it
         // needs a monitor that sees clicks this application never receives.
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseEvents) { [weak self] _ in
+        globalMonitor = mac.watchElsewhere(mouseEvents) { [weak self] _ in
             Task { @MainActor in
                 self?.dismiss?(.outsideApplicationClick)
             }
@@ -55,11 +60,11 @@ import AppKit
 
     public func stop() {
         if let localMonitor {
-            NSEvent.removeMonitor(localMonitor)
+            mac.stopWatching(localMonitor)
             self.localMonitor = nil
         }
         if let globalMonitor {
-            NSEvent.removeMonitor(globalMonitor)
+            mac.stopWatching(globalMonitor)
             self.globalMonitor = nil
         }
         panel = nil

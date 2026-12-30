@@ -28,6 +28,8 @@ import SwiftUI
     private let health: HealthBoard
     private let clock: AppClock
     private let browser: any BrowserOpening
+    /// What Settings does to the Mac. This class decides when, and in what order.
+    private let mac: SettingsMac
     /// The tab the window opens on the first time. The photographer opens one tab at a time.
     public var initialTab: SettingsTab = .general
     @ObservationIgnored private var controller: NSWindowController?
@@ -53,7 +55,8 @@ import SwiftUI
         deck: DeckSwitch,
         health: HealthBoard,
         clock: AppClock,
-        browser: any BrowserOpening
+        browser: any BrowserOpening,
+        mac: SettingsMac
     ) {
         self.updater = updater
         self.launchAtLogin = launchAtLogin
@@ -70,6 +73,7 @@ import SwiftUI
         self.health = health
         self.clock = clock
         self.browser = browser
+        self.mac = mac
         super.init()
         watchAppearance()
     }
@@ -85,13 +89,13 @@ import SwiftUI
 
     public func present() {
         panel?.hide(reason: .supersededBySettings)
-        NSApp.activate()
+        mac.activate()
 
         if controller == nil {
             controller = makeController()
         }
-        controller?.showWindow(nil)
-        controller?.window?.makeKeyAndOrderFront(nil)
+        mac.show(controller)
+        mac.bringForward(controller?.window)
         windowIsOnScreen = true
     }
 
@@ -157,6 +161,7 @@ import SwiftUI
             )
             .environment(\.appClock, clock)
             .opening(through: browser)
+            .environment(\.signInSheet, mac.sheet)
         )
         window.appearance = appearance.nsAppearance
         window.center()

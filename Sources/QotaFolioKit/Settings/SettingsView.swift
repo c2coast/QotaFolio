@@ -113,9 +113,7 @@ public struct SettingsView: View {
         }
         .scenePadding()
         .frame(width: 700, height: 520)
-        .sheet(isPresented: addFlowPresentation(presentsAddFlow)) {
-            SettingsAddFlowSheet(addFlow: addFlow)
-        }
+        .modifier(SignInSheet(isPresented: addFlowPresentation(presentsAddFlow), addFlow: addFlow))
         .onChange(of: presentsAddFlow) { wasPresented, isPresented in
             guard wasPresented, !isPresented else { return }
             announceConnectedAccount()

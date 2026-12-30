@@ -1,15 +1,18 @@
 import SwiftUI
 
 @MainActor public enum AccessibilityAnnouncer {
+    /// The person's VoiceOver. A bench puts its own here before it draws anything, and the app never sets it.
+    static var voice = Voice.live
+
     public static func announce(_ message: String) {
-        AccessibilityNotification.Announcement(message).post()
+        voice.announce(message)
     }
 
     public static func layoutChanged() {
-        AccessibilityNotification.LayoutChanged().post()
+        voice.layoutChanged()
     }
 
     public static func screenChanged() {
-        AccessibilityNotification.ScreenChanged().post()
+        voice.screenChanged()
     }
 }

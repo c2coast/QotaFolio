@@ -36,8 +36,8 @@ public struct DeviceCodeStep: View {
     public var body: some View {
         Group {
             if surfaceIsOnScreen {
-                TimelineView(.explicit(secondsUntilExpiry)) { context in
-                    content(now: clock.time(ofMac: context.date))
+                Countdown(secondsUntilExpiry) { date in
+                    content(now: clock.time(ofMac: date))
                 }
             } else {
                 content(now: clock.now())

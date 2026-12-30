@@ -89,8 +89,10 @@ nonisolated func surfaceHoldingAddFlow(
         any AddFlowPresenting
     ) -> Content
 
+    /// What the panel does to the Mac. This class decides when, and in what order.
+    private let mac: PanelMac
     private let panel = MenuBarPanel()
-    let monitor = PanelDismissalMonitor()
+    let monitor: PanelDismissalMonitor
     private let panelObserver = PanelWindowObserver()
     private weak var anchorButton: NSStatusBarButton?
 
@@ -138,6 +140,7 @@ nonisolated func surfaceHoldingAddFlow(
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
         cardDensity: CardDensityChoice,
+        mac: PanelMac,
         onPanelShown: @escaping @MainActor () -> Void,
         openSettings: @escaping OpenSettings,
         @ViewBuilder content: @escaping @MainActor (
@@ -150,6 +153,8 @@ nonisolated func surfaceHoldingAddFlow(
         self.store = store
         self.addFlow = addFlow
         self.cardDensity = cardDensity
+        self.mac = mac
+        self.monitor = PanelDismissalMonitor(mac: mac)
         self.onPanelShown = onPanelShown
         self.openSettingsAction = openSettings
         self.contentFactory = content
@@ -192,7 +197,7 @@ nonisolated func surfaceHoldingAddFlow(
     }
 
     public var isPanelShown: Bool {
-        panel.isVisible
+        mac.isShown(panel)
     }
 
     /// Which surface is holding the add flow right now.
@@ -267,13 +272,13 @@ nonisolated func surfaceHoldingAddFlow(
             panel.contentViewController = makeHostingController()
         }
 
-        layoutPanel(relativeTo: anchoredToTheButton ? button : nil)
+        mac.place(panel, anchoredToTheButton ? button : nil)
         armDismissalMonitor(statusButton: button)
-        button.highlight(true)
+        mac.light(button, true)
         if takesKeyboardFocus {
-            panel.makeKeyAndOrderFront(nil)
+            mac.showWithKeyboard(panel)
         } else {
-            panel.orderFrontRegardless()
+            mac.showWithoutKeyboard(panel)
         }
     }
 
@@ -335,7 +340,7 @@ nonisolated func surfaceHoldingAddFlow(
         releasePanelResidue()
 
         if isPanelShown {
-            panel.orderOut(nil)
+            mac.putAway(panel)
         }
 
         // Last, so the flow is cleared behind a panel that has already left the screen rather than
@@ -463,10 +468,10 @@ nonisolated func surfaceHoldingAddFlow(
             // Ordering front is what moves a `.moveToActiveSpace` panel onto the space the browser
             // was full-screen on.
             if takesKeyboardFocus {
-                NSApplication.shared.activate()
-                panel.makeKeyAndOrderFront(nil)
+                mac.activate()
+                mac.showWithKeyboard(panel)
             } else {
-                panel.orderFrontRegardless()
+                mac.showWithoutKeyboard(panel)
             }
         }
     }
@@ -506,57 +511,8 @@ nonisolated func surfaceHoldingAddFlow(
         // matched.
         accountPrompt.clear()
         store.setPanelVisible(false)
-        anchorButton?.highlight(false)
-        anchorButton?.window?.makeFirstResponder(anchorButton)
+        mac.light(anchorButton, false)
+        mac.focus(anchorButton)
         anchorButton = nil
-    }
-
-    /// Puts the window where the panel goes, at the full height the panel is allowed.
-    ///
-    /// The window is the stage, not the actor. It is clear, so its size is not something anybody
-    /// can see; what a person sees is the glass, top-pinned inside it, and the glass is SwiftUI's
-    /// to move. Sizing the window to the content instead — following it up and down as cards open
-    /// and close — puts a second clock on the same motion: `setFrame` re-lays out the hosting view
-    /// there and then, outside the animation, so an opening panel jumps a quarter of its travel in
-    /// one frame and glides the rest, while a closing one glides the whole way. Same curve, two
-    /// different motions. So the window is set once, when
-    /// the panel is shown, and stands still while the glass does the moving.
-    private func layoutPanel(relativeTo button: NSStatusBarButton?) {
-        let screen = button?.window?.screen ?? NSScreen.main ?? NSScreen.screens[0]
-        let visibleFrame = screen.visibleFrame
-
-        let buttonRect: NSRect
-        if let button, let window = button.window {
-            buttonRect = window.convertToScreen(button.convert(button.bounds, to: nil))
-        } else {
-            buttonRect = NSRect(x: visibleFrame.midX, y: visibleFrame.maxY, width: 1, height: 1)
-        }
-
-        // Every number here is the slab's. The slab is all anyone can see, and it is what has to
-        // stay on the screen; the room the window carries around it for the glass's own shadow is
-        // clear, and hangs off the screen's edge quite happily.
-        //
-        // The slab takes everything between the status item and the bottom of the screen, up to
-        // the panel's own ceiling. Taking exactly the room that is there is what keeps the top
-        // edge under the item on a short screen: a taller slab would be pushed up by the clamp
-        // below and would ride up behind the menu bar.
-        let shadow = PanelLayout.shadowRoom
-        let slabTop = buttonRect.minY - PanelLayout.anchorGap
-        let slabRoom = slabTop - (visibleFrame.minY + 8)
-        let slabHeight = max(160, min(PanelLayout.preferredMaxHeight, slabRoom))
-        let size = NSSize(width: PanelLayout.windowWidth, height: slabHeight + shadow.top + shadow.bottom)
-
-        // The slab sits `anchorGap` under the item and centred on it, kept clear of the screen's
-        // sides; the window starts the shadow's room higher and further out than that.
-        let slabX = min(
-            max(buttonRect.midX - PanelLayout.width / 2, visibleFrame.minX + 8),
-            visibleFrame.maxX - PanelLayout.width - 8
-        )
-        let origin = NSPoint(x: slabX - shadow.side, y: slabTop - slabHeight - shadow.bottom)
-
-        let frame = NSRect(origin: origin, size: size)
-        if frame != panel.frame {
-            panel.setFrame(frame, display: true)
-        }
     }
 }
