@@ -11,6 +11,8 @@ import SwiftUI
     @ObservationIgnored fileprivate var list = ListScroll()
     /// Where the travel's curve is.
     @ObservationIgnored fileprivate var now = 0.0
+    /// The mark among the cards. The list's own scroll view is the one that encloses it.
+    @ObservationIgnored fileprivate weak var mark: NSView?
 
     /// Scrolls the list until the card shows, by its top and its bottom in the space `panelList`.
     ///
@@ -44,12 +46,14 @@ import SwiftUI
 }
 
 /// The list itself, a view of its own so that a frame of its scrolling lays out no card again.
+///
+/// A person's scroll of this list gives up a travel that is under way, and his scroll of any other view of the app does not.
 struct ScrollingCards<Content: View>: View {
     @Bindable var scroll: CardScroll
     @ViewBuilder let content: Content
 
     var body: some View {
-        ScrollView(.vertical) { content.coordinateSpace(.panelList) }
+        ScrollView(.vertical) { content.coordinateSpace(.panelList).background { ListMark(scroll: scroll).frame(width: 0, height: 0) } }
             .scrollPosition($scroll.position)
             .onScrollGeometryChange(for: ListScroll.self) { geometry in
                 ListScroll(offset: geometry.contentOffset.y, contentHeight: geometry.contentSize.height, footerHeight: geometry.contentInsets.bottom)
@@ -57,12 +61,28 @@ struct ScrollingCards<Content: View>: View {
                 scroll.list = list
             }
             // AppKit says this of every scroll of a person's and of none of the app's. SwiftUI's scroll phase is less: it
-            // stays idle while a plain mouse wheel turns, because AppKit brackets no gesture around a wheel.
+            // stays idle while a plain mouse wheel turns, because AppKit brackets no gesture around a wheel. AppKit says it
+            // of every scroll view in the app, Settings' too, so the list acts on its own scroll view's word alone.
             .onReceive(NotificationCenter.default.publisher(for: NSScrollView.didLiveScrollNotification)) { [scroll] said in
-                if let list = said.object as? NSScrollView { scroll.giveUp(at: list.contentView.bounds.minY) }
+                guard let list = said.object as? NSScrollView, list === scroll.mark?.enclosingScrollView else { return }
+                scroll.giveUp(at: list.contentView.bounds.minY)
             }
             .modifier(Travelling(scroll: scroll, travel: scroll.travel))
     }
+}
+
+/// An empty view behind the cards, by which the list knows its own scroll view, since SwiftUI hands out none. It takes no
+/// room and moves no card. Without it no scroll would give up a travel.
+private struct ListMark: NSViewRepresentable {
+    let scroll: CardScroll
+
+    func makeNSView(context: Context) -> NSView {
+        let mark = NSView()
+        scroll.mark = mark
+        return mark
+    }
+
+    func updateNSView(_ mark: NSView, context: Context) {}
 }
 
 /// Puts the list where its travel is on each frame of the curve.
