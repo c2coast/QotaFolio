@@ -60,6 +60,7 @@ struct CutShortSignInTests {
             bench.provider.answer(Self.workIdentity)
         }
         await quit.value
+        #expect(try await bench.lost() == [])
         let accounts = try await bench.onDisk().accounts
         #expect(bench.kept == SignInBench.items(of: accounts))
     }
@@ -90,6 +91,22 @@ struct CutShortSignInTests {
         #expect(bench.kept == [] && bench.named == [])
         #expect(try await bench.lost() == [])
         await bench.quit()
+    }
+
+    /// The quit cancels the attempt, and the grant is on its way all the same.
+    @Test("A quit as the provider hands over a grant waits for the grant's end at the provider")
+    func quitAsTheGrantArrives() async throws {
+        let bench = try await SignInBench()
+        let signIn = ScriptedSignIn.granting("new", waits: true)
+        bench.add("Work", signIn)
+        try await bench.until("the sign-in was finishing") { bench.coordinator.activeFlow == .exchanging }
+        let quit = Task { await bench.quit() }
+        try await bench.until("the quit began") { bench.coordinator.beginReauth(Self.work) == .accountChangesAreClosed }
+        signIn.letGo()
+        try await bench.until("the grant arrived") { signIn.granted != nil }
+        await quit.value
+        #expect(bench.kept == [])
+        #expect(try await bench.lost() == [])
     }
 
     // MARK: - A reconnect

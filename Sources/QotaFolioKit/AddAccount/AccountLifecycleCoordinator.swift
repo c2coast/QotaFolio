@@ -57,8 +57,9 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private let providerIdentityDeadline: Duration
 
     @ObservationIgnored private var context: FlowContext?
-    @ObservationIgnored private var flowTask: Task<Void, Never>?
-    @ObservationIgnored private var flowTaskAttempt: UInt64?
+    /// Each attempt that has not ended, by its number. The one of `attempt` is the flow's. The others were cancelled and have
+    /// a grant to end, or have not yet heard of it, and the quit waits for them too.
+    @ObservationIgnored private var attempts: [UInt64: Task<Void, Never>] = [:]
     /// The attempt whose channel may still deliver a phase.
     ///
     /// Set when the channel opens and cleared when it closes, so a report that arrives from a
@@ -213,7 +214,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     private func endFlow() {
         guard activeFlow != nil else { return }
-        flowTask?.cancel()
+        attempts[attempt]?.cancel()
         releaseReservationIfNeeded()
         clearFlow()
     }
@@ -246,7 +247,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         switch activeFlow {
         case .some(.awaitingDeviceCode):
             // The new attempt has the account's place in the vault at once, so it waits for nothing of the old one.
-            flowTask?.cancel()
+            attempts[attempt]?.cancel()
             browserOpenTask?.cancel()
             setPhase(.starting)
             startAttempt()
@@ -333,13 +334,15 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         }
     }
 
-    /// Closes account changes for good and waits, bounded, for the deletions already in flight.
+    /// Closes account changes for good and waits, bounded, for the sign-ins and the deletions under way.
     ///
-    /// The close is one-way, because this runs on the way out of the process. Nothing here can
-    /// refuse the quit: an unfinished delete is a Keychain item with no account row, which the
-    /// next launch's reconciliation sweeps. What the wait buys is the ordinary case — a removal
-    /// pressed a moment before Command-Q finishes removing, instead of leaving a credential
-    /// behind on a Mac whose owner may never open the app again.
+    /// The close is one-way, because this runs on the way out of the process. A sign-in that is being saved ends as it would
+    /// have: written, with its row in the list, so the account is there when the app opens again. Any other is cancelled,
+    /// and the wait is for the end of the grant it may have brought. A removal pressed a moment before Command-Q finishes
+    /// removing, instead of leaving a credential behind on a Mac whose owner may never open the app again.
+    ///
+    /// Nothing here can refuse the quit. What did not end in time is at worst a Keychain item with no account row, which
+    /// the next launch's reconciliation sweeps, and a grant that stays good at the provider.
     public func beginOrdinaryShutdown(
         timeout: Duration = TERMINATION_DRAIN_TIMEOUT
     ) async {
@@ -347,12 +350,12 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         identityBackfillTask?.cancel()
         cancelActiveFlow(.quit)
 
-        let removalsAtBoundary = Array(removalTasks.values)
-        let drain = Task { @MainActor [weak self] in
-            for removal in removalsAtBoundary {
-                await removal.value
-            }
+        let drain = Task { @MainActor [weak self, vault] in
+            // The attempts first, because one that the list could not take leaves a deletion.
+            for attempt in (self?.attempts ?? [:]).values { await attempt.value }
+            for removal in (self?.removalTasks ?? [:]).values { await removal.value }
             await self?.retryPendingCredentialDeletions()
+            await vault.awaitEndings()
         }
         _ = await awaitWithinTerminationDeadline(timeout, { await drain.value })
     }
@@ -392,10 +395,9 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
             purpose: purpose
         )
         let channel = startChannel()
-        flowTaskAttempt = channel.id
-        flowTask = Task { @MainActor [weak self] in
+        attempts[channel.id] = Task { @MainActor [weak self] in
             await self?.drive(request, acquirer: acquirer, channel: channel)
-            self?.flowTaskDidFinish(channel.id)
+            self?.attempts[channel.id] = nil
         }
     }
 
@@ -713,8 +715,6 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         precondition(attempt != .max, "Account flow attempt identifier exhausted.")
         attempt += 1
         openPhaseChannel = nil
-        flowTask = nil
-        flowTaskAttempt = nil
         browserOpenTask?.cancel()
         browserOpenTask = nil
         browserOpenTaskIdentifier = nil
@@ -795,12 +795,6 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         if case .some(.failed(.cancelled)) = activeFlow {
             clearFlow()
         }
-    }
-
-    private func flowTaskDidFinish(_ channelID: UInt64) {
-        guard flowTaskAttempt == channelID else { return }
-        flowTask = nil
-        flowTaskAttempt = nil
     }
 
     private func browserOpenDidFinish(_ identifier: UUID) {

@@ -24,7 +24,7 @@ final class SignInBench {
         let items: InMemoryItemStore
         /// The items as the vault reaches them, whose writes a test can hold.
         let keychain: HeldWrites
-        let revocations = Revocations()
+        let revocations = Revocations(takes: .milliseconds(30))
         let signIns = ScriptedSignIns()
 
         var file: URL { folder.appending(path: "history.sqlite") }

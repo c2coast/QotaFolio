@@ -188,8 +188,13 @@ final class TokenEndpoint: HTTPTransport, @unchecked Sendable {
 actor Revocations {
     nonisolated let provider: Provider = .anthropic
     private(set) var revoked: [String] = []
+    /// How long the provider takes to answer.
+    private let takes: Duration
+
+    init(takes: Duration = .zero) { self.takes = takes }
 
     func revoke(refreshToken: SecretString) async {
+        if takes > .zero { try? await Task.sleep(for: takes) }
         guard !Task.isCancelled else { return }
         revoked.append(Bench.text(refreshToken))
     }

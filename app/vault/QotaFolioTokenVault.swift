@@ -55,6 +55,8 @@ public actor QotaFolioTokenVault {
 
     var inFlightRefresh: [AccountID: RefreshFlight] = [:]
     var activeStore: [AccountID: StoreAttempt] = [:]
+    /// The grants that were not kept and are being ended at their provider. See `end` in `Storing.swift`.
+    var endings: [UUID: Task<Void, Never>] = [:]
     var lifecycleGeneration: [AccountID: UInt64] = [:]
 
     /// Every edge is handed in, and none has a default: the item store the sign-ins live in, the

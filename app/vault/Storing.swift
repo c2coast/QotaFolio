@@ -123,6 +123,15 @@ extension QotaFolioTokenVault {
     /// person waits for the attempt's answer and not for the provider's.
     private func end(_ tokens: OAuthTokenSet) {
         guard let revoker = revokers[tokens.provider] else { return }
-        Task { await revoker.revoke(refreshToken: tokens.refreshToken) }
+        let id = UUID()
+        endings[id] = Task {
+            await revoker.revoke(refreshToken: tokens.refreshToken)
+            endings[id] = nil
+        }
+    }
+
+    /// Waits until the provider has answered for each grant that was not kept. For the quit, which owns the deadline.
+    public func awaitEndings() async {
+        for ending in endings.values { await ending.value }
     }
 }

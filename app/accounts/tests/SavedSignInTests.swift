@@ -35,6 +35,29 @@ struct SavedSignInTests {
         await bench.quit()
     }
 
+    /// The write has begun when he quits, and the Keychain answers after that.
+    @Test("A quit while a sign-in is being saved waits for it, and the account is there when the app opens again", arguments: [true, false])
+    func quitWhileItIsSaved(isAdd: Bool) async throws {
+        let bench = try await isAdd
+            ? SignInBench()
+            : SignInBench(holding: [CutShortSignInTests.account(Self.work, .needsSignIn(failedRevision: nil), Self.workIdentity)], signIns: [Self.workSignIn])
+        bench.mac.keychain.hold()
+        if isAdd { bench.add("Work", .granting("new")) } else { bench.reconnect(Self.work, .granting("new")) }
+        try await bench.asked()
+        bench.provider.answer(Self.workIdentity)
+        try await bench.until("the sign-in was in the Keychain") { bench.mac.keychain.isHolding }
+        let opened = Task { try await bench.relaunched() }
+        try await bench.until("the quit began") { bench.coordinator.beginReauth(Self.work) == .accountChangesAreClosed }
+        bench.mac.keychain.letGo()
+
+        let next = try await opened.value
+        let account = try #require(next.catalog.accounts.only, "the list holds one account")
+        #expect(account.name == "Work" && account.status == .connected && account.identity == Self.workIdentity && !account.identityInDoubt)
+        #expect(try next.saved(account.id) == "access-new")
+        #expect(next.kept == next.named && next.catalog.recoveryAdvisory == nil)
+        await next.quit()
+    }
+
     @Test("An account removed while its reconnect is being saved is gone, with both its sign-ins")
     func removedWhileItIsSaved() async throws {
         let bench = try await SignInBench(holding: [CutShortSignInTests.account(Self.work, .connected, Self.workIdentity)], signIns: [Self.workSignIn])

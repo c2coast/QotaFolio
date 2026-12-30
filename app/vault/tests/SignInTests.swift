@@ -80,6 +80,26 @@ struct SignInTests {
         #expect(store.items.isEmpty)
     }
 
+    /// The step that admits a sign-in has answered yes, and the write has not begun.
+    @Test("A cancellation as the sign-in is admitted stops the write, and the grant is ended")
+    func cancelledAsItIsAdmitted() async throws {
+        let store = InMemoryItemStore(items: [Bench.item(Bench.work): Bench.expired])
+        let revocations = Revocations()
+        let vault = Bench.vault(store, catalog: ListeningCatalog(), revokers: [.anthropic: revocations])
+        let attempt = Task {
+            try await vault.performStore(
+                CredentialStoreRequest(accountID: Bench.work, provider: .anthropic, purpose: .reauthenticate),
+                using: FinishedSignIn(provider: .anthropic, tokens: tokens),
+                report: { _ in },
+                admit: { _ in withUnsafeCurrentTask { $0?.cancel() } }
+            )
+        }
+        await #expect(throws: CancellationError.self) { try await attempt.value }
+        await vault.awaitEndings()
+        #expect(store.items == [Bench.item(Bench.work): Bench.expired])
+        #expect(await revocations.revoked == ["refresh-1"])
+    }
+
     @Test("A sign-in that reaches another provider than the account's is refused, and nothing is kept")
     func otherProvider() async throws {
         let store = InMemoryItemStore()
