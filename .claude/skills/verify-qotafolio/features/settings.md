@@ -10,7 +10,7 @@ The Settings window holds the user's choices in six tabs: General (open at login
 - `settings-appearance` chooses System, Light or Dark for QotaFolio's own windows.
 - `settings-deck` turns the default of the Deck's switch on and off.
 - `settings-login` turns open-at-login on and off.
-- `settings-reorder` moves an account up or down in the list, and so in the panel and the strip.
+- `settings-reorder` moves an account up or down in the list by its arrows, or to the top by Move to Top in the row's More menu, and so in the panel and the strip.
 - `settings-hide-account` hides one account from the panel and the strip.
 
 ## How to get to it (user POV)

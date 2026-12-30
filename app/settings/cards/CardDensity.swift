@@ -7,7 +7,7 @@
 import Foundation
 import Observation
 
-public nonisolated enum CardDensity: String, CaseIterable, Sendable {
+public nonisolated enum CardDensity: String, Sendable {
     case regular, compact
 }
 
