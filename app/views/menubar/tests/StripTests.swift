@@ -92,15 +92,6 @@ struct StripTests {
         #expect(made == ["One", "Two", "Three", "Four", "Five"], "an account with no battery costs no forecast")
     }
 
-    /// The strip draws five, so the mark stands after the fifth account, the place 4 from zero, and only when a sixth
-    /// follows it.
-    @Test("The panel marks where the batteries end after the fifth account, and only when more follow", arguments: [
-        (0, nil), (1, nil), (4, nil), (5, nil), (6, 4), (7, 4), (20, 4),
-    ] as [(Int, Int?)])
-    func lastDrawn(visible: Int, place: Int?) {
-        #expect(Strip.lastDrawn(of: visible) == place)
-    }
-
     @Test("With no account to draw, the strip is one sentence that says why", arguments: [
         (Strip.List.loading, "Loading remaining quota."),
         (.unreadable, "QotaFolio can't read its saved accounts. Open QotaFolio for details."),

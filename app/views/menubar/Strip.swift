@@ -14,12 +14,6 @@ public nonisolated struct Strip: Hashable, Sendable {
     /// app. An item of five batteries is 128 points wide, and one of twenty would be 521.
     public static let most = 5
 
-    /// The place of the last account with a battery among `visible` accounts, counted from zero, while accounts with
-    /// none follow it: where the panel marks that the batteries end. None while every account has one.
-    public static func lastDrawn(of visible: Int) -> Int? {
-        visible > most ? most - 1 : nil
-    }
-
     public let batteries: [Battery]
     /// "QotaFolio.", then one sentence for each battery's account, and one for the accounts with none.
     public let spoken: String

@@ -185,8 +185,8 @@ private struct PanelChromeGlyph: View {
     }
 }
 
-/// The panel's control style: secondary ink, a circular wash on hover, 0.96 on press, dimmed
-/// when disabled. Hit target 40 pt whatever the glyph.
+/// The panel's control style: the first ink, which the menus beside it draw their glyphs in, a circular wash on
+/// hover, 0.96 on press, dimmed when disabled. Hit target 40 pt whatever the glyph.
 struct PanelChromeButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         PanelChromeButtonBody(configuration: configuration)
@@ -204,7 +204,7 @@ private struct PanelChromeButtonBody: View {
 
     var body: some View {
         configuration.label
-            .foregroundStyle(isEnabled ? AnyShapeStyle(.secondary) : AnyShapeStyle(.quaternary))
+            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary))
             .background(
                 Color.primary.opacity(hovered && isEnabled ? PanelChrome.hoverWash(contrast) : 0),
                 in: Circle()

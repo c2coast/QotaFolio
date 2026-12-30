@@ -85,7 +85,8 @@ public struct SettingsAccountsSection: View {
                 .accessibilityHint(accountLimitReason(catalog) ?? "")
                 .accessibilityIdentifier(AXIdentifiers.settingsAccountsAdd)
             } footer: {
-                if let reason = accountLimitReason(catalog) {
+                // An account that is being added already holds its place, so the count is full before the list is.
+                if renderableFlow(addFlow.activeFlow) == nil, let reason = accountLimitReason(catalog) {
                     Text(reason)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
