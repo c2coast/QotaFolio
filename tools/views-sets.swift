@@ -3,8 +3,9 @@ import Kit
 import QotaFolioKit
 import SwiftUI
 
-// The sets of pictures on a recording, each picture light and dark: the open panel, every tab of Settings, and each step
-// of adding an account, on the panel and on Settings' sheet. See tools/views for the command and the files.
+// The sets of pictures on a recording, each picture light and dark: the open panel and the two questions it asks about an
+// account, every tab of Settings, and each step of adding an account, on the panel and on Settings' sheet. See tools/views
+// for the command and the files.
 
 enum PictureSet: String, CaseIterable {
     case panel, settings, addAccount = "add-account"
@@ -38,6 +39,11 @@ struct PanelForm {
             switch set {
             case .panel:
                 try await picture(form.name) { try await paintPanel(launched, launched.panel(NoAccounts(), opened: opened), dark: dark, to: $0) }
+                // A question takes the cards' place, so it looks the same whatever form they have, and is drawn once.
+                guard form.name == PanelForm().name, let first = launched.card(1) else { continue }
+                for (name, question) in [("rename", AccountPrompt.rename(first)), ("remove", .remove(first))] {
+                    try await picture("panel-\(name)") { try await paintPanel(launched, launched.panel(NoAccounts(), asking: question), dark: dark, to: $0) }
+                }
             case .settings:
                 for tab in SettingsTab.allCases {
                     // A tab that scrolls is drawn a screenful at a time.

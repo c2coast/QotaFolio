@@ -76,10 +76,13 @@ import SwiftUI
         visibility = HeldVisibility(hidden: stage.hidden)
     }
 
-    /// The panel's whole content, as `MenuBarPanelController` hosts it, with one of its cards open or none.
-    func panel(_ addFlow: any AddFlowPresenting, opened: AccountID? = nil) -> some View {
-        PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(), cardDensity: cardDensity,
-                  openSettings: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
+    /// The panel's whole content, as `MenuBarPanelController` hosts it, with one of its cards open or none, or with a
+    /// question about an account in the cards' place.
+    func panel(_ addFlow: any AddFlowPresenting, opened: AccountID? = nil, asking question: AccountPrompt? = nil) -> some View {
+        let prompt = AccountPromptState()
+        if let question { prompt.ask(question) }
+        return PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: prompt, cardDensity: cardDensity,
+                         openSettings: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
             PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health, opened: opened)
                 .environment(\.appClock, clock)
         }
