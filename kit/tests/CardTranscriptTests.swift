@@ -73,7 +73,7 @@ struct CardTranscriptTests {
     func mcp() {
         let lines = [
             H.ran("mcp__github__get_file_contents", "README.md", "done"), H.ran("mcp__github__get_file_contents", "Package.swift", "done"),
-            H.ran("mcp__plugin_quartermaster_startup__find_client", ""),
+            H.ran("mcp__plugin_office_startup__find_client", ""),
         ]
         #expect(H.units(lines) == [
             .action(Action("Github", .text("get file contents"), count: 2)),
