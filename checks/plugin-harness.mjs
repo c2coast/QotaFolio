@@ -24,13 +24,16 @@ export const stat = (real) =>
     ? Promise.reject(new Error(`qotafolio: $.fs.stat(${LINK}) failed: ENOENT`))
     : Promise.resolve({ kind: "file", size: 1, mtimeMs: 1, isLink: true, ...(real === DANGLING ? {} : { realPath: real }) });
 
-// The mod reads Date.now(); a timer the test runs moves it on by the timer's wait. A mod that posts in a
-// loop with no wait never lets a timer of the test run, so the clock stops it at its fuse with an error.
+// The mod reads Date.now(), and here that clock stands still: only a timer the test runs moves it, by the timer's wait,
+// or a test that adds to `offset`. The mod waits 100 ms between posts, so on the Mac's own clock a busy Mac that took
+// that long between two steps of a test had the mod post at once, where the test means the wait. A mod that posts in
+// a loop with no wait never lets a timer of the test run, so the clock stops it at its fuse with an error.
 export const clock = { offset: 0, reads: 0, fuse: Infinity };
 export const now = Date.now;
+const started = now();
 Date.now = () => {
   if (++clock.reads > clock.fuse) throw new Error("the mod posts in a loop that never waits");
-  return now() + clock.offset;
+  return started + clock.offset;
 };
 
 export const SOCKET = "/Users/someone/Library/Application Support/net.c2coast.QotaFolio/hub.sock";
