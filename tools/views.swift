@@ -280,7 +280,9 @@ struct Slab<Content: View>: View {
 }
 
 /// What the pictures would take from this Mac and from the folder the tool was built in, held for this process alone, so
-/// that a mouse plugged in or moved, another display, another accent colour or another worktree changes no picture.
+/// that a mouse plugged in or moved, another display, another accent colour or another worktree changes no picture. The
+/// pointer and the display are held by what macOS 27.2 does inside. After a new macOS, draw a set with the probe of
+/// https://github.com/c2coast/QotaFolio/pull/43#issuecomment-8202436860 and one without it. No picture may differ.
 enum HeldMac {
     static func hold() {
         let settings: [String: Any] = ["AppleShowScrollBars": "WhenScrolling", "AppleAccentColor": 4, "AppleLocale": "en_GB", "NSGlassTintAmount": 0.5]
