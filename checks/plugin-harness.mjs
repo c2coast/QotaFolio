@@ -53,6 +53,7 @@ export const entry = (id, more = {}) => ({
 // `list` is Claude Code's list of agents, which a test changes as Claude Code would: `spawn` adds an entry. `command`
 // answers the registration of `/deck`, which Claude Code refuses when the person has a command of that name.
 export function mac({ real = QOTA, run, fetch = () => new Promise(() => {}), session = {}, focus = async () => NO_FOCUS, list = [], command = async () => {} }) {
+  clock.fuse = clock.reads + 10_000;
   const calls = { run: [], registered: [], commands: [], fetch: [], timers: [], state: [], lists: 0 };
   const link = { real }; // where ~/.local/bin/qota leads: a test may change it, as opening QotaFolio does
   const allowed = {
