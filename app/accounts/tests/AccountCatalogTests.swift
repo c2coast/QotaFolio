@@ -68,9 +68,9 @@ struct AccountCatalogTests {
         #expect(throws: AccountCatalogError.self) { try catalog.reserveAddSlot(name: "One more", provider: .anthropic) }
     }
 
-    @Test("The sentence that refuses one account more says the cap in words")
+    @Test("The sentence that refuses one account more says the cap")
     func refusalSaysTheCap() {
-        #expect(addFlowRefusalReason(.accountLimitReached) == "QotaFolio holds twenty accounts. Remove one before you add another.")
+        #expect(addFlowRefusalReason(.accountLimitReached) == "QotaFolio holds 20 accounts. Remove one before you add another.")
     }
 
     @Test("A rename is trimmed and kept, and an empty name or the same name writes nothing")

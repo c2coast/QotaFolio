@@ -52,13 +52,12 @@ public struct SettingsAccountsSection: View {
     /// The account the removal prompt last asked about. It outlives the answer, so the prompt
     /// keeps its title while it closes.
     @State private var removing: AccountConfig?
-    /// The last rename, sign-in or removal that did nothing. An alert says it, because the row that was pressed can be
-    /// twenty rows from any one place. It outlives the answer, as `removing` does.
+    /// The last rename, sign-in or removal that did nothing, and why, said in the row that was pressed until the next one
+    /// that does something, or until the person leaves the tab.
     @State private var refusal: Refusal?
-    @State private var showingRefusal = false
 
     private struct Refusal {
-        let account: String
+        let account: AccountID
         let reason: String
     }
 
@@ -97,10 +96,17 @@ public struct SettingsAccountsSection: View {
                     }
                 }
             } header: {
-                Text("Accounts")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Accounts")
+                    // Above the rows, where a person with twenty of them sees what their order decides.
+                    Text("This order is the panel's and the menu bar's, which draws a battery for the first \(Strip.most) visible accounts.")
+                        .font(.subheadline)
+                        .fontWeight(.regular)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("This order is the panel's and the menu bar's, which draws a battery for the first \(spelledOut(Strip.most)) visible accounts.")
                     Text("Hidden accounts stay connected, but do not appear in the panel, in the menu bar's batteries or in the usage that qota prints.")
                     Text("One account always stays visible.")
                 }
@@ -135,18 +141,20 @@ public struct SettingsAccountsSection: View {
         } message: { _ in
             Text(RemoveConfirmation.promise)
         }
-        .alert(
-            refusal.map { "Nothing changed for “\($0.account)”" } ?? "",
-            isPresented: $showingRefusal,
-            presenting: refusal
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { refusal in
-            Text(refusal.reason)
-        }
+        .onDisappear { refusal = nil }
     }
 
     private func accountRow(_ account: AccountConfig, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            controls(account, index: index)
+            if let refusal, refusal.account == account.id {
+                RefusalCaption(reason: refusal.reason)
+                    .accessibilityIdentifier(SettingsAXIdentifiers.accountRefusal(account.id))
+            }
+        }
+    }
+
+    private func controls(_ account: AccountConfig, index: Int) -> some View {
         let hideRefusal = accountVisibilityRefusal(
             hiding: account.id,
             visibleAccountIDs: visibleAccountIDs
@@ -176,6 +184,11 @@ public struct SettingsAccountsSection: View {
                 }
                 .disabled(renderableFlow(addFlow.activeFlow) != nil)
                 Divider()
+                Button("Move to Top") {
+                    move(account, from: index, toGap: 0)
+                }
+                .disabled(index == 0)
+                Divider()
                 Button("Remove Account", role: .destructive) {
                     removing = account
                     confirmingRemoval = true
@@ -188,7 +201,7 @@ public struct SettingsAccountsSection: View {
             .fixedSize()
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(catalog.loadState == .unreadable)
-            .help("Rename, reconnect, remove")
+            .help("Rename, reconnect, move to top, remove")
             .accessibilityLabel(Text(verbatim: "More actions for \(account.name)"))
             .accessibilityIdentifier(SettingsAXIdentifiers.accountActions(account.id))
 
@@ -197,7 +210,7 @@ public struct SettingsAccountsSection: View {
                 .labelsHidden()
                 .disabled(hideRefusal != nil)
                 .help(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
-                .accessibilityLabel("Show account")
+                .accessibilityLabel(Text(verbatim: "Show \(account.name)"))
                 .accessibilityHint(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
 
             Button {
@@ -208,6 +221,7 @@ public struct SettingsAccountsSection: View {
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(index == 0 || catalog.loadState == .unreadable)
             .help("Move Up")
+            .accessibilityLabel(Text(verbatim: "Move \(account.name) up"))
 
             Button {
                 move(account, from: index, toGap: index + 2)
@@ -217,6 +231,7 @@ public struct SettingsAccountsSection: View {
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(index == catalog.accounts.count - 1 || catalog.loadState == .unreadable)
             .help("Move Down")
+            .accessibilityLabel(Text(verbatim: "Move \(account.name) down"))
         }
     }
 
@@ -239,24 +254,26 @@ public struct SettingsAccountsSection: View {
         catalog.rename(account.id, to: requested)
         let applied = catalog.accounts.contains { $0.id == account.id && $0.name == requested }
         if applied {
+            refusal = nil
             AccessibilityAnnouncer.announce("Renamed to \(requested)")
         } else {
-            refuse(account, accountRenameRefusalReason(catalog.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied))
+            answer(account, accountRenameRefusalReason(catalog.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied))
         }
     }
 
     private func reconnect(_ account: AccountConfig) {
-        if let refused = addFlow.beginReauth(account.id) { refuse(account, accountReconnectRefusalReason(refused)) }
+        answer(account, addFlow.beginReauth(account.id).map(accountReconnectRefusalReason))
     }
 
     private func remove(_ account: AccountConfig) {
-        if let refused = addFlow.removeAccount(account.id) { refuse(account, accountRemovalRefusalReason(refused)) }
+        answer(account, addFlow.removeAccount(account.id).map(accountRemovalRefusalReason))
     }
 
-    /// Says why a press did nothing. VoiceOver reads the alert as it opens, so nothing else announces it.
-    private func refuse(_ account: AccountConfig, _ reason: String) {
-        refusal = Refusal(account: account.name, reason: reason)
-        showingRefusal = true
+    /// Keeps why a press did nothing for the row to say, and says it to VoiceOver, or clears an earlier one after a press
+    /// that did something.
+    private func answer(_ account: AccountConfig, _ reason: String?) {
+        refusal = reason.map { Refusal(account: account.id, reason: $0) }
+        if let reason { AccessibilityAnnouncer.announce(reason) }
     }
 
     private func move(_ account: AccountConfig, from index: Int, toGap gap: Int) {

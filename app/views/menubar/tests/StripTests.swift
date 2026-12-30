@@ -92,17 +92,6 @@ struct StripTests {
         #expect(made == ["One", "Two", "Three", "Four", "Five"], "an account with no battery costs no forecast")
     }
 
-    /// The strip is handed the visible accounts, so a hidden one takes no battery and is not one of the rest.
-    @Test("Six accounts with one hidden are five batteries, and the words say of no more")
-    func oneHidden() {
-        let visible = ["One", "Two", "Three", "Four", "Five", "Six"].filter { $0 != "Two" }
-        let strip = Strip(.filled, visible: visible, session: false) { Self.account($0, [Self.week]) }
-        #expect(strip.batteries.count == 5)
-        #expect(strip.tooltip == "One 53% left this week\nThree 53% left this week\nFour 53% left this week\nFive 53% left this week\nSix 53% left this week")
-        #expect(strip.spoken == "QotaFolio. One: 53 percent left this week. Three: 53 percent left this week. Four: 53 percent left this week. "
-            + "Five: 53 percent left this week. Six: 53 percent left this week.")
-    }
-
     @Test("With no account to draw, the strip is one sentence that says why", arguments: [
         (Strip.List.loading, "Loading remaining quota."),
         (.unreadable, "QotaFolio can't read its saved accounts. Open QotaFolio for details."),

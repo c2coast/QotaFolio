@@ -6,7 +6,7 @@ import QotaFolioCore
 public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> String {
     switch refusal {
     case .accountLimitReached:
-        "QotaFolio holds \(qotaFolioMaximumAccountsInWords) accounts. Remove one before you add another."
+        "QotaFolio holds \(qotaFolioMaximumAccounts) accounts. Remove one before you add another."
     case .accountChangesAreClosed:
         "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
