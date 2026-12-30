@@ -177,10 +177,10 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     public func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? {
         guard !accountChangesAreClosed else { return .accountChangesAreClosed }
         guard catalog.loadState != .unreadable else { return .accountListUnreadable }
-        guard catalog.accounts.contains(where: { $0.id == id }) else { return .accountAlreadyRemoved }
+        guard let account = catalog.accounts.first(where: { $0.id == id }) else { return .accountAlreadyRemoved }
         // Its reconnect is over at any step. The vault refuses one that is being saved, or the removal deletes it.
         if case .reconnecting(let request) = flow, request.accountID == id { endFlow() }
-        return removals.remove(id) ? nil : .removalWasNotApplied
+        return removals.remove(account) ? nil : .removalWasNotApplied
     }
 
     // MARK: - The quit

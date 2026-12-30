@@ -21,13 +21,14 @@ final class AccountRemovals {
         self.vault = vault
     }
 
-    /// Takes the account out of the list and the polling, and deletes its sign-in. False when the list still holds it, and
-    /// then its sign-in stays.
-    func remove(_ id: AccountID) -> Bool {
-        catalog.remove(id)
+    /// Takes the account out of the list and the polling, and deletes its sign-in. The grant ends at the provider too, unless
+    /// it may be a grant of an account that stays: `ProviderIdentityEnrollment.mayBeListed`. False when the list still holds
+    /// the account, and then its sign-in stays.
+    func remove(_ account: Account) -> Bool {
+        catalog.remove(account.id)
         store.reconcile(accounts: catalog.accounts, reauthenticated: [:])
-        guard !catalog.accounts.contains(where: { $0.id == id }) else { return false }
-        deleteSignIn(of: id, endsGrant: true)
+        guard !catalog.accounts.contains(where: { $0.id == account.id }) else { return false }
+        deleteSignIn(of: account.id, endsGrant: !ProviderIdentityEnrollment.mayBeListed(removed: account, in: catalog.accounts))
         return true
     }
 
