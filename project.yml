@@ -136,7 +136,7 @@ targets:
       - path: app/stage
         excludes: ["tests/**"]
       # What every sign-in is handed, implements and reports, and which flow is each provider's. Each provider's
-      # sign-in reads that, the Collector's transport and Network, and holds tokens until it hands them to the vault, so
+      # sign-in reads that, the vault's types, the log, the Collector's transport and Network, and holds tokens until it hands them to the vault, so
       # project-providers.yml compiles it here, never into the provider's pure target. app/signin/system is compiled by
       # this entry.
       - app/signin

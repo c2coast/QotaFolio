@@ -38,7 +38,7 @@
     },
     {
       "changed": "What a person sees or does: the panel, the menu bar, Settings, adding an account, `qota`",
-      "paths": ["Sources/", "app/accounts/", "app/collector/", "app/views/", "app/settings/", "app/signin/", "providers/", "kit/model/", "kit/engine/week/", "kit/design/", "design/", "Assets/"],
+      "paths": ["Sources/", "app/accounts/", "app/collector/", "app/views/", "app/settings/", "app/signin/", "app/identity/", "app/vault/", "providers/", "kit/model/", "kit/engine/week/", "kit/design/", "design/", "Assets/"],
       "proof": "For each recording of `recordings/usage/` whose state the change can touch, run `tools/views all <recording> <folder>` before the change and into a second folder after it, and read the pictures that `diff -rq` names. Nothing shows on screen. The head of `tools/views` says what the pictures hold and what they leave out. For what they leave out, and for anything of `Sources/App`, at his word: read the verify skill, run `qfv launch <recording>`, and follow the recipe for what you changed. If an account's card or battery now says something else, change the `says.txt` of each recording that shows it, by hand.",
       "recipes": ["usage-panel.md", "menu-bar-strip.md", "qota-cli.md", "add-account.md", "settings.md", "alerts.md"]
     },
@@ -50,7 +50,7 @@
     },
     {
       "changed": "The Health list, a line, its text, its route in the hub or `qota doctor`",
-      "paths": ["kit/health/", "app/health/", "app/hub/", "Sources/Qota/"],
+      "paths": ["kit/health/", "app/health/", "app/hub/", "app/vault/Refusal.swift", "Sources/Qota/"],
       "proof": "Run `qfv health`. It ends with `health: pass` or `health: fail`.",
       "recipes": ["health.md"]
     },
