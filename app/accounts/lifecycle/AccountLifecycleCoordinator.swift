@@ -201,8 +201,8 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// again.
     ///
     /// Nothing here can refuse the quit. What did not end in time is at worst a sign-in with no account, which the next
-    /// launch's sweep deletes, a file that still names a removed account, which the next launch cleans, and a grant that stays
-    /// good at the provider.
+    /// launch's sweep deletes, a removed account's history or a file that still names the account, which the next launch
+    /// takes away, and a grant that stays good at the provider.
     public func beginOrdinaryShutdown() async {
         accountChangesAreClosed = true
         identities.stopAsking()
