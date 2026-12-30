@@ -1,7 +1,6 @@
 import AppKit
 import CoreGraphics
 import Foundation
-import QotaFolioCore
 
 /// The names macOS posts when the session locks and unlocks. They carry no symbol and no
 /// entitlement — they are ordinary distributed notifications, and they are the only signal the

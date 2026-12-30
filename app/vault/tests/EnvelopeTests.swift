@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 @testable import QotaFolioKit
 import Testing
 
@@ -55,5 +54,22 @@ struct EnvelopeTests {
             try Envelopes.document(StoredTokenCoder.encode(Self.openaiWithNoExpiry))
                 == Envelopes.document(Self.openaiItemWithNoExpiry)
         )
+    }
+
+    /// An item that does not read is left alone by the sweep. One read as another provider's would lose its account its
+    /// sign-in. The first pair is the control: the same item with both words right reads.
+    @Test("An item whose provider no folder names, or whose two words differ, does not read")
+    func theTwoWords() throws {
+        func item(_ provider: String, _ payloadType: String) -> Data {
+            Envelopes.written([
+                "schemaVersion": 1, "revision": ["rawValue": "00000000-0000-4000-8000-0000000000C1"], "receivedAt": Bench.now,
+                "provider": provider, "payloadType": payloadType, "accessToken": "access", "refreshToken": "refresh",
+                "expiresAt": Bench.now + 3_600, "accessExpiresAt": Bench.now + 3_600, "chatGPTAccountID": "account",
+            ])
+        }
+        #expect(try StoredTokenCoder.decode(item("anthropic", "anthropic")).provider == .anthropic)
+        for (provider, payloadType) in [("a-later-provider", "a-later-provider"), ("anthropic", "openai"), ("openai", "anthropic")] {
+            #expect(throws: (any Error).self, "\(provider), \(payloadType)") { try StoredTokenCoder.decode(item(provider, payloadType)) }
+        }
     }
 }

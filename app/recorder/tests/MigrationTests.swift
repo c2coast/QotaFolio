@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 @testable import Store
 import Testing
 
@@ -9,7 +8,7 @@ import Testing
 @Suite("The migration from 1.0.0")
 struct MigrationTests {
     let at = Date(timeIntervalSince1970: 1_764_100_000)
-    let work = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
+    let work = AccountID("00000000-0000-4000-8000-00000000000A")
 
     @Test("An upgrade keeps each account whole, with the same id, and every reading the files hold")
     func anUpgrade() async throws {
@@ -21,7 +20,7 @@ struct MigrationTests {
         let accounts = [
             Account(id: work, provider: .anthropic, name: "Work", order: 0, status: .connected,
                     identity: .init(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "person@example.com")),
-            Account(id: Kit.AccountID("00000000-0000-4000-8000-00000000000B"), provider: .openai, name: "Home", order: 1,
+            Account(id: AccountID("00000000-0000-4000-8000-00000000000B"), provider: .openai, name: "Home", order: 1,
                     status: .needsSignIn(failedRevision: "00000000-0000-4000-8000-0000000000C0"), identity: nil),
         ]
         #expect(carried.accounts == accounts)
@@ -150,14 +149,11 @@ struct MigrationTests {
             switch self {
             case .sixAccounts:
                 try folder.writeCatalog((0..<6).map { k in
-                    let id = QotaFolioModel.AccountID(rawValue: UUID())
-                    return AccountConfig(id: id, name: "A\(k)", provider: .anthropic, credentialReference: CredentialReference(accountID: id),
-                                         displayOrder: k, authorizationState: .connected)
+                    Account(id: AccountID(UUID().uuidString), provider: .anthropic, name: "A\(k)", order: k, status: .connected, identity: nil)
                 })
             case .signInOfAnotherAccount:
-                try folder.writeCatalog([AccountConfig(id: Upgrade.home, name: "Home", provider: .openai,
-                                                       credentialReference: CredentialReference(accountID: Upgrade.work), displayOrder: 0,
-                                                       authorizationState: .connected)])
+                try folder.writeCatalog([Account(id: Upgrade.home, provider: .openai, name: "Home", order: 0, status: .connected, identity: nil)],
+                                        signIns: [Upgrade.home: Upgrade.work])
             case .failedRevisionWhileConnected:
                 // 1.0.0's encoder cannot write it, so the file is written as a hand would.
                 let id = "00000000-0000-4000-8000-00000000000B", revision = "00000000-0000-4000-8000-0000000000C0"

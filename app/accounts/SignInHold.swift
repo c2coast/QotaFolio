@@ -1,5 +1,3 @@
-import QotaFolioCore
-
 extension AccountFlowPhase {
     /// A sign-in that is under way: it waits on the person in the browser or on a code, or it is finishing. The app
     /// must not quit under it, so a new version waits to install until it is over. Naming an account happens in the

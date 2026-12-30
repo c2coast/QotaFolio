@@ -2,7 +2,6 @@ import Foundation
 import Health
 import Hub
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
 import Testing
 
@@ -11,18 +10,18 @@ import Testing
 @MainActor
 @Suite("The app's side of the Health list")
 struct HealthHostTests {
-    nonisolated static let work = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000E1")!)
-    nonisolated static let home = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000E2")!)
+    nonisolated static let work = AccountID("00000000-0000-4000-8000-0000000000E1")
+    nonisolated static let home = AccountID("00000000-0000-4000-8000-0000000000E2")
 
-    static func config(_ id: QotaFolioModel.AccountID, _ name: String, _ state: AccountAuthorizationState, _ order: Int) -> AccountConfig {
-        AccountConfig(id: id, name: name, provider: .anthropic, credentialReference: CredentialReference(accountID: id), displayOrder: order, authorizationState: state)
+    static func config(_ id: AccountID, _ name: String, _ status: Account.Status, _ order: Int) -> Account {
+        Account(id: id, provider: .anthropic, name: name, order: order, status: status, identity: nil)
     }
 
     /// Work signed in and Home refused, the Deck off, the panes not allowed, a login item waiting, and Claude Code not connected.
-    static func host(refusal: @escaping @MainActor (QotaFolioModel.AccountID) -> String? = { _ in nil }) -> HealthHost {
+    static func host(refusal: @escaping @MainActor (AccountID) -> String? = { _ in nil }) -> HealthHost {
         HealthHost(
             version: "1.12.0",
-            accounts: { [config(work, "Work", .connected, 0), config(home, "Home", .needsReauthentication(failedRevision: nil), 1)] },
+            accounts: { [config(work, "Work", .connected, 0), config(home, "Home", .needsSignIn(failedRevision: nil), 1)] },
             newestReadings: { [] },
             refusal: refusal,
             deckIsOn: { false },
@@ -36,13 +35,13 @@ struct HealthHostTests {
 
     @Test("The facts are each account as the app keeps it, the refusal of an account that needs sign-in only, and the sessions' weeks")
     func facts() {
-        var asked: [QotaFolioModel.AccountID] = []
+        var asked: [AccountID] = []
         let host = Self.host(refusal: { asked.append($0); return "Refresh token not found or invalid" })
         let week = SessionWeek.resets(ResetTime(Date(timeIntervalSince1970: 1_797_156_000)))
         let facts = host.facts(weeks: [week, .noWeek])
         #expect(facts.accounts == [
-            AccountFact(id: Kit.AccountID("00000000-0000-4000-8000-0000000000E1"), name: "Work", provider: "Anthropic", signedIn: true),
-            AccountFact(id: Kit.AccountID("00000000-0000-4000-8000-0000000000E2"), name: "Home", provider: "Anthropic", signedIn: false,
+            AccountFact(id: AccountID("00000000-0000-4000-8000-0000000000E1"), name: "Work", provider: "Anthropic", signedIn: true),
+            AccountFact(id: AccountID("00000000-0000-4000-8000-0000000000E2"), name: "Home", provider: "Anthropic", signedIn: false,
                         reason: "Refresh token not found or invalid"),
         ])
         #expect(asked == [Self.home])

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Which account a reading belongs to. Only the provider's own id, never a name or an address.
+/// Which account a reading belongs to: the app's own id for it, for an account of the app a UUID as text in upper case,
+/// never a name or an address.
 public struct AccountID: Hashable, Sendable {
     public let rawValue: String
 

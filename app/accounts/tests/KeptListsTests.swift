@@ -1,0 +1,147 @@
+import Foundation
+import Kit
+@testable import QotaFolioKit
+import Store
+import Testing
+
+/// The lists of the preferences that name an account, as a Mac keeps them, against the accounts of a store. The store
+/// holds an id in upper case. The muted alerts and the hidden accounts hold it in lower case, and the alerts already
+/// shown hold it in upper case. As text the two cases do not meet, so an id left in the case it was read in brings back
+/// every alert a person muted and every account he hid, and a shown alert's key in another case shows it again.
+///
+/// Every key, id and list here is written by hand as the Mac keeps it, and an account's id is the one the catalog read
+/// from the store. Each store and each suite is a file in the test's own folder, which goes when the test ends.
+@MainActor
+@Suite("The lists that name an account")
+final class KeptListsTests {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "kept-lists-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let defaults: UserDefaults
+
+    /// The accounts Work and Home of a store that holds their ids in upper case.
+    private let catalog: AccountCatalog
+    private var work: Account { catalog.accounts[0] }
+    private var home: Account { catalog.accounts[1] }
+
+    init() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defaults = UserDefaults(suiteName: folder.appending(path: "preferences").path)!
+        let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))
+        try await recorder.setAccounts([
+            Kit.Account(id: AccountID("00000000-0000-4000-8000-00000000000A"), provider: .anthropic, name: "Work", order: 0,
+                        status: .connected, identity: nil),
+            Kit.Account(id: AccountID("00000000-0000-4000-8000-00000000000B"), provider: .anthropic, name: "Home", order: 1,
+                        status: .connected, identity: nil),
+        ])
+        catalog = AccountCatalog(recorder: recorder)
+        await catalog.load()
+        try #require(catalog.accounts.map(\.name) == ["Work", "Home"])
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    @Test("A muted id kept in lower case mutes the store's account kept in upper case, and no other")
+    func theMutedListIsRead() {
+        defaults.set(["00000000-0000-4000-8000-00000000000b", "not-an-id"], forKey: "settings.alerts.mutedAccountIDs.v1")
+        let preferences = AlertPreferences(defaults: defaults)
+
+        #expect(!preferences.isEnabled(for: home.id))
+        #expect(!preferences.enabledBinding(for: home.id).wrappedValue)
+        #expect(preferences.isEnabled(for: work.id))
+        #expect(preferences.enabledBinding(for: work.id).wrappedValue)
+    }
+
+    @Test("A mute is kept in lower case and in order, and an unmute takes out the id the Mac kept")
+    func theMutedListIsWritten() {
+        let preferences = AlertPreferences(defaults: defaults)
+        preferences.setEnabled(false, for: home.id)
+        preferences.setEnabled(false, for: work.id)
+        #expect(defaults.stringArray(forKey: "settings.alerts.mutedAccountIDs.v1")
+            == ["00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"])
+
+        // The next start of the app, on the list as the Mac has it.
+        let later = AlertPreferences(defaults: defaults)
+        later.setEnabled(true, for: work.id)
+        #expect(defaults.stringArray(forKey: "settings.alerts.mutedAccountIDs.v1") == ["00000000-0000-4000-8000-00000000000b"])
+        #expect(later.isEnabled(for: work.id) && !later.isEnabled(for: home.id))
+    }
+
+    @Test("The master switch is on until it is turned off, is kept under its own key, and silences every account")
+    func theMasterSwitch() {
+        #expect(AlertPreferences(defaults: defaults).isEnabled)
+
+        defaults.set(false, forKey: "settings.alerts.enabled.v1")
+        let preferences = AlertPreferences(defaults: defaults)
+        #expect(!preferences.isEnabled && !preferences.isEnabled(for: work.id))
+
+        preferences.isEnabled = true
+        #expect(defaults.object(forKey: "settings.alerts.enabled.v1") as? Bool == true)
+        #expect(preferences.isEnabled(for: work.id))
+    }
+
+    @Test("A hidden id kept in lower case is the store's account kept in upper case, and hiding it writes lower case")
+    func theHiddenList() {
+        defaults.set(["00000000-0000-4000-8000-00000000000b"], forKey: "settings.accountVisibility.hiddenAccountIDs.v1")
+        #expect(HiddenAccounts.ids(in: defaults) == [home.id])
+
+        HiddenAccounts.store([home.id, work.id], in: defaults)
+        #expect(defaults.stringArray(forKey: "settings.accountVisibility.hiddenAccountIDs.v1")
+            == ["00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"])
+    }
+
+    // MARK: - The alerts already shown
+
+    /// 24 November 2025, 16:00 UTC, when the week each account had spent reset.
+    private static let reset = Date(timeIntervalSince1970: 1_764_000_000)
+
+    /// The alert that each account's week is back, as the Mac keeps it once it was shown: the account in upper case, no
+    /// model, the week, the reset in seconds since 1970, and that the week came back at its reset.
+    private static let workIsBack = "back|00000000-0000-4000-8000-00000000000A||week|1764000000|reset"
+    private static let homeIsBack = "back|00000000-0000-4000-8000-00000000000B||week|1764000000|reset"
+
+    /// The week spent ten minutes before its reset, and at nothing ten minutes after it, of the store's account.
+    private static func backAtItsReset(_ id: String) -> [SentReading] {
+        [
+            SentReading(account: AccountID(id), at: reset - 600, limits: [.init(kind: .week, used: 100, resets: reset)]),
+            SentReading(account: AccountID(id), at: reset + 600, limits: [.init(kind: .week, used: 0, resets: reset + 7 * 86400)]),
+        ]
+    }
+
+    /// The alerts the app shows, started on the preferences as they stand, when both accounts' weeks are back.
+    private func shown() async throws -> [String] {
+        let desk = try await Polls.desk(Servers([:]))
+        let center = Shown()
+        let alerts = AlertDeliverer(store: desk.store, catalog: catalog, preferences: AlertPreferences(defaults: defaults),
+                                    center: center, clock: AppClock(saying: Self.reset + 600, at: Date()), defaults: defaults)
+        await alerts.deliver(from: [
+            work.id: Self.backAtItsReset("00000000-0000-4000-8000-00000000000A"),
+            home.id: Self.backAtItsReset("00000000-0000-4000-8000-00000000000B"),
+        ])
+        _ = try await desk.answered()
+        return center.ids.sorted()
+    }
+
+    @Test("An account muted in lower case shows no alert, and the other's is kept with its id in upper case")
+    func aMutedAccountIsSilent() async throws {
+        defaults.set(["00000000-0000-4000-8000-00000000000b"], forKey: "settings.alerts.mutedAccountIDs.v1")
+        #expect(try await shown() == [Self.workIsBack])
+        #expect(defaults.stringArray(forKey: "alerts.delivered.v1")?.sorted() == [Self.workIsBack, Self.homeIsBack])
+    }
+
+    @Test("An alert the Mac keeps as shown, its account in upper case, is not shown again")
+    func aShownAlertStaysShown() async throws {
+        defaults.set([Self.workIsBack], forKey: "alerts.delivered.v1")
+        #expect(try await shown() == [Self.homeIsBack])
+    }
+}
+
+/// A notification centre that may show alerts, and keeps the key of each one in place of a banner.
+@MainActor
+private final class Shown: AlertCenter {
+    private(set) var ids: [String] = []
+
+    func authorization() async -> AlertAuthorization { .authorized }
+    func requestAuthorization() async -> Bool { true }
+    func deliver(id: String, body: String) async throws { ids.append(id) }
+}

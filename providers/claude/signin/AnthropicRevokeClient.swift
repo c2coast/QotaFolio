@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// Tells Anthropic that a grant QotaFolio minted is finished with.
 ///
@@ -22,7 +22,7 @@ import QotaFolioCore
 /// conditional on this call. There is no result to branch on and no error to catch. The
 /// outcome goes to the diagnostic log, where it belongs.
 public nonisolated struct AnthropicRevokeClient: GrantRevoking {
-  public let provider: AccountProvider = .anthropic
+  public let provider: Provider = .anthropic
 
   private let transport: any HTTPTransport
   private let clock: any MonotonicClock

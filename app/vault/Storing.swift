@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 nonisolated enum VaultCommitError: Error, Sendable {
     case addWouldOverwriteExistingCredential
@@ -14,6 +14,17 @@ nonisolated struct StoreAttempt: Sendable {
 }
 
 extension QotaFolioTokenVault {
+    /// Signs in through `acquirer`, and keeps the sign-in it brings as the account's.
+    ///
+    /// An account has one attempt at a time: a second is refused with `.credentialStoreInProgress`. An attempt holds the
+    /// account's slot under an id of its own, and every exit clears the slot only while it still holds that id.
+    ///
+    /// `report` is a main-actor closure, so each phase is awaited where it happens and arrives in order, and the caller
+    /// sets its own state in it directly. `.storing` is reported before the write.
+    ///
+    /// A cancellation is looked for when the acquirer returns, and again once `.storing` is reported. Nothing suspends
+    /// after that, so a later cancellation lets the write finish. The write has a revision of its own, by which a refresh
+    /// that was in the air finds that it lost.
     public func performStore(
         _ request: CredentialStoreRequest,
         using acquirer: any OAuthTokenAcquirer,
@@ -25,6 +36,9 @@ extension QotaFolioTokenVault {
         guard acquirer.provider == request.provider else {
             throw TokenVaultError.providerMismatch
         }
+
+        // Before the person signs in: a grant with no item to keep it in would be one that nothing here could end.
+        let reference = try reference(for: request.accountID)
 
         let attempt = StoreAttempt(
             id: UUID(),
@@ -49,7 +63,6 @@ extension QotaFolioTokenVault {
             throw TokenVaultError.providerMismatch
         }
 
-        let reference = CredentialReference(accountID: request.accountID)
         let existingData = try readData(reference, accountID: request.accountID)
         switch request.purpose {
         case .add:

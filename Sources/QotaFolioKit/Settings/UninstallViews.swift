@@ -1,6 +1,6 @@
+import Kit
 import Panes
 import SwiftUI
-import QotaFolioCore
 
 /// Uninstall's three screens in Settings: the confirmation, which says what goes and what stays before anything goes;
 /// the wait; and the end, which says what it could not remove and how a person removes that himself. The words are

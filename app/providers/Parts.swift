@@ -10,7 +10,7 @@ nonisolated struct ProviderParts: Sendable {
     /// The provider's folder in `providers/`, such as `claude`.
     let folder: String
     let usage: UsageRequest
-    let parse: @Sendable (Data, Kit.AccountID, Date) throws(ParseFailure) -> SentReading
+    let parse: @Sendable (Data, AccountID, Date) throws(ParseFailure) -> SentReading
 
     /// The provider's parts. `tools/gen` writes `ProviderParts.all` and `Provider.all` from the same folders,
     /// so every provider has its parts.

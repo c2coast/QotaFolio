@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 private nonisolated enum OpenAIRaceResult<Value: Sendable>: Sendable {
     case operation(Value)
@@ -12,7 +12,7 @@ nonisolated struct OpenAIPollIteration: Sendable {
 }
 
 public nonisolated struct OpenAIOAuthAcquirer: OAuthTokenAcquirer {
-    public let provider: AccountProvider = .openai
+    public let provider: Provider = .openai
 
     private let transport: any HTTPTransport
     private let browser: any BrowserOpening

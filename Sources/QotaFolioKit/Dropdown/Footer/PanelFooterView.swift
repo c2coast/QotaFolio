@@ -1,7 +1,6 @@
 import SwiftUI
 import Kit
 import Graph
-import QotaFolioCore
 
 /// The panel's own chrome, and one fact about the panel itself: when its readings were last
 /// updated, then the button that switches the cards between regular and compact, then `+`, then the

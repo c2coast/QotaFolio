@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 extension EnvironmentValues {
     /// The app's one clock, which every time a window of the app says is said by. The runtime sets

@@ -1,6 +1,5 @@
 #if DEBUG
 import Foundation
-import QotaFolioCore
 import Synchronization
 
 /// The player: the one transport of the stage, under the endpoint guard, which answers every request

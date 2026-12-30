@@ -1,11 +1,10 @@
 import Foundation
-import QotaFolioCore
 
 /// Codex's refresh: a form POST to the `token` address with the app's client id and the refresh token, and an
 /// answer that may leave out the refresh token and the ID token, each of which then stays as it was. The access
 /// token's own `exp` claim says when it runs out, and the ID token's claim names the account.
 nonisolated struct OpenAIRefresh: GrantRefreshing {
-  let provider = OpenAIWire.provider.app
+  let provider = OpenAIWire.provider
 
   func request(refreshing refreshToken: SecretString) -> URLRequest {
     var request = URLRequest(url: OpenAIWire.token.url)

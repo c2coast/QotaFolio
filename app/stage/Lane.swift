@@ -1,7 +1,7 @@
 #if DEBUG
 import CryptoKit
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// A lane: an identity of its own for proving the app, the release's identifier, `.dev.`, and a name
 /// of lower-case letters and digits, such as `net.c2coast.QotaFolio.dev.verify`. A Debug build under a
@@ -22,7 +22,7 @@ public nonisolated enum Lane {
 /// the account's: the same every launch, and another for every recording.
 public nonisolated enum StageAccount {
     public static func id(recording: String, account: String) -> AccountID {
-        AccountID(rawValue: uuid("\(recording)/\(account)"))
+        AccountID(uuid("\(recording)/\(account)").uuidString)
     }
 
     /// The revision of the account's sign-in as the recording seeds it.

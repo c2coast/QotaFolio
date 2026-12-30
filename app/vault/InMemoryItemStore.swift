@@ -1,6 +1,5 @@
 #if DEBUG
 import Foundation
-import QotaFolioCore
 import Synchronization
 
 /// Sign-ins kept in memory. The vault's tests run on it, and a Debug build can run the real wiring

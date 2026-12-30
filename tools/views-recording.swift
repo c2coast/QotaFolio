@@ -2,9 +2,7 @@ import AppKit
 import Health
 import Kit
 import OSLog
-import QotaFolioCore
 import QotaFolioKit
-import QotaFolioModel
 import SwiftUI
 
 // The app launched on a recording of `recordings/usage/`, as `ProductionAppRuntime` launches it on the stage, without
@@ -79,7 +77,7 @@ import SwiftUI
     }
 
     /// The panel's whole content, as `MenuBarPanelController` hosts it, with one of its cards open or none.
-    func panel(_ addFlow: any AddFlowPresenting, opened: QotaFolioModel.AccountID? = nil) -> some View {
+    func panel(_ addFlow: any AddFlowPresenting, opened: AccountID? = nil) -> some View {
         PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(), cardDensity: cardDensity,
                   openSettings: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
             PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health, opened: opened)
@@ -113,7 +111,7 @@ import SwiftUI
     }
 
     /// The nth card of the panel, counted from one, or none when it has fewer.
-    func card(_ n: Int) -> QotaFolioModel.AccountID? {
+    func card(_ n: Int) -> AccountID? {
         let shown = projectedVisibleAccounts(catalog.accounts, using: visibility)
         return shown.indices.contains(n - 1) ? shown[n - 1].id : nil
     }
@@ -135,11 +133,11 @@ struct HeldPollClock: PollClock {
 
 /// The recording's hidden accounts, held.
 @MainActor @Observable final class HeldVisibility: AccountVisibilityControlling {
-    let hidden: Set<QotaFolioModel.AccountID>
-    init(hidden: Set<QotaFolioModel.AccountID>) { self.hidden = hidden }
-    func isVisible(_ accountID: QotaFolioModel.AccountID) -> Bool { !hidden.contains(accountID) }
-    func setVisible(_ visible: Bool, for accountID: QotaFolioModel.AccountID) {}
-    func visibilityBinding(for accountID: QotaFolioModel.AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
+    let hidden: Set<AccountID>
+    init(hidden: Set<AccountID>) { self.hidden = hidden }
+    func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
+    func setVisible(_ visible: Bool, for accountID: AccountID) {}
+    func visibilityBinding(for accountID: AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
 }
 
 /// The menu bar's item with no item: the strip's controller draws into it, and nothing reaches the menu bar.

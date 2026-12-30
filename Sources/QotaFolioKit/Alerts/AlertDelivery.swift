@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import UserNotifications
 import Kit
-import QotaFolioCore
 
 /// Where the person stands with the system on notifications from this app.
 public nonisolated enum AlertAuthorization: Equatable, Sendable {

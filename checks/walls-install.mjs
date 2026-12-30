@@ -31,8 +31,8 @@ export const install = [
   },
   {
     folder: "app/uninstall/",
-    imports: ["ClaudeCode", "Foundation", "QotaFolioModel"],
-    importFix: "Uninstall's table names places in the home folders it is handed and removes them. The preferences, the Accessibility entry and the Trash reach it as calls its caller hands.",
+    imports: ["ClaudeCode", "Foundation", "Kit"],
+    importFix: "Uninstall's table names places in the home folders it is handed, from the identity it is handed, which is Kit's AppIdentity, and removes them. The preferences, the Accessibility entry and the Trash reach it as calls its caller hands.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The table takes its home folders. Uninstall QotaFolio… hands it the real one." },
       { call: "Bundle.main", pattern: /\bBundle\.main\b/g, fix: "The table takes the app it moves to the Trash. Uninstall QotaFolio… hands it the running one." },
@@ -42,7 +42,7 @@ export const install = [
   },
   {
     folder: "app/uninstall/tests/",
-    imports: ["ClaudeCode", "Foundation", "QotaFolioKit", "QotaFolioModel", "Testing"],
+    imports: ["ClaudeCode", "Foundation", "Kit", "QotaFolioKit", "Testing"],
     importFix: "Uninstall's tests run the table on a home folder of their own, with stand-ins for the system's calls, and need nothing else.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of Uninstall works in a temporary folder, never in the home folder." },

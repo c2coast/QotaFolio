@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 nonisolated enum LoopbackRequestResult: Sendable {
   case authorized(code: SecretString)

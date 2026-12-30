@@ -1,7 +1,6 @@
 import AppKit
 import Observation
 import SwiftUI
-import QotaFolioCore
 
 @MainActor @Observable public final class SettingsWindowPresenter: NSObject, NSWindowDelegate, SettingsAddFlowPresenting {
     /// The menu-bar panel, handed here by the composition root.

@@ -1,9 +1,9 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// What one referenced account's item said when the sweep read it.
 nonisolated enum CredentialProbe: Equatable, Sendable {
-    case present(revision: CredentialRevision, provider: AccountProvider)
+    case present(revision: CredentialRevision, provider: Provider)
     case absent
     case unreadable
 }
@@ -65,6 +65,10 @@ nonisolated enum CredentialReconciler {
 }
 
 extension QotaFolioTokenVault {
+    /// Which sign-ins the Keychain holds: references, never secrets, and nothing is changed.
+    ///
+    /// The answer is an enum and not an optional set, because `?? []` would turn "the Keychain did not answer" into "it
+    /// holds nothing". On the first, `LaunchSweep` repairs nothing and says that the sign-ins could not be checked.
     public func scanStoredCredentials() async -> StoredCredentialScan {
         do {
             let references = try itemStore.enumerateReferences()

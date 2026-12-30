@@ -1,6 +1,6 @@
 #if DEBUG
 import Foundation
-import QotaFolioCore
+import Kit
 import QotaFolioKit
 
 extension AppEdges {

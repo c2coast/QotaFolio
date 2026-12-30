@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 import Testing
 
 /// What one asking does, as the store keeps it: the reading or the reason there is none, what made the
@@ -9,7 +8,7 @@ import Testing
 @Suite("An asking")
 @MainActor
 struct AskingTests {
-    static let claude = Kit.AccountID("00000000-0000-4000-8000-0000000000A1")
+    static let claude = AccountID("00000000-0000-4000-8000-0000000000A1")
 
     /// `Answers.claude`, read by hand: the session and the week, at the moment the answer came.
     static func claudeReading(at: Date) -> SentReading {

@@ -1,7 +1,7 @@
 import Foundation
+import Kit
 import Observation
 import SwiftUI
-import QotaFolioCore
 
 /// Which alerts a person wants: all of them by default, and none for an account they have
 /// switched off. Persisted in the app's own defaults domain.
@@ -17,9 +17,11 @@ import QotaFolioCore
     public init(defaults: UserDefaults) {
         self.defaults = defaults
         enabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        // The Mac keeps the list in lower case, and an account's id is in upper case. As text the two do not meet, so an id
+        // taken as it is kept would bring back every alert the person muted.
         mutedAccountIDs = Set(
             (defaults.stringArray(forKey: Self.mutedAccountIDsKey) ?? []).compactMap { raw in
-                UUID(uuidString: raw).map { AccountID(rawValue: $0) }
+                UUID(uuidString: raw).map { AccountID($0.uuidString) }
             }
         )
     }
@@ -44,7 +46,8 @@ import QotaFolioCore
         if wanted { next.remove(accountID) } else { next.insert(accountID) }
         guard next != mutedAccountIDs else { return }
         mutedAccountIDs = next
-        defaults.set(next.map { $0.rawValue.uuidString.lowercased() }.sorted(), forKey: Self.mutedAccountIDsKey)
+        // In lower case, as every version has kept it.
+        defaults.set(next.map { $0.rawValue.lowercased() }.sorted(), forKey: Self.mutedAccountIDsKey)
     }
 
     public func enabledBinding() -> Binding<Bool> {

@@ -2,7 +2,6 @@ import Foundation
 import Kit
 import Observation
 import OSLog
-import QotaFolioCore
 
 @MainActor @Observable public final class StatusItemController {
     @ObservationIgnored private let catalog: any AccountCataloging
@@ -137,7 +136,7 @@ import QotaFolioCore
         }
         let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
         let strip = Strip(list, visible: visibleAccounts, session: (stripShows?.shows ?? .standard) == .session) {
-            AccountNow(Kit.Account($0), readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
+            AccountNow($0, readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
         }
         let appearance = surface.currentAppearance
 
@@ -183,7 +182,7 @@ import QotaFolioCore
 
     /// When the strip's words stop being true without another poll: the soonest reset of a limit
     /// an account of the strip last read, after which Kit says that limit has reset.
-    private func nextReset(of accounts: some Sequence<AccountConfig>, from now: Date) -> Date? {
+    private func nextReset(of accounts: some Sequence<Account>, from now: Date) -> Date? {
         accounts.compactMap { store.readings[$0.id]?.last?.reading }
             .flatMap(\.limits)
             .compactMap { $0.resets?.instant }

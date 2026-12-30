@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 
 public nonisolated enum AXIdentifiers {
     public static let statusItem = "qotafolio.statusItem"
@@ -51,41 +52,47 @@ public nonisolated enum AXIdentifiers {
     public static let uninstallSuccess = "qotafolio.uninstall.success"
     public static let uninstallShowInFinder = "qotafolio.uninstall.showInFinder"
 
+    /// An account's id as every identifier spells it: in lower case, as `qfv id` prints it and the verify skill's recipes
+    /// press by it. The store holds the id in upper case.
+    static func name(of id: AccountID) -> String {
+        id.rawValue.lowercased()
+    }
+
     public static func accountSummary(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).summary"
+        "qotafolio.account.\(name(of: id)).summary"
     }
 
     public static func accountMoreActions(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).moreActions"
+        "qotafolio.account.\(name(of: id)).moreActions"
     }
 
     public static func accountReauthenticate(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).reauthenticate"
+        "qotafolio.account.\(name(of: id)).reauthenticate"
     }
 
     /// The caption an account card prints because a Reconnect press did nothing. Same shape as
     /// every account-scoped identifier beside it.
     public static func accountReconnectRefusal(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).reconnectRefusal"
+        "qotafolio.account.\(name(of: id)).reconnectRefusal"
     }
 
     public static func accountRetry(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).retry"
+        "qotafolio.account.\(name(of: id)).retry"
     }
 
     public static func accountOpenSettings(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).openSettings"
+        "qotafolio.account.\(name(of: id)).openSettings"
     }
 
     public static func accountMoveToTop(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).moveToTop"
+        "qotafolio.account.\(name(of: id)).moveToTop"
     }
 
     public static func accountMoveUp(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).moveUp"
+        "qotafolio.account.\(name(of: id)).moveUp"
     }
 
     public static func accountMoveDown(_ id: AccountID) -> String {
-        "qotafolio.account.\(id.rawValue.uuidString.lowercased()).moveDown"
+        "qotafolio.account.\(name(of: id)).moveDown"
     }
 }

@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 public struct EmptyStateView: View {
     private let catalog: any AccountCataloging

@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
 import Store
 import Testing
@@ -9,15 +8,14 @@ import Testing
 /// expected value is worked by hand.
 @Suite("A poll in the store")
 struct MappingTests {
-    let id = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000A")!)
-    let kit = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
+    let id = AccountID("00000000-0000-4000-8000-00000000000A")
     let t = Date(timeIntervalSince1970: 1_764_000_000)
 
     /// A poll of every shape of limit a provider sends: the session, the week, Fable's week spent and a
     /// month with no reset.
     var sent: SentReading {
         SentReading(
-            account: kit, at: t,
+            account: id, at: t,
             limits: [
                 .init(kind: Limit.Kind(model: nil, period: .session), used: 37.25, resets: t + 4 * 3600 + 17),
                 .init(kind: .week, used: 81.5, resets: t + 3 * 86400 + 1, severity: .warning),
@@ -65,12 +63,12 @@ struct MappingTests {
     @Test("A failed poll is an asking with no reading and no number")
     func aFailedPoll() async throws {
         let outcome = try #require(Ending(.providerFailure(error: .invalidPayload, attemptedAt: t)).outcome)
-        let asking = Asking(account: Kit.AccountID(id), at: t, trigger: .init(PollTrigger.manual), took: .milliseconds(850), outcome: outcome)
-        #expect(asking == Asking(account: kit, at: t, trigger: .manual, took: .milliseconds(850), outcome: .noReading(.unreadableAnswer)))
+        let asking = Asking(account: id, at: t, trigger: .init(PollTrigger.manual), took: .milliseconds(850), outcome: outcome)
+        #expect(asking == Asking(account: id, at: t, trigger: .manual, took: .milliseconds(850), outcome: .noReading(.unreadableAnswer)))
 
         let recorder = try Recorder(file: try LegacyFolder().store)
         try await recorder.record(asking, answer: Data("<html>".utf8))
-        #expect(try await recorder.askings(of: kit) == [asking])
+        #expect(try await recorder.askings(of: id) == [asking])
         #expect(try await recorder.readings().isEmpty)
     }
 

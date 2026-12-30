@@ -1,6 +1,6 @@
 import AppKit
+import Kit
 
-import QotaFolioCore
 
 @MainActor public final class AppKitStatusItemSurface: NSObject, StatusItemSurface, NSMenuDelegate {
     internal let statusItem: NSStatusItem

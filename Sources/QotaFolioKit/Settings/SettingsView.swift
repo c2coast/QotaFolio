@@ -1,6 +1,5 @@
 import Observation
 import SwiftUI
-import QotaFolioCore
 
 /// The Settings window's tabs, in the order they are shown.
 public enum SettingsTab: String, CaseIterable, Sendable {

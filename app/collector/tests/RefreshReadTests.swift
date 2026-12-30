@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 @testable import QotaFolioKit
 import Testing
 
@@ -101,7 +101,7 @@ struct RefreshReadTests {
         let desk = try await Polls.desk(Servers([:]), accounts: [])
         #expect(!desk.store.hasAccount)
         var claude = Polls.config(Polls.claude)
-        claude.authorizationState = .needsReauthentication(failedRevision: nil)
+        claude.status = .needsSignIn(failedRevision: nil)
         desk.store.reconcile(accounts: [claude], reauthenticated: [:])
         #expect(desk.store.hasAccount)
         desk.store.reconcile(accounts: [], reauthenticated: [:])
@@ -113,9 +113,9 @@ struct RefreshReadTests {
     static let second = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000B2")!)
 
     /// The account once its first sign-in has ended.
-    static func ended(_ id: QotaFolioModel.AccountID) -> AccountConfig {
+    static func ended(_ id: AccountID) -> Account {
         var account = Polls.config(id)
-        account.authorizationState = .needsReauthentication(failedRevision: Polls.revision)
+        account.status = .needsSignIn(failedRevision: Polls.revision.rawValue.uuidString)
         return account
     }
 

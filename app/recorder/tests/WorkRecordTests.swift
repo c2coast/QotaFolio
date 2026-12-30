@@ -8,9 +8,9 @@ import Testing
 /// and order, two accounts, and a store from before the record. Each expected value is worked by hand.
 @Suite("The record of work read back")
 struct WorkRecordTests {
-    let alpha = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
-    let beta = Kit.AccountID("00000000-0000-4000-8000-00000000000B")
-    let gone = Kit.AccountID("00000000-0000-4000-8000-00000000000C")
+    let alpha = AccountID("00000000-0000-4000-8000-00000000000A")
+    let beta = AccountID("00000000-0000-4000-8000-00000000000B")
+    let gone = AccountID("00000000-0000-4000-8000-00000000000C")
     /// 29,400,000 whole minutes since 1970.
     let t = Date(timeIntervalSince1970: 1_764_000_000)
     /// On a whole minute, as `ResetTime` keeps it.
@@ -20,13 +20,13 @@ struct WorkRecordTests {
 
     func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
 
-    func record(_ recorder: Recorder, _ account: Kit.AccountID, at: Date, used: Double) async throws {
+    func record(_ recorder: Recorder, _ account: AccountID, at: Date, used: Double) async throws {
         let sent = SentReading(account: account, at: at, limits: [SentReading.Limit(kind: .week, used: used, resets: t + 86401)])
         try await recorder.record(Asking(account: account, at: at, trigger: .scheduled, took: .zero, outcome: .reading(sent)), answer: nil)
     }
 
     /// The reading as the Engine reads it: the percent in hundredths, and the reset, sent a second past, on its minute.
-    func reading(_ account: Kit.AccountID, at: Date, hundredths: Int) -> Reading {
+    func reading(_ account: AccountID, at: Date, hundredths: Int) -> Reading {
         Reading(account: account, at: at, limits: [
             Limit(kind: .week, used: Percent(basisPoints: hundredths)!, resets: ResetTime(Date(timeIntervalSince1970: 1_764_086_400))),
         ])

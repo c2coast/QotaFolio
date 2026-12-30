@@ -1,7 +1,6 @@
 import AppKit
 import Observation
 import SwiftUI
-import QotaFolioCore
 
 /// Forwards the panel's AppKit window callbacks to its controller.
 ///

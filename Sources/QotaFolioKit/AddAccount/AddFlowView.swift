@@ -1,12 +1,11 @@
 import SwiftUI
-import struct Kit.Provider
-import QotaFolioCore
+import Kit
 
 public struct AddFlowView: View {
     private let addFlow: any AddFlowPresenting
 
     @State private var name = ""
-    @State private var selectedProvider: AccountProvider = AccountProvider.allCases[0]
+    @State private var selectedProvider: Provider = Provider.all[0]
     /// The sentence this view has already spoken about the flow that is running.
     ///
     /// The SENTENCE, not the phase. One device code can arrive twice, with the same code and a
@@ -154,7 +153,7 @@ public struct AddFlowView: View {
                 userCode: userCode,
                 verificationURL: verificationURL,
                 expiresAt: expiresAt,
-                providerName: Provider(flowProvider).name,
+                providerName: flowProvider.name,
                 requestNewCode: { addFlow.requestNewDeviceCode() },
                 cancel: { addFlow.cancelActiveFlow(.userCancel) }
             )
@@ -175,7 +174,7 @@ public struct AddFlowView: View {
         }
     }
 
-    private var flowProvider: AccountProvider {
+    private var flowProvider: Provider {
         addFlow.activeFlowProvider ?? selectedProvider
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Kit
 
 public nonisolated struct SecretString: Sendable, Codable, Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   // Redacted in every description. Without the three conformances below, interpolation,
@@ -41,13 +42,13 @@ public nonisolated struct SecretString: Sendable, Codable, Equatable, CustomStri
 /// gives an `OAuthTokenRefreshDelta` instead, which the vault merges. What a provider's grant always carries is its
 /// `TokenShape`, and the vault refuses a sign-in that falls short of it.
 public nonisolated struct OAuthTokenSet: Sendable, CustomStringConvertible {
-  public let provider: AccountProvider
+  public let provider: Provider
   public let accessToken: SecretString
   public let refreshToken: SecretString
   public let expiresAt: Date?
   public let account: SecretString?
 
-  public init(provider: AccountProvider, accessToken: SecretString, refreshToken: SecretString, expiresAt: Date?, account: SecretString?) {
+  public init(provider: Provider, accessToken: SecretString, refreshToken: SecretString, expiresAt: Date?, account: SecretString?) {
     (self.provider, self.accessToken, self.refreshToken, self.expiresAt, self.account) = (provider, accessToken, refreshToken, expiresAt, account)
   }
 
@@ -56,13 +57,13 @@ public nonisolated struct OAuthTokenSet: Sendable, CustomStringConvertible {
 /// What the vault hands a caller: the access half of one revision of a sign-in, and the provider's own id for the
 /// account where its grant carries one. The refresh token never leaves the vault.
 public nonisolated struct ValidAccessToken: Sendable, CustomStringConvertible {
-  public let provider: AccountProvider
+  public let provider: Provider
   public let accessToken: SecretString
   public let account: SecretString?
   /// Read at the poller's gate after a 401, to ask for a refresh of exactly this revision.
   public let revision: CredentialRevision
 
-  public init(provider: AccountProvider, accessToken: SecretString, account: SecretString?, revision: CredentialRevision) {
+  public init(provider: Provider, accessToken: SecretString, account: SecretString?, revision: CredentialRevision) {
     (self.provider, self.accessToken, self.account, self.revision) = (provider, accessToken, account, revision)
   }
 

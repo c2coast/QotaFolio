@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
+import Kit
 import Observation
 import ServiceManagement
-import QotaFolioCore
 import QotaFolioKit
 
 /// This app's own login-item registration, as the removal needs to see it.

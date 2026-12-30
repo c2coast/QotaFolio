@@ -1,12 +1,10 @@
 import Foundation
-import QotaFolioCore
-import struct Kit.Asking
-import struct Kit.Provider
+import Kit
 
-/// One account as its loop holds it: its configuration, its pace, how its last asking ended, and the one thing
+/// One account as its loop holds it: the account as the catalog has it, its pace, how its last asking ended, and the one thing
 /// it waits on, a timer or an asking.
 nonisolated struct AccountLoop: Sendable {
-    var config: AccountConfig
+    var account: Account
     var pace: AccountPace
     /// How the last asking of this sign-in ended: with a reading, or with the reason there is none. Nil until one
     /// has ended. Once the catalog says the sign-in itself has ended, it is that a sign-in is needed, until a new one.
@@ -17,22 +15,22 @@ nonisolated struct AccountLoop: Sendable {
     var timer: Task<Void, Never>?
     var asking: (trigger: PollTrigger, task: Task<Void, Never>)?
 
-    init(_ config: AccountConfig) {
-        self.config = config
-        pace = AccountPace(provider: Provider(config.provider))
-        if case .needsReauthentication = config.authorizationState { last = .noReading(.needsSignIn) }
+    init(_ account: Account) {
+        self.account = account
+        pace = AccountPace(provider: account.provider)
+        if case .needsSignIn = account.status { last = .noReading(.needsSignIn) }
     }
 
     /// Whether the app asks for the account at all: it is signed in, and its last asking did not leave it needing
     /// a sign-in or a repair.
     var isAsked: Bool {
-        guard case .connected = config.authorizationState else { return false }
+        guard case .connected = account.status else { return false }
         return last != .noReading(.needsSignIn) && last != .noReading(.misconfigured)
     }
 
     /// Whether the account's numbers are its last asking's: it is signed in, and that asking brought a reading.
     var isRead: Bool {
-        guard case .connected = config.authorizationState, case .reading = last else { return false }
+        guard case .connected = account.status, case .reading = last else { return false }
         return true
     }
 
@@ -100,9 +98,9 @@ nonisolated struct AccountLoop: Sendable {
         guard var loop = loops[id] else { return }
         let (startedAt, askedAt) = (clock.now(), clock.wallNow())
         loop.pace.asked(due, at: startedAt)
-        let (asker, config, refused) = (asker, loop.config, loop.refused)
+        let (asker, account, refused) = (asker, loop.account, loop.refused)
         let task = Task { [weak self] in
-            let flight = await asker.ask(config, for: due.trigger, refused: refused,
+            let flight = await asker.ask(account, for: due.trigger, refused: refused,
                                          until: startedAt.adding(PollingPolicy.usageFlightTimeout))
             guard !Task.isCancelled, let self else { return }
             self.settle(id, flight, trigger: due.trigger, askedAt: askedAt, startedAt: startedAt)
@@ -123,7 +121,7 @@ nonisolated struct AccountLoop: Sendable {
         loop.refused = ending.refused(after: loop.refused)
         if let outcome = ending.outcome {
             loop.last = outcome
-            history?.record(id, Asking(account: .init(id), at: askedAt, trigger: .init(trigger), took: startedAt.duration(to: now),
+            history?.record(id, Asking(account: id, at: askedAt, trigger: .init(trigger), took: startedAt.duration(to: now),
                                        outcome: outcome), answer: flight.answer)
         }
         loops[id] = loop

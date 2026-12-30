@@ -1,6 +1,5 @@
 import Foundation
 import OSLog
-import QotaFolioCore
 import Store
 
 public extension UsageRecord {

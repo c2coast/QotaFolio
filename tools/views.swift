@@ -2,8 +2,6 @@ import AppKit
 import Health
 import Kit
 import Observation
-import QotaFolioCore
-import QotaFolioModel
 import QotaFolioKit
 import Panes
 import SwiftUI
@@ -20,7 +18,7 @@ struct Moment {
 }
 
 let sessions = SessionsFact(count: 0, onUnknownAccount: 0, withoutWeek: 0)
-let work = AccountFact(id: Kit.AccountID("work"), name: "Work", provider: "Anthropic", signedIn: true)
+let work = AccountFact(id: AccountID("work"), name: "Work", provider: "Anthropic", signedIn: true)
 let moments = [
     Moment(name: "first-launch", facts: HealthFacts(
         accounts: [], connection: .notConnected, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
@@ -35,7 +33,7 @@ let moments = [
         accounts: [], connection: .readOnly, deckIsOn: true, panesAreAllowed: false, paneNames: ["Accessibility"],
         updating: .readOnly, login: .off, sessions: sessions)),
     Moment(name: "broken", facts: HealthFacts(
-        accounts: [work, AccountFact(id: Kit.AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
+        accounts: [work, AccountFact(id: AccountID("home"), name: "Home", provider: "Anthropic", signedIn: false, reason: "Refresh token not found or invalid")],
         connection: .elsewhere("/Users/Shared/QotaFolio.app"), deckIsOn: false, panesAreAllowed: true, paneNames: ["Accessibility"],
         updating: .failing("The update feed did not answer."), login: .on, sessions: SessionsFact(count: 3, onUnknownAccount: 1, withoutWeek: 0))),
     Moment(name: "not-the-release", facts: HealthFacts(
@@ -45,20 +43,20 @@ let moments = [
 
 /// The panel's parts that the empty state reads, at a first launch: no account, and nothing at work.
 @MainActor @Observable final class NoAccounts: AccountCataloging, AccountsStoring, AddFlowPresenting {
-    var accounts: [AccountConfig] = []
+    var accounts: [Account] = []
     var pendingReservationCount = 0
     var loadState = CatalogLoadState.loaded
     var recoveryAdvisory: CatalogRecoveryAdvisory?
     func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) {}
-    func reserveAddSlot(name: String, provider: AccountProvider) throws -> QotaFolioModel.AccountID { throw CocoaError(.featureUnsupported) }
-    func finalizeAdd(_ pendingID: QotaFolioModel.AccountID, revision: CredentialRevision) throws {}
-    func releaseReservation(_ pendingID: QotaFolioModel.AccountID) {}
-    func remove(_ id: QotaFolioModel.AccountID) {}
-    func rename(_ id: QotaFolioModel.AccountID, to name: String) {}
-    func reorder(_ orderedIDs: [QotaFolioModel.AccountID]) {}
-    func markConnected(_ id: QotaFolioModel.AccountID, revision: CredentialRevision) {}
-    func markNeedsReauthentication(_ id: QotaFolioModel.AccountID, failedRevision: CredentialRevision?) {}
-    func recordProviderIdentity(_ identity: ProviderAccountIdentity?, inDoubt: Bool, for id: QotaFolioModel.AccountID) {}
+    func reserveAddSlot(name: String, provider: Provider) throws -> AccountID { throw CocoaError(.featureUnsupported) }
+    func finalizeAdd(_ pendingID: AccountID, revision: CredentialRevision) throws {}
+    func releaseReservation(_ pendingID: AccountID) {}
+    func remove(_ id: AccountID) {}
+    func rename(_ id: AccountID, to name: String) {}
+    func reorder(_ orderedIDs: [AccountID]) {}
+    func markConnected(_ id: AccountID, revision: CredentialRevision) {}
+    func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?) {}
+    func recordProviderIdentity(_ identity: Account.ProviderIdentity?, inDoubt: Bool, for id: AccountID) {}
     func drainPendingCommits() async {}
 
     var hasAccount = false
@@ -68,27 +66,27 @@ let moments = [
     var askings: AccountAskings = [:]
     func start() {}
     func stop() {}
-    func reconcile(accounts: [AccountConfig], reauthenticated: [QotaFolioModel.AccountID: CredentialRevision]) {}
-    func forgetHistory(_ id: QotaFolioModel.AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void) {}
+    func reconcile(accounts: [Account], reauthenticated: [AccountID: CredentialRevision]) {}
+    func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void) {}
     func setPanelVisible(_ visible: Bool) {}
-    func reportWork(on accounts: Set<QotaFolioModel.AccountID>) {}
+    func reportWork(on accounts: Set<AccountID>) {}
     func requestRefreshAll() {}
-    func requestRefresh(_ id: QotaFolioModel.AccountID) {}
+    func requestRefresh(_ id: AccountID) {}
 
     var activeFlow: AccountFlowPhase?
-    var activeFlowProvider: AccountProvider?
-    var pendingConnectedAnnouncement: QotaFolioModel.AccountID?
-    func consumeConnectedAnnouncement() -> QotaFolioModel.AccountID? { nil }
+    var activeFlowProvider: Provider?
+    var pendingConnectedAnnouncement: AccountID?
+    func consumeConnectedAnnouncement() -> AccountID? { nil }
     var addFlowRefusal: AddFlowRefusal?
     func beginAddFlow() {}
-    func submitAdd(name: String, provider: AccountProvider) -> AddFlowRefusal? { nil }
-    func beginReauth(_ id: QotaFolioModel.AccountID) -> AccountReconnectRefusal? { nil }
+    func submitAdd(name: String, provider: Provider) -> AddFlowRefusal? { nil }
+    func beginReauth(_ id: AccountID) -> AccountReconnectRefusal? { nil }
     func cancelActiveFlow(_ reason: FlowDismissalReason) {}
     func acknowledgeFailure() {}
     func retryActiveFlow() {}
     func requestNewDeviceCode() {}
     func reopenAuthorizationBrowser() {}
-    func removeAccount(_ id: QotaFolioModel.AccountID) -> AccountRemovalRefusal? { nil }
+    func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? { nil }
 }
 
 /// The panel's slab, opaque: the glass needs a desktop behind it, and these pictures have none.

@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 /// What every provider's sign-in flow is built on: the network under the endpoint guard, the app's
 /// version, the app's clock, the Mac's monotonic clock and random bytes, the browser and the log.

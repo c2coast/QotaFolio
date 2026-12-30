@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// The credentials, and the one thread that is allowed to wait on `securityd`.
 ///
@@ -47,7 +47,7 @@ public actor QotaFolioTokenVault {
     }
 
     let itemStore: any CredentialItemStore
-    let revokers: [AccountProvider: any GrantRevoking]
+    let revokers: [Provider: any GrantRevoking]
     let transport: any HTTPTransport
     let now: @Sendable () -> Date
     let sink: any AccountAuthorizationStateSink
@@ -61,14 +61,14 @@ public actor QotaFolioTokenVault {
     /// network a refresh and a revoke go out on, the clock, the catalog that hears what became of
     /// each account's authorization, and each provider's way to end a grant. A provider whose folder
     /// names no revoke address has no revoker. How each provider's sign-in is kept and refreshed is
-    /// what its folder gives, through `ProviderSignIns`.
+    /// what its folder gives, through `ProviderSignIn.all`.
     public init(
         itemStore: any CredentialItemStore,
         transport: any HTTPTransport,
         now: @Sendable @escaping () -> Date,
         sink: any AccountAuthorizationStateSink,
         log: (any RedactingLog)?,
-        revokers: [AccountProvider: any GrantRevoking]
+        revokers: [Provider: any GrantRevoking]
     ) {
         self.itemStore = itemStore
         self.transport = transport
@@ -102,8 +102,25 @@ public actor QotaFolioTokenVault {
 
     // MARK: - One item, read and written
 
+    /// The name of the account's item. An id that names none has no sign-in here and cannot get one, which is what
+    /// `.credentialUnavailable` says: a poll stops asking for the account, a sign-in fails before the browser opens, and a
+    /// removal deletes nothing and does not say that it did. Every item in the store stays as it is.
+    func reference(for accountID: AccountID) throws -> CredentialReference {
+        guard let reference = CredentialReference(accountID: accountID) else {
+            emit(
+                operation: .keychainRead,
+                outcome: .contractViolation,
+                accountID: accountID,
+                provider: nil,
+                code: "credential.reference.refused"
+            )
+            throw TokenVaultError.credentialUnavailable
+        }
+        return reference
+    }
+
     func readEnvelope(accountID: AccountID) throws -> StoredTokenEnvelope {
-        let reference = CredentialReference(accountID: accountID)
+        let reference = try reference(for: accountID)
         guard let data = try readData(reference, accountID: accountID) else {
             throw TokenVaultError.credentialUnavailable
         }
@@ -209,7 +226,7 @@ public actor QotaFolioTokenVault {
         operation: DiagOperation,
         outcome: DiagOutcome,
         accountID: AccountID?,
-        provider: AccountProvider?,
+        provider: Provider?,
         code: StaticString,
         revision: CredentialRevision? = nil,
         httpStatus: Int? = nil,
@@ -234,4 +251,4 @@ public actor QotaFolioTokenVault {
     }
 }
 
-extension QotaFolioTokenVault: TokenVault, TokenVaultMaintenance, OwnedGrantEnding {}
+extension QotaFolioTokenVault: OwnedGrantEnding {}

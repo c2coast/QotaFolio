@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 /// The takeover shown instead of the account list when the catalog cannot be served.
 ///

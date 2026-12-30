@@ -1,14 +1,8 @@
+import { pure } from "./pure.mjs";
+
 // The walls of app/settings/, a folder for each thing the app keeps in its preferences: version 1.0.0's settings carried
 // once, the accounts a person hid, the Deck's switch, and how tall the panel's cards are. Connect's, which keeps none,
 // is in walls-install.mjs. The rules of the walls are in walls.mjs.
-
-// What pure code may not call: it takes the world as values.
-const pure = (who) => [
-  { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: `${who} is pure. Take now as a parameter.` },
-  { call: "Process", pattern: /\bProcess\b/g, fix: `${who} is pure. The app runs programs and hands it the result.` },
-  { call: "FileManager", pattern: /\bFileManager\b/g, fix: `${who} is pure. The app reads files and hands it the values.` },
-  { call: "URLSession", pattern: /\bURLSession\w*/g, fix: `${who} is pure. The app asks servers and hands it the answer.` },
-];
 
 export const settings = [
   {
@@ -32,8 +26,8 @@ export const settings = [
   },
   {
     folder: "app/settings/hidden/",
-    imports: ["Foundation", "QotaFolioModel"],
-    importFix: "The hidden accounts are a key, a list of ids and a filter, which the app's framework and qota both compile. They need Foundation and QotaFolioModel alone.",
+    imports: ["Foundation", "Kit"],
+    importFix: "The hidden accounts are a key, a list of ids and a filter, which the app's framework and qota both compile. They need Foundation and Kit's account id alone.",
     calls: [
       ...pure("The list of hidden accounts"),
       { call: "a defaults domain", pattern: /\bUserDefaults\s*\(|\bUserDefaults\.standard\b|\.standard\b/g, fix: "The list reads and writes the defaults it is handed. The app hands it its own, and qota opens the app's domain by name." },
@@ -41,7 +35,7 @@ export const settings = [
   },
   {
     folder: "app/settings/hidden/tests/",
-    imports: ["Foundation", "QotaFolioKit", "QotaFolioModel", "Testing"],
+    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
     importFix: "The tests of the hidden accounts run the list and the filter on values, and need nothing else.",
     calls: [
       { call: "UserDefaults", pattern: /\bUserDefaults\b/g, fix: "A test of the hidden accounts never opens a real defaults domain. Run the list and the filter on values." },

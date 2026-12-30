@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 @testable import QotaFolioKit
 
 /// What every test of the vault stands on: one moment, the accounts and revisions it names, the
@@ -9,17 +9,17 @@ enum Bench {
     /// 30 November 2026, 12:00 UTC: 9,464 days and 12 hours after 1 January 2001.
     static let now = Date(timeIntervalSinceReferenceDate: 817_732_800)
 
-    static let work = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000A")!)
-    static let home = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000B")!)
-    static let gone = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000C")!)
-    static let spare = AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000D")!)
+    static let work = AccountID("00000000-0000-4000-8000-00000000000A")
+    static let home = AccountID("00000000-0000-4000-8000-00000000000B")
+    static let gone = AccountID("00000000-0000-4000-8000-00000000000C")
+    static let spare = AccountID("00000000-0000-4000-8000-00000000000D")
 
     static let first = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000C1")!)
     static let second = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000C2")!)
 
     /// The item a sign-in of `account` is kept under, spelled as the format spells it.
     static func item(_ account: AccountID) -> CredentialReference {
-        CredentialReference(rawValue: "account/\(account.rawValue.uuidString)")
+        CredentialReference(rawValue: "account/\(account.rawValue)")
     }
 
     /// An Anthropic sign-in received eight hours ago, whose access token ran out a minute ago.
@@ -39,7 +39,7 @@ enum Bench {
         _ store: any CredentialItemStore,
         network: TokenEndpoint = .silent(),
         catalog: any AccountAuthorizationStateSink,
-        revokers: [AccountProvider: any GrantRevoking] = [:],
+        revokers: [Provider: any GrantRevoking] = [:],
         log: (any RedactingLog)? = nil
     ) -> QotaFolioTokenVault {
         QotaFolioTokenVault(
@@ -185,7 +185,7 @@ final class TokenEndpoint: HTTPTransport, @unchecked Sendable {
 
 /// A provider that can end a grant: the refresh tokens it was asked to revoke.
 actor Revocations {
-    nonisolated let provider: AccountProvider = .anthropic
+    nonisolated let provider: Provider = .anthropic
     private(set) var revoked: [String] = []
 
     func revoke(refreshToken: SecretString) async {
@@ -197,7 +197,7 @@ extension Revocations: GrantRevoking {}
 
 /// A sign-in that has already happened: it hands over its tokens and reports nothing.
 struct FinishedSignIn: OAuthTokenAcquirer {
-    let provider: AccountProvider
+    let provider: Provider
     let tokens: OAuthTokenSet
 
     func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet {

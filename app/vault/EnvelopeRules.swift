@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// What an envelope is made from, what it hands out, when it must be refreshed, and what a refresh
 /// makes of it. Pure: the clock and the provider's answer come in as values. The bytes the envelope
@@ -12,13 +12,13 @@ nonisolated extension StoredTokenEnvelope {
     static func whole(
         revision: CredentialRevision,
         receivedAt: Date,
-        provider: AccountProvider,
+        provider: Provider,
         accessToken: SecretString,
         refreshToken: SecretString,
         expiresAt: Date?,
         account: SecretString?
     ) -> StoredTokenEnvelope? {
-        let shape = ProviderSignIns.token(for: provider)
+        let shape = ProviderSignIn.of(provider).token
         guard receivedAt.timeIntervalSinceReferenceDate.isFinite,
               !accessToken.isEmpty, !refreshToken.isEmpty,
               expiresAt?.timeIntervalSinceReferenceDate.isFinite != false,
@@ -35,7 +35,7 @@ nonisolated extension StoredTokenEnvelope {
     /// The envelope a new sign-in is kept in, refused when its tokens could never be used.
     init(
         issued tokens: OAuthTokenSet,
-        provider: AccountProvider,
+        provider: Provider,
         revision: CredentialRevision,
         receivedAt: Date
     ) throws {

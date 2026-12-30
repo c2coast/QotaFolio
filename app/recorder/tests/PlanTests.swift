@@ -10,7 +10,7 @@ import Testing
 /// of a store the app writes, so it chooses for this small store the plan it chooses for a year's.
 @Suite("What the store's readers read")
 struct PlanTests {
-    let account = Kit.AccountID("00000000-0000-4000-8000-00000000000A")
+    let account = AccountID("00000000-0000-4000-8000-00000000000A")
     let t = Date(timeIntervalSince1970: 1_764_000_000)
 
     @Test("A launch, a poll, qota usage and the record of work find each reading's limits by its key, and read no table of limits whole")

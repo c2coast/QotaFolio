@@ -1,13 +1,12 @@
 import SwiftUI
 import Kit
 import Graph
-import QotaFolioCore
 
 /// What a person can do to one account from its card, and which of it he can do now. The list builds it, and every
 /// way to it takes it from here: the `…`, a right-click anywhere on the card, Control-Return on the card that has the
 /// keyboard, and VoiceOver's actions on a card of one line.
 struct AccountActions {
-    let account: AccountConfig
+    let account: Account
     let canMoveUp: Bool
     let canMoveDown: Bool
     let mutationBlocked: Bool

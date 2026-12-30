@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 public nonisolated protocol AnthropicCallbackListening: Sendable {
   func startIPv4Only(expectedState: SecretString) async throws -> AnthropicListenerReady

@@ -2,7 +2,6 @@ import Foundation
 import Health
 import Kit
 import Panes
-import QotaFolioCore
 
 /// The app's side of the Health list: it reads each fact where the app keeps it, and hands the pure lines the facts.
 /// The hub carries the text it makes to `qota doctor`, and the app's views show its lines. Everything it reads is the main actor's, and a read of a
@@ -10,10 +9,10 @@ import QotaFolioCore
 @MainActor
 public struct HealthHost {
     let version: String
-    let accounts: @MainActor () -> [AccountConfig]
+    let accounts: @MainActor () -> [Account]
     let newestReadings: @MainActor () -> [Reading]
     /// The words of the provider's refusal that ended an account's sign-in, when the app kept them.
-    let refusal: @MainActor (QotaFolioModel.AccountID) -> String?
+    let refusal: @MainActor (AccountID) -> String?
     let deckIsOn: @MainActor () -> Bool
     /// The connection and why the last press of Connect failed, or nil for a build that connects nothing.
     let claudeCode: @MainActor () -> (connection: Connection, failure: String?)?
@@ -27,9 +26,9 @@ public struct HealthHost {
 
     public init(
         version: String,
-        accounts: @escaping @MainActor () -> [AccountConfig],
+        accounts: @escaping @MainActor () -> [Account],
         newestReadings: @escaping @MainActor () -> [Reading],
-        refusal: @escaping @MainActor (QotaFolioModel.AccountID) -> String?,
+        refusal: @escaping @MainActor (AccountID) -> String?,
         deckIsOn: @escaping @MainActor () -> Bool,
         claudeCode: @escaping @MainActor () -> (connection: Connection, failure: String?)?,
         updating: @escaping @MainActor () -> Updating?,
@@ -46,11 +45,10 @@ public struct HealthHost {
 
     /// What the list reads now, given the week of each session in the Room.
     public func facts(weeks: [SessionWeek]) -> HealthFacts {
-        let configs = accounts()
-        let kept = configs.map { Kit.Account($0) }
-        let said = zip(configs, kept).map { config, account in
+        let kept = accounts()
+        let said = kept.map { account in
             let signedIn = account.status == .connected
-            return AccountFact(id: account.id, name: account.name, provider: account.provider.name, signedIn: signedIn, reason: signedIn ? nil : refusal(config.id))
+            return AccountFact(id: account.id, name: account.name, provider: account.provider.name, signedIn: signedIn, reason: signedIn ? nil : refusal(account.id))
         }
         let link = claudeCode()
         return HealthFacts(

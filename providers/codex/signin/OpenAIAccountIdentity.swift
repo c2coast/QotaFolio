@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// The identity of a ChatGPT account, from the grant the app just minted.
 ///
@@ -15,7 +15,7 @@ import QotaFolioCore
 /// every launch and on every machine; there is no secret to protect in a value the provider
 /// puts in a header, only a decision not to spread it around.
 public nonisolated enum OpenAIAccountIdentity {
-  public static func make(chatGPTAccountID: SecretString) -> ProviderAccountIdentity? {
+  public static func make(chatGPTAccountID: SecretString) -> Account.ProviderIdentity? {
     var digest: String?
     chatGPTAccountID.withUnsafeRawValue { raw in
       let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -25,7 +25,7 @@ public nonisolated enum OpenAIAccountIdentity {
         .joined()
     }
     guard let digest else { return nil }
-    return ProviderAccountIdentity(
+    return Account.ProviderIdentity(
       accountKey: digest,
       organizationKey: nil,
       emailAddress: nil

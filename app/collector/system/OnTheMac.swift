@@ -1,11 +1,10 @@
 import Foundation
-import QotaFolioCore
 
 @MainActor public extension AccountsStore {
     /// The Collector as the app runs it: the store on the Mac's own network path, power and thermal conditions,
     /// screens and App Nap. The clock, the vault, the transport, the app's version, the subsystem it logs under and
     /// the record come from the runtime.
-    static func onTheMac(clock: any PollClock, vault: any TokenVault, transport: any CancellableHTTPTransport, appVersion: String,
+    static func onTheMac(clock: any PollClock, vault: QotaFolioTokenVault, transport: any CancellableHTTPTransport, appVersion: String,
                          subsystem: String, history: UsageRecord?) -> AccountsStore {
         AccountsStore(
             clock: clock, vault: vault, transport: transport, appVersion: appVersion, subsystem: subsystem,

@@ -1,6 +1,5 @@
 import Graph
 import Kit
-import QotaFolioCore
 import SwiftUI
 
 /// One account, one card, in one of three faces (`CardFace`). A regular card at rest is the provider's mark, the
@@ -19,7 +18,7 @@ import SwiftUI
 /// its controls — the actions menu and the state's own affordance — as their own elements beside it.
 /// A line shows no actions menu, so its element carries the actions themselves.
 struct AccountCard: View {
-    let account: AccountConfig
+    let account: Account
     /// What Kit says of the account at the present, built by the list.
     let now: AccountNow
     /// The words at the present, on the person's clock.
@@ -122,7 +121,7 @@ struct AccountCard: View {
     /// the pointer. Hover moves nothing.
     @ViewBuilder private var surface: some View {
         PanelPlate(cornerRadius: PanelMetrics.cardRadius, isHovered: isHovered)
-            .matchedGeometryEffect(id: "chrome/\(account.id.rawValue.uuidString)", in: chrome)
+            .matchedGeometryEffect(id: "chrome/\(account.id.rawValue)", in: chrome)
     }
 
     // MARK: The summary: what the card says, in one element

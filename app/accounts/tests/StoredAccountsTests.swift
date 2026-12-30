@@ -1,8 +1,6 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
-import QotaFolioModel
 @testable import Store
 import Testing
 
@@ -19,11 +17,11 @@ struct StoredAccountsTests {
     static let revision = "00000000-0000-4000-8000-0000000000C0"
 
     static func kept(_ id: String, _ name: String, order: Int, status: Kit.Account.Status = .connected) -> Kit.Account {
-        Kit.Account(id: Kit.AccountID(id), provider: .anthropic, name: name, order: order, status: status, identity: nil)
+        Kit.Account(id: AccountID(id), provider: .anthropic, name: name, order: order, status: status, identity: nil)
     }
 
     /// The load state and the accounts of a catalog that read this store.
-    static func loaded(_ recorder: Recorder?) async -> (CatalogLoadState, [AccountConfig]) {
+    static func loaded(_ recorder: Recorder?) async -> (CatalogLoadState, [Account]) {
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
         return (catalog.loadState, catalog.accounts)
@@ -46,12 +44,13 @@ struct StoredAccountsTests {
         ])
         let (state, accounts) = await Self.loaded(recorder)
         #expect(state == .loaded)
-        #expect(accounts.map(\.id.rawValue.uuidString) == [Self.work, Self.home])
-        #expect(accounts.map(\.credentialReference.rawValue) == ["account/" + Self.work, "account/" + Self.home])
+        #expect(accounts.map(\.id.rawValue) == [Self.work, Self.home])
+        #expect(accounts.map { CredentialReference(accountID: $0.id)?.rawValue }
+            == ["account/00000000-0000-4000-8000-00000000000A", "account/00000000-0000-4000-8000-00000000000B"])
         #expect(accounts.map(\.name) == ["Work", "Home"])
-        #expect(accounts.map(\.displayOrder) == [0, 1])
-        #expect(accounts.map(\.authorizationState) == [
-            .connected, .needsReauthentication(failedRevision: CredentialRevision(rawValue: UUID(uuidString: Self.revision)!)),
+        #expect(accounts.map(\.order) == [0, 1])
+        #expect(accounts.map(\.status) == [
+            .connected, .needsSignIn(failedRevision: Self.revision),
         ])
     }
 
@@ -81,6 +80,17 @@ struct StoredAccountsTests {
         #expect(await Self.loaded(recorder) == (.unreadable, []))
     }
 
+    @Test("A store whose refused revision is not written as the app writes one is unreadable")
+    func aForeignRevision() async throws {
+        for revision in ["not-a-revision", Self.revision.lowercased()] {
+            let recorder = try Recorder(file: try LegacyFolder().store)
+            try await recorder.setAccounts([
+                Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1, status: .needsSignIn(failedRevision: revision)),
+            ])
+            #expect(await Self.loaded(recorder) == (.unreadable, []), "\(revision)")
+        }
+    }
+
     /// What a later build's store holds after the person goes back to this one: an account of a provider
     /// whose folder this build does not have. A provider's id has no hyphen, so no folder of any build
     /// names this one. Leaving that account out would leave its sign-in named by no account, and the
@@ -95,12 +105,20 @@ struct StoredAccountsTests {
     }
 
     @Test("An account read back and written again keeps its id and its refused revision, letter for letter")
-    func idsKeepTheirCase() throws {
+    func idsKeepTheirCase() async throws {
         let account = Self.kept(Self.home, "Home", order: 0, status: .needsSignIn(failedRevision: Self.revision))
-        let config = try AccountConfig(kept: account)
-        #expect(config.credentialReference == CredentialReference(accountID: config.id))
-        #expect(config.credentialReference.rawValue == "account/00000000-0000-4000-8000-00000000000B")
-        #expect(Kit.Account(config) == account)
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([account])
+        let catalog = AccountCatalog(recorder: recorder)
+        await catalog.load()
+        let id = try #require(catalog.accounts.first).id
+        #expect(CredentialReference(accountID: id)?.rawValue == "account/00000000-0000-4000-8000-00000000000B")
+        // The list is written whole at each change, so the second name's write is the account as it was.
+        for name in ["Studio", "Home"] {
+            catalog.rename(id, to: name)
+            await catalog.drainPendingCommits()
+        }
+        #expect(try await recorder.accounts() == .held([account]))
     }
 
     @Test("A hidden id kept in lower case hides the store's account kept in upper case, and the others keep their order")
@@ -114,5 +132,34 @@ struct StoredAccountsTests {
         let hidden = HiddenAccounts.ids(stored: [Self.home.lowercased()])
         #expect(kept.visible(hiding: hidden).map(\.name) == ["Studio", "Work"])
         #expect(kept.hidden(hidden).map(\.name) == ["Home"])
+    }
+
+    /// Two accounts at one place can only come from the store, which reads them in the order of their ids' text.
+    @Test("Two accounts the store holds at one place load in the order of their ids")
+    func equalInOrder() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([
+            Self.kept(Self.studio, "Studio", order: 1), Self.kept(Self.home, "Home", order: 1), Self.kept(Self.work, "Work", order: 1),
+        ])
+        #expect(await Self.loaded(recorder).1.map(\.name) == ["Work", "Home", "Studio"])
+    }
+
+    /// `qfv id` prints an account's id in lower case, and the verify skill's recipes press the buttons by it.
+    @Test("Each button of an account is found by the account's id in lower case")
+    func identifiersInLowerCase() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        try await recorder.setAccounts([Self.kept(Self.home, "Home", order: 0)])
+        let home = try #require(await Self.loaded(recorder).1.first).id
+        #expect(AXIdentifiers.accountSummary(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.summary")
+        #expect(AXIdentifiers.accountMoreActions(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moreActions")
+        #expect(AXIdentifiers.accountReauthenticate(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.reauthenticate")
+        #expect(AXIdentifiers.accountReconnectRefusal(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.reconnectRefusal")
+        #expect(AXIdentifiers.accountRetry(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.retry")
+        #expect(AXIdentifiers.accountOpenSettings(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.openSettings")
+        #expect(AXIdentifiers.accountMoveUp(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveUp")
+        #expect(AXIdentifiers.accountMoveDown(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveDown")
+        #expect(SettingsAXIdentifiers.accountActions(home) == "qotafolio.settings.account.00000000-0000-4000-8000-00000000000b.actions")
+        #expect(SettingsAXIdentifiers.accountRefusal(home) == "qotafolio.settings.account.00000000-0000-4000-8000-00000000000b.refusal")
+        #expect(AXIdentifiers.accountMoveToTop(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveToTop")
     }
 }

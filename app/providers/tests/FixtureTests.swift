@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
 import Testing
 
@@ -10,7 +9,7 @@ import Testing
 @Suite("Every provider's fixtures")
 struct FixtureTests {
     /// Each provider's parser, by the name of its folder, as the app names it.
-    static func parser(_ folder: String) -> (@Sendable (Data, Kit.AccountID, Date) throws(ParseFailure) -> SentReading)? {
+    static func parser(_ folder: String) -> (@Sendable (Data, AccountID, Date) throws(ParseFailure) -> SentReading)? {
         ProviderParts.all.first { $0.folder == folder }?.parse
     }
 
@@ -19,7 +18,7 @@ struct FixtureTests {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let fixtures = Fixture.all(in: root)
 
-    static let account = Kit.AccountID("account-a")
+    static let account = AccountID("account-a")
     /// Tue 1 Dec 2026 10:00 UTC: the moment every fixture's answer came.
     static let moment = Date(timeIntervalSince1970: 1_796_119_200)
 

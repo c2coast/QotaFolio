@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 import Observation
-import QotaFolioCore
 import SwiftUI
 
 /// The stage's stand-ins for the parts of the Mac the app reaches beside the network and the

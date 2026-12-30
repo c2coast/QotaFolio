@@ -1,7 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
 import Observation
-import QotaFolioCore
 
 /// One keyboard shortcut, as Carbon speaks it and as a person reads it.
 ///

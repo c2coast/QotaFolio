@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 // One of `id_token`, `access_token` and `refresh_token` off the wire. The payload is a
 // `SecretString`, so no raw String ever reaches the field.
@@ -57,7 +56,7 @@ nonisolated enum OpenAILoginTokenDecoder {
         }
 
         return OAuthTokenSet(
-            provider: OpenAIWire.provider.app,
+            provider: OpenAIWire.provider,
             accessToken: accessToken,
             refreshToken: refreshToken,
             expiresAt: OpenAIIDTokenDecoder.accessExpiry(accessToken),

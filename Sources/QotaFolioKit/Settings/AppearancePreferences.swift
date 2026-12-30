@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import Observation
 import SwiftUI
-import QotaFolioCore
 
 /// What QotaFolio's own windows are painted in.
 public enum QotaFolioAppearance: String, CaseIterable, Sendable {

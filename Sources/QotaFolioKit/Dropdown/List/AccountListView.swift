@@ -1,7 +1,6 @@
 import AppKit
-import struct Kit.TimeWords
+import Kit
 import SwiftUI
-import QotaFolioCore
 
 /// The accounts as cards, in the user's order, on the panel's glass.
 ///
@@ -155,7 +154,7 @@ public struct AccountListView: View {
 
     /// One account's card, said at the present. The time is read here, beside the store's readings and
     /// askings, so a poll that changes them builds the card again at a moment no earlier than the poll.
-    private func card(account: AccountConfig, index: Int, of accounts: [AccountConfig]) -> some View {
+    private func card(account: Account, index: Int, of accounts: [Account]) -> some View {
         let words = TimeWords(locale: locale, timeZone: timeZone, now: clock.now())
         let isLifted = lift?.id == account.id
         return AccountCard(
@@ -230,7 +229,7 @@ public struct AccountListView: View {
         pointerAtKey = NSEvent.mouseLocation
     }
 
-    private func actions(_ account: AccountConfig, at index: Int, of accounts: [AccountConfig]) -> AccountActions {
+    private func actions(_ account: Account, at index: Int, of accounts: [Account]) -> AccountActions {
         AccountActions(
             account: account,
             canMoveUp: index > 0,
@@ -277,7 +276,7 @@ public struct AccountListView: View {
     ///
     /// Both answers stay open when they are refused. The prompt is the only surface left that can
     /// say why, and closing it would report a change that never reached the device.
-    @ViewBuilder private func promptContent(_ account: AccountConfig) -> some View {
+    @ViewBuilder private func promptContent(_ account: Account) -> some View {
         switch accountPrompt.prompt {
         case .rename?:
             RenamePrompt(
@@ -313,7 +312,7 @@ public struct AccountListView: View {
 
     private var density: CardDensity { densityChoice.density }
 
-    private var presentedAccounts: [AccountConfig] {
+    private var presentedAccounts: [Account] {
         projectedVisibleAccounts(catalog.accounts, using: visibility)
     }
 
@@ -323,7 +322,7 @@ public struct AccountListView: View {
     /// could not read itself, and a panel that assumed success would close the prompt and
     /// announce a rename that did not happen. Not `@discardableResult`: a caller that drops this
     /// answer does not compile.
-    func renameAccount(_ account: AccountConfig, to name: String) -> AccountRenameRefusal? {
+    func renameAccount(_ account: Account, to name: String) -> AccountRenameRefusal? {
         catalog.rename(account.id, to: name)
 
         let requested = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -337,7 +336,7 @@ public struct AccountListView: View {
     // MARK: The carry
 
     /// The pointer has moved the card: remember how far, and work out where it would land.
-    private func carry(_ account: AccountConfig, at index: Int, of accounts: [AccountConfig], by translation: CGFloat) {
+    private func carry(_ account: Account, at index: Int, of accounts: [Account], by translation: CGFloat) {
         let heights = accounts.map { rowHeights[$0.id] ?? 0 }
         let gap = liftedGap(
             from: index,
@@ -350,7 +349,7 @@ public struct AccountListView: View {
 
     /// The pointer let go. The card settles into the slot it was over — or, if it never left
     /// its own, springs back — and the catalog's order becomes the panel's, so the strip follows.
-    private func drop(_ account: AccountConfig, at index: Int, of accounts: [AccountConfig], after translation: CGFloat) {
+    private func drop(_ account: Account, at index: Int, of accounts: [Account], after translation: CGFloat) {
         guard let lift, lift.id == account.id else { return }
         let current = accounts.map(\.id)
         let reordered = reorderedIDs(current, moving: account.id, toGap: lift.gap)
@@ -374,7 +373,7 @@ public struct AccountListView: View {
         return 0
     }
 
-    private func move(account: AccountConfig, toGap gap: Int, in accounts: [AccountConfig]) {
+    private func move(account: Account, toGap gap: Int, in accounts: [Account]) {
         let current = accounts.map(\.id)
         let reordered = reorderedIDs(current, moving: account.id, toGap: gap)
         guard reordered != current else { return }
@@ -384,7 +383,7 @@ public struct AccountListView: View {
     @discardableResult
     func commitVisibleReorder(
         _ orderedVisibleIDs: [AccountID],
-        movedAccount: AccountConfig
+        movedAccount: Account
     ) -> Bool {
         let fullOrder = catalogOrder(replacingVisibleSlotsWith: orderedVisibleIDs)
         if reduceMotion {

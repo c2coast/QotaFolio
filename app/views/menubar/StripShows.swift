@@ -1,5 +1,3 @@
-import Foundation
-
 /// Which quantity the menu-bar batteries are drawn to.
 ///
 /// A battery shows one length. What the week still holds is what a person budgets across the

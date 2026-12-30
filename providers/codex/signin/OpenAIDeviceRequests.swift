@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 nonisolated extension OpenAIDeviceCodeClient {
     func emit(

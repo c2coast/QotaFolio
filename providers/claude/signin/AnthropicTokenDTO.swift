@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 // The Anthropic token endpoint's response body. Synthesised
 // Decodable reads the two JSON strings directly — SecretString decodes through a single value container.
@@ -73,7 +72,7 @@ nonisolated enum AnthropicLoginTokenDecoder {
     let expiresAt = receivedAt.addingTimeInterval(expiresIn)
     guard expiresAt.timeIntervalSince1970.isFinite else { return nil }
     return OAuthTokenSet(
-      provider: AnthropicWire.provider.app,
+      provider: AnthropicWire.provider,
       accessToken: accessToken,
       refreshToken: refreshToken,
       expiresAt: expiresAt,

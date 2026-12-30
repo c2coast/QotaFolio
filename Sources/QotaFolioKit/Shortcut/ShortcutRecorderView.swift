@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import QotaFolioCore
 
 /// The control that records the panel shortcut: click, type the combination, done.
 ///

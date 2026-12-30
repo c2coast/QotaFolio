@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import QotaFolioCore
 
 public nonisolated struct SystemMonotonicClock: MonotonicClock {
   public init() {}

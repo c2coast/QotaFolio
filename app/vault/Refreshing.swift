@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// The one refresh in the air for an account, which every caller that asks while it flies joins.
 nonisolated struct RefreshFlight: Sendable {
@@ -21,7 +21,7 @@ private nonisolated enum RefreshPreparedResult: Sendable {
     /// The provider refused the lineage, and said this. Reconnecting is the only way back.
     case lineageRejected(
         revision: CredentialRevision,
-        provider: AccountProvider,
+        provider: Provider,
         response: RefreshResponseSummary,
         refusal: OAuthRefusal
     )
@@ -166,7 +166,7 @@ extension QotaFolioTokenVault {
         }
 
         let sourceRevision = source.revision
-        let refresh = ProviderSignIns.refresh(for: source.provider)
+        let refresh = ProviderSignIn.of(source.provider).refresh
         let request = refresh.request(refreshing: source.refreshToken)
 
         let body: Data
@@ -257,7 +257,7 @@ extension QotaFolioTokenVault {
         }
         try writeData(
             data,
-            reference: CredentialReference(accountID: accountID),
+            reference: try reference(for: accountID),
             accountID: accountID
         )
 

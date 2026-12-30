@@ -1,16 +1,15 @@
 import SwiftUI
-import struct Kit.Provider
-import QotaFolioCore
+import Kit
 
 // The terminal sign-in failure step. The taxonomy it renders — title, detail, supporting text, affordance and enabled-state for
-// every AccountFlowFailure — lives in QotaFolioCore's AuthFailurePresentation. This type renders that projection and nothing more.
+// every AccountFlowFailure — lives in AuthFailurePresentation. This type renders that projection and nothing more.
 //
 // It holds no state. AddFlowView draws every `.failed` phase from one ViewBuilder branch, so this view's identity is reused
 // across successive failures — and that is harmless, because there is nothing for a reused identity to carry over. The
 // rate-limit deadline travels inside the failure itself, so every render answers from the failure on screen and the clock.
 public struct AuthFailureStep: View {
     public let failure: AccountFlowFailure
-    public let provider: AccountProvider
+    public let provider: Provider
     public let retry: () -> Void
     public let requestNewDeviceCode: () -> Void
     public let dismiss: () -> Void
@@ -24,7 +23,7 @@ public struct AuthFailureStep: View {
 
     public init(
         failure: AccountFlowFailure,
-        provider: AccountProvider,
+        provider: Provider,
         retry: @escaping () -> Void,
         requestNewDeviceCode: @escaping () -> Void,
         dismiss: @escaping () -> Void
@@ -87,7 +86,7 @@ public struct AuthFailureStep: View {
 
     private func makePresentation(now: ContinuousClock.Instant) -> AuthFailurePresentation {
         AuthFailurePresentation.make(
-            failure: failure, steps: ProviderSignIns.steps(for: provider), providerName: Provider(provider).name, now: now
+            failure: failure, steps: ProviderSignIn.of(provider).steps, providerName: provider.name, now: now
         )
     }
 

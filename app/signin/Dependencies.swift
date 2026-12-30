@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 public nonisolated protocol BrowserOpening: Sendable {
   func open(_ url: URL) async -> Bool
@@ -24,6 +24,6 @@ public nonisolated protocol RandomBytesGenerating: Sendable {
 }
 
 public nonisolated protocol ProviderIdentityFetching: Sendable {
-  var provider: AccountProvider { get }
-  func fetchIdentity(token: ValidAccessToken) async throws -> ProviderAccountIdentity
+  var provider: Provider { get }
+  func fetchIdentity(token: ValidAccessToken) async throws -> Account.ProviderIdentity
 }

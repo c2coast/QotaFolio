@@ -1,8 +1,6 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
-import QotaFolioModel
 import Store
 import Testing
 
@@ -14,6 +12,9 @@ import Testing
 @Suite("The catalog on the store")
 struct AccountCatalogTests {
     let revision = CredentialRevision(rawValue: UUID(uuidString: StoredAccountsTests.revision)!)
+
+    /// The store says no list of accounts where the test wrote one.
+    struct NotHeld: Error {}
 
     /// What the catalog said to the log: one code a change, as written.
     final class Codes: RedactingLog, @unchecked Sendable {
@@ -41,7 +42,7 @@ struct AccountCatalogTests {
 
     func stored(_ recorder: Recorder) async throws -> [String] {
         guard case .loaded(let accounts) = StoredAccounts(try await recorder.accounts()) else { return ["not loaded"] }
-        return accounts.map { "\($0.displayOrder) \($0.name)" }
+        return accounts.map { "\($0.order) \($0.name)" }
     }
 
     @Test("An add on a store that never held an account is kept, trimmed and first, and the list is loaded")
@@ -56,8 +57,8 @@ struct AccountCatalogTests {
         await catalog.drainPendingCommits()
         #expect(catalog.loadState == .loaded && catalog.pendingReservationCount == 0)
         #expect(try await stored(recorder) == ["0 Work"])
-        #expect(try await recorder.accounts() == .held([Kit.Account(id: Kit.AccountID(id), provider: .openai, name: "Work", order: 0,
-                                                                     status: .connected, identity: nil)]))
+        #expect(try await recorder.accounts() == .held([Account(id: id, provider: .openai, name: "Work", order: 0,
+                                                                 status: .connected, identity: nil)]))
     }
 
     @Test("Twenty accounts at most, the adds under way counted")
@@ -91,13 +92,13 @@ struct AccountCatalogTests {
     func reorder() async throws {
         let (catalog, recorder, codes, _) = try await twoAccounts()
         let (work, home) = (catalog.accounts[0].id, catalog.accounts[1].id)
-        let stranger = QotaFolioModel.AccountID(rawValue: UUID())
+        let stranger = AccountID(UUID().uuidString)
         for refused in [[work, work], [home], [home, work, stranger], [home, stranger], [work, home]] { catalog.reorder(refused) }
         await catalog.drainPendingCommits()
         #expect(codes.written == 0)
         catalog.reorder([home, work])
         await catalog.drainPendingCommits()
-        #expect(catalog.accounts.map(\.displayOrder) == [0, 1] && catalog.accounts.map(\.id) == [home, work])
+        #expect(catalog.accounts.map(\.order) == [0, 1] && catalog.accounts.map(\.id) == [home, work])
         #expect(try await stored(recorder) == ["0 Home", "1 Work"])
     }
 
@@ -105,13 +106,13 @@ struct AccountCatalogTests {
     func providerIdentity() async throws {
         let (catalog, recorder, codes, _) = try await twoAccounts()
         let work = catalog.accounts[0].id
-        let identity = ProviderAccountIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: nil)
+        let identity = Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: nil)
         catalog.recordProviderIdentity(identity, inDoubt: false, for: work)
         catalog.recordProviderIdentity(identity, inDoubt: false, for: work)
         await catalog.drainPendingCommits()
         #expect(codes.written == 1)
-        guard case .held(let accounts) = try await recorder.accounts() else { throw StoredAccounts.Refused(description: "not held") }
-        #expect(accounts[0].identity == Kit.Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: nil))
+        guard case .held(let accounts) = try await recorder.accounts() else { throw NotHeld() }
+        #expect(accounts[0].identity == Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: nil))
     }
 
     @Test("The vault's report is kept before it returns, and a refusal of an older sign-in is dropped")
@@ -121,9 +122,9 @@ struct AccountCatalogTests {
         let newer = CredentialRevision(rawValue: UUID())
         await catalog.recordConnected(home, revision: newer)
         await catalog.recordNeedsReauthentication(home, failedRevision: revision, refusal: nil)
-        #expect(catalog.accounts[1].authorizationState == .connected)
+        #expect(catalog.accounts[1].status == .connected)
         await catalog.recordNeedsReauthentication(home, failedRevision: newer, refusal: nil)
-        guard case .held(let accounts) = try await recorder.accounts() else { throw StoredAccounts.Refused(description: "not held") }
+        guard case .held(let accounts) = try await recorder.accounts() else { throw NotHeld() }
         #expect(accounts[1].status == .needsSignIn(failedRevision: newer.rawValue.uuidString))
     }
 

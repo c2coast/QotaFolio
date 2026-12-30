@@ -1,7 +1,5 @@
-import QotaFolioCore
-
 /// Claude's sign-in, as the app makes it on the environment every sign-in is handed. The catalog that
-/// `tools/gen` writes, `ProviderSignIns`, names it by its folder: `providers/claude/signin/` is `ClaudeSignIn`.
+/// `tools/gen` writes, `ProviderSignIn.all`, names it by its folder: `providers/claude/signin/` is `ClaudeSignIn`.
 nonisolated enum ClaudeSignIn {
     /// A new sign-in flow, for one attempt: the provider's page in the browser, its answer on a loopback
     /// listener, and the code traded for tokens.

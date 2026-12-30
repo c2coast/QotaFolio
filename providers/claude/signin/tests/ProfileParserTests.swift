@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 @testable import QotaFolioKit
 import Testing
 
@@ -13,7 +13,7 @@ struct ProfileParserTests {
         let identity = try AnthropicProfileParser.parse(Data(
             #"{"account":{"uuid":"acct-1","email_address":"a@example.com"},"organization":{"uuid":"org-1"}}"#.utf8
         ))
-        #expect(identity == ProviderAccountIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "a@example.com"))
+        #expect(identity == Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "a@example.com"))
     }
 
     @Test(
@@ -29,7 +29,7 @@ struct ProfileParserTests {
         let identity = try AnthropicProfileParser.parse(Data(answer.utf8))
         #expect(identity.accountKey == "a")
         #expect(identity.emailAddress == "x@example.com")
-        let renamed = ProviderAccountIdentity(accountKey: "a", organizationKey: nil, emailAddress: "new@example.com")
+        let renamed = Account.ProviderIdentity(accountKey: "a", organizationKey: nil, emailAddress: "new@example.com")
         #expect(identity.isSameAccount(as: renamed))
     }
 

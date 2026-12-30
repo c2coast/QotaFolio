@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 
 /// The join of the Room to the Collector. The hub tells the app the week of each session that posts, and the
 /// accounts that week falls on are asked as soon as their newest reading is 180 seconds old.
@@ -13,9 +12,9 @@ public nonisolated enum SessionWork {
     /// Reports the session's work on the accounts its week falls on. `accounts` are the app's accounts as the
     /// catalog holds them; the newest readings are the store's.
     @MainActor
-    public static func report(_ week: SessionWeek, among accounts: [AccountConfig], to store: some AccountsStoring) {
+    public static func report(_ week: SessionWeek, among accounts: [Account], to store: some AccountsStoring) {
         let newest = store.readings.values.compactMap(\.last?.reading)
-        let falling = SessionAccounts.falling(on: week, among: accounts.map { Kit.Account($0) }, newest: newest)
-        store.reportWork(on: Set(falling.compactMap { QotaFolioModel.AccountID($0.id) }))
+        let falling = SessionAccounts.falling(on: week, among: accounts, newest: newest)
+        store.reportWork(on: Set(falling.map(\.id)))
     }
 }

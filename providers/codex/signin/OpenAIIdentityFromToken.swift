@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// Answers whose ChatGPT account a grant is, from the grant itself.
 ///
@@ -9,11 +9,11 @@ import QotaFolioCore
 /// flow asks every provider the same question in the same line, and only some answers cost a
 /// round trip.
 public nonisolated struct OpenAITokenIdentity: ProviderIdentityFetching {
-  public let provider: AccountProvider = .openai
+  public let provider: Provider = .openai
 
   public init() {}
 
-  public func fetchIdentity(token: ValidAccessToken) async throws -> ProviderAccountIdentity {
+  public func fetchIdentity(token: ValidAccessToken) async throws -> Account.ProviderIdentity {
     guard token.provider == provider, let accountID = token.account else {
       throw UsageProviderError.configuration
     }

@@ -1,7 +1,7 @@
 import AppKit
+import Kit
 import OSLog
 import Panes
-import QotaFolioCore
 import QotaFolioKit
 
 /// The app, built once and held for as long as the process runs.

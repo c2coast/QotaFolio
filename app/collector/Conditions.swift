@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 nonisolated struct PollingSystemConditions: Equatable, Sendable {
     let isLowPowerModeEnabled: Bool

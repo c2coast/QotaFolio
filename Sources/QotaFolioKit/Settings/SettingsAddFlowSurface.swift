@@ -1,6 +1,6 @@
+import Kit
 import Observation
 import SwiftUI
-import QotaFolioCore
 
 /// Whether the Settings window shows the add-account flow itself.
 ///
@@ -111,9 +111,9 @@ public nonisolated enum SettingsAXIdentifiers {
     public static let alertsEnabled = "qotafolio.settings.alerts.enabled"
     public static let alertsPermission = "qotafolio.settings.alerts.permission"
     public static func accountActions(_ id: AccountID) -> String {
-        "qotafolio.settings.account.\(id.rawValue.uuidString.lowercased()).actions"
+        "qotafolio.settings.account.\(AXIdentifiers.name(of: id)).actions"
     }
     public static func accountRefusal(_ id: AccountID) -> String {
-        "qotafolio.settings.account.\(id.rawValue.uuidString.lowercased()).refusal"
+        "qotafolio.settings.account.\(AXIdentifiers.name(of: id)).refusal"
     }
 }

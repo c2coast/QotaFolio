@@ -1,6 +1,6 @@
 import AppKit
+import Kit
 import Observation
-import QotaFolioCore
 import QotaFolioKit
 
 /// What the app reaches of the Mac: the network, the Keychain, the browser, the notification centre,

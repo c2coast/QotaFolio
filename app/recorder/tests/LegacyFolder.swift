@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioModel
 
 /// A folder of version 1.0.0's files in a temporary folder, written as the app wrote them, and a store
 /// beside it.
@@ -20,8 +19,10 @@ struct LegacyFolder {
         try write("usage-snapshots.json", LegacyBooks.snapshots(polls))
     }
 
-    func writeCatalog(_ accounts: [AccountConfig]) throws {
-        try write("catalog.json", LegacyBooks.catalog(accounts))
+    /// The catalog of the accounts given, each sign-in named from its account's id unless `signIns` names it from
+    /// another's.
+    func writeCatalog(_ accounts: [Account], signIns: [AccountID: AccountID] = [:]) throws {
+        try write("catalog.json", LegacyBooks.catalog(accounts, signIns: signIns))
     }
 
     func write(_ name: String, _ data: Data) throws {
@@ -36,20 +37,20 @@ struct LegacyFolder {
 /// byte, and checks these files against it.
 enum LegacyBooks {
     /// The catalog as written, whether or not it keeps 1.0.0's rules, so a test can write one that breaks them.
-    static func catalog(_ accounts: [AccountConfig]) throws -> Data {
+    static func catalog(_ accounts: [Account], signIns: [AccountID: AccountID] = [:]) throws -> Data {
         let rows: [[String: Any]] = accounts.map { account in
             var row: [String: Any] = [
-                "credentialReference": account.credentialReference.rawValue, "displayOrder": account.displayOrder,
-                "id": ["rawValue": account.id.rawValue.uuidString], "name": account.name, "provider": account.provider.rawValue,
+                "credentialReference": "account/\(signIns[account.id, default: account.id].rawValue)", "displayOrder": account.order,
+                "id": ["rawValue": account.id.rawValue], "name": account.name, "provider": account.provider.rawValue,
             ]
-            switch account.authorizationState {
+            switch account.status {
             case .connected:
                 row["status"] = "connected"
-            case .needsReauthentication(let revision):
+            case .needsSignIn(let revision):
                 row["status"] = "needsReauthentication"
-                if let revision { row["failedRevision"] = ["rawValue": revision.rawValue.uuidString] }
+                if let revision { row["failedRevision"] = ["rawValue": revision] }
             }
-            if let identity = account.providerIdentity {
+            if let identity = account.identity {
                 var value: [String: Any] = ["accountKey": identity.accountKey]
                 if let organization = identity.organizationKey { value["organizationKey"] = organization }
                 if let email = identity.emailAddress { value["emailAddress"] = email }
@@ -146,22 +147,20 @@ enum LegacyBooks {
 /// minutes apart; one that needs a new sign-in after a refused revision, never polled.
 enum Upgrade {
     static let start = Date(timeIntervalSince1970: 1_764_000_000)
-    static let work = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000A")!)
-    static let home = QotaFolioModel.AccountID(rawValue: UUID(uuidString: "00000000-0000-4000-8000-00000000000B")!)
-    static let revision = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000C0")!)
+    static let work = AccountID("00000000-0000-4000-8000-00000000000A")
+    static let home = AccountID("00000000-0000-4000-8000-00000000000B")
+    static let revision = "00000000-0000-4000-8000-0000000000C0"
 
     static let accounts = [
-        AccountConfig(id: work, name: "Work", provider: .anthropic, credentialReference: CredentialReference(accountID: work), displayOrder: 0,
-                      authorizationState: .connected,
-                      providerIdentity: ProviderAccountIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "person@example.com")),
-        AccountConfig(id: home, name: "Home", provider: .openai, credentialReference: CredentialReference(accountID: home), displayOrder: 1,
-                      authorizationState: .needsReauthentication(failedRevision: revision)),
+        Account(id: work, provider: .anthropic, name: "Work", order: 0, status: .connected,
+                identity: .init(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "person@example.com")),
+        Account(id: home, provider: .openai, name: "Home", order: 1, status: .needsSignIn(failedRevision: revision), identity: nil),
     ]
 
     /// The week resets three days on and a second, as a provider sends it; the session four hours on.
-    static func poll(_ k: Int, of account: QotaFolioModel.AccountID = work) -> SentReading {
+    static func poll(_ k: Int, of account: AccountID = work) -> SentReading {
         SentReading(
-            account: Kit.AccountID(account), at: start + Double(k) * 1200,
+            account: account, at: start + Double(k) * 1200,
             limits: [
                 .init(kind: Limit.Kind(model: nil, period: .session), used: 10 + 2 * Double(k), resets: start + 4 * 3600),
                 .init(kind: .week, used: 40 + 1.5 * Double(k), resets: start + 3 * 86400 + 1, severity: k == 2 ? .warning : .normal),

@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
+import Kit
 import OSLog
 import SwiftUI
-import QotaFolioCore
 import QotaFolioKit
 
 @MainActor
@@ -91,8 +91,8 @@ final class ProductionAppRuntime {
             log: log,
             // Disconnect ends the grant at the provider as well as here, where the provider's folder names a
             // revoke address. The vault holds the refresh token, so the vault is what revokes.
-            revokers: Dictionary(uniqueKeysWithValues: AccountProvider.allCases.compactMap { provider in
-                ProviderSignIns.revoke(for: provider, in: signIns).map { (provider, $0) }
+            revokers: Dictionary(uniqueKeysWithValues: Provider.all.compactMap { provider in
+                ProviderSignIn.of(provider).revoke.map { (provider, $0(signIns)) }
             })
         )
 
@@ -123,11 +123,11 @@ final class ProductionAppRuntime {
             catalog: catalog,
             store: store,
             vault: vault,
-            makeSignInFlow: { ProviderSignIns.flow(for: $0, in: signIns) },
+            makeSignInFlow: { ProviderSignIn.of($0).flow(signIns) },
             browser: browser,
             monotonic: monotonic,
             log: log,
-            makeIdentitySource: { ProviderSignIns.identity(for: $0, in: signIns) }
+            makeIdentitySource: { ProviderSignIn.of($0).identity(signIns) }
         )
 
         let visibility = PersistedAccountVisibilityController(catalog: catalog)

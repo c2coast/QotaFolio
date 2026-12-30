@@ -1,5 +1,5 @@
+import Kit
 import SwiftUI
-import QotaFolioCore
 
 /// Confirming an account removal, inline in the panel's own window.
 ///
@@ -7,7 +7,7 @@ import QotaFolioCore
 /// on Remove and the click on Cancel inside one as clicks outside the panel, and tears the panel
 /// down before either button completes its mouse-down/mouse-up pair.
 public struct RemoveConfirmation: View {
-    public let account: AccountConfig
+    public let account: Account
     /// Why the last Remove did nothing. The prompt stays open on a refusal: closing it would
     /// report a removal that never happened.
     public let refusalReason: String?
@@ -15,7 +15,7 @@ public struct RemoveConfirmation: View {
     public let cancel: () -> Void
 
     public init(
-        account: AccountConfig,
+        account: Account,
         refusalReason: String?,
         remove: @escaping () -> Void,
         cancel: @escaping () -> Void
@@ -27,7 +27,7 @@ public struct RemoveConfirmation: View {
     }
 
     /// The question and what a removal does, in the words Settings asks it with too.
-    static func question(_ account: AccountConfig) -> String {
+    static func question(_ account: Account) -> String {
         "Remove \(account.name)?"
     }
 

@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
 import Testing
 
@@ -78,7 +77,7 @@ struct RecordingTests {
         #expect(work != StageAccount.id(recording: "two-accounts", account: "home"))
         #expect(work != StageAccount.id(recording: "another", account: "work"))
         // A UUID of version 8 and the RFC's variant: the 13th hex digit is 8, the 17th one of 8 to b.
-        let text = Array(work.rawValue.uuidString.replacingOccurrences(of: "-", with: ""))
+        let text = Array(work.rawValue.replacingOccurrences(of: "-", with: ""))
         #expect(text[12] == "8")
         #expect("89AB".contains(text[16]))
     }

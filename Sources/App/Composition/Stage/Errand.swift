@@ -1,6 +1,6 @@
 #if DEBUG
 import Foundation
-import QotaFolioCore
+import Kit
 import QotaFolioKit
 
 /// A lane's errand: one piece of the app's own work, done by the lane's app before anything starts, and then the

@@ -1,5 +1,5 @@
+import Kit
 import Observation
-import QotaFolioCore
 
 /// Which account the panel is asking about, and what it is asking.
 ///
@@ -172,8 +172,8 @@ public nonisolated func accountPromptRefusalReason(_ refusal: AccountPromptRefus
 /// its prompt with it rather than leaving a question about an account that is gone.
 public nonisolated func promptedAccount(
     _ prompt: AccountPrompt?,
-    in accounts: [AccountConfig]
-) -> AccountConfig? {
+    in accounts: [Account]
+) -> Account? {
     guard let prompt else { return nil }
     return accounts.first { $0.id == prompt.accountID }
 }

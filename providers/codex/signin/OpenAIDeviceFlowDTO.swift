@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 /// `POST /api/accounts/deviceauth/usercode`, decoded for what the server actually sends.
 ///

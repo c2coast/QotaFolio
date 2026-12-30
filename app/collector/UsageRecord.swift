@@ -1,16 +1,15 @@
 import Foundation
 import Kit
 import OSLog
-import QotaFolioCore
 import Store
 
 /// Each account's readings, as the provider sent them, in time order, the newest poll last. Keyed by
 /// the app's account.
-public typealias AccountReadings = [QotaFolioModel.AccountID: [SentReading]]
+public typealias AccountReadings = [AccountID: [SentReading]]
 
 /// Each account's newest asking, as the store holds it, keyed by the app's account. Kit says from it
 /// whether the account's newest asking brought no reading, and why.
-public typealias AccountAskings = [QotaFolioModel.AccountID: Asking]
+public typealias AccountAskings = [AccountID: Asking]
 
 /// The polling store's side of the Recorder: every settled poll goes in as an asking, each account's
 /// readings and its newest asking come back out of the store, and the store hears that the app is
@@ -37,7 +36,7 @@ public final class UsageRecord {
     private var askings: AccountAskings
     /// What each account has dropped since the store was opened. A write that began before a drop and ends
     /// after it does not put back what the drop took away.
-    private var dropped: [QotaFolioModel.AccountID: Dropped] = [:]
+    private var dropped: [AccountID: Dropped] = [:]
     private var chain: Task<Void, Never> = Task {}
     private var beat: Task<Void, Never>?
 
@@ -73,7 +72,7 @@ public final class UsageRecord {
 
     /// Records an account's asking, with the provider's answer whole, and publishes it as the account's
     /// newest asking, with the account's readings read back from the store when the asking added one.
-    func record(_ id: QotaFolioModel.AccountID, _ kept: Asking, answer: Data?) {
+    func record(_ id: AccountID, _ kept: Asking, answer: Data?) {
         let before = dropped[id, default: Dropped()]
         chain { recorder in
             try await recorder.record(kept, answer: answer)
@@ -91,7 +90,7 @@ public final class UsageRecord {
 
     /// Takes in what a write brought, the asking and the readings when it changed them, but for what the account
     /// has dropped since the write was made.
-    private func take(_ id: QotaFolioModel.AccountID, _ kept: Asking, _ recent: [SentReading]?, since before: Dropped) {
+    private func take(_ id: AccountID, _ kept: Asking, _ recent: [SentReading]?, since before: Dropped) {
         let now = dropped[id, default: Dropped()]
         guard now.histories == before.histories else { return }
         if now.signIns == before.signIns { askings[id] = kept }
@@ -105,7 +104,7 @@ public final class UsageRecord {
 
     /// Drops the account's newest asking, once a person has signed it in again: it says how the sign-in before
     /// this one ended. The readings stay, and so does the asking in the store.
-    func signedInAgain(_ id: QotaFolioModel.AccountID) {
+    func signedInAgain(_ id: AccountID) {
         dropped[id, default: Dropped()].signIns += 1
         askings[id] = nil
         onPublish?(readings, askings)
@@ -126,14 +125,14 @@ public final class UsageRecord {
     /// the call, whether or not the store then keeps the forgetting, and from the store in the chain. It takes
     /// its place there at the call, so every asking recorded after the call goes in after the forgetting, and it
     /// waits for `after` before it deletes. `then` runs once the forgetting is kept, and never when the write fails.
-    public func forget(_ id: QotaFolioModel.AccountID, after: (@MainActor @Sendable () async -> Void)? = nil,
+    public func forget(_ id: AccountID, after: (@MainActor @Sendable () async -> Void)? = nil,
                        then: (@MainActor () -> Void)? = nil) {
         dropped[id, default: Dropped()].histories += 1
         (readings[id], askings[id]) = (nil, nil)
         onPublish?(readings, askings)
         chain { recorder in
             await after?()
-            try await recorder.forget(Kit.AccountID(id))
+            try await recorder.forget(id)
             return nil
         } then: { _, _ in
             then?()
@@ -201,16 +200,12 @@ public final class UsageRecord {
         }
     }
 
-    /// Each account's readings keyed by the app's account. An account whose id is no UUID is no
-    /// account of this app.
+    /// Each account's readings, keyed by the account.
     private static func keyed(_ accounts: [[SentReading]]) -> AccountReadings {
-        Dictionary(accounts.compactMap { readings in
-            readings.first.flatMap { QotaFolioModel.AccountID($0.account) }.map { ($0, readings) }
-        }, uniquingKeysWith: { _, later in later })
+        Dictionary(accounts.compactMap { readings in readings.first.map { ($0.account, readings) } }, uniquingKeysWith: { _, later in later })
     }
 
     private static func keyed(_ askings: [Asking]) -> AccountAskings {
-        Dictionary(askings.compactMap { asking in QotaFolioModel.AccountID(asking.account).map { ($0, asking) } },
-                   uniquingKeysWith: { _, later in later })
+        Dictionary(askings.map { ($0.account, $0) }, uniquingKeysWith: { _, later in later })
     }
 }

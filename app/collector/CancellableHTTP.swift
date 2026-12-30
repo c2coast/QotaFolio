@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 import Synchronization
 
 public nonisolated enum CancellableHTTPResult: Sendable {

@@ -1,5 +1,5 @@
 import Foundation
-import QotaFolioCore
+import Kit
 
 /// The launch's sweep of the Keychain, once the accounts are read: `run` takes the accounts the
 /// catalog loaded and the items the vault finds, and repairs the Keychain only where this launch
@@ -8,27 +8,37 @@ public nonisolated enum LaunchSweep {
     /// The sweep on the catalog, which `load()` has read, and the vault: the sign-ins it reconnected,
     /// by account, for the launch to settle and hand to the polling.
     @MainActor
-    public static func run(catalog: any AccountCataloging, vault: any TokenVaultMaintenance) async -> [AccountID: CredentialRevision] {
-        let records = records(from: catalog.accounts)
+    public static func run(catalog: any AccountCataloging, vault: QotaFolioTokenVault) async -> [AccountID: CredentialRevision] {
+        guard let records = records(from: catalog.accounts) else {
+            for account in catalog.accounts { _ = try? await vault.reference(for: account.id) } // logs each refused id
+            catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
+            return [:]
+        }
         return await apply(catalog: catalog, vault: vault, records: records, scan: await vault.scanStoredCredentials())
     }
 
+    /// What the sweep asks of each account, or nil when an account's id names no sign-in. The sweep then does not run,
+    /// because without that account's record it would take the account's sign-in for one that nobody names and delete it.
+    /// The door in `StoredAccounts` lets no such account in.
     static func records(
-        from accounts: [AccountConfig]
-    ) -> [CredentialReconcileRecord] {
-        accounts.map { account in
-            let failedRevision: CredentialRevision? = if case .needsReauthentication(let revision) = account.authorizationState {
-                revision
+        from accounts: [Account]
+    ) -> [CredentialReconcileRecord]? {
+        var records: [CredentialReconcileRecord] = []
+        for account in accounts {
+            guard let reference = CredentialReference(accountID: account.id) else { return nil }
+            let failedRevision: CredentialRevision? = if case .needsSignIn(let refused?) = account.status {
+                CredentialRevision(stored: refused)
             } else {
                 nil
             }
-            return CredentialReconcileRecord(
-                reference: account.credentialReference,
+            records.append(CredentialReconcileRecord(
+                reference: reference,
                 accountID: account.id,
                 provider: account.provider,
                 failedRevision: failedRevision
-            )
+            ))
         }
+        return records
     }
 
     /// Startup credential reconciliation, and the one rule that makes it safe to run: this launch
@@ -54,7 +64,7 @@ public nonisolated enum LaunchSweep {
     /// definitely wrong here.
     @MainActor static func apply(
         catalog: any AccountCataloging,
-        vault: any TokenVaultMaintenance,
+        vault: QotaFolioTokenVault,
         records: [CredentialReconcileRecord],
         scan: StoredCredentialScan
     ) async -> [AccountID: CredentialRevision] {

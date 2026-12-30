@@ -1,7 +1,6 @@
 #if DEBUG
 import Foundation
 import Kit
-import QotaFolioCore
 
 /// A recording: the app's world at one moment, read from `recordings/usage/<name>/`, for the stage to
 /// run the real wiring on.
@@ -30,7 +29,7 @@ public nonisolated struct Recording: Sendable {
 
     public struct Account: Sendable {
         public let name: String
-        public let provider: AccountProvider
+        public let provider: Provider
         public let hidden: Bool
         /// None: the account has no sign-in, so the vault finds none and the account needs one.
         public let signIn: SignIn?
@@ -41,7 +40,7 @@ public nonisolated struct Recording: Sendable {
     /// A sign-in in the Keychain that no account names, as 1.0.0's list leaves one when it is lost.
     public struct Unnamed: Sendable {
         public let name: String
-        public let provider: AccountProvider
+        public let provider: Provider
         public let signIn: SignIn
     }
 
@@ -77,8 +76,8 @@ public nonisolated struct Recording: Sendable {
         let times = RecordingTimes(zone: zone, file: file)
         let moment = try times.date(form.moment, at: "moment")
         var tokens = Set<String>()
-        func provider(_ word: String, at place: String) throws -> AccountProvider {
-            guard let provider = AccountProvider(rawValue: word) else {
+        func provider(_ word: String, at place: String) throws -> Provider {
+            guard let provider = Provider(rawValue: word) else {
                 throw Unreadable(description: "\(file.path): \(place).provider: \(word) is no provider")
             }
             return provider
@@ -100,7 +99,7 @@ public nonisolated struct Recording: Sendable {
             let id = StageAccount.id(recording: name, account: account.name)
             return Account(
                 name: account.name, provider: provider, hidden: account.hidden ?? false, signIn: signIn,
-                history: try account.history.map { try $0.readings(of: Kit.AccountID(id.rawValue.uuidString), times, at: "\(place).history") } ?? [],
+                history: try account.history.map { try $0.readings(of: id, times, at: "\(place).history") } ?? [],
                 answers: try Self.answers(account.answers ?? [:], in: folder, file: file, at: "\(place).answers"))
         }
         let unnamed = try (form.unnamedSignIns ?? []).enumerated().map { index, unnamed in

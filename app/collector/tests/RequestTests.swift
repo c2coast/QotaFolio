@@ -1,6 +1,5 @@
 import Foundation
 import Kit
-import QotaFolioCore
 @testable import QotaFolioKit
 import Testing
 
@@ -11,7 +10,7 @@ import Testing
 struct RequestTests {
     /// What 1.4.0 sent, as it reached the transport.
     struct Wanted: Sendable, CustomTestStringConvertible {
-        let account: QotaFolioModel.AccountID
+        let account: AccountID
         let trigger: PollTrigger
         let url: String
         let headers: [String: String]

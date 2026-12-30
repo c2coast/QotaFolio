@@ -1,5 +1,3 @@
-import QotaFolioCore
-
 @MainActor public protocol StatusItemSurface: AnyObject {
     func apply(_ strip: Strip, appearance: MenuBarAppearance)
     var currentAppearance: MenuBarAppearance { get }

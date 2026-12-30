@@ -1,5 +1,4 @@
 import SwiftUI
-import QotaFolioCore
 
 /// The one caption slot a prompt reserves, whether or not it has anything to say.
 ///

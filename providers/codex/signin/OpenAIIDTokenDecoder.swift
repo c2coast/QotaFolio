@@ -1,5 +1,4 @@
 import Foundation
-import QotaFolioCore
 
 private nonisolated struct OpenAIIDTokenClaimsDTO: Decodable, Sendable {
     let authorization: OpenAIIDTokenAuthorizationDTO?

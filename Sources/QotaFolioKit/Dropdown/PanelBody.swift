@@ -1,5 +1,3 @@
-import QotaFolioCore
-
 /// Which of the panel's seven bodies is on screen.
 ///
 /// One rule decides it: **a failure to read is never rendered as an empty or reassuring state.**

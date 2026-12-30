@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import OSLog
-import QotaFolioCore
 
 /// How one usage GET ended: in a reading, in a failure, or cancelled.
 nonisolated enum UsageResult: Sendable {
@@ -37,7 +36,7 @@ nonisolated struct Flight: Sendable {
 /// One asking of one account: a valid token, the GET, and after a 401 one refresh and one more GET.
 nonisolated struct Asker: Sendable {
     let clock: any PollClock
-    let vault: any TokenVault
+    let vault: QotaFolioTokenVault
     /// The one transport every usage request leaves through. The app hands it the network under the endpoint guard.
     let transport: any CancellableHTTPTransport
     /// The app's version, by which a provider's request may name the app.
@@ -46,7 +45,7 @@ nonisolated struct Asker: Sendable {
 
     /// Asks once for the account, for `trigger`, and ends by `ceiling` at the latest: a stalled asking is cut there
     /// and ends as a temporary failure. `refused` is the sign-in the provider refused after its refresh before.
-    func ask(_ account: AccountConfig, for trigger: PollTrigger, refused: CredentialRevision?, until ceiling: PollInstant) async -> Flight {
+    func ask(_ account: Account, for trigger: PollTrigger, refused: CredentialRevision?, until ceiling: PollInstant) async -> Flight {
         await withTaskGroup(of: Flight?.self) { flights in
             flights.addTask { await self.ask(account, for: trigger, refused: refused) }
             flights.addTask {
@@ -59,7 +58,7 @@ nonisolated struct Asker: Sendable {
         }
     }
 
-    private func ask(_ account: AccountConfig, for trigger: PollTrigger, refused: CredentialRevision?) async -> Flight {
+    private func ask(_ account: Account, for trigger: PollTrigger, refused: CredentialRevision?) async -> Flight {
         let token: ValidAccessToken
         do {
             token = try await vault.getValidToken(accountID: account.id)
@@ -81,7 +80,7 @@ nonisolated struct Asker: Sendable {
     }
 
     /// One GET with one token, read into an outcome. A 401 here says only that the server refused this token.
-    private func get(_ account: AccountConfig, token: ValidAccessToken, for trigger: PollTrigger) async -> Flight {
+    private func get(_ account: Account, token: ValidAccessToken, for trigger: PollTrigger) async -> Flight {
         let attemptedAt = clock.wallNow()
         let asked = await usage(account, token: token, for: trigger)
         let outcome: FlightOutcome = switch asked.result {
@@ -100,8 +99,8 @@ nonisolated struct Asker: Sendable {
     /// The status decides before any parse, by the rule every provider shares, and only a 200's body
     /// reaches the provider's parser, at the moment the answer came. An answer the parser cannot read is
     /// an unreadable answer, and the bytes the parse failure carries are kept with it.
-    func usage(_ account: AccountConfig, token: ValidAccessToken, for trigger: PollTrigger) async -> Asked {
-        let provider = ProviderParts.of(Kit.Provider(account.provider))
+    func usage(_ account: Account, token: ValidAccessToken, for trigger: PollTrigger) async -> Asked {
+        let provider = ProviderParts.of(account.provider)
         guard let request = URLRequest(usage: provider.usage, of: account.provider, token: token, appVersion: appVersion, for: trigger) else {
             return Asked(result: .failure(.configuration), answer: nil)
         }
@@ -131,7 +130,7 @@ nonisolated struct Asker: Sendable {
                 return Asked(result: .failure(failure), answer: body)
             case .parseBody:
                 do throws(ParseFailure) {
-                    return Asked(result: .reading(try provider.parse(body, Kit.AccountID(account.id), at)), answer: body)
+                    return Asked(result: .reading(try provider.parse(body, account.id, at)), answer: body)
                 } catch {
                     return Asked(result: .failure(.invalidPayload), answer: error.sent)
                 }
@@ -152,7 +151,7 @@ nonisolated extension URLRequest {
     /// Absent when it cannot be sent as the data says: a token of another provider, which would carry one
     /// provider's sign-in to another's server; a sign-in that carries no account for a header that names
     /// one; or a version of the app that a header cannot carry.
-    init?(usage: UsageRequest, of provider: AccountProvider, token: ValidAccessToken, appVersion: String, for trigger: PollTrigger) {
+    init?(usage: UsageRequest, of provider: Provider, token: ValidAccessToken, appVersion: String, for trigger: PollTrigger) {
         var address = URLComponents()
         (address.scheme, address.host, address.path) = ("https", usage.host, usage.path)
         guard token.provider == provider, let url = address.url else { return nil }
