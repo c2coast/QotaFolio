@@ -154,7 +154,7 @@ targets:
       - path: app/settings/deck
         excludes: ["tests/**"]
       # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each iTerm2 window
-      # that shows one. Compiled here beside the hub's hold, so the app holds one copy of the Deck's libraries.
+      # that shows one, or for a session's pane in it. Compiled here beside the hub's hold, so the app holds one copy of the Deck's libraries.
       - path: app/deck/holder
         excludes: ["tests/**"]
       # Connect Claude Code, as the app holds it, and Uninstall's table of every place the product puts on a Mac, with
@@ -852,7 +852,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
 
-  # The Deck's panel: one real Deck over one iTerm2 window. It reads the window list, the mouse, the screen and the
+  # The Deck's panel: one real Deck over one iTerm2 window, or over one pane of it. It reads the window list, the mouse, the screen and the
   # Mac's look, feeds DeckWindow's rules, and draws what they say, with the page's host in a panel that never becomes
   # key. Its holder gives it the window, the page, a preferences store and the cards.
   DeckPanel:
