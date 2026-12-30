@@ -72,8 +72,8 @@ export const walls = [
   },
   {
     folder: "app/views/panel/tests/",
-    imports: ["QotaFolioKit", "Testing"],
-    importFix: "The panel's tests work out where the list scrolls on numbers made up in the test, and need nothing else.",
+    imports: ["QotaFolioKit", "SwiftUI", "Testing"],
+    importFix: "The panel's tests work out where the list scrolls and how wide a card's columns are, on numbers made up in the test, and lay the list out with no window to see that it finds its own scroll view. They need nothing else.",
     calls: [],
   },
   {
