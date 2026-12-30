@@ -86,7 +86,7 @@ struct RecordedCard {
         "face": [
             personal,
             RecordedCard(
-                account: .made("Attilus", .anthropic),
+                account: .made("Startup", .anthropic),
                 history: [History(.week, [(at(22, 18), 0), (at(26, 11), 50), (at(26, 14), 62)], resets: at(29, 18))],
                 answer: [limit(.week, 62, at(29, 18))]),
             RecordedCard(
@@ -101,7 +101,7 @@ struct RecordedCard {
         "failing": [
             personal,
             RecordedCard(
-                account: .made("Attilus", .anthropic),
+                account: .made("Startup", .anthropic),
                 history: [
                     History(.week, [(at(22, 18, 27), 0), (at(26, 13, 27), 55)], resets: at(29, 18)),
                     History(session, [(at(26, 8, 57), 40), (at(26, 13, 27), 71)], resets: at(26, 15, 43)),
@@ -181,7 +181,7 @@ struct RecordedCard {
         "states": [
             personal,
             RecordedCard(
-                account: .made("Attilus", .anthropic),
+                account: .made("Startup", .anthropic),
                 history: [
                     History(.week, [(at(26, 8, 43), 55), (at(26, 13, 13), 62)], resets: nil),
                     History(session, [(at(26, 8, 43), 40), (at(26, 13, 13), 71)], resets: at(26, 15, 43)),

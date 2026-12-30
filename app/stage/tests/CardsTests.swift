@@ -51,7 +51,7 @@ struct CardsTests {
     /// sign-in vanishes while it runs: the next asking finds none. Worked by hand from `face/says.txt`:
     /// Personal keeps the rows of its 14:05 reading. Five minutes later, past the three minutes the Collector
     /// leaves between two requests, its asking says why it brought no reading and how old the numbers
-    /// are, as `states`' Attilus does, and the batteries keep the 53 and 62 left with both.
+    /// are, as `states`' Startup does, and the batteries keep the 53 and 62 left with both.
     @Test(.timeLimit(.minutes(1)))
     func `a sign-in that vanishes while the app runs leaves its card with a setup issue`() async throws {
         let launched = try await Launched(Recordings.folder("face"))

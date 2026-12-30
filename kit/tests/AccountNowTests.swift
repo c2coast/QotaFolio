@@ -225,7 +225,7 @@ struct AccountNowTests {
     }
 
     /// Two made-up accounts read Wed 3 Dec 2025 at 12:00: one whose week came with no reset, as
-    /// Attilus's does in the `states` recording, and one with a session alone. Neither has a week to
+    /// Startup's does in the `states` recording, and one with a session alone. Neither has a week to
     /// draw, and each says why.
     @Test("With no week to draw, the week says why")
     func noWeek() throws {

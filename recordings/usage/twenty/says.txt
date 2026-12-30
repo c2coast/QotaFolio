@@ -7,11 +7,11 @@
 #
 #   Personal                                                    face              Personal
 #   Work                                                        face              Work
-#   Field notes and long-form writing for the spring catalogue  face              Attilus
+#   Field notes and long-form writing for the spring catalogue  face              Startup
 #   Weekend                                                     face              Spare
 #   Research                                                    mixed             Research Claude
 #   Archive                                                     mixed             Archive Claude
-#   Client site                                                 failing           Attilus
+#   Client site                                                 failing           Startup
 #   Spare                                                       spent-back        Spare
 #   Family                                                      mixed             Family ChatGPT
 #   Night shift                                                 spent-signed-out  Personal
@@ -19,7 +19,7 @@
 #   Support desk                                                mixed             Work ChatGPT
 #   Experiments                                                 mixed             Personal Claude
 #   Sandbox                                                     states            Work
-#   Translations                                                states            Attilus
+#   Translations                                                states            Startup
 #   Newsletter                                                  new-account       New account
 #   Backup                                                      failing           Work
 #   Old laptop                                                  spent-signed-out  Spare
