@@ -23,7 +23,14 @@ public nonisolated final class Recorder: Sendable {
     /// Opens the store at the file, creating it and its folder when they are absent, and brings its
     /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: what
     /// it keeps is a person's own. SQLite gives the store's side files the store's own permissions.
-    public init(file: URL) throws {
+    public convenience init(file: URL) throws {
+        try self.init(file: file) { file in
+            try URL(fileURLWithPath: file.path).resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0
+        }
+    }
+
+    /// `room` says how many bytes are free on the disk that holds the store.
+    init(file: URL, room: (URL) throws -> Int) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: file.path) {
             FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600])
@@ -38,7 +45,7 @@ public nonisolated final class Recorder: Sendable {
         configuration.busyMode = .immediateError
         db = try DatabasePool(path: file.path, configuration: configuration)
         try Self.schema.migrate(db)
-        addressesLeft = Self.forgetAddresses(in: db)
+        addressesLeft = Self.forgetAddresses(in: db) { try room(file) }
     }
 
     /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.

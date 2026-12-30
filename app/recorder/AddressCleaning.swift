@@ -12,9 +12,17 @@ nonisolated extension Recorder {
     ///
     /// It can fail, on a full disk or because another program is in the middle of a read, when SQLite refuses to empty the
     /// log. The store then still opens, the answer says why, and the next opening tries again.
-    static func forgetAddresses(in db: any DatabaseWriter) -> (any Error)? {
+    ///
+    /// A step that fails leaves in the log what it had written so far, which can be the store's own size. So the log is
+    /// emptied as the last thing, whatever happened, and as the first thing too, because then a step that fails leaves
+    /// nothing in it to keep. That alone does not serve a full disk: SQLite cannot open a store on a disk with no room, and
+    /// a Mac refuses even to shorten a file there. So nothing starts on a disk that it could fill, as `needRoom` says.
+    static func forgetAddresses(in db: any DatabaseWriter, room: () throws -> Int) -> (any Error)? {
         do {
             try db.writeWithoutTransaction { db in
+                defer { _ = try? db.checkpoint(.truncate) }
+                _ = try? db.checkpoint(.truncate)
+                try needRoom(db, room)
                 try forgetAddresses(db)
             }
             return nil
@@ -52,6 +60,21 @@ nonisolated extension Recorder {
         try db.execute(sql: "VACUUM")
         try db.checkpoint(.truncate)
         try db.execute(sql: "PRAGMA user_version = 1")
+    }
+
+    /// Refuses the cleaning and the rewrite on a disk that they could fill. SQLite's manual says that a rewrite can take twice
+    /// the store's size, for a file of its own and for the log. The rest is for what other programs write meanwhile. An
+    /// opening with no rewrite to do, and with no account and no answer that may hold an address, needs no room.
+    private static func needRoom(_ db: Database, _ room: () throws -> Int) throws {
+        guard try Bool.fetchOne(db, sql: """
+            SELECT (SELECT user_version FROM pragma_user_version) = 0 OR EXISTS (SELECT 1 FROM account WHERE identityEmail IS NOT NULL)
+              OR EXISTS (SELECT 1 FROM answer WHERE \(holdsAtSign))
+            """) == true else { return }
+        let size = try Int.fetchOne(db, sql: "SELECT page_count * page_size FROM pragma_page_count, pragma_page_size") ?? 0
+        let (free, needed) = (try room(), 2 * size + 100_000_000)
+        guard free >= needed else {
+            throw Refused(description: "taking the email addresses out of the store needs \(needed) bytes of free disk, and \(free) are free")
+        }
     }
 
     /// SQLite's words for an answer that holds an at sign.

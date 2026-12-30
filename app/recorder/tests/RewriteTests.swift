@@ -211,4 +211,88 @@ struct RewriteTests {
         #expect(try await next.db.read(Self.found) == Found(mark: 1, freePages: 0, whole: 20_000, integrity: "ok"))
         try next.close()
     }
+
+    /// A store that has nothing to take out does not ask for room.
+    @Test("On a disk that the cleaning and the rewrite could fill neither starts, the store opens as it was, and an opening with room does both")
+    func aDiskAlmostFull() async throws {
+        let file = try await earlier(count: 300)
+        let pool = try DatabasePool(path: file.path)
+        try await pool.write { try $0.execute(sql: "INSERT INTO answer (hash, bytes) VALUES ('address', CAST('from person@example.com' AS BLOB))") }
+        try pool.close()
+        let before = try Self.size(file)
+
+        let first = try Recorder(file: file) { _ in 2 * before + 99_999_999 }
+        #expect(first.addressesLeft != nil)
+        #expect(try Self.size(file) == before)
+        let untouched = try await first.db.read(Self.found)
+        #expect(untouched == Found(mark: 0, freePages: untouched.freePages, whole: 200, integrity: "ok") && untouched.freePages > 1)
+        #expect(try AddressTests.holdsAddress(file))
+        try first.close()
+
+        let second = try Recorder(file: file) { _ in 2 * before + 100_000_000 }
+        #expect(second.addressesLeft == nil)
+        #expect(try await second.db.read(Self.found) == Found(mark: 1, freePages: 0, whole: 200, integrity: "ok"))
+        #expect(try !AddressTests.holdsAddress(file))
+        try second.close()
+        let third = try Recorder(file: file) { _ in 0 }
+        #expect(third.addressesLeft == nil)
+        try third.close()
+    }
+
+    /// The bytes that a store takes on the disk, its log with it.
+    static func size(_ file: URL) throws -> Int {
+        try ["", "-wal"].reduce(0) { sum, side in
+            let path = file.path + side
+            return try sum + (FileManager.default.fileExists(atPath: path) ? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int ?? 0 : 0)
+        }
+    }
+
+    enum Step: String, CaseIterable, Codable { case cleaning, rewrite }
+
+    /// Another program fills the disk once the opening has looked at its room. In place of a full disk, a process of its own
+    /// may from then on write no file past a size. The cleaning writes each answer anew and stops at a tenth of the store's
+    /// size. The rewrite puts the whole store into the log, which is a little longer than the store because it numbers each
+    /// page, so it stops near the log's end. The process ends without closing the store, as the app does.
+    @Test("A cleaning or a rewrite that finds no room leaves the store no larger than it was, and the next opening finishes it with every row", arguments: Step.allCases)
+    func noRoom(step: Step) async throws {
+        let count = step == .cleaning ? 1500 : 6000
+        let file = try await earlier(count: count)
+        let pool = try DatabasePool(path: file.path)
+        if step == .cleaning {
+            try await pool.write { try $0.execute(sql: "UPDATE answer SET bytes = CAST('person@example.com ' || CAST(bytes AS TEXT) AS BLOB)") }
+        }
+        try await pool.vacuum()
+        try await pool.write { try $0.execute(sql: "DELETE FROM asking WHERE id > \(count - 10); DELETE FROM answer WHERE CAST(hash AS INTEGER) > \(count - 10)") }
+        try pool.close()
+        let path = file.path, before = try Self.size(file), limit = step == .cleaning ? before / 10 : before
+
+        await #expect(processExitsWith: .success) { [path = path as String, before = before as Int, limit = limit as Int, step = step as Step] in
+            let file = URL(fileURLWithPath: path)
+            let recorder = try Recorder(file: file) { _ in
+                signal(SIGXFSZ, SIG_IGN)
+                var largest = rlimit()
+                getrlimit(RLIMIT_FSIZE, &largest)
+                largest.rlim_cur = rlim_t(limit)
+                #expect(setrlimit(RLIMIT_FSIZE, &largest) == 0)
+                return .max
+            }
+            #expect("\(recorder.addressesLeft as Any)".contains("disk I/O error"))
+            #expect(try RewriteTests.size(file) <= before, "the log keeps what it grew to")
+            #expect(try await recorder.db.read(RewriteTests.found).mark == 0)
+            #expect(try AddressTests.holdsAddress(file) == (step == .cleaning))
+        }
+
+        let next = try Recorder(file: file)
+        #expect(next.addressesLeft == nil)
+        #expect(try !AddressTests.holdsAddress(file))
+        let found = try await next.db.read { db in
+            try (Self.found(db), Int.fetchOne(db, sql: """
+                SELECT count(*) FROM asking JOIN reading ON reading.id = asking.reading JOIN answer ON answer.hash = asking.answer
+                WHERE answer.bytes = CAST('[email removed] ' || printf('%02000d', asking.id) AS BLOB)
+                """))
+        }
+        #expect(found.0 == Found(mark: 1, freePages: 0, whole: step == .cleaning ? 0 : 3990, integrity: "ok"))
+        #expect(found.1 == (step == .cleaning ? 990 : 0))
+        try next.close()
+    }
 }
