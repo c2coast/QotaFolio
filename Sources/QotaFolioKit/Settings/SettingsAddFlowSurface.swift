@@ -48,22 +48,3 @@ public struct SettingsAddFlowSheet: View {
             .onAppear { AccessibilityAnnouncer.screenChanged() }
     }
 }
-
-/// Accessibility identifiers the Settings surface owns.
-public nonisolated enum SettingsAXIdentifiers {
-    public static let addFlow = "qotafolio.settings.accounts.addFlow"
-    public static let accountsFull = "qotafolio.settings.accounts.full"
-    public static let launchAtLogin = "qotafolio.settings.launchAtLogin"
-    public static let appearance = "qotafolio.settings.appearance"
-    public static let stripShows = "qotafolio.settings.stripShows"
-    public static let deck = "qotafolio.settings.deck"
-    public static let deckPanes = "qotafolio.settings.deck.panes"
-    public static let alertsEnabled = "qotafolio.settings.alerts.enabled"
-    public static let alertsPermission = "qotafolio.settings.alerts.permission"
-    public static func accountActions(_ id: AccountID) -> String {
-        "qotafolio.settings.account.\(AXIdentifiers.name(of: id)).actions"
-    }
-    public static func accountRefusal(_ id: AccountID) -> String {
-        "qotafolio.settings.account.\(AXIdentifiers.name(of: id)).refusal"
-    }
-}

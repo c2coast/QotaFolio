@@ -2,34 +2,11 @@ import SwiftUI
 
 public typealias OpenSettings = @MainActor () -> Void
 
-/// A view being rendered is a view the user can see. Only a host that keeps rendering while its
-/// window is off screen has to say otherwise, and there is exactly one of those — see below.
-private struct SurfaceOnScreenKey: EnvironmentKey {
-    static let defaultValue = true
-}
-
 private struct OpenQotaFolioSettingsKey: EnvironmentKey {
     static let defaultValue: OpenSettings = {}
 }
 
 public extension EnvironmentValues {
-    /// Whether the surface rendering this view is on screen.
-    ///
-    /// Read this to decide whether a per-second re-render is worth running. It is not the same
-    /// question as "is the panel open", and the difference is not academic: the add-account flow
-    /// has TWO surfaces, and a countdown keyed on the panel freezes on the other one.
-    ///
-    /// The default is `true` because a rendered view is normally a seen view. SwiftUI does **not**
-    /// suspend a periodic `TimelineView` when its window leaves the screen — measured, at full
-    /// rate, for an ordered-out `NSPanel` and for a sheet whose parent window was ordered out.
-    /// So a host that outlives its window
-    /// has to answer for itself, and `PanelRoot` is the only one that does. Defaulting to `false`
-    /// instead would arm every future surface to arrive frozen.
-    var surfaceIsOnScreen: Bool {
-        get { self[SurfaceOnScreenKey.self] }
-        set { self[SurfaceOnScreenKey.self] = newValue }
-    }
-
     var openQotaFolioSettings: OpenSettings {
         get { self[OpenQotaFolioSettingsKey.self] }
         set { self[OpenQotaFolioSettingsKey.self] = newValue }

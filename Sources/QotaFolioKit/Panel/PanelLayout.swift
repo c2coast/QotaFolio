@@ -1,10 +1,11 @@
 import Kit
 
+/// Where the panel's slab of glass stands and how large it and its window may be. What lies on the slab is `PanelMetrics`'.
 public nonisolated enum PanelLayout {
     public static let width: Double = Tokens.Panel.width
     public static let preferredMaxHeight: Double = Tokens.Panel.maxHeight
     /// The glass slab's corner.
-    public static let cornerRadius: Double = Tokens.Panel.radius
+    static let cornerRadius: Double = Tokens.Panel.radius
     /// The room the window keeps around the slab, for the glass's own shadow to fall into.
     ///
     /// Liquid Glass draws a shadow of its own when it is in a panel, and the panel draws none.
@@ -26,7 +27,5 @@ public nonisolated enum PanelLayout {
     public static let shadowRoom = (top: Tokens.Panel.shadowRoomTop, side: Tokens.Panel.shadowRoomSide, bottom: Tokens.Panel.shadowRoomBottom)
     /// The window's width: the slab, and the room its shadow needs either side of it.
     public static var windowWidth: Double { width + shadowRoom.side * 2 }
-    public static let cardGap: Double = Tokens.Panel.cardGap
-    public static let panelPadding: Double = Tokens.Panel.padding
     public static let anchorGap: Double = Tokens.Panel.anchorGap
 }

@@ -2,12 +2,14 @@ import Graph
 import Kit
 import SwiftUI
 
+/// The sizes of what lies on the panel's glass. The sign-in's steps, the Health list and Settings' rows take theirs from here
+/// too.
 nonisolated enum PanelMetrics {
-    static let panelRadius: CGFloat = PanelLayout.cornerRadius
-    static let panelPadding: CGFloat = PanelLayout.panelPadding
-    static let cardRadius: CGFloat = panelRadius - panelPadding
+    static let panelPadding: CGFloat = Tokens.Panel.padding
+    /// A plate's corner runs parallel to the slab's.
+    static let cardRadius: CGFloat = PanelLayout.cornerRadius - panelPadding
     static let cardPadding: CGFloat = Tokens.Panel.cardPadding
-    static let cardGap: CGFloat = PanelLayout.cardGap
+    static let cardGap: CGFloat = Tokens.Panel.cardGap
     static let cardSpacing: CGFloat = Tokens.Panel.cardSpacing
     static let markSize: CGFloat = Tokens.Panel.markSize
     static let hitTarget: CGFloat = Tokens.Panel.hitTarget
@@ -39,7 +41,7 @@ enum PanelSlab {
     }
 }
 
-/// A plate on the panel's glass: a card, an advisory, the add-account sheet.
+/// A plate on the panel's glass: a card, an advisory, a step of a sign-in.
 ///
 /// A flat fill, never a material. A material inside the slab is a second backdrop sampler:
 /// it takes its own blurred copy of the desktop, at its own scale, without seeing the glass
