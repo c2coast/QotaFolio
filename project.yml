@@ -153,8 +153,9 @@ targets:
       # The Deck's switch: the one place that says whether a Deck may be on screen.
       - path: app/settings/deck
         excludes: ["tests/**"]
-      # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each iTerm2 window
-      # that shows one, or for a session's pane in it. Compiled here beside the hub's hold, so the app holds one copy of the Deck's libraries.
+      # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each spot that shows one,
+      # a session's pane or an iTerm2 window. Compiled here beside the hub's hold, so the app holds one copy of the
+      # Deck's libraries.
       - path: app/deck/holder
         excludes: ["tests/**"]
       # Connect Claude Code, as the app holds it, and Uninstall's table of every place the product puts on a Mac, with
@@ -961,7 +962,8 @@ targets:
   # @testable, so they run the code that the app runs, and no folder of the app is compiled a second time for them.
   # The framework carries the static libraries below, so the tests compile against their modules and link none of them: a
   # second copy of Kit in the test bundle would be other types. checks/hostless.test.mjs refuses the framework's names
-  # that are known to reach the Mac. Every other test bundle links the libraries it tests.
+  # that are known to reach the Mac. HubTests and DeckHolderTests link the framework in the same way. Every other test
+  # bundle links the libraries it tests.
   AppTests:
     type: bundle.unit-test
     platform: macOS
