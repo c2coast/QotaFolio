@@ -48,7 +48,7 @@ struct AuthFailureWordsTests {
              title: "Sign-in was denied", detail: "Start over when you're ready.", actionTitle: "Start over", action: browserRetry),
         Case(failure: .signIn(.listenerUnavailable),
              title: "Couldn't start the local sign-in listener",
-             detail: "Try again. If this persists, check the app's network permissions.",
+             detail: "Your browser had no way back to QotaFolio. Try again. If this persists, restart your Mac.",
              actionTitle: "Try again", action: browserRetry),
         Case(failure: .signIn(.exchangeFailed),
              title: "Couldn't complete sign-in", detail: "The authorization code can't be reused. Start over.",
