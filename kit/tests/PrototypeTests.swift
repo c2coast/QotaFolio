@@ -2,8 +2,7 @@ import Foundation
 import Kit
 import Testing
 
-/// The Engine is the method the prototype scored on the owner's record. The prototype is a web prototype, as
-/// the chart page of `ChartPageTests` is. `fixtures/prototype.json`
+/// The Engine is the method the prototype scored on the owner's record. `fixtures/prototype.json`
 /// is the prototype's own answer on that record, frozen, and never written from this code. At
 /// every poll, each limit's verdict is equal to it: the kind, the reason for silence and the speed
 /// are the same, and every time, rate and landing is the same number to the last bit.

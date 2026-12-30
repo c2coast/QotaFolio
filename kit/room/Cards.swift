@@ -3,7 +3,6 @@ import Foundation
 /// The cards of one session's room at one moment: what the Deck's page draws. `Room.cards(for:at:)` makes them.
 /// Kit says what a card says; the page only fits it and draws it, so every rule about meaning is here and every
 /// rule about the width of text is the page's. Nothing in it goes stale between two pushes: no clock, no "ago".
-/// These are the Deck's cards. The panel's cards are accounts, and one of them is called an account's card.
 ///
 /// The page reads it as JSON, `json()`, whose keys are sorted, so the same cards are the same bytes. A field
 /// whose value is not known is left out; a list or a flag is always written. The JSON, field by field:

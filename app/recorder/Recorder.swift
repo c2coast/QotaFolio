@@ -162,6 +162,8 @@ public nonisolated final class Recorder: Sendable {
         return word
     }
 
+    /// The tables, migration by migration. Version 1.4.0 still opens a store that a later build wrote, so that a person
+    /// can go back to 1.4.0.
     static let schema: DatabaseMigrator = {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("1") { db in
@@ -254,7 +256,6 @@ public nonisolated final class Recorder: Sendable {
                 ) STRICT;
                 """)
         }
-        // Version 1.4.0 still opens a store that a later build wrote, so that a person can go back to 1.4.0.
         // A limit of a kind the app does not know has a table of its own, not a column of
         // `readingLimit`. Version 1.4.0 opens a store with this migration, because GRDB's migrator
         // passes over one it does not know, and it reads every limit of `readingLimit` as a known

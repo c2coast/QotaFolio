@@ -96,7 +96,7 @@ targetTemplates:
         SKIP_INSTALL: "YES"
         LD_RUNPATH_SEARCH_PATHS: ["@executable_path", "@executable_path/PackageFrameworks"]
 targets:
-  # The app's framework: the app's own code but Sources/App and qota. It links the libraries.
+  # The app's framework: the app's own code but Sources/App and qota. It links the libraries that the app runs on.
   QotaFolioKit:
     type: framework
     platform: macOS
@@ -853,9 +853,10 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
 
-  # The Deck's panel: one real Deck over one iTerm2 window, or over one pane of it. It reads the window list, the mouse, the screen and the
-  # Mac's look, feeds DeckWindow's rules, and draws what they say, with the page's host in a panel that never becomes
-  # key. Its holder gives it the window, the page, a preferences store and the cards.
+  # The Deck's panel: one real Deck over one iTerm2 window, or over one pane of it. It reads the window list, the mouse,
+  # the screen and the Mac's look, feeds DeckWindow's rules, and draws what they say, with the page's host in a panel that
+  # never becomes key. Its holder gives it the window, the pane when it is known, the page, a preferences store and the
+  # cards.
   DeckPanel:
     type: library.static
     platform: macOS
@@ -962,8 +963,7 @@ targets:
   # @testable, so they run the code that the app runs, and no folder of the app is compiled a second time for them.
   # The framework carries the static libraries below, so the tests compile against their modules and link none of them: a
   # second copy of Kit in the test bundle would be other types. checks/hostless.test.mjs refuses the framework's names
-  # that are known to reach the Mac. HubTests and DeckHolderTests link the framework in the same way. Every other test
-  # bundle links the libraries it tests.
+  # that are known to reach the Mac.
   AppTests:
     type: bundle.unit-test
     platform: macOS

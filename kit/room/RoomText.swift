@@ -3,7 +3,7 @@ import Foundation
 extension Room {
     /// The text of `room`, or of `room <agent>` when `agent` is set. Both know only the agents that have not ended:
     /// an ended agent keeps its number while the seat holds it, and the cards still show it, but `room` neither
-    /// lists, counts nor finds it. Kit writes the Room's text once, here.
+    /// lists, counts nor finds it. The hub answers both `qota room` and the plugin's tool `room` with this text.
     ///
     /// - `ancestors`: the asker's process and its ancestors, nearest first. The asker's room is the room
     ///   of the first seat among them. With none, `room` prints every room, the most recently active
