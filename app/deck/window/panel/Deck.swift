@@ -40,6 +40,10 @@ public final class WindowDeck {
     /// Called when a look finds the window off the screen's list: minimized, on another Space, or closed. The holder
     /// asks iTerm2's windows which.
     public var windowGone: (@MainActor () -> Void)?
+    /// Called when a person presses the Deck's hide button. The Deck has the button only while its holder sets this.
+    public var hidePressed: (@MainActor () -> Void)? {
+        didSet { panel.grip.canHide = hidePressed != nil }
+    }
 
     let panel: Panel
     let mac: Mac
@@ -283,6 +287,8 @@ public final class WindowDeck {
         let wasOut = order == .out
         order = new
         if wasOut, new != .out { panel.alphaValue = drawn ? 1 : 0 }
+        // The pointer may be elsewhere when the Deck comes back, and AppKit says nothing of it meanwhile.
+        if new == .out { panel.grip.pointer(isOver: false) }
         mac.order(panel, new, window)
         push.deck(shown: new != .out)
     }

@@ -45,7 +45,7 @@ struct WireTests {
         #expect(throws: Wire.Refusal.malformed) { try wire.read(Array("hello\r\n\r\n".utf8)) }
     }
 
-    @Test("The path asks the question: a session's post, the room with its agent and width, a post of protocol 1 or another version, or nothing known")
+    @Test("The path asks the question: a session's post, the room with its agent and width, a person's word to the Deck, a post of protocol 1 or another version, or nothing known")
     func questions() {
         func asked(_ method: String, _ target: String) -> Question { Question(Request(method: method, target: target, body: Data("{}".utf8))) }
         #expect(asked("POST", "/v2/session") == .session(Data("{}".utf8)))
@@ -55,6 +55,11 @@ struct WireTests {
         #expect(asked("GET", "/v1/room?agent=&width=wide") == .room(agent: nil, width: nil))
         #expect(asked("GET", "/v1/room?width=0") == .room(agent: nil, width: 1))
         #expect(asked("GET", "/v1/room?width=-9223372036854775808") == .room(agent: nil, width: 1))
+        #expect(asked("POST", "/v1/deck") == .deck(.flip))
+        #expect(asked("POST", "/v1/deck?say=on") == .deck(.on))
+        #expect(asked("POST", "/v1/deck?say=off") == .deck(.off))
+        #expect(asked("POST", "/v1/deck?say=turn%20it%20off") == .deck(nil))
+        #expect(asked("GET", "/v1/deck") == .unknown)
         #expect(asked("GET", "/v2/room") == .unknown)
         #expect(asked("GET", "/v2/session") == .unknown)
         #expect(asked("GET", "/v3/room") == .gone)

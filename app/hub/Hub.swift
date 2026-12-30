@@ -4,11 +4,12 @@ import Foundation
 import Kit
 
 /// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v2/session`, the whole
-/// Room, and `qota room` and the `room` tool ask `GET /v1/room`, and `qota doctor` asks `GET /v1/health`. A post of protocol 1, `POST /v1/session`, is answered
+/// Room, and `qota room` and the `room` tool ask `GET /v1/room`, and `qota doctor` asks `GET /v1/health`. A person who types
+/// `/deck` in a session makes it ask `POST /v1/deck`. A post of protocol 1, `POST /v1/session`, is answered
 /// 410, as is a path in a version the app does not read.
-/// The hub frames the HTTP, learns the caller's process from the kernel, fills a post with what only that process's
-/// command line says (`ClaudeFlags`), watches that process end, and hands Kit's `Room` plain values: the post, the
-/// process, its ancestors and the time on the Mac's clock. The Room's rules, its text and its decks are Kit's. Nothing is written but the socket's file.
+/// The hub frames the HTTP, learns the caller's process from the kernel, fills a post with what only the kernel says of
+/// that process, its command line (`ClaudeFlags`) and its start, watches that process end, and hands Kit's `Room` plain
+/// values: the post, the process, its ancestors and the time on the Mac's clock. The Room's rules, its text and its decks are Kit's. Nothing is written but the socket's file.
 ///
 /// It tells its host what each post it takes spent, as Kit's `Room` reads it from the post's running totals.
 /// It tells its host of every change of the Room, with the newest deck of every session: a post it takes, a
@@ -37,6 +38,9 @@ public actor Hub {
     /// macOS judges its permissions for each process, and the hub only carries the text. It is asked in a task of its
     /// own, so the hub's queue never waits for it, and the answer goes out when the task returns.
     private let health: (@Sendable ([SessionWeek]) async -> String)?
+    /// Turns the Deck of the session in a process as a person's word says, and answers the sentence he reads. The app
+    /// owns whether a Deck may show, and the hub carries the word and the sentence. Awaited as `health` is.
+    private let deck: (@Sendable (DeckWord, ProcessStamp) async -> String)?
     private var room = Room()
     /// The decks the host was last told of.
     private var decks = Decks()
@@ -48,8 +52,8 @@ public actor Hub {
     private var taken: UInt64 = 0
     /// The watch on each process that holds a seat.
     private var watches: [Int32: any DispatchSourceProcess] = [:]
-    /// What each process that holds a seat said on its command line, read at its first post.
-    private var flags: [Int32: ClaudeFlags] = [:]
+    /// What the kernel said of each process that holds a seat, read at its first post: its command line and its start.
+    private var seated: [Int32: (flags: ClaudeFlags, process: ProcessStamp?)] = [:]
     /// What one read takes from a socket, made once.
     private var chunk = [UInt8](repeating: 0, count: 64 << 10)
 
@@ -60,8 +64,10 @@ public actor Hub {
     /// changes a deck: a deck made again, one that comes, and one that leaves. Each call holds every session's
     /// deck, so a reader that misses one loses nothing. Without it the hub makes no deck. `health` is awaited in a task
     /// for each `GET /v1/health`, with the week of each session at the time of the ask, and without it the hub answers
-    /// 404 as to a question it does not know. The connection answers its requests in order: one that comes while its
-    /// health is awaited is held until the health is written. A connection that ended meanwhile is written nothing.
+    /// 404 as to a question it does not know. `deck` is awaited in the same way for each `POST /v1/deck` that says a word
+    /// of `/deck`'s, with the process that leads the caller's room, or the caller's own when it holds no seat. The
+    /// connection answers its requests in order: one that comes while an answer of the host is awaited is held until
+    /// that answer is written. A connection that ended meanwhile is written nothing.
     public init(
         socket: URL,
         clock: @escaping @Sendable () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
@@ -70,13 +76,15 @@ public actor Hub {
         spent: @escaping @Sendable (Spent) -> Void,
         refused: (@Sendable (SessionPost.Refused) -> Void)? = nil,
         changed: (@Sendable ([Deck]) -> Void)? = nil,
-        health: (@Sendable ([SessionWeek]) async -> String)? = nil
+        health: (@Sendable ([SessionWeek]) async -> String)? = nil,
+        deck: (@Sendable (DeckWord, ProcessStamp) async -> String)? = nil
     ) {
         self.posted = posted
         self.spent = spent
         self.refused = refused
         self.changed = changed
         self.health = health
+        self.deck = deck
         self.socket = socket
         self.clock = clock
         self.zone = zone
@@ -131,7 +139,7 @@ public actor Hub {
         connections.values.forEach(drop)
         watches.values.forEach { $0.cancel() }
         watches = [:]
-        flags = [:]
+        seated = [:]
         room = Room()
         roomChanged()
         unlink(socket.path)
@@ -183,18 +191,26 @@ public actor Hub {
         }
     }
 
-    /// Answers a request at once, except the Health list's, which is awaited off the hub's queue and written when it
+    /// The hub's answer to a request: its own, or the text its host writes, which is awaited.
+    private enum Answer {
+        case now(Response)
+        case awaited(@Sendable () async -> String)
+    }
+
+    /// Answers a request at once, except one its host answers, which is awaited off the hub's queue and written when it
     /// comes, with every request that came after it on the connection held until then, so the answers keep their order.
     private func handle(_ request: Request, on connection: Connection) {
         guard !connection.awaiting else { return connection.held.append(request) }
-        guard case .health = Question(request), let health else {
-            return send(answer(request, from: connection.pid), on: connection)
-        }
-        connection.awaiting = true
-        let (fd, serial, weeks) = (connection.fd, connection.serial, room.weeks)
-        Task { [weak self] in
-            let text = await health(weeks)
-            await self?.deliver(.text(text), toFd: fd, serial: serial)
+        switch answer(request, from: connection.pid) {
+        case .now(let response):
+            send(response, on: connection)
+        case .awaited(let text):
+            connection.awaiting = true
+            let (fd, serial) = (connection.fd, connection.serial)
+            Task { [weak self] in
+                let body = await text()
+                await self?.deliver(.text(body), toFd: fd, serial: serial)
+            }
         }
     }
 
@@ -209,34 +225,43 @@ public actor Hub {
         for request in held { handle(request, on: connection) }
     }
 
-    private func answer(_ request: Request, from pid: Int32) -> Response {
+    private func answer(_ request: Request, from pid: Int32) -> Answer {
+        func unknown() -> Answer { .now(.text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)) }
         switch Question(request) {
         case .session(let body):
             var post: SessionPost
             do {
                 post = try JSONDecoder().decode(SessionPost.self, from: body)
             } catch {
-                return .text("The post does not read as a session: \(SessionPost.reason(error))\n", status: 400)
+                return .now(.text("The post does not read as a session: \(SessionPost.reason(error))\n", status: 400))
             }
-            let said = flags[pid] ?? ClaudeFlags(ProcessTable.arguments(of: pid) ?? [])
-            flags[pid] = said
-            post.session = said.fill(post.session)
+            let known = seated[pid] ?? (ClaudeFlags(ProcessTable.arguments(of: pid) ?? []), ProcessTable.stamp(of: pid))
+            seated[pid] = known
+            post.session = known.flags.fill(post.session)
+            post.session.process = known.process
             let taken = room.take(post, from: pid, at: clock())
             watch(pid)
             posted?(room.week(of: pid))
             if let told = taken.spent { spent(told) }
             post.refused.forEach { refused?($0) }
             roomChanged()
-            return .taken(taken, refused: post.refused)
+            return .now(.taken(taken, refused: post.refused))
         case .room(let agent, let width):
-            return .text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone))
+            return .now(.text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone)))
         case .health:
-            // Only a hub with no host for it gets here: `handle` awaits the host's.
-            return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)
+            guard let health else { return unknown() }
+            return .awaited { [weeks = room.weeks] in await health(weeks) }
+        case .deck(let word):
+            guard let deck else { return unknown() }
+            guard let word else { return .now(.text(DeckWord.usage)) }
+            guard let process = room.lead(of: pid) ?? ProcessTable.stamp(of: pid) else {
+                return .now(.text("The process that asked has ended.\n", status: 400))
+            }
+            return .awaited { await deck(word, process) }
         case .gone:
-            return .text("QotaFolio reads POST /v2/session and GET /v1/room.\n", status: 410)
+            return .now(.text("QotaFolio reads POST /v2/session and GET /v1/room.\n", status: 410))
         case .unknown:
-            return .text("QotaFolio has no question \(request.method) \(request.target).\n", status: 404)
+            return unknown()
         }
     }
 
@@ -289,7 +314,7 @@ public actor Hub {
 
     private func ended(_ pid: Int32) {
         watches.removeValue(forKey: pid)?.cancel()
-        flags[pid] = nil
+        seated[pid] = nil
         room.end(pid)
         roomChanged()
     }

@@ -3,7 +3,7 @@
 # them, and the time of a push.
 #
 #   tools/replay <recording> [--post <n|busy|failed|last>] --json
-#   tools/replay <recording> [--post <n|busy|failed|last>] --draw <width>x<height> [--look <light|dark>[,contrast][,transparency]] [--picture <file.png>]
+#   tools/replay <recording> [--post <n|busy|failed|last>] --draw <width>x<height> [--look <light|dark>[,contrast][,transparency]] [--pointer] [--picture <file.png>]
 #   tools/replay <recording> [--post <n|busy|failed|last>] --perf [<width>x<height>]
 #   tools/replay <recording> --over-iterm [<seconds>] [--perf] [--frames]
 #   tools/replay --read-frames <file.json>
@@ -20,7 +20,9 @@
 # look, with motion reduced. It writes a picture on the stand-in's grey, by default in .build/replay/, prints each
 # card's answers to the questions of app/deck/proof/questions.js, with why for each no, and ends with a line that
 # starts replay: pass or replay: fail. It passes when every card answers yes, or has nothing to show, on each question
-# that must be yes, and the host refused no request. With no --post it draws the busy post.
+# that must be yes, and the host refused no request. With no --post it draws the busy post. With --pointer the picture is
+# the Deck with the pointer on it: the page with the glass's round corners, and over it the hide button, which the
+# panel's own views draw.
 #
 # --perf times one push on both sides. Kit makes the busy post's cards and their JSON 300 times, on the Room as it stands
 # after that post. Then the page takes those cards 600 times, each push changing every card, as app/deck/proof/perf.js

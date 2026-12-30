@@ -130,6 +130,9 @@ public nonisolated struct SessionSaid: Sendable, Equatable {
     public var cost: Double?
     /// The present conversation's id, which Claude Code changes at a `/clear` and a `/resume`.
     public var conversation: String?
+    /// The Claude Code process that posts, as the kernel says it. The hub sets it, and a post never does: any process
+    /// of this user can post. Nil when the kernel gave no start.
+    public var process: ProcessStamp?
 }
 
 extension SessionSaid: Decodable {
