@@ -1,0 +1,7 @@
+{
+  "why": "An answer whose reset, amount and balance are 2^63, the first whole number that no whole number of the app can hold. Each is read as not sent, so the week has its amount and no reset, the session, with no amount, is no limit, and there are no credits.",
+  "limits": [
+    { "period": "week", "used": 12 }
+  ],
+  "plan": "Pro 20x"
+}

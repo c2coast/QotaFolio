@@ -19,8 +19,16 @@ export const signin = [
   {
     folder: "app/signin/",
     imports: ["Foundation", "Kit", "Observation"],
-    importFix: "What every sign-in flow is handed, implements and reports is a contract: the browser, the clock and the random bytes, the flow itself, its steps and its failures. It names an account by Kit's id, and a provider by Kit's Provider. Beside them are the table of each provider's sign-in, the Base64URL coding and the reader of a provider's words. What reaches the Mac is in app/signin/system/.",
+    importFix: "What every sign-in flow is handed, implements and reports is a contract: the browser, the clock and the random bytes, the flow itself, its steps and its failures. It names an account by Kit's id, and a provider by Kit's Provider. Beside them are the table of each provider's sign-in, the Base64URL coding and the reader of a field of a sign-in's answer. What reaches the Mac is in app/signin/system/.",
     calls: pure("What a sign-in flow is handed"),
+  },
+  {
+    folder: "app/signin/tests/",
+    imports: ["Foundation", "QotaFolioKit", "Testing"],
+    importFix: "The tests of what every sign-in shares run it on texts and answers written by hand, and need nothing else.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of a sign-in reaches no server. Write the answer." },
+    ],
   },
   {
     folder: "app/signin/system/",

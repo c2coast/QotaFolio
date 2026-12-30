@@ -9,7 +9,7 @@ public nonisolated enum OAuthLoginError: Error, Equatable, Sendable {   // Every
                                              //   .transport    → network/transport failure at start ⇒ plain "Try again"
   case deadlineExpired          // the provider's deadline: a browser sign-in's transaction or a device code — offer "Try again" / "Get a new code"
   case denied                   // provider auth denial (terminal, no exchange)
-  case listenerUnavailable      // the loopback listener could not bind — a port already taken
+  case listenerUnavailable      // the loopback listener could not start, or stopped while the browser was open
   case exchangeFailed           // token exchange rejected (single-use, no auto-retry)
   case scopeNotGranted          // the grant came back short of the ONE permission this app asks for, so it can never read a number. Terminal and distinct from .exchangeFailed: retrying the same sign-in reproduces it, and the user has to approve the permission instead.
 }

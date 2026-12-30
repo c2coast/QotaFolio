@@ -74,9 +74,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                     let userCode = dto.userCode,
                     !userCode.isEmpty,
                     let interval = dto.interval,
-                    interval.isFinite,
-                    interval > 0,
-                    interval <= Double(Int64.max)
+                    interval > 0
                 else {
                     emit(
                         operation: .deviceAuthStart,

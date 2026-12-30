@@ -141,7 +141,8 @@ targets:
       # sign-in reads that, the vault's types, the log, the Collector's transport and Network, and holds tokens until it hands them to the vault, so
       # project-providers.yml compiles it here, never into the provider's pure target. app/signin/system is compiled by
       # this entry.
-      - app/signin
+      - path: app/signin
+        excludes: ["tests/**"]
       # What the log may hold.
       - app/log
       - path: app/views/panel
@@ -966,6 +967,7 @@ targets:
       - app/poll/tests
       - app/accounts/tests
       - app/vault/tests
+      - app/signin/tests
       - app/collector/tests
       # usage.txt is read from the source tree, not copied in.
       - path: app/stage/tests
