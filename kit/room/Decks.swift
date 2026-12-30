@@ -1,8 +1,9 @@
 import Foundation
 
 /// What the Deck's window needs of one session: its room's cards, and whether its terminal pane has the focus.
-/// `DeckBinding` says from every session's deck where each Deck lies and whose cards it shows. A deck, with a small d,
-/// is this value. The Deck, with a capital, is the strip of cards on screen.
+/// `DeckBinding` says where each Deck lies and whose cards it shows, from these and from iTerm2's front window and
+/// focused pane. In a comment, a deck with a small d is this value, the type `Deck`. The Deck, with a capital, is the
+/// strip of cards on screen, the type `WindowDeck`.
 ///
 /// - `session`: the session id of the room's lead seat, the session the person runs. It stays the same while that
 ///   session lives, and each of its cards' keys starts with it. A `/clear` or a resume starts a new session, so a

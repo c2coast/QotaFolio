@@ -162,8 +162,8 @@ public nonisolated final class Recorder: Sendable {
         return word
     }
 
-    /// The tables, migration by migration. Version 1.4.0 still opens a store that a later build wrote, so that a person
-    /// can go back to 1.4.0.
+    /// The tables, migration by migration. Each one after "1" only adds tables of its own. So version 1.4.0, which knows
+    /// "1" alone, still opens a store that a later build wrote, and a Mac can go back to it.
     static let schema: DatabaseMigrator = {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("1") { db in

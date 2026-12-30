@@ -51,8 +51,9 @@ settings:
     SWIFT_APPROACHABLE_CONCURRENCY: "YES"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: "YES"
     # A target that imports a module of this project, or of a package, that it does not depend on fails to
-    # build. Without it the import compiles whenever that module happens to be built first. So a folder that others
-    # import is a library with a target of its own, as Store and Hub are.
+    # build. Without it the import compiles whenever that module happens to be built first. So a folder that needs a
+    # module of its own is a library with its own target, as app/recorder is Store and app/hub is Hub. A folder that only
+    # the app uses is among QotaFolioKit's sources.
     DIAGNOSE_MISSING_TARGET_DEPENDENCIES: YES_ERROR
   configs:
     Debug:
