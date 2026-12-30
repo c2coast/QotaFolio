@@ -33,9 +33,7 @@ A proof marked **his word** shows something on the owner's screen or changes a s
 
 ## What no check holds
 
-- A test's expected value comes from the owner's data, a case worked out by hand, or the prototype. It never comes from the code that it tests.
-- The repository is public. Read an answer you copy from a provider before it becomes a fixture or a recording. In them `make check` refuses an email address, a home path and an id in the shape of a UUID, and it passes a name, a token and an organization.
-- A new folder of Swift arrives with its wall, a row of `checks/walls.mjs` or of a `walls-*.mjs` beside it. A folder with no row has no wall, and `make check` says nothing of it.
+A test's expected value comes from the owner's data, a case worked out by hand, or the prototype, and not from the code that it tests. Two kinds of test keep the code's own answer on purpose, to see when it changes: a recording of the Room, and the Deck's budget. Each says so at its head.
 
 ## What a change leaves behind
 
