@@ -7,7 +7,8 @@ import Kit
 /// `kind`, a `group` that says how long it runs, a percent, a reset and a severity. The top-level
 /// windows such as `seven_day` are an older spelling of the same limits, which Anthropic answers
 /// null or with a copy of a row of `limits[]`, so they are not read. `spend`, `seven_day_breakdown`
-/// and `weekly_scoped_shares` are not limits. The Recorder keeps the answer whole, so none of it is lost.
+/// and `weekly_scoped_shares` are not limits. The Recorder keeps the answer, all but the email
+/// addresses in it, so they are not lost.
 public enum Claude {
     /// The reading of one answer, true at the moment the caller names, each limit in the order sent.
     ///

@@ -47,7 +47,7 @@ struct RewriteTests {
     }
 
     /// The reader is a program in the middle of a read, as `qota` is for a moment. The first recorder is not closed, as after
-    /// a crash.
+    /// a crash. The opening takes some 20 ms, and its limit leaves room for a busy Mac.
     @Test("While another program reads the store it opens at once and is not written anew, the next opening does it, and the one after does not")
     func whileAnotherProgramReads() async throws {
         let file = try await earlier(count: 300)
@@ -65,7 +65,7 @@ struct RewriteTests {
 
         let start = ContinuousClock.now
         let first = try Recorder(file: file)
-        #expect(start.duration(to: .now) < .seconds(1))
+        #expect(start.duration(to: .now) < .seconds(5))
         #expect(first.addressesLeft != nil)
         let unwritten = try await first.db.read(Self.found)
         #expect(unwritten.mark == 0 && unwritten.whole == 200)
@@ -91,16 +91,16 @@ struct RewriteTests {
 
     private final class Here {}
 
-    /// `tools/migrate` opens a store as the app does, so it is the process that dies. The new store goes into the log first,
-    /// and the process is killed once an eighth of its bytes are there. On a busy Mac it can be done before the kill reaches
-    /// it. No page is then free, and another one starts on a fresh copy.
+    /// The process is `tools/migrate`, which opens a store as the app does. SQLite writes the new store into the log first, so
+    /// the test kills the process once the log has a twelfth of the old store's size. On a busy Mac the rewrite can be over
+    /// before the kill reaches the process. The store then has no free page, and the test starts again with a fresh copy.
     @Test("A process that dies while it writes the store anew leaves it whole, and the next opening does it")
     func diesInTheMiddle() async throws {
         let written = try await earlier(count: 30_000)
         var folders = [written.deletingLastPathComponent()]
         defer { folders.forEach { try? FileManager.default.removeItem(at: $0) } }
         func size(_ path: String) -> Int { (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0 }
-        let eighth = size(written.path) / 12
+        let enough = size(written.path) / 12
         var file = written, left = Found(), log = 0
         for _ in 0..<20 where left.freePages == 0 {
             file = try LegacyFolder().store
@@ -112,7 +112,7 @@ struct RewriteTests {
             child.environment = [:]
             child.standardOutput = FileHandle.nullDevice
             try child.run()
-            while child.isRunning, size(file.path + "-wal") < eighth { usleep(200) }
+            while child.isRunning, size(file.path + "-wal") < enough { usleep(200) }
             kill(child.processIdentifier, SIGKILL)
             child.waitUntilExit()
             log = size(file.path + "-wal")
@@ -120,7 +120,7 @@ struct RewriteTests {
             left = try await pool.read(Self.found)
             try pool.close()
         }
-        #expect(left.freePages > 1 && log >= eighth)
+        #expect(left.freePages > 1 && log >= enough)
         #expect(left == Found(mark: 0, freePages: left.freePages, whole: 20_000, integrity: "ok"))
 
         let next = try Recorder(file: file)

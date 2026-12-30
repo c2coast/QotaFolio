@@ -14,8 +14,10 @@ import Kit
 /// The Recorder reads no clock. Each write takes its time from the caller.
 public nonisolated final class Recorder: Sendable {
     let db: any DatabaseWriter
-    /// Why an email address may still be in the store's files, beside an account or in an answer. Nil when this
-    /// opening left none there, and for a store opened to read only, which it does not clean.
+    /// Why this opening could not take every email address it looks for out of the store's files, so one may still be
+    /// there, beside an account or in an answer. Nil says that it did, but for one limit: what an older version deleted
+    /// after the store was last written anew can still be read in pages that it freed. Nil also for a store opened to
+    /// read only, which is not cleaned.
     public let addressesLeft: (any Error)?
 
     /// Opens the store at the file, creating it and its folder when they are absent, and brings its
@@ -31,49 +33,12 @@ public nonisolated final class Recorder: Sendable {
         // a row inside a page that stays in use, and leaves a page that goes free as it was. Only ON writes over both.
         configuration.prepareDatabase { try $0.execute(sql: "PRAGMA secure_delete = ON") }
         // A launch does not wait for another program that reads the store. What needs the store alone is tried again at
-        // the next opening.
+        // the next opening. GRDB does this without being told, and it is said here so that a later GRDB with another
+        // default cannot make an opening wait.
         configuration.busyMode = .immediateError
         db = try DatabasePool(path: file.path, configuration: configuration)
         try Self.schema.migrate(db)
         addressesLeft = Self.forgetAddresses(in: db)
-    }
-
-    /// Takes out the email addresses that a version before 1.24.0 kept beside the accounts and one before 1.25.0 kept in
-    /// the providers' answers, from the file and from its log, where an earlier write would still spell them.
-    ///
-    /// It runs at every opening, and is no migration, because a person can go back to such a version, which
-    /// keeps the next address, and come here again. The accounts' column stays, empty: 1.4.0 names it in
-    /// each write of its accounts.
-    ///
-    /// The log is emptied at every opening too, whether a row changed or not, because SQLite cannot empty it while
-    /// another program reads the store, and the opening after that one finds no row to change.
-    ///
-    /// A version before 1.25.0 left what it deleted in the pages that it set free, so a store with free pages is written
-    /// anew without them, once. SQLite keeps a number in each store for the app that owns it, `user_version`. No version
-    /// before this one set it, so it is 0 until the rewrite is done and in the file, and 1 from then on. An older version
-    /// passes over it. So an account that a person removes in an older version, after this one marked the store, leaves
-    /// pages that are not written over again.
-    ///
-    /// The rewrite starts only once the log is empty, which SQLite refuses while another program is in the middle of a
-    /// read. A store that could not be cleaned now, for that or on a full disk, still opens. The answer says why, and the
-    /// next opening does this again.
-    private static func forgetAddresses(in db: any DatabaseWriter) -> (any Error)? {
-        do {
-            try db.writeWithoutTransaction { db in
-                try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
-                try forgetAddressesInAnswers(db)
-                try db.checkpoint(.truncate)
-                guard try Int.fetchOne(db, sql: "PRAGMA user_version") == 0 else { return }
-                if try Int.fetchOne(db, sql: "PRAGMA freelist_count") != 0 {
-                    try db.execute(sql: "VACUUM")
-                    try db.checkpoint(.truncate)
-                }
-                try db.execute(sql: "PRAGMA user_version = 1")
-            }
-            return nil
-        } catch {
-            return error
-        }
     }
 
     /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.

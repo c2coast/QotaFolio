@@ -124,7 +124,7 @@ nonisolated extension Recorder {
     }
 
     /// Removes an account's history: its readings, its askings, and every answer no other asking
-    /// points to. An answer is the account's own, so it leaves with the account.
+    /// points to. An answer that another account was sent too stays, for that account.
     public func forget(_ account: AccountID) async throws {
         try await db.write { db in
             try db.execute(sql: "DELETE FROM asking WHERE account = ?", arguments: [account.rawValue])

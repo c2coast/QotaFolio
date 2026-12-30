@@ -6,18 +6,27 @@ internal import GRDB
 ///
 /// An address is an at sign with a name before it and a domain after it. The name is the run of letters, digits and
 /// `. _ - + % ' ! $ * ^ ~` and the backtick that ends at the at sign, from its first letter or digit. The domain is two
-/// labels or more with a dot between them, the last of two characters or more that start with a letter. Letters are those
-/// of any script. So `person@localhost` and `swift@6.4.4` are none, and a picture named `logo@2x.png` is taken for one,
-/// because nothing in its shape says otherwise. A name ends at `/ = ? & # { } |` too, which an address may hold and
-/// almost none does, because a link writes them before one: `?email=person@example.com`.
+/// labels or more with a dot between each two. Its last label starts with a letter and has two characters or more. Letters
+/// are those of any script. So `person@localhost` and `swift@6.4.4` are no addresses, and a picture named `logo@2x.png` is
+/// taken for one, because nothing in its shape says otherwise. A name does not reach back over `/ = ? & # { } |`, which an
+/// address may hold and almost none does, because a link writes them before one: `?email=person@example.com`.
 ///
-/// Every character is read as itself, as JSON may spell it, `\u0040`, and as a link may, `%40`. So an address is found in
-/// each spelling, and what is cut out never starts or ends inside an escape: a JSON answer stays JSON, though a letter
-/// of an escape, as the `n` of `\n`, stands right before the address. An address that a page writes in HTML's character
-/// references, or hides from machines in another way, is not found.
+/// A character counts the same in each of its three spellings: written plainly, as JSON's `\u0040` or as a link's `%40`.
+/// What is cut out never starts or ends inside an escape. So a JSON answer stays JSON where a letter of an escape, as the
+/// `n` of `\n`, stands right before the address.
 ///
 /// The address is replaced by `[email removed]`, the same for every address, so two answers that differ only in the
-/// address become one. It holds nothing that JSON escapes and is no address itself. Every other byte stays.
+/// address become one, and two addresses that are keys of one JSON object become one key. The replacement holds nothing
+/// that JSON escapes and is no address itself. Every other byte stays.
+///
+/// These are the limits of what is found:
+/// - An address spelled through two layers is not found: a link inside a link, `%2540`, or JSON kept as text inside JSON,
+///   `\\u0040`. A plain address in such an inner JSON is found, but a letter of an inner escape right before it, as the
+///   `n` of `\\n`, is taken with it. The answer stays JSON, and its inner text is left with a broken escape.
+/// - Text with no space or mark between it and the address, as Chinese and Japanese are written, is taken with the address.
+/// - A name in quotes, `"a person"@example.com`, a domain that is a number in brackets, `person@[192.0.2.1]`, and a name
+///   that ends in an invisible character are not found.
+/// - An address that a page writes in HTML's character references, or hides from machines in another way, is not found.
 nonisolated enum EmailAddress {
     static let replacement = "[email removed]"
 
@@ -135,32 +144,13 @@ nonisolated extension Recorder {
     /// Keeps an answer with no email address in it, once for each distinct content, and says the hash it is kept under:
     /// the SHA-256 of what is kept, in hex.
     static func keep(_ answer: Data, _ db: Database) throws -> String {
-        let bytes = EmailAddress.removed(from: answer)
+        try keep(cleaned: EmailAddress.removed(from: answer), db)
+    }
+
+    /// The same for an answer that has no address left in it.
+    static func keep(cleaned bytes: Data, _ db: Database) throws -> String {
         let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING", arguments: [hash, bytes])
         return hash
-    }
-
-    /// Takes the addresses out of the answers that a version before 1.25.0 kept, all or none. Each asking points at its
-    /// answer under the new hash.
-    ///
-    /// The index names the answers that hold an at sign, and SQLite keeps it at every write, an older version's too. So
-    /// the first opening reads every answer, and each one after it reads only those few. The index is no migration,
-    /// because the store has to open when there is no room to write one, and nothing but the time rests on it: where the
-    /// index is absent or was made for other spellings, SQLite reads every answer.
-    static func forgetAddressesInAnswers(_ db: Database) throws {
-        let holdsAtSign = EmailAddress.atSigns
-            .map { "instr(bytes, x'\($0.utf8.map { String(format: "%02x", $0) }.joined())') > 0" }.joined(separator: " OR ")
-        try db.execute(sql: "CREATE INDEX IF NOT EXISTS answerWithAtSign ON answer (hash) WHERE \(holdsAtSign)")
-        try db.inTransaction {
-            for hash in try String.fetchAll(db, sql: "SELECT hash FROM answer WHERE \(holdsAtSign)") {
-                guard let bytes = try Data.fetchOne(db, sql: "SELECT bytes FROM answer WHERE hash = ?", arguments: [hash]) else { continue }
-                let cleaned = EmailAddress.removed(from: bytes)
-                guard cleaned != bytes else { continue }
-                try db.execute(sql: "UPDATE asking SET answer = ? WHERE answer = ?", arguments: [try keep(cleaned, db), hash])
-                try db.execute(sql: "DELETE FROM answer WHERE hash = ?", arguments: [hash])
-            }
-            return .commit
-        }
     }
 }

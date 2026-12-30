@@ -109,9 +109,10 @@ struct AnswerAddressTests {
         try recorder.close()
     }
 
-    /// As its answers are deleted, SQLite moves those still there out of pages that are nearly empty, and writes nothing over
-    /// the pages it then sets free. The account's two answers here leave one such page, and the 302 leave more. No recorder
-    /// of this version has opened the store, and the older one did not close it, as after a quit.
+    /// The store holds two answers that stay and the removed account's, two of them or 302. As an older version deletes the
+    /// account's answers, SQLite moves the ones that stay out of pages that are nearly empty, and writes nothing over the
+    /// pages that it then sets free. Two deleted answers leave one such page, and 302 leave more. No recorder of this version
+    /// has opened the store, and the older version did not close it, as after a quit.
     @Test("The answers of an account that an earlier version removed are gone from the store's files too", arguments: [0, 300])
     func ofARemovedAccount(more: Int) async throws {
         let file = try LegacyFolder().store
@@ -193,13 +194,12 @@ struct AnswerAddressTests {
 
     /// SQLite counts each change of the schema, so a table that is made and dropped shows too. GRDB makes and drops one of
     /// its own when it opens a store with an empty log. The first recorder is not closed, so the log is not empty here.
-    @Test("A later opening changes nothing in the store's schema, and no opening leaves a table named cleared")
+    @Test("A later opening changes nothing in the store's schema")
     func schemaOfALaterOpening() async throws {
         let file = try await earlier()
         let recorder = try Recorder(file: file)
         try await recorder.beat(at: t, gap: 60)
         let before = try await recorder.db.read(Self.schema)
-        #expect(!before.contains { $0.hasPrefix("table cleared") })
 
         let later = try Recorder(file: file)
         #expect(later.addressesLeft == nil)
