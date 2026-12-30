@@ -1,6 +1,6 @@
 #!/bin/bash
-# Starts, through its own script in tools/, each of the seven tools that such a script builds and then starts:
-# forecast, migrate, capture, replay, hub, panes and views. It does not start gen, standin, screens or the release
+# Starts, through its own script in tools/, each of the eight tools that such a script builds and then starts:
+# forecast, migrate, capture, replay, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
 # lane. A tool that builds may still not start: the linker takes a library from where the build put it, and the loader
 # looks only along the tool's own run paths. So this calls each script as a person does, and the script builds in its
 # own configuration. The app scheme's Debug build does not say whether a tool starts: Xcode gives a Debug program the
@@ -9,18 +9,18 @@
 # It starts them all twice, because the tools share one build folder and a build of one can take a library from another.
 # Xcode keeps a package's binary framework, Sparkle's here, in that folder only while the scheme that it builds uses
 # it, and deletes it at the next build, in the same configuration, of a scheme that does not. So before the second round
-# it deletes the program forecast, a Debug tool that does not use Sparkle, so its build is of the configuration of views,
-# which needs it. The script of forecast then builds it through its own scheme. The six others are built by then, so
+# it deletes the program forecast, a Debug tool that does not use Sparkle, so its build is of the configuration of views and
+# signin-places, which need it. The script of forecast then builds it through its own scheme. The seven others are built by then, so
 # each starts on what that build left. When the program is not where this script looks for it, that is a failure, and
 # there is no second round. There is none either after a first round that failed, as it would only print each error
 # again, under a reason that is not the cause.
 #
 #   tools/tests/test-start.sh
 #
-# make test runs it after the Swift tests. The app scheme's build has then just built forecast, migrate, capture and
-# views, so mostly the Release tools are left to build: a script rebuilds only when a source is newer than its tool.
+# make test runs it after the Swift tests. The app scheme's build has then just built forecast, migrate, capture,
+# views and signin-places, so mostly the Release tools are left to build: a script rebuilds only when a source is newer than its tool.
 # The landing check runs it on a fresh clone, for a change to a path that .ci.toml gives the shell stack. There no tool
-# is built yet: each script builds its tool through the tool's own scheme, and views, which has none, through the app's.
+# is built yet: each script builds its tool through the tool's own scheme, and views and signin-places, which have none, through the app's.
 # The landing check finds this file because it is named test-*.sh in a folder tests, so a rename or a move drops it.
 #
 # It reads the repository's own data, shows nothing on screen and asks macOS for no permission. The tools' answers go
@@ -58,8 +58,9 @@ start_all() {
   # Neither is asked to work: a hub runs until it is stopped, and a read of the panes needs a permission.
   start hub 64 "usage: tools/hub"
   start panes 64 "usage: tools/panes" --no-such-flag
-  # Last, because it builds the app scheme, and with it the tools above that are Debug builds.
+  # Last, because they build the app scheme, and with it the tools above that are Debug builds.
   start views 0 "panel-light.png" panel empty "$scratch/views"
+  start signin-places 0 "1 of 1 scenarios" "$scratch/places" panel-opens-the-browser-again
 }
 
 start_all

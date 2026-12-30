@@ -1,0 +1,67 @@
+#!/bin/bash
+# What the app calls when a sign-in shows, gives way and comes forward, written down for each of about 120 scenarios, with
+# no window on screen.
+#
+#   tools/signin-places <folder> [<part of a scenario's name>]
+#
+# IT GOES WHEN ITS LANDING IS DONE. The rules that say whether a sign-in shows in the panel or on Settings' sheet, which
+# of the two gives way and which comes forward are being moved from the panel's controller and Settings' presenter into
+# values with tests, and nothing that a person sees may change. This is that proof. The files were written once on the
+# rules as they stood, and written again on the finished code they are the same, byte for byte:
+#
+#   tools/signin-places /tmp/after && diff -r /tmp/before /tmp/after
+#
+# Then delete this script, tools/signin-places*.swift, the target signin-places-tool of project.yml, the line in
+# tools/tests/test-start.sh and the row in checks/proofs.json. A change of the app that adds, drops or reorders a call on
+# purpose, before then, is a difference in the files, to be read.
+#
+# The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
+# presenter and all their views run here, and the two lines of the runtime that a sign-in's place needs, in
+# Sources/App/Composition/Production/SignInWiring.swift. A press is a press of the view's own button, as VoiceOver presses
+# it. What stands in is the Mac under them: the functions of app/views/signin/mac/, the browser, the servers, the
+# Keychain, the page the browser goes back to, and the clock of a sign-in's deadline. Nothing is read of the person's, no
+# window is ordered in, nothing is spoken, no monitor is installed and no request is sent.
+#
+# A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
+#
+#   - The controllers' calls, in their order: panel, batteries, mac, app and settings are the functions of
+#     app/views/signin/mac/, and store is the polling. "asks the flow" is a call of the coordinator, by who made it.
+#   - What a place's views do once SwiftUI draws them, one place after the other. SwiftUI keeps no order between two
+#     windows, nor between a window and a controller that hear of one change, so the file says none.
+#   - Whether an update waits, when that changed.
+#   - Lines that start with =, which are no calls but how things stand once the app is at rest.
+#
+# Not in the files: what macOS does with a call, such as whether it lets the app come forward, and with a sheet that a
+# closed Settings asks for; a sheet's own Escape, which the bench has no real sheet for; a second that a countdown ticks;
+# the status item, which is a real one or none; and the rest of the quit, which ProductionAppRuntime does after it has
+# closed account changes and hidden the panel.
+#
+# The tool is the project's target signin-places-tool. Like views-tool it links the app's framework, so only the app scheme
+# builds it, into .build/DerivedData, and only when a file that it is built from is newer than the tool.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tool="$root/.build/DerivedData/Build/Products/Debug/signin-places-tool"
+
+newer() {
+  find "$root/kit" "$root/app" "$root/providers" "$root/Sources" "$root/Assets" "$root"/tools/signin-places*.swift \
+    "$root/project.yml" "$root/project-providers.yml" \
+    \( \( -name tests -type d \) -o -name .DS_Store \) -prune -o -newer "$tool" -print | head -1
+}
+
+if [[ ! -x "$tool" || -n "$(newer)" ]]; then
+  pushd "$root" > /dev/null
+  mkdir -p .build
+  # The tool is as new as the build's start, so a file saved during the build is built the next time.
+  touch .build/signin-places.started
+  xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
+  if ! xcodebuild build -project QotaFolio.xcodeproj -scheme QotaFolio -destination "platform=macOS,arch=$(uname -m)" \
+      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/signin-places.log 2>&1; then
+    grep -E 'error:' .build/signin-places.log >&2 || true
+    echo "tools/signin-places did not build. The whole log is .build/signin-places.log." >&2
+    exit 1
+  fi
+  touch -r .build/signin-places.started "$tool"
+  popd > /dev/null
+fi
+
+exec "$tool" "$@"

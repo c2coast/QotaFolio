@@ -1110,10 +1110,34 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
 
+  # tools/signin-places: what the app calls when a sign-in shows, gives way and comes forward, written down from the real
+  # controllers with no window on screen. It goes when the landing it serves is done, as its head says. Built and linked as
+  # views-tool is, for the same reasons. It compiles one file of the app target, which nothing can link.
+  signin-places-tool:
+    templates: [Tool]
+    sources:
+      - tools/signin-places.swift
+      - tools/signin-places-bench.swift
+      - tools/signin-places-hand.swift
+      - tools/signin-places-scenes.swift
+      - tools/signin-places-ways.swift
+      - tools/signin-places-world.swift
+      - Sources/App/Composition/Production/SignInWiring.swift
+    dependencies:
+      - { target: QotaFolioKit }
+      - { target: Kit, link: false }
+      - { target: QotaFolio, link: false, embed: false }
+    settings:
+      base:
+        LD_RUNPATH_SEARCH_PATHS: ["@executable_path/QotaFolio.app/Contents/Frameworks"]
+        PRODUCT_BUNDLE_IDENTIFIER: net.c2coast.QotaFolio.dev.places
+        GENERATE_INFOPLIST_FILE: "YES"
+        CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
+
 schemes:
   QotaFolio:
-    # views-tool runs on the stage, which only a Debug build has, so the release's archive, which is Release, leaves it out.
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test] } }
+    # views-tool and signin-places-tool run on the stage, which only a Debug build has, so the release's archive, which is Release, leaves them out.
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test], signin-places-tool: [run, test] } }
     test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }

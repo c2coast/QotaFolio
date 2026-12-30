@@ -43,6 +43,11 @@
       "recipes": ["usage-panel.md", "menu-bar-strip.md", "qota-cli.md", "add-account.md", "settings.md", "alerts.md"]
     },
     {
+      "changed": "Where a sign-in shows, and what the panel and Settings call when it comes, moves and goes",
+      "paths": ["Sources/QotaFolioKit/Panel/", "Sources/QotaFolioKit/AddAccount/", "Sources/QotaFolioKit/Settings/SettingsView.swift", "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift", "Sources/QotaFolioKit/Settings/SettingsAddFlowSurface.swift", "Sources/App/Composition/Production/SignInWiring.swift", "app/views/signin/", "app/accounts/lifecycle/", "tools/signin-places"],
+      "proof": "Run `tools/signin-places <folder>` before the change and into a second folder after it. Nothing shows on screen. `diff -r` of the two names nothing, or only the calls that the change is about."
+    },
+    {
       "changed": "The Room, the hub, the mod, `/deck`, the session's week, the record of work, the projection or the `usage` text",
       "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/week/UsageText.swift", "app/recorder/Spend.swift", "app/recorder/Work.swift", "Sources/Qota/"],
       "proof": "Run `qfv room`, and `qfv room --build 2.1.332`, the oldest build of Claude Code in use. Each ends with `room: pass` or `room: fail`.",
