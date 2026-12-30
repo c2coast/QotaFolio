@@ -4,6 +4,8 @@ public nonisolated enum AXIdentifiers {
     public static let statusItem = "qotafolio.statusItem"
     public static let panel = "qotafolio.panel"
     public static let accountList = "qotafolio.accounts.list"
+    /// The line after the fifth card, where the menu bar's batteries end.
+    public static let batteriesEnd = "qotafolio.accounts.batteriesEnd"
     public static let catalogRecoveryAdvisory = "qotafolio.catalog.recoveryAdvisory"
     public static let authHeading = "qotafolio.auth.add.heading"
     public static let authError = "qotafolio.auth.error"

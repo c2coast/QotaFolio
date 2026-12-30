@@ -59,6 +59,10 @@ public enum Tokens {
         /// The same edge seated in a shadow along the bottom. Over a bright desktop the lit half disappears,
         /// and the shadow holds the plate off the glass.
         public static let plateEdgeBottom = Translucent(glass: Looks<Colour>(light: .black(0.07), lightIncreased: .black(0.18), dark: .black(0.14), darkIncreased: .black(0.3)), opaque: Looks<Colour>(light: .ink(0.16), lightIncreased: .ink(0.4), dark: .ink(0.16), darkIncreased: .ink(0.4)))
+        /// The line in the gap after the fifth card, where the menu bar's batteries end. It lies on the glass
+        /// between two plates' edges, and is quieter than any word: a person who does not wonder where the
+        /// batteries end need not see it.
+        public static let batteriesEnd = Looks<Colour>(light: .ink(0.22), lightIncreased: .ink(0.5), dark: .ink(0.2), darkIncreased: .ink(0.5))
         /// A hovered plate lifts a step: this weight is added to its fill. Nothing moves.
         public static let plateHoverLift = Looks<Double>(light: 0.06, lightIncreased: 0.08, dark: 0.06, darkIncreased: 0.08)
         /// The wash of the look's own ink under a hovered control, outside a card: the footer's buttons and a

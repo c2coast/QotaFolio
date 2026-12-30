@@ -8,6 +8,9 @@ import QotaFolioCore
 /// The list owns what is shared between cards: which one is hovered, which one is open, which
 /// one has the keyboard, the carry that reorders them, and the prompt that replaces them while
 /// a rename or a removal waits for an answer. It runs the panel's one clock.
+///
+/// While more accounts are visible than the menu bar has batteries for, a line in the gap after the last one with a
+/// battery says so (`BatteriesEnd`). It goes while a card is carried, because the cards part and the gap is elsewhere.
 public struct AccountListView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
@@ -111,6 +114,12 @@ public struct AccountListView: View {
         return VStack(spacing: density.cardGap) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
                 card(account: account, index: index, of: accounts)
+                    .background(alignment: .top) {
+                        if let last = Strip.lastDrawn(of: accounts.count), index == last + 1, lift == nil {
+                            BatteriesEnd(gap: density.cardGap, count: last + 1)
+                                .accessibilityIdentifier(AXIdentifiers.batteriesEnd)
+                        }
+                    }
                     .onGeometryChange(for: Double.self) { proxy in
                         Double(proxy.size.height)
                     } action: { rowHeights[account.id] = $0 }
