@@ -48,10 +48,10 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private let log: any RedactingLog
     /// Where "whose account is this grant?" is answered, per provider.
     @ObservationIgnored private let makeIdentitySource: @Sendable (Provider) -> any ProviderIdentityFetching
-    /// How long an add waits for the provider to say whose account a grant is.
+    /// How long a sign-in waits for the provider to say whose account it is.
     ///
     /// The answer is a courtesy — an account whose identity nobody knows works normally — so a
-    /// request that stops answering must not be able to hold a sign-in open behind it. Ten
+    /// request that stops answering must not be able to hold a sign-in up for long. Ten
     /// seconds is far past a healthy round trip on a connection that has just completed an OAuth
     /// exchange, and far short of the transport's own minute.
     @ObservationIgnored private let providerIdentityDeadline: Duration
@@ -198,20 +198,21 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         return nil
     }
 
+    /// Ends the flow without an account. Until the sign-in is being saved, a cancel leaves nothing on this Mac and ends at
+    /// the provider the grant that it gave. "Saving sign-in…" is the write alone and offers no Cancel, and a cancel that
+    /// comes there all the same, from Escape or a quit, changes nothing: the write and the row belong together.
     public func cancelActiveFlow(_ reason: FlowDismissalReason) {
-        guard let phase = activeFlow else { return }
-        if case .failed = phase {
-            clearFlow()
-            return
-        }
-
+        guard activeFlow != .storing else { return }
         switch reason {
-        case .userCancel, .escape, .quit:
-            flowTask?.cancel()
-            browserOpenTask?.cancel()
-            releaseReservationIfNeeded()
-            clearFlow()
+        case .userCancel, .escape, .quit: endFlow()
         }
+    }
+
+    private func endFlow() {
+        guard activeFlow != nil else { return }
+        flowTask?.cancel()
+        releaseReservationIfNeeded()
+        clearFlow()
     }
 
     public func acknowledgeFailure() {
@@ -241,7 +242,11 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
 
         switch activeFlow {
         case .some(.awaitingDeviceCode):
-            replaceLiveDeviceCodeAttempt()
+            // The new attempt has the account's place in the vault at once, so it waits for nothing of the old one.
+            flowTask?.cancel()
+            browserOpenTask?.cancel()
+            setPhase(.starting)
+            startAttempt()
         case .some(.failed(.deadlineExpired)),
              .some(.failed(.startFailed)):
             restartTerminalFlow()
@@ -281,7 +286,8 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         guard catalog.accounts.contains(where: { $0.id == id }) else { return .accountAlreadyRemoved }
         if context?.purpose == .reauthenticate,
            context?.accountID == id {
-            cancelActiveFlow(.userCancel)
+            // Its reconnect is over at any step. One that is being saved is refused by the vault, or deleted below.
+            endFlow()
         }
 
         catalog.remove(id)
@@ -377,86 +383,40 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
             purpose: purpose
         )
         let channel = startChannel()
-        startDriving(
-            request,
-            acquirer: acquirer,
-            channel: channel,
-            after: nil
-        )
-    }
-
-    private func startDriving(
-        _ request: CredentialStoreRequest,
-        acquirer: any OAuthTokenAcquirer,
-        channel: Channel,
-        after retiringTask: Task<Void, Never>?
-    ) {
-        let task = Task { @MainActor [weak self] in
-            defer {
-                self?.flowTaskDidFinish(channel.id)
-            }
-
-            if let retiringTask {
-                // The retiring attempt is always cancelled before it gets here, but cancellation
-                // is a request: an acquirer already inside a browser round trip ends when its own
-                // deadline says so, and until then a bare `await retiringTask.value` would hold
-                // *this* attempt suspended even after it had been cancelled too. `joinFlight`
-                // exists for that shape, and it is what makes the guard below reachable promptly.
-                try? await joinFlight(retiringTask)
-                guard !Task.isCancelled,
-                      let self,
-                      channel.id == self.attempt else {
-                    return
-                }
-                await self.drive(
-                    request,
-                    acquirer: acquirer,
-                    channel: channel
-                )
-                return
-            }
-
-            guard let self else { return }
-            await self.drive(
-                request,
-                acquirer: acquirer,
-                channel: channel
-            )
-        }
         flowTaskAttempt = channel.id
-        flowTask = task
+        flowTask = Task { @MainActor [weak self] in
+            await self?.drive(request, acquirer: acquirer, channel: channel)
+            self?.flowTaskDidFinish(channel.id)
+        }
     }
 
+    /// A sign-in that is not kept, and what the person reads of it.
+    private struct Refused: Error {
+        let failure: AccountFlowFailure
+    }
+
+    /// Runs one attempt: the sign-in, whose account it is, the write and the row, in this order.
+    ///
+    /// The vault asks the second before it writes, so a sign-in that is refused, and a cancel while the provider is asked,
+    /// leave what was there: no item, or the account's earlier sign-in.
     private func drive(
         _ request: CredentialStoreRequest,
         acquirer: any OAuthTokenAcquirer,
         channel: Channel
     ) async {
         do {
+            var identity: Account.ProviderIdentity?
             let receipt = try await vault.performStore(
                 request,
                 using: acquirer,
                 report: channel.report
-            )
-            let identity = await fetchProviderIdentity(
-                for: receipt.accountID,
-                provider: receipt.provider
-            )
-            if let identity,
-               let collision = ProviderIdentityEnrollment.existingAccount(
-                   matching: identity,
-                   provider: receipt.provider,
-                   in: catalog.accounts,
-                   excluding: receipt.accountID
-               ) {
-                await discardDuplicateGrant(receipt, purpose: request.purpose)
-                finishFailed(
-                    .alreadyConnected(accountName: collision.name),
-                    channel: channel
-                )
-                return
+            ) { token in
+                identity = try await whose(request.provider) { token }
+                if let failure = refusal(of: identity, for: request) { throw Refused(failure: failure) }
             }
             finishConnected(receipt, identity: identity, channel: channel)
+        } catch let refused as Refused {
+            finishFailed(refused.failure, channel: channel)
         } catch let error as OAuthLoginError {
             finishFailed(mapLogin(error), channel: channel)
         } catch let error as TokenVaultError {
@@ -538,7 +498,15 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         setPhase(.failed(failure))
     }
 
-    /// Asks the provider which of the user's accounts one grant belongs to.
+    /// Why a sign-in of this account is not kept, or nil when it is. An identity that nobody knows refuses nothing.
+    private func refusal(of identity: Account.ProviderIdentity?, for request: CredentialStoreRequest) -> AccountFlowFailure? {
+        guard let identity else { return nil }
+        let collision = ProviderIdentityEnrollment.existingAccount(
+            matching: identity, provider: request.provider, in: catalog.accounts, excluding: request.accountID)
+        return collision.map { .alreadyConnected(accountName: $0.name) }
+    }
+
+    /// Asks the provider whose account a sign-in is, or gives nil when it did not say in time.
     ///
     /// The answer is what makes "you have already added this account" sayable, and it is a
     /// courtesy rather than a gate: every failure here returns nil and the sign-in goes through.
@@ -547,24 +515,20 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     ///
     /// The provider's sign-in answers it: with a GET to its profile address, or with no request at
     /// all where the grant already carries the account id.
-    private func fetchProviderIdentity(
-        for accountID: AccountID,
-        provider: Provider
-    ) async -> Account.ProviderIdentity? {
-        let vault = self.vault
+    ///
+    /// It throws `CancellationError`, and nothing else, as soon as the task that asks is cancelled. A cancelled sign-in
+    /// then lets go of the vault's place for its account at once, and not when the provider answers.
+    private func whose(
+        _ provider: Provider,
+        token: @escaping @Sendable () async throws -> ValidAccessToken
+    ) async throws -> Account.ProviderIdentity? {
         let source = makeIdentitySource(provider)
-        let work = Task {
-            guard let token = try? await vault.getValidToken(accountID: accountID) else {
-                return Account.ProviderIdentity?.none
-            }
-            return try? await source.fetchIdentity(token: token)
-        }
-        defer { work.cancel() }
-        let answered = await awaitWithinTerminationDeadline(
-            providerIdentityDeadline,
-            { await work.value }
-        )
-        return answered ?? nil
+        let deadline = providerIdentityDeadline
+        let question = Task { try? await source.fetchIdentity(token: token()) }
+        defer { question.cancel() }
+        return try await joinFlight(Task {
+            await awaitWithinTerminationDeadline(deadline) { await question.value } ?? nil
+        })
     }
 
     /// Asks the provider again for each account whose identity is in doubt, in the background. The
@@ -587,38 +551,20 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
 
         identityBackfillTask = Task { @MainActor [weak self] in
             for account in awaiting {
-                if Task.isCancelled { break }
                 guard let self else { return }
-                let identity = await self.fetchProviderIdentity(
-                    for: account.id,
-                    provider: account.provider
-                )
+                let vault = self.vault
+                let identity: Account.ProviderIdentity?
+                do {
+                    identity = try await self.whose(account.provider) { try await vault.getValidToken(accountID: account.id) }
+                } catch {
+                    break // The quit.
+                }
                 // The row is read again inside the rule, after the wait: it may have been removed
                 // or signed in again meanwhile.
                 Reconnect.settle(account.id, signedIn: identity, catalog: self.catalog, store: self.store)
             }
             self?.identityBackfillTask = nil
         }
-    }
-
-    /// Undoes the grant that turned out to be a second sign-in to an account already here.
-    ///
-    /// The credential was committed before the provider could be asked whose account it is —
-    /// `performStore` mints and stores in one step — so undoing it is a real delete, and the
-    /// vault ends the grant at the provider on its way out, where the provider has a way to end one.
-    ///
-    /// A reconnect is the harder half. It has already replaced one account's credential with a
-    /// grant for somebody else's account, and the credential it replaced is gone. So the row is
-    /// left in the state that is true and that the user can act on: this account needs signing
-    /// in again.
-    private func discardDuplicateGrant(
-        _ receipt: CredentialStoreReceipt,
-        purpose: CredentialStorePurpose
-    ) async {
-        try? await vault.deleteTokens(for: receipt.accountID)
-        guard purpose == .reauthenticate else { return }
-        catalog.markNeedsReauthentication(receipt.accountID, failedRevision: nil)
-        store.reconcile(accounts: catalog.accounts, reauthenticated: [:])
     }
 
     private func mapLogin(_ error: OAuthLoginError) -> AccountFlowFailure {
@@ -642,7 +588,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     private func mapVault(_ error: TokenVaultError) -> AccountFlowFailure {
         switch error {
-        case .credentialStoreInProgress, .providerMismatch:
+        case .providerMismatch:
             return .storeFailed
         case .accountRemoved:
             return .cancelled
@@ -804,34 +750,6 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         activeFlowProvider = provider
         setPhase(.starting)
         startAttempt()
-    }
-
-    private func replaceLiveDeviceCodeAttempt() {
-        guard let flowContext = context,
-              let provider = flowContext.provider, ProviderSignIn.of(provider).steps == .deviceCode,
-              let accountID = flowContext.accountID else {
-            return
-        }
-
-        let acquirer = makeSignInFlow(provider)
-        guard acquirer.provider == provider else { return }
-
-        let retiringTask = flowTask
-        retiringTask?.cancel()
-        browserOpenTask?.cancel()
-        setPhase(.starting)
-        let channel = startChannel()
-        let request = CredentialStoreRequest(
-            accountID: accountID,
-            provider: provider,
-            purpose: flowContext.purpose
-        )
-        startDriving(
-            request,
-            acquirer: acquirer,
-            channel: channel,
-            after: retiringTask
-        )
     }
 
     // The gate the user sees and the gate this type enforces are the SAME instant, read off the same failure.

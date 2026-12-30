@@ -132,4 +132,44 @@ struct SigningInTests {
         #expect(bench.catalog.accounts.map(\.identity) == [nil, Self.workIdentity])
         await bench.quit()
     }
+
+    // MARK: - The end of a reconnect
+
+    /// The answer the provider gave, or none within the wait.
+    @Test("A reconnect of the same account takes the new sign-in, and one whose provider cannot say puts the account in doubt",
+          arguments: [workIdentity, nil])
+    func aReconnectThatEnds(answer: Account.ProviderIdentity?) async throws {
+        let bench = try await SignInBench(
+            holding: [CutShortSignInTests.account(Self.work, .needsSignIn(failedRevision: nil), Self.workIdentity)], signIns: [Self.workSignIn],
+            readings: ReconnectTests.held)
+        bench.reconnect(Self.work, .granting("new"))
+        try await bench.asked()
+        bench.provider.answer(answer)
+        try await bench.until("the reconnect ended") { bench.coordinator.activeFlow == nil }
+        #expect(bench.coordinator.consumeConnectedAnnouncement() == Self.work)
+        #expect(try bench.saved(Self.work) == "access-new")
+        await bench.quit()
+        let left = try await bench.onDisk()
+        let account = try #require(left.accounts.only, "the store holds one account")
+        #expect(account.status == .connected && account.identity == Self.workIdentity && account.identityInDoubt == (answer == nil))
+        #expect(left.readings == ReconnectTests.held)
+    }
+
+    @Test("A reconnect that gives another account of the list is refused by its name, and the account keeps the sign-in it had")
+    func aReconnectToAnotherOfTheList() async throws {
+        let bench = try await SignInBench(
+            holding: [CutShortSignInTests.account(Self.work, .connected, Self.workIdentity),
+                      CutShortSignInTests.account(Self.home, .connected, Self.otherIdentity, order: 1)],
+            signIns: [Self.workSignIn, Self.homeSignIn])
+        let before = bench.catalog.accounts
+        bench.reconnect(Self.work, .granting("home-again"))
+        try await bench.asked()
+        bench.provider.answer(Self.otherIdentity)
+        try await bench.until("the reconnect was refused") { bench.coordinator.activeFlow == .failed(.alreadyConnected(accountName: "Home")) }
+        await bench.settled()
+        #expect(bench.catalog.accounts == before)
+        #expect(try bench.saved(Self.work) == "claude-access-1" && bench.saved(Self.home) == "access-home")
+        #expect(try await bench.lost() == [])
+        await bench.quit()
+    }
 }

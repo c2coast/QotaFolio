@@ -3,7 +3,6 @@ import Kit
 import OSLog
 @testable import QotaFolioKit
 import Store
-import Synchronization
 import Testing
 
 /// Signing in as a person meets it: the coordinator on the catalog and the polling store over one store in a temporary
@@ -23,6 +22,8 @@ final class SignInBench {
     final class Mac: Sendable {
         let folder: URL
         let items: InMemoryItemStore
+        /// The items as the vault reaches them, whose writes a test can hold.
+        let keychain: HeldWrites
         let revocations = Revocations()
         let signIns = ScriptedSignIns()
 
@@ -31,6 +32,7 @@ final class SignInBench {
         init(items: InMemoryItemStore) throws {
             folder = FileManager.default.temporaryDirectory.appending(path: "sign-in-\(UUID().uuidString)")
             self.items = items
+            keychain = HeldWrites(items)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
 
@@ -73,7 +75,7 @@ final class SignInBench {
         await catalog.load()
 
         let transport = ProviderEndpointGuard(underlying: network, log: Unheard())
-        vault = QotaFolioTokenVault(itemStore: mac.items, transport: transport, now: { Polls.moment }, sink: catalog, log: nil,
+        vault = QotaFolioTokenVault(itemStore: mac.keychain, transport: transport, now: { Polls.moment }, sink: catalog, log: nil,
                                     revokers: [.anthropic: mac.revocations])
         let repaired = await LaunchSweep.run(catalog: catalog, vault: vault)
 
@@ -114,7 +116,7 @@ final class SignInBench {
     func add(_ name: String, _ signIn: ScriptedSignIn) {
         mac.signIns.append(signIn)
         coordinator.beginAddFlow()
-        #expect(coordinator.submitAdd(name: name, provider: .anthropic) == nil)
+        #expect(coordinator.submitAdd(name: name, provider: signIn.provider) == nil)
     }
 
     /// Presses Reconnect on the account.
@@ -227,147 +229,5 @@ final class SignInBench {
             last = now
             try? await Task.sleep(for: .milliseconds(5))
         }
-    }
-}
-
-/// The provider, asked whose account a sign-in is. Each question waits until the test answers it, or until the app gives
-/// it up, as a request ends when its task is cancelled.
-final class AskedProvider: ProviderIdentityFetching {
-    struct CouldNotSay: Error {}
-
-    let provider: Provider = .anthropic
-    private let questions = Mutex<[(token: String, answers: AsyncStream<Account.ProviderIdentity?>.Continuation)]>([])
-
-    var asked: Int { questions.withLock { $0.count } }
-
-    /// The access token of each sign-in it was asked about, in the order the questions came.
-    var askedAbout: [String] { questions.withLock { $0.map(\.token) } }
-
-    /// Answers a question, counted from 0 in the order they came. An answer of nil is a provider that could not say.
-    func answer(_ identity: Account.ProviderIdentity?, question: Int = 0) {
-        let question = questions.withLock { $0[question].answers }
-        question.yield(identity)
-        question.finish()
-    }
-
-    func fetchIdentity(token: ValidAccessToken) async throws -> Account.ProviderIdentity {
-        let (answers, question) = AsyncStream.makeStream(of: Account.ProviderIdentity?.self)
-        let token = Bench.text(token.accessToken)
-        questions.withLock { $0.append((token, question)) }
-        for await answer in answers {
-            guard let answer else { throw CouldNotSay() }
-            return answer
-        }
-        throw CancellationError()
-    }
-}
-
-/// One attempt's sign-in as the test writes it. It reports its phases, waits until the test lets it go when it is told to
-/// wait, and then hands over a grant or fails. It does not notice a cancellation: a provider's answer that is already on
-/// its way does not either.
-///
-/// It can report phases once more after it is let go, as an attempt does that has not yet heard that it was cancelled. It
-/// calls `onReport` after each report in the same step on the main actor, so a test reads there what the report left.
-final class ScriptedSignIn: OAuthTokenAcquirer {
-    let provider: Provider = .anthropic
-    private let phases: [AccountFlowPhase]
-    private let late: [AccountFlowPhase]
-    private let onReport: @MainActor @Sendable () -> Void
-    private let ends: Result<OAuthTokenSet, OAuthLoginError>
-    private let gate: Mutex<(isOpen: Bool, waiting: CheckedContinuation<Void, Never>?)>
-    private let hasEnded = Mutex(false)
-
-    private init(phases: [AccountFlowPhase], waits: Bool, late: [AccountFlowPhase] = [],
-                 onReport: @escaping @MainActor @Sendable () -> Void = {}, ends: Result<OAuthTokenSet, OAuthLoginError>) {
-        (self.phases, self.late, self.onReport, self.ends) = (phases, late, onReport, ends)
-        gate = Mutex((!waits, nil))
-    }
-
-    /// A sign-in that hands over the grant of `name`, whose tokens are `access-<name>` and `refresh-<name>`.
-    static func granting(_ name: String, phases: [AccountFlowPhase] = [.exchanging], waits: Bool = false, late: [AccountFlowPhase] = [],
-                         onReport: @escaping @MainActor @Sendable () -> Void = {}) -> ScriptedSignIn {
-        ScriptedSignIn(phases: phases, waits: waits, late: late, onReport: onReport, ends: .success(OAuthTokenSet(
-            provider: .anthropic, accessToken: SecretString("access-\(name)"), refreshToken: SecretString("refresh-\(name)"),
-            expiresAt: Polls.moment + 28_800, account: nil)))
-    }
-
-    static func failing(_ error: OAuthLoginError) -> ScriptedSignIn {
-        ScriptedSignIn(phases: [], waits: false, ends: .failure(error))
-    }
-
-    /// The refresh token of the grant, once it has handed it over.
-    var granted: String? {
-        hasEnded.withLock { $0 } ? try? Bench.text(ends.get().refreshToken) : nil
-    }
-
-    func letGo() {
-        let waiting = gate.withLock { gate in
-            gate.isOpen = true
-            defer { gate.waiting = nil }
-            return gate.waiting
-        }
-        waiting?.resume()
-    }
-
-    func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet {
-        for phase in phases { await say(phase, to: report) }
-        await withCheckedContinuation { waiting in
-            let isOpen = gate.withLock { gate in
-                if !gate.isOpen { gate.waiting = waiting }
-                return gate.isOpen
-            }
-            if isOpen { waiting.resume() }
-        }
-        for phase in late { await say(phase, to: report) }
-        hasEnded.withLock { $0 = true }
-        return try ends.get()
-    }
-
-    @MainActor private func say(_ phase: AccountFlowPhase, to report: @MainActor @Sendable (AccountFlowPhase) -> Void) {
-        report(phase)
-        onReport()
-    }
-}
-
-/// The sign-ins the coordinator gets, one for each attempt, in the order the test wrote them. An attempt that the test did
-/// not write fails the test.
-final class ScriptedSignIns: Sendable {
-    private let state = Mutex<(coming: [ScriptedSignIn], begun: [ScriptedSignIn])>(([], []))
-
-    func append(_ signIn: ScriptedSignIn) {
-        state.withLock { $0.coming.append(signIn) }
-    }
-
-    func next() -> ScriptedSignIn {
-        let signIn = state.withLock { state -> ScriptedSignIn? in
-            guard !state.coming.isEmpty else { return nil }
-            state.begun.append(state.coming.removeFirst())
-            return state.begun.last
-        }
-        guard let signIn else {
-            Issue.record("An attempt began that the test did not write.")
-            return .failing(.exchangeFailed)
-        }
-        return signIn
-    }
-
-    /// The refresh token of each grant handed over so far.
-    var granted: Set<String> { Set(state.withLock { $0.begun }.compactMap(\.granted)) }
-}
-
-/// The monotonic clock, which stands where the test moves it.
-final class MovedClock: MonotonicClock {
-    private let instant = Mutex(ContinuousClock.now)
-
-    var now: ContinuousClock.Instant { instant.withLock { $0 } }
-
-    func advance(by duration: Duration) {
-        instant.withLock { $0 += duration }
-    }
-
-    /// The coordinator reads the clock and never sleeps on it.
-    func sleep(until deadline: ContinuousClock.Instant) async throws {
-        Issue.record("The coordinator slept on the bench's clock, which does not wake a sleeper.")
-        throw CancellationError()
     }
 }

@@ -5,7 +5,7 @@ import Kit
 /// provider account already in the app?**
 ///
 /// Called by the account lifecycle after a grant is minted and the provider asked whose it is, and
-/// before the row is written. A match is not an error the app recovers from — it is the
+/// before the vault keeps it. A match is not an error the app recovers from — it is the
 /// user having granted the same account twice, which the browser will do silently every
 /// time it is already signed in.
 public nonisolated enum ProviderIdentityEnrollment {

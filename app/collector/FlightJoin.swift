@@ -2,9 +2,8 @@ import Synchronization
 
 // Waiting on work that somebody else owns, in a way the waiter can leave.
 //
-// Two places in this app coalesce work behind one shared task and let several callers wait on
-// it: the vault's refresh flight and the lifecycle coordinator's retiring add attempt. Both want
-// the same thing.
+// Two places in this app do: the callers that share the vault's one refresh of an account, and a
+// sign-in that waits for the provider to say whose account it is, which a person may cancel.
 //
 // `await task.value` neither throws when the *awaiting* task is cancelled nor returns early, so a
 // cancelled caller stays suspended until the shared work ends on its own. That is what this file

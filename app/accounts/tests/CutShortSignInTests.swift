@@ -6,11 +6,11 @@ import Testing
 /// What a sign-in leaves when it is cut short: by Escape, by a quit, by the account list or by the Keychain. Each test
 /// presses what a person presses and holds what he finds afterwards, worked out by hand from three sentences. The Keychain
 /// holds the sign-ins of the accounts in the list and no other. An account that asks for a sign-in has none that works. A
-/// grant that the app does not keep is ended at the provider.
+/// grant that the app does not keep is ended at the provider. What comes once the vault has begun to write is
+/// `SavedSignInTests`.
 ///
 /// Each `withKnownIssue` is a fault that the app has today, in the words of what a person meets. It turns the test red on
-/// the day the fault is gone, and is then taken off. The cause of most is one order: the coordinator saves a sign-in first
-/// and asks the provider whose it is second, for up to ten seconds, and nothing holds the attempt once it is cancelled.
+/// the day the fault is gone, and is then taken off.
 @MainActor
 @Suite("What a sign-in cut short leaves")
 struct CutShortSignInTests {
@@ -38,21 +38,16 @@ struct CutShortSignInTests {
             : SignInBench(holding: [Self.account(Self.home, .connected, Self.otherIdentity)], signIns: [Self.homeSignIn])
         bench.add("Work", .granting("new"))
         try await bench.asked()
+        // "Finishing sign-in…", which offers Cancel.
+        #expect(bench.coordinator.activeFlow == .exchanging)
         bench.escape()
         bench.provider.answer(Self.workIdentity)
         await bench.settled()
-        withKnownIssue("An add that is cancelled while the provider is asked whose it is stays in the Keychain, and no account names it.") {
-            #expect(bench.kept == bench.named)
-        }
+        #expect(bench.kept == bench.named)
 
         let next = try await bench.relaunched()
-        withKnownIssue("After a first add that was cancelled, the next launch says that an account list is missing, and none was ever lost.") {
-            #expect(next.catalog.recoveryAdvisory == nil)
-        } when: { isFirstAccount }
-        let lost = try await next.lost()
-        withKnownIssue("After a later add that was cancelled, the next launch deletes the sign-in, and its grant stays good at the provider.") {
-            #expect(lost == [])
-        } when: { !isFirstAccount }
+        #expect(next.catalog.recoveryAdvisory == nil)
+        #expect(try await next.lost() == [])
         await next.quit()
     }
 
@@ -69,9 +64,7 @@ struct CutShortSignInTests {
         }
         await quit.value
         let accounts = try await bench.onDisk().accounts
-        withKnownIssue("A quit does not wait for a sign-in that is saved and not yet in the list, so it stays with no account.") {
-            #expect(bench.kept == SignInBench.items(of: accounts))
-        }
+        #expect(bench.kept == SignInBench.items(of: accounts))
     }
 
     @Test("An account list that fails while a new account's sign-in is being saved leaves no sign-in that no account names")
@@ -102,9 +95,7 @@ struct CutShortSignInTests {
         bench.mac.items.refuse([])
         await bench.quit()
         let accounts = try await bench.onDisk().accounts
-        withKnownIssue("A duplicate that the Keychain would not delete is not tried again at the quit, and stays with no account.") {
-            #expect(bench.kept == SignInBench.items(of: accounts))
-        }
+        #expect(bench.kept == SignInBench.items(of: accounts))
     }
 
     @Test("Escape as the provider hands over a grant leaves no grant good that nothing on the Mac can end")
@@ -117,10 +108,7 @@ struct CutShortSignInTests {
         signIn.letGo()
         await bench.settled()
         #expect(bench.kept == [] && bench.named == [])
-        let lost = try await bench.lost()
-        withKnownIssue("A grant that arrives as the sign-in is cancelled is dropped, and stays good at the provider.") {
-            #expect(lost == [])
-        }
+        #expect(try await bench.lost() == [])
         await bench.quit()
     }
 
@@ -140,23 +128,16 @@ struct CutShortSignInTests {
         bench.escape()
         bench.provider.answer(Self.workIdentity)
         await bench.settled()
-        try holdsTheSignIn(
-            of: bench, before: before,
-            "A reconnect that is cancelled while the provider is asked is saved, and the account goes on asking for a sign-in.")
+        try holdsTheSignIn(of: bench, before: before)
 
         let next = try await bench.relaunched()
-        try holdsTheSignIn(
-            of: next, before: before,
-            "No launch takes up the sign-in that a cancelled reconnect saved, for an account whose own was gone from the Keychain.",
-            when: !isRefusalKnown)
+        try holdsTheSignIn(of: next, before: before)
         await next.quit()
     }
 
-    private func holdsTheSignIn(of bench: SignInBench, before: String?, _ fault: Comment, when isFaulty: Bool = true) throws {
+    private func holdsTheSignIn(of bench: SignInBench, before: String?) throws {
         let (saved, status) = try (bench.saved(Self.work), bench.account(Self.work).status)
-        withKnownIssue(fault) {
-            #expect(saved == before || status == .connected, "The account is \(status), and \(saved ?? "nothing") is saved under its name.")
-        } when: { isFaulty }
+        #expect(saved == before || status == .connected, "The account is \(status), and \(saved ?? "nothing") is saved under its name.")
     }
 
     /// The browser gave the sign-in of another account, which is not in the list. The card may be read with it only when
@@ -171,22 +152,20 @@ struct CutShortSignInTests {
             bench.escape()
             bench.provider.answer(Self.otherIdentity)
             await bench.settled()
-            try await holdsTheCard(of: bench, "A cancelled reconnect to another account feeds the old account's card, with no doubt recorded.")
+            try await holdsTheCard(of: bench)
         }
 
         let next = try await bench.relaunched()
         next.coordinator.askIdentitiesInDoubt()
-        try await holdsTheCard(of: next, "After a launch too: nothing asks whose the saved sign-in is, so the card is another account's until he signs in again.")
+        try await holdsTheCard(of: next)
         await next.quit()
     }
 
-    private func holdsTheCard(of bench: SignInBench, _ fault: Comment) async throws {
+    private func holdsTheCard(of bench: SignInBench) async throws {
         let row = try bench.account(Self.work)
         let readWith = try #require(await bench.readWith(Self.work), "a Refresh asks the provider for the account")
-        withKnownIssue(fault) {
-            #expect(readWith == "claude-access-1" || row.identity == Self.otherIdentity || row.identityInDoubt,
-                    "The card is read with \(readWith), under the identity \(row.identity?.accountKey ?? "none"), in doubt: \(row.identityInDoubt).")
-        }
+        #expect(readWith == "claude-access-1" || row.identity == Self.otherIdentity || row.identityInDoubt,
+                "The card is read with \(readWith), under the identity \(row.identity?.accountKey ?? "none"), in doubt: \(row.identityInDoubt).")
     }
 
     @Test("The late answer of a cancelled reconnect leaves the sign-in of the reconnect after it")
@@ -201,18 +180,15 @@ struct CutShortSignInTests {
         await bench.settled()
         bench.provider.answer(Self.otherIdentity, question: 0)
         await bench.settled()
-        // The second reconnect may wait for the first to end before it asks, and today it does not.
-        if bench.provider.asked > 1 { bench.provider.answer(Self.workIdentity, question: 1) }
+        bench.provider.answer(Self.workIdentity, question: 1)
         await bench.settled()
         #expect(try bench.account(Self.work).status == .connected)
-        withKnownIssue("The first reconnect's answer, a duplicate, deletes what the second saved, and the account says it is connected.") {
-            #expect(bench.kept == bench.named)
-        }
+        #expect(bench.kept == bench.named)
         await bench.quit()
     }
 
-    /// The first is cancelled while its sign-in finishes, or while the provider is asked whose it is. The second case works
-    /// today, because the vault is done with the first by then.
+    /// The first is cancelled while its sign-in finishes, and hears of it only when the second has asked the provider, or it
+    /// is cancelled while the provider is asked whose it is.
     @Test("A reconnect pressed at once after a cancelled one goes through", arguments: [true, false])
     func reconnectPressedAgain(isFinishing: Bool) async throws {
         let bench = try await SignInBench(holding: [Self.account(Self.work, .connected, Self.workIdentity)], signIns: [Self.workSignIn])
@@ -223,13 +199,15 @@ struct CutShortSignInTests {
         }
         bench.escape()
         bench.reconnect(Self.work, .granting("second"))
-        await bench.settled()
+        let second = try await bench.asked(about: "access-second")
         first.letGo()
-        if !isFinishing { bench.provider.answer(Self.workIdentity) }
         await bench.settled()
-        withKnownIssue("A reconnect pressed before the cancelled one has ended fails, and says that the sign-in could not be saved.") {
-            #expect(bench.coordinator.activeFlow != .failed(.storeFailed))
-        } when: { isFinishing }
+        bench.provider.answer(Self.workIdentity, question: second)
+        try await bench.until("the second ended") { bench.coordinator.activeFlow != .storing && bench.coordinator.activeFlow != .exchanging }
+        await bench.settled()
+        #expect(bench.coordinator.activeFlow == nil)
+        #expect(try bench.saved(Self.work) == "access-second")
+        #expect(try await bench.lost() == [])
         await bench.quit()
     }
 
@@ -256,6 +234,35 @@ struct CutShortSignInTests {
         withKnownIssue("The late answer gives the account another's identity.") {
             #expect(left.accounts.first?.identity == Self.workIdentity)
         }
+    }
+
+    // MARK: - A device code
+
+    /// The old code's attempt has not heard that it was replaced, and brings a grant after the new code is on screen.
+    @Test("A new device code is on screen at once, and a sign-in that the old code still brings is not kept")
+    func aNewCode() async throws {
+        func code(_ code: String) -> AccountFlowPhase {
+            .awaitingDeviceCode(userCode: code, verificationURL: URL(string: "https://auth.openai.com/codex/device")!, expiresAt: Polls.moment + 900)
+        }
+        let bench = try await SignInBench()
+        let (old, new) = (ScriptedSignIn.granting("old", from: .openai, phases: [code("OLD")], waits: true),
+                          ScriptedSignIn.granting("new", from: .openai, phases: [code("NEW")], waits: true))
+        bench.add("Work", old)
+        try await bench.until("the old code was on screen") { bench.coordinator.activeFlow == code("OLD") }
+        bench.mac.signIns.append(new)
+        bench.coordinator.requestNewDeviceCode()
+        try await bench.until("the new code was on screen") { bench.coordinator.activeFlow == code("NEW") }
+        old.letGo()
+        await bench.settled()
+        #expect(bench.coordinator.activeFlow == code("NEW") && bench.kept == [] && bench.provider.asked == 0)
+
+        new.letGo()
+        try await bench.asked()
+        bench.provider.answer(Self.workIdentity)
+        try await bench.until("the add ended") { bench.coordinator.activeFlow == nil }
+        let account = try #require(bench.catalog.accounts.only, "the list holds one account")
+        #expect(try bench.saved(account.id) == "access-new")
+        await bench.quit()
     }
 
     // MARK: - Not cut short

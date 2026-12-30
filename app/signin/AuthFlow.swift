@@ -37,7 +37,7 @@ public nonisolated enum AccountFlowPhase: Equatable, Sendable, CustomStringConve
   case waitingInBrowser(authorizationURL: URL)   // The URL is CARRIED, not merely described in prose: `reopenAuthorizationBrowser()` has no other source for one. It re-opens the SAME live URL — same state, same PKCE, same port — and never starts a new flow.
   case awaitingDeviceCode(userCode: String, verificationURL: URL, expiresAt: Date)   // device code shown; polling
   case exchanging                                                                      // callback/code received; exchanging
-  case storing                                                                         // performStore committing
+  case storing                                                                         // the vault writes the sign-in, and the row follows. The provider was asked whose it is before, during `.exchanging`. Nothing cancels this step
   case connected                                                                       // **TRANSIENT — this phase NEVER persists in `activeFlow`.** After this attempt's channel is finished and drained, the coordinator checks `channel.id == attempt` once more, then finalizes in one synchronous no-suspension segment: catalog append/markConnected → set pendingConnectedAnnouncement → `activeFlow = nil`. `.connected` may be emitted through `report:` as a momentary phase and may be observed for the length of one render, but it is never a state a dismissal has to clear. **The ROW + the announcement are the success signal**, so there is no separate result carrier for a surface to read. Consequences: the Escape table's second arm is `.failed`-only, the hide edge's "clears a TERMINAL .failed" is COMPLETE, and a flow that completes while the panel is hidden leaves `activeFlow == nil` with the announcement pending — so an add-flow view never outranks the account list when the panel is opened next.
   case failed(AccountFlowFailure)
   // Without all three conformances — on the one enum deliberately made to CARRY the live authorize URL — interpolation,
@@ -132,7 +132,7 @@ public nonisolated enum FlowDismissalReason: Equatable, Sendable { case userCanc
   // not compile, so a further guard cannot be added without a case, and a case cannot be added
   // without a sentence for the user to read.
   func beginReauth(_ id: AccountID) -> AccountReconnectRefusal?
-  func cancelActiveFlow(_ reason: FlowDismissalReason)
+  func cancelActiveFlow(_ reason: FlowDismissalReason)   // ends the flow with nothing kept; does nothing in .storing, whose step offers no Cancel
   func acknowledgeFailure()                               // clears a TERMINAL .failed flow without cancelling anything live
   func retryActiveFlow()                                  // generic retry for a terminal failure — starts a FRESH flow; also the ONLY affordance for .browserOpenFailed (on that path the listener and the transaction are already dead, so "Open browser again" is impossible)
   func requestNewDeviceCode()                             // A device-code sign-in: user asked for a fresh code. Gated by DeviceCodeStartFailure.rateLimited(retryAt:) — the panel disables the retry affordance until that instant when the provider named one; the coordinator NEVER auto-retries. Both halves of the gate read the SAME instant off the failure, so the panel and the coordinator cannot disagree about when the gate opens.

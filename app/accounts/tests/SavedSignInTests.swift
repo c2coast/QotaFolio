@@ -1,0 +1,71 @@
+import Foundation
+import Kit
+@testable import QotaFolioKit
+import Testing
+
+/// A sign-in from the moment the vault writes it to the moment its row is in the list. The write and the row belong together,
+/// so each test holds that both are there at the end, or neither, whatever comes between them. The bench keeps the item in
+/// the Keychain and holds the answer, as a slow Keychain does.
+@MainActor
+@Suite("Once a sign-in is being saved")
+struct SavedSignInTests {
+    static let work = SignInBench.work
+    nonisolated static let (workIdentity, otherIdentity) = (ReconnectRuleTests.work, ReconnectRuleTests.other)
+    static let workSignIn = CutShortSignInTests.workSignIn
+
+    /// The item is in the Keychain, and the row is not yet written. The step on screen, "Saving sign-in…", offers no Cancel.
+    @Test("Escape once a sign-in is being saved changes nothing: it is saved, and its account has it", arguments: [true, false])
+    func escapeWhileItIsSaved(isAdd: Bool) async throws {
+        let bench = try await isAdd
+            ? SignInBench()
+            : SignInBench(holding: [CutShortSignInTests.account(Self.work, .needsSignIn(failedRevision: nil), Self.workIdentity)], signIns: [Self.workSignIn])
+        bench.mac.keychain.hold()
+        if isAdd { bench.add("Work", .granting("new")) } else { bench.reconnect(Self.work, .granting("new")) }
+        try await bench.asked()
+        bench.provider.answer(Self.workIdentity)
+        try await bench.until("the sign-in was in the Keychain") { bench.mac.keychain.isHolding }
+        bench.escape()
+        #expect(bench.coordinator.activeFlow == .storing)
+        bench.mac.keychain.letGo()
+        try await bench.until("the sign-in ended") { bench.coordinator.activeFlow == nil }
+        let account = try #require(bench.catalog.accounts.first, "the list holds the account")
+        #expect(account.name == "Work" && account.status == .connected && account.identity == Self.workIdentity)
+        #expect(try bench.saved(account.id) == "access-new")
+        #expect(bench.kept == bench.named)
+        await bench.quit()
+    }
+
+    @Test("An account removed while its reconnect is being saved is gone, with both its sign-ins")
+    func removedWhileItIsSaved() async throws {
+        let bench = try await SignInBench(holding: [CutShortSignInTests.account(Self.work, .connected, Self.workIdentity)], signIns: [Self.workSignIn])
+        bench.mac.keychain.hold()
+        bench.reconnect(Self.work, .granting("new"))
+        try await bench.asked()
+        bench.provider.answer(Self.workIdentity)
+        try await bench.until("the sign-in was in the Keychain") { bench.mac.keychain.isHolding }
+        #expect(bench.coordinator.removeAccount(Self.work) == nil)
+        #expect(bench.coordinator.activeFlow == nil)
+        bench.mac.keychain.letGo()
+        await bench.settled()
+        #expect(bench.catalog.accounts == [] && bench.kept == [])
+        #expect(bench.coordinator.pendingConnectedAnnouncement == nil)
+        #expect(try await bench.lost() == [])
+        await bench.quit()
+    }
+
+    @Test("A sign-in that the locked Keychain refuses leaves the account the one it had, and its grant is ended", arguments: [true, false])
+    func theKeychainIsLocked(isAdd: Bool) async throws {
+        let bench = try await SignInBench(holding: [CutShortSignInTests.account(Self.work, .connected, Self.workIdentity)], signIns: [Self.workSignIn])
+        if isAdd { bench.add("Home", .granting("new")) } else { bench.reconnect(Self.work, .granting("new")) }
+        try await bench.asked()
+        bench.mac.items.refuse([.write])
+        bench.provider.answer(isAdd ? Self.otherIdentity : Self.workIdentity)
+        try await bench.until("the sign-in failed") { bench.coordinator.activeFlow == .failed(.storageUnavailable) }
+        await bench.settled()
+        #expect(bench.catalog.accounts.map(\.name) == ["Work"] && bench.catalog.accounts.map(\.status) == [.connected])
+        #expect(bench.kept == bench.named)
+        #expect(try bench.saved(Self.work) == "claude-access-1")
+        #expect(try await bench.lost() == [])
+        await bench.quit()
+    }
+}
