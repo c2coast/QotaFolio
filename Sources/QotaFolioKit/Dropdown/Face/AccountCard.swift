@@ -7,10 +7,9 @@ import SwiftUI
 /// person's name for the account, the plan, and a row for each limit as Kit says it at the panel's moment, with its
 /// verdict, and Kit's sentence when the newest asking brought no reading. A compact one is a line: the mark, the name,
 /// a note, and the bar and percent of the one limit Kit names for a line, with that limit's name under the bar when it is
-/// not the week, or the step the account waits for in their place. On every face a note that warns, "Back at" and
-/// "runs out", has more weight than "As of", which only says how old a reading is. Nothing on it directs. Behind a click
-/// the card grows in place to show, under its rows, the account's week as the Ceiling graph with its two sentences, then
-/// its plan and spend, with its chrome pinned.
+/// not the week, or the step the account waits for in their place. A note that warns has more weight than "As of", which
+/// only says how old a reading is. Nothing on it directs. Behind a click the card grows in place to show, under its rows,
+/// the account's week as the Ceiling graph with its two sentences, then its plan and spend, with its chrome pinned.
 ///
 /// One header serves every face, so the mark and the name stay the same views while the card opens or the density
 /// changes: they move down together by the few points the header is taller, and the mark grows. Everything else belongs
@@ -235,8 +234,8 @@ struct AccountCard: View {
     }
 
     /// The note. One that warns has the name's ink and a heavier letter, so that it is told from a time without its
-    /// colour. It is the same on every face, because the header is one view and a warning that paled as its card
-    /// opened would read as a change in the account.
+    /// colour. It has that weight on every face, because a warning that paled as its card opened would read as a change
+    /// in the account.
     private func note(_ note: AccountNow.Note) -> some View {
         let warning = if case .warning = note { true } else { false }
         return Text(note.words)

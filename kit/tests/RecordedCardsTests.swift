@@ -60,8 +60,8 @@ struct RecordedCardsTests {
         #expect(shown == Self.lines[name])
     }
 
-    /// The cards whose line names its limit, by hand off `lines` and each recording's `says.txt`: the ones whose bar is
-    /// not `Weekly`. After the word, what the card's spoken sentence says of that limit, copied from `says.txt`.
+    /// Of these four recordings, the cards whose line names its limit, by hand off each one's `says.txt`: the ones whose
+    /// bar is not `Weekly`. After the word, what the card's spoken sentence says of that limit, copied from `says.txt`.
     static let words: [String: [String]] = [
         "face": ["Spare: Session | Session, 100% used,"],
         "mixed": ["Personal Claude: Session | Session, 100% used,"],

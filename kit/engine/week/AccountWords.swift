@@ -48,8 +48,8 @@ extension AccountNow {
         reading?.rows.first { $0.limit == usedUp?.limit } ?? reading?.rows.first
     }
 
-    /// Which limit a line's bar is, by the title of that limit's row, "Session". None when it is the week: a line
-    /// without a word is the week. VoiceOver hears the same title before the same percent, in `spoken`.
+    /// Which limit a line's bar is, by the title of that limit's row, "Session". None when it is the week, so a bar
+    /// without a word is the week's, and none while there are no numbers.
     public var lineWord: String? {
         guard let lineRow, lineRow.limit != .week else { return nil }
         return lineRow.title

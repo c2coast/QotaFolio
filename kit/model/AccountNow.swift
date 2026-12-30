@@ -45,8 +45,9 @@ public struct AccountNow: Sendable {
         case signIn, openSettings, askAgain
     }
 
-    /// The one thing said of the account beside its name, as what a surface has to tell apart: that nothing of it
-    /// can be used, or soon cannot, or only how old its numbers are. A warning is drawn with more weight than a time.
+    /// The one thing said of the account beside its name, as what a surface has to tell apart: that it is used
+    /// up or that its line's limit runs out, or only how old its numbers are. A warning is drawn with more weight than a
+    /// time.
     public enum Note: Hashable, Sendable {
         /// "Back at Thu 14:52", "Spent", or a line's "runs out Thu 20:00".
         case warning(String)

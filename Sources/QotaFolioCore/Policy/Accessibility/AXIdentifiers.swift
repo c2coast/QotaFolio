@@ -4,7 +4,6 @@ public nonisolated enum AXIdentifiers {
     public static let statusItem = "qotafolio.statusItem"
     public static let panel = "qotafolio.panel"
     public static let accountList = "qotafolio.accounts.list"
-    /// The line after the fifth card, where the menu bar's batteries end.
     public static let batteriesEnd = "qotafolio.accounts.batteriesEnd"
     public static let catalogRecoveryAdvisory = "qotafolio.catalog.recoveryAdvisory"
     public static let authHeading = "qotafolio.auth.add.heading"
@@ -37,9 +36,7 @@ public nonisolated enum AXIdentifiers {
     public static let removeCancel = "qotafolio.account.remove.cancel"
     public static let footerAddAccount = "qotafolio.footer.addAccount"
     public static let footerRefresh = "qotafolio.footer.refresh"
-    /// Compact Cards in the footer's `…` menu.
     public static let footerCompactCards = "qotafolio.footer.compactCards"
-    /// The same switch in view, beside `+`.
     public static let footerCompactCardsButton = "qotafolio.footer.compactCardsButton"
     public static let footerSettings = "qotafolio.footer.settings"
     public static let footerQuit = "qotafolio.footer.quit"

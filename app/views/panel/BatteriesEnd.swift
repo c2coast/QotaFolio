@@ -8,9 +8,7 @@ import SwiftUI
 /// It is drawn behind the sixth card, over its top edge, inside the gap that the list leaves there, so it takes no height
 /// and no card moves for it. The gap is the reach of its tooltip, and to VoiceOver it is a text of its own.
 struct BatteriesEnd: View {
-    /// The space between the two cards.
     let gap: Double
-    /// How many accounts have a battery.
     let count: Int
 
     @Environment(\.colorScheme) private var scheme
