@@ -123,6 +123,7 @@ final class ProductionAppRuntime {
             catalog: catalog,
             store: store,
             vault: vault,
+            removed: RemovedAccounts(catalog: catalog, store: record, files: edges.legacyFiles, log: log),
             makeSignInFlow: { ProviderSignIn.of($0).flow(signIns) },
             browser: browser,
             monotonic: monotonic,
@@ -369,6 +370,7 @@ final class ProductionAppRuntime {
         updater?.start(inUse: { [store, accountLifecycle] in store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
+        accountLifecycle.finishRemovals()
         // The deliverer watches the readings from here on, and asks the system for permission only
         // when an alert is first due.
         alerts.start()

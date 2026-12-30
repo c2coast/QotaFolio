@@ -4,9 +4,11 @@ import Store
 
 /// The folder of version 1.0.0's files that a launch reads, and whose it is, which says whether the app may change it.
 /// The Mac's own comes with the older folder of the builds before 1.0.0, which a launch never reads into the store.
+/// What the app changes in the two is in `app/recorder/LegacyFolders.swift`: each opening takes the email addresses out, and
+/// `RemovedAccounts` takes a removed account out.
 public nonisolated enum LegacyFiles: Sendable {
     /// The folder 1.0.0 left on this Mac, in the App Group's container, and `earlier`, the folder in the sandbox
-    /// container that the builds before 1.0.0 left, whose catalog only loses its email addresses.
+    /// container that the builds before 1.0.0 left.
     case left(URL, earlier: URL)
     /// A recording's, which the stage plays. It is a tracked folder of the repository, so it is only read.
     case recorded(URL)
@@ -14,6 +16,14 @@ public nonisolated enum LegacyFiles: Sendable {
     var folder: URL {
         switch self {
         case .left(let folder, _), .recorded(let folder): folder
+        }
+    }
+
+    /// The folders that the app may change.
+    var ours: [URL] {
+        switch self {
+        case .left(let folder, let earlier): [folder, earlier]
+        case .recorded: []
         }
     }
 }
@@ -51,13 +61,11 @@ public extension UsageRecord {
                     return nil
                 }
             }
-            if case .left(let folder, let earlier) = legacy {
-                for folder in [folder, earlier] {
-                    do {
-                        try Recorder.forgetAddresses(in: folder)
-                    } catch {
-                        log.error("An earlier version's catalog may still hold an email address, and the next launch tries again: \(String(describing: error), privacy: .private)")
-                    }
+            for folder in legacy.ours {
+                do {
+                    try Recorder.forgetAddresses(in: folder)
+                } catch {
+                    log.error("An earlier version's catalog may still hold an email address, and the next launch tries again: \(String(describing: error), privacy: .private)")
                 }
             }
             return (recorder, try await UsageRecord.open(recorder, now: now, log: log))

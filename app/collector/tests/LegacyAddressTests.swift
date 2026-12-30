@@ -218,7 +218,7 @@ struct LegacyAddressTests {
 /// How version 1.0.0 read its catalog, from its own source at the tag `v1.0.0`: `trustedCatalogFile` of CatalogFileIO.swift
 /// for the file, `AccountCatalogCodec.decode` for the rules, `AccountRecord.init(from:)` for a row, and
 /// `ProviderAccountIdentity`, whose decoder the compiler wrote, for an identity.
-private enum FirstVersion {
+enum FirstVersion {
     struct Corrupt: Error {}
 
     struct Wrapped: Decodable, Hashable { let rawValue: UUID }
