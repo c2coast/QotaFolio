@@ -2,7 +2,8 @@ import Foundation
 import Kit
 
 /// The Ceiling graph of one week picture at one size: everything to be drawn, in the chart's own
-/// points, with no colour and no font. The view strokes it; the tests read it.
+/// points, with no colour and no font. The view strokes it; the tests read it. It follows the chart page, a web page:
+/// `CeilingTests` holds its time axis to the page's folds, and `ChartPageTests` the week it draws.
 ///
 /// The line is the work done this week, which never falls. What the account can hold is a ceiling
 /// that steps up when a banked reset gives points back. The model's week sits on the same scale at
