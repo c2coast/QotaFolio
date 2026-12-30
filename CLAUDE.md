@@ -43,4 +43,4 @@ A change says what it built where the next session that works on it will read it
 - A new rule is a check in `checks/`, whose breach says what to do instead.
 - What proves the change is a row of `checks/proofs.json`, and a recipe of the verify skill when a person sees the change.
 
-This page takes nothing from it. `make check` refuses a line added here by a branch that changes the product or its tools.
+This page takes nothing from it. `make check` refuses a sentence added here by a branch that changes the product or its tools.
