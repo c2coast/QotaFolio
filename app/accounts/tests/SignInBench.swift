@@ -133,7 +133,7 @@ final class SignInBench {
 
     /// Presses Escape while a sign-in is under way.
     func escape() {
-        coordinator.cancelActiveFlow(.escape)
+        coordinator.cancelActiveFlow()
     }
 
     /// Stops the vault where it is until the test lets it go, as a Keychain that does not answer does. The provider's answer

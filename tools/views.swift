@@ -81,7 +81,7 @@ let moments = [
     func beginAddFlow() {}
     func submitAdd(name: String, provider: Provider) -> AddFlowRefusal? { nil }
     func beginReauth(_ id: AccountID) -> AccountReconnectRefusal? { nil }
-    func cancelActiveFlow(_ reason: FlowDismissalReason) {}
+    func cancelActiveFlow() {}
     func acknowledgeFailure() {}
     func retryActiveFlow() {}
     func requestNewDeviceCode() {}

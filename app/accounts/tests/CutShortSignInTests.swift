@@ -137,6 +137,21 @@ struct CutShortSignInTests {
         if !isQuit { await bench.quit() }
     }
 
+    /// Uninstall deletes every sign-in, and Settings' other tabs stay live while it does.
+    @Test("A sign-in under way while every sign-in is deleted is not kept, and its step leaves the screen with nothing to dismiss")
+    func everySignInIsDeleted() async throws {
+        let bench = try await SignInBench()
+        bench.add("Work", .granting("new"))
+        try await bench.asked()
+        _ = await bench.vault.endEveryGrant()
+        bench.provider.answer(Self.workIdentity)
+        await bench.settled()
+        #expect(bench.coordinator.activeFlow == nil)
+        #expect(bench.kept == [] && bench.named == [] && bench.catalog.pendingReservationCount == 0)
+        #expect(await bench.ended() == ["refresh-new"])
+        await bench.quit()
+    }
+
     // MARK: - A reconnect
 
     /// Work asks for a sign-in: its own was refused, or its item is gone from the Keychain, and then the list knows no
@@ -344,12 +359,12 @@ struct CutShortSignInTests {
         let bench = try await SignInBench()
         let refusal = DeviceCodeStartFailure.rateLimited(retryAt: bench.clock.now + .seconds(30))
         bench.add("Work", .failing(.startFailed(refusal)))
-        try await bench.until("the sign-in failed") { bench.coordinator.activeFlow == .failed(.startFailed(refusal)) }
+        try await bench.until("the sign-in failed") { bench.coordinator.activeFlow == .failed(.signIn(.startFailed(refusal))) }
         #expect(bench.kept == [] && bench.named == [])
 
         bench.clock.advance(by: .seconds(29))
         bench.retry(.granting("new"))
-        #expect(bench.coordinator.activeFlow == .failed(.startFailed(refusal)))
+        #expect(bench.coordinator.activeFlow == .failed(.signIn(.startFailed(refusal))))
         bench.clock.advance(by: .seconds(1))
         bench.coordinator.retryActiveFlow()
         try await bench.asked()

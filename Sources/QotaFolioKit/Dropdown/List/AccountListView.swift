@@ -235,7 +235,7 @@ public struct AccountListView: View {
             canMoveUp: index > 0,
             canMoveDown: index < accounts.count - 1,
             mutationBlocked: catalog.loadState == .unreadable,
-            flowBlocked: renderableFlow(addFlow.activeFlow) != nil,
+            flowBlocked: addFlow.activeFlow != nil,
             rename: { accountPrompt.ask(.rename(account.id)) },
             reconnect: { reconnect(account.id) },
             moveToTop: { move(account: account, toGap: 0, in: accounts) },

@@ -50,21 +50,19 @@ import SwiftUI
 /// Which surface is holding the add flow, as the panel has to decide it.
 ///
 /// **Three answers, and the third is the one a Bool cannot give.** "Is this panel holding the
-/// flow?" and "is the other surface holding it?" are not each other's negation. A phase that no
-/// surface draws is a real third state — `.connected` and a cancelled flow both read that way —
-/// and answering the second question with the first question's `false` is how a panel hands a
-/// flow to a surface that has nothing to show, on the very success it exists to announce.
+/// flow?" and "is the other surface holding it?" are not each other's negation: no flow is a real
+/// third state, and answering the second question with the first question's `false` is how a panel
+/// hands a flow to a surface that has nothing to show.
 ///
-/// The order of the two facts is the point. Renderability is asked first, of the phase, which is
-/// the panel's own knowledge. Whether the Settings window has the flow is the other surface's
-/// report about itself, and it decides only which of two surfaces holds a flow that exists at all.
-/// A surface claiming a flow that draws nothing cannot take the panel off screen.
+/// The order of the two facts is the point. Whether there is a flow is asked first, which is the
+/// panel's own knowledge. Whether the Settings window has it is the other surface's report about
+/// itself, and it decides only which of two surfaces holds a flow that exists at all.
 nonisolated enum AddFlowSurface: Equatable, Sendable {
     /// This panel is drawing the flow, and it is what a browser sends the user back to.
     case thisPanel
     /// The Settings sheet is drawing it, so a handover has somewhere to arrive.
     case otherSurface
-    /// Nobody is drawing it. There is nothing to hand over and nothing to come back to.
+    /// No flow is open. There is nothing to hand over and nothing to come back to.
     case noSurface
 }
 
@@ -74,7 +72,7 @@ nonisolated func surfaceHoldingAddFlow(
     _ flow: AccountFlowPhase?,
     settingsIsPresentingAddFlow: Bool
 ) -> AddFlowSurface {
-    guard renderableFlow(flow) != nil else { return .noSurface }
+    guard flow != nil else { return .noSurface }
     return settingsIsPresentingAddFlow ? .otherSurface : .thisPanel
 }
 
@@ -354,8 +352,8 @@ nonisolated func surfaceHoldingAddFlow(
 
     /// The moment a browser hands the transaction back, as the panel sees it.
     ///
-    /// Two moments, and the second is the same fact seen earlier. A flow that has just become
-    /// renderable on the OTHER surface is a flow this panel has handed over, and the panel goes
+    /// Two moments, and the second is the same fact seen earlier. A flow that has just begun
+    /// on the OTHER surface is a flow this panel has handed over, and the panel goes
     /// with it. Without that, pressing Add Account in the panel while Settings is open leaves the
     /// panel sitting there answering with the account list the user already had, while the naming
     /// step they asked for is in a window behind it.
@@ -364,9 +362,9 @@ nonisolated func surfaceHoldingAddFlow(
         let current = addFlow.activeFlow
         lastObservedFlowPhase = current
 
-        // A flow that has just become renderable, on a surface that is not this one. Both facts
+        // A flow that has just begun, on a surface that is not this one. Both facts
         // are in `addFlowSurface`, which reads the phase this line already put in `current`.
-        if renderableFlow(previous) == nil, addFlowSurface == .otherSurface {
+        if previous == nil, addFlowSurface == .otherSurface {
             handTheFlowToItsSurface()
             return
         }
@@ -409,13 +407,10 @@ nonisolated func surfaceHoldingAddFlow(
     /// promise whether the answer was yes or no.
     ///
     /// A flow the user cancelled does not count. Cancelling is done from the panel, so the panel
-    /// is already in front of them, and `.cancelled` on the storing path is the same event
-    /// arriving by a different road.
+    /// is already in front of them, and a cancelled flow has no phase.
     ///
-    /// This answers **when**, and only when. `.connected` is a hand-back like any other — the
-    /// browser did return the transaction, and it returned a completed one. Where the user is put
-    /// afterwards is `addFlowSurface`'s question, and the two are not interchangeable: every
-    /// renderable phase here has a surface holding it and `.connected` has none.
+    /// This answers **when**, and only when. Where the user is put afterwards is
+    /// `addFlowSurface`'s question.
     nonisolated static func isBrowserHandback(
         from previous: AccountFlowPhase?,
         to current: AccountFlowPhase?
@@ -428,10 +423,8 @@ nonisolated func surfaceHoldingAddFlow(
         }
 
         switch current {
-        case .exchanging?, .storing?, .connected?:
+        case .exchanging?, .storing?, .failed?:
             return true
-        case .failed(let failure)?:
-            return failure != .cancelled
         default:
             return false
         }
@@ -459,13 +452,7 @@ nonisolated func surfaceHoldingAddFlow(
             handTheFlowToItsSurface()
 
         case .noSurface:
-            // The browser handed back a transaction that is already over. `.connected` arrives
-            // this way: the hand-back is real, and what it handed back is a finished add that no
-            // surface draws, because the new row and the announcement are the success signal.
-            // There is nowhere to send the user and nothing to bring forward, so the screen is
-            // left exactly as it is — a panel that is open stays open, on the success it exists
-            // to announce. Hiding it here and calling for a surface with nothing on it would take
-            // the app off screen at the best moment it has.
+            // The flow is over, so there is nowhere to send the user and nothing to bring forward.
             break
 
         case .thisPanel:

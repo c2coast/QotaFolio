@@ -39,8 +39,7 @@ public nonisolated func joinFlight<Success: Sendable>(
 
 /// The same escape, for a flight that cannot fail.
 ///
-/// `CancellationError` is then the only thing this can throw, which is why the call sites for a
-/// `Task<Void, Never>` read `try? await joinFlight(…)`: there is no other error to swallow.
+/// `CancellationError` is then the only thing this can throw.
 public nonisolated func joinFlight<Success: Sendable>(
     _ task: Task<Success, Never>
 ) async throws -> Success {

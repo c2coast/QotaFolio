@@ -234,7 +234,7 @@ final class ProductionAppRuntime {
                 accountLifecycle.acknowledgeFailure()
                 return true
             case .some:
-                accountLifecycle.cancelActiveFlow(.escape)
+                accountLifecycle.cancelActiveFlow()
                 return true
             case nil:
                 return false

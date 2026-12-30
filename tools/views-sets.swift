@@ -179,10 +179,10 @@ struct Step {
     ] + failures.map { name, provider, failure in Step(name: "failed-\(name)", provider: provider) { _ in .failed(failure) } }
 
     private static let failures: [(String, Provider, AccountFlowFailure)] = [
-        ("browser", .anthropic, .browserOpenFailed), ("start-limited", .openai, .startFailed(.rateLimited(retryAt: nil))),
-        ("start-unavailable", .openai, .startFailed(.unavailable)), ("start-transport", .openai, .startFailed(.transport)),
-        ("deadline", .anthropic, .deadlineExpired), ("deadline-code", .openai, .deadlineExpired), ("denied", .anthropic, .denied),
-        ("listener", .anthropic, .listenerUnavailable), ("exchange", .anthropic, .exchangeFailed), ("scope", .anthropic, .scopeNotGranted),
+        ("browser", .anthropic, .signIn(.browserOpenFailed)), ("start-limited", .openai, .signIn(.startFailed(.rateLimited(retryAt: nil)))),
+        ("start-unavailable", .openai, .signIn(.startFailed(.unavailable))), ("start-transport", .openai, .signIn(.startFailed(.transport))),
+        ("deadline", .anthropic, .signIn(.deadlineExpired)), ("deadline-code", .openai, .signIn(.deadlineExpired)), ("denied", .anthropic, .signIn(.denied)),
+        ("listener", .anthropic, .signIn(.listenerUnavailable)), ("exchange", .anthropic, .signIn(.exchangeFailed)), ("scope", .anthropic, .signIn(.scopeNotGranted)),
         ("store", .anthropic, .storeFailed), ("already-connected", .anthropic, .alreadyConnected(accountName: "Work")),
         ("another-account", .anthropic, .anotherAccount(accountName: "Work")), ("keychain", .anthropic, .storageUnavailable),
     ]

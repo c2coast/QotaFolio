@@ -55,7 +55,7 @@ public struct AuthProgressStep: View {
             "Finishing sign-in…"
         case .storing:
             "Saving sign-in…"
-        case .naming, .waitingInBrowser, .awaitingDeviceCode, .connected, .failed:
+        case .naming, .waitingInBrowser, .awaitingDeviceCode, .failed:
             "Starting sign-in…"
         }
     }

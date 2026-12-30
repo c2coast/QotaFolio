@@ -30,7 +30,7 @@ public nonisolated enum PanelBody: Equatable, Sendable {
 /// outranks it and the prompt disappears with the row it was about.
 public nonisolated func panelBody(
     loadState: CatalogLoadState,
-    hasRenderableFlow: Bool,
+    hasAddFlow: Bool,
     hasAccountPrompt: Bool,
     accountCount: Int,
     visibleAccountCount: Int
@@ -40,11 +40,11 @@ public nonisolated func panelBody(
         // The row count is deliberately not consulted. A catalog that could not be read holds no
         // rows worth counting, and an empty list drawn here would be the app asserting the one
         // thing a failed read cannot assert.
-        return hasRenderableFlow ? .addFlow : .catalogUnavailable
+        return hasAddFlow ? .addFlow : .catalogUnavailable
     case .loading:
-        return hasRenderableFlow ? .addFlow : .loading
+        return hasAddFlow ? .addFlow : .loading
     case .missing, .loaded:
-        if hasRenderableFlow { return .addFlow }
+        if hasAddFlow { return .addFlow }
         if accountCount == 0 { return .noAccounts }
         if hasAccountPrompt { return .accountPrompt }
         return visibleAccountCount == 0 ? .noVisibleAccounts : .accounts

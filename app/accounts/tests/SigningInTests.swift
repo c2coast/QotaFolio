@@ -57,11 +57,11 @@ struct SigningInTests {
     func aFailureStays() async throws {
         let bench = try await Self.holdingWork()
         bench.add("Personal", .failing(.denied))
-        try await bench.until("the sign-in failed") { bench.coordinator.activeFlow == .failed(.denied) }
+        try await bench.until("the sign-in failed") { bench.coordinator.activeFlow == .failed(.signIn(.denied)) }
         await bench.settled()
         bench.coordinator.beginAddFlow()
         #expect(bench.coordinator.beginReauth(Self.work) == .anotherAccountFlowIsOpen)
-        #expect(bench.coordinator.activeFlow == .failed(.denied))
+        #expect(bench.coordinator.activeFlow == .failed(.signIn(.denied)))
 
         bench.coordinator.acknowledgeFailure()
         #expect(bench.coordinator.activeFlow == nil)

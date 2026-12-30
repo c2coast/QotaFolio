@@ -8,3 +8,11 @@
 // 1.21.0 also draws a battery for every account of that list, and macOS may hide a menu-bar item
 // that wide.
 public nonisolated let qotaFolioMaximumAccounts = 20
+
+/// How many accounts the list holds against the cap: its rows, and the adds under way, which have no row yet.
+public nonisolated func occupancy(
+    accountCount: Int,
+    pendingReservationCount: Int
+) -> Int {
+    accountCount + pendingReservationCount
+}

@@ -10,8 +10,6 @@ public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> Strin
         "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
         "QotaFolio cannot read your account list right now. This account was not added."
-    case .accountCouldNotBeReserved:
-        "QotaFolio could not start adding this account. Press Continue again in a moment."
     }
 }
 

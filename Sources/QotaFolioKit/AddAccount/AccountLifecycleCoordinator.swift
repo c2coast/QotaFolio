@@ -111,7 +111,6 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
 
     public func beginAddFlow() {
         guard accountChangesAreOpen else { return }
-        clearNonrenderableCancelledFlowIfNeeded()
         guard activeFlow == nil else { return }
 
         beginProviderIdentityBackfill(ProviderIdentityEnrollment.awaitingIdentity(in: catalog.accounts))
@@ -160,10 +159,9 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
             context?.reservationHeld = true
         } catch AccountCatalogError.accountLimitReached {
             return refuseAddSubmission(.accountLimitReached)
-        } catch AccountCatalogError.catalogUnreadable {
-            return refuseAddSubmission(.accountListUnreadable)
         } catch {
-            return refuseAddSubmission(.accountCouldNotBeReserved)
+            // `AccountCatalogError.catalogUnreadable`, the one other error the list throws.
+            return refuseAddSubmission(.accountListUnreadable)
         }
 
         setPhase(.starting)
@@ -183,7 +181,6 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         guard accountChangesAreOpen else {
             return .accountChangesAreClosed
         }
-        clearNonrenderableCancelledFlowIfNeeded()
         guard activeFlow == nil else { return .anotherAccountFlowIsOpen }
         guard catalog.loadState != .unreadable else { return .accountListUnreadable }
         guard let account = catalog.accounts.first(where: { $0.id == id }) else {
@@ -207,11 +204,9 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// grant that the provider gave is dropped, or ended there when `mayEnd` says so. "Saving sign-in…" is the write alone
     /// and offers no Cancel, and a cancel that comes there all the same, from Escape or a quit, changes nothing: the write
     /// and the row belong together.
-    public func cancelActiveFlow(_ reason: FlowDismissalReason) {
+    public func cancelActiveFlow() {
         guard activeFlow != .storing else { return }
-        switch reason {
-        case .userCancel, .escape, .quit: endFlow()
-        }
+        endFlow()
     }
 
     private func endFlow() {
@@ -253,8 +248,8 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
             browserOpenTask?.cancel()
             setPhase(.starting)
             startAttempt()
-        case .some(.failed(.deadlineExpired)),
-             .some(.failed(.startFailed)):
+        case .some(.failed(.signIn(.deadlineExpired))),
+             .some(.failed(.signIn(.startFailed))):
             restartTerminalFlow()
         default:
             return
@@ -351,7 +346,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     ) async {
         accountChangesAreClosedForQuit = true
         identityBackfillTask?.cancel()
-        cancelActiveFlow(.quit)
+        cancelActiveFlow()
 
         let drain = Task { @MainActor [weak self, vault] in
             // The attempts first, because one that the list could not take leaves a deletion.
@@ -435,11 +430,11 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         } catch let refused as Refused {
             finishFailed(refused.failure, channel: channel)
         } catch let error as OAuthLoginError {
-            finishFailed(mapLogin(error), channel: channel)
+            finishFailed(.signIn(error), channel: channel)
         } catch let error as TokenVaultError {
             finishFailed(mapVault(error), channel: channel)
         } catch is CancellationError {
-            finishFailed(.cancelled, channel: channel)
+            finishFailed(nil, channel: channel)
         } catch {
 #if DEBUG
             assertionFailure("performStore threw outside its closed error vocabulary: \(type(of: error))")
@@ -520,11 +515,14 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         !ProviderIdentityEnrollment.mayBeListed(identity, provider: provider, in: catalog.accounts)
     }
 
+    /// Ends an attempt that brought no account. With no failure there is nothing to say, and the step leaves the screen: the
+    /// sign-in was cancelled, or its account was removed under it, as Uninstall does.
     private func finishFailed(
-        _ failure: AccountFlowFailure,
+        _ failure: AccountFlowFailure?,
         channel: Channel
     ) {
         guard channel.id == attempt else { return }
+        guard let failure else { return endFlow() }
         closePhaseChannel(channel)
         releaseReservationIfNeeded()
         setPhase(.failed(failure))
@@ -607,31 +605,13 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         }
     }
 
-    private func mapLogin(_ error: OAuthLoginError) -> AccountFlowFailure {
-        switch error {
-        case .browserOpenFailed:
-            .browserOpenFailed
-        case .startFailed(let failure):
-            .startFailed(failure)
-        case .deadlineExpired:
-            .deadlineExpired
-        case .denied:
-            .denied
-        case .listenerUnavailable:
-            .listenerUnavailable
-        case .exchangeFailed:
-            .exchangeFailed
-        case .scopeNotGranted:
-            .scopeNotGranted
-        }
-    }
-
-    private func mapVault(_ error: TokenVaultError) -> AccountFlowFailure {
+    /// What the person reads of the vault's refusal, or nil when the account was removed under the sign-in.
+    private func mapVault(_ error: TokenVaultError) -> AccountFlowFailure? {
         switch error {
         case .providerMismatch:
             return .storeFailed
         case .accountRemoved:
-            return .cancelled
+            return nil
         case .storageTemporarilyUnavailable:
             return .storageUnavailable
         case .temporarilyUnavailable,
@@ -683,21 +663,9 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         openPhaseChannel = nil
     }
 
-    /// Writes a reported phase into the live flow, except the one that is not a state.
-    ///
-    /// `.connected` is transient by declaration — see the case's own comment in `AuthFlow.swift`.
-    /// It is reported like every other phase, and it is never left in `activeFlow`,
-    /// because the finalize that follows it appends the row and sets the announcement, and those
-    /// two together are the success signal. A `.connected` sitting in the flow would be a success
-    /// step drawn over the account list it just added to.
-    ///
-    /// This is where that rule is enforced. Nothing downstream depends on it: the panel decides
-    /// from what a phase renders, so a `.connected` that did reach `activeFlow` would leave every
-    /// surface where it stood.
+    /// Writes a phase into the flow. With no flow open there is nothing to write it into.
     private func setPhase(_ phase: AccountFlowPhase) {
         guard context != nil else { return }
-        if case .connected = phase { return }
-
         activeFlow = phase
     }
 
@@ -793,19 +761,13 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     // The gate the user sees and the gate this type enforces are the SAME instant, read off the same failure.
     // Nothing here mirrors the deadline, so the two cannot disagree and no code has to keep them in step.
     private func retryIsAllowedNow() -> Bool {
-        guard case .some(.failed(.startFailed(.rateLimited(.some(let retryAt))))) = activeFlow else { return true }
+        guard case .some(.failed(.signIn(.startFailed(.rateLimited(.some(let retryAt)))))) = activeFlow else { return true }
         return monotonic.now >= retryAt
     }
 
     private func failBeforeTask(_ failure: AccountFlowFailure) {
         releaseReservationIfNeeded()
         setPhase(.failed(failure))
-    }
-
-    private func clearNonrenderableCancelledFlowIfNeeded() {
-        if case .some(.failed(.cancelled)) = activeFlow {
-            clearFlow()
-        }
     }
 
     private func browserOpenDidFinish(_ identifier: UUID) {

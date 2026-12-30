@@ -17,8 +17,8 @@ struct SignInHoldTests {
         #expect(waiting.allSatisfy { $0.holdsAnUpdate })
     }
 
-    @Test("Naming an account in the panel, a sign-in that connected and one that failed hold nothing")
+    @Test("Naming an account in the panel and a sign-in that failed hold nothing")
     func holdsNothing() {
-        #expect(![AccountFlowPhase.naming, .connected, .failed(.denied), .failed(.deadlineExpired)].contains { $0.holdsAnUpdate })
+        #expect(![AccountFlowPhase.naming, .failed(.signIn(.denied)), .failed(.signIn(.deadlineExpired))].contains { $0.holdsAnUpdate })
     }
 }

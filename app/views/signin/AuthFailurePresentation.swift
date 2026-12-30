@@ -69,7 +69,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         now: ContinuousClock.Instant
     ) -> AuthFailurePresentation {
         switch failure {
-        case .browserOpenFailed:
+        case .signIn(.browserOpenFailed):
             // On this path the listener and the transaction are already dead, so retry is the ONLY affordance.
             return retryPresentation(
                 title: "Couldn't open your browser",
@@ -78,7 +78,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .startFailed(.unavailable):
+        case .signIn(.startFailed(.unavailable)):
             return AuthFailurePresentation(
                 title: "Device-code sign-in is turned off",
                 detail: "QotaFolio can't add this \(providerName) account until its security setting or workspace policy changes.",
@@ -88,7 +88,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 retryWindow: nil
             )
 
-        case .startFailed(.rateLimited(let retryAt)):
+        case .signIn(.startFailed(.rateLimited(let retryAt))):
             // The retry affordance is DISABLED for a known countdown; the coordinator never auto-retries.
             // The deadline is the provider's own, carried by the failure. It is read, never computed.
             let countdown = RetryCountdown(deadline: retryAt)
@@ -104,7 +104,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 retryWindow: countdown.state(at: now)
             )
 
-        case .startFailed(.transport):
+        case .signIn(.startFailed(.transport)):
             return retryPresentation(
                 title: "Couldn't reach \(providerName)",
                 detail: "Check your connection and try again.",
@@ -112,7 +112,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .deadlineExpired:
+        case .signIn(.deadlineExpired):
             if steps == .deviceCode {
                 return AuthFailurePresentation(
                     title: "This sign-in request expired",
@@ -130,7 +130,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .denied:
+        case .signIn(.denied):
             return retryPresentation(
                 title: "Sign-in was denied",
                 detail: "Start over when you're ready.",
@@ -138,7 +138,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .listenerUnavailable:
+        case .signIn(.listenerUnavailable):
             return retryPresentation(
                 title: "Couldn't start the local sign-in listener",
                 detail: "Try again. If this persists, check the app's network permissions.",
@@ -146,7 +146,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .exchangeFailed:
+        case .signIn(.exchangeFailed):
             return retryPresentation(
                 title: "Couldn't complete sign-in",
                 detail: "The authorization code can't be reused. Start over.",
@@ -154,7 +154,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .scopeNotGranted:
+        case .signIn(.scopeNotGranted):
             // The provider signed the user in and withheld the one permission QotaFolio asks
             // for. "Try again" is the wrong instruction — the same flow grants the same
             // nothing — so the action names what has to change instead.
@@ -206,17 +206,6 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 detail: "Unlock your Mac and try again so QotaFolio can save your sign-in.",
                 actionTitle: "Try again",
                 steps: steps
-            )
-
-        case .cancelled:
-            // `renderableFlow` drops this phase before it reaches a view. The projection stays total.
-            return AuthFailurePresentation(
-                title: "",
-                detail: "",
-                supporting: nil,
-                actionTitle: "",
-                action: .none,
-                retryWindow: nil
             )
         }
     }

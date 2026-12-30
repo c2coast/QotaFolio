@@ -31,13 +31,10 @@ public nonisolated func spokenDeviceCode(_ userCode: String) -> String {
 /// The app's own grain agrees: `AuthProgressStep` renders all three progress phases from one view,
 /// because they are one step.
 ///
-/// `.connected` is silent for a different reason: it has an owner. `AddFlowPresenting`'s
+/// A sign-in that ends well has no step, and its sentence has an owner. `AddFlowPresenting`'s
 /// `pendingConnectedAnnouncement` is set on every completed add and consumed atomically by whoever
 /// is on screen, which is what makes one add produce exactly one "connected" — never zero, never
-/// stale, never twice. A sentence here would be the third producer of that announcement, arriving
-/// from a new direction, and `consumeConnectedAnnouncement` exists to prevent exactly that.
-/// `renderableFlow` already drops the phase before it reaches a view; this returns nil so the
-/// projection stays total and says WHY rather than relying on a caller to remember.
+/// stale, never twice.
 ///
 /// - Parameters:
 ///   - phase: the step that has just arrived.
@@ -75,14 +72,6 @@ public nonisolated func addFlowArrivalAnnouncement(
         return "Enter this code on the \(provider.name) authorization page in your browser: \(spokenDeviceCode(userCode))"
 
     case .exchanging, .storing:
-        return nil
-
-    case .connected:
-        return nil
-
-    case .failed(.cancelled):
-        // The user cancelled, from a control on this surface, so they already know. `renderableFlow`
-        // drops this phase before any view sees it.
         return nil
 
     case .failed(let failure):

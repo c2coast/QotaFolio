@@ -82,8 +82,8 @@ public struct PanelContentView: View {
         }
         .onChange(of: addFlow.activeFlow) { previous, current in
             guard store.isPanelVisible,
-                  renderableFlow(previous) != nil,
-                  renderableFlow(current) == nil
+                  previous != nil,
+                  current == nil
             else { return }
             AccessibilityAnnouncer.layoutChanged()
         }
@@ -92,7 +92,7 @@ public struct PanelContentView: View {
     @ViewBuilder private var content: some View {
         switch panelBody(
             loadState: catalog.loadState,
-            hasRenderableFlow: panelPresentsAddFlow(
+            hasAddFlow: panelPresentsAddFlow(
                 addFlow.activeFlow,
                 settingsIsPresentingAddFlow: settingsIsPresentingAddFlow
             ),

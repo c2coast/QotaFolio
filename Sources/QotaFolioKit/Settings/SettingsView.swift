@@ -130,7 +130,7 @@ public struct SettingsView: View {
             get: { isPresented },
             set: { [addFlow] presented in
                 guard !presented else { return }
-                addFlow.cancelActiveFlow(.userCancel)
+                addFlow.cancelActiveFlow()
             }
         )
     }
