@@ -10,6 +10,7 @@ public nonisolated enum LaunchSweep {
     @MainActor
     public static func run(catalog: any AccountCataloging, vault: QotaFolioTokenVault) async -> [AccountID: CredentialRevision] {
         guard let records = records(from: catalog.accounts) else {
+            for account in catalog.accounts { _ = try? await vault.reference(for: account.id) } // logs each refused id
             catalog.setRecoveryAdvisory(.credentialStoreUnreachable)
             return [:]
         }

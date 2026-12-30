@@ -84,6 +84,44 @@ struct RefusedNamesTests {
         #expect(LaunchSweep.records(from: [work])?.map(\.reference) == [Self.kept])
         #expect(LaunchSweep.records(from: [work, home]) == nil)
     }
+
+    @Test("A launch on a loaded list that holds such an id deletes no sign-in, and says so in the advisory and the log")
+    func theStop() async {
+        let items = [Self.kept: Bench.fresh, Bench.item(Bench.home): Bench.fresh]
+        let store = InMemoryItemStore(items: items)
+        let catalog = LoadedList(accounts: [Account(id: Self.lowered, provider: .anthropic, name: "Home", order: 0,
+                                                    status: .connected, identity: nil)])
+        let lines = Lines()
+        _ = await LaunchSweep.run(catalog: catalog, vault: Bench.vault(store, catalog: ListeningCatalog(), log: lines))
+
+        #expect(store.items == items)
+        #expect(catalog.recoveryAdvisory == .credentialStoreUnreachable)
+        #expect(lines.line(coded: "credential.reference.refused") != nil)
+    }
+}
+
+/// A loaded list with the accounts it is given, which the real catalog's door would not let in. The sweep changes
+/// nothing of it but the advisory.
+@MainActor
+private final class LoadedList: AccountCataloging {
+    let accounts: [Account]
+    let pendingReservationCount = 0
+    let loadState = CatalogLoadState.loaded
+    private(set) var recoveryAdvisory: CatalogRecoveryAdvisory?
+
+    init(accounts: [Account]) { self.accounts = accounts }
+
+    func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) { recoveryAdvisory = advisory }
+    func reserveAddSlot(name: String, provider: Provider) throws -> AccountID { throw AccountCatalogError.catalogUnreadable }
+    func finalizeAdd(_ pendingID: AccountID, revision: CredentialRevision) throws {}
+    func releaseReservation(_ pendingID: AccountID) {}
+    func remove(_ id: AccountID) {}
+    func rename(_ id: AccountID, to name: String) {}
+    func reorder(_ orderedIDs: [AccountID]) {}
+    func markConnected(_ id: AccountID, revision: CredentialRevision) {}
+    func markNeedsReauthentication(_ id: AccountID, failedRevision: CredentialRevision?) {}
+    func recordProviderIdentity(_ identity: Account.ProviderIdentity?, inDoubt: Bool, for id: AccountID) {}
+    func drainPendingCommits() async {}
 }
 
 /// A sign-in that reports a phase as soon as it is asked for tokens.

@@ -159,5 +159,7 @@ struct StoredAccountsTests {
         #expect(AXIdentifiers.accountMoveUp(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveUp")
         #expect(AXIdentifiers.accountMoveDown(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveDown")
         #expect(SettingsAXIdentifiers.accountActions(home) == "qotafolio.settings.account.00000000-0000-4000-8000-00000000000b.actions")
+        #expect(SettingsAXIdentifiers.accountRefusal(home) == "qotafolio.settings.account.00000000-0000-4000-8000-00000000000b.refusal")
+        #expect(AXIdentifiers.accountMoveToTop(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.moveToTop")
     }
 }

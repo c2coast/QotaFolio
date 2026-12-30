@@ -56,7 +56,7 @@ public nonisolated enum CatalogLoadState: Equatable, Sendable { case loading; ca
 
 public nonisolated enum CatalogRecoveryAdvisory: Equatable, Sendable {
   case credentialsWithoutCatalog(count: Int)   // the Keychain ANSWERED: N sign-ins survive a missing or unreadable list — "do not re-authorize"
-  // The list is missing or unreadable AND the credential store could not be read. A SEPARATE CASE, not `count: Int?` —
+  // The list is missing or unreadable AND the credential store could not be read, or a loaded list's sweep could not run or finish. A SEPARATE CASE, not `count: Int?` —
   // these are different FACTS with different user instructions ("N survive" vs "we could not check; do NOT assume they are
   // gone"), an optional count forces the panel to branch inside the case anyway, AND it lets the panel render the survivors-copy with
   // a blank number: false reassurance with extra steps. Copy owned by the panel; NEVER a deletion, NEVER auto-repair.
