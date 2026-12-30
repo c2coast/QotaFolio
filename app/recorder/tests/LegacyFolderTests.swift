@@ -80,16 +80,40 @@ struct LegacyFolderTests {
         #expect(try Files.read(folder) == Files.groupAfter)
     }
 
-    @Test("A book that names the account and is not a book stays whole and the failure is said, the other files are cleaned all the same, and one that does not name it is no failure")
-    func aBrokenBook() throws {
-        let broken = String(Files.trace.dropLast())
-        let folder = try Self.folder(Files.group.merging(["usage-history.json": broken]) { $1 })
-        #expect(throws: (any Error).self) { try Recorder.forget(Self.cafe, in: folder) }
-        #expect(try Files.read(folder) == Files.groupAfter.merging(["usage-history.json": broken]) { $1 })
+    /// 1.0.0 takes a book that it cannot decode for an empty one: `UsageHistoryWriter.book` at the tag goes on with an empty
+    /// book after every reading but an obstructed one, and its next write replaces the file. A missing book is the same to it.
+    @Test("A book that names the account and is not a book is deleted, the other files are cleaned, and one that does not name it stays",
+          arguments: ["usage-history.json", "usage-snapshots.json"])
+    func aBrokenBook(name: String) throws {
+        let broken = String(try #require(Files.group[name]).dropLast())
+        let folder = try Self.folder(Files.group.merging([name: broken]) { $1 })
+        try Recorder.forget(Self.cafe, in: folder)
+        #expect(try Files.read(folder) == Files.groupAfter.filter { $0.key != name })
 
-        let other = try Self.folder(["usage-history.json": "not a book"])
+        let other = try Self.folder([name: "not a book"])
         try Recorder.forget(Self.cafe, in: other)
-        #expect(try Files.read(other) == ["usage-history.json": "not a book"])
+        #expect(try Files.read(other) == [name: "not a book"])
+    }
+
+    @Test("A catalog that names the account and is not a catalog stays whole and the failure is said, and the books are cleaned all the same")
+    func aBrokenCatalog() throws {
+        let broken = String(Files.catalog.dropLast())
+        let folder = try Self.folder(Files.group.merging(["catalog.json": broken]) { $1 })
+        #expect(throws: (any Error).self) { try Recorder.forget(Self.cafe, in: folder) }
+        #expect(try Files.read(folder) == Files.groupAfter.merging(["catalog.json": broken]) { $1 })
+    }
+
+    /// Worked by hand: C, D and A had the places 0, 2 and 3 and keep that order. 1.0.0 lists accounts by their places,
+    /// whatever the file's order.
+    @Test("In a catalog whose rows are not in the order of their places, the places that remain keep their order, and the rows theirs")
+    func placesOutOfTheFilesOrder() throws {
+        func catalog(_ rows: [(String, Int)]) -> String {
+            let rows = rows.map { #"{"displayOrder":\#($1),"id":{"rawValue":"00000000-0000-4000-8000-00000000000\#($0)"},"name":"\#($0)"}"# }
+            return #"{"accounts":[\#(rows.joined(separator: ","))],"schemaVersion":1}"#
+        }
+        let folder = try Self.folder(["catalog.json": catalog([("A", 3), ("B", 1), ("C", 0), ("D", 2)])])
+        try Recorder.forget(Self.cafe, in: folder)
+        #expect(try Files.read(folder) == ["catalog.json": catalog([("A", 2), ("C", 0), ("D", 1)])])
     }
 
     @Test("A file that the app may not read is a failure, not a file that does not name the account")

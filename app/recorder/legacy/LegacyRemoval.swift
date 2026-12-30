@@ -11,19 +11,28 @@ import Kit
 ///
 /// Pure functions of the file's bytes, which `Recorder.forget(_:in:)` reads and writes.
 nonisolated enum LegacyRemoval {
-    /// The catalog without the account, with the places that remain numbered from 0, as 1.0.0's `remove` left them. An
-    /// emptied one is `{"accounts":[],"schemaVersion":1}`. Nil when the catalog does not name the account.
+    /// The catalog without the account, with the places that remain numbered from 0 in the order they had, as 1.0.0's
+    /// `remove` left them. The rows stay in the file's order, which in a file that 1.0.0 wrote is the order of the places
+    /// too. An emptied catalog is `{"accounts":[],"schemaVersion":1}`. Nil when the catalog does not name the account.
     static func catalog(_ data: Data, without account: AccountID) throws -> Data? {
-        try cut(data, without: account, \.id) { row, place in
-            guard let order = try members(of: row).first(where: { $0.key == "displayOrder" }) else { throw unreadable }
-            return row[..<order.value.lowerBound] + Array("\(place)".utf8) + row[order.value.upperBound...]
+        try cut(data, without: account, \.id) { rows in
+            let places = try rows.map { row in
+                guard let value = try members(of: row).first(where: { $0.key == "displayOrder" })?.value,
+                      let place = try? JSONDecoder().decode(Int.self, from: Data(row[value])) else { throw unreadable }
+                return (value: value, place: place)
+            }
+            let ranked = places.indices.sorted { (places[$0].place, $0) < (places[$1].place, $1) }
+            return rows.indices.map { index in
+                let rank = ranked.firstIndex(of: index)!, value = places[index].value
+                return rows[index][..<value.lowerBound] + Array("\(rank)".utf8) + rows[index][value.upperBound...]
+            }
         }
     }
 
     /// A book of history without the account's entry, as 1.0.0's `forget` left it. Nil when the book does not name the
     /// account.
     static func book(_ data: Data, without account: AccountID) throws -> Data? {
-        try cut(data, without: account, \.account) { entry, _ in entry }
+        try cut(data, without: account, \.account) { $0 }
     }
 
     /// The ids of a file's accounts, in its order: `id` in the catalog, `account` in a book.
@@ -37,9 +46,10 @@ nonisolated enum LegacyRemoval {
     private static let unreadable = LegacyHistory.Unreadable(description: "it names the account and is not a file as version 1.0.0 wrote it")
 
     /// A file that does not hold the id's text needs no reading, so one that cannot be read and does not name the account is
-    /// nobody's concern. One that does and cannot be read throws, because its account cannot be cut out of it.
+    /// nobody's concern. One that does and cannot be read throws, because its account cannot be cut out of it. `kept` gets
+    /// the entries that remain and says how each is written.
     private static func cut(_ data: Data, without account: AccountID, _ name: KeyPath<Names.Entry, Names.Wrapped?>,
-                            _ kept: (ArraySlice<UInt8>, _ place: Int) throws -> ArraySlice<UInt8>) throws -> Data? {
+                            _ kept: ([ArraySlice<UInt8>]) throws -> [ArraySlice<UInt8>]) throws -> Data? {
         guard data.range(of: Data(account.rawValue.utf8)) != nil else { return nil }
         // The decoder says that the bytes are JSON, which `members(of:)` takes for granted.
         guard let names = try? JSONDecoder().decode(Names.self, from: data).accounts.map({ $0[keyPath: name]?.rawValue.uuidString }) else {
@@ -50,12 +60,9 @@ nonisolated enum LegacyRemoval {
         guard let list = try members(of: bytes[...]).first(where: { $0.key == "accounts" })?.value else { throw unreadable }
         let entries = try members(of: bytes[list])
         guard entries.count == names.count, let first = entries.first, let last = entries.last else { throw unreadable }
-        let remaining = zip(entries, names).filter { $0.1 != account.rawValue }.map(\.0)
+        let remaining = try kept(zip(entries, names).filter { $0.1 != account.rawValue }.map { bytes[$0.0.value] })
         var changed = Data(bytes[..<first.value.lowerBound])
-        for (place, entry) in remaining.enumerated() {
-            if place > 0 { changed.append(UInt8(ascii: ",")) }
-            changed.append(contentsOf: try kept(bytes[entry.value], place))
-        }
+        changed.append(contentsOf: remaining.joined(separator: [UInt8(ascii: ",")]))
         changed.append(contentsOf: bytes[last.value.upperBound...])
         return changed
     }

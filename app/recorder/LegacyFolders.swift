@@ -28,6 +28,10 @@ nonisolated extension Recorder {
     /// all of them, `nextReviewAt`, which cannot be worked out again without the account. 1.0.0 writes it anew at its first
     /// forecast, and its `qota` prints the accounts without it.
     ///
+    /// A book that names the account and is not a book is deleted, because the account cannot be cut out of it. 1.0.0 loses
+    /// nothing by that: it takes a book that it cannot read for an empty one, and writes a new one over it. A catalog like
+    /// that stays whole and is a failure, because it is the list of the accounts, which 1.0.0 does not write anew.
+    ///
     /// Each file is tried whatever happened to the one before it, and the first failure is thrown at the end.
     public static func forget(_ account: AccountID, in folder: URL) throws {
         let names: [String]
@@ -46,7 +50,13 @@ nonisolated extension Recorder {
         }
         attempt { try rewrite("catalog.json", in: folder) { try LegacyRemoval.catalog($0, without: account) } }
         for book in ["usage-history.json", "usage-snapshots.json"] {
-            attempt { try rewrite(book, in: folder) { try LegacyRemoval.book($0, without: account) } }
+            attempt {
+                do {
+                    try rewrite(book, in: folder) { try LegacyRemoval.book($0, without: account) }
+                } catch is LegacyHistory.Unreadable {
+                    try FileManager.default.removeItem(at: folder.appending(path: book))
+                }
+            }
         }
         if let failure { throw failure }
     }
