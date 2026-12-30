@@ -82,7 +82,7 @@ extension AccountNow.Read {
     /// says how old the numbers are.
     init(_ newest: Reading, among known: [Reading], in words: TimeWords) {
         let now = words.now
-        let forecast = Forecast(readings: Array(AccountNow.lastWeek(of: known[...])))
+        let forecast = Forecast(Array(AccountNow.lastWeek(of: known[...])), verdictsOfNewestAlone: true)
         let poll = forecast.poll(at: now)
         let reset = poll.map { now >= $0.resets.instant } ?? false
         let verdicts = (poll.flatMap { !reset && $0.reading.at == newest.at ? $0.verdicts : nil } ?? [:]).filter { _, verdict in
