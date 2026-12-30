@@ -152,9 +152,9 @@ public struct AuthFailureStep: View {
         }
     }
 
-    /// Red is for what went wrong. A thing to know has the ink of the sentence under it: nothing failed, so nothing here
-    /// may alarm, and in QotaFolio a hue is news of a limit. Both marks are filled and of one weight, so the step is one
-    /// step in two moods. Neither is the only word of its kind to VoiceOver: `addFlowArrivalAnnouncement` says it.
+    /// Red marks a failure. Ink, the color of the sentence under it, marks a thing to know, because nothing failed and
+    /// nothing here may alarm. Both marks are filled and of one weight, so the step is one step in two moods. VoiceOver does
+    /// not depend on the mark: the sentence that `addFlowArrivalAnnouncement` speaks carries the difference.
     @ViewBuilder private func mark(of kind: AuthFailurePresentation.Kind) -> some View {
         switch kind {
         case .wentWrong:

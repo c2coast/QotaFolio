@@ -185,7 +185,8 @@ nonisolated extension Recorder {
     }
 
     /// Takes the email addresses out of the `catalog.json` that version 1.0.0, or a build before it, left in this
-    /// folder, and changes nothing else there: the app keeps no address, and 1.0.0 put back still reads every account.
+    /// folder, and changes nothing else there: the app keeps no address beside an account, and 1.0.0 put back still reads
+    /// every account.
     ///
     /// Only the launch calls it, on the Mac's own folders and at each opening, because 1.0.0 put back writes the
     /// address of the next sign-in into its folder. It writes nothing when there is no address to take out, and leaves

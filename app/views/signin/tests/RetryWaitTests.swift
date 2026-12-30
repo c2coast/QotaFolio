@@ -4,10 +4,9 @@ import Testing
 
 /// The wait of a rate limit: Try again is dimmed until the instant the provider named, and the step counts down to it.
 ///
-/// The panel draws every failed step from one place, so SwiftUI keeps the view when a second failure follows the first. A
-/// wait held in the view was once the first failure's, which had run out, and Try again was live while the provider still
-/// refused. So the instant travels in the failure, and each case here that follows one rate limit with another holds that
-/// the answer is the second's alone.
+/// The panel draws every failed step from one place, so SwiftUI keeps the view when a second failure follows the first, and a
+/// wait held in the view would still be the first's. So the instant travels in the failure, and each case here that follows
+/// one rate limit with another holds that the answer is the second's alone.
 @Suite("The wait of a rate limit")
 struct RetryWaitTests {
     let first = ContinuousClock.now

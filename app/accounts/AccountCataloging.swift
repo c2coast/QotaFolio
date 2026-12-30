@@ -24,7 +24,7 @@ import Observation
   // `finalizeAdd` is different: it is the durable catalog mutation after performStore has committed the credential. It
   // throws `AccountCatalogError.catalogUnreadable` when the catalog is ALREADY .unreadable, which it can answer at once;
   // `SignInAttempts` maps that throw → `AccountFlowFailure.storeFailed`, on which the coordinator releases the memory-only
-  // reservation, and deletes the sign-in that no row names. It deletes it too when the scheduled write fails.
+  // reservation. Then, and when the scheduled write fails, `SignInAttempts.deleteUnlessListed` deletes the sign-in that no row names.
   // It cannot throw for the write it schedules, because that write runs on the store's queue and this call must not
   // block the main thread waiting for it. A write that fails afterwards takes the row back out and flips .loadState
   // to .unreadable, which the panel renders as the account-list-unavailable takeover, so the failure reaches the

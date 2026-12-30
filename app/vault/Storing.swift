@@ -25,8 +25,8 @@ extension QotaFolioTokenVault {
     /// it. The caller knows the list, so the rule is the caller's: `ProviderIdentityEnrollment.mayBeListed`.
     ///
     /// `report` is a main-actor closure, so each phase is awaited where it happens and arrives in order, and the caller
-    /// sets its own state in it directly. `.storing` is reported once the sign-in is admitted, and is the end of what can be
-    /// cancelled: a cancellation from before that report stops the write, and the caller cancels none after it.
+    /// sets its own state in it directly. `.storing` is reported once the sign-in is admitted. A cancellation from before
+    /// that report stops the write. After it Escape and a quit cancel nothing, and only the account's removal does.
     ///
     /// An account has one attempt at a time, and the newest has the place. An attempt that was cancelled may take a while to
     /// notice, so a new one takes the place from it instead of waiting, and the old one can then write nothing. The write

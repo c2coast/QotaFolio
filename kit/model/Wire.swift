@@ -1,8 +1,8 @@
 import Foundation
 
 /// How a parser reads one value of a provider's answer, as `JSONSerialization` hands it: the same way
-/// for every provider, so no two parsers read a number, a word or a time apart. A sign-in's answers are
-/// read the same way, through the app's `WireValue`.
+/// for every provider, so no two parsers read a number, a word or a time apart. Of a sign-in's answers, the
+/// device code's and the profile are read the same way, through the app's `WireValue`.
 public enum Wire {
     /// A number below 2^53, sent as a number or as the text of one. A JSON true or false is no number. A
     /// larger one counts nothing an account has, a `Double` no longer holds it exactly, and past 2^63 it

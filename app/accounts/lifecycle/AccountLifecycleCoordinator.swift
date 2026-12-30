@@ -79,7 +79,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     }
 
     /// Asks the provider again for each account whose identity is in doubt, in the background. The launch calls it, so a
-    /// sign-in whose identity could not be told is settled at the next launch, and not at the next add.
+    /// sign-in whose identity could not be told is settled at the next launch. An add and a reconnect ask too.
     public func askIdentitiesInDoubt() {
         identities.askAboutDoubts()
     }

@@ -1,5 +1,8 @@
 import Synchronization
 
+// A wait with a deadline, for work that may not end in time or at all. The quit and Uninstall wait with it, and so does a
+// sign-in while its provider is asked whose account it is.
+
 nonisolated enum TerminationWaitResult<Value: Sendable>: Sendable {
     case completed(Value)
     case expired
