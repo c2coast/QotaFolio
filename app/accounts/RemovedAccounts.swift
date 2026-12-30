@@ -25,6 +25,8 @@ import Store
 ///   carries the account it is about, and no banner's text is searched.
 /// - A `catalog.json` of 1.0.0's that names the account and cannot be parsed. It is the list of every account, so it stays
 ///   whole, and the note of the removal stays with it.
+/// - The store's record of the import from 1.0.0, when it says why one of 1.0.0's books did not read. That is rare. The
+///   sentence can hold an account's id, and never its name.
 @MainActor
 public final class RemovedAccounts {
     private let catalog: any AccountCataloging
@@ -66,12 +68,12 @@ public final class RemovedAccounts {
                     try await store.recorder.forget(account)
                 } catch {
                     isDone = false
-                    say("removal.history_unfinished", account)
+                    say("removal.history_unfinished", account, reason: Recorder.reason(error))
                 }
                 for (place, file) in await Self.forget(account, in: folders) {
                     if !file.isDeleted { isDone = false }
                     say(file.isDeleted ? "removal.damaged_book_deleted" : "removal.file_unfinished", account,
-                        DiagFile(name: file.name, place: place, reason: file.reason))
+                        DiagFile(name: file.name, place: place), reason: file.reason)
                 }
                 await alerts.forget(account)
                 guard isDone else { continue }
@@ -80,7 +82,7 @@ public final class RemovedAccounts {
                 try await store.recorder.finishRemoval(of: account)
             }
         } catch {
-            say("removal.store_unfinished", nil)
+            say("removal.store_unfinished", nil, reason: Recorder.reason(error))
         }
     }
 
@@ -97,8 +99,8 @@ public final class RemovedAccounts {
         return noted
     }
 
-    private func say(_ code: StaticString, _ account: AccountID?, _ file: DiagFile? = nil) {
+    private func say(_ code: StaticString, _ account: AccountID?, _ file: DiagFile? = nil, reason: String) {
         log.emit(DiagEvent(provider: nil, operation: .removal, outcome: .transient, machineErrorCode: code,
-                           accountHash: account.map(redactedAccountHash), file: file))
+                           accountHash: account.map(redactedAccountHash), file: file, reason: reason))
     }
 }

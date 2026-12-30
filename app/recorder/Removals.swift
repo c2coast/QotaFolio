@@ -12,13 +12,20 @@ import Kit
 /// cut short is still named at the next launch. It holds the account's id and nothing else of it. While it stands, no
 /// asking of the account is kept, and what the app and `qota` read of all accounts leaves this one out.
 nonisolated extension Recorder {
+    /// Why a step of a removal failed, for the log: SQLite's result code with SQLite's own words for it. Not the error's
+    /// message, which can quote the store.
+    public static func reason(_ error: any Error) -> String {
+        (error as? DatabaseError)?.extendedResultCode.description ?? OldFile.reason(error)
+    }
+
     /// The accounts whose removal is not finished, in the order they were removed.
     public func unfinishedRemovals() async throws -> [AccountID] {
         try await db.read { try String.fetchAll($0, sql: "SELECT account FROM removal ORDER BY id").map { AccountID($0) } }
     }
 
-    /// Clears the note of a removal, once nothing else names the account and no asking of it waits to be recorded. The note
-    /// is the last that the store holds of the account, so the next opening writes the store anew.
+    /// Clears the note of a removal, once its history is deleted, the other places are clean and no asking of it waits to be
+    /// recorded. The note is the last row that a removal takes out of the store, so the next opening writes the store anew.
+    /// The record of the import from 1.0.0 is not touched, and it can still hold the account's id.
     public func finishRemoval(of account: AccountID) async throws {
         try await db.write { db in
             try db.execute(sql: "DELETE FROM removal WHERE account = ?", arguments: [account.rawValue])

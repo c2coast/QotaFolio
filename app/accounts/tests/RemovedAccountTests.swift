@@ -240,29 +240,48 @@ struct RemovedAccountTests {
         #expect(try await Self.unfinished(bench.mac) == [Self.cafe.id])
     }
 
-    /// The words after `reason=` are the system's own for a folder that takes no change, or this app's.
-    @Test("The log names each old file that could not be cleaned and each damaged book that was deleted, with its place and the reason, and holds no path, no id and no name")
+    /// What a line says after the account's hash, behind its code.
+    static func said(_ line: Lines.Line) -> String {
+        let after = line.text.range(of: " account=").map { line.text[$0.upperBound...].drop { $0 != " " } } ?? ""
+        return line.code + after
+    }
+
+    /// The words after `reason=` are the system's own for a folder that takes no change, SQLite's for a delete that a trigger
+    /// refused, whose own word is `full`, or this app's.
+    @Test("The log says why a history was not deleted, and names each old file that could not be cleaned and each damaged book that was deleted, with its place and the reason, and holds no path, no id and no name")
     func theLogNamesTheFiles() async throws {
         let bench = try await Self.bench()
         try Files.write(["usage-history.json": String(Files.olderTrace.dropLast())], into: bench.mac.older)
         try Files.lock([bench.mac.group], true)
         defer { try? Files.lock([bench.mac.group], false) }
+        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
 
         let lines = bench.mac.log.all
-        #expect(Set(lines.map { "\($0.code) \($0.text.split(separator: " file=").last ?? "")" }) == [
-            #"removal.file_unfinished "a leftover copy" place=appGroup reason="Permission denied""#,
-            #"removal.file_unfinished "recommendation.json" place=appGroup reason="Permission denied""#,
-            #"removal.file_unfinished "catalog.json" place=appGroup reason="the folder takes no new file""#,
-            #"removal.file_unfinished "usage-history.json" place=appGroup reason="the folder takes no new file""#,
-            #"removal.file_unfinished "usage-snapshots.json" place=appGroup reason="the folder takes no new file""#,
-            #"removal.damaged_book_deleted "usage-history.json" place=sandbox reason="damaged""#,
+        #expect(Set(lines.map(Self.said)) == [
+            #"removal.history_unfinished reason="1811 (constraint failed)""#,
+            #"removal.file_unfinished file="a leftover copy" place=appGroup reason="Permission denied""#,
+            #"removal.file_unfinished file="recommendation.json" place=appGroup reason="Permission denied""#,
+            #"removal.file_unfinished file="catalog.json" place=appGroup reason="the folder takes no new file""#,
+            #"removal.file_unfinished file="usage-history.json" place=appGroup reason="the folder takes no new file""#,
+            #"removal.file_unfinished file="usage-snapshots.json" place=appGroup reason="the folder takes no new file""#,
+            #"removal.damaged_book_deleted file="usage-history.json" place=sandbox reason="damaged""#,
         ])
         for secret in [Self.cafe.id.rawValue, Self.cafe.name, "acct-2", "/", ".tmp", ".catalog."] {
             #expect(!lines.contains { $0.text.localizedCaseInsensitiveContains(secret) }, "the log holds \(secret)")
         }
         #expect(lines.allSatisfy { $0.level == .kept })
+    }
+
+    @Test("The log says why the note of a removal was not cleared")
+    func theLogSaysWhyANoteStays() async throws {
+        let bench = try await Self.bench()
+        try await RemovalStoreTests.refuseDeletes(true, of: "removal", in: bench.recorder)
+        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
+        await bench.quit()
+        #expect(Set(bench.mac.log.all.map(Self.said)) == [#"removal.store_unfinished reason="1811 (constraint failed)""#])
+        #expect(try await Self.unfinished(bench.mac) == [Self.cafe.id])
     }
 
     @Test("A launch whose list cannot be read finishes nothing, and the launch that reads it again does")

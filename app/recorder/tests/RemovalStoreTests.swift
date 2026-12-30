@@ -44,10 +44,11 @@ struct RemovalStoreTests {
         return recorder
     }
 
-    /// In place of a full disk, a trigger of SQLite's refuses each delete of a reading until it is taken away.
-    static func refuseDeletes(_ isRefused: Bool, in recorder: Recorder) async throws {
+    /// In place of a full disk, a trigger of SQLite's refuses each delete of a reading, or of another table's row, until it is
+    /// taken away.
+    static func refuseDeletes(_ isRefused: Bool, of table: String = "reading", in recorder: Recorder) async throws {
         try await recorder.db.write { try $0.execute(sql: isRefused
-            ? "CREATE TRIGGER full BEFORE DELETE ON reading BEGIN SELECT RAISE(ABORT, 'full'); END" : "DROP TRIGGER full") }
+            ? "CREATE TRIGGER full BEFORE DELETE ON \(table) BEGIN SELECT RAISE(ABORT, 'full'); END" : "DROP TRIGGER full") }
     }
 
     /// Every table with a row that holds this text in any of its columns.
