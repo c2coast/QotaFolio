@@ -47,7 +47,7 @@ struct AuthFailureWordsTests {
         Case(failure: .signIn(.denied),
              title: "Sign-in was denied", detail: "Start over when you're ready.", actionTitle: "Start over", action: browserRetry),
         Case(failure: .signIn(.listenerUnavailable),
-             title: "Couldn't start the local sign-in listener",
+             title: "Couldn't start the sign-in",
              detail: "Try again. If this persists, restart your Mac.",
              actionTitle: "Try again", action: browserRetry),
         Case(failure: .signIn(.exchangeFailed),

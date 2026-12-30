@@ -152,7 +152,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
 
         case .signIn(.listenerUnavailable):
             return retryPresentation(
-                title: "Couldn't start the local sign-in listener",
+                title: "Couldn't start the sign-in",
                 detail: "Try again. If this persists, restart your Mac.",
                 actionTitle: "Try again",
                 steps: steps
