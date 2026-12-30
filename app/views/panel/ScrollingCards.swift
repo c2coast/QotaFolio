@@ -12,7 +12,7 @@ import SwiftUI
     /// Where the travel's curve is.
     @ObservationIgnored fileprivate var now = 0.0
     /// The mark among the cards. The list's own scroll view is the one that encloses it.
-    @ObservationIgnored fileprivate weak var mark: NSView?
+    @ObservationIgnored weak var mark: NSView?
 
     /// Scrolls the list until the card shows, by its top and its bottom in the space `panelList`.
     ///
@@ -46,8 +46,6 @@ import SwiftUI
 }
 
 /// The list itself, a view of its own so that a frame of its scrolling lays out no card again.
-///
-/// A person's scroll of this list gives up a travel that is under way, and his scroll of any other view of the app does not.
 struct ScrollingCards<Content: View>: View {
     @Bindable var scroll: CardScroll
     @ViewBuilder let content: Content
