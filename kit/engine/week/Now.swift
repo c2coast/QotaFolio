@@ -82,7 +82,7 @@ extension AccountNow.Read {
     /// says how old the numbers are.
     init(_ newest: Reading, among known: [Reading], in words: TimeWords) {
         let now = words.now
-        let forecast = Forecast(readings: Array(AccountNow.lastWeek(of: known[...])))
+        let forecast = Forecast(Array(AccountNow.lastWeek(of: known[...])), verdictsOfNewestAlone: true)
         let poll = forecast.poll(at: now)
         let reset = poll.map { now >= $0.resets.instant } ?? false
         let verdicts = (poll.flatMap { !reset && $0.reading.at == newest.at ? $0.verdicts : nil } ?? [:]).filter { _, verdict in
@@ -129,7 +129,7 @@ private struct Said {
         }
         let read = AccountNow.Row.Read(used: limit.used, level: Level(used: limit.used.value), percent: "\(Whole.percent(limit.used.value))%",
                                        resets: limit.resets.map { "resets \(words.day($0.instant))" },
-                                       verdict: verdict.flatMap { self.verdict($0, limit) })
+                                       verdict: verdict.flatMap { self.verdict($0, limit) }, runsOut: verdict.flatMap { runsOut($0, limit) })
         let spoken = [name, "\(read.percent) used", read.resets, read.verdict].compactMap(\.self).joined(separator: ", ") + "."
         return AccountNow.Row(limit: limit.kind, title: name, state: .read(read), spoken: spoken)
     }
@@ -144,6 +144,13 @@ private struct Said {
         case .runsOut(let at, _, _): "runs out around \(words.quarterDay(at))"
         case .lasts(let landing, _, _): "lasts with about \(Whole.left(landing))% left"
         }
+    }
+
+    /// The row's run-out time without its "around", which a card of one line has no room for. The rows and the
+    /// sentence of the same card, one press away, say that the time is about right.
+    func runsOut(_ verdict: Verdict, _ limit: Limit) -> String? {
+        guard case .runsOut(let at, _, _) = verdict, !(limit.kind.isModelWeek && weekFirst(before: verdict)) else { return nil }
+        return "runs out \(words.quarterDay(at))"
     }
 
     /// Whether the week's verdict has the week run out before a model's week's own verdict ends:

@@ -6,7 +6,7 @@ import Kit
 /// what the launch's asking brought, the limits and the credits of its answer or the reason there is none. Every number is
 /// copied by hand from the recording, so that a card is worked out here with none of the app's code.
 struct RecordedCard {
-    let account: Account
+    var account: Account
     var plan: String?
     var every = 30
     var history: [History] = []
@@ -78,7 +78,8 @@ struct RecordedCard {
         ],
         answer: [limit(session, 38, at(26, 16, 45)), limit(.week, 47, at(27, 13)), limit(fable, 8, at(27, 13))])
 
-    static let all: [String: [RecordedCard]] = [
+    /// The accounts of each recording whose numbers are its own. `all` adds the recording made from these.
+    static let own: [String: [RecordedCard]] = [
         "credits-only": [
             RecordedCard(account: .made("Studio", .openai), plan: "Business", credits: .init(count: 312, dollars: 12.48)),
         ],

@@ -319,6 +319,12 @@ enum HeldMac {
     }
 }
 
+/// A command the tool does not know, and what is wrong with it.
+struct Usage: Error, CustomStringConvertible {
+    let says: String
+    var description: String { says }
+}
+
 /// The run's scratch folder. It goes when the run ends, and when a person or a script stops it.
 enum Scratch {
     static let folder = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
@@ -342,18 +348,40 @@ enum Scratch {
 
 @main
 enum ViewsTool {
+    /// The panel's two flags, taken out of the arguments wherever they stand.
+    private static func form(from arguments: inout [String]) throws -> PanelForm {
+        var form = PanelForm()
+        if let at = arguments.firstIndex(of: "--compact") {
+            arguments.remove(at: at)
+            form.density = .compact
+        }
+        if let at = arguments.firstIndex(of: "--open") {
+            guard arguments.indices.contains(at + 1), let n = Int(arguments[at + 1]), n > 0 else { throw Usage(says: "--open takes a card's number, from 1") }
+            arguments.removeSubrange(at...(at + 1))
+            form.opened = n
+        }
+        if let unknown = arguments.first(where: { $0.hasPrefix("--") }) { throw Usage(says: "there is no flag \(unknown)") }
+        if form.name != PanelForm().name, arguments.first != PictureSet.panel.rawValue { throw Usage(says: "--compact and --open are for the set panel") }
+        return form
+    }
+
     static func main() {
-        let arguments = Array(CommandLine.arguments.dropFirst())
+        var arguments = Array(CommandLine.arguments.dropFirst())
+        let form: PanelForm
+        do { form = try self.form(from: &arguments) } catch {
+            FileHandle.standardError.write(Data("views: \(error)\n".utf8))
+            exit(64)
+        }
         let sets = arguments.first == "all" ? PictureSet.allCases : arguments.first.flatMap(PictureSet.init).map { [$0] }
         let folder = URL(filePath: arguments.dropFirst(sets == nil ? 0 : 2).first ?? NSTemporaryDirectory() + "qf-views")
         HeldMac.hold()
         MainActor.assumeIsolated { _ = NSApplication.shared.setActivationPolicy(.prohibited) }
-        Task { @MainActor in
+        Task { @MainActor [arguments] in
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try Scratch.make()
                 if let sets, arguments.count > 1 {
-                    try await draw(sets, recording: URL(filePath: arguments[1]), into: folder)
+                    try await draw(sets, recording: URL(filePath: arguments[1]), form: form, into: folder)
                 } else {
                     try await run(into: folder)
                 }

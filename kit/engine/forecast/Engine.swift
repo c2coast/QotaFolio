@@ -14,17 +14,26 @@ extension Forecast {
     /// takes its latest reading of the week, and a poll before its first reading of the week has
     /// no verdict for it.
     public init(readings: [Reading]) {
+        self.init(readings, verdictsOfNewestAlone: false)
+    }
+
+    /// The same forecast, with the verdicts of every poll or of the newest alone. A verdict reads its
+    /// whole week again, so every poll's cost grows with the square of the week's polls. An account's
+    /// card says the newest poll's and is built on the main actor, so it asks for that one, and its
+    /// other polls carry no verdict.
+    init(_ readings: [Reading], verdictsOfNewestAlone: Bool) {
         let m = Meters(readings)
         let found = findFalls(m)
         let weekLedger = Ledger(m, found, .week)
         let model = m.modelKind.map { ($0, Ledger(m, found, .model)) }
 
         let polls = m.readings.indices.map { i in
-            var verdicts: [Limit.Kind: Verdict] = [.week: verdict(poll: i, .week, weekLedger, week: weekLedger, m)]
+            let judged = !verdictsOfNewestAlone || i == m.readings.count - 1
+            var verdicts: [Limit.Kind: Verdict] = judged ? [.week: verdict(poll: i, .week, weekLedger, week: weekLedger, m)] : [:]
             var givenBack: [Limit.Kind: Double] = [.week: weekLedger.givenBack[i]]
             var used: [Limit.Kind: Percent] = [.week: m.readings[i].limit(.week)!.used]
             if let (kind, ledger) = model, let read = m.modelRead[i] {
-                verdicts[kind] = verdict(poll: i, .model, ledger, week: weekLedger, m)
+                if judged { verdicts[kind] = verdict(poll: i, .model, ledger, week: weekLedger, m) }
                 givenBack[kind] = ledger.givenBack[i]
                 used[kind] = read
             }

@@ -4,9 +4,9 @@
 
 QotaFolio shows, on your Mac's menu bar, how much usage each of your Claude and ChatGPT accounts has left, and whether each weekly limit will last until it resets.
 
-Each account is a battery. It shows what is left of the week: green while more than half is left, amber below that, red at a fifth or less, and a red hairline when nothing is left. **Settings → General → Menu bar** draws the current five-hour session instead. Hover, and each account says both: *Personal 53% left this week, 62% this session*.
+Each of the first five accounts in the panel is a battery. It shows what is left of the week: green while more than half is left, amber below that, red at a fifth or less, and a red hairline when nothing is left. **Settings → General → Menu bar** draws the current five-hour session instead. Hover, and each account with a battery says both: *Personal 53% left this week, 62% this session*. With more than five accounts, the last line says how many more are in the panel.
 
-Click the batteries, and a panel opens with a card for each account. The card lists each limit the provider reports: the percentage used, a bar, and when it resets. Under each weekly limit is the forecast, *lasts with about 46% left* or *runs out around Thu 23:45*. The forecast reads the pace of your own usage, and stays silent when that pace does not settle the answer. Click a card, and it opens to the week as a graph, with the forecast in a sentence under it.
+Click the batteries, and a panel opens with a card for each account. The card gives each limit the provider reports one line: the percentage used, a bar, and when it resets. Under each weekly limit is the forecast, *lasts with about 46% left* or *runs out around Thu 23:45*. The forecast reads the pace of your own usage, and stays silent when that pace does not settle the answer. Click a card, and it opens to the week as a graph, with the forecast in a sentence under it. With many accounts, choose **Compact Cards** in the panel's **…** menu: each card becomes one line, and twenty fit without scrolling.
 
 | Light | Dark |
 |---|---|

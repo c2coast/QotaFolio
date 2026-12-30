@@ -113,9 +113,13 @@ public struct AccountNow: Sendable {
             /// week when the Engine speaks. None while it is silent, for a limit of any other
             /// period, and once the week has reset.
             public let verdict: String?
+            /// The verdict that the limit runs out, at its shortest, "runs out Thu 19:15", for a card that has one
+            /// line. None for every other verdict.
+            public let runsOut: String?
 
-            public init(used: Percent, level: Level, percent: String, resets: String?, verdict: String?) {
-                (self.used, self.level, self.percent, self.resets, self.verdict) = (used, level, percent, resets, verdict)
+            public init(used: Percent, level: Level, percent: String, resets: String?, verdict: String?, runsOut: String?) {
+                (self.used, self.level, self.percent, self.resets) = (used, level, percent, resets)
+                (self.verdict, self.runsOut) = (verdict, runsOut)
             }
         }
     }

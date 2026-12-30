@@ -136,13 +136,9 @@ import QotaFolioCore
         case .missing, .loaded: allAccounts.isEmpty ? .empty : .filled
         }
         let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
-        let strip = Strip(
-            list,
-            visible: visibleAccounts.map {
-                AccountNow(Kit.Account($0), readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
-            },
-            session: (stripShows?.shows ?? .standard) == .session
-        )
+        let strip = Strip(list, visible: visibleAccounts, session: (stripShows?.shows ?? .standard) == .session) {
+            AccountNow(Kit.Account($0), readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
+        }
         let appearance = surface.currentAppearance
 
         if strip != lastStrip || appearance != lastAppearance {
@@ -151,7 +147,7 @@ import QotaFolioCore
             lastAppearance = appearance
         }
 
-        reconcileWake(nextReset(of: visibleAccounts, from: now))
+        reconcileWake(nextReset(of: visibleAccounts.prefix(Strip.most), from: now))
     }
 
     /// Whether macOS hosted the item.
@@ -186,8 +182,8 @@ import QotaFolioCore
     }
 
     /// When the strip's words stop being true without another poll: the soonest reset of a limit
-    /// an account last read, after which Kit says that limit has reset.
-    private func nextReset(of accounts: [AccountConfig], from now: Date) -> Date? {
+    /// an account of the strip last read, after which Kit says that limit has reset.
+    private func nextReset(of accounts: some Sequence<AccountConfig>, from now: Date) -> Date? {
         accounts.compactMap { store.readings[$0.id]?.last?.reading }
             .flatMap(\.limits)
             .compactMap { $0.resets?.instant }

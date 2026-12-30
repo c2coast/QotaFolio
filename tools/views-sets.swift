@@ -11,10 +11,24 @@ enum PictureSet: String, CaseIterable {
     case panel, settings, addAccount = "add-account"
 }
 
+/// How the panel is drawn: its cards regular or compact, and one of them open, counted from one, or none.
+struct PanelForm {
+    var density = CardDensity.regular
+    var opened: Int?
+
+    /// What the picture is called. The panel as it opens on a new Mac is `panel`, which README.md shows.
+    var name: String {
+        "panel" + (density == .compact ? "-compact" : "") + (opened.map { "-open-\($0)" } ?? "")
+    }
+}
+
 /// Draws the sets on the recording into the folder, and prints each file's path. A picture that never came to rest is
 /// named, because two runs of it may differ.
-@MainActor func draw(_ sets: [PictureSet], recording: URL, into folder: URL) async throws {
+@MainActor func draw(_ sets: [PictureSet], recording: URL, form: PanelForm, into folder: URL) async throws {
     let launched = try await Launched(recording: recording, scratch: Scratch.folder)
+    launched.cardDensity.density = form.density
+    let opened = form.opened.flatMap(launched.card)
+    if let n = form.opened, opened == nil { throw Usage(says: "the recording has no card \(n)") }
     for set in sets {
         for dark in [false, true] {
             func picture(_ name: String, _ paint: (URL) async throws -> Bool) async throws {
@@ -24,7 +38,7 @@ enum PictureSet: String, CaseIterable {
             }
             switch set {
             case .panel:
-                try await picture("panel") { try await paintPanel(launched, launched.panel(NoAccounts()), dark: dark, to: $0) }
+                try await picture(form.name) { try await paintPanel(launched, launched.panel(NoAccounts(), opened: opened), dark: dark, to: $0) }
             case .settings:
                 for tab in SettingsTab.allCases {
                     // A tab that scrolls is drawn a screenful at a time.

@@ -39,8 +39,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.20.0"
-    CURRENT_PROJECT_VERSION: "300"
+    MARKETING_VERSION: "1.21.0"
+    CURRENT_PROJECT_VERSION: "310"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -153,6 +153,9 @@ targets:
         excludes: ["tests/**"]
       # The Deck's switch: the one place that says whether each session's Deck may be on screen.
       - path: app/settings/deck
+        excludes: ["tests/**"]
+      # How tall the panel's cards are: the one preference, which the footer's menu sets and the panel reads.
+      - path: app/settings/cards
         excludes: ["tests/**"]
       # The holder of the Decks: the one reader of the hub's decks, which keeps one Deck for each iTerm2 window
       # or session's pane that shows one. Compiled here beside the hub's hold, so the app holds one copy of the Deck's
@@ -976,6 +979,7 @@ targets:
       - app/settings/legacy/tests
       - app/settings/hidden/tests
       - app/settings/deck/tests
+      - app/settings/cards/tests
       - app/main/tests
       - app/recorder/tests
       - app/poll/tests
@@ -989,6 +993,7 @@ targets:
       # What one reading says otherwise than another, which tools/capture compiles too and the app does not.
       - app/providers/Differences.swift
       - app/views/menubar/tests
+      - app/views/panel/tests
       - app/views/health/tests
       - app/health/host/tests
       - app/updates/tests

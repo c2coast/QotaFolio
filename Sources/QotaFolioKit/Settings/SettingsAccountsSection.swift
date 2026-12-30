@@ -52,8 +52,14 @@ public struct SettingsAccountsSection: View {
     /// The account the removal prompt last asked about. It outlives the answer, so the prompt
     /// keeps its title while it closes.
     @State private var removing: AccountConfig?
-    /// Why the last rename, sign-in or removal did nothing, drawn under the rows.
-    @State private var refusal: String?
+    /// The last rename, sign-in or removal that did nothing, and why, said in the row that was pressed until the next one
+    /// that does something, or until the person leaves the tab.
+    @State private var refusal: Refusal?
+
+    private struct Refusal {
+        let account: AccountID
+        let reason: String
+    }
 
     public init(
         catalog: any AccountCataloging,
@@ -68,6 +74,19 @@ public struct SettingsAccountsSection: View {
     public var body: some View {
         Form {
             Section {
+                Button {
+                    addFlow.beginAddFlow()
+                } label: {
+                    Label("Add Account…", systemImage: "plus")
+                }
+                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+                .disabled(addBlocked)
+                .help(accountLimitReason(catalog) ?? "")
+                .accessibilityHint(accountLimitReason(catalog) ?? "")
+                .accessibilityIdentifier(AXIdentifiers.settingsAccountsAdd)
+            }
+
+            Section {
                 if catalog.accounts.isEmpty {
                     Text("No accounts are configured.")
                         .foregroundStyle(.secondary)
@@ -77,30 +96,22 @@ public struct SettingsAccountsSection: View {
                     }
                 }
             } header: {
-                Text("Accounts")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Accounts")
+                    // Above the rows, where a person with twenty of them sees what their order decides.
+                    Text("This order is the panel's and the menu bar's, which draws a battery for the first \(Strip.most) visible accounts.")
+                        .font(.subheadline)
+                        .fontWeight(.regular)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let refusal {
-                        Label(refusal, systemImage: "exclamationmark.triangle.fill")
-                            .accessibilityIdentifier(AXIdentifiers.authError)
-                    }
-                    Text("This order is the panel's and the menu bar's.")
                     Text("Hidden accounts stay connected, but do not appear in the panel, in the menu bar's batteries or in the usage that qota prints.")
                     Text("One account always stays visible.")
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Section {
-                Button {
-                    addFlow.beginAddFlow()
-                } label: {
-                    Label("Add Account…", systemImage: "plus")
-                }
-                .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .disabled(addBlocked)
-                .accessibilityIdentifier(AXIdentifiers.settingsAccountsAdd)
             }
         }
         .formStyle(.grouped)
@@ -130,9 +141,20 @@ public struct SettingsAccountsSection: View {
         } message: { _ in
             Text(RemoveConfirmation.promise)
         }
+        .onDisappear { refusal = nil }
     }
 
     private func accountRow(_ account: AccountConfig, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            controls(account, index: index)
+            if let refusal, refusal.account == account.id {
+                RefusalCaption(reason: refusal.reason)
+                    .accessibilityIdentifier(SettingsAXIdentifiers.accountRefusal(account.id))
+            }
+        }
+    }
+
+    private func controls(_ account: AccountConfig, index: Int) -> some View {
         let hideRefusal = accountVisibilityRefusal(
             hiding: account.id,
             visibleAccountIDs: visibleAccountIDs
@@ -162,6 +184,11 @@ public struct SettingsAccountsSection: View {
                 }
                 .disabled(renderableFlow(addFlow.activeFlow) != nil)
                 Divider()
+                Button("Move to Top") {
+                    move(account, from: index, toGap: 0)
+                }
+                .disabled(index == 0)
+                Divider()
                 Button("Remove Account", role: .destructive) {
                     removing = account
                     confirmingRemoval = true
@@ -174,7 +201,7 @@ public struct SettingsAccountsSection: View {
             .fixedSize()
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(catalog.loadState == .unreadable)
-            .help("Rename, reconnect, remove")
+            .help("Rename, reconnect, move to top, remove")
             .accessibilityLabel(Text(verbatim: "More actions for \(account.name)"))
             .accessibilityIdentifier(SettingsAXIdentifiers.accountActions(account.id))
 
@@ -183,7 +210,7 @@ public struct SettingsAccountsSection: View {
                 .labelsHidden()
                 .disabled(hideRefusal != nil)
                 .help(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
-                .accessibilityLabel("Show account")
+                .accessibilityLabel(Text(verbatim: "Show \(account.name)"))
                 .accessibilityHint(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
 
             Button {
@@ -194,6 +221,7 @@ public struct SettingsAccountsSection: View {
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(index == 0 || catalog.loadState == .unreadable)
             .help("Move Up")
+            .accessibilityLabel(Text(verbatim: "Move \(account.name) up"))
 
             Button {
                 move(account, from: index, toGap: index + 2)
@@ -203,6 +231,7 @@ public struct SettingsAccountsSection: View {
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
             .disabled(index == catalog.accounts.count - 1 || catalog.loadState == .unreadable)
             .help("Move Down")
+            .accessibilityLabel(Text(verbatim: "Move \(account.name) down"))
         }
     }
 
@@ -214,10 +243,7 @@ public struct SettingsAccountsSection: View {
 
     private var addBlocked: Bool {
         renderableFlow(addFlow.activeFlow) != nil
-            || occupancy(
-                accountCount: catalog.accounts.count,
-                pendingReservationCount: catalog.pendingReservationCount
-            ) >= qotaFolioMaximumAccounts
+            || accountLimitReason(catalog) != nil
             || catalog.loadState == .unreadable
     }
 
@@ -227,24 +253,27 @@ public struct SettingsAccountsSection: View {
         guard !requested.isEmpty, requested != account.name else { return }
         catalog.rename(account.id, to: requested)
         let applied = catalog.accounts.contains { $0.id == account.id && $0.name == requested }
-        refusal = applied ? nil : accountRenameRefusalReason(
-            catalog.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied
-        )
         if applied {
+            refusal = nil
             AccessibilityAnnouncer.announce("Renamed to \(requested)")
-        } else if let refusal {
-            AccessibilityAnnouncer.announce(refusal)
+        } else {
+            answer(account, accountRenameRefusalReason(catalog.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied))
         }
     }
 
     private func reconnect(_ account: AccountConfig) {
-        refusal = addFlow.beginReauth(account.id).map(accountReconnectRefusalReason)
-        if let refusal { AccessibilityAnnouncer.announce(refusal) }
+        answer(account, addFlow.beginReauth(account.id).map(accountReconnectRefusalReason))
     }
 
     private func remove(_ account: AccountConfig) {
-        refusal = addFlow.removeAccount(account.id).map(accountRemovalRefusalReason)
-        if let refusal { AccessibilityAnnouncer.announce(refusal) }
+        answer(account, addFlow.removeAccount(account.id).map(accountRemovalRefusalReason))
+    }
+
+    /// Keeps why a press did nothing for the row to say, and says it to VoiceOver, or clears an earlier one after a press
+    /// that did something.
+    private func answer(_ account: AccountConfig, _ reason: String?) {
+        refusal = reason.map { Refusal(account: account.id, reason: $0) }
+        if let reason { AccessibilityAnnouncer.announce(reason) }
     }
 
     private func move(_ account: AccountConfig, from index: Int, toGap gap: Int) {
