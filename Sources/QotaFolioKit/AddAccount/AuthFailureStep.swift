@@ -99,8 +99,7 @@ public struct AuthFailureStep: View {
                 Text(presentation.title)
                     .font(.title3.weight(.semibold))
             } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                mark(of: presentation.kind)
             }
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(AXIdentifiers.authError)
@@ -150,6 +149,20 @@ public struct AuthFailureStep: View {
                     )
                 }
             }
+        }
+    }
+
+    /// Red is for what went wrong. A thing to know has the ink of the sentence under it: nothing failed, so nothing here
+    /// may alarm, and in QotaFolio a hue is news of a limit. Both marks are filled and of one weight, so the step is one
+    /// step in two moods. Neither is the only word of its kind to VoiceOver: `addFlowArrivalAnnouncement` says it.
+    @ViewBuilder private func mark(of kind: AuthFailurePresentation.Kind) -> some View {
+        switch kind {
+        case .wentWrong:
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.red)
+        case .toKnow:
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(.secondary)
         }
     }
 

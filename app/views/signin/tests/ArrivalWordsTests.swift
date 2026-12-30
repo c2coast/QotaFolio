@@ -21,9 +21,11 @@ struct ArrivalWordsTests {
         #expect(said(.exchanging) == nil && said(.storing) == nil)
     }
 
-    @Test("A sign-in that did not go through says its title, and one for another account says what became of each", arguments: [
+    @Test("A failed sign-in says its title, and one that only has something to tell says that nothing changed too", arguments: [
         (.signIn(.deadlineExpired), "This sign-in request expired"),
         (.storageUnavailable, "Your Keychain is locked"),
+        (.alreadyConnected(accountName: "Work"),
+         "You have already added this account. This sign-in is the same account as Work, so nothing was added."),
         (.anotherAccount(accountName: "Work"),
          "This sign-in was for another account. Nothing changed for Work. You can add the other account as a new one."),
     ] as [(AccountFlowFailure, String)])

@@ -83,6 +83,14 @@ struct AuthFailureWordsTests {
         #expect(shown.action == expected.action)
     }
 
+    @Test("Two have something to tell, where nothing failed and nothing changed, and every other went wrong")
+    func kinds() {
+        let toKnow = Self.cases.filter {
+            AuthFailurePresentation.make(failure: $0.failure, steps: $0.steps, providerName: $0.provider, now: Self.now).kind == .toKnow
+        }
+        #expect(toKnow.map(\.title) == ["You have already added this account", "This sign-in was for another account"])
+    }
+
     /// A step that counts nothing down redraws nothing.
     @Test("Only a rate limit counts down")
     func onlyARateLimitWaits() {

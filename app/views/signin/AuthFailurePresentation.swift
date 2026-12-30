@@ -24,6 +24,16 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         case addAccount(accessibilityIdentifier: String)
     }
 
+    /// What a sign-in that did not go through is to a person. The step draws its mark from it.
+    public enum Kind: Equatable, Sendable {
+        /// Something went wrong, and the account he wanted is not signed in.
+        case wentWrong
+        /// Nothing went wrong and nothing changed. The browser signed in to an account he already has, or to another than the
+        /// one he was signing in to again, and he is told so.
+        case toKnow
+    }
+
+    public let kind: Kind
     public let title: String
     public let detail: String
     public let supporting: String?
@@ -36,6 +46,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
     public let retryWindow: RetryCountdown.State?
 
     public init(
+        kind: Kind = .wentWrong,
         title: String,
         detail: String,
         supporting: String?,
@@ -43,6 +54,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         action: Action,
         retryWindow: RetryCountdown.State?
     ) {
+        self.kind = kind
         self.title = title
         self.detail = detail
         self.supporting = supporting
@@ -179,6 +191,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             // sign-in grants the same account — so the step offers only its Dismiss button, and
             // nothing was added or changed.
             return AuthFailurePresentation(
+                kind: .toKnow,
                 title: "You have already added this account",
                 detail: "This sign-in is the same account as \(accountName), so nothing was added.",
                 supporting: nil,
@@ -191,6 +204,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             // The same sign-in grants the same account, so there is nothing to retry. What can be done with it is to
             // add the account it was for.
             return AuthFailurePresentation(
+                kind: .toKnow,
                 title: "This sign-in was for another account",
                 detail: "Nothing changed for \(accountName). You can add the other account as a new one.",
                 supporting: nil,

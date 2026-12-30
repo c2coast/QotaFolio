@@ -83,9 +83,11 @@ public nonisolated func addFlowArrivalAnnouncement(
         let shown = AuthFailurePresentation.make(
             failure: failure, steps: ProviderSignIn.of(provider).steps, providerName: provider.name, now: now
         )
-        // Two accounts are in play here, and the title names neither. The detail says which one was left as it was, and
-        // what he can do with the other.
-        if case .anotherAccount = failure { return "\(shown.title). \(shown.detail)" }
-        return shown.title
+        // The title of a failure says that it failed. The title of a thing to know does not say that nothing did, which the
+        // eye has from the mark, so its detail is spoken too: nothing changed, for which account, and what he can do.
+        return switch shown.kind {
+        case .wentWrong: shown.title
+        case .toKnow: "\(shown.title). \(shown.detail)"
+        }
     }
 }
