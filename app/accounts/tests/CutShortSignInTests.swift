@@ -8,9 +8,6 @@ import Testing
 /// holds the sign-ins of the accounts in the list and no other. An account that asks for a sign-in has none that works. A
 /// grant that the app does not keep is ended at the provider. What comes once the vault has begun to write is
 /// `SavedSignInTests`.
-///
-/// Each `withKnownIssue` is a fault that the app has today, in the words of what a person meets. It turns the test red on
-/// the day the fault is gone, and is then taken off.
 @MainActor
 @Suite("What a sign-in cut short leaves")
 struct CutShortSignInTests {
@@ -65,23 +62,6 @@ struct CutShortSignInTests {
         await quit.value
         let accounts = try await bench.onDisk().accounts
         #expect(bench.kept == SignInBench.items(of: accounts))
-    }
-
-    @Test("An account list that fails while a new account's sign-in is being saved leaves no sign-in that no account names")
-    func theListFails() async throws {
-        let bench = try await SignInBench(holding: [Self.account(Self.home, .connected, Self.otherIdentity)], signIns: [Self.homeSignIn])
-        bench.add("Work", .granting("new"))
-        try await bench.asked()
-        try bench.recorder.close()
-        bench.catalog.rename(Self.home, to: "Elsewhere")
-        await bench.catalog.drainPendingCommits()
-        #expect(bench.catalog.loadState == .unreadable)
-        bench.provider.answer(Self.workIdentity)
-        await bench.settled()
-        withKnownIssue("An add that the account list could not take stays in the Keychain, and no account names it.") {
-            #expect(bench.kept == bench.named)
-        }
-        await bench.quit()
     }
 
     @Test("A second sign-in to an account already here is gone after the quit, when the Keychain first refused to delete it")
@@ -228,12 +208,8 @@ struct CutShortSignInTests {
         await bench.settled()
         await bench.quit()
         let left = try await bench.onDisk()
-        withKnownIssue("The late answer forgets the account's history.") {
-            #expect(left.readings == ReconnectTests.held)
-        }
-        withKnownIssue("The late answer gives the account another's identity.") {
-            #expect(left.accounts.first?.identity == Self.workIdentity)
-        }
+        #expect(left.readings == ReconnectTests.held)
+        #expect(left.accounts.first?.identity == Self.workIdentity)
     }
 
     // MARK: - A device code

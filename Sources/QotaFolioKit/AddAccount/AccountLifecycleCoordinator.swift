@@ -71,6 +71,9 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private var removalTasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var pendingCredentialDeletionIDs: Set<AccountID> = []
     @ObservationIgnored private var identityBackfillTask: Task<Void, Never>?
+    /// The sign-in that each account got from this coordinator last. An answer about whose account a row is counts only for
+    /// the sign-in it was asked with, and this says whether another has come since.
+    @ObservationIgnored private var lastSignIn: [AccountID: CredentialRevision] = [:]
     /// Set once, by the quit, and never cleared: the process is on its way out.
     ///
     /// Nothing else closes account changes. An uninstall stops polling and deletes, and the app
@@ -297,6 +300,13 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
             return .removalWasNotApplied
         }
 
+        deleteSignIn(of: id)
+        return nil
+    }
+
+    /// Deletes the sign-in of an account that is not in the list, in a task that the quit waits for. A delete that the
+    /// Keychain refuses is tried once more at the quit.
+    private func deleteSignIn(of id: AccountID) {
         let removalIdentifier = UUID()
         let vault = self.vault
         removalTasks[removalIdentifier] = Task { @MainActor [weak self] in
@@ -321,7 +331,6 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
                 // the delete once more, and startup reconciliation sweeps whatever is left.
             }
         }
-        return nil
     }
 
     /// Closes account changes for good and waits, bounded, for the deletions already in flight.
@@ -415,6 +424,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
                 if let failure = refusal(of: identity, for: request) { throw Refused(failure: failure) }
             }
             finishConnected(receipt, identity: identity, channel: channel)
+            if request.purpose == .add { await deleteUnlessListed(request.accountID) }
         } catch let refused as Refused {
             finishFailed(refused.failure, channel: channel)
         } catch let error as OAuthLoginError {
@@ -480,12 +490,21 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
                     ? [receipt.accountID: receipt.revision]
                     : [:]
             )
+            lastSignIn[receipt.accountID] = receipt.revision
             pendingConnectedAnnouncement = receipt.accountID
             clearFlow()
         } catch {
             releaseReservationIfNeeded()
             setPhase(.failed(.storeFailed))
         }
+    }
+
+    /// Deletes the sign-in of a new account that the list could not take: the list was already unreadable, or it took the
+    /// row back out when the store could not keep it.
+    private func deleteUnlessListed(_ id: AccountID) async {
+        await catalog.drainPendingCommits()
+        guard catalog.loadState == .unreadable, !catalog.accounts.contains(where: { $0.id == id }) else { return }
+        deleteSignIn(of: id)
     }
 
     private func finishFailed(
@@ -552,15 +571,16 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         identityBackfillTask = Task { @MainActor [weak self] in
             for account in awaiting {
                 guard let self else { return }
-                let vault = self.vault
+                let (vault, asked) = (self.vault, self.lastSignIn[account.id])
                 let identity: Account.ProviderIdentity?
                 do {
                     identity = try await self.whose(account.provider) { try await vault.getValidToken(accountID: account.id) }
                 } catch {
                     break // The quit.
                 }
-                // The row is read again inside the rule, after the wait: it may have been removed
-                // or signed in again meanwhile.
+                // An account signed in again meanwhile was settled by that sign-in, and this answer is about the one
+                // before. The row is read again inside the rule, because it may have been removed.
+                guard self.lastSignIn[account.id] == asked else { continue }
                 Reconnect.settle(account.id, signedIn: identity, catalog: self.catalog, store: self.store)
             }
             self?.identityBackfillTask = nil

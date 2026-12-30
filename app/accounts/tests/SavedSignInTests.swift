@@ -68,4 +68,38 @@ struct SavedSignInTests {
         #expect(try await bench.lost() == [])
         await bench.quit()
     }
+
+    /// The list fails before the sign-in is written, and refuses the row, or while it is written, and takes the row back out.
+    @Test("An account list that fails while a new account's sign-in is being saved leaves no sign-in that no account names",
+          arguments: [true, false], [true, false])
+    func theListFails(isBeforeTheWrite: Bool, deletesAtOnce: Bool) async throws {
+        let bench = try await SignInBench(holding: [CutShortSignInTests.account(SignInBench.home, .connected, Self.otherIdentity)],
+                                          signIns: [CutShortSignInTests.homeSignIn])
+        bench.add("Work", .granting("new"))
+        try await bench.asked()
+        if isBeforeTheWrite {
+            try bench.recorder.close()
+            bench.catalog.rename(SignInBench.home, to: "Elsewhere")
+            await bench.catalog.drainPendingCommits()
+            #expect(bench.catalog.loadState == .unreadable)
+        } else {
+            bench.mac.keychain.hold()
+        }
+        if !deletesAtOnce { bench.mac.items.refuse([.delete]) }
+        bench.provider.answer(Self.workIdentity)
+        if !isBeforeTheWrite {
+            try await bench.until("the sign-in was in the Keychain") { bench.mac.keychain.isHolding }
+            try bench.recorder.close()
+            bench.mac.keychain.letGo()
+        }
+        await bench.settled()
+        #expect(bench.catalog.loadState == .unreadable && bench.catalog.accounts.map(\.name) == ["Home"])
+        #expect(bench.coordinator.activeFlow == (isBeforeTheWrite ? .failed(.storeFailed) : nil))
+        if deletesAtOnce { #expect(bench.kept == bench.named) }
+        // A Keychain that would not delete it is asked once more at the quit.
+        bench.mac.items.refuse([])
+        await bench.quit()
+        #expect(bench.kept == bench.named)
+        #expect(try await bench.lost() == [])
+    }
 }
