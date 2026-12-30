@@ -15,7 +15,7 @@
 # first reading." The card's "Numbers as of" and "Spent, back at" are not here: the heading's age
 # says the first, and the row at 100% the second. The last line says how to read a forecast.
 #
-# failing: Personal was read by the launch at 14:05, just now. Startup was last read at 13:27, 38
+# failing: Personal was read by the launch at 14:05, just now. Venture was last read at 13:27, 38
 # minutes before, and its launch's asking was refused for rate. Work was never read, and its asking
 # found no server.
 
@@ -27,7 +27,7 @@ Personal (Claude), read just now
   Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
   Session, 38% used, resets Thu 16:45.
 
-Startup (Claude), read 38 min ago
+Venture (Claude), read 38 min ago
   Weekly, 55% used, resets Sun 18:00, runs out around Sun 16:15.
   Session, 71% used, resets Thu 15:43.
   No reading at Thu 14:05. The provider asked the app to slow down.
@@ -71,7 +71,7 @@ Archive Claude (Claude), read just now
 
 "Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
 
-# states: Startup was last read at 13:13, 52 minutes before, and its launch's asking found the
+# states: Venture was last read at 13:13, 52 minutes before, and its launch's asking found the
 # provider unavailable. Work's request is never answered, so it was never read and no asking ended.
 # Spare's sign-in was refused for good, and the asking says so.
 
@@ -83,7 +83,7 @@ Personal (Claude), read just now
   Fable, 8% used, resets Fri 13:00, lasts with about 91% left.
   Session, 38% used, resets Thu 16:45.
 
-Startup (Claude), read 52 min ago
+Venture (Claude), read 52 min ago
   Weekly, 62% used.
   Session, 71% used, resets Thu 15:43.
   No reading at Thu 14:05. The provider could not be reached.

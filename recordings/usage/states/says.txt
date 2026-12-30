@@ -3,7 +3,7 @@
 #
 # Personal is the face's Personal: the same week, the same answer, the same words.
 #
-# Startup was last read at 13:13, and the launch's asking is answered 503, so the provider could not be
+# Venture was last read at 13:13, and the launch's asking is answered 503, so the provider could not be
 # reached. The card keeps the 13:13 numbers, its header says "As of Thu 13:13", and its value ends with
 # the asking's sentence and the time the numbers were true at. Its week came with no reset, so the
 # Engine cannot place it in a week: the row says the level and no reset or verdict.
@@ -22,7 +22,7 @@
 # The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # The batteries give the whole percent left, 100 less the percent used, of the week and then of a
-# session that is open: Personal 53 and 62. Startup had 38 and 29 left at 13:13, its week names no reset
+# session that is open: Personal 53 and 62. Venture had 38 and 29 left at 13:13, its week names no reset
 # and its session is open until 15:43, and both lines go on with that time and the asking's sentence.
 # Work and Spare were never read, so each battery is the outline and neither has a note: Work waits, and
 # Spare needs a sign-in, which is all the batteries say of an account that does, however the app found
@@ -35,7 +35,7 @@ Personal, Anthropic
   hover: 53% left this week, 62% this session
   aloud: 53 percent left this week, 62 percent this session
 
-Startup, Anthropic
+Venture, Anthropic
   Weekly, 62% used.
   Session, 71% used, resets Thu 15:43.
   No reading at Thu 14:05. The provider could not be reached.

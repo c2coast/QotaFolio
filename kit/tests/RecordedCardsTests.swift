@@ -41,7 +41,7 @@ struct RecordedCardsTests {
     /// is spent and it needs a sign-in, so it is not back at a reset and shows its first row, which is that week. A card
     /// with no row shows none.
     static let lines: [String: [String]] = [
-        "face": ["Personal: Weekly 47%", "Startup: Weekly 62%", "Work: Weekly 37%", "Spare: Session 100%"],
+        "face": ["Personal: Weekly 47%", "Venture: Weekly 62%", "Work: Weekly 37%", "Spare: Session 100%"],
         "mixed": ["Personal Claude: Session 100%", "Work ChatGPT: Weekly 37%", "Research Claude: Weekly 22%", "Family ChatGPT: Weekly 74%",
                   "Archive Claude: Weekly 53%"],
         "twenty": ["Personal: Weekly 47%", "Work: Weekly 37%", "Field notes and long-form writing for the spring catalogue: Weekly 62%",

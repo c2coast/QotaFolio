@@ -29,8 +29,8 @@ import hashlib, json, os, re, subprocess, sys, time, uuid
 
 ACCOUNTS = {  # from each recording's says.txt: (name, signed in once the launch has asked)
     "empty": [],
-    "face": [("Personal", True), ("Startup", True), ("Work", True), ("Spare", True)],
-    "states": [("Personal", True), ("Startup", True), ("Work", True), ("Spare", False)],
+    "face": [("Personal", True), ("Venture", True), ("Work", True), ("Spare", True)],
+    "states": [("Personal", True), ("Venture", True), ("Work", True), ("Spare", False)],
     "mixed": [("Personal Claude", True), ("Work ChatGPT", True), ("Research Claude", True), ("Family ChatGPT", False), ("Archive Claude", True)],
 }
 TABS = ["General", "Health", "Accounts", "Alerts", "Updates", "About"]
