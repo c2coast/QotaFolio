@@ -22,7 +22,7 @@ public nonisolated struct PrintingBrowser: BrowserOpening {
     }
 }
 
-/// The notification centre: alerts are allowed, and each one is said, not shown.
+/// The notification centre: alerts are allowed, and each one is said, not shown, and said again when it is withdrawn.
 @MainActor public final class PrintingAlertCenter: AlertCenter {
     private let say: @Sendable (String) -> Void
 
@@ -36,6 +36,10 @@ public nonisolated struct PrintingBrowser: BrowserOpening {
 
     public func deliver(id: String, body: String) async throws {
         say("QF_ALERT \(id) \(body)")
+    }
+
+    public func withdraw(ids: [String]) {
+        for id in ids { say("QF_ALERT_WITHDRAWN \(id)") }
     }
 }
 

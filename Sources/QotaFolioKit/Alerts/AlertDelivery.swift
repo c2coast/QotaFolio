@@ -20,6 +20,8 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     func requestAuthorization() async -> Bool
     /// Shows one alert. `id` is the alert's stable key, so the system too sees one per key.
     func deliver(id: String, body: String) async throws
+    /// Takes alerts shown earlier out of the system's list, by the ids they were shown under.
+    func withdraw(ids: [String])
 }
 
 /// `UNUserNotificationCenter`, as the app uses it: plain banners with a sentence in them.
@@ -53,6 +55,10 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         content.body = body
         content.interruptionLevel = .active
         try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    public func withdraw(ids: [String]) {
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     nonisolated public func userNotificationCenter(
@@ -155,16 +161,15 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     }
 
     private func deliverPass(_ readings: AccountReadings) async {
-        let unseen = readings.flatMap { id, readings in
+        // An account that the catalog does not hold has no alert, and no key of its is kept.
+        let unseen = readings.filter { name(of: $0.key) != nil }.flatMap { id, readings in
             SpentLimitBack.newest(in: readings.map(\.reading)).map { (id, $0) }
         }.filter { !seen.contains(Self.key($1)) }
         guard !unseen.isEmpty else { return }
 
-        // An alert about an account the person switched off, or one the catalog no longer holds,
-        // is not wanted, and not kept for later either: switching alerts back on should not
-        // replay the past.
-        let names = Dictionary(catalog.accounts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        let wanted = unseen.filter { id, _ in preferences.isEnabled(for: id) && names[id] != nil }
+        // An alert about an account the person switched off is not wanted, and not kept for later
+        // either: switching alerts back on should not replay the past.
+        let wanted = unseen.filter { id, _ in preferences.isEnabled(for: id) }
         for (_, back) in unseen where !wanted.contains(where: { $0.1 == back }) {
             markSeen(Self.key(back))
         }
@@ -181,13 +186,39 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: clock.now())
         for (id, back) in wanted {
             let key = Self.key(back)
+            // He can remove the account while the system is asked, and while it shows this alert.
+            guard let name = name(of: id) else { continue }
             do {
-                try await center.deliver(id: key, body: back.sentence(account: names[id] ?? "", words: words))
+                try await center.deliver(id: key, body: back.sentence(account: name, words: words))
                 markSeen(key)
+                if self.name(of: id) == nil { forget(id) }
             } catch {
                 // The system refused this one; the next readings bring it round again.
             }
         }
+    }
+
+    private func name(of id: AccountID) -> String? {
+        catalog.accounts.first { $0.id == id }?.name
+    }
+
+    /// Forgets a removed account: withdraws the alerts about it that the system still lists, and takes it out of the keys
+    /// delivered and out of the accounts switched off. An alert is withdrawn by the key it was delivered under, version
+    /// 1.0.0's too, whose keys the settings carried.
+    public func forget(_ account: AccountID) {
+        preferences.setEnabled(true, for: account)
+        let own = seenKeys.filter { Self.account(ofKey: $0) == account.rawValue }
+        guard !own.isEmpty else { return }
+        center.withdraw(ids: own)
+        seen.subtract(own)
+        seenKeys.removeAll { own.contains($0) }
+        defaults.set(seenKeys, forKey: Self.seenKeysKey)
+    }
+
+    /// The account's id in a key: the second field, in this version's keys and in 1.0.0's, `running-out|<id>|week|<time>`.
+    private static func account(ofKey key: String) -> String? {
+        let fields = key.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
+        return fields.count > 1 ? String(fields[1]) : nil
     }
 
     /// The event as a key: the account, the limit, the reset it was spent until, and how it

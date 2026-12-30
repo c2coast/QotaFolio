@@ -3,7 +3,8 @@ import Kit
 import Store
 
 /// What still names an account once a person has removed it, and the one place that takes it away: the folders of files
-/// that version 1.0.0 and the builds before it left.
+/// that version 1.0.0 and the builds before it left, the alerts that the system still lists, and the two lists of the
+/// preferences that `AlertDeliverer` keeps. The list of hidden accounts follows the catalog by itself.
 ///
 /// The write of the list deletes the row and the history and notes the removal in the store. `finish()` works through those
 /// notes. The removal calls it once the list is written, the quit calls it again, and the next launch does once more. An
@@ -21,14 +22,17 @@ public final class RemovedAccounts {
     /// Nil when the store did not open: then no account can be removed.
     private let store: (recorder: Recorder, history: UsageRecord)?
     private let folders: [URL]
+    private let alerts: AlertDeliverer
     private let log: any RedactingLog
     /// One run at a time, because a run deletes the fresh file that another has not yet put in its place.
     private var run: Task<Void, Never>?
 
-    public init(catalog: any AccountCataloging, store: (recorder: Recorder, history: UsageRecord)?, files: LegacyFiles, log: any RedactingLog) {
+    public init(catalog: any AccountCataloging, store: (recorder: Recorder, history: UsageRecord)?, files: LegacyFiles, alerts: AlertDeliverer,
+                log: any RedactingLog) {
         self.catalog = catalog
         self.store = store
         folders = files.ours
+        self.alerts = alerts
         self.log = log
     }
 
@@ -48,6 +52,7 @@ public final class RemovedAccounts {
         guard catalog.loadState == .loaded, let store else { return }
         do {
             for account in try await store.recorder.unfinishedRemovals() {
+                alerts.forget(account)
                 guard await Self.forget(account, in: folders) else {
                     say("removal.files_unfinished", account)
                     continue

@@ -68,6 +68,27 @@ struct RemovedAccountTests {
         try reader.close()
     }
 
+    /// The Mac keeps a muted id in lower case, and a shown alert's key with the id in upper case.
+    @Test("The account's mute and the alerts shown about it go with it, though 1.0.0's files cannot be written, and the others' stay", arguments: [false, true])
+    func theAlerts(isLocked: Bool) async throws {
+        let first = try await Self.bench()
+        await first.quit()
+        let (muted, shown) = ("settings.alerts.mutedAccountIDs.v1", "alerts.delivered.v1")
+        let keys = [Self.work, Self.cafe, Self.studio].map { "back|\($0.id.rawValue)||week|1764000000|reset" }
+        first.mac.defaults.set(["00000000-0000-4000-8000-00000000000b", "00000000-0000-4000-8000-00000000000c"], forKey: muted)
+        first.mac.defaults.set(keys, forKey: shown)
+
+        let bench = try await first.relaunched(), folders = [bench.mac.group, bench.mac.older]
+        try Files.lock(folders, isLocked)
+        defer { try? Files.lock(folders, false) }
+        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
+        await bench.quit()
+        #expect(bench.mac.defaults.stringArray(forKey: muted) == ["00000000-0000-4000-8000-00000000000c"])
+        #expect(bench.mac.defaults.stringArray(forKey: shown) == [keys[0], keys[2]])
+        #expect(bench.mac.alerts.withdrawn == [keys[1]])
+        #expect(try await Self.unfinished(bench.mac) == (isLocked ? [Self.cafe.id] : []))
+    }
+
     @Test("The removal finishes by itself, with no quit")
     func withNoQuit() async throws {
         let bench = try await Self.bench()

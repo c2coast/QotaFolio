@@ -26,4 +26,5 @@ Preconditions:
 ## Gotchas
 
 - The alert's key carries the account's id in upper case, as the `QF_ACCOUNT` line prints it. `"$Q" id Spare` prints it in lower case, as the accessibility identifiers spell it.
+- Removing an account withdraws the alerts shown about it. The stand-in prints each as `QF_ALERT_WITHDRAWN <key>`, with the key of its `QF_ALERT` line.
 - `"$Q" clean` removes the lane's domain with the alerts it showed, so the next launch of `spent-back` shows the alert again.

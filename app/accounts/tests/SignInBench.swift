@@ -35,8 +35,13 @@ final class SignInBench {
         var older: URL { folder.appending(path: "older", directoryHint: .isDirectory) }
         let isLane: Bool
 
-        init(items: InMemoryItemStore, isLane: Bool) throws {
+        /// The preferences and the notification centre. A test writes the lists before a launch reads them.
+        var defaults: UserDefaults { UserDefaults(suiteName: folder.appending(path: "preferences").path)! }
+        let alerts: Shown
+
+        @MainActor init(items: InMemoryItemStore, isLane: Bool) throws {
             self.isLane = isLane
+            alerts = Shown()
             folder = FileManager.default.temporaryDirectory.appending(path: "sign-in-\(UUID().uuidString)")
             self.items = items
             keychain = HeldWrites(items)
@@ -97,10 +102,13 @@ final class SignInBench {
         for id in repaired.keys { Reconnect.settle(id, signedIn: nil, catalog: catalog, store: store) }
         store.reconcile(accounts: catalog.accounts, reauthenticated: repaired)
 
+        let alerts = AlertDeliverer(store: store, catalog: catalog, preferences: AlertPreferences(defaults: mac.defaults), center: mac.alerts,
+                                    clock: AppClock(saying: Polls.moment, at: Polls.moment), defaults: mac.defaults)
         coordinator = AccountLifecycleCoordinator(
             catalog: catalog, store: store, vault: vault,
             removed: RemovedAccounts(catalog: catalog, store: (recorder, record),
-                                     files: mac.isLane ? .recorded(mac.group) : .left(mac.group, earlier: mac.older), log: Unheard()),
+                                     files: mac.isLane ? .recorded(mac.group) : .left(mac.group, earlier: mac.older), alerts: alerts,
+                                     log: Unheard()),
             makeSignInFlow: { [signIns = mac.signIns] _ in signIns.next() },
             browser: PrintingBrowser(say: { _ in }), monotonic: clock, log: Unheard(),
             makeIdentitySource: { [provider] _ in provider }, providerIdentityDeadline: patience)
