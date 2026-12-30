@@ -160,17 +160,12 @@ test("a start that fails ends the posting: the session goes on, a timer that fir
     fetch: async () => ({ status: 200, text: "{}" }),
     session: { version: async () => Promise.reject(new Error("$.session.version is not on this build")) },
   });
-  clock.fuse = clock.reads + 10_000;
-  try {
-    await begin(state);
-    assert.ok(await spawn(state, "a1"), "the session goes on");
-    await settle();
-    for (const fire of state.calls.timers.splice(0)) fire();
-    await settle();
-    assert.equal(state.calls.fetch.length, 0);
-  } finally {
-    clock.fuse = Infinity;
-  }
+  await begin(state);
+  assert.ok(await spawn(state, "a1"), "the session goes on");
+  await settle();
+  for (const fire of state.calls.timers.splice(0)) fire();
+  await settle();
+  assert.equal(state.calls.fetch.length, 0);
 });
 
 test("the room tool posts the Room first, then answers with the app's text, for the whole room or one agent, with a three second wait", async () => {
