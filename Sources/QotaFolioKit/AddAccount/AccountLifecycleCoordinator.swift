@@ -4,14 +4,6 @@ import Observation
 
 @MainActor @Observable
 public final class AccountLifecycleCoordinator: AddFlowPresenting {
-    /// How long an add waits for the provider to say whose account a grant is.
-    ///
-    /// The answer is a courtesy — an account whose identity nobody knows works normally — so a
-    /// request that stops answering must not be able to hold a sign-in open behind it. Ten
-    /// seconds is far past a healthy round trip on a connection that has just completed an OAuth
-    /// exchange, and far short of the transport's own minute.
-    private static let providerIdentityDeadline: Duration = .seconds(10)
-
     private struct FlowContext {
         let purpose: CredentialStorePurpose
         var provider: Provider?
@@ -56,6 +48,13 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     @ObservationIgnored private let log: any RedactingLog
     /// Where "whose account is this grant?" is answered, per provider.
     @ObservationIgnored private let makeIdentitySource: @Sendable (Provider) -> any ProviderIdentityFetching
+    /// How long an add waits for the provider to say whose account a grant is.
+    ///
+    /// The answer is a courtesy — an account whose identity nobody knows works normally — so a
+    /// request that stops answering must not be able to hold a sign-in open behind it. Ten
+    /// seconds is far past a healthy round trip on a connection that has just completed an OAuth
+    /// exchange, and far short of the transport's own minute.
+    @ObservationIgnored private let providerIdentityDeadline: Duration
 
     @ObservationIgnored private var context: FlowContext?
     @ObservationIgnored private var flowTask: Task<Void, Never>?
@@ -86,7 +85,8 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         browser: any BrowserOpening,
         monotonic: any MonotonicClock,
         log: any RedactingLog,
-        makeIdentitySource: @escaping @Sendable (Provider) -> any ProviderIdentityFetching
+        makeIdentitySource: @escaping @Sendable (Provider) -> any ProviderIdentityFetching,
+        providerIdentityDeadline: Duration = .seconds(10)
     ) {
         self.catalog = catalog
         self.store = store
@@ -96,6 +96,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         self.monotonic = monotonic
         self.log = log
         self.makeIdentitySource = makeIdentitySource
+        self.providerIdentityDeadline = providerIdentityDeadline
     }
 
     public func consumeConnectedAnnouncement() -> AccountID? {
@@ -560,7 +561,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         }
         defer { work.cancel() }
         let answered = await awaitWithinTerminationDeadline(
-            Self.providerIdentityDeadline,
+            providerIdentityDeadline,
             { await work.value }
         )
         return answered ?? nil
