@@ -28,20 +28,29 @@ nonisolated extension Recorder {
     /// The log is emptied whether a row changed or not, because SQLite cannot empty it while another program reads the
     /// store, and the opening after that one finds no row to change.
     ///
-    /// A version before 1.25.0 left what it deleted in the pages that it set free, so a store with free pages is written
-    /// anew without them, once. SQLite keeps a number in each store for the app that owns it, `user_version`. No version
-    /// before this one set it, so it is 0 until the rewrite is done and in the file, and 1 from then on. An older version
-    /// passes over it. So an account that a person removes in an older version, after this one marked the store, leaves
-    /// pages that are not written over again.
+    /// Taking an address out of its row does not take it out of the file. A version before 1.25.0 left what it deleted in
+    /// the pages that it set free, and when SQLite moves rows from page to page it can leave an old copy of one in a page
+    /// that stays in use, which `secure_delete` does not reach. So the store is written anew at the first opening by this
+    /// version, and after every cleaning that changed a row.
+    ///
+    /// SQLite keeps a number in each store for the app that owns it, `user_version`. Here 1 says that no address was taken
+    /// out since the store was last written anew. No version before this one set it, so it is 0 in a store that this one
+    /// never opened. The cleaning sets it back to 0 in its own transaction, and it is 1 only once the rewrite is in the
+    /// file, so a quit or a crash between the two leaves the rewrite to the next opening. An older version passes over it.
+    /// So what an older version deletes after this one wrote the store anew, as when a person removes an account there,
+    /// can still be read in the file.
     private static func forgetAddresses(_ db: Database) throws {
-        try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
-        try forgetAddressesInAnswers(db)
+        try db.inTransaction {
+            let before = db.totalChangesCount
+            try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
+            try forgetAddressesInAnswers(db)
+            if db.totalChangesCount != before { try db.execute(sql: "PRAGMA user_version = 0") }
+            return .commit
+        }
         try db.checkpoint(.truncate)
         guard try Int.fetchOne(db, sql: "PRAGMA user_version") == 0 else { return }
-        if try Int.fetchOne(db, sql: "PRAGMA freelist_count") != 0 {
-            try db.execute(sql: "VACUUM")
-            try db.checkpoint(.truncate)
-        }
+        try db.execute(sql: "VACUUM")
+        try db.checkpoint(.truncate)
         try db.execute(sql: "PRAGMA user_version = 1")
     }
 
@@ -49,8 +58,8 @@ nonisolated extension Recorder {
     private static let holdsAtSign = EmailAddress.atSigns
         .map { "instr(bytes, x'\($0.utf8.map { String(format: "%02x", $0) }.joined())') > 0" }.joined(separator: " OR ")
 
-    /// Takes the addresses out of the answers that a version before 1.25.0 kept, all or none. Each asking points at its
-    /// answer under the new hash.
+    /// Takes the addresses out of the answers that a version before 1.25.0 kept, inside the caller's transaction. Each
+    /// asking points at its answer under the new hash.
     ///
     /// The index names the answers that hold an at sign, and SQLite keeps it at every write, an older version's too. So
     /// the opening that makes it reads every answer, and each one after it reads only those few. It is made here and not
@@ -58,15 +67,12 @@ nonisolated extension Recorder {
     /// answer is cleaned at that opening, and the next one tries again.
     private static func forgetAddressesInAnswers(_ db: Database) throws {
         try db.execute(sql: "CREATE INDEX IF NOT EXISTS answerWithAtSign ON answer (hash) WHERE \(holdsAtSign)")
-        try db.inTransaction {
-            for hash in try String.fetchAll(db, sql: "SELECT hash FROM answer WHERE \(holdsAtSign)") {
-                guard let bytes = try Data.fetchOne(db, sql: "SELECT bytes FROM answer WHERE hash = ?", arguments: [hash]) else { continue }
-                let cleaned = EmailAddress.removed(from: bytes)
-                guard cleaned != bytes else { continue }
-                try db.execute(sql: "UPDATE asking SET answer = ? WHERE answer = ?", arguments: [try keep(cleaned: cleaned, db), hash])
-                try db.execute(sql: "DELETE FROM answer WHERE hash = ?", arguments: [hash])
-            }
-            return .commit
+        for hash in try String.fetchAll(db, sql: "SELECT hash FROM answer WHERE \(holdsAtSign)") {
+            guard let bytes = try Data.fetchOne(db, sql: "SELECT bytes FROM answer WHERE hash = ?", arguments: [hash]) else { continue }
+            let cleaned = EmailAddress.removed(from: bytes)
+            guard cleaned != bytes else { continue }
+            try db.execute(sql: "UPDATE asking SET answer = ? WHERE answer = ?", arguments: [try keep(cleaned: cleaned, db), hash])
+            try db.execute(sql: "DELETE FROM answer WHERE hash = ?", arguments: [hash])
         }
     }
 }

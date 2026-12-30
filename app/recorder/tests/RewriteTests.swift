@@ -4,9 +4,11 @@ import Kit
 @testable import Store
 import Testing
 
-/// The one time that the store is written anew, at the first opening by version 1.25.0 or a later one, because an earlier
-/// version left what it deleted in the free pages. `user_version` is 1 once it is done. The stores are written by hand.
-@Suite("The store is written anew once")
+/// When the store is written anew whole: at the first opening by version 1.25.0 or a later one, because an earlier version
+/// left what it deleted in the file, and after each cleaning that took an address out. An opening that cannot do it, because
+/// another program is reading the store or the disk has no room, leaves it to the next one. `user_version` is 1 once it is
+/// done. The stores are written by hand.
+@Suite("The store is written anew")
 struct RewriteTests {
     /// A store as a version before 1.25.0 leaves it: asking, reading and answer `n` belong together, for each `n` up to
     /// `count` but the first third. Those were of an account that the version removed.
@@ -86,6 +88,87 @@ struct RewriteTests {
         #expect(third.addressesLeft == nil)
         #expect(try await third.db.read(Self.found).freePages == freed && freed != 0)
         for recorder in [third, second, first] { try recorder.close() }
+        try reader.close()
+    }
+
+    /// The older version writes: `count` short answers, each with an address of its own and one asking. The sizes
+    /// and the hashes are drawn from the seed.
+    static func write(_ name: String, count: Int, seed: UInt64, into file: URL) throws {
+        let drawn = Seeded(seed)
+        let pool = try DatabasePool(path: file.path)
+        try pool.write { db in
+            for n in 0..<count {
+                let start = #"{"email":"\#(name)\#(n)@example.com","more":""#
+                let answer = Data((start + String(repeating: "x", count: drawn.int(in: 200...600) - start.count) + #""}"#).utf8)
+                let hash = (0..<4).map { _ in String(format: "%016lx", drawn.next()) }.joined()
+                try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?)", arguments: [hash, answer])
+                try db.execute(sql: "INSERT INTO asking (account, at, trigger, tookMilliseconds, reason, answer) VALUES ('account', ?, 'manual', 0, 'unavailable', ?)",
+                               arguments: [n, hash])
+            }
+        }
+        try pool.close()
+    }
+
+    /// When SQLite moves rows from one page to another it can leave an old copy of one in the unused part of a page, where
+    /// `secure_delete` does not reach and no free page tells of it. Whether it does rests on the rows' sizes and hashes, so
+    /// the stores are many, and both are drawn from fixed seeds. When only free pages called for a rewrite, once, an
+    /// address stayed in 2 of these 50 stores at the first opening, and in 6 after the older version had written again.
+    @Test("No address can be read in a small store's files after its first opening, nor after an older version wrote more and this one opened it again")
+    func anOldCopyOfARow() async throws {
+        let empty = try LegacyFolder().store
+        let pool = try DatabasePool(path: empty.path)
+        try Recorder.schema.migrate(pool)
+        try pool.close()
+        var first = 0, back = 0
+        for store in 35..<85 {
+            let file = try LegacyFolder().store
+            defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+            try FileManager.default.copyItem(at: empty, to: file)
+            try Self.write("first", count: 14, seed: UInt64(store), into: file)
+            try Recorder(file: file).close()
+            if try AddressTests.holdsAddress(file, "@example.com") { first += 1 }
+
+            try Self.write("back", count: 40, seed: UInt64(1000 + store), into: file)
+            let recorder = try Recorder(file: file)
+            #expect(try await recorder.db.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM asking JOIN answer ON hash = answer") } == 54)
+            try recorder.close()
+            if try AddressTests.holdsAddress(file, "@example.com") { back += 1 }
+        }
+        #expect((first, back) == (0, 0), "the stores of 50 that hold an address after each opening")
+    }
+
+    /// The reader is in the way of the rewrite and not of the cleaning, as a quit or a crash between the two is.
+    @Test("An opening that takes an address out of a store already written anew takes the mark back, so the next opening writes it anew if this one could not",
+          arguments: ["an account's", "an answer's"])
+    func theMarkIsTakenBack(address: String) async throws {
+        let file = try LegacyFolder().store
+        try Recorder(file: file).close()
+        let pool = try DatabasePool(path: file.path)
+        #expect(try await pool.read(Self.found).mark == 1)
+        try await pool.write { db in
+            try db.execute(sql: address == "an account's"
+                ? "INSERT INTO account VALUES ('account', 'anthropic', 'Work', 0, 'connected', NULL, 'key', NULL, 'person@example.com')"
+                : "INSERT INTO answer (hash, bytes) VALUES ('address', CAST('from person@example.com' AS BLOB))")
+        }
+        try pool.close()
+        var configuration = Configuration()
+        configuration.allowsUnsafeTransactions = true
+        let reader = try DatabaseQueue(path: file.path, configuration: configuration)
+        try await reader.writeWithoutTransaction { db in
+            try db.execute(sql: "BEGIN")
+            #expect(try Int.fetchOne(db, sql: "PRAGMA user_version") == 1)
+        }
+
+        let first = try Recorder(file: file)
+        #expect(first.addressesLeft != nil)
+        #expect(try await first.db.read(Self.found).mark == 0)
+        try await reader.writeWithoutTransaction { try $0.execute(sql: "COMMIT") }
+
+        let second = try Recorder(file: file)
+        #expect(second.addressesLeft == nil)
+        #expect(try await second.db.read(Self.found).mark == 1)
+        #expect(try !AddressTests.holdsAddress(file))
+        for recorder in [second, first] { try recorder.close() }
         try reader.close()
     }
 
