@@ -112,4 +112,7 @@ public nonisolated enum SettingsAXIdentifiers {
     public static func accountActions(_ id: AccountID) -> String {
         "qotafolio.settings.account.\(AXIdentifiers.name(of: id)).actions"
     }
+    public static func accountRefusal(_ id: AccountID) -> String {
+        "qotafolio.settings.account.\(AXIdentifiers.name(of: id)).refusal"
+    }
 }

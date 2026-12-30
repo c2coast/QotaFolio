@@ -7,17 +7,21 @@ import SwiftUI
 /// each first step with its button. A step that is done leaves, and the plate goes with the last one. The cross
 /// closes the steps for good; Settings keeps the whole list under Health, and the cross's tip says so.
 ///
+/// With no step to show it is nothing, and takes no gap of a stack: `above` is the space between it and what stands over
+/// it, and comes and goes with the plate.
+///
 /// A step leaves on the card's spring, by its height and a dissolve together, and someone who asked for less
 /// movement sees it go in one frame. Nothing else moves: the plate is still while the panel is open.
 public struct FirstStepsView: View {
     private let board: HealthBoard
     /// Parts the panel already asks for elsewhere: the empty state asks for an account itself.
     private let elsewhere: Set<HealthLine.Part>
+    private let above: Double
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(board: HealthBoard, elsewhere: Set<HealthLine.Part> = []) {
-        (self.board, self.elsewhere) = (board, elsewhere)
+    public init(board: HealthBoard, elsewhere: Set<HealthLine.Part> = [], above: Double = 0) {
+        (self.board, self.elsewhere, self.above) = (board, elsewhere, above)
     }
 
     public var body: some View {
@@ -25,6 +29,7 @@ public struct FirstStepsView: View {
         VStack(spacing: 0) {
             if !steps.isEmpty {
                 plate(steps)
+                    .padding(.top, above)
                     .transition(.opacity)
             }
         }

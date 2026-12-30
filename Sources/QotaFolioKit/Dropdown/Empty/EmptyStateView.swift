@@ -35,7 +35,7 @@ public struct EmptyStateView: View {
                 Text("No accounts yet")
                     .font(.title3.weight(.semibold))
 
-                Text("Add up to five accounts to see remaining quota and reset times in one place.")
+                Text("Add your accounts to see remaining quota and reset times in one place.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

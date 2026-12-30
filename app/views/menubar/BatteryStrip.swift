@@ -2,7 +2,8 @@ import CoreGraphics
 import Kit
 
 // ============================================================================
-// THE STRIP — one Apple battery per account, in the panel's order.
+// THE STRIP — one Apple battery per account, in the panel's order, for the
+// first five of them (`Strip.most`).
 // Leftmost battery = the top card in the panel. No number, no sorting, no
 // grouping: one fill per battery, at the length of the quantity the person
 // asked to see, coloured by how much of it is left, and every readable

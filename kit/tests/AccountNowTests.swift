@@ -78,6 +78,43 @@ struct AccountNowTests {
         #expect(before.verdict == "runs out around Fri 21:30")
     }
 
+    /// A line's note is the header's, and without one the run-out time of the card's first limit, the week. On
+    /// the record: A at Tue 18 Nov 23:45 runs out around 19:15, at Fri 14 Nov 00:35 around 00:50, whose nearest
+    /// quarter is 00:45, and at Wed 19 Nov 21:02 has a new week at zero, which is silent. B at Thu 20 Nov 13:40 has
+    /// a spent week, back Fri 13:00, and at Fri 14 Nov 19:20 its week runs out at 23:26, though Fable, its second
+    /// row, runs out first, at 21:28. On a 12-hour clock the time is that clock's.
+    @Test("A line's note: the header's, else when the first limit runs out, else nothing", arguments: [
+        (0, "after-banked-reset", false, "runs out Wed 19:15"), (0, "after-banked-reset", true, "runs out Wed 7:15 PM"),
+        (0, "after-a-gap", false, "runs out Wed 20:00"), (0, "out-in-15-minutes", false, "runs out Fri 00:45"),
+        (1, "fable-near-its-limit", false, "runs out Fri 23:30"), (1, "spent-week", false, "Back at Fri 13:00"),
+        (0, "new-week-at-zero", false, nil),
+    ] as [(Int, String, Bool, String?)])
+    func lineNote(account: Int, moment: String, twelveHour: Bool, note: String?) {
+        #expect(Self.now(account, at: Self.at(moment), twelveHour: twelveHour).lineNote == note)
+    }
+
+    /// The made-up account's week lasts with about 34% left (`HandAccount`), which a line does not say, and its
+    /// last-known numbers are said by their time. A, with its reading of Tue 18 Nov 23:42 the last and an asking
+    /// at 23:44 that brought none, says how old its numbers are, and not the run-out time they gave.
+    @Test("On a line, a limit that lasts says nothing, and last-known numbers say their time before any verdict")
+    func lineNoteOfOldNumbers() {
+        #expect(HandAccount.now().lineNote == nil)
+        #expect(HandAccount.now(HandAccount.signedOut).lineNote == "As of Wed 12:00")
+        #expect(HandAccount.now(HandAccount.signedIn, []).lineNote == nil)
+        let moment = Self.at("after-banked-reset"), account = Record.signedIn[0]
+        let asked = Asking(account: account.id, at: moment.addingTimeInterval(-60), trigger: .scheduled, took: .seconds(1), outcome: .noReading(.unavailable))
+        let old = AccountNow(account, readings: Record.sent[0].filter { $0.at <= moment }, asked: asked, words: TimeWords(timeZone: Record.zone, now: moment))
+        #expect(old.lineNote == "As of Tue 23:42")
+    }
+
+    /// The first row alone speaks on a line: once the week's run-out time has passed with nothing read since, or
+    /// its reset has, the line says nothing of it.
+    @Test("A run-out time or a week that has passed is not said on a line")
+    func staleLineNote() {
+        #expect(Self.now(0, at: Record.moment(19, 19, 30), upTo: Self.at("after-banked-reset")).lineNote == nil)
+        #expect(Self.now(0, at: Record.moment(26, 21, 5)).lineNote == nil)
+    }
+
     /// A, Wed 19 Nov 21:02: the week reset at 21:00 and resets again Wed 26 Nov 21:00, seven days on.
     /// No use yet is silent: the row says nothing of it, and the sentence does.
     @Test("A reset seven days away says its date")

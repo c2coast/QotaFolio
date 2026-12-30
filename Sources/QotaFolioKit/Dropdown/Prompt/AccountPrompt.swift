@@ -89,7 +89,7 @@ public nonisolated func accountReconnectRefusalReason(_ refusal: AccountReconnec
 
 /// The account whose Reconnect did nothing, and why.
 ///
-/// The account travels with the refusal because five cards can be on screen and only one of them
+/// The account travels with the refusal because many cards can be on screen and only one of them
 /// was pressed. A sentence on the wrong card is a sentence about an account that is working.
 public nonisolated struct AccountReconnectRefusalRecord: Equatable, Sendable {
     public let accountID: AccountID

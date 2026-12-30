@@ -82,6 +82,7 @@ nonisolated func surfaceHoldingAddFlow(
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
+    private let cardDensity: CardDensityChoice
     private let onPanelShown: @MainActor () -> Void
     private let openSettingsAction: OpenSettings
     private let contentFactory: @MainActor (
@@ -138,6 +139,7 @@ nonisolated func surfaceHoldingAddFlow(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
+        cardDensity: CardDensityChoice,
         onPanelShown: @escaping @MainActor () -> Void,
         openSettings: @escaping OpenSettings,
         @ViewBuilder content: @escaping @MainActor (
@@ -149,6 +151,7 @@ nonisolated func surfaceHoldingAddFlow(
         self.catalog = catalog
         self.store = store
         self.addFlow = addFlow
+        self.cardDensity = cardDensity
         self.onPanelShown = onPanelShown
         self.openSettingsAction = openSettings
         self.contentFactory = content
@@ -290,6 +293,7 @@ nonisolated func surfaceHoldingAddFlow(
             store: store,
             addFlow: addFlow,
             accountPrompt: accountPrompt,
+            cardDensity: cardDensity,
             openSettings: openSettingsAction,
             settingsAddFlowSurface: { [weak self] in
                 self?.settingsAddFlowSurface

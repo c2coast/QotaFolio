@@ -1,0 +1,11 @@
+{
+  "plan_type": "team",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": { "used_percent": 36, "limit_window_seconds": 2592000, "reset_after_seconds": 1281300, "reset_at": 1796983200 },
+    "secondary_window": null
+  },
+  "additional_rate_limits": [],
+  "credits": { "has_credits": false, "unlimited": false, "balance": "0" }
+}

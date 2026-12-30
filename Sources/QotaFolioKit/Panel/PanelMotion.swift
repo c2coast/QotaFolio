@@ -9,6 +9,9 @@ public nonisolated enum PanelMotion {
 
     public static let dissolve: Animation = Tokens.Motion.dissolve.animation
 
+    /// A part that goes from the spot where another comes.
+    static let leave: Animation = Tokens.Motion.leave.animation
+
     static let hover: Animation = Tokens.Motion.hover.animation
 }
 

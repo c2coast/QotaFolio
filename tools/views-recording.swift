@@ -23,6 +23,7 @@ import SwiftUI
     private let login: StageLoginItem
     /// The preferences of this run, in its scratch folder.
     let defaults: UserDefaults
+    let cardDensity: CardDensityChoice
 
     init(recording: URL, scratch: URL) async throws {
         let file = scratch.appending(path: "history.sqlite")
@@ -64,6 +65,7 @@ import SwiftUI
                               refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (.connected, nil) }, updating: { .automatic },
                               login: { login.status == .enabled ? .on : .off }, panesAreAllowed: { true }, paneNames: ["Accessibility"])
         defaults = UserDefaults(suiteName: scratch.appending(path: "defaults").path)!
+        cardDensity = CardDensityChoice(defaults: defaults)
         health = HealthBoard(defaults: defaults, actions: nothing, read: { host.lines(weeks: []) })
         health.closeFirstSteps()
         await health.refresh()
@@ -71,11 +73,11 @@ import SwiftUI
         visibility = HeldVisibility(hidden: stage.hidden)
     }
 
-    /// The panel's whole content, as `MenuBarPanelController` hosts it.
-    func panel(_ addFlow: any AddFlowPresenting) -> some View {
-        PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(),
+    /// The panel's whole content, as `MenuBarPanelController` hosts it, with one of its cards open or none.
+    func panel(_ addFlow: any AddFlowPresenting, opened: AccountID? = nil) -> some View {
+        PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: AccountPromptState(), cardDensity: cardDensity,
                   openSettings: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
-            PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health)
+            PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health, opened: opened)
                 .environment(\.appClock, clock)
         }
     }
@@ -103,6 +105,12 @@ import SwiftUI
             deck: DeckSwitch(defaults: defaults, stamp: { _ in nil }), health: health, initialTab: tab
         )
         .environment(\.appClock, clock)
+    }
+
+    /// The nth card of the panel, counted from one, or none when it has fewer.
+    func card(_ n: Int) -> AccountID? {
+        let shown = projectedVisibleAccounts(catalog.accounts, using: visibility)
+        return shown.indices.contains(n - 1) ? shown[n - 1].id : nil
     }
 
     func close() async { await store.closeHistory() }

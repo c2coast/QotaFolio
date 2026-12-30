@@ -8,10 +8,12 @@ nonisolated enum PanelMetrics {
     static let cardRadius: CGFloat = panelRadius - panelPadding
     static let cardPadding: CGFloat = Tokens.Panel.cardPadding
     static let cardGap: CGFloat = PanelLayout.cardGap
+    static let cardSpacing: CGFloat = Tokens.Panel.cardSpacing
     static let markSize: CGFloat = Tokens.Panel.markSize
     static let hitTarget: CGFloat = Tokens.Panel.hitTarget
     static let glyphWell: CGFloat = Tokens.Panel.glyphWell
     static let headerHeight: CGFloat = Tokens.Panel.headerHeight
+    static let lineHeight: CGFloat = Tokens.Panel.lineHeight
 }
 
 /// The panel's own chrome, outside a card: the footer's buttons and the cards' actions menu.

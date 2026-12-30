@@ -92,7 +92,7 @@ public nonisolated enum AccountReconnectRefusal: Equatable, Sendable {
 /// Every case here means the same thing to the user: the step is still on screen, what they
 /// entered is still in it, and this sentence says why.
 public nonisolated enum AddFlowRefusal: Equatable, Sendable {
-  case accountLimitReached       // five accounts already; the sixth cannot be reserved
+  case accountLimitReached       // the list is at `qotaFolioMaximumAccounts`; one more cannot be reserved
   case accountChangesAreClosed  // the app is quitting and holds account changes closed; nothing was started
   case accountListUnreadable     // the account list could not be read, so no slot could be reserved in it
   case accountCouldNotBeReserved // the list refused the slot for a reason with no better name

@@ -66,6 +66,32 @@ struct StripTests {
             + "Work: no reading at Mon 12:05. The provider could not be reached.")
     }
 
+    /// Each account is read with the same week, 53 left, so the strip of the first five is worked once and the
+    /// words for the rest follow it.
+    static let five = (
+        spoken: "QotaFolio. One: 53 percent left this week. Two: 53 percent left this week. Three: 53 percent left this week. "
+            + "Four: 53 percent left this week. Five: 53 percent left this week.",
+        tooltip: "One 53% left this week\nTwo 53% left this week\nThree 53% left this week\nFour 53% left this week\nFive 53% left this week")
+
+    @Test("The first five accounts have a battery, and the words end with how many more are in the panel", arguments: [
+        (5, "", ""),
+        (6, " 1 more account is in the panel.", "\n1 more in the panel"),
+        (7, " 2 more accounts are in the panel.", "\n2 more in the panel"),
+        (20, " 15 more accounts are in the panel.", "\n15 more in the panel"),
+    ])
+    func firstFive(accounts: Int, aloud: String, hover: String) {
+        let names = ["One", "Two", "Three", "Four", "Five"] + (6...20).map { "Account \($0)" }
+        var made: [String] = []
+        let strip = Strip(.filled, visible: Array(names.prefix(accounts)), session: false) { name in
+            made.append(name)
+            return Self.account(name, [Self.week])
+        }
+        #expect(strip.batteries == Array(repeating: Battery(fill: Battery.Fill(left: 53, level: .plenty)), count: 5))
+        #expect(strip.spoken == Self.five.spoken + aloud)
+        #expect(strip.tooltip == Self.five.tooltip + hover)
+        #expect(made == ["One", "Two", "Three", "Four", "Five"], "an account with no battery costs no forecast")
+    }
+
     @Test("With no account to draw, the strip is one sentence that says why", arguments: [
         (Strip.List.loading, "Loading remaining quota."),
         (.unreadable, "QotaFolio can't read its saved accounts. Open QotaFolio for details."),
@@ -73,7 +99,7 @@ struct StripTests {
         (.filled, "No accounts are visible. Open Settings to show one."),
     ])
     func noAccount(list: Strip.List, says: String) {
-        let strip = Strip(list, visible: [], session: false)
+        let strip = Strip(list, visible: [AccountNow](), session: false) { $0 }
         #expect(strip.batteries.isEmpty)
         #expect(strip.tooltip == says)
         #expect(strip.spoken == "QotaFolio. \(says)")

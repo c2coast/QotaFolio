@@ -202,6 +202,7 @@ final class ProductionAppRuntime {
             catalog: catalog,
             store: store,
             addFlow: accountLifecycle,
+            cardDensity: CardDensityChoice(defaults: .standard),
             onPanelShown: { [weak statusItem] in
                 statusItem?.panelDidBecomeVisible()
             },

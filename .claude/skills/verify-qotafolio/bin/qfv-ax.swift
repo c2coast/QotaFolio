@@ -243,7 +243,7 @@ func says(_ path: String) -> (cards: [(label: String, value: String)], advisory:
             cards[cards.count - 1].value += (cards[cards.count - 1].value.isEmpty ? "" : " ") + text
         } else if text.hasPrefix("advisory: ") {
             advisory = String(text.dropFirst(10))
-        } else if !["list: ", "back: ", "batteries: "].contains(where: text.hasPrefix) {
+        } else if !["list: ", "back: ", "batteries: ", "hover: ", "aloud: "].contains(where: text.hasPrefix) {
             cards.append((text, ""))
         }
     }

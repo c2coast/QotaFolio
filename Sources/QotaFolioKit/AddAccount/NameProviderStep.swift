@@ -5,7 +5,7 @@ import Kit
 public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> String {
     switch refusal {
     case .accountLimitReached:
-        "QotaFolio holds five accounts. Remove one before you add another."
+        "QotaFolio holds \(qotaFolioMaximumAccounts) accounts. Remove one before you add another."
     case .accountChangesAreClosed:
         "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
@@ -13,6 +13,13 @@ public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> Strin
     case .accountCouldNotBeReserved:
         "QotaFolio could not start adding this account. Press Continue again in a moment."
     }
+}
+
+/// Why no account can be added while the list is full, or nil while it has room. The two Add buttons, the panel's `+`
+/// and Settings', are dimmed by it and say it in their help.
+@MainActor func accountLimitReason(_ catalog: any AccountCataloging) -> String? {
+    let held = occupancy(accountCount: catalog.accounts.count, pendingReservationCount: catalog.pendingReservationCount)
+    return held >= qotaFolioMaximumAccounts ? addFlowRefusalReason(.accountLimitReached) : nil
 }
 
 /// Records the answer a Continue on the naming step produced, and says it out loud.
@@ -38,7 +45,7 @@ public struct NameProviderStep: View {
     @Binding public var provider: Provider
     /// Why the last Continue did not start a flow, or nil.
     ///
-    /// The five-account cap unpicks the chosen provider and puts this step back on screen, so
+    /// The cap on accounts unpicks the chosen provider and puts this step back on screen, so
     /// without a reason a user who pressed Continue watches their own form return with nothing
     /// said and no next step to take.
     public let refusalReason: String?
