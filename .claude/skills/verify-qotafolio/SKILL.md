@@ -134,7 +134,7 @@ The drive is the accessibility API, aimed at the lane's pid. `qfv ax press` perf
 "$Q" ax find  'role=AXMenuItem&label=Quit'     # one element
 "$Q" ax press "id=qotafolio.account.$("$Q" id Personal).summary"   # one account's card
 "$Q" ax press 'role=AXRadioButton&label=Accounts'   # a Settings tab
-"$Q" ax press 'role=AXCheckBox&label=Show Attilus'   # one account's switch in Settings
+"$Q" ax press 'role=AXCheckBox&label=Show Venture'   # one account's switch in Settings
 "$Q" ax type  id=qotafolio.auth.nameField "Test account"    # type into a field, as dictation does
 "$Q" ax scroll 'label=Points used this week'            # scroll the panel until the element shows whole
 "$Q" says                                       # the open panel's cards against the recording's says.txt

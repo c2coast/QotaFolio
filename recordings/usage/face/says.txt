@@ -14,7 +14,7 @@
 # 0.5 points less and the step's higher pace, or more and the lower, neither reaches 100 before Fri
 # 13:00, so both speak. The answer names no plan: Anthropic sends none.
 #
-# Attilus's week went from 50 at 11:00 to 62 at 14:00, so at 11:05 it read 50.33: 11.67 points in the
+# Venture's week went from 50 at 11:00 to 62 at 14:00, so at 11:05 it read 50.33: 11.67 points in the
 # last three hours, a burn of 3.889 an hour. The 38 points left last 9 h 46 min, to Thu 23:51, and the
 # nearest quarter hour is 23:45. At 61.5 points and (11.67 + 1)/3 = 4.22 an hour it runs out at 23:12,
 # and at 62.5 and (11.67 - 1)/3 = 3.56 at 00:38 Fri, both before Sun 18:00, so it speaks.
@@ -34,7 +34,7 @@
 # The head of `app/stage/tests/Says.swift` says what each line is.
 #
 # The batteries give the whole percent left, 100 less the percent used, of the week and then of a
-# session that is open: Personal 53 and 62, Attilus 38 with no session, Work 63 and 82. Spare has 12 of
+# session that is open: Personal 53 and 62, Venture 38 with no session, Work 63 and 82. Spare has 12 of
 # its week left and nothing of its session until 14:52, which is its note.
 
 Personal, Anthropic
@@ -44,7 +44,7 @@ Personal, Anthropic
   hover: 53% left this week, 62% this session
   aloud: 53 percent left this week, 62 percent this session
 
-Attilus, Anthropic
+Venture, Anthropic
   Weekly, 62% used, resets Sun 18:00, runs out around Thu 23:45.
   hover: 38% left this week
   aloud: 38 percent left this week

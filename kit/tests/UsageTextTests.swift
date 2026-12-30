@@ -88,28 +88,28 @@ struct UsageTextTests {
         ])
     }
 
-    static let a = account("Attilus", signIn: .connected)
+    static let a = account("Venture", signIn: .connected)
     static let b = account("Other", signIn: .connected)
 
     func text(_ week: SessionWeek?) -> String {
-        UsageText.text([Self.a, Self.b], readings: [[Self.weekly("Attilus", resetting: 86_400)], [Self.weekly("Other", resetting: 2 * 86_400)]],
+        UsageText.text([Self.a, Self.b], readings: [[Self.weekly("Venture", resetting: 86_400)], [Self.weekly("Other", resetting: 2 * 86_400)]],
                        askings: [], words: Self.words, sessionWeek: week)
     }
 
     @Test func `the account whose week matches is marked, and no other`() {
         let heads = text(.resets(ResetTime(Self.now.addingTimeInterval(86_400)))).components(separatedBy: "\n").filter { $0.contains("(Claude)") }
-        #expect(heads == ["Attilus (Claude), this session's account, read 19 min ago", "Other (Claude), read 19 min ago"])
+        #expect(heads == ["Venture (Claude), this session's account, read 19 min ago", "Other (Claude), read 19 min ago"])
     }
 
     @Test func `a hidden account counts in the match and is never marked`() {
         let hidden = Self.account("Hidden", signIn: .connected)
         let week = SessionWeek.resets(ResetTime(Self.now.addingTimeInterval(86_400)))
         // A shown and a hidden account share the week: nothing is marked.
-        let shared = UsageText.text([Self.a], readings: [[Self.weekly("Attilus", resetting: 86_400)], [Self.weekly("Hidden", resetting: 86_400)]],
+        let shared = UsageText.text([Self.a], readings: [[Self.weekly("Venture", resetting: 86_400)], [Self.weekly("Hidden", resetting: 86_400)]],
                                     askings: [], words: Self.words, sessionWeek: week, hidden: [hidden])
         #expect(!shared.contains("this session's account"))
         // A hidden account alone matches: nothing shown is marked.
-        let alone = UsageText.text([Self.a], readings: [[Self.weekly("Attilus", resetting: 2 * 86_400)], [Self.weekly("Hidden", resetting: 86_400)]],
+        let alone = UsageText.text([Self.a], readings: [[Self.weekly("Venture", resetting: 2 * 86_400)], [Self.weekly("Hidden", resetting: 86_400)]],
                                    askings: [], words: Self.words, sessionWeek: week, hidden: [hidden])
         #expect(!alone.contains("this session's account"))
     }
@@ -120,7 +120,7 @@ struct UsageTextTests {
         #expect(text(.noWeek) == plain)
         #expect(text(.unknown) == plain)
         #expect(text(.resets(ResetTime(Self.now))) == plain)
-        let twins = UsageText.text([Self.a, Self.b], readings: [[Self.weekly("Attilus", resetting: 86_400)], [Self.weekly("Other", resetting: 86_401)]],
+        let twins = UsageText.text([Self.a, Self.b], readings: [[Self.weekly("Venture", resetting: 86_400)], [Self.weekly("Other", resetting: 86_401)]],
                                    askings: [], words: Self.words, sessionWeek: .resets(ResetTime(Self.now.addingTimeInterval(86_400))))
         #expect(!twins.contains("this session's account"))
     }

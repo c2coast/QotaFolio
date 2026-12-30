@@ -30,7 +30,7 @@ Preconditions:
 - **Unknown argument.** Run `"$Q" qota frobnicate`. Exit 64, and stderr starts `qota: unknown argument frobnicate`.
 - **Nothing written.** Run `"$Q" clean`, then `"$Q" qota status`. Exit 2, and stderr is `qota: QotaFolio has not run yet, or has no accounts. Open QotaFolio and add one.` `clean` removes the lane's store, and the transcript still lands in the last run folder.
 - **Agrees with the panel.** Open the panel (`usage-panel.md`, `panel-open`) and compare each card's percentages and reset times with the `qota status` rows. They match.
-- **Follows the panel.** Move `Attilus` up in the panel (`usage-panel.md`, `panel-reorder`), then run `"$Q" qota status`. `Attilus` is the first block, because the panel writes the new order into the store.
+- **Follows the panel.** Move `Venture` up in the panel (`usage-panel.md`, `panel-reorder`), then run `"$Q" qota status`. `Venture` is the first block, because the panel writes the new order into the store.
 - **Proof.** Keep the `qota-N.txt` transcripts in the run folder. Each one holds the command, stdout, stderr and the exit code.
 
 ## Gotchas

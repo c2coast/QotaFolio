@@ -43,7 +43,7 @@ public enum UsageText {
         return [heading(account, newest, words: words, isSessions: isSessions)] + ((now.reading?.rows ?? []).map(\.spoken) + notes).map { "  " + $0 }
     }
 
-    /// "Attilus (Claude), this session's account, read 5 min ago".
+    /// "Venture (Claude), this session's account, read 5 min ago".
     static func heading(_ account: Account, _ newest: SentReading?, words: TimeWords, isSessions: Bool) -> String {
         var heading = account.name + " (" + account.provider.product
         if let plan = newest?.plan, !plan.isEmpty { heading += " · " + plan }
