@@ -75,6 +75,13 @@ public struct AppIdentity: Equatable, Sendable {
         home.appending(path: legacyFilesPath, directoryHint: .isDirectory)
     }
 
+    /// The folder inside version 1.0.0's sandbox container where the sandboxed builds before 1.0.0 kept their files.
+    /// 1.0.0 copied the catalog from it into the App Group's folder and left the original. Nothing reads it any
+    /// more: the app only takes the email addresses out of its catalog.
+    public func legacySandboxFolder(home: URL) -> URL {
+        home.appending(path: legacyDataPath + "/" + supportFolderPath, directoryHint: .isDirectory)
+    }
+
     /// The preferences file of version 1.0.0, which macOS kept inside its sandbox container.
     public func legacyPreferencesFile(home: URL) -> URL {
         home.appending(path: legacyDataPath + "/" + preferencesPath, directoryHint: .notDirectory)

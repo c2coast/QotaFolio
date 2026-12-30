@@ -5,16 +5,21 @@ import OSLog
 @testable import Store
 import Testing
 
-/// The email addresses in the `catalog.json` that version 1.0.0 left on a Mac, and an opening of this version as the launch
-/// does it: the addresses go, and nothing else of 1.0.0's files changes. The catalogs are written by hand, letter for
-/// letter as 1.0.0's encoder wrote them, before the opening and after it.
-@Suite("1.0.0's catalog keeps no email address")
+/// The email addresses in the `catalog.json` that version 1.0.0 left on a Mac, and in the one a build before it left, and
+/// an opening of this version as the launch does it: the addresses go, and nothing else of the earlier files changes. The
+/// catalogs are written by hand, letter for letter as 1.0.0's encoder wrote them, before the opening and after it.
+@Suite("The catalogs of earlier versions keep no email address")
 struct LegacyAddressTests {
     /// Two Claude accounts with an address, one with an organization and one that needs a new sign-in, a ChatGPT account,
     /// which never had one, and a Claude account 1.0.0 had not asked the provider about.
     static let held = #"{"accounts":[{"credentialReference":"account\/00000000-0000-4000-8000-00000000000A","displayOrder":0,"id":{"rawValue":"00000000-0000-4000-8000-00000000000A"},"name":"Work","provider":"anthropic","providerIdentity":{"accountKey":"acct-1","emailAddress":"work@example.com","organizationKey":"org-1"},"status":"connected"},{"credentialReference":"account\/00000000-0000-4000-8000-00000000000B","displayOrder":1,"failedRevision":{"rawValue":"00000000-0000-4000-8000-0000000000C0"},"id":{"rawValue":"00000000-0000-4000-8000-00000000000B"},"name":"Café \/ 家 \"2\"","provider":"anthropic","providerIdentity":{"accountKey":"acct-2","emailAddress":"home@example.com"},"status":"needsReauthentication"},{"credentialReference":"account\/00000000-0000-4000-8000-00000000000C","displayOrder":2,"id":{"rawValue":"00000000-0000-4000-8000-00000000000C"},"name":"ChatGPT","provider":"openai","providerIdentity":{"accountKey":"acct-3"},"status":"connected"},{"credentialReference":"account\/00000000-0000-4000-8000-00000000000D","displayOrder":3,"id":{"rawValue":"00000000-0000-4000-8000-00000000000D"},"name":"New","provider":"anthropic","status":"connected"}],"schemaVersion":1}"#
 
     static let forgotten = #"{"accounts":[{"credentialReference":"account\/00000000-0000-4000-8000-00000000000A","displayOrder":0,"id":{"rawValue":"00000000-0000-4000-8000-00000000000A"},"name":"Work","provider":"anthropic","providerIdentity":{"accountKey":"acct-1","organizationKey":"org-1"},"status":"connected"},{"credentialReference":"account\/00000000-0000-4000-8000-00000000000B","displayOrder":1,"failedRevision":{"rawValue":"00000000-0000-4000-8000-0000000000C0"},"id":{"rawValue":"00000000-0000-4000-8000-00000000000B"},"name":"Café \/ 家 \"2\"","provider":"anthropic","providerIdentity":{"accountKey":"acct-2"},"status":"needsReauthentication"},{"credentialReference":"account\/00000000-0000-4000-8000-00000000000C","displayOrder":2,"id":{"rawValue":"00000000-0000-4000-8000-00000000000C"},"name":"ChatGPT","provider":"openai","providerIdentity":{"accountKey":"acct-3"},"status":"connected"},{"credentialReference":"account\/00000000-0000-4000-8000-00000000000D","displayOrder":3,"id":{"rawValue":"00000000-0000-4000-8000-00000000000D"},"name":"New","provider":"anthropic","status":"connected"}],"schemaVersion":1}"#
+
+    /// The catalog a build before 1.0.0 left in the sandbox container, with an account the App Group's does not hold.
+    static let older = #"{"accounts":[{"credentialReference":"account\/00000000-0000-4000-8000-00000000000E","displayOrder":0,"id":{"rawValue":"00000000-0000-4000-8000-00000000000E"},"name":"Old","provider":"anthropic","providerIdentity":{"accountKey":"acct-5","emailAddress":"old@example.com","organizationKey":"org-5"},"status":"connected"}],"schemaVersion":1}"#
+
+    static let olderForgotten = #"{"accounts":[{"credentialReference":"account\/00000000-0000-4000-8000-00000000000E","displayOrder":0,"id":{"rawValue":"00000000-0000-4000-8000-00000000000E"},"name":"Old","provider":"anthropic","providerIdentity":{"accountKey":"acct-5","organizationKey":"org-5"},"status":"connected"}],"schemaVersion":1}"#
 
     static let accounts = [
         Kit.Account(id: AccountID("00000000-0000-4000-8000-00000000000A"), provider: .anthropic, name: "Work", order: 0, status: .connected,
@@ -46,7 +51,8 @@ struct LegacyAddressTests {
 
     /// One launch's opening, closed again: what the store says of the accounts, or nil when there is no store.
     static func open(_ folder: LegacyFolder, as legacy: LegacyFiles? = nil) async throws -> Recorder.Accounts? {
-        let opened = await UsageRecord.opened(store: folder.store, legacy: legacy ?? .left(folder.folder), now: { Upgrade.start },
+        let none = folder.root.appending(path: "no-container", directoryHint: .isDirectory)
+        let opened = await UsageRecord.opened(store: folder.store, legacy: legacy ?? .left(folder.folder, earlier: none), now: { Upgrade.start },
                                               log: Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "history"))
         let accounts = try await opened?.recorder.accounts()
         try opened?.recorder.close()
@@ -165,6 +171,37 @@ struct LegacyAddressTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.folder.path)
         #expect(try await Self.open(folder) == .held(Self.accounts))
         #expect(try Self.catalog(folder) == Self.forgotten)
+    }
+
+    @Test("The catalog of a build before 1.0.0 loses its address at the same opening, gives the store no account, and a second opening writes neither file")
+    func theOlderCatalog() async throws {
+        let group = try LegacyFolder(), container = try LegacyFolder()
+        try Self.write(Self.held, into: group)
+        try Self.write(Self.older, into: container)
+        let both = LegacyFiles.left(group.folder, earlier: container.folder)
+
+        #expect(try await Self.open(group, as: both) == .held(Self.accounts))
+
+        #expect(try Self.catalog(group) == Self.forgotten)
+        #expect(try Self.catalog(container) == Self.olderForgotten)
+        let first = try [Self.written(group), Self.written(container)]
+        #expect(try await Self.open(group, as: both) == .held(Self.accounts))
+        #expect(try [Self.written(group), Self.written(container)] == first)
+    }
+
+    @Test("A folder that cannot be written does not keep the address in the other", arguments: [true, false])
+    func oneFolderFails(groupFails: Bool) async throws {
+        let group = try LegacyFolder(), container = try LegacyFolder()
+        try Self.write(Self.held, into: group)
+        try Self.write(Self.older, into: container)
+        let locked = groupFails ? group.folder : container.folder
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+
+        #expect(try await Self.open(group, as: .left(group.folder, earlier: container.folder)) == .held(Self.accounts))
+
+        #expect(try Self.catalog(group) == (groupFails ? Self.held : Self.forgotten))
+        #expect(try Self.catalog(container) == (groupFails ? Self.olderForgotten : Self.older))
     }
 
     @Test("A recording's folder is only read: its catalog keeps the address it was written with")

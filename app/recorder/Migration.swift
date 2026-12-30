@@ -184,12 +184,12 @@ nonisolated extension Recorder {
         return LegacyFiles(catalog: catalog, trace: trace, snapshots: snapshots, unread: unread)
     }
 
-    /// Takes the email addresses out of the `catalog.json` that version 1.0.0 left in this folder, and changes
-    /// nothing else there: the app keeps no address, and 1.0.0 put back still reads every account.
+    /// Takes the email addresses out of the `catalog.json` that version 1.0.0, or a build before it, left in this
+    /// folder, and changes nothing else there: the app keeps no address, and 1.0.0 put back still reads every account.
     ///
-    /// Only the launch calls it, on the Mac's own folder and at each opening, because 1.0.0 put back writes the
-    /// address of the next sign-in there. It writes nothing when there is no address to take out, and leaves alone
-    /// what is not a catalog, and a link, which 1.0.0 never read. The changed file replaces the old one whole,
+    /// Only the launch calls it, on the Mac's own folders and at each opening, because 1.0.0 put back writes the
+    /// address of the next sign-in into its folder. It writes nothing when there is no address to take out, and leaves
+    /// alone what is not a catalog, and a link, which 1.0.0 never read. The changed file replaces the old one whole,
     /// under the old one's permissions, and is on the disk before it does. A failure leaves the old file as it was.
     public static func forgetAddresses(in folder: URL) throws {
         let file = folder.appending(path: "catalog.json")
