@@ -56,7 +56,7 @@ public nonisolated func addFlowArrivalAnnouncement(
         // The answer to the Continue press. Without it the press that starts a sign-in is the one
         // press on this panel that says nothing at all: the naming step leaves the screen, the
         // Continue button is destroyed, and a VoiceOver user is left standing on a dead element.
-        return "Starting sign-in to \(provider.name)"
+        return SignInWords.starting(to: provider.name)
 
     case .waitingInBrowser(let authorizationURL):
         // The hand-off. This is the sentence that decides whether the user knows to go to their

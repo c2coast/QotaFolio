@@ -52,7 +52,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
     }
 
     /// The permanent accessibility identifier of the retry affordance, which differs by the kind of sign-in.
-    public static func retryAccessibilityIdentifier(
+    private static func retryAccessibilityIdentifier(
         for steps: SignInSteps
     ) -> String {
         switch steps {
@@ -115,16 +115,16 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         case .signIn(.deadlineExpired):
             if steps == .deviceCode {
                 return AuthFailurePresentation(
-                    title: "This sign-in request expired",
+                    title: SignInWords.expired,
                     detail: "Get a new \(providerName) device code to continue.",
                     supporting: nil,
-                    actionTitle: "Get a new code",
+                    actionTitle: SignInWords.newCode,
                     action: .newCode(accessibilityIdentifier: AXIdentifiers.deviceCodeGetNew),
                     retryWindow: nil
                 )
             }
             return retryPresentation(
-                title: "This sign-in request expired",
+                title: SignInWords.expired,
                 detail: "Start a fresh \(providerName) sign-in attempt.",
                 actionTitle: "Try again",
                 steps: steps

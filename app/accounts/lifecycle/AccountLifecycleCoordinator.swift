@@ -99,10 +99,8 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     }
 
     public func submitAdd(name: String, provider: Provider) -> AddFlowRefusal? {
-        // The quit took the naming step away as it closed these changes, so there is no step to put the reason on.
-        guard !accountChangesAreClosed else { return .accountChangesAreClosed }
-        // Continue is on the naming step alone, and dimmed while the name is empty, so no press meets these two. An answer
-        // here would be a sentence spoken to a person who pressed nothing.
+        // Continue is on the naming step alone, and dimmed while the name is empty. A press meets the first of these only in
+        // the instant after the quit took the step away, and then there is no step to put an answer on.
         guard activeFlow == .naming else { return nil }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }

@@ -147,8 +147,9 @@ targets:
       - app/log
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
-      # What a person reads when a sign-in fails.
-      - app/views/signin
+      # What a person reads of a sign-in.
+      - path: app/views/signin
+        excludes: ["tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
       # The Health list as the panel's first steps and Settings' Health tab show it.
@@ -978,6 +979,7 @@ targets:
       - app/views/menubar/tests
       - app/views/panel/tests
       - app/views/health/tests
+      - app/views/signin/tests
       - app/health/host/tests
       - app/updates/tests
       # Each provider's sign-in tests are in project-providers.yml.

@@ -87,7 +87,6 @@ public nonisolated enum AccountReconnectRefusal: Equatable, Sendable {
 /// entered is still in it, and this sentence says why.
 public nonisolated enum AddFlowRefusal: Equatable, Sendable {
   case accountLimitReached       // the list is at `qotaFolioMaximumAccounts`; one more cannot be reserved
-  case accountChangesAreClosed  // the app is quitting and holds account changes closed; nothing was started
   case accountListUnreadable     // the account list could not be read, so no slot could be reserved in it
 }
 

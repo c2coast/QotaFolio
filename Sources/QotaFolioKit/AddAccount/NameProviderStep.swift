@@ -6,8 +6,6 @@ public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> Strin
     switch refusal {
     case .accountLimitReached:
         "QotaFolio holds \(qotaFolioMaximumAccounts) accounts. Remove one before you add another."
-    case .accountChangesAreClosed:
-        "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
         "QotaFolio cannot read your account list right now. This account was not added."
     }
@@ -76,7 +74,7 @@ public struct NameProviderStep: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AXIdentifiers.authHeading)
 
-            TextField("Account name", text: $name, prompt: Text("For example, Personal or Work"))
+            TextField(SignInWords.accountName, text: $name, prompt: Text("For example, Personal or Work"))
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
                 .accessibilityIdentifier(AXIdentifiers.authNameField)

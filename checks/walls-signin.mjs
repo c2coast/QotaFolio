@@ -43,6 +43,12 @@ export const signin = [
     calls: pure("What a person reads of a failed sign-in"),
   },
   {
+    folder: "app/views/signin/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
+    importFix: "The tests of what a person reads of a sign-in hold each sentence, written by hand, and need nothing else.",
+    calls: [],
+  },
+  {
     folder: "app/vault/",
     imports: ["Dispatch", "Foundation", "Kit", "Security", "Synchronization"],
     importFix: "The vault keeps the sign-ins in the item store it is handed and refreshes them over the network it is handed. It takes an account's id and its provider from Kit, names each sign-in and its revision itself, and needs no other module.",

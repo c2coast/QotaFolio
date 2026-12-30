@@ -127,7 +127,7 @@ public struct SettingsAccountsSection: View {
             isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
             presenting: renaming
         ) { account in
-            TextField("Account name", text: $renameDraft)
+            TextField(SignInWords.accountName, text: $renameDraft)
             Button("Save") {
                 rename(account, to: renameDraft)
             }

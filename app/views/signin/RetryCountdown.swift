@@ -1,10 +1,10 @@
 import Foundation
 
+/// The wait before a sign-in may be tried again, as a rate limit's step counts it down.
 public nonisolated struct RetryCountdown: Equatable, Sendable {
     public enum State: Equatable, Sendable {
         case waiting(remainingSeconds: Int64)
         case eligible
-        case unavailable
     }
 
     /// The instant the gate opens, or nil for a rate limit that named no deadline (immediately eligible).
@@ -19,10 +19,10 @@ public nonisolated struct RetryCountdown: Equatable, Sendable {
         guard let deadline else { return .eligible }
         let remaining = now.duration(to: deadline)
         guard remaining > .zero else { return .eligible }
-        guard let remainingSeconds = Self.ceilingWholeSeconds(remaining) else {
-            return .unavailable
-        }
-        return .waiting(remainingSeconds: remainingSeconds)
+        // To the whole second above, so the gate never says a second fewer than is left. `RetryAfter` holds a wait to a
+        // year, so there is room for the second.
+        let (seconds, attoseconds) = remaining.components
+        return .waiting(remainingSeconds: seconds + (attoseconds > 0 ? 1 : 0))
     }
 
     public func isEnabled(at now: ContinuousClock.Instant) -> Bool {
@@ -39,17 +39,5 @@ public nonisolated struct RetryCountdown: Equatable, Sendable {
             return "You can try again in \(minutes.formatted())m \(seconds.formatted())s"
         }
         return "You can try again in \(seconds.formatted())s"
-    }
-
-    private static func ceilingWholeSeconds(_ duration: Duration) -> Int64? {
-        let components = duration.components
-        guard components.seconds >= 0, components.attoseconds >= 0 else {
-            return nil
-        }
-        guard components.attoseconds > 0 else {
-            return components.seconds
-        }
-        let (rounded, overflow) = components.seconds.addingReportingOverflow(1)
-        return overflow ? nil : rounded
     }
 }

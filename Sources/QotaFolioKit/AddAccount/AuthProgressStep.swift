@@ -49,14 +49,12 @@ public struct AuthProgressStep: View {
 
     private var progressText: String {
         switch phase {
-        case .starting:
-            "Starting sign-in…"
         case .exchanging:
             "Finishing sign-in…"
         case .storing:
             "Saving sign-in…"
-        case .naming, .waitingInBrowser, .awaitingDeviceCode, .failed:
-            "Starting sign-in…"
+        case .starting, .naming, .waitingInBrowser, .awaitingDeviceCode, .failed:
+            SignInWords.starting
         }
     }
 }
