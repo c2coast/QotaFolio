@@ -52,7 +52,7 @@ public final class RemovedAccounts {
         guard catalog.loadState == .loaded, let store else { return }
         do {
             for account in try await store.recorder.unfinishedRemovals() {
-                alerts.forget(account)
+                await alerts.forget(account)
                 guard await Self.forget(account, in: folders) else {
                     say("removal.files_unfinished", account)
                     continue

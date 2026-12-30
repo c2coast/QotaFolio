@@ -20,7 +20,9 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
     func requestAuthorization() async -> Bool
     /// Shows one alert. `id` is the alert's stable key, so the system too sees one per key.
     func deliver(id: String, body: String) async throws
-    /// Takes alerts shown earlier out of the system's list, by the ids they were shown under.
+    /// The ids of this app's own alerts that the system holds: those it still lists, and those it has yet to show.
+    func held() async -> [String]
+    /// Takes alerts out of the system's list, and stops those it has yet to show, by the ids they were delivered under.
     func withdraw(ids: [String])
 }
 
@@ -57,7 +59,19 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
+    /// The system answers on a queue of its own, so neither answer may be the main actor's.
+    public func held() async -> [String] {
+        let waiting = await withCheckedContinuation { answer in
+            center.getPendingNotificationRequests { @Sendable in answer.resume(returning: $0.map(\.identifier)) }
+        }
+        let listed = await withCheckedContinuation { answer in
+            center.getDeliveredNotifications { @Sendable in answer.resume(returning: $0.map(\.request.identifier)) }
+        }
+        return waiting + listed
+    }
+
     public func withdraw(ids: [String]) {
+        center.removePendingNotificationRequests(withIdentifiers: ids)
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
@@ -191,7 +205,7 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
             do {
                 try await center.deliver(id: key, body: back.sentence(account: name, words: words))
                 markSeen(key)
-                if self.name(of: id) == nil { forget(id) }
+                if self.name(of: id) == nil { await forget(id) }
             } catch {
                 // The system refused this one; the next readings bring it round again.
             }
@@ -202,17 +216,21 @@ public nonisolated enum AlertAuthorization: Equatable, Sendable {
         catalog.accounts.first { $0.id == id }?.name
     }
 
-    /// Forgets a removed account: withdraws the alerts about it that the system still lists, and takes it out of the keys
-    /// delivered and out of the accounts switched off. An alert is withdrawn by the key it was delivered under, version
-    /// 1.0.0's too, whose keys the settings carried.
-    public func forget(_ account: AccountID) {
+    /// Forgets a removed account: takes it out of the accounts switched off and out of the keys delivered, and withdraws
+    /// the alerts about it that the system holds. Which those are is asked of the system, because the keys delivered are
+    /// capped and an alert can outlast its key. An alert is the account's by the key it was delivered under, version
+    /// 1.0.0's too. The keys taken out are withdrawn as well, because the system may not list yet what it has just shown.
+    public func forget(_ account: AccountID) async {
+        let isOwn = { (key: String) in Self.account(ofKey: key) == account.rawValue }
         preferences.setEnabled(true, for: account)
-        let own = seenKeys.filter { Self.account(ofKey: $0) == account.rawValue }
-        guard !own.isEmpty else { return }
-        center.withdraw(ids: own)
-        seen.subtract(own)
-        seenKeys.removeAll { own.contains($0) }
-        defaults.set(seenKeys, forKey: Self.seenKeysKey)
+        let own = seenKeys.filter(isOwn)
+        if !own.isEmpty {
+            seen.subtract(own)
+            seenKeys.removeAll(where: isOwn)
+            defaults.set(seenKeys, forKey: Self.seenKeysKey)
+        }
+        let held = await center.held().filter { isOwn($0) && !own.contains($0) }
+        if !(own + held).isEmpty { center.withdraw(ids: own + held) }
     }
 
     /// The account's id in a key: the second field, in this version's keys and in 1.0.0's, `running-out|<id>|week|<time>`.

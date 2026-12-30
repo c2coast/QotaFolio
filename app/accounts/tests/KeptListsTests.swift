@@ -154,7 +154,7 @@ final class KeptListsTests {
         defaults.set(["00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"], forKey: "settings.alerts.mutedAccountIDs.v1")
         defaults.set([Self.runningOutHome, Self.runningOutWork, Self.homeIsBack, Self.workIsBack, Self.homeModel, "no account"], forKey: "alerts.delivered.v1")
         let center = Shown(), (alerts, desk) = try await alerts(center)
-        alerts.forget(work.id)
+        await alerts.forget(work.id)
         #expect(defaults.stringArray(forKey: "settings.alerts.mutedAccountIDs.v1") == ["00000000-0000-4000-8000-00000000000b"])
         #expect(defaults.stringArray(forKey: "alerts.delivered.v1") == [Self.runningOutHome, Self.homeIsBack, Self.homeModel, "no account"])
         #expect(center.withdrawn == [Self.runningOutWork, Self.workIsBack])
@@ -170,13 +170,24 @@ final class KeptListsTests {
         _ = try await desk.answered()
     }
 
+    /// The app keeps the newest 200 keys, and Notification Center keeps an alert until the person clears it.
+    @Test("An alert that the system holds and whose key the app no longer keeps is withdrawn with its account, shown or not yet, and no other account's is")
+    func anAlertThatOutlastedItsKey() async throws {
+        let center = Shown(), (alerts, desk) = try await alerts(center)
+        center.holds = [Self.homeModel, Self.workIsBack, "no account", Self.homeIsBack, Self.runningOutWork]
+        await alerts.forget(work.id)
+        #expect(center.withdrawn == [Self.workIsBack, Self.runningOutWork])
+        #expect(center.holds == [Self.homeModel, "no account", Self.homeIsBack])
+        _ = try await desk.answered()
+    }
+
     @Test("An account removed while its alert is on its way to the screen has no alert there and no key in the list")
     func removedUnderItsAlert() async throws {
         let center = Shown(), (alerts, desk) = try await alerts(center)
         let work = work
         center.whileShowing = { [catalog] _ in
             catalog.remove(work.id)
-            alerts.forget(work.id)
+            await alerts.forget(work.id)
         }
         await alerts.deliver(from: [work.id: Self.backAtItsReset(work.id.rawValue)])
         #expect(center.ids == [Self.workIsBack] && center.withdrawn == [Self.workIsBack])
@@ -199,13 +210,15 @@ final class KeptListsTests {
 }
 
 /// A notification centre that may show alerts, and keeps the key of each one in place of a banner, and of each one that was
-/// withdrawn. A test can do something while it is asked, and while it shows an alert.
+/// withdrawn. A test can put alerts of an earlier day in it, and do something while it is asked and while it shows an alert.
 @MainActor
 final class Shown: AlertCenter {
     private(set) var ids: [String] = []
     private(set) var withdrawn: [String] = []
+    /// What the system would list. An alert the app has just shown is not in it yet, as macOS may be a moment late.
+    var holds: [String] = []
     var whileAsked: () -> Void = {}
-    var whileShowing: (String) -> Void = { _ in }
+    var whileShowing: (String) async -> Void = { _ in }
 
     func authorization() async -> AlertAuthorization {
         whileAsked()
@@ -216,8 +229,13 @@ final class Shown: AlertCenter {
 
     func deliver(id: String, body: String) async throws {
         ids.append(id)
-        whileShowing(id)
+        await whileShowing(id)
     }
 
-    func withdraw(ids: [String]) { withdrawn += ids }
+    func held() async -> [String] { holds }
+
+    func withdraw(ids: [String]) {
+        withdrawn += ids
+        holds.removeAll(where: ids.contains)
+    }
 }
