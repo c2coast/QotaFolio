@@ -18,7 +18,7 @@ public nonisolated func settingsPresentsAddFlow(
     uninstallState: UninstallPresentationState
 ) -> Bool {
     guard uninstallState == .idle else { return false }
-    return renderableFlow(flow) != nil
+    return flow != nil
 }
 
 /// Whether the **panel** shows the add-account flow, given what Settings is doing with it.
@@ -43,7 +43,7 @@ public nonisolated func panelPresentsAddFlow(
     settingsIsPresentingAddFlow: Bool
 ) -> Bool {
     guard !settingsIsPresentingAddFlow else { return false }
-    return renderableFlow(flow) != nil
+    return flow != nil
 }
 
 /// The Settings window, as the panel has to see it.
@@ -73,8 +73,8 @@ public nonisolated func panelPresentsAddFlow(
 
 /// The add-account flow as the Settings window presents it.
 ///
-/// The same projection the panel renders, sized for a sheet. Every renderable
-/// phase carries its own dismissal — Cancel on the live phases, Dismiss on a
+/// The same projection the panel renders, sized for a sheet. Every step but the
+/// one that saves carries its own dismissal — Cancel on the live steps, Dismiss on a
 /// terminal failure — and each of those is the `.cancelAction`, so Escape closes
 /// the sheet through the flow rather than behind its back.
 public struct SettingsAddFlowSheet: View {

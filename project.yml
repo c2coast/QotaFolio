@@ -39,8 +39,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.23.0"
-    CURRENT_PROJECT_VERSION: "320"
+    MARKETING_VERSION: "1.24.0"
+    CURRENT_PROJECT_VERSION: "330"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -141,13 +141,15 @@ targets:
       # sign-in reads that, the vault's types, the log, the Collector's transport and Network, and holds tokens until it hands them to the vault, so
       # project-providers.yml compiles it here, never into the provider's pure target. app/signin/system is compiled by
       # this entry.
-      - app/signin
+      - path: app/signin
+        excludes: ["tests/**"]
       # What the log may hold.
       - app/log
       - path: app/views/panel
         excludes: ["graph/**", "tests/**"]
-      # What a person reads when a sign-in fails.
-      - app/views/signin
+      # What a person reads of a sign-in.
+      - path: app/views/signin
+        excludes: ["tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
       # The Health list as the panel's first steps and Settings' Health tab show it.
@@ -966,6 +968,7 @@ targets:
       - app/poll/tests
       - app/accounts/tests
       - app/vault/tests
+      - app/signin/tests
       - app/collector/tests
       # usage.txt is read from the source tree, not copied in.
       - path: app/stage/tests
@@ -976,6 +979,7 @@ targets:
       - app/views/menubar/tests
       - app/views/panel/tests
       - app/views/health/tests
+      - app/views/signin/tests
       - app/health/host/tests
       - app/updates/tests
       # Each provider's sign-in tests are in project-providers.yml.

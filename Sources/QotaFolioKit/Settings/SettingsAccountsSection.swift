@@ -85,7 +85,7 @@ public struct SettingsAccountsSection: View {
                 .accessibilityIdentifier(AXIdentifiers.settingsAccountsAdd)
             } footer: {
                 // An account that is being added already holds its place, so the count is full before the list is.
-                if renderableFlow(addFlow.activeFlow) == nil, let reason = accountLimitReason(catalog) {
+                if addFlow.activeFlow == nil, let reason = accountLimitReason(catalog) {
                     Text(reason)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -127,7 +127,7 @@ public struct SettingsAccountsSection: View {
             isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
             presenting: renaming
         ) { account in
-            TextField("Account name", text: $renameDraft)
+            TextField(SignInWords.accountName, text: $renameDraft)
             Button("Save") {
                 rename(account, to: renameDraft)
             }
@@ -189,7 +189,7 @@ public struct SettingsAccountsSection: View {
                 Button("Reconnect…") {
                     reconnect(account)
                 }
-                .disabled(renderableFlow(addFlow.activeFlow) != nil)
+                .disabled(addFlow.activeFlow != nil)
                 Divider()
                 Button("Move to Top") {
                     move(account, from: index, toGap: 0)
@@ -249,7 +249,7 @@ public struct SettingsAccountsSection: View {
     }
 
     private var addBlocked: Bool {
-        renderableFlow(addFlow.activeFlow) != nil
+        addFlow.activeFlow != nil
             || accountLimitReason(catalog) != nil
             || catalog.loadState == .unreadable
     }

@@ -160,9 +160,6 @@ nonisolated struct Ending: Sendable {
             (answer, outcome) = (.refused(retryAfter: retryAfter), .noReading(.rateLimited))
         case .providerFailure(.temporarilyUnavailable, _), .vaultFailure(.temporarilyUnavailable, _), .temporaryFailure:
             (answer, outcome) = (.failed, .noReading(.unavailable))
-        case .vaultFailure(.credentialStoreInProgress, _):
-            assertionFailure("credentialStoreInProgress is unreachable from an asking")
-            (answer, outcome) = (.failed, .noReading(.unavailable))
         case .providerFailure(.invalidPayload, _):
             (answer, outcome) = (.failed, .noReading(.unreadableAnswer))
         case .vaultFailure(.storageTemporarilyUnavailable, _):

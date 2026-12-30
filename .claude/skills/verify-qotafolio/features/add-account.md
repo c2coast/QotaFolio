@@ -11,6 +11,7 @@ A user adds an account from the panel: he names it, picks Anthropic or ChatGPT, 
 - `add-device-code-live` shows a live ChatGPT device code with its countdown.
 - `add-device-code-page` opens the provider's authorization page.
 - `add-device-code-expired` shows an expired code with `Get a new code`.
+- `add-finish` takes an Anthropic sign-in to its end: the account's card in the panel, with its first reading.
 - `add-recovery` explains a missing account list with saved sign-ins.
 
 ## How to get to it (user POV)
@@ -34,6 +35,17 @@ Preconditions:
 - **Open the authorization page.** The step opens the page once by itself when the code arrives, so the log already holds one `QF_BROWSER` line. In the ChatGPT sign-in step, run `"$Q" ax press id=qotafolio.auth.chatgpt.openVerification && sleep 0.5 && "$Q" log | grep '^QF_BROWSER'`. The press adds exactly one line, `QF_BROWSER https://auth.openai.com/codex/device`, and no browser window opens. A person's Mac opens that page in the browser.
 - **Expired device code.** The code expires at 14:20 on the lane's clock, fifteen minutes after the lane's first launch. After that time the step shows `Code expired` and the button `qotafolio.auth.chatgpt.getNewCode` labelled `Get a new code`.
 - **Continue to Anthropic.** In the naming step, keep `Anthropic` selected, type the name and press Continue as above, then run `"$Q" ax wait id=qotafolio.auth.anthropic.status 5`. The step waits in the browser, and `"$Q" log` holds one `QF_BROWSER` line with the provider's page.
+- **Finish the Anthropic sign-in.** The launch shows on the owner's screen, so ask for his word first. Run `"$Q" clean && "$Q" launch empty`, then the panel, the naming step, the name and Continue in one chain: `"$Q" ax press id=qotafolio.statusItem && "$Q" ax wait id=qotafolio.footer.addAccount 5 && "$Q" ax press id=qotafolio.footer.addAccount && "$Q" ax wait id=qotafolio.auth.nameField 5 && "$Q" ax type id=qotafolio.auth.nameField "Test account" && "$Q" ax press id=qotafolio.auth.continue && "$Q" ax wait id=qotafolio.auth.anthropic.status 5`. The log now holds one `QF_BROWSER` line, whose page names the way back in `redirect_uri` and `state`. Ask for that redirect as the browser would, with a code and no browser, and wait for the panel's footer:
+
+  ```bash
+  page=$("$Q" log | sed -n 's/^QF_BROWSER //p' | tail -1)
+  back=$(/usr/bin/python3 -I -c 'import sys, urllib.parse as u; q = u.parse_qs(u.urlsplit(sys.argv[1]).query); print(q["redirect_uri"][0] + "?" + u.urlencode({"code": "stage-code", "state": q["state"][0]}))' "$page")
+  curl -s -o /dev/null -m 10 -w '%{http_code}\n' "$back"
+  "$Q" ax wait id=qotafolio.footer.addAccount 15 && "$Q" snap add-finished && "$Q" shot add-finished id=qotafolio.panel
+  ```
+
+  `curl` prints `200`. No step of the sign-in is left, and the panel holds one card, named `Test account` as typed, at 20% of the week and 12% of the session: `Weekly, 20% used` and `Session, 12% used`.
+- **The steps that no recording reaches.** `tools/views add-account <recording> <folder>` draws every failed step, the three of a sign-in that was for another account among them, and `SigningInTests` holds which one a sign-in gives.
 - **Recovery.** Run `"$Q" clean && "$Q" launch recovery`, then open the panel and run `"$Q" says`. The element `qotafolio.catalog.recoveryAdvisory` reads the `advisory:` line of `recovery/says.txt`, which `says` compares. It sits above `Add your first account…`.
 - **Proof.** Keep `add-before.ax.json` and `add-naming.ax.json`, and a `shot` of `id=qotafolio.panel` at each step. For how a step looks, `tools/views add-account <recording> <folder>` needs no launch.
 
@@ -41,7 +53,6 @@ Preconditions:
 
 - Type a name with `qfv ax type`, never `qfv ax set`. `set` writes the field's accessibility value, which the field shows and its binding never hears, so Continue stays disabled. `type` puts the text at the field's selection, as dictation and Voice Control do, and the binding hears it.
 - `type` posts no key, so the panel needs no keyboard. The stage's panel never takes it, so nothing the owner types lands in the name field.
-- The Anthropic sign-in waits for its loopback redirect. To drive it to the end, open the redirect that the `QF_BROWSER` page names, with a code and the page's `state`. The player then trades the code for the sign-in `added.access`, whose first reading is 20% of the week and 12% of the session.
 - Do not press `Copy web address` or `Copy code`. They replace the owner's clipboard. The ChatGPT page button and the Anthropic `Open browser` button open nothing on the stage: each prints a `QF_BROWSER` line.
 - The panel closes when the owner clicks elsewhere, and an add flow closes with it. Keep each step in one `&&` chain.
 - `qfv quit` presses `Cancel` before it quits, so an open add flow does not block the cleanup.

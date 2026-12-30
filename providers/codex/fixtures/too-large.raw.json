@@ -1,0 +1,8 @@
+{
+  "plan_type": "pro",
+  "rate_limit": {
+    "primary_window": { "used_percent": 12, "limit_window_seconds": 604800, "reset_at": 9223372036854775808 },
+    "secondary_window": { "used_percent": 9223372036854775808, "limit_window_seconds": 18000, "reset_at": 1796200000 }
+  },
+  "credits": { "has_credits": true, "unlimited": false, "balance": "9223372036854775808" }
+}

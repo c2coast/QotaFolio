@@ -20,7 +20,7 @@ struct LegacyBooksTests {
 
     @Test("The catalog is the document 1.0.0 wrote")
     func catalogAsWritten() throws {
-        #expect(try Self.document(LegacyBooks.catalog(Upgrade.accounts)) == Self.document(Data(Self.catalog.utf8)))
+        #expect(try Self.document(LegacyBooks.catalog(Upgrade.accounts, addresses: Upgrade.addresses)) == Self.document(Data(Self.catalog.utf8)))
     }
 
     static func document(_ data: Data) throws -> NSDictionary {

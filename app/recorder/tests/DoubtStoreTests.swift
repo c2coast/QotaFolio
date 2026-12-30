@@ -12,7 +12,7 @@ import Testing
 struct DoubtStoreTests {
     let work = AccountID("00000000-0000-4000-8000-00000000000A")
     let home = AccountID("00000000-0000-4000-8000-00000000000B")
-    let identity = Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "person@example.com")
+    let identity = Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1")
 
     func account(_ id: AccountID, _ name: String, order: Int, inDoubt: Bool) -> Account {
         Account(id: id, provider: .anthropic, name: name, order: order, status: .connected, identity: identity, identityInDoubt: inDoubt)

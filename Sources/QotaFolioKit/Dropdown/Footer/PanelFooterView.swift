@@ -132,7 +132,7 @@ public struct PanelFooterView: View {
     }
 
     private var addBlocked: Bool {
-        renderableFlow(addFlow.activeFlow) != nil
+        addFlow.activeFlow != nil
             || accountLimitReason(catalog) != nil
             || catalog.loadState == .unreadable
     }

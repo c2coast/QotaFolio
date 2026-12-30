@@ -12,6 +12,7 @@ public struct AuthFailureStep: View {
     public let provider: Provider
     public let retry: () -> Void
     public let requestNewDeviceCode: () -> Void
+    public let addAccount: () -> Void
     public let dismiss: () -> Void
 
     /// Not "is the panel open". This step is rendered on two surfaces — the panel and the Settings
@@ -26,12 +27,14 @@ public struct AuthFailureStep: View {
         provider: Provider,
         retry: @escaping () -> Void,
         requestNewDeviceCode: @escaping () -> Void,
+        addAccount: @escaping () -> Void,
         dismiss: @escaping () -> Void
     ) {
         self.failure = failure
         self.provider = provider
         self.retry = retry
         self.requestNewDeviceCode = requestNewDeviceCode
+        self.addAccount = addAccount
         self.dismiss = dismiss
     }
 
@@ -96,8 +99,7 @@ public struct AuthFailureStep: View {
                 Text(presentation.title)
                     .font(.title3.weight(.semibold))
             } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                mark(of: presentation.kind)
             }
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(AXIdentifiers.authError)
@@ -138,18 +140,40 @@ public struct AuthFailureStep: View {
                         accessibilityIdentifier: accessibilityIdentifier,
                         action: requestNewDeviceCode
                     )
+                case .addAccount(let accessibilityIdentifier):
+                    actionButton(
+                        title: presentation.actionTitle,
+                        systemImage: "plus",
+                        accessibilityIdentifier: accessibilityIdentifier,
+                        action: addAccount
+                    )
                 }
             }
         }
     }
 
+    /// Red marks a failure. Ink, the color of the sentence under it, marks a thing to know, because nothing failed and
+    /// nothing here may alarm. Both marks are filled and of one weight, so the step is one step in two moods. VoiceOver does
+    /// not depend on the mark: the sentence that `addFlowArrivalAnnouncement` speaks carries the difference.
+    @ViewBuilder private func mark(of kind: AuthFailurePresentation.Kind) -> some View {
+        switch kind {
+        case .wentWrong:
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.red)
+        case .toKnow:
+            Image(systemName: "info.circle.fill")
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private func actionButton(
         title: String,
+        systemImage: String = "arrow.clockwise",
         accessibilityIdentifier: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: "arrow.clockwise")
+            Label(title, systemImage: systemImage)
         }
         .buttonStyle(.borderedProminent)
         .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)

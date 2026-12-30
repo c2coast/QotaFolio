@@ -5,9 +5,10 @@ import Kit
 /// that breaks one of its rules is not a catalog, and nothing of it is read: no more than five
 /// accounts, no id twice, each sign-in named from its own id, a failed revision only on an account
 /// that needs a new sign-in, and 128 KiB at most. A provider identity that does not read is left
-/// out, as 1.0.0 left it out.
+/// out, as 1.0.0 left it out, and the email address 1.0.0 wrote in it is not read.
 ///
-/// A pure function of the file's bytes, which the migration reads.
+/// Pure functions of the file's bytes: `accounts`, which the migration reads, and `withoutAddresses`, the
+/// bytes `Recorder.forgetAddresses(in:)` puts in their place.
 public nonisolated enum LegacyCatalog {
     /// The accounts in the file's order, each with its id, provider, name, place and status as written.
     public static func accounts(_ data: Data) throws -> [Account] {
@@ -41,8 +42,31 @@ public nonisolated enum LegacyCatalog {
                 throw LegacyHistory.Unreadable(description: "a catalog account of the provider \(row.provider)")
             }
             return Account(id: AccountID(id.uuidString), provider: provider, name: row.name, order: row.displayOrder, status: status,
-                           identity: row.providerIdentity.map { .init(accountKey: $0.accountKey, organizationKey: $0.organizationKey, emailAddress: $0.emailAddress) })
+                           identity: row.providerIdentity.map { .init(accountKey: $0.accountKey, organizationKey: $0.organizationKey) })
         }
+    }
+
+    /// The same catalog with no email address in it, or nil when there is nothing to take out: it holds none, or
+    /// it is not a catalog. It reads to the same accounts.
+    ///
+    /// The key goes with its value. 1.0.0 wrote no key for an account whose address it did not know, and reads such
+    /// an identity whole. The keys stay in the order 1.0.0 wrote them, sorted.
+    public static func withoutAddresses(_ data: Data) -> Data? {
+        guard let accounts = try? accounts(data),
+              var catalog = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var rows = catalog["accounts"] as? [[String: Any]] else { return nil }
+        var found = false
+        for index in rows.indices {
+            guard var identity = rows[index]["providerIdentity"] as? [String: Any],
+                  identity.removeValue(forKey: "emailAddress") is String else { continue }
+            rows[index]["providerIdentity"] = identity
+            found = true
+        }
+        guard found else { return nil }
+        catalog["accounts"] = rows
+        guard let changed = try? JSONSerialization.data(withJSONObject: catalog, options: .sortedKeys),
+              (try? Self.accounts(changed)) == accounts else { return nil }
+        return changed
     }
 }
 
@@ -83,6 +107,5 @@ private nonisolated struct Catalog: Decodable {
     struct Identity: Decodable {
         let accountKey: String
         let organizationKey: String?
-        let emailAddress: String?
     }
 }

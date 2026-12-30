@@ -31,13 +31,10 @@ public nonisolated func spokenDeviceCode(_ userCode: String) -> String {
 /// The app's own grain agrees: `AuthProgressStep` renders all three progress phases from one view,
 /// because they are one step.
 ///
-/// `.connected` is silent for a different reason: it has an owner. `AddFlowPresenting`'s
+/// A sign-in that ends well has no step, and its sentence has an owner. `AddFlowPresenting`'s
 /// `pendingConnectedAnnouncement` is set on every completed add and consumed atomically by whoever
 /// is on screen, which is what makes one add produce exactly one "connected" — never zero, never
-/// stale, never twice. A sentence here would be the third producer of that announcement, arriving
-/// from a new direction, and `consumeConnectedAnnouncement` exists to prevent exactly that.
-/// `renderableFlow` already drops the phase before it reaches a view; this returns nil so the
-/// projection stays total and says WHY rather than relying on a caller to remember.
+/// stale, never twice.
 ///
 /// - Parameters:
 ///   - phase: the step that has just arrived.
@@ -59,7 +56,7 @@ public nonisolated func addFlowArrivalAnnouncement(
         // The answer to the Continue press. Without it the press that starts a sign-in is the one
         // press on this panel that says nothing at all: the naming step leaves the screen, the
         // Continue button is destroyed, and a VoiceOver user is left standing on a dead element.
-        return "Starting sign-in to \(provider.name)"
+        return SignInWords.starting(to: provider.name)
 
     case .waitingInBrowser(let authorizationURL):
         // The hand-off. This is the sentence that decides whether the user knows to go to their
@@ -77,22 +74,20 @@ public nonisolated func addFlowArrivalAnnouncement(
     case .exchanging, .storing:
         return nil
 
-    case .connected:
-        return nil
-
-    case .failed(.cancelled):
-        // The user cancelled, from a control on this surface, so they already know. `renderableFlow`
-        // drops this phase before any view sees it.
-        return nil
-
     case .failed(let failure):
         // The failure taxonomy's own title, so that the whole flow has ONE producer of arrival
         // announcements. `onAppear` answers a different question — "did this view appear?" — and
         // it answers it wrong twice: a second, different failure reuses the same view identity and
         // is never announced, and a view that appears again re-announces a failure the user heard
         // already.
-        return AuthFailurePresentation.make(
+        let shown = AuthFailurePresentation.make(
             failure: failure, steps: ProviderSignIn.of(provider).steps, providerName: provider.name, now: now
-        ).title
+        )
+        // The title of a failure says that it failed. The title of a thing to know leaves open whether something failed. The
+        // eye has the answer from the mark, and the ear from the detail, so that is spoken too: what changed, and what to do.
+        return switch shown.kind {
+        case .wentWrong: shown.title
+        case .toKnow: "\(shown.title). \(shown.detail)"
+        }
     }
 }

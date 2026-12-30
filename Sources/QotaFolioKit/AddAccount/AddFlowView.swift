@@ -38,7 +38,7 @@ public struct AddFlowView: View {
 
     public var body: some View {
         Group {
-            if let phase = renderableFlow(addFlow.activeFlow) {
+            if let phase = addFlow.activeFlow {
                 phaseView(phase)
                     .padding(PanelMetrics.cardPadding + 4)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -82,7 +82,7 @@ public struct AddFlowView: View {
         // Above the surface guard on purpose: the record is about the flow, not about who is
         // looking at it, and a flow that ended while the panel was hidden must not silence the
         // next one's first step.
-        guard let phase = renderableFlow(addFlow.activeFlow) else {
+        guard let phase = addFlow.activeFlow else {
             announcedArrival = nil
             return
         }
@@ -124,14 +124,14 @@ public struct AddFlowView: View {
                         )
                     )
                 },
-                cancel: { addFlow.cancelActiveFlow(.userCancel) }
+                cancel: { addFlow.cancelActiveFlow() }
             )
 
         case .starting, .exchanging:
             AuthProgressStep(
                 phase: phase,
                 provider: flowProvider,
-                cancel: { addFlow.cancelActiveFlow(.userCancel) }
+                cancel: { addFlow.cancelActiveFlow() }
             )
 
         case .storing:
@@ -145,7 +145,7 @@ public struct AddFlowView: View {
             BrowserStep(
                 authorizationURL: authorizationURL,
                 reopen: { addFlow.reopenAuthorizationBrowser() },
-                cancel: { addFlow.cancelActiveFlow(.userCancel) }
+                cancel: { addFlow.cancelActiveFlow() }
             )
 
         case .awaitingDeviceCode(let userCode, let verificationURL, let expiresAt):
@@ -155,22 +155,23 @@ public struct AddFlowView: View {
                 expiresAt: expiresAt,
                 providerName: flowProvider.name,
                 requestNewCode: { addFlow.requestNewDeviceCode() },
-                cancel: { addFlow.cancelActiveFlow(.userCancel) }
+                cancel: { addFlow.cancelActiveFlow() }
             )
 
-        case .connected:
-            EmptyView()
-
         case .failed(let failure):
-            if failure != .cancelled {
-                AuthFailureStep(
-                    failure: failure,
-                    provider: flowProvider,
-                    retry: { addFlow.retryActiveFlow() },
-                    requestNewDeviceCode: { addFlow.requestNewDeviceCode() },
-                    dismiss: { addFlow.acknowledgeFailure() }
-                )
-            }
+            AuthFailureStep(
+                failure: failure,
+                provider: flowProvider,
+                retry: { addFlow.retryActiveFlow() },
+                requestNewDeviceCode: { addFlow.requestNewDeviceCode() },
+                addAccount: {
+                    // The other account is one of the same provider.
+                    selectedProvider = flowProvider
+                    addFlow.acknowledgeFailure()
+                    addFlow.beginAddFlow()
+                },
+                dismiss: { addFlow.acknowledgeFailure() }
+            )
         }
     }
 

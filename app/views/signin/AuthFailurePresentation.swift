@@ -21,8 +21,19 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         case none
         case retry(enabled: Bool, accessibilityIdentifier: String)
         case newCode(accessibilityIdentifier: String)
+        case addAccount(accessibilityIdentifier: String)
     }
 
+    /// What a sign-in that did not go through is to a person. The step draws its mark from it.
+    public enum Kind: Equatable, Sendable {
+        /// Something went wrong, and the account he wanted is not signed in.
+        case wentWrong
+        /// Nothing went wrong and nothing changed. The browser signed in to an account he already has, or to another than the
+        /// one he was signing in to again, and he is told so.
+        case toKnow
+    }
+
+    public let kind: Kind
     public let title: String
     public let detail: String
     public let supporting: String?
@@ -35,6 +46,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
     public let retryWindow: RetryCountdown.State?
 
     public init(
+        kind: Kind = .wentWrong,
         title: String,
         detail: String,
         supporting: String?,
@@ -42,6 +54,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         action: Action,
         retryWindow: RetryCountdown.State?
     ) {
+        self.kind = kind
         self.title = title
         self.detail = detail
         self.supporting = supporting
@@ -51,7 +64,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
     }
 
     /// The permanent accessibility identifier of the retry affordance, which differs by the kind of sign-in.
-    public static func retryAccessibilityIdentifier(
+    private static func retryAccessibilityIdentifier(
         for steps: SignInSteps
     ) -> String {
         switch steps {
@@ -68,7 +81,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         now: ContinuousClock.Instant
     ) -> AuthFailurePresentation {
         switch failure {
-        case .browserOpenFailed:
+        case .signIn(.browserOpenFailed):
             // On this path the listener and the transaction are already dead, so retry is the ONLY affordance.
             return retryPresentation(
                 title: "Couldn't open your browser",
@@ -77,7 +90,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .startFailed(.unavailable):
+        case .signIn(.startFailed(.unavailable)):
             return AuthFailurePresentation(
                 title: "Device-code sign-in is turned off",
                 detail: "QotaFolio can't add this \(providerName) account until its security setting or workspace policy changes.",
@@ -87,7 +100,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 retryWindow: nil
             )
 
-        case .startFailed(.rateLimited(let retryAt)):
+        case .signIn(.startFailed(.rateLimited(let retryAt))):
             // The retry affordance is DISABLED for a known countdown; the coordinator never auto-retries.
             // The deadline is the provider's own, carried by the failure. It is read, never computed.
             let countdown = RetryCountdown(deadline: retryAt)
@@ -103,7 +116,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 retryWindow: countdown.state(at: now)
             )
 
-        case .startFailed(.transport):
+        case .signIn(.startFailed(.transport)):
             return retryPresentation(
                 title: "Couldn't reach \(providerName)",
                 detail: "Check your connection and try again.",
@@ -111,25 +124,25 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .deadlineExpired:
+        case .signIn(.deadlineExpired):
             if steps == .deviceCode {
                 return AuthFailurePresentation(
-                    title: "This sign-in request expired",
+                    title: SignInWords.expired,
                     detail: "Get a new \(providerName) device code to continue.",
                     supporting: nil,
-                    actionTitle: "Get a new code",
+                    actionTitle: SignInWords.newCode,
                     action: .newCode(accessibilityIdentifier: AXIdentifiers.deviceCodeGetNew),
                     retryWindow: nil
                 )
             }
             return retryPresentation(
-                title: "This sign-in request expired",
+                title: SignInWords.expired,
                 detail: "Start a fresh \(providerName) sign-in attempt.",
                 actionTitle: "Try again",
                 steps: steps
             )
 
-        case .denied:
+        case .signIn(.denied):
             return retryPresentation(
                 title: "Sign-in was denied",
                 detail: "Start over when you're ready.",
@@ -137,15 +150,15 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .listenerUnavailable:
+        case .signIn(.listenerUnavailable):
             return retryPresentation(
-                title: "Couldn't start the local sign-in listener",
-                detail: "Try again. If this persists, check the app's network permissions.",
+                title: "Couldn't start the sign-in",
+                detail: "Try again. If this persists, restart your Mac.",
                 actionTitle: "Try again",
                 steps: steps
             )
 
-        case .exchangeFailed:
+        case .signIn(.exchangeFailed):
             return retryPresentation(
                 title: "Couldn't complete sign-in",
                 detail: "The authorization code can't be reused. Start over.",
@@ -153,7 +166,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 steps: steps
             )
 
-        case .scopeNotGranted:
+        case .signIn(.scopeNotGranted):
             // The provider signed the user in and withheld the one permission QotaFolio asks
             // for. "Try again" is the wrong instruction — the same flow grants the same
             // nothing — so the action names what has to change instead.
@@ -177,14 +190,34 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
             // One sentence, and it names the account. There is nothing to retry — the same
             // sign-in grants the same account — so the step offers only its Dismiss button, and
             // nothing was added or changed.
-            return AuthFailurePresentation(
+            return toKnow(
                 title: "You have already added this account",
-                detail: "This sign-in is the same account as \(accountName), so nothing was added.",
-                supporting: nil,
-                actionTitle: "",
-                action: .none,
-                retryWindow: nil
+                detail: "This sign-in is the same account as \(accountName), so nothing was added."
             )
+
+        case .anotherAccount(let accountName, let other):
+            // The same browser grants the same account, so there is nothing to retry here. He came to sign in to the account
+            // he pressed Reconnect on, so each says how.
+            let title = "This sign-in was for another account"
+            switch other {
+            case .new:
+                return toKnow(
+                    title: title,
+                    detail: "Nothing changed for the account \(accountName). To sign in to it, switch accounts in your browser and reconnect. Or add the other account as a new one.",
+                    actionTitle: "Add as a new account",
+                    action: .addAccount(accessibilityIdentifier: AXIdentifiers.authAddAnother)
+                )
+            case .newInAFullList:
+                return toKnow(
+                    title: title,
+                    detail: "Nothing changed for the account \(accountName). To sign in to it, switch accounts in your browser and reconnect."
+                )
+            case .listed(let name):
+                return toKnow(
+                    title: title,
+                    detail: "Nothing changed for the account \(accountName). The sign-in was for the account \(name). To sign in to \(accountName), switch accounts in your browser and reconnect."
+                )
+            }
 
         case .storageUnavailable:
             // "Could not write NOW" is not "the write failed". This copy is user-actionable and must stay distinct.
@@ -194,18 +227,13 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 actionTitle: "Try again",
                 steps: steps
             )
-
-        case .cancelled:
-            // `renderableFlow` drops this phase before it reaches a view. The projection stays total.
-            return AuthFailurePresentation(
-                title: "",
-                detail: "",
-                supporting: nil,
-                actionTitle: "",
-                action: .none,
-                retryWindow: nil
-            )
         }
+    }
+
+    /// A step where nothing went wrong and nothing changed.
+    private static func toKnow(title: String, detail: String, actionTitle: String = "", action: Action = .none) -> AuthFailurePresentation {
+        AuthFailurePresentation(
+            kind: .toKnow, title: title, detail: detail, supporting: nil, actionTitle: actionTitle, action: action, retryWindow: nil)
     }
 
     private static func retryPresentation(

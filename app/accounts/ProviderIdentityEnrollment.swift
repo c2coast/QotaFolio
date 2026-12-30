@@ -5,9 +5,11 @@ import Kit
 /// provider account already in the app?**
 ///
 /// Called by the account lifecycle after a grant is minted and the provider asked whose it is, and
-/// before the row is written. A match is not an error the app recovers from — it is the
+/// before the vault keeps it. A match is not an error the app recovers from — it is the
 /// user having granted the same account twice, which the browser will do silently every
 /// time it is already signed in.
+///
+/// It answers what follows for a grant that the app lets go, too: whether it may be a grant of an account in the list.
 public nonisolated enum ProviderIdentityEnrollment {
   /// The account this identity collides with, or `nil` when it is new.
   ///
@@ -30,9 +32,42 @@ public nonisolated enum ProviderIdentityEnrollment {
     accounts.first { account in
       guard account.provider == provider else { return false }
       guard account.id != excluded else { return false }
-      guard let known = account.identity else { return false }
-      return known.isSameAccount(as: identity)
+      return account.identity == identity
     }
+  }
+
+  /// Whether the grant of a new sign-in that is not kept may be a grant of an account in the list. The app ends a grant it
+  /// lets go, this one or a removed account's below, at the provider only when the answer is no.
+  ///
+  /// The two mistakes do not cost the same. Nobody has seen whether the end of one grant at a provider ends the same
+  /// account's others, and if it does, an account that works is signed out. A grant that is not ended harms nobody, because
+  /// its tokens are gone from this Mac. So every doubt answers yes: the provider has not said whose the grant is, or an
+  /// account of that provider has a sign-in whose identity is unknown or in doubt. The organization is left out, because
+  /// two organizations of one provider account are two accounts of the list and one account at the provider.
+  public static func mayBeListed(
+    _ identity: Account.ProviderIdentity?,
+    provider: Provider,
+    in accounts: [Account]
+  ) -> Bool {
+    guard let identity else { return true }
+    return accounts.contains { $0.provider == provider && mayBeOneAccount(identity, settledIdentity(of: $0)) }
+  }
+
+  /// Whether the grant of an account taken out of the list may be a grant of one that stays in it. The rule is the one above,
+  /// but for a removed account whose identity is unknown or in doubt: its grant was the account's own, so with no account
+  /// of its provider left it can be nobody else's, and the answer is no.
+  public static func mayBeListed(removed: Account, in accounts: [Account]) -> Bool {
+    accounts.contains { $0.provider == removed.provider && mayBeOneAccount(settledIdentity(of: removed), settledIdentity(of: $0)) }
+  }
+
+  /// Whether two identities at one provider may be one account there. One that is not known may be any.
+  private static func mayBeOneAccount(_ one: Account.ProviderIdentity?, _ other: Account.ProviderIdentity?) -> Bool {
+    guard let one, let other else { return true }
+    return one.accountKey == other.accountKey
+  }
+
+  private static func settledIdentity(of account: Account) -> Account.ProviderIdentity? {
+    account.identityInDoubt ? nil : account.identity
   }
 
   /// The accounts whose provider identity is still unknown or in doubt, in display order.

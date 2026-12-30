@@ -1,14 +1,34 @@
 import { pure } from "./pure.mjs";
 
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, what a person reads when one
-// fails, and the vault that keeps what it brings. walls.mjs takes these rows beside its own. Each provider's flow has
-// its wall in walls-providers.mjs.
+// fails, the presses that add, reconnect and remove an account, and the vault that keeps what a sign-in brings. walls.mjs
+// takes these rows beside its own. Each provider's flow has its wall in walls-providers.mjs.
 export const signin = [
+  {
+    folder: "app/accounts/lifecycle/",
+    imports: ["Foundation", "Kit", "Observation"],
+    importFix: "Adding, reconnecting and removing an account is done through what the runtime hands in: the list, the polling, the vault, the browser, a clock and each provider's sign-in. The views in Sources/QotaFolioKit/AddAccount/ draw its steps, and app/recorder/ keeps the list.",
+    calls: [
+      ...pure("Adding, reconnecting and removing an account"),
+      { call: "the Keychain", pattern: /\bKeychainTokenStore\b|\bCredentialItemStore\b|\bitemStore\b/g, fix: "The vault keeps the sign-ins. Ask it for performStore, or for deleteTokens." },
+      { call: "a token", pattern: /\baccessToken\b|\brefreshToken\b|\bOAuthTokenSet\b/g, fix: "A token stays between the provider's flow and the vault. Hand the ValidAccessToken on whole, to the one who asks the provider." },
+      { call: "the reconnect rule's writes", pattern: /\brecordProviderIdentity\b|\bforgetHistory\b/g, fix: "Only Reconnect.settle writes whose account a row is and forgets a history. Call it with the provider's answer." },
+      { call: "a clock of its own", pattern: /\bContinuousClock\b|\bSystemMonotonicClock\b|\bTask\.sleep\b/g, fix: "Read the time from the MonotonicClock that the coordinator is handed, and wait with awaitWithinTerminationDeadline." },
+    ],
+  },
   {
     folder: "app/signin/",
     imports: ["Foundation", "Kit", "Observation"],
-    importFix: "What every sign-in flow is handed, implements and reports is a contract: the browser, the clock and the random bytes, the flow itself, its steps and its failures. It names an account by Kit's id, and a provider by Kit's Provider. Beside them are the table of each provider's sign-in, the Base64URL coding and the reader of a provider's words. What reaches the Mac is in app/signin/system/.",
+    importFix: "What every sign-in flow is handed, implements and reports is a contract: the browser, the clock and the random bytes, the flow itself, its steps and its failures. It names an account by Kit's id, and a provider by Kit's Provider. Beside them are the table of each provider's sign-in, the Base64URL coding and the reader of a field of a sign-in's answer. What reaches the Mac is in app/signin/system/.",
     calls: pure("What a sign-in flow is handed"),
+  },
+  {
+    folder: "app/signin/tests/",
+    imports: ["Foundation", "QotaFolioKit", "Testing"],
+    importFix: "The tests of what every sign-in shares run it on texts and answers written by hand, and need nothing else.",
+    calls: [
+      { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of a sign-in reaches no server. Write the answer." },
+    ],
   },
   {
     folder: "app/signin/system/",
@@ -21,6 +41,12 @@ export const signin = [
     imports: ["Foundation"],
     importFix: "What a person reads of a failed sign-in is words and a wait, worked out from the failure and the moment. The step that shows them is the old tree's.",
     calls: pure("What a person reads of a failed sign-in"),
+  },
+  {
+    folder: "app/views/signin/tests/",
+    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
+    importFix: "The tests of what a person reads of a sign-in hold each sentence, written by hand, and need nothing else.",
+    calls: [],
   },
   {
     folder: "app/vault/",

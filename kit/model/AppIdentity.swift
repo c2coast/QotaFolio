@@ -68,11 +68,18 @@ public struct AppIdentity: Equatable, Sendable {
     }
 
     /// The folder of version 1.0.0's files in the App Group's container: its catalog and its two books
-    /// of history, which the migration reads into the store. The app writes none of them and leaves
-    /// them where they are, so 1.0.0 put back reads them as it left them. Only Uninstall deletes
-    /// them, with the rest of `ownedPlaces`.
+    /// of history, which the migration reads into the store. The app leaves them where they are, so 1.0.0
+    /// put back reads every account and reading it left. It changes one thing in them: it takes the email
+    /// addresses out of the catalog. Only Uninstall deletes them, with the rest of `ownedPlaces`.
     public func legacyFilesFolder(home: URL) -> URL {
         home.appending(path: legacyFilesPath, directoryHint: .isDirectory)
+    }
+
+    /// The folder inside version 1.0.0's sandbox container where the sandboxed builds before 1.0.0 kept their files.
+    /// 1.0.0 copied the catalog from it into the App Group's folder and left the original. Nothing reads it any
+    /// more: the app only takes the email addresses out of its catalog.
+    public func legacySandboxFolder(home: URL) -> URL {
+        home.appending(path: legacyDataPath + "/" + supportFolderPath, directoryHint: .isDirectory)
     }
 
     /// The preferences file of version 1.0.0, which macOS kept inside its sandbox container.

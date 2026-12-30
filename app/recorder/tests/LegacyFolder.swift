@@ -20,9 +20,9 @@ struct LegacyFolder {
     }
 
     /// The catalog of the accounts given, each sign-in named from its account's id unless `signIns` names it from
-    /// another's.
-    func writeCatalog(_ accounts: [Account], signIns: [AccountID: AccountID] = [:]) throws {
-        try write("catalog.json", LegacyBooks.catalog(accounts, signIns: signIns))
+    /// another's, and each account's email address where `addresses` has one.
+    func writeCatalog(_ accounts: [Account], signIns: [AccountID: AccountID] = [:], addresses: [AccountID: String] = [:]) throws {
+        try write("catalog.json", LegacyBooks.catalog(accounts, signIns: signIns, addresses: addresses))
     }
 
     func write(_ name: String, _ data: Data) throws {
@@ -37,7 +37,7 @@ struct LegacyFolder {
 /// byte, and checks these files against it.
 enum LegacyBooks {
     /// The catalog as written, whether or not it keeps 1.0.0's rules, so a test can write one that breaks them.
-    static func catalog(_ accounts: [Account], signIns: [AccountID: AccountID] = [:]) throws -> Data {
+    static func catalog(_ accounts: [Account], signIns: [AccountID: AccountID] = [:], addresses: [AccountID: String] = [:]) throws -> Data {
         let rows: [[String: Any]] = accounts.map { account in
             var row: [String: Any] = [
                 "credentialReference": "account/\(signIns[account.id, default: account.id].rawValue)", "displayOrder": account.order,
@@ -53,7 +53,7 @@ enum LegacyBooks {
             if let identity = account.identity {
                 var value: [String: Any] = ["accountKey": identity.accountKey]
                 if let organization = identity.organizationKey { value["organizationKey"] = organization }
-                if let email = identity.emailAddress { value["emailAddress"] = email }
+                if let email = addresses[account.id] { value["emailAddress"] = email }
                 row["providerIdentity"] = value
             }
             return row
@@ -153,9 +153,12 @@ enum Upgrade {
 
     static let accounts = [
         Account(id: work, provider: .anthropic, name: "Work", order: 0, status: .connected,
-                identity: .init(accountKey: "acct-1", organizationKey: "org-1", emailAddress: "person@example.com")),
+                identity: .init(accountKey: "acct-1", organizationKey: "org-1")),
         Account(id: home, provider: .openai, name: "Home", order: 1, status: .needsSignIn(failedRevision: revision), identity: nil),
     ]
+
+    /// The email address 1.0.0 kept beside Work's identity.
+    static let addresses = [work: "person@example.com"]
 
     /// The week resets three days on and a second, as a provider sends it; the session four hours on.
     static func poll(_ k: Int, of account: AccountID = work) -> SentReading {
@@ -171,7 +174,7 @@ enum Upgrade {
     }
 
     static func write(into folder: LegacyFolder) throws {
-        try folder.writeCatalog(accounts)
+        try folder.writeCatalog(accounts, addresses: addresses)
         try folder.writeBooks((0..<3).map { poll($0) })
     }
 }

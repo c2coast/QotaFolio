@@ -19,8 +19,9 @@ struct AppEdges {
     let launchAtLogin: any LoginAtStartupControlling
     /// The updater, or what Settings shows in a build that has none.
     let updates: AppUpdates
-    /// The folder of version 1.0.0's files, which the migration reads until one has finished.
-    let legacyFiles: URL
+    /// The folder of version 1.0.0's files, which the migration reads until one has finished. The Mac's own also loses
+    /// the email addresses its catalog holds, as does the catalog of the builds before 1.0.0. A recording's is only read.
+    let legacyFiles: LegacyFiles
     /// The home folder whose Claude Code the app connects, `~/.claude/skills/qotafolio`: the person's own for the
     /// release identity, and none for a development build, which never touches the real `~/.claude`. A Debug build
     /// may name a scratch folder in `QOTAFOLIO_CLAUDE_HOME`, as a lane's launch does.
@@ -47,7 +48,8 @@ struct AppEdges {
             // Only the release identity updates itself, as only it has a login item: a development build would replace
             // itself with the public release, in silence, when the release's build is the higher.
             updates: identity.bundleID == AppIdentity.productionBundleID ? .sparkle(Updater()) : .standIn(NoUpdater()),
-            legacyFiles: identity.legacyFilesFolder(home: .homeDirectory),
+            legacyFiles: .left(identity.legacyFilesFolder(home: .homeDirectory),
+                               earlier: identity.legacySandboxFolder(home: .homeDirectory)),
             claudeHome: claudeHome(identity: identity, environment: ProcessInfo.processInfo.environment)
         )
     }

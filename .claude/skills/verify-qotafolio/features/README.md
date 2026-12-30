@@ -40,7 +40,7 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 | [Usage panel](./usage-panel.md) | Opening the panel, account cards and their states, each poll said at once, card details, a card below the fold, compact cards by the menu and by the button, reorder, footer, reopen, Quit |
 | [Menu-bar batteries](./menu-bar-strip.md) | A battery for each of the first five accounts, the spoken sentence and how many more it ends with, week or session |
 | [qota command](./qota-cli.md) | `qota status` and `qota usage`, one text, `--version`, errors, agreement with the panel |
-| [Add an account](./add-account.md) | The naming step, Cancel, the ChatGPT device-code step, the recovery advisory |
+| [Add an account](./add-account.md) | The naming step, Cancel, the ChatGPT device-code step, an Anthropic sign-in to its end, the recovery advisory |
 | [Settings](./settings.md) | Opening Settings, the tabs, strip and appearance choices, account visibility, the full list at twenty accounts |
 | [Alerts](./alerts.md) | "A spent limit is back": one alert when a poll finds a spent limit back, shown once |
 | [The Health list](./health.md) | `qota doctor` against a lane that is not running, and against the app's real hub with a stand-in Mac, with no app on screen: `qfv health` |

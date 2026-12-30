@@ -44,7 +44,7 @@ public struct RenamePrompt: View {
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
 
-            TextField("Account name", text: $name)
+            TextField(SignInWords.accountName, text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
                 .accessibilityIdentifier(AXIdentifiers.renameField)

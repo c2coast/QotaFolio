@@ -89,7 +89,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
 
     public func reserveAddSlot(name: String, provider: Provider) throws -> AccountID {
         guard takesChanges else { throw AccountCatalogError.catalogUnreadable }
-        guard accounts.count + pendingReservationCount < qotaFolioMaximumAccounts else {
+        guard !isFull else {
             throw AccountCatalogError.accountLimitReached(maximum: qotaFolioMaximumAccounts)
         }
         // The id is a UUID in upper case, as the store keeps it, and the sign-in is named from it.

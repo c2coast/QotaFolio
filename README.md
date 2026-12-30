@@ -46,7 +46,7 @@ QotaFolio signs each account in with an OAuth grant of its own, keeps it in its 
 
 QotaFolio's network traffic is this, and nothing else:
 
-- **To Anthropic or OpenAI, directly:** your sign-in and its renewal, and the usage read. For a Claude account QotaFolio also asks whose account the sign-in is, and asks Anthropic to end a grant when you remove the account, when you uninstall QotaFolio, and when a new sign-in turns out to be for an account you have already added.
+- **To Anthropic or OpenAI, directly:** your sign-in and its renewal, and the usage read. For a Claude account QotaFolio also asks whose account the sign-in is, and asks Anthropic to end a grant when you uninstall QotaFolio, when you remove an account, and when it knows whose a new sign-in is and does not keep it. It does not ask while the grant may be of an account that stays in your list.
 - **To GitHub:** QotaFolio looks for a new version of itself every hour and downloads it. With that turned off, as [Trust](#trust) says, it looks only when you press **Check for Updates…**.
 
 There is no analytics. What Claude Code sessions tell QotaFolio travels over a socket on your Mac and stays there. When Claude calls `usage` or `room`, the answer becomes part of your Claude Code conversation, as any tool's answer does. The answer of `usage` holds the names, plans and usage of the accounts you have not hidden, ChatGPT accounts included. Given a launch, it holds figures worked out from the record of your agents' work instead, for your Claude accounts, and it says so when the session runs on an account you have hidden.
@@ -75,7 +75,7 @@ xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \
   -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
-To *run* what you built, sign it with your own Apple Developer team. Version 1.0.0 kept its files in a folder in `~/Library/Group Containers/` whose name carries the team's identifier, and the app reads them from there once, into its store. macOS guards that folder against programs that another team signed. Give your team on the same line and let it sign:
+To *run* what you built, sign it with your own Apple Developer team. Version 1.0.0 kept its files in a folder in `~/Library/Group Containers/` whose name carries the team's identifier, and the app looks into that folder at each start. macOS guards that folder against programs that another team signed. Give your team on the same line and let it sign:
 
 ```bash
 xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \

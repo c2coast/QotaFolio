@@ -6,20 +6,15 @@ public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> Strin
     switch refusal {
     case .accountLimitReached:
         "QotaFolio holds \(qotaFolioMaximumAccounts) accounts. Remove one before you add another."
-    case .accountChangesAreClosed:
-        "This account was not added. QotaFolio is finishing quitting, and nothing is being deleted."
     case .accountListUnreadable:
         "QotaFolio cannot read your account list right now. This account was not added."
-    case .accountCouldNotBeReserved:
-        "QotaFolio could not start adding this account. Press Continue again in a moment."
     }
 }
 
 /// Why no account can be added while the list is full, or nil while it has room. The two Add buttons, the panel's `+`
 /// and Settings', are dimmed by it and say it in their help, and Settings says it under its button too.
 @MainActor func accountLimitReason(_ catalog: any AccountCataloging) -> String? {
-    let held = occupancy(accountCount: catalog.accounts.count, pendingReservationCount: catalog.pendingReservationCount)
-    return held >= qotaFolioMaximumAccounts ? addFlowRefusalReason(.accountLimitReached) : nil
+    catalog.isFull ? addFlowRefusalReason(.accountLimitReached) : nil
 }
 
 /// Records the answer a Continue on the naming step produced, and says it out loud.
@@ -78,7 +73,7 @@ public struct NameProviderStep: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(AXIdentifiers.authHeading)
 
-            TextField("Account name", text: $name, prompt: Text("For example, Personal or Work"))
+            TextField(SignInWords.accountName, text: $name, prompt: Text("For example, Personal or Work"))
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
                 .accessibilityIdentifier(AXIdentifiers.authNameField)

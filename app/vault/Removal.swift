@@ -48,7 +48,7 @@ private nonisolated struct PendingRevocation: Sendable {
 }
 
 extension QotaFolioTokenVault {
-    /// Ends one account's grant — on this Mac first, then at the provider.
+    /// Deletes one account's sign-in from this Mac, and then, with `endsGrant`, ends its grant at the provider.
     ///
     /// The order is deliberate, and it is the reverse of the one a provider's own client may use.
     /// Deleting first means no network failure, no cancellation and no quit can leave a
@@ -63,7 +63,11 @@ extension QotaFolioTokenVault {
     ///
     /// `endEveryGrant()` is this for the whole app, and the two must never disagree about what
     /// ending a grant means.
-    public func deleteTokens(for accountID: AccountID) async throws {
+    ///
+    /// `endsGrant` is false when the grant may be one of an account that the list holds, for an account that a person removes
+    /// and for a new one that the list could not take: the sign-in then goes from this Mac alone. The caller knows the list,
+    /// so the rule is the caller's: `ProviderIdentityEnrollment.mayBeListed`.
+    public func deleteTokens(for accountID: AccountID, endsGrant: Bool = true) async throws {
         let reference = try reference(for: accountID)
         lifecycleGeneration[accountID] = generation(for: accountID) &+ 1
         if let flight = inFlightRefresh.removeValue(forKey: accountID) {
@@ -93,7 +97,7 @@ extension QotaFolioTokenVault {
             )
         }
 
-        if let grant, let revoker = revokers[grant.provider] {
+        if endsGrant, let grant, let revoker = revokers[grant.provider] {
             await revoker.revoke(refreshToken: grant.refreshToken)
         }
 
@@ -103,8 +107,8 @@ extension QotaFolioTokenVault {
     /// Ends every grant this app holds — on this Mac first, then at each provider that issued one.
     ///
     /// This is `deleteTokens(for:)` for the whole app, and it is what "Uninstall QotaFolio…" is wired
-    /// to: the button that means "I am done with this app entirely" ends every grant, exactly as
-    /// Disconnect ends one.
+    /// to: the button that means "I am done with this app entirely" ends every grant, because no account
+    /// stays that one of them could belong to.
     ///
     /// **Read, then delete, then talk to the network — in that order and no other.** After the
     /// Keychain items are gone there is no refresh token left to revoke with, so the envelopes

@@ -27,8 +27,7 @@ public nonisolated enum OpenAIAccountIdentity {
     guard let digest else { return nil }
     return Account.ProviderIdentity(
       accountKey: digest,
-      organizationKey: nil,
-      emailAddress: nil
+      organizationKey: nil
     )
   }
 }

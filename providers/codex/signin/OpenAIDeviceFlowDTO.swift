@@ -41,8 +41,8 @@ nonisolated struct OpenAIDeviceUsercodeDTO: Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         deviceAuthID = try? container.decode(SecretString.self, forKey: .deviceAuthID)
         userCode = WireValue.string(.userCode, from: container)
-        interval = WireValue.double(.interval, from: container)
-        expiresAt = WireValue.string(.expiresAt, from: container).flatMap(WireValue.date(fromISO8601:))
+        interval = WireValue.number(.interval, from: container)
+        expiresAt = WireValue.date(.expiresAt, from: container)
     }
 }
 
@@ -77,28 +77,8 @@ nonisolated struct OpenAIDevicePollDTO: Decodable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        authorizationCode = Self.secret(.authorizationCode, from: container)
-        codeChallenge = Self.secret(.codeChallenge, from: container)
-        codeVerifier = Self.secret(.codeVerifier, from: container)
-    }
-
-    /// A grant value, whether the server quoted it or not. The `SecretString` is built from
-    /// the decoded text, so the raw value never lands in a plain `String` on the way through.
-    private static func secret(
-        _ key: CodingKeys,
-        from container: KeyedDecodingContainer<CodingKeys>
-    ) -> SecretString? {
-        if let value = try? container.decode(SecretString.self, forKey: key) {
-            return value
-        }
-        guard
-            container.contains(key),
-            (try? container.decodeNil(forKey: key)) != true,
-            let number = try? container.decode(Double.self, forKey: key),
-            number == number.rounded()
-        else {
-            return nil
-        }
-        return SecretString(String(Int64(number)))
+        authorizationCode = WireValue.secret(.authorizationCode, from: container)
+        codeChallenge = WireValue.secret(.codeChallenge, from: container)
+        codeVerifier = WireValue.secret(.codeVerifier, from: container)
     }
 }

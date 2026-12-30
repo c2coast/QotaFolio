@@ -83,7 +83,7 @@ public struct DeviceCodeStep: View {
                     .font(.headline)
                     .foregroundStyle(.orange)
 
-                Text(verbatim: "Get a new code to continue. The \(providerName) authorization page remains the correct page.")
+                Text(verbatim: "\(SignInWords.newCode) to continue. The \(providerName) authorization page remains the correct page.")
                     .foregroundStyle(.secondary)
             } else {
                 Text("Open the page below and enter this code:")
@@ -150,7 +150,7 @@ public struct DeviceCodeStep: View {
 
                 if expired {
                     Button(action: requestNewCode) {
-                        Label("Get a new code", systemImage: "arrow.clockwise")
+                        Label(SignInWords.newCode, systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.borderedProminent)
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)

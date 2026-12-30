@@ -31,7 +31,7 @@ public enum Claude {
 
     private static func limit(_ row: [String: Any]) -> SentReading.Limit? {
         guard let used = Wire.number(row["percent"]), used >= 0, let kind = kind(row) else { return nil }
-        return SentReading.Limit(kind: kind, used: used, resets: date(row["resets_at"]),
+        return SentReading.Limit(kind: kind, used: used, resets: Wire.date(row["resets_at"]),
                                  severity: Wire.text(row["severity"]).flatMap(SentReading.Severity.init(rawValue:)))
     }
 
@@ -64,15 +64,6 @@ public enum Claude {
             isEnabled: extra["is_enabled"] as? Bool ?? false,
             monthlyLimit: Wire.number(extra["monthly_limit"]).flatMap { $0 > 0 ? $0 / unit : nil },
             usedCredits: used / unit, utilization: Wire.number(extra["utilization"]), currency: Wire.text(extra["currency"]))
-    }
-
-    /// An ISO 8601 time, with fractional seconds, as Anthropic sends it, or without.
-    private static func date(_ value: Any?) -> Date? {
-        guard let s = Wire.text(value) else { return nil }
-        let fractional = ISO8601DateFormatter(), plain = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        plain.formatOptions = [.withInternetDateTime]
-        return fractional.date(from: s) ?? plain.date(from: s)
     }
 
     /// Whether a model's id or name says all models: "All models", or one that ends so, such as

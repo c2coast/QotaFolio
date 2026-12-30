@@ -183,12 +183,19 @@ final class TokenEndpoint: HTTPTransport, @unchecked Sendable {
     }
 }
 
-/// A provider that can end a grant: the refresh tokens it was asked to revoke.
+/// A provider that can end a grant: the refresh tokens it was asked to revoke. A request of a cancelled task never
+/// reaches it, as the Mac's network sends none.
 actor Revocations {
     nonisolated let provider: Provider = .anthropic
     private(set) var revoked: [String] = []
+    /// How long the provider takes to answer.
+    private let takes: Duration
+
+    init(takes: Duration = .zero) { self.takes = takes }
 
     func revoke(refreshToken: SecretString) async {
+        if takes > .zero { try? await Task.sleep(for: takes) }
+        guard !Task.isCancelled else { return }
         revoked.append(Bench.text(refreshToken))
     }
 }

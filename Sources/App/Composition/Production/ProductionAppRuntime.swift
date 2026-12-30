@@ -89,8 +89,8 @@ final class ProductionAppRuntime {
             now: now,
             sink: catalog,
             log: log,
-            // Disconnect ends the grant at the provider as well as here, where the provider's folder names a
-            // revoke address. The vault holds the refresh token, so the vault is what revokes.
+            // How a grant ends at the provider as well as here, where the provider's folder names a revoke
+            // address. The vault holds the refresh token, so the vault is what revokes.
             revokers: Dictionary(uniqueKeysWithValues: Provider.all.compactMap { provider in
                 ProviderSignIn.of(provider).revoke.map { (provider, $0(signIns)) }
             })
@@ -234,7 +234,7 @@ final class ProductionAppRuntime {
                 accountLifecycle.acknowledgeFailure()
                 return true
             case .some:
-                accountLifecycle.cancelActiveFlow(.escape)
+                accountLifecycle.cancelActiveFlow()
                 return true
             case nil:
                 return false
