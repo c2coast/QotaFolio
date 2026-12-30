@@ -19,8 +19,9 @@ struct AppEdges {
     let launchAtLogin: any LoginAtStartupControlling
     /// The updater, or what Settings shows in a build that has none.
     let updates: AppUpdates
-    /// The folder of version 1.0.0's files, which the migration reads until one has finished. The Mac's own also loses
-    /// the email addresses its catalog holds, as does the catalog of the builds before 1.0.0. A recording's is only read.
+    /// The folder of version 1.0.0's files, which the migration reads until one has finished. The app takes the email
+    /// addresses, and each account that a person removes, out of the Mac's own and out of the older folder of the builds
+    /// before 1.0.0. A recording's is only read.
     let legacyFiles: LegacyFiles
     /// The home folder whose Claude Code the app connects, `~/.claude/skills/qotafolio`: the person's own for the
     /// release identity, and none for a development build, which never touches the real `~/.claude`. A Debug build

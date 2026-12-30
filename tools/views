@@ -21,7 +21,9 @@
 # The second form draws the app on a recording of recordings/usage/, such as face, with nothing in the menu bar. It
 # wires the app's store and views itself and runs nothing of Sources/App, so a change there changes no picture:
 #
-#   panel        panel-<light|dark>.png: the open panel over macOS's Sonoma wallpaper, under its batteries.
+#   panel        panel-<light|dark>.png: the open panel over macOS's Sonoma wallpaper, under its batteries. Then the two
+#                questions it asks in the cards' place, about its first account: panel-rename-<light|dark>.png and
+#                panel-remove-<light|dark>.png. A panel with no card asks neither.
 #   settings     settings-<tab>-<light|dark>.png: Settings' window on each tab. A tab that scrolls has a picture
 #                for each screenful: settings-general-2-light.png.
 #   add-account  add-<step>-<panel|sheet>-<light|dark>.png: each step of adding an account, a refusal of the name and each
@@ -31,9 +33,10 @@
 # --compact draws the panel with its cards compact, as "Compact Cards" in the footer makes them, and --open draws
 # it with the nth card opened, counted from one, scrolled to as a press scrolls. A picture drawn with a flag has a name
 # of its own, so that it replaces no plain one: panel-compact-light.png, panel-open-2-light.png and
-# panel-compact-open-2-light.png.
+# panel-compact-open-2-light.png. With a flag no question is drawn, because a question stands in the cards' place and
+# looks the same.
 #
-# README.md's two pictures are `tools/views panel face docs/images`.
+# README.md's two pictures are panel-light.png and panel-dark.png of `tools/views panel face`, copied into docs/images.
 #
 # To compare two versions of the app, draw both in this form on one Mac into two new folders and run `diff -rq` on them:
 # two runs of one version write the same bytes, with any card open or none, in any worktree, from any terminal, however
@@ -46,8 +49,10 @@
 # hold the version of macOS or the Mac's accessibility settings, so change neither between the two runs.
 #
 # The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: a menu, the
-# prompts that rename and remove an account, a card outside the part of the list that shows, any motion, a scroll bar,
-# a shadow that the window server draws round a window, and the colour a switch has in the active window.
+# dialogs in which Settings renames and removes an account, which macOS draws in windows of its own, the sentence that a
+# question shows when Save or Remove is refused, a card outside the part of the list that shows, any motion, a scroll bar, a shadow that the window
+# server draws round a window, and the colours that a switch and a prominent button have in the active window: Save and
+# Remove are drawn in grey.
 #
 # The first form, with no recording, writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png,
 # <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png into the

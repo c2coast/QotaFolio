@@ -119,10 +119,22 @@ final class ProductionAppRuntime {
             reauthenticated: startupReauthenticated
         )
 
+        // The alerts' preferences are in the app's own defaults domain, beside the account visibility.
+        let alertPreferences = AlertPreferences(defaults: .standard)
+        let alerts = AlertDeliverer(
+            store: store,
+            catalog: catalog,
+            preferences: alertPreferences,
+            center: edges.alertCenter,
+            clock: clock,
+            defaults: .standard
+        )
+
         let accountLifecycle = AccountLifecycleCoordinator(
             catalog: catalog,
             store: store,
             vault: vault,
+            removed: RemovedAccounts(catalog: catalog, store: record, files: edges.legacyFiles, alerts: alerts, log: log),
             makeSignInFlow: { ProviderSignIn.of($0).flow(signIns) },
             browser: browser,
             monotonic: monotonic,
@@ -142,8 +154,6 @@ final class ProductionAppRuntime {
         let updater = edges.updates.updater
         let launchAtLogin = edges.launchAtLogin
 
-        // The alerts' preferences are in the app's own defaults domain, beside the account visibility.
-        let alertPreferences = AlertPreferences(defaults: .standard)
         // Which appearance QotaFolio's own windows wear. Not the application's: the menu-bar
         // batteries follow the bar they sit in, and `AppearancePreferences` says why.
         let appearancePreferences = AppearancePreferences(defaults: .standard)
@@ -170,15 +180,6 @@ final class ProductionAppRuntime {
             }
         }
         #endif
-        let alerts = AlertDeliverer(
-            store: store,
-            catalog: catalog,
-            preferences: alertPreferences,
-            center: edges.alertCenter,
-            clock: clock,
-            defaults: .standard
-        )
-
         let settingsRoute = ProductionSettingsRoute()
         let health = HealthBoard(defaults: .standard, actions: .app(
             addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser,
@@ -369,6 +370,7 @@ final class ProductionAppRuntime {
         updater?.start(inUse: { [store, accountLifecycle] in store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
+        accountLifecycle.finishRemovals()
         // The deliverer watches the readings from here on, and asks the system for permission only
         // when an alert is first due.
         alerts.start()

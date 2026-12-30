@@ -5,7 +5,7 @@ import Kit
 nonisolated extension Recorder {
     /// The record of work since a moment: the minutes of `spend` that start then or later, the runs of `agentRun` that
     /// ended then or later, and each account's readings from then on, one for each moment as `recentReadings()` folds
-    /// them. An account with no reading in that time has no list. A store that an earlier version wrote, opened to read
+    /// them. An account with no reading in that time has no list, and nor has one whose removal is noted. A store that an earlier version wrote, opened to read
     /// only, has no record of work, so its spend and its runs are empty.
     public func work(since start: Date) async throws -> WorkRecord {
         try await db.read { db in try Self.work(since: start, db) }
@@ -38,7 +38,7 @@ nonisolated extension Recorder {
 
     /// Account by account, so that each account's readings are found by its key and time.
     private static func readingLists(since start: Date, _ db: Database) throws -> [[Reading]] {
-        try String.fetchAll(db, sql: "SELECT account FROM reading GROUP BY account ORDER BY MIN(id)").compactMap { account in
+        try String.fetchAll(db, sql: "SELECT account FROM reading WHERE \(try isNotRemoved(db)) GROUP BY account ORDER BY MIN(id)").compactMap { account in
             let stored = try readings(db, where: "reading.account = ? AND reading.at >= ?", [account, start.timeIntervalSince1970])
             return stored.isEmpty ? nil : folded(stored).map(\.reading)
         }

@@ -19,7 +19,7 @@ import OSLog
     public internal(set) var manualRefresh: ManualRefreshActivity?
 
     /// Each account's readings, as the record last read them from the store. Replaced whole when
-    /// they change, after each recorded asking that added a reading and at each account's forgetting.
+    /// they change, after each recorded asking that added a reading, and at each account's forgetting and removal.
     public private(set) var readings: AccountReadings = [:]
 
     /// Each account's newest asking, as the record last published it.
@@ -139,7 +139,7 @@ import OSLog
         for id in sorted(loops.keys) where incoming[id] == nil {
             loops[id]?.cancel()
             loops[id] = nil
-            history?.forget(id)
+            history?.drop(id)
             manualPending.remove(id)
         }
         var attended: [AccountID] = []

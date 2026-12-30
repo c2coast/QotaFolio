@@ -14,8 +14,9 @@ import Kit
 /// The Recorder reads no clock. Each write takes its time from the caller.
 public nonisolated final class Recorder: Sendable {
     let db: any DatabaseWriter
-    /// Why this opening could not take every email address it looks for out of the store's files, so one may still be
-    /// there, beside an account or in an answer. Nil says that it did, but for one limit: what an older version deleted
+    /// Why this opening could not take every email address it looks for out of the store's files, or could not write the
+    /// store anew after a removal, so an address or an old row of a removed account may still be there. Nil says that it
+    /// did, but for one limit: what an older version deleted
     /// after the store was last written anew can still be read in pages that it freed. Nil also for a store opened to
     /// read only, which is not cleaned.
     public let addressesLeft: (any Error)?
@@ -92,6 +93,9 @@ public nonisolated final class Recorder: Sendable {
     /// Replaces the accounts with this list, whole or not at all, and marks the store as having held
     /// accounts. Each is kept as given: its place, its name, its status, and its identity, in doubt or not.
     ///
+    /// An account that the list leaves out is removed: its row goes, and the removal is noted in the same transaction. Its
+    /// history stays until the caller finishes the removal, as Removals.swift says, so this write touches no reading.
+    ///
     /// It returns once the list is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
     /// the vault goes on only after the accounts it changed are kept. Every other write, the
     /// migration's too, runs at `synchronous = NORMAL`, which keeps a commit whole and may lose the
@@ -129,6 +133,7 @@ public nonisolated final class Recorder: Sendable {
     }
 
     static func setAccounts(_ accounts: [Account], _ db: Database) throws {
+        try noteRemovals(notIn: accounts, db)
         try db.execute(sql: "DELETE FROM account")
         for account in accounts {
             let failed: String? = if case .needsSignIn(let revision) = account.status { revision } else { nil }
@@ -329,6 +334,16 @@ public nonisolated final class Recorder: Sendable {
                   startedAt REAL NOT NULL,
                   endedAt REAL NOT NULL CHECK (endedAt >= startedAt),
                   usd REAL NOT NULL CHECK (usd > 0)
+                ) STRICT;
+                """)
+        }
+        // The accounts whose removal is not finished, as Removals.swift says. An older version passes over the table and
+        // leaves each note for this one. `id` keeps the order the accounts were removed in.
+        migrator.registerMigration("5") { db in
+            try db.execute(sql: """
+                CREATE TABLE removal (
+                  id INTEGER PRIMARY KEY,
+                  account TEXT NOT NULL UNIQUE
                 ) STRICT;
                 """)
         }

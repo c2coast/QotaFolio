@@ -16,7 +16,7 @@ public typealias AccountAskings = [AccountID: Asking]
 /// watching.
 ///
 /// Every call but `close()` returns at once. The writes are chained in the order they were made, so an account's
-/// readings are read back after its own asking went in and after any earlier removal, and the
+/// readings are read back after its own asking went in and after any earlier forgetting, and the
 /// Recorder runs each on its own queue. A write that fails is logged and costs that one asking: the
 /// card already shows the poll, and the next asking is recorded as if nothing happened.
 @MainActor
@@ -127,9 +127,7 @@ public final class UsageRecord {
     /// waits for `after` before it deletes. `then` runs once the forgetting is kept, and never when the write fails.
     public func forget(_ id: AccountID, after: (@MainActor @Sendable () async -> Void)? = nil,
                        then: (@MainActor () -> Void)? = nil) {
-        dropped[id, default: Dropped()].histories += 1
-        (readings[id], askings[id]) = (nil, nil)
-        onPublish?(readings, askings)
+        drop(id)
         chain { recorder in
             await after?()
             try await recorder.forget(id)
@@ -137,6 +135,14 @@ public final class UsageRecord {
         } then: { _, _ in
             then?()
         }
+    }
+
+    /// Takes an account's readings and newest asking out of what is published, and lets no write already made bring them
+    /// back. For an account that was removed: `RemovedAccounts` deletes its history from the store.
+    func drop(_ id: AccountID) {
+        dropped[id, default: Dropped()].histories += 1
+        (readings[id], askings[id]) = (nil, nil)
+        onPublish?(readings, askings)
     }
 
     /// Beats while the app runs, from now until `stopWatching()`. A beat after a sleep finds the span
@@ -162,15 +168,21 @@ public final class UsageRecord {
     }
 
     /// Waits for every write made so far, stops the beat, and closes the store, so its files can be
-    /// removed. Nothing is recorded after it.
+    /// removed. Nothing is recorded after it. The delete of a long history can run for seconds, and the close waits for it,
+    /// off the main actor, so that a quit that waits no longer than its limit can go on.
     public func close() async {
         stopWatching()
         await settled()
         do {
-            try recorder.close()
+            try await Self.close(recorder)
         } catch {
             log.error("The store did not close: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    @concurrent
+    private nonisolated static func close(_ recorder: Recorder) async throws {
+        try recorder.close()
     }
 
     /// Waits for every write made so far, and what each ran once it was kept.

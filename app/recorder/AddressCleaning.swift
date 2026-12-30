@@ -1,7 +1,8 @@
 import Foundation
 internal import GRDB
 
-/// What an opening does about the email addresses that an earlier version left in the store.
+/// What an opening does about the email addresses that an earlier version left in the store, and the rewrite of the store
+/// that takes what was deleted out of its files.
 nonisolated extension Recorder {
     /// Takes out the email addresses that a version before 1.24.0 kept beside the accounts and one before 1.25.0 kept in
     /// the providers' answers, from the file and from its log, where an earlier write would still spell them.
@@ -38,21 +39,23 @@ nonisolated extension Recorder {
     ///
     /// Taking an address out of its row does not take it out of the file. A version before 1.25.0 left what it deleted in
     /// the pages that it set free, and when SQLite moves rows from page to page it can leave an old copy of one in a page
-    /// that stays in use, which `secure_delete` does not reach. So the store is written anew at the first opening by this
-    /// version, and after every cleaning that changed a row.
+    /// that stays in use, which `secure_delete` does not reach. So the store is written anew at the first opening by version
+    /// 1.25.0 or a later one, after every cleaning that changed a row, and after an account's history was deleted or its
+    /// removal finished.
     ///
-    /// SQLite keeps a number in each store for the app that owns it, `user_version`. Here 1 says that no address was taken
-    /// out since the store was last written anew. No version before this one set it, so it is 0 in a store that this one
-    /// never opened. The cleaning sets it back to 0 in its own transaction, and it is 1 only once the rewrite is in the
-    /// file, so a quit or a crash between the two leaves the rewrite to the next opening. An older version passes over it.
-    /// So what an older version deletes after this one wrote the store anew, as when a person removes an account there,
-    /// can still be read in the file.
+    /// SQLite keeps a number in each store for the app that owns it, `user_version`. Here 1 says that nothing was taken out
+    /// of the store since it was last written anew: no address, no account's history and no removed account. No version
+    /// before 1.25.0 set it, so it is 0 in a store that none since has opened. `takeTheMarkBack` sets it to 0 in the
+    /// transaction that takes something out, and it is 1 only once the rewrite is in the file, so a quit or a crash between
+    /// the two leaves the rewrite to the next opening. A version before 1.25.0 passes over it, and 1.25.0 takes it back for
+    /// an address alone. So what such a version deletes after the store was written anew, as when a person removes an
+    /// account there, can still be read in the file.
     private static func forgetAddresses(_ db: Database) throws {
         try db.inTransaction {
             let before = db.totalChangesCount
             try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
             try forgetAddressesInAnswers(db)
-            if db.totalChangesCount != before { try db.execute(sql: "PRAGMA user_version = 0") }
+            if db.totalChangesCount != before { try takeTheMarkBack(db) }
             return .commit
         }
         try db.checkpoint(.truncate)
@@ -60,6 +63,11 @@ nonisolated extension Recorder {
         try db.execute(sql: "VACUUM")
         try db.checkpoint(.truncate)
         try db.execute(sql: "PRAGMA user_version = 1")
+    }
+
+    /// Says, inside the transaction that takes something out of the store, that the next opening writes the store anew.
+    static func takeTheMarkBack(_ db: Database) throws {
+        try db.execute(sql: "PRAGMA user_version = 0")
     }
 
     /// Refuses the cleaning and the rewrite on a disk that they could fill. SQLite's manual says that a rewrite can take twice
@@ -73,7 +81,7 @@ nonisolated extension Recorder {
         let size = try Int.fetchOne(db, sql: "SELECT page_count * page_size FROM pragma_page_count, pragma_page_size") ?? 0
         let (free, needed) = (try room(), 2 * size + 100_000_000)
         guard free >= needed else {
-            throw Refused(description: "taking the email addresses out of the store needs \(needed) bytes of free disk, and \(free) are free")
+            throw Refused(description: "taking what was deleted out of the store's files needs \(needed) bytes of free disk, and \(free) are free")
         }
     }
 

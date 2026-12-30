@@ -29,7 +29,21 @@ final class SignInBench {
 
         var file: URL { folder.appending(path: "history.sqlite") }
 
-        init(items: InMemoryItemStore) throws {
+        /// Where version 1.0.0's files would be, and the older folder of the builds before it. A test writes them. With
+        /// `isLane` the first is a recording's.
+        var group: URL { folder.appending(path: "group", directoryHint: .isDirectory) }
+        var older: URL { folder.appending(path: "older", directoryHint: .isDirectory) }
+        let isLane: Bool
+
+        /// The preferences and the notification centre. A test writes the lists before a launch reads them.
+        var defaults: UserDefaults { UserDefaults(suiteName: folder.appending(path: "preferences").path)! }
+        let alerts: Shown
+        /// What each launch's removals said to the log.
+        let log = Lines()
+
+        @MainActor init(items: InMemoryItemStore, isLane: Bool) throws {
+            self.isLane = isLane
+            alerts = Shown()
             folder = FileManager.default.temporaryDirectory.appending(path: "sign-in-\(UUID().uuidString)")
             self.items = items
             keychain = HeldWrites(items)
@@ -54,8 +68,8 @@ final class SignInBench {
     /// - Parameter patience: how long a sign-in waits for the provider to say whose it is. No test waits ten seconds, and a
     ///   test that does not name a length holds the answer itself.
     convenience init(holding accounts: [Account] = [], signIns: [SeededSignIn] = [], readings: [SentReading] = [],
-                     patience: Duration = .seconds(600)) async throws {
-        let mac = try Mac(items: InMemoryItemStore(seeding: signIns))
+                     patience: Duration = .seconds(600), isLane: Bool = false) async throws {
+        let mac = try Mac(items: InMemoryItemStore(seeding: signIns), isLane: isLane)
         let recorder = try Recorder(file: mac.file)
         if !accounts.isEmpty { try await recorder.setAccounts(accounts) }
         for reading in readings {
@@ -66,8 +80,8 @@ final class SignInBench {
         try await self.init(mac: mac, patience: patience)
     }
 
-    /// One launch, in the order of `ProductionAppRuntime`: the list, the sweep of the Keychain, the polling, and then the
-    /// coordinator.
+    /// One launch, in the order of `ProductionAppRuntime`: the list, the sweep of the Keychain, the polling, the
+    /// coordinator, and then the removals that an earlier launch did not finish.
     private init(mac: Mac, patience: Duration) async throws {
         self.mac = mac
         recorder = try Recorder(file: mac.file)
@@ -90,10 +104,17 @@ final class SignInBench {
         for id in repaired.keys { Reconnect.settle(id, signedIn: nil, catalog: catalog, store: store) }
         store.reconcile(accounts: catalog.accounts, reauthenticated: repaired)
 
+        let alerts = AlertDeliverer(store: store, catalog: catalog, preferences: AlertPreferences(defaults: mac.defaults), center: mac.alerts,
+                                    clock: AppClock(saying: Polls.moment, at: Polls.moment), defaults: mac.defaults)
         coordinator = AccountLifecycleCoordinator(
-            catalog: catalog, store: store, vault: vault, makeSignInFlow: { [signIns = mac.signIns] _ in signIns.next() },
+            catalog: catalog, store: store, vault: vault,
+            removed: RemovedAccounts(catalog: catalog, store: (recorder, record),
+                                     files: mac.isLane ? .recorded(mac.group) : .left(mac.group, earlier: mac.older), alerts: alerts,
+                                     log: mac.log),
+            makeSignInFlow: { [signIns = mac.signIns] _ in signIns.next() },
             browser: PrintingBrowser(say: { _ in }), monotonic: clock, log: Unheard(),
             makeIdentitySource: { [provider] _ in provider }, providerIdentityDeadline: patience)
+        coordinator.finishRemovals()
     }
 
     /// The app quit, and opened again on the same Mac.

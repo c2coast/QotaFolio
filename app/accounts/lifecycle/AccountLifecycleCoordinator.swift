@@ -53,6 +53,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// - Parameters:
     ///   - makeSignInFlow: a new sign-in flow of a provider, for one attempt.
     ///   - makeIdentitySource: where a provider is asked whose account a sign-in is.
+    ///   - removed: what still names a removed account.
     ///   - providerIdentityDeadline: how long a sign-in waits for that answer. An account whose identity nobody knows works
     ///     normally, so a request that hangs may not hold a sign-in up for long. Ten seconds is far past a healthy round trip
     ///     on a connection that has just brought a grant, and far short of the transport's own minute.
@@ -60,6 +61,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         vault: QotaFolioTokenVault,
+        removed: RemovedAccounts,
         makeSignInFlow: @escaping @Sendable (Provider) -> any OAuthTokenAcquirer,
         browser: any BrowserOpening,
         monotonic: any MonotonicClock,
@@ -73,7 +75,7 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         self.monotonic = monotonic
         identities = SignInIdentities(catalog: catalog, store: store, vault: vault, makeSource: makeIdentitySource,
                                       patience: providerIdentityDeadline)
-        removals = AccountRemovals(catalog: catalog, store: store, vault: vault)
+        removals = AccountRemovals(catalog: catalog, store: store, vault: vault, removed: removed)
         attempts = SignInAttempts(catalog: catalog, store: store, vault: vault, makeSignInFlow: makeSignInFlow,
                                   identities: identities, removals: removals, log: log)
     }
@@ -82,6 +84,12 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// sign-in whose identity could not be told is settled at the next launch. An add and a reconnect ask too.
     public func askIdentitiesInDoubt() {
         identities.askAboutDoubts()
+    }
+
+    /// Finishes, in the background, the removals that an earlier run of the app did not. The launch calls it, once the list is
+    /// read and the Keychain is swept.
+    public func finishRemovals() {
+        removals.finishRemovals()
     }
 
     public func consumeConnectedAnnouncement() -> AccountID? {
@@ -193,7 +201,8 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
     /// again.
     ///
     /// Nothing here can refuse the quit. What did not end in time is at worst a sign-in with no account, which the next
-    /// launch's sweep deletes, and a grant that stays good at the provider.
+    /// launch's sweep deletes, a removed account's history or a file that still names the account, which the next launch
+    /// takes away, and a grant that stays good at the provider.
     public func beginOrdinaryShutdown() async {
         accountChangesAreClosed = true
         identities.stopAsking()
