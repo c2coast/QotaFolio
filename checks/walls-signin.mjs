@@ -1,9 +1,21 @@
 import { pure } from "./pure.mjs";
 
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, what a person reads when one
-// fails, and the vault that keeps what it brings. walls.mjs takes these rows beside its own. Each provider's flow has
-// its wall in walls-providers.mjs.
+// fails, the presses that add, reconnect and remove an account, and the vault that keeps what a sign-in brings. walls.mjs
+// takes these rows beside its own. Each provider's flow has its wall in walls-providers.mjs.
 export const signin = [
+  {
+    folder: "app/accounts/lifecycle/",
+    imports: ["Foundation", "Kit", "Observation"],
+    importFix: "Adding, reconnecting and removing an account is done through what the runtime hands in: the list, the polling, the vault, the browser, a clock and each provider's sign-in. The views in Sources/QotaFolioKit/AddAccount/ draw its steps, and app/recorder/ keeps the list.",
+    calls: [
+      ...pure("Adding, reconnecting and removing an account"),
+      { call: "the Keychain", pattern: /\bKeychainTokenStore\b|\bCredentialItemStore\b|\bitemStore\b/g, fix: "The vault keeps the sign-ins. Ask it for performStore, or for deleteTokens." },
+      { call: "a token", pattern: /\baccessToken\b|\brefreshToken\b|\bOAuthTokenSet\b/g, fix: "A token stays between the provider's flow and the vault. Hand the ValidAccessToken on whole, to the one who asks the provider." },
+      { call: "the reconnect rule's writes", pattern: /\brecordProviderIdentity\b|\bforgetHistory\b/g, fix: "Only Reconnect.settle writes whose account a row is and forgets a history. Call it with the provider's answer." },
+      { call: "a clock of its own", pattern: /\bContinuousClock\b|\bSystemMonotonicClock\b|\bTask\.sleep\b/g, fix: "Read the time from the MonotonicClock that the coordinator is handed, and wait with awaitWithinTerminationDeadline." },
+    ],
+  },
   {
     folder: "app/signin/",
     imports: ["Foundation", "Kit", "Observation"],

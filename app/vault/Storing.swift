@@ -16,8 +16,8 @@ nonisolated struct StoreAttempt: Sendable {
 extension QotaFolioTokenVault {
     /// Signs in through `acquirer`, asks `admit` whether the sign-in it brings may be kept, and keeps it as the account's.
     ///
-    /// `admit` runs between the tokens and the item, on the main actor, with the access half of the new sign-in: the
-    /// coordinator asks there whose account it is. Until it returns nothing is written, so whatever it throws, and every
+    /// `admit` runs between the tokens and the item, on the main actor, with the access half of the new sign-in:
+    /// `SignInAttempts` asks there whose account it is. Until it returns nothing is written, so whatever it throws, and every
     /// cancellation up to then, leaves the account the sign-in it had. With no `admit` every sign-in is kept.
     ///
     /// When a grant arrived and is not kept, for whatever reason, the vault asks `endsWhatIsNotKept` once, after `admit` has
