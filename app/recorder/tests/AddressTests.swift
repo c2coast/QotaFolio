@@ -77,6 +77,38 @@ struct AddressTests {
         #expect(try !Self.holdsAddress(file))
     }
 
+    /// `qota` or a tool reads the store at the moment the app opens it. SQLite can then not empty its log, and the account's
+    /// row still stands with its address in the file. The first recorder is not closed, as after a crash, because a clean
+    /// close would empty the log.
+    @Test("An address that stayed because another program was reading the store is gone from its files after the next opening")
+    func whileAnotherProgramReads() async throws {
+        let file = try LegacyFolder().store
+        let pool = try DatabasePool(path: file.path)
+        try Recorder.schema.migrate(pool)
+        try await pool.write(write)
+        try pool.close()
+
+        var configuration = Configuration()
+        configuration.allowsUnsafeTransactions = true
+        let reader = try DatabaseQueue(path: file.path, configuration: configuration)
+        try await reader.writeWithoutTransaction { db in
+            try db.execute(sql: "BEGIN")
+            #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM account") == 3)
+        }
+        let first = try Recorder(file: file)
+        #expect(first.addressesLeft != nil)
+        #expect(try Self.holdsAddress(file))
+        try await reader.writeWithoutTransaction { try $0.execute(sql: "COMMIT") }
+
+        let second = try Recorder(file: file)
+        #expect(try !Self.holdsAddress(file), "an address is in the file or its log")
+        #expect(second.addressesLeft == nil)
+        #expect(try await second.accounts() == .held(accounts))
+        try second.close()
+        try first.close()
+        try reader.close()
+    }
+
     @Test("Version 1.4.0 opens the store and reads each account with no address, and one it writes is gone when this version opens it again")
     func goingBack() async throws {
         let file = try LegacyFolder().store

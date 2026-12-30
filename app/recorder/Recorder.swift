@@ -14,6 +14,9 @@ import Kit
 /// The Recorder reads no clock. Each write takes its time from the caller.
 public nonisolated final class Recorder: Sendable {
     let db: any DatabaseWriter
+    /// Why an email address beside an account may still be in the store's files. Nil when this opening left none there, and
+    /// for a store opened to read only, which it does not clean.
+    public let addressesLeft: (any Error)?
 
     /// Opens the store at the file, creating it and its folder when they are absent, and brings its
     /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: a
@@ -26,7 +29,7 @@ public nonisolated final class Recorder: Sendable {
         }
         db = try DatabasePool(path: file.path)
         try Self.schema.migrate(db)
-        forgetAddresses()
+        addressesLeft = Self.forgetAddresses(in: db)
     }
 
     /// Takes out the email addresses that a version before 1.24.0 kept beside the accounts, from the file
@@ -34,12 +37,19 @@ public nonisolated final class Recorder: Sendable {
     ///
     /// It runs at every opening, and is no migration, because a person can go back to such a version, which
     /// keeps the address of the next sign-in, and come here again. The column stays, empty: 1.4.0 names it in
-    /// each write of its accounts. A store that could not be written now, on a full disk, still opens, and the
-    /// next opening does this.
-    private func forgetAddresses() {
-        try? db.writeWithoutTransaction { db in
-            try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
-            if db.changesCount > 0 { try db.checkpoint(.truncate) }
+    /// each write of its accounts. The log is emptied at every opening too, whether a row changed or not, because
+    /// SQLite cannot empty it while another program reads the store, and the opening after that one finds no row to
+    /// change. A store that could not be cleaned now, for that or on a full disk, still opens. The answer says why,
+    /// and the next opening does this again.
+    private static func forgetAddresses(in db: any DatabaseWriter) -> (any Error)? {
+        do {
+            try db.writeWithoutTransaction { db in
+                try db.execute(sql: "UPDATE account SET identityEmail = NULL WHERE identityEmail IS NOT NULL")
+                try db.checkpoint(.truncate)
+            }
+            return nil
+        } catch {
+            return error
         }
     }
 
@@ -50,6 +60,7 @@ public nonisolated final class Recorder: Sendable {
     public init(readingOnly file: URL) throws {
         var configuration = Configuration()
         configuration.readonly = true
+        addressesLeft = nil
         db = try DatabasePool(path: file.path, configuration: configuration)
         guard try db.read({ try !Self.schema.completedMigrations($0).isEmpty }) else {
             throw Refused(description: "\(file.path) is not a store of QotaFolio")
