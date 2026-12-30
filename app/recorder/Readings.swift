@@ -21,16 +21,12 @@ nonisolated extension Recorder {
     }
 
     /// Records one asking: its time, its trigger, how long it took and how it ended, and the
-    /// provider's answer whole, kept once for each distinct content. An asking that ended in a
-    /// reading adds the reading, recorded when the asking ended. One that ended in no reading adds
-    /// no reading and no number, only its reason.
+    /// provider's answer, whole but for the email addresses in it, kept once for each distinct content.
+    /// An asking that ended in a reading adds the reading, recorded when the asking ended. One that
+    /// ended in no reading adds no reading and no number, only its reason.
     public func record(_ asking: Asking, answer: Data?) async throws {
         try await db.write { db in
-            let hash = try answer.map { bytes in
-                let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-                try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING", arguments: [hash, bytes])
-                return hash
-            }
+            let hash = try answer.map { try Self.keep($0, db) }
             var reading: Int64?, reason: String?
             switch asking.outcome {
             case .reading(let sent):
@@ -72,7 +68,7 @@ nonisolated extension Recorder {
             """).map { try Self.asking($0, db) }
     }
 
-    /// Every asking whose answer the store kept, oldest first, each with the answer's bytes as they came.
+    /// Every asking whose answer the store kept, oldest first, each with the answer's bytes as they are kept.
     /// An answer two askings were sent comes with each.
     public func answered() async throws -> [(asking: Asking, answer: Data)] {
         try await db.read { db in
@@ -128,7 +124,7 @@ nonisolated extension Recorder {
     }
 
     /// Removes an account's history: its readings, its askings, and every answer no other asking
-    /// points to. An answer can hold the account's email address, so it leaves with the account.
+    /// points to. An answer is the account's own, so it leaves with the account.
     public func forget(_ account: AccountID) async throws {
         try await db.write { db in
             try db.execute(sql: "DELETE FROM asking WHERE account = ?", arguments: [account.rawValue])

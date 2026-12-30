@@ -22,7 +22,7 @@ struct AddressTests {
         return migrator
     }()
 
-    static func holdsAddress(_ file: URL) throws -> Bool {
+    static func holdsAddress(_ file: URL, _ address: String = address) throws -> Bool {
         let folder = file.deletingLastPathComponent()
         return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix(file.lastPathComponent) }

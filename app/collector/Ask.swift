@@ -10,7 +10,7 @@ nonisolated enum UsageResult: Sendable {
 }
 
 /// One usage GET: how it ended, and the provider's answer whole when one came. The Recorder keeps the
-/// answer beside the asking, whatever the result.
+/// answer beside the asking, whatever the result, without the email addresses in it.
 nonisolated struct Asked: Sendable {
     let result: UsageResult
     let answer: Data?

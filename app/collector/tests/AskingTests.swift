@@ -1,9 +1,10 @@
 import Foundation
 import Kit
+@testable import QotaFolioKit
 import Testing
 
 /// What one asking does, as the store keeps it: the reading or the reason there is none, what made the
-/// app ask, how long it took and the provider's answer whole. Each server answers in two seconds of the
+/// app ask, how long it took and the provider's answer. Each server answers in two seconds of the
 /// test's clock, which stands still otherwise, so every time here is the moment and those seconds.
 @Suite("An asking")
 @MainActor
@@ -29,6 +30,30 @@ struct AskingTests {
                                       outcome: .reading(Self.claudeReading(at: Polls.moment + 2))))
         #expect(kept.answer == Data(Answers.claude.utf8))
         #expect(desk.last(Polls.claude) == .reading(Self.claudeReading(at: Polls.moment + 2)))
+    }
+
+    /// `Answers.claude` and `Answers.codex` with an address beside their fields, inside one, and in a deeper object.
+    @Test("An answer that holds an email address is kept without it, and reads to the same reading")
+    func anAnswerWithAnAddress() async throws {
+        let address = #""email":"person@example.com","owner":{"contact":[{"mail":"Ann\nperson\u0040example.com"}]},"#
+        let kept = #""email":"[email removed]","owner":{"contact":[{"mail":"Ann\n[email removed]"}]},"#
+        func with(_ fields: String, _ answer: String) -> String { "{" + fields + answer.dropFirst() }
+        let servers = Servers([.anthropicUsage: [.init(200, with(address, Answers.claude))], .openAIUsage: [.init(200, with(address, Answers.codex))]])
+        let desk = try await Polls.desk(servers)
+        await desk.poll(Polls.claude, .manual)
+        await desk.poll(Polls.codex, .manual)
+
+        let answered = try await desk.answered()
+        #expect(answered.map { String(decoding: $0.answer, as: UTF8.self) } == [with(kept, Answers.claude), with(kept, Answers.codex)])
+        let codex = SentReading(account: Polls.codex, at: Polls.moment + 4, limits: [
+            .init(kind: Limit.Kind(model: nil, period: .session), used: 12, resets: Date(timeIntervalSince1970: 1_796_050_800)),
+            .init(kind: .week, used: 40, resets: Date(timeIntervalSince1970: 1_796_389_200)),
+        ], plan: "Plus")
+        let readings = [Self.claudeReading(at: Polls.moment + 2), codex]
+        #expect(answered.map(\.asking.outcome) == readings.map { .reading($0) })
+        for (provider, (one, reading)) in zip([Provider.anthropic, .openai], zip(answered, readings)) {
+            #expect(try ProviderParts.of(provider).parse(one.answer, reading.account, reading.at) == reading)
+        }
     }
 
     @Test("A refused token is refreshed once and asked with once more, and the asking is the whole flight")
