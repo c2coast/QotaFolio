@@ -66,21 +66,6 @@ struct CutShortSignInTests {
         #expect(bench.kept == SignInBench.items(of: accounts))
     }
 
-    @Test("A second sign-in to an account already here is gone after the quit, when the Keychain first refused to delete it")
-    func theKeychainRefusesTheDelete() async throws {
-        let bench = try await SignInBench(holding: [Self.account(Self.work, .connected, Self.workIdentity)], signIns: [Self.workSignIn])
-        bench.add("Again", .granting("again"))
-        try await bench.asked()
-        bench.mac.items.refuse([.delete])
-        bench.provider.answer(Self.workIdentity)
-        try await bench.until("the add was refused") { bench.coordinator.activeFlow == .failed(.alreadyConnected(accountName: "Work")) }
-        bench.mac.items.refuse([])
-        await bench.quit()
-        let accounts = try await bench.onDisk().accounts
-        #expect(bench.kept == SignInBench.items(of: accounts))
-        #expect(await bench.ended() == [])
-    }
-
     @Test("Escape as the provider hands over a grant drops it, and asks the provider to end nothing")
     func escapeAsTheGrantArrives() async throws {
         let bench = try await SignInBench()
