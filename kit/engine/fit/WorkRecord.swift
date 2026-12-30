@@ -15,7 +15,8 @@ public struct WorkRecord: Sendable, Equatable {
     /// By the time they ended, oldest first.
     public var runs: [AgentRun]
     /// Each account's readings, oldest first, one list for each account that was read in that time, of every provider.
-    /// The readings say whose they are.
+    /// The readings say whose they are. Their percents are in tenths where the provider sent tenths, as no other readings
+    /// of the app are, because a price learned from tenths wavers less than one learned from whole percents.
     public var readings: [[Reading]]
 
     public init(spend: [SpentMinute], runs: [AgentRun], readings: [[Reading]]) {
