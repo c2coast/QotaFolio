@@ -27,7 +27,7 @@ struct RecordedCardsTests {
         for (card, pinned) in zip(cards, says.cards) {
             let now = card.now, bar = now.menuBar
             let said: [Says.Line: String?] = [
-                .value: now.spoken, .note: now.note, .hover: bar.fill == nil ? "— \(bar.text)" : bar.text, .aloud: bar.spoken,
+                .value: now.spoken, .note: now.note?.words, .hover: bar.fill == nil ? "— \(bar.text)" : bar.text, .aloud: bar.spoken,
             ]
             let hasBattery = pinned.lines[.hover] != nil || pinned.lines[.aloud] != nil
             for line in Says.Line.allCases where hasBattery || line == .value || line == .note {
@@ -60,15 +60,42 @@ struct RecordedCardsTests {
         #expect(shown == Self.lines[name])
     }
 
+    /// The cards whose line names its limit, by hand off `lines` and each recording's `says.txt`: the ones whose bar is
+    /// not `Weekly`. After the word, what the card's spoken sentence says of that limit, copied from `says.txt`.
+    static let words: [String: [String]] = [
+        "face": ["Spare: Session | Session, 100% used,"],
+        "mixed": ["Personal Claude: Session | Session, 100% used,"],
+        "other-length": ["Client: 30 days | 30 days, 36% used,"],
+        "twenty": ["Weekend: Session | Session, 100% used,", "Agency: 30 days | 30 days, 36% used,",
+                   "Experiments: Session | Session, 100% used,"],
+    ]
+
+    @Test("A line names its limit when the bar is not the week, in the row's own word, and VoiceOver says it with its percent",
+          arguments: words.keys.sorted())
+    func lineWord(name: String) throws {
+        let named = try #require(RecordedCard.all[name]).map(\.now).compactMap { now -> String? in
+            guard let word = now.lineWord else { return nil }
+            let said = now.spoken.components(separatedBy: ". ").first { $0.hasPrefix("\(word), ") } ?? "nothing"
+            return "\(now.account.name): \(word) | " + said.components(separatedBy: " used,").prefix(1).joined() + " used,"
+        }
+        #expect(named == Self.words[name])
+    }
+
     /// Of `twenty`, by hand from its `says.txt`: a card's `note:` line where it has one, "runs out" where its first row
-    /// runs out and it has none, and nothing for the rest.
-    @Test("A line's note speaks of the limit the line shows")
+    /// runs out and it has none, and nothing for the rest. "Back at" and "runs out" warn, and "As of" only says a time.
+    @Test("A line's note speaks of the limit the line shows, and only one that warns is a warning")
     func lineNotes() throws {
-        let notes = try #require(RecordedCard.all["twenty"]).map(\.now).compactMap { now in now.lineNote.map { "\(now.account.name): \($0)" } }
+        let notes = try #require(RecordedCard.all["twenty"]).map(\.now).compactMap { now in
+            switch now.lineNote {
+            case .warning(let words): "\(now.account.name) | warning | \(words)"
+            case .readAt(let words): "\(now.account.name) | \(words)"
+            case nil: nil
+            }
+        }
         #expect(notes == [
-            "Field notes and long-form writing for the spring catalogue: runs out Thu 23:45", "Weekend: Back at Thu 14:52",
-            "Client site: As of Thu 13:27", "Family: As of Thu 14:00", "Night shift: As of Wed 21:30", "Support desk: As of Thu 14:00",
-            "Experiments: Back at Thu 16:00", "Translations: As of Thu 13:13", "Old laptop: As of Wed 21:00",
+            "Field notes and long-form writing for the spring catalogue | warning | runs out Thu 23:45", "Weekend | warning | Back at Thu 14:52",
+            "Client site | As of Thu 13:27", "Family | As of Thu 14:00", "Night shift | As of Wed 21:30", "Support desk | As of Thu 14:00",
+            "Experiments | warning | Back at Thu 16:00", "Translations | As of Thu 13:13", "Old laptop | As of Wed 21:00",
         ])
     }
 }

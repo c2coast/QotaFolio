@@ -81,15 +81,35 @@ private struct UsedWord: View {
 
 /// A limit on a card of one line: its bar and the percent used, which says "used" as a row does, because the menu bar's
 /// battery fills by what is left. A limit whose reset has passed is an empty bar, with no percent, because nothing has
-/// been read of it since.
+/// been read of it since. A limit that is not the week has its name under its bar, as a subtitle, because room beside the
+/// bar would come out of the account's name. The bar gives way upward, and the line stays as high as the rest.
 struct LineGauge: View {
     let row: AccountNow.Row
+    /// Which limit it is, from Kit, or none for the week.
+    let word: String?
+    /// "Session" is a little wider than its bar. It hangs this far into the space before the gauge, so that it takes none
+    /// from the account's name.
+    private static let overhang = 3.0
 
     var body: some View {
         let percent: String? = if case .read(let read) = row.state { read.percent } else { nil }
         HStack(spacing: 0) {
-            LevelBar(row)
-                .frame(width: Tokens.Panel.shortestBar, height: Tokens.Panel.barHeight)
+            VStack(alignment: .trailing, spacing: 1) {
+                LevelBar(row)
+                    .frame(width: Tokens.Panel.shortestBar, height: Tokens.Panel.barHeight)
+                if let word {
+                    Text(word)
+                        .font(Tokens.Typography.lineWord.font)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: Tokens.Panel.nameColumn)
+                        .fixedSize()
+                }
+            }
+            .offset(y: word == nil ? 0 : 1)
+            .frame(height: Tokens.Panel.lineHeight)
+            .padding(.leading, word == nil ? 0 : -Self.overhang)
             Text(percent ?? "")
                 .font(Tokens.Typography.figure.font)
                 .contentTransition(.numericText())
