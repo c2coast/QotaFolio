@@ -29,8 +29,10 @@ import SwiftUI
         let file = scratch.appending(path: "history.sqlite")
         let stage = try await Stage.open(recording: recording, store: file, macNow: Date(), say: { _ in })
         stage.clock.enterZone()
-        let clock = stage.clock.clock
-        let now: @Sendable () -> Date = { clock.now() }
+        // The launch's clock stands still at the recording's moment, because an opened card's graph is laid out from the
+        // time of its account's newest reading. On a clock that ran, that time was as late as the launch was slow, by a
+        // quarter of a second to more than one, and the edges of the graph's lines came out a step or two in 255 off.
+        let now: @Sendable () -> Date = { [moment = stage.recording.moment] in moment }
         let network = ProviderEndpointGuard(underlying: stage.player, log: Unheard())
         let record = await UsageRecord.opened(store: file, legacy: stage.recording.legacyFiles, now: now,
                                               log: Logger(subsystem: AppIdentity.current.bundleID, category: "history"))
@@ -38,7 +40,7 @@ import SwiftUI
         let vault = QotaFolioTokenVault(itemStore: stage.itemStore, transport: network, now: now, sink: catalog, log: nil, revokers: [:])
         await catalog.load()
         let reauthenticated = await LaunchSweep.run(catalog: catalog, vault: vault)
-        let store = AccountsStore.onTheMac(clock: ContinuousPollClock(wall: clock), vault: vault, transport: network,
+        let store = AccountsStore.onTheMac(clock: HeldPollClock(wall: now()), vault: vault, transport: network,
                                            appVersion: "1.0", subsystem: AppIdentity.current.bundleID, history: record?.history)
         for id in reauthenticated.keys { Reconnect.settle(id, signedIn: nil, catalog: catalog, store: store) }
         store.reconcile(accounts: catalog.accounts, reauthenticated: reauthenticated)
@@ -47,11 +49,12 @@ import SwiftUI
         // While the Mac is locked the Collector asks only an account that a session reports work on.
         store.reportWork(on: Set(catalog.accounts.map(\.id)))
         // An account that is signed out, or whose answer the recording holds back, never has its asking kept, and its card says so.
+        // Every other one has, at the moment itself, where the launch's clock stands.
         let deadline = ContinuousClock.now + .seconds(3)
-        while ContinuousClock.now < deadline, !catalog.accounts.allSatisfy({ (store.askings[$0.id]?.at ?? .distantPast) >= stage.recording.moment }) {
+        while ContinuousClock.now < deadline, !catalog.accounts.allSatisfy({ store.askings[$0.id]?.at == stage.recording.moment }) {
             try await Task.sleep(for: .milliseconds(50))
         }
-        for account in catalog.accounts where (store.askings[account.id]?.at ?? .distantPast) < stage.recording.moment {
+        for account in catalog.accounts where store.askings[account.id]?.at != stage.recording.moment {
             print("\(account.name) has no answer: its card says what the store held")
         }
         // Each account is asked once. Asked again in a long run, three minutes on, its pictures would say the later time.
@@ -114,6 +117,18 @@ import SwiftUI
     }
 
     func close() async { await store.closeHistory() }
+}
+
+/// The Collector's clock: its waits run as in the app, and the time it writes on a reading stands still.
+struct HeldPollClock: PollClock {
+    let wall: Date
+    private let running = ContinuousPollClock(wall: .mac)
+
+    func now() -> PollInstant { running.now() }
+    func wallNow() -> Date { wall }
+    func sleep(until deadline: PollInstant, tolerance: Duration?) async throws {
+        try await running.sleep(until: deadline, tolerance: tolerance)
+    }
 }
 
 /// The recording's hidden accounts, held.

@@ -12,6 +12,7 @@ The Settings window holds the user's choices in six tabs: General (open at login
 - `settings-login` turns open-at-login on and off.
 - `settings-reorder` moves an account up or down in the list by its arrows, or to the top by Move to Top in the row's More menu, and so in the panel and the strip.
 - `settings-hide-account` hides one account from the panel and the strip.
+- `settings-full` says under Add Account… why it is off, while the app holds twenty accounts.
 
 ## How to get to it (user POV)
 
@@ -32,6 +33,7 @@ Preconditions:
 - **Open at login.** On General run `"$Q" ax press id=qotafolio.settings.launchAtLogin`. Its value goes from `0` to `1`. The stage's login item is a stand-in, so nothing is registered with macOS.
 - **Move an account up.** On Accounts run `"$Q" ax press 'role=AXButton&label=Move Attilus up'`. The second account moves first, and `"$Q" ax find id=qotafolio.statusItem` speaks it first: in `face`, the sentence starts `QotaFolio. Attilus:`.
 - **Hide an account.** On Accounts run `"$Q" ax press 'role=AXCheckBox&label=Show Personal'`. The switch turns off, and `Personal`, second after the move above, leaves the strip's sentence and the panel. If the switch stays on, see Gotchas.
+- **A full list.** First with `face`, while Settings shows Accounts, run `"$Q" ax find id=qotafolio.settings.accounts.addAccount && "$Q" ax find id=qotafolio.settings.accounts.full`. The button is found, and the second command prints `no element matches`, because the list has room. Then run `"$Q" clean && "$Q" launch twenty`, open Settings as in the first step, press Accounts, and run the same two commands. The button is disabled, and under it the text says `QotaFolio holds 20 accounts. Remove one before you add another.` The button's help says the same.
 - **Proof.** `"$Q" snap settings-<tab>` and `"$Q" shot settings-<tab> 'role=AXWindow&label=QotaFolio Settings'` for each tab you change, before and after. For how a tab looks, `tools/views settings <recording> <folder>` needs no launch.
 
 ## Gotchas

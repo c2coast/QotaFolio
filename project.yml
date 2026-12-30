@@ -1087,6 +1087,7 @@ targets:
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }
+      - { target: Panes, link: false }
       - { target: Health, link: false }
       - { target: Graph, link: false }
     settings:

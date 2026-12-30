@@ -3,9 +3,11 @@ import Kit
 import Graph
 
 /// The panel's own chrome, and one fact about the panel itself: when its readings were last
-/// updated, then `+`, then the `…` menu that holds Refresh Now, Compact Cards, Settings… and Quit — the way
-/// Apple's own menu-bar panels keep one entry at the bottom. No sentence about the accounts
-/// lives here; the cards say everything there is to say about them.
+/// updated, then the button that switches the cards between regular and compact, then `+`, then the
+/// `…` menu that holds Refresh Now, Compact Cards, Settings… and Quit — the way Apple's own menu-bar
+/// panels keep one entry at the bottom. The button is the menu's Compact Cards in view, and both are there
+/// only when there is an account. No sentence about the accounts lives here; the cards say everything there
+/// is to say about them.
 public struct PanelFooterView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
@@ -46,6 +48,13 @@ public struct PanelFooterView: View {
 
             Spacer(minLength: 4)
 
+            if hasAccount {
+                CompactCardsToggle()
+                    .toggleStyle(CompactCardsButtonStyle())
+                    .padding(.vertical, -6)
+                    .accessibilityIdentifier(AXIdentifiers.footerCompactCardsButton)
+            }
+
             if showsAddButton {
                 PanelChromeButton(symbol: "plus", label: "Add Account…", help: addHelp) {
                     addFlow.beginAddFlow()
@@ -75,7 +84,10 @@ public struct PanelFooterView: View {
             .disabled(!store.canRefresh(hasAccount: hasAccount))
             .accessibilityIdentifier(AXIdentifiers.footerRefresh)
 
-            if hasAccount { CompactCardsItem() }
+            if hasAccount {
+                CompactCardsToggle()
+                    .accessibilityIdentifier(AXIdentifiers.footerCompactCards)
+            }
 
             Divider()
 
@@ -130,25 +142,6 @@ public struct PanelFooterView: View {
     }
 }
 
-/// The one switch between regular and compact cards: an item of the footer's menu with a checkmark while they are
-/// compact. Every card changes in one motion, asked for at the change as a card's opening is, so the slab travels
-/// with them.
-private struct CompactCardsItem: View {
-    @Environment(CardDensityChoice.self) private var choice
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Toggle("Compact Cards", isOn: Binding {
-            choice.density == .compact
-        } set: { compact in
-            withAnimation(PanelMotion.card(reduceMotion: reduceMotion)) {
-                choice.density = compact ? .compact : .regular
-            }
-        })
-        .accessibilityIdentifier(AXIdentifiers.footerCompactCards)
-    }
-}
-
 /// One of the panel's own actions: a 13 pt symbol in a 28 pt well inside a 40 pt hit target, a
 /// wash under the pointer, a quiet press.
 struct PanelChromeButton: View {
@@ -191,8 +184,8 @@ private struct PanelChromeGlyph: View {
     }
 }
 
-/// The panel's control style: secondary ink, a circular wash on hover, 0.96 on press, dimmed
-/// when disabled. Hit target 40 pt whatever the glyph.
+/// The panel's control style: the first ink, which the menus beside it draw their glyphs in, a circular wash on
+/// hover, 0.96 on press, dimmed when disabled. Hit target 40 pt whatever the glyph.
 struct PanelChromeButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         PanelChromeButtonBody(configuration: configuration)
@@ -210,7 +203,7 @@ private struct PanelChromeButtonBody: View {
 
     var body: some View {
         configuration.label
-            .foregroundStyle(isEnabled ? AnyShapeStyle(.secondary) : AnyShapeStyle(.quaternary))
+            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary))
             .background(
                 Color.primary.opacity(hovered && isEnabled ? PanelChrome.hoverWash(contrast) : 0),
                 in: Circle()

@@ -210,12 +210,12 @@ final class Launched {
         let cards = visible.enumerated().map { place, account in
             let now = self.now(account, words: words)
             guard place < drawn.count else {
-                return Says.Card(label: now.label, lines: [.value: now.spoken, .note: now.note].compactMapValues(\.self))
+                return Says.Card(label: now.label, lines: [.value: now.spoken, .note: now.note?.words].compactMapValues(\.self))
             }
             let aloud = self.strip(of: [account], words: words).spoken.dropping("QotaFolio. ")
             let part = aloud.dropping("\(account.name): ")
             return Says.Card(label: now.label, lines: [
-                .value: now.spoken, .note: now.note, .hover: hovers[place].dropping("\(account.name) "),
+                .value: now.spoken, .note: now.note?.words, .hover: hovers[place].dropping("\(account.name) "),
                 .aloud: part == aloud ? aloud : String(part.dropLast()),
             ].compactMapValues(\.self))
         }
