@@ -3,7 +3,7 @@
 // have to be changed together and no way to notice when they are not.
 //
 // It bounds what a person can add and nothing else: `AccountCatalog.reserveAddSlot` is its one
-// guard. No store and no reader refuses a longer list, so a build with a lower cap still opens the
+// guard. Nothing that reads the list this build writes refuses a longer one, so a build with a lower cap still opens the
 // list this one wrote, shows every account of it, and only declines to add another. A build before
 // 1.21.0 also draws a battery for every account of that list, and macOS may hide a menu-bar item
 // that wide.
