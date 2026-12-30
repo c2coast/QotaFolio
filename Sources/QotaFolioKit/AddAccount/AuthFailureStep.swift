@@ -12,6 +12,7 @@ public struct AuthFailureStep: View {
     public let provider: Provider
     public let retry: () -> Void
     public let requestNewDeviceCode: () -> Void
+    public let addAccount: () -> Void
     public let dismiss: () -> Void
 
     /// Not "is the panel open". This step is rendered on two surfaces — the panel and the Settings
@@ -26,12 +27,14 @@ public struct AuthFailureStep: View {
         provider: Provider,
         retry: @escaping () -> Void,
         requestNewDeviceCode: @escaping () -> Void,
+        addAccount: @escaping () -> Void,
         dismiss: @escaping () -> Void
     ) {
         self.failure = failure
         self.provider = provider
         self.retry = retry
         self.requestNewDeviceCode = requestNewDeviceCode
+        self.addAccount = addAccount
         self.dismiss = dismiss
     }
 
@@ -138,6 +141,13 @@ public struct AuthFailureStep: View {
                         accessibilityIdentifier: accessibilityIdentifier,
                         action: requestNewDeviceCode
                     )
+                case .addAccount(let accessibilityIdentifier):
+                    actionButton(
+                        title: presentation.actionTitle,
+                        systemImage: "plus",
+                        accessibilityIdentifier: accessibilityIdentifier,
+                        action: addAccount
+                    )
                 }
             }
         }
@@ -145,11 +155,12 @@ public struct AuthFailureStep: View {
 
     private func actionButton(
         title: String,
+        systemImage: String = "arrow.clockwise",
         accessibilityIdentifier: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: "arrow.clockwise")
+            Label(title, systemImage: systemImage)
         }
         .buttonStyle(.borderedProminent)
         .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)

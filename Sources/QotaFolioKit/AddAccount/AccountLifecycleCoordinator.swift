@@ -522,7 +522,14 @@ public final class AccountLifecycleCoordinator: AddFlowPresenting {
         guard let identity else { return nil }
         let collision = ProviderIdentityEnrollment.existingAccount(
             matching: identity, provider: request.provider, in: catalog.accounts, excluding: request.accountID)
-        return collision.map { .alreadyConnected(accountName: $0.name) }
+        if let collision { return .alreadyConnected(accountName: collision.name) }
+        // By the reconnect rule this sign-in would forget the account's history. A person who signs in again to an account
+        // did not ask for that, so the account stays as it is.
+        if request.purpose == .reauthenticate, let row = catalog.accounts.first(where: { $0.id == request.accountID }),
+           Reconnect(kept: row.identity, signedIn: identity) == .forget {
+            return .anotherAccount(accountName: row.name)
+        }
+        return nil
     }
 
     /// Asks the provider whose account a sign-in is, or gives nil when it did not say in time.

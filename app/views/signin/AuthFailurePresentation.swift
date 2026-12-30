@@ -21,6 +21,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         case none
         case retry(enabled: Bool, accessibilityIdentifier: String)
         case newCode(accessibilityIdentifier: String)
+        case addAccount(accessibilityIdentifier: String)
     }
 
     public let title: String
@@ -183,6 +184,18 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
                 supporting: nil,
                 actionTitle: "",
                 action: .none,
+                retryWindow: nil
+            )
+
+        case .anotherAccount(let accountName):
+            // The same sign-in grants the same account, so there is nothing to retry. What can be done with it is to
+            // add the account it was for.
+            return AuthFailurePresentation(
+                title: "This sign-in was for another account",
+                detail: "Nothing changed for \(accountName). You can add the other account as a new one.",
+                supporting: nil,
+                actionTitle: "Add as a new account",
+                action: .addAccount(accessibilityIdentifier: AXIdentifiers.authAddAnother),
                 retryWindow: nil
             )
 

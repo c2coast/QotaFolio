@@ -184,6 +184,6 @@ struct Step {
         ("deadline", .anthropic, .deadlineExpired), ("deadline-code", .openai, .deadlineExpired), ("denied", .anthropic, .denied),
         ("listener", .anthropic, .listenerUnavailable), ("exchange", .anthropic, .exchangeFailed), ("scope", .anthropic, .scopeNotGranted),
         ("store", .anthropic, .storeFailed), ("already-connected", .anthropic, .alreadyConnected(accountName: "Work")),
-        ("keychain", .anthropic, .storageUnavailable),
+        ("another-account", .anthropic, .anotherAccount(accountName: "Work")), ("keychain", .anthropic, .storageUnavailable),
     ]
 }

@@ -28,6 +28,10 @@ public nonisolated enum AccountFlowFailure: Equatable, Sendable {   // Every OAu
   // names it: "the same account as Work" is an answer, "duplicate account" is a code. Terminal,
   // and "try again" is the wrong instruction — the same sign-in grants the same account.
   case alreadyConnected(accountName: String)
+  // A reconnect whose sign-in the provider says is another account's, one that is not in the list. The sign-in is not kept
+  // and the account stays as it was, its history and its earlier sign-in with it. The name is the account's that he signed
+  // in again. The step offers to add the other one as a new account, which takes a sign-in of its own.
+  case anotherAccount(accountName: String)
   case storageUnavailable         // Keychain LOCKED / interactionNotAllowed / entitlement — "could not write NOW" ≠ "the write failed". USER-ACTIONABLE and deliberately DISTINCT from .storeFailed: the copy is "unlock your Keychain and try again", and collapsing it into .storeFailed would destroy the contract's own "'could not read NOW' ≠ absent" distinction (TokenVaultError.storageTemporarilyUnavailable) on the write side
   case cancelled }
 

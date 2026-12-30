@@ -172,4 +172,44 @@ struct SigningInTests {
         #expect(try await bench.lost() == [])
         await bench.quit()
     }
+
+    /// He signs in again to Work, and the browser gives an account that is not in QotaFolio. Work works, asks for a sign-in,
+    /// or is in doubt. Then he takes the step's offer, and signs in to the other account for itself.
+    @Test("A reconnect that gives an account not in the list leaves the account as it was, says so, and offers to add the other",
+          arguments: [(Account.Status.connected, false), (.needsSignIn(failedRevision: Polls.revision.rawValue.uuidString), false), (.connected, true)])
+    func aReconnectToAnAccountNotInTheList(status: Account.Status, inDoubt: Bool) async throws {
+        let work = CutShortSignInTests.account(Self.work, status, Self.workIdentity, inDoubt: inDoubt)
+        let bench = try await SignInBench(holding: [work], signIns: [Self.workSignIn], readings: ReconnectTests.held)
+        bench.reconnect(Self.work, .granting("other"))
+        let question = try await bench.asked(about: "access-other")
+        bench.provider.answer(Self.otherIdentity, question: question)
+        try await bench.until("the reconnect was refused") { bench.coordinator.activeFlow == .failed(.anotherAccount(accountName: "Work")) }
+        await bench.settled()
+        #expect(bench.catalog.accounts == [work])
+        #expect(try bench.saved(Self.work) == "claude-access-1" && bench.kept == bench.named)
+        #expect(bench.coordinator.pendingConnectedAnnouncement == nil)
+        #expect(try await bench.lost() == [])
+
+        bench.coordinator.acknowledgeFailure()
+        bench.add("Personal", .granting("other-again"))
+        bench.provider.answer(Self.otherIdentity, question: try await bench.asked(about: "access-other-again"))
+        try await bench.until("the add ended") { bench.coordinator.activeFlow == nil }
+        await bench.quit()
+        let left = try await bench.onDisk()
+        #expect(left.accounts.first == work)
+        #expect(left.accounts.map(\.name) == ["Work", "Personal"] && left.accounts.last?.identity == Self.otherIdentity)
+        #expect(left.readings == ReconnectTests.held)
+    }
+
+    @Test("The step of a sign-in that was for another account says that nothing changed, in the words it shows and speaks")
+    func theWordsOfAnotherAccount() {
+        let failure = AccountFlowFailure.anotherAccount(accountName: "Work")
+        let shown = AuthFailurePresentation.make(failure: failure, steps: .browser, providerName: "Anthropic", now: .now)
+        #expect(shown.title == "This sign-in was for another account")
+        #expect(shown.detail == "Nothing changed for Work. You can add the other account as a new one.")
+        #expect(shown.actionTitle == "Add as a new account")
+        #expect(shown.action == .addAccount(accessibilityIdentifier: "qotafolio.auth.addAnother"))
+        #expect(addFlowArrivalAnnouncement(.failed(failure), provider: .anthropic, now: .now)
+            == "This sign-in was for another account. Nothing changed for Work. You can add the other account as a new one.")
+    }
 }

@@ -91,8 +91,12 @@ public nonisolated func addFlowArrivalAnnouncement(
         // it answers it wrong twice: a second, different failure reuses the same view identity and
         // is never announced, and a view that appears again re-announces a failure the user heard
         // already.
-        return AuthFailurePresentation.make(
+        let shown = AuthFailurePresentation.make(
             failure: failure, steps: ProviderSignIn.of(provider).steps, providerName: provider.name, now: now
-        ).title
+        )
+        // Two accounts are in play here, and the title names neither. The detail says which one was left as it was, and
+        // what he can do with the other.
+        if case .anotherAccount = failure { return "\(shown.title). \(shown.detail)" }
+        return shown.title
     }
 }

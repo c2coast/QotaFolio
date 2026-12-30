@@ -168,6 +168,12 @@ public struct AddFlowView: View {
                     provider: flowProvider,
                     retry: { addFlow.retryActiveFlow() },
                     requestNewDeviceCode: { addFlow.requestNewDeviceCode() },
+                    addAccount: {
+                        // The other account is one of the same provider.
+                        selectedProvider = flowProvider
+                        addFlow.acknowledgeFailure()
+                        addFlow.beginAddFlow()
+                    },
                     dismiss: { addFlow.acknowledgeFailure() }
                 )
             }

@@ -11,6 +11,9 @@ import Testing
 /// sign-in, settles the rule, and resets the polling's lineage. The launch repair is the vault's sweep
 /// with the catalog as its sink, then the rule with no identity, then the first reconcile of the store.
 ///
+/// The coordinator refuses a reconnect that the provider says is another account's, so in the app that forgetting comes from
+/// the identity backfill alone. `reconnect(signedIn: other)` holds what a forgetting does to the store and the card.
+///
 /// Each expected value is worked by hand from the rule: the account held two readings before, so a kept
 /// history is those two, and a forgotten one is none.
 @MainActor

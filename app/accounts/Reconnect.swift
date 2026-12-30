@@ -9,6 +9,10 @@ import Kit
 /// history goes only when both identities are known and name two accounts. "The same account" is
 /// `isSameAccount`: the same account key and the same organization key, the email ignored.
 ///
+/// A reconnect never comes to a forgetting. The coordinator asks this rule before the new sign-in is kept, and refuses one
+/// that is another account's, so the account stays as it is. A forgetting is left to a later answer about an account in
+/// doubt.
+///
 /// The rule runs where a sign-in's identity becomes known: at an add and a reconnect, with the answer
 /// the provider gave or with none, at the launch repair of a sign-in that landed and was not recorded,
 /// with none, and at the identity backfill, which asks again. It ends in the same place however often it

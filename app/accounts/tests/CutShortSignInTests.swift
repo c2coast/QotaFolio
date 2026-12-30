@@ -120,8 +120,7 @@ struct CutShortSignInTests {
         #expect(saved == before || status == .connected, "The account is \(status), and \(saved ?? "nothing") is saved under its name.")
     }
 
-    /// The browser gave the sign-in of another account, which is not in the list. The card may be read with it only when
-    /// the list says whose it is, or that it is in doubt.
+    /// The browser gave the sign-in of another account, which is not in the list.
     @Test("A reconnect cut short does not leave an account's card read with another account's sign-in under the old name",
           arguments: [true, false])
     func cutShortReconnectToAnotherAccount(isQuit: Bool) async throws {
@@ -144,8 +143,8 @@ struct CutShortSignInTests {
     private func holdsTheCard(of bench: SignInBench) async throws {
         let row = try bench.account(Self.work)
         let readWith = try #require(await bench.readWith(Self.work), "a Refresh asks the provider for the account")
-        #expect(readWith == "claude-access-1" || row.identity == Self.otherIdentity || row.identityInDoubt,
-                "The card is read with \(readWith), under the identity \(row.identity?.accountKey ?? "none"), in doubt: \(row.identityInDoubt).")
+        #expect(readWith == "claude-access-1")
+        #expect(row.identity == Self.workIdentity && !row.identityInDoubt)
     }
 
     @Test("The late answer of a cancelled reconnect leaves the sign-in of the reconnect after it")
