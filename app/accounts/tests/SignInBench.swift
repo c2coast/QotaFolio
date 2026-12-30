@@ -199,6 +199,13 @@ final class SignInBench {
         try await until("the provider was asked \(count) times") { provider.asked >= count }
     }
 
+    /// Returns once the provider has been asked whose the sign-in with this access token is, and says which question it was.
+    @discardableResult
+    func asked(about token: String) async throws -> Int {
+        try await until("the provider was asked about \(token)") { provider.askedAbout.contains(token) }
+        return try #require(provider.askedAbout.firstIndex(of: token))
+    }
+
     /// Returns once the app is at rest, so that nothing a cancelled attempt still does comes after what the test reads: the
     /// step, the list, the Keychain and the provider's questions have stood still for twenty looks in a row, with every
     /// write kept.
@@ -229,20 +236,24 @@ final class AskedProvider: ProviderIdentityFetching {
     struct CouldNotSay: Error {}
 
     let provider: Provider = .anthropic
-    private let questions = Mutex<[AsyncStream<Account.ProviderIdentity?>.Continuation]>([])
+    private let questions = Mutex<[(token: String, answers: AsyncStream<Account.ProviderIdentity?>.Continuation)]>([])
 
     var asked: Int { questions.withLock { $0.count } }
 
+    /// The access token of each sign-in it was asked about, in the order the questions came.
+    var askedAbout: [String] { questions.withLock { $0.map(\.token) } }
+
     /// Answers a question, counted from 0 in the order they came. An answer of nil is a provider that could not say.
     func answer(_ identity: Account.ProviderIdentity?, question: Int = 0) {
-        let question = questions.withLock { $0[question] }
+        let question = questions.withLock { $0[question].answers }
         question.yield(identity)
         question.finish()
     }
 
     func fetchIdentity(token: ValidAccessToken) async throws -> Account.ProviderIdentity {
         let (answers, question) = AsyncStream.makeStream(of: Account.ProviderIdentity?.self)
-        questions.withLock { $0.append(question) }
+        let token = Bench.text(token.accessToken)
+        questions.withLock { $0.append((token, question)) }
         for await answer in answers {
             guard let answer else { throw CouldNotSay() }
             return answer
@@ -254,21 +265,28 @@ final class AskedProvider: ProviderIdentityFetching {
 /// One attempt's sign-in as the test writes it. It reports its phases, waits until the test lets it go when it is told to
 /// wait, and then hands over a grant or fails. It does not notice a cancellation: a provider's answer that is already on
 /// its way does not either.
+///
+/// It can report phases once more after it is let go, as an attempt does that has not yet heard that it was cancelled. It
+/// calls `onReport` after each report in the same step on the main actor, so a test reads there what the report left.
 final class ScriptedSignIn: OAuthTokenAcquirer {
     let provider: Provider = .anthropic
     private let phases: [AccountFlowPhase]
+    private let late: [AccountFlowPhase]
+    private let onReport: @MainActor @Sendable () -> Void
     private let ends: Result<OAuthTokenSet, OAuthLoginError>
     private let gate: Mutex<(isOpen: Bool, waiting: CheckedContinuation<Void, Never>?)>
     private let hasEnded = Mutex(false)
 
-    private init(phases: [AccountFlowPhase], waits: Bool, ends: Result<OAuthTokenSet, OAuthLoginError>) {
-        (self.phases, self.ends) = (phases, ends)
+    private init(phases: [AccountFlowPhase], waits: Bool, late: [AccountFlowPhase] = [],
+                 onReport: @escaping @MainActor @Sendable () -> Void = {}, ends: Result<OAuthTokenSet, OAuthLoginError>) {
+        (self.phases, self.late, self.onReport, self.ends) = (phases, late, onReport, ends)
         gate = Mutex((!waits, nil))
     }
 
     /// A sign-in that hands over the grant of `name`, whose tokens are `access-<name>` and `refresh-<name>`.
-    static func granting(_ name: String, phases: [AccountFlowPhase] = [.exchanging], waits: Bool = false) -> ScriptedSignIn {
-        ScriptedSignIn(phases: phases, waits: waits, ends: .success(OAuthTokenSet(
+    static func granting(_ name: String, phases: [AccountFlowPhase] = [.exchanging], waits: Bool = false, late: [AccountFlowPhase] = [],
+                         onReport: @escaping @MainActor @Sendable () -> Void = {}) -> ScriptedSignIn {
+        ScriptedSignIn(phases: phases, waits: waits, late: late, onReport: onReport, ends: .success(OAuthTokenSet(
             provider: .anthropic, accessToken: SecretString("access-\(name)"), refreshToken: SecretString("refresh-\(name)"),
             expiresAt: Polls.moment + 28_800, account: nil)))
     }
@@ -292,7 +310,7 @@ final class ScriptedSignIn: OAuthTokenAcquirer {
     }
 
     func acquireTokens(report: @MainActor @Sendable @escaping (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet {
-        for phase in phases { await report(phase) }
+        for phase in phases { await say(phase, to: report) }
         await withCheckedContinuation { waiting in
             let isOpen = gate.withLock { gate in
                 if !gate.isOpen { gate.waiting = waiting }
@@ -300,8 +318,14 @@ final class ScriptedSignIn: OAuthTokenAcquirer {
             }
             if isOpen { waiting.resume() }
         }
+        for phase in late { await say(phase, to: report) }
         hasEnded.withLock { $0 = true }
         return try ends.get()
+    }
+
+    @MainActor private func say(_ phase: AccountFlowPhase, to report: @MainActor @Sendable (AccountFlowPhase) -> Void) {
+        report(phase)
+        onReport()
     }
 }
 
