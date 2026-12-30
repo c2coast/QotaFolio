@@ -16,7 +16,7 @@ public typealias AccountAskings = [AccountID: Asking]
 /// watching.
 ///
 /// Every call but `close()` returns at once. The writes are chained in the order they were made, so an account's
-/// readings are read back after its own asking went in and after any earlier removal, and the
+/// readings are read back after its own asking went in and after any earlier forgetting, and the
 /// Recorder runs each on its own queue. A write that fails is logged and costs that one asking: the
 /// card already shows the poll, and the next asking is recorded as if nothing happened.
 @MainActor
@@ -127,9 +127,7 @@ public final class UsageRecord {
     /// waits for `after` before it deletes. `then` runs once the forgetting is kept, and never when the write fails.
     public func forget(_ id: AccountID, after: (@MainActor @Sendable () async -> Void)? = nil,
                        then: (@MainActor () -> Void)? = nil) {
-        dropped[id, default: Dropped()].histories += 1
-        (readings[id], askings[id]) = (nil, nil)
-        onPublish?(readings, askings)
+        drop(id)
         chain { recorder in
             await after?()
             try await recorder.forget(id)
@@ -137,6 +135,14 @@ public final class UsageRecord {
         } then: { _, _ in
             then?()
         }
+    }
+
+    /// Takes an account's readings and newest asking out of what is published, and lets no write already made bring them
+    /// back. For an account that was removed: the write of the list that leaves it out deletes its history from the store.
+    func drop(_ id: AccountID) {
+        dropped[id, default: Dropped()].histories += 1
+        (readings[id], askings[id]) = (nil, nil)
+        onPublish?(readings, askings)
     }
 
     /// Beats while the app runs, from now until `stopWatching()`. A beat after a sleep finds the span

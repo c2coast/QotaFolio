@@ -31,7 +31,8 @@ public nonisolated enum ManualRefreshActivity: Equatable, Sendable {
   func start()
   func stop()
   /// A reconnect starts the account's asking afresh and keeps its history. Only the reconnect rule
-  /// forgets the history, through `forgetHistory`, and a removal does.
+  /// forgets the history, through `forgetHistory`. An account that is no longer in the list is asked no more and its
+  /// readings leave what is published. The write of the list deletes them from the store.
   func reconcile(accounts: [Account], reauthenticated: [AccountID: CredentialRevision])
   /// Removes an account's history, its readings, its askings and their answers, from the store and
   /// from what is published. `Reconnect.settle` calls it when a sign-in is another account's. It takes

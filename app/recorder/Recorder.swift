@@ -92,6 +92,9 @@ public nonisolated final class Recorder: Sendable {
     /// Replaces the accounts with this list, whole or not at all, and marks the store as having held
     /// accounts. Each is kept as given: its place, its name, its status, and its identity, in doubt or not.
     ///
+    /// An account that the list leaves out is removed: its history goes in the same transaction as its row, and the
+    /// removal is noted there, as `unfinishedRemovals()` says.
+    ///
     /// It returns once the list is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
     /// the vault goes on only after the accounts it changed are kept. Every other write, the
     /// migration's too, runs at `synchronous = NORMAL`, which keeps a commit whole and may lose the
@@ -129,6 +132,7 @@ public nonisolated final class Recorder: Sendable {
     }
 
     static func setAccounts(_ accounts: [Account], _ db: Database) throws {
+        try removeAccounts(notIn: accounts, db)
         try db.execute(sql: "DELETE FROM account")
         for account in accounts {
             let failed: String? = if case .needsSignIn(let revision) = account.status { revision } else { nil }
@@ -329,6 +333,16 @@ public nonisolated final class Recorder: Sendable {
                   startedAt REAL NOT NULL,
                   endedAt REAL NOT NULL CHECK (endedAt >= startedAt),
                   usd REAL NOT NULL CHECK (usd > 0)
+                ) STRICT;
+                """)
+        }
+        // The accounts whose removal is not finished, as Removals.swift says. An older version passes over the table and
+        // leaves each note for this one. `id` keeps the order the accounts were removed in.
+        migrator.registerMigration("5") { db in
+            try db.execute(sql: """
+                CREATE TABLE removal (
+                  id INTEGER PRIMARY KEY,
+                  account TEXT NOT NULL UNIQUE
                 ) STRICT;
                 """)
         }

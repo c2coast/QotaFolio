@@ -23,9 +23,11 @@ nonisolated extension Recorder {
     /// Records one asking: its time, its trigger, how long it took and how it ended, and the
     /// provider's answer, whole but for the email addresses in it, kept once for each distinct content.
     /// An asking that ended in a reading adds the reading, recorded when the asking ended. One that
-    /// ended in no reading adds no reading and no number, only its reason.
+    /// ended in no reading adds no reading and no number, only its reason. An asking of an account that was
+    /// removed while it waited is not kept.
     public func record(_ asking: Asking, answer: Data?) async throws {
         try await db.write { db in
+            guard try !Self.isRemoved(asking.account, db) else { return }
             let hash = try answer.map { try Self.keep($0, db) }
             var reading: Int64?, reason: String?
             switch asking.outcome {
@@ -124,13 +126,16 @@ nonisolated extension Recorder {
     }
 
     /// Removes an account's history: its readings, its askings, and every answer no other asking
-    /// points to. An answer that another account was sent too stays, for that account.
+    /// points to. An answer that another account was sent too stays, for that account. The account itself stays in
+    /// the list: a removal deletes the history with the row, in `setAccounts(_:)`.
     public func forget(_ account: AccountID) async throws {
-        try await db.write { db in
-            try db.execute(sql: "DELETE FROM asking WHERE account = ?", arguments: [account.rawValue])
-            try db.execute(sql: "DELETE FROM reading WHERE account = ?", arguments: [account.rawValue])
-            try db.execute(sql: "DELETE FROM answer WHERE hash NOT IN (SELECT answer FROM asking WHERE answer IS NOT NULL)")
-        }
+        try await db.write { try Self.forget(account, $0) }
+    }
+
+    static func forget(_ account: AccountID, _ db: Database) throws {
+        try db.execute(sql: "DELETE FROM asking WHERE account = ?", arguments: [account.rawValue])
+        try db.execute(sql: "DELETE FROM reading WHERE account = ?", arguments: [account.rawValue])
+        try db.execute(sql: "DELETE FROM answer WHERE hash NOT IN (SELECT answer FROM asking WHERE answer IS NOT NULL)")
     }
 
     static let week: TimeInterval = 7 * 86400
