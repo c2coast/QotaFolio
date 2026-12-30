@@ -75,7 +75,7 @@ xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \
   -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
-To *run* what you built, sign it with your own Apple Developer team. Version 1.0.0 kept its files in a folder in `~/Library/Group Containers/` whose name carries the team's identifier, and the app reads them from there once, into its store. macOS guards that folder against programs that another team signed. Give your team on the same line and let it sign:
+To *run* what you built, sign it with your own Apple Developer team. Version 1.0.0 kept its files in a folder in `~/Library/Group Containers/` whose name carries the team's identifier, and the app reads them from there once, into its store. At each start it takes any email address out of the list of accounts there. macOS guards that folder against programs that another team signed. Give your team on the same line and let it sign:
 
 ```bash
 xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \

@@ -40,7 +40,8 @@ nonisolated extension Recorder {
     }
 
     /// The one migration from version 1.0.0: every folder of its files into the store, in one
-    /// transaction, or nothing. The originals are only read.
+    /// transaction, or nothing. The migration only reads the originals. What the app changes in them,
+    /// `forgetAddresses(in:)` does.
     ///
     /// The accounts come from the catalog of the last folder that holds one, and only into a store that
     /// never held an account. Every catalog is read as strictly as 1.0.0 read it, and one that breaks a
@@ -181,6 +182,35 @@ nonisolated extension Recorder {
         let trace = book("usage-history.json", LegacyHistory.trace)
         let snapshots = book("usage-snapshots.json", LegacyHistory.snapshots)
         return LegacyFiles(catalog: catalog, trace: trace, snapshots: snapshots, unread: unread)
+    }
+
+    /// Takes the email addresses out of the `catalog.json` that version 1.0.0 left in this folder, and changes
+    /// nothing else there: the app keeps no address, and 1.0.0 put back still reads every account.
+    ///
+    /// Only the launch calls it, on the Mac's own folder and at each opening, because 1.0.0 put back writes the
+    /// address of the next sign-in there. It writes nothing when there is no address to take out, and leaves alone
+    /// what is not a catalog, and a link, which 1.0.0 never read. The changed file replaces the old one whole,
+    /// under the old one's permissions, and is on the disk before it does. A failure leaves the old file as it was.
+    public static func forgetAddresses(in folder: URL) throws {
+        let file = folder.appending(path: "catalog.json")
+        guard let found = try? FileManager.default.attributesOfItem(atPath: file.path), found[.type] as? FileAttributeType == .typeRegular,
+              let permissions = found[.posixPermissions],
+              let changed = LegacyCatalog.withoutAddresses(try Data(contentsOf: file)) else { return }
+        let fresh = folder.appending(path: ".catalog.\(UUID().uuidString)")
+        do {
+            guard FileManager.default.createFile(atPath: fresh.path, contents: nil, attributes: [.posixPermissions: permissions]) else {
+                throw Refused(description: "\(folder.path) takes no new file")
+            }
+            let handle = try FileHandle(forWritingTo: fresh)
+            defer { try? handle.close() }
+            try handle.write(contentsOf: changed)
+            guard fcntl(handle.fileDescriptor, F_FULLFSYNC) == 0, rename(fresh.path, file.path) == 0 else {
+                throw Refused(description: "\(file.path) was not replaced: \(String(cString: strerror(errno)))")
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: fresh)
+            throw error
+        }
     }
 
     static func migrations(_ db: Database) throws -> [Migration] {

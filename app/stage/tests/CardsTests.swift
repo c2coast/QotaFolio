@@ -146,7 +146,7 @@ final class Launched {
         let log = Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "stage")
         let network = ProviderEndpointGuard(underlying: stage.player, log: Unheard())
 
-        let record = await UsageRecord.opened(store: store, legacy: recording.legacyFiles, now: { moment }, log: log)
+        let record = await UsageRecord.opened(store: store, legacy: .recorded(recording.legacyFiles), now: { moment }, log: log)
         catalog = AccountCatalog(recorder: record?.recorder)
         let vault = QotaFolioTokenVault(itemStore: stage.itemStore, transport: network, now: { moment }, sink: catalog, log: nil, revokers: [:])
         await catalog.load()
