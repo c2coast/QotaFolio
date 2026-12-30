@@ -172,6 +172,12 @@ Proof standards:
 - Prove side effects on a second surface. A reorder in the panel shows in the strip's spoken order and in `qota`.
 - The accessibility snapshot is the primary proof: it is text, it is exact, and it holds what VoiceOver reads. The PNG is for what a sighted user sees.
 - A window shot (`shot` without `--frame`) shows only the lane's window, so nothing private from the owner's screen gets in. It draws the panel's Liquid Glass as a flat grey sheet, because the glass samples the screen behind the window. Content and layout are exact; the glass is not. For a picture of the glass, run `tools/views panel <recording> <folder>`, which shows nothing on screen. When the picture must be of the running app, use `--frame` on the panel, or the photographer's knobs (`QOTAFOLIO_UI_APPEARANCE=light|dark` puts a wallpaper backdrop over the whole screen for the run). A `--frame` shot captures every pixel in that rectangle, including other windows.
+- **Motion.** `qfv` films nothing. macOS does, at up to 60 frames a second, of one rectangle: the frame that `"$Q" ax find id=qotafolio.panel` prints, read before each film because it moves. The recording starts with the command, so a press 1.5 s later shows about 1.5 s into the film. A film holds every pixel of the rectangle, so while the panel is closed, as before a film of its opening, it holds the owner's window behind it. Check that the panel is open before and after, and delete a film that caught anything else.
+
+  ```bash
+  (screencapture -v -V 5 -x -R <x>,<y>,<w>,<h> /tmp/<name>.mov &); sleep 1.5; "$Q" ax press <selector>; sleep 3
+  ffmpeg -v error -y -ss 1.4 -t 0.5 -i /tmp/<name>.mov -vf "scale=204:-1,tile=10x3" -frames:v 1 /tmp/<name>.png   # one motion, frame by frame
+  ```
 - The status item has no window of its own on macOS 27: the system draws menu extras. Shoot it with `--frame`.
 - A recording proves the real wiring over invented answers: the endpoint guard, the vault, the Collector, the parsers, the Recorder and every surface. It proves nothing about what a provider sends today, or about the login Keychain. The fixture pairs and `tools/capture --replay` prove the first. Nothing here touches the second.
 

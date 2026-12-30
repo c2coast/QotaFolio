@@ -52,12 +52,12 @@ Preconditions:
 
 ## Gotchas
 
-- The panel closes when the owner clicks anywhere else, as it does for any user. A step that prints `no element matches` after the panel was open means that the panel closed. Open it again in the same chain as the step.
+- The panel closes when the owner clicks anywhere else, as it does for any user. A step that prints `no element matches` after the panel was open means that the panel closed. Open it again in the same chain as the step. `"$Q" log` does not show that click. A `QF_KEY_EVENT` line in the same run says that somebody is at the Mac.
 - The launch asks every account once, and the player answers at once: `"$Q" log` shows one `QF_PLAYED` line for each answer. A card says an answer as soon as the store holds it, so a card that still shows the recording's history a few seconds after the launch is a failure of `panel-fresh`, whatever the minute.
 - `qfv ax scroll` scrolls the panel by moving the list's scroll bar, because `AXScrollToVisible` on a panel element scrolls nothing. A press needs no scroll, since AXPress reaches a card below the fold, but a `shot` shows only what is in view.
 - The lane's clock runs on from 14:05. A run longer than a few minutes moves the times that count from now, such as `As of`, and a reset that passes changes its row.
 - `Refresh Now` asks each account again through the player, which gives the recording's last answer again. The engine leaves three minutes between two requests of one account, so a refresh in the first three minutes after the launch asks nothing.
-- The panel shot is a window capture, so its glass is a flat grey. For a picture with its glass and nothing on the owner's screen, run `tools/views panel <recording> <folder>`, which made README.md's two. With `--compact` it draws the cards compact, and with `--open <n>` the nth card opened. It opens no app, so it proves how the panel looks, and no press and no motion.
+- The panel shot is a window capture, so its glass is a flat grey. For a picture with its glass and nothing on the owner's screen, run `tools/views panel <recording> <folder>`, which made README.md's two. With `--compact` it draws the cards compact, and with `--open <n>` the nth card opened. It opens no app, so it proves how the panel looks, and no press and no motion. A throwaway recording outside `recordings/usage/`, as a prototype draws, goes to the tool's binary itself: `.build/DerivedData/Build/Products/Debug/views-tool panel <folder> <out>`.
 - Compact Cards is kept in the lane's preferences, so the next launch of the lane has it too, until the item is chosen again or `"$Q" clean` runs.
 - A card's More button and the footer's More button both carry the label `More`. Select them by id.
 - Finder, Spotlight and the Dock start no second process when the app already runs. They send the running app a reopen event, and `qfv` sends none, so that entry point is not verified here. `qfv reopen` proves the second-copy path only.
