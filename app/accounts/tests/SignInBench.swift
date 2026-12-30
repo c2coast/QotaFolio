@@ -38,6 +38,8 @@ final class SignInBench {
         /// The preferences and the notification centre. A test writes the lists before a launch reads them.
         var defaults: UserDefaults { UserDefaults(suiteName: folder.appending(path: "preferences").path)! }
         let alerts: Shown
+        /// What each launch's removals said to the log.
+        let log = Lines()
 
         @MainActor init(items: InMemoryItemStore, isLane: Bool) throws {
             self.isLane = isLane
@@ -108,7 +110,7 @@ final class SignInBench {
             catalog: catalog, store: store, vault: vault,
             removed: RemovedAccounts(catalog: catalog, store: (recorder, record),
                                      files: mac.isLane ? .recorded(mac.group) : .left(mac.group, earlier: mac.older), alerts: alerts,
-                                     log: Unheard()),
+                                     log: mac.log),
             makeSignInFlow: { [signIns = mac.signIns] _ in signIns.next() },
             browser: PrintingBrowser(say: { _ in }), monotonic: clock, log: Unheard(),
             makeIdentitySource: { [provider] _ in provider }, providerIdentityDeadline: patience)

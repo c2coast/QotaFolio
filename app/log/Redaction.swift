@@ -14,7 +14,21 @@ public nonisolated struct DiagEvent: Sendable {
   public let lineage: DiagLineage?
   /// What the provider said when it refused a refresh.
   public let refusal: OAuthRefusal?
-  public init(provider: Provider?, operation: DiagOperation, outcome: DiagOutcome, host: String? = nil, path: String? = nil, httpStatus: Int? = nil, durationMS: Int? = nil, sizeBucket: Int? = nil, machineErrorCode: StaticString? = nil, revision: CredentialRevision? = nil, accountHash: String? = nil, lineage: DiagLineage? = nil, refusal: OAuthRefusal? = nil) { self.provider = provider; self.operation = operation; self.outcome = outcome; self.host = host; self.path = path; self.httpStatus = httpStatus; self.durationMS = durationMS; self.sizeBucket = sizeBucket; self.machineErrorCode = machineErrorCode; self.revision = revision; self.accountHash = accountHash; self.lineage = lineage; self.refusal = refusal }
+  /// The old file that a removal could not clean, or deleted as damaged.
+  public let file: DiagFile?
+  public init(provider: Provider?, operation: DiagOperation, outcome: DiagOutcome, host: String? = nil, path: String? = nil, httpStatus: Int? = nil, durationMS: Int? = nil, sizeBucket: Int? = nil, machineErrorCode: StaticString? = nil, revision: CredentialRevision? = nil, accountHash: String? = nil, lineage: DiagLineage? = nil, refusal: OAuthRefusal? = nil, file: DiagFile? = nil) { self.provider = provider; self.operation = operation; self.outcome = outcome; self.host = host; self.path = path; self.httpStatus = httpStatus; self.durationMS = durationMS; self.sizeBucket = sizeBucket; self.machineErrorCode = machineErrorCode; self.revision = revision; self.accountHash = accountHash; self.lineage = lineage; self.refusal = refusal; self.file = file }
+}
+
+/// One of version 1.0.0's files: its name, in which of the two places it is, and what is the matter with it. No path, and
+/// nothing the file holds.
+public nonisolated struct DiagFile: Sendable, Equatable {
+  public let name: String
+  public let place: Place
+  public let reason: String
+  public init(name: String, place: Place, reason: String) { self.name = name; self.place = place; self.reason = reason }
+
+  /// The App Group's folder, or the older one in the sandbox container.
+  public enum Place: String, Sendable { case appGroup, sandbox }
 }
 
 /// How the unified log keeps a line: `.info` in memory only, `.kept` at the default level, which the log persists, and
@@ -56,6 +70,7 @@ public nonisolated extension DiagEvent {
     if let lineage {
       line += " from=\(text(lineage.parent?.rawValue.uuidString)) expires=\(text(lineage.expiresAt?.formatted(.iso8601)))"
     }
+    if let file { line += " file=\"\(file.name)\" place=\(file.place.rawValue) reason=\"\(file.reason)\"" }
     if let refusal {
       func words(_ words: OAuthRefusal.Words?) -> String {
         switch words {

@@ -240,6 +240,31 @@ struct RemovedAccountTests {
         #expect(try await Self.unfinished(bench.mac) == [Self.cafe.id])
     }
 
+    /// The words after `reason=` are the system's own for a folder that takes no change, or this app's.
+    @Test("The log names each old file that could not be cleaned and each damaged book that was deleted, with its place and the reason, and holds no path, no id and no name")
+    func theLogNamesTheFiles() async throws {
+        let bench = try await Self.bench()
+        try Files.write(["usage-history.json": String(Files.olderTrace.dropLast())], into: bench.mac.older)
+        try Files.lock([bench.mac.group], true)
+        defer { try? Files.lock([bench.mac.group], false) }
+        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
+        await bench.quit()
+
+        let lines = bench.mac.log.all
+        #expect(Set(lines.map { "\($0.code) \($0.text.split(separator: " file=").last ?? "")" }) == [
+            #"removal.file_unfinished "a leftover copy" place=appGroup reason="Permission denied""#,
+            #"removal.file_unfinished "recommendation.json" place=appGroup reason="Permission denied""#,
+            #"removal.file_unfinished "catalog.json" place=appGroup reason="the folder takes no new file""#,
+            #"removal.file_unfinished "usage-history.json" place=appGroup reason="the folder takes no new file""#,
+            #"removal.file_unfinished "usage-snapshots.json" place=appGroup reason="the folder takes no new file""#,
+            #"removal.damaged_book_deleted "usage-history.json" place=sandbox reason="damaged""#,
+        ])
+        for secret in [Self.cafe.id.rawValue, Self.cafe.name, "acct-2", "/", ".tmp", ".catalog."] {
+            #expect(!lines.contains { $0.text.localizedCaseInsensitiveContains(secret) }, "the log holds \(secret)")
+        }
+        #expect(lines.allSatisfy { $0.level == .kept })
+    }
+
     @Test("A launch whose list cannot be read finishes nothing, and the launch that reads it again does")
     func anUnreadableList() async throws {
         let bench = try await Self.bench(), folders = [bench.mac.group, bench.mac.older]

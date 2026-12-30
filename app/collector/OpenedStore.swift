@@ -26,6 +26,11 @@ public nonisolated enum LegacyFiles: Sendable {
         case .recorded: []
         }
     }
+
+    /// The same folders, each with the place that the log calls it by.
+    var placed: [(place: DiagFile.Place, folder: URL)] {
+        Array(zip([.appGroup, .sandbox], ours))
+    }
 }
 
 public extension UsageRecord {

@@ -32,33 +32,60 @@ nonisolated extension Recorder {
     /// nothing by that: it takes a book that it cannot read for an empty one, and writes a new one over it. A catalog like
     /// that stays whole and is a failure, because it is the list of the accounts, which 1.0.0 does not write anew.
     ///
-    /// Each file is tried whatever happened to the one before it, and the first failure is thrown at the end.
-    public static func forget(_ account: AccountID, in folder: URL) throws {
-        let names: [String]
-        do {
-            names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return
-        }
+    /// Each file is tried whatever happened to the one before it, and the first failure is thrown at the end. `note` hears of
+    /// each file that still names the account, and of each book that was deleted as damaged.
+    public static func forget(_ account: AccountID, in folder: URL, note: (OldFile) -> Void = { _ in }) throws {
         var failure: (any Error)?
-        func attempt(_ step: () throws -> Void) {
-            do { try step() } catch { failure = failure ?? error }
+        func attempt(_ name: String, _ step: () throws -> Void) {
+            do {
+                try step()
+            } catch {
+                failure = failure ?? error
+                note(OldFile(name: name, reason: OldFile.reason(error), isDeleted: false))
+            }
+        }
+        var names: [String] = []
+        attempt("the folder") {
+            do {
+                names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {}
         }
         for name in names where name == "recommendation.json" || isLeftover(name) {
             let file = folder.appending(path: name)
-            attempt { if try permissions(ofRegular: file) != nil { try FileManager.default.removeItem(at: file) } }
+            attempt(name == "recommendation.json" ? name : "a leftover copy") {
+                if try permissions(ofRegular: file) != nil { try FileManager.default.removeItem(at: file) }
+            }
         }
-        attempt { try rewrite("catalog.json", in: folder) { try LegacyRemoval.catalog($0, without: account) } }
+        attempt("catalog.json") { try rewrite("catalog.json", in: folder) { try LegacyRemoval.catalog($0, without: account) } }
         for book in ["usage-history.json", "usage-snapshots.json"] {
-            attempt {
+            attempt(book) {
                 do {
                     try rewrite(book, in: folder) { try LegacyRemoval.book($0, without: account) }
-                } catch is LegacyHistory.Unreadable {
+                } catch let error as LegacyHistory.Unreadable {
                     try FileManager.default.removeItem(at: folder.appending(path: book))
+                    note(OldFile(name: book, reason: OldFile.reason(error), isDeleted: true))
                 }
             }
         }
         if let failure { throw failure }
+    }
+
+    /// What a removal could not do with one of these files, or did to it because it was damaged, for the log. It holds no path,
+    /// no id and nothing of the file: a leftover copy is not named by its name, which has an id of its own in it.
+    public struct OldFile: Hashable, Sendable {
+        public let name: String
+        public let reason: String
+        /// The file was damaged and is deleted. Otherwise it is as it was, and the next run tries it again.
+        public let isDeleted: Bool
+
+        /// The system's words for the innermost cause, because the words around it name the file by its path.
+        static func reason(_ error: any Error) -> String {
+            if error is LegacyHistory.Unreadable { return "damaged" }
+            if let refused = error as? Refused { return refused.description }
+            var cause = error as NSError
+            while let inner = cause.userInfo[NSUnderlyingErrorKey] as? NSError { cause = inner }
+            return cause.domain == NSPOSIXErrorDomain ? String(cString: strerror(Int32(cause.code))) : "\(cause.domain) \(cause.code)"
+        }
     }
 
     /// Whether this is the name of a copy that a write cut short left beside a file: 1.0.0's two, this app's, which
@@ -89,13 +116,13 @@ nonisolated extension Recorder {
         let fresh = folder.appending(path: freshPrefix + UUID().uuidString)
         do {
             guard FileManager.default.createFile(atPath: fresh.path, contents: nil, attributes: [.posixPermissions: permissions]) else {
-                throw Refused(description: "\(folder.path) takes no new file")
+                throw Refused(description: "the folder takes no new file")
             }
             let handle = try FileHandle(forWritingTo: fresh)
             defer { try? handle.close() }
             try handle.write(contentsOf: changed)
             guard fcntl(handle.fileDescriptor, F_FULLFSYNC) == 0, rename(fresh.path, file.path) == 0 else {
-                throw Refused(description: "\(file.path) was not replaced: \(String(cString: strerror(errno)))")
+                throw Refused(description: "the file was not replaced: \(String(cString: strerror(errno)))")
             }
         } catch {
             try? FileManager.default.removeItem(at: fresh)
