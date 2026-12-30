@@ -51,7 +51,8 @@ settings:
     SWIFT_APPROACHABLE_CONCURRENCY: "YES"
     SWIFT_TREAT_WARNINGS_AS_ERRORS: "YES"
     # A target that imports a module of this project, or of a package, that it does not depend on fails to
-    # build. Without it the import compiles whenever that module happens to be built first.
+    # build. Without it the import compiles whenever that module happens to be built first. So a folder that others
+    # import is a library with a target of its own, as Store and Hub are.
     DIAGNOSE_MISSING_TARGET_DEPENDENCIES: YES_ERROR
   configs:
     Debug:
@@ -95,6 +96,7 @@ targetTemplates:
         SKIP_INSTALL: "YES"
         LD_RUNPATH_SEARCH_PATHS: ["@executable_path", "@executable_path/PackageFrameworks"]
 targets:
+  # The app's framework: the app's own code but Sources/App and qota. It links the libraries.
   QotaFolioKit:
     type: framework
     platform: macOS
@@ -959,7 +961,7 @@ targets:
   # @testable, so they run the code that the app runs, and no folder of the app is compiled a second time for them.
   # The framework carries the static libraries below, so the tests compile against their modules and link none of them: a
   # second copy of Kit in the test bundle would be other types. checks/hostless.test.mjs refuses the framework's names
-  # that are known to reach the Mac.
+  # that are known to reach the Mac. Every other test bundle links the libraries it tests.
   AppTests:
     type: bundle.unit-test
     platform: macOS

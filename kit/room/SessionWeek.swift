@@ -1,6 +1,7 @@
 import Foundation
 
-/// When the week of the plan a session runs on resets, as the session's last post said. The session's
+/// When the week of the plan a session runs on resets, as the session's last post said. Here a session is a
+/// Claude Code session, and not the short limit of a provider that a reading can hold. The session's
 /// limits come from Claude Code, which reads them from the headers of an answer, so a session that has had no
 /// answer yet has none to say.
 public nonisolated enum SessionWeek: Equatable, Sendable {

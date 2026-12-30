@@ -2,7 +2,8 @@ import Foundation
 import Kit
 import Testing
 
-/// The week as the chart page shows it. `fixtures/chart-page.json` is the page's own code, run
+/// The week as the chart page shows it. The chart page is a web prototype, which the app's sentences and its
+/// graph follow. `fixtures/chart-page.json` is the page's own code, run
 /// under node on the frozen record in UTC: at every poll, its week view, its forecast for the
 /// account, the sentence that says it with the clause a spent week adds, and the record's
 /// sentence in points. Nothing in this repository writes it.
