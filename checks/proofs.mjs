@@ -2,20 +2,27 @@
 // this branch changes, with the first path that called for it and how many more did.
 //
 //   make proofs                          the rows for what this branch changes from main
-//   node checks/proofs.mjs <path> ...    the rows for these paths
-//   node checks/proofs.mjs --all         every row
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+//   node checks/proofs.mjs <path> ...    the rows for these files and folders, before a change as well as after it
+import { readFileSync, statSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { changed } from "./change.mjs";
 
 const RECIPES = ".claude/skills/verify-qotafolio/features/";
 export const table = JSON.parse(readFileSync(new URL("proofs.json", import.meta.url), "utf8"));
 
-// The rows that name one of these paths, each with the paths that called for it.
+// The rows that name one of these paths, each with the paths that called for it. A folder, which ends with a slash,
+// calls for the rows of what is in it too.
 export function proofsFor(paths) {
-  return table.proofs
-    .map((row) => ({ row, because: paths.filter((path) => row.paths.some((prefix) => path.startsWith(prefix))) }))
-    .filter(({ because }) => because.length > 0);
+  const names = (row, path) => row.paths.some((prefix) => path.startsWith(prefix) || (path.endsWith("/") && prefix.startsWith(path)));
+  return table.proofs.map((row) => ({ row, because: paths.filter((path) => names(row, path)) })).filter(({ because }) => because.length > 0);
+}
+
+// A path as a person types it, from the repository's root as the table names it.
+function fromRoot(typed) {
+  const path = relative(fileURLToPath(new URL("../", import.meta.url)), resolve(typed));
+  if (path.startsWith("..")) throw new Error(`${typed} is not in this repository.`);
+  return typed.endsWith("/") || statSync(typed, { throwIfNoEntry: false })?.isDirectory() ? `${path}/` : path;
 }
 
 function print(found) {
@@ -27,24 +34,16 @@ function print(found) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const asked = process.argv.slice(2);
-  const every = table.proofs.map((row) => ({ row, because: [] }));
-  if (asked.includes("--all")) {
-    print(every);
+if (import.meta.main) {
+  const asked = process.argv.slice(2).map(fromRoot);
+  const paths = asked.length > 0 ? asked : changed();
+  if (!paths) {
+    console.log("git finds no commit that this branch shares with main, so this is every row. For the rows of some paths: node checks/proofs.mjs <path> ...");
+    print(table.proofs.map((row) => ({ row, because: [] })));
   } else {
-    const paths = asked.length > 0 ? asked : changed();
-    if (!paths) {
-      console.log("git finds no commit that this branch shares with main, so this is every row. For the rows of some paths: node checks/proofs.mjs <path> ...");
-      print(every);
-    } else {
-      const found = proofsFor(paths);
-      console.log(
-        found.length > 0
-          ? `Beyond make check, ${asked.length > 0 ? "these paths call" : "what this branch changes calls"} for:`
-          : `Beyond make check, ${asked.length > 0 ? "these paths call" : "what this branch changes calls"} for no proof.`,
-      );
-      print(found);
-    }
+    const found = proofsFor(paths);
+    const calls = asked.length > 0 ? "these paths call" : "what this branch changes calls";
+    console.log(`Beyond make check, ${calls} for${found.length > 0 ? ":" : " no proof."}`);
+    print(found);
   }
 }

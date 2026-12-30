@@ -38,13 +38,13 @@
     },
     {
       "changed": "What a person sees or does: the panel, the menu bar, Settings, adding an account, `qota`",
-      "paths": ["Sources/", "app/views/", "app/settings/", "app/signin/", "kit/model/", "kit/engine/week/"],
+      "paths": ["Sources/", "app/views/", "app/settings/", "app/signin/", "providers/", "kit/model/", "kit/engine/week/", "kit/design/", "design/", "Assets/"],
       "proof": "For each recording of `recordings/usage/` whose state the change can touch, run `tools/views all <recording> <folder>` before the change and into a second folder after it, and read the pictures that `diff -rq` names. Nothing shows on screen. The head of `tools/views` says what the pictures hold and what they leave out. For what they leave out, and for anything of `Sources/App`, at his word: read the verify skill, run `qfv launch <recording>`, and follow the recipe for what you changed. If an account's card or battery now says something else, change the `says.txt` of each recording that shows it, by hand.",
       "recipes": ["usage-panel.md", "menu-bar-strip.md", "qota-cli.md", "add-account.md", "settings.md", "alerts.md"]
     },
     {
-      "changed": "The Room, the hub, the mod, the session's week, the projection or the `usage` text",
-      "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/week/UsageText.swift", "Sources/Qota/"],
+      "changed": "The Room, the hub, the mod, `/deck`, the session's week, the record of work, the projection or the `usage` text",
+      "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/week/UsageText.swift", "app/recorder/Spend.swift", "app/recorder/Work.swift", "Sources/Qota/"],
       "proof": "Run `qfv room`, and `qfv room --build 2.1.332`, the oldest build of Claude Code in use. Each ends with `room: pass` or `room: fail`.",
       "recipes": ["room.md"]
     },
@@ -67,14 +67,14 @@
       "recipes": ["deck.md"]
     },
     {
-      "changed": "The Deck's panel, the window's rules, the holder, the binding, the Deck's switch or the reading of iTerm2",
-      "paths": ["app/deck/window/", "app/deck/holder/", "app/outside/iterm2/", "app/settings/deck/"],
-      "proof": "His word, and nobody may type or touch the mouse while `qfv deck` runs. Run `qfv deck`, then `tools/replay cards-3 --over-iterm 60` and `tools/replay cards-20 --over-iterm 25 --perf`, in which he drags with his own hand. They end with `deck:` and `replay:` verdicts.",
+      "changed": "The Deck's panel, the hide button, the window's rules, the holder, the binding, the Deck's switch or the reading of iTerm2",
+      "paths": ["app/deck/window/", "app/deck/holder/", "app/outside/iterm2/", "app/settings/deck/", "kit/room/DeckChoices.swift"],
+      "proof": "His word, and nobody may type or touch the mouse while `qfv deck` runs. Run `qfv deck`, then `tools/replay cards-3 --over-iterm 60` and `tools/replay cards-20 --over-iterm 25 --perf`, in which he drags with his own hand. They end with `deck:` and `replay:` verdicts. The recipe's last step is his hand on the hide button and `/deck`.",
       "recipes": ["deck-window.md"]
     },
     {
       "changed": "Connect, the plugin's link, the plugin's copy in the bundle, Uninstall's table or an errand",
-      "paths": ["app/outside/claude-code/", "app/settings/claude-code/", "app/link/", "app/uninstall/", "plugin/", "Sources/App/Composition/Stage/Errand.swift"],
+      "paths": ["app/outside/claude-code/", "app/settings/claude-code/", "app/link/", "app/uninstall/", "plugin/", "Sources/App/Integration/Uninstall/", "Sources/App/Composition/Stage/Errand.swift"],
       "proof": "Run `qfv room --link --build 2.1.332`, the same with the newest build of Claude Code on this Mac, and `qfv uninstall`. They end with `room:` and `uninstall:` verdicts. `qfv uninstall --access` resets the lane's Accessibility entry, only at his word.",
       "recipes": ["room.md", "uninstall.md"]
     },

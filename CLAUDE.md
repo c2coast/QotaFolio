@@ -15,7 +15,7 @@ This page holds what a session needs whatever its task. It describes no part of 
 
 ## The two trees
 
-`Sources/`, the old tree, is the live shell of the app: its start-up and wiring, the panel, the menu bar's item, Settings, the add-account screens and the `qota` command. Few rules read it and few tests reach it. The new tree is every other folder. Put new code there.
+`Sources/`, the old tree, is the live shell of the app. Few rules read it and few tests reach it. The new tree is every other folder. Put new code there.
 
 ## What this Mac gives a session
 
@@ -24,12 +24,15 @@ This page holds what a session needs whatever its task. It describes no part of 
 
 ## Proving a change
 
-1. Run `make check`. It runs every rule in a few seconds, and ends with `check: pass` or `check: fail`.
-2. Run `make proofs`. It prints what else the change calls for, from the paths this branch changes. Run each proof it prints. A proof's verdict is its last line, such as `test: pass` or `room: fail`.
+1. Before you edit, run `node checks/proofs.mjs <path> ...` on the paths you expect to change. It prints what the change will call for.
+2. After the change, run `make check`. It runs every rule in a few seconds, and ends with `check: pass` or `check: fail`.
+3. Run `make proofs`. It prints the same for the paths this branch changes. It goes by path, so it can print a row that your change does not reach. A row's first line names the change it proves. Run the proof when that is your change, and say which rows you left out and why.
 
-A proof marked **his word** shows something on the owner's screen or changes a setting of his Mac. Ask him first, each time. Every other proof shows nothing. A test shows nothing either. It leaves his login Keychain alone, and it writes no preferences into `~/Library/Preferences`.
+A proof that judges itself ends with its verdict, such as `test: pass` or `room: fail`. The others print something for you to read.
 
-`make test`, `qfv` and the tools that build all write `QotaFolio.xcodeproj`, so run one of them at a time in a worktree. None waits for another session's build. A Mac app uses no simulator, so nothing here asks this Mac's `turn` command.
+A proof marked **his word** shows something on the owner's screen or changes a setting of his Mac. Ask him first, each time. Every other proof shows nothing.
+
+`make test`, `qfv` and the tools that build all write `QotaFolio.xcodeproj`, so run one of them at a time in a worktree.
 
 ## What no check holds
 
@@ -43,4 +46,4 @@ A change says what it built where the next session that works on it will read it
 - A new rule is a check in `checks/`, whose breach says what to do instead.
 - What proves the change is a row of `checks/proofs.json`, and a recipe of the verify skill when a person sees the change.
 
-This page takes nothing from it. `make check` refuses a sentence added here by a branch that changes the product or its tools.
+This page takes nothing from it.

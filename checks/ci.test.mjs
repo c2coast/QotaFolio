@@ -12,6 +12,6 @@ report(
   "every top-level folder has a prefix in .ci.toml, which",
   folders.length,
   folders
-    .filter((folder) => !prefixes.some((prefix) => folder.startsWith(prefix) || prefix.startsWith(folder)))
-    .map((folder) => `${TABLE}:${paths} has no prefix for ${folder}. Add "${folder}" with the stacks that read it: node if a rule of checks/ reads the folder, swift if it holds Swift, shell if tools/tests/test-start.sh reads it, and [] if nothing does.`),
+    .filter((folder) => !prefixes.some((prefix) => folder.startsWith(prefix)))
+    .map((folder) => `${TABLE}:${paths} has no prefix for ${folder}. Add "${folder}" with the stacks that read it: node if a rule of checks/ reads the folder, swift if the app's build or a Swift test reads it, shell if tools/tests/test-start.sh reads it, and [] if nothing does.`),
 );

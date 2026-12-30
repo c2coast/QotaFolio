@@ -15,7 +15,7 @@ A release is two commands, run after the change has landed on `main` and the own
    ```
 
    `ship` refuses at its start, before the long steps, when the version has no notes, when the tree has uncommitted changes, or when the public feed already offers this build or a higher one. `archive` refuses uncommitted changes on its own too. `ship` ends by printing `go.sh`, and publishes nothing.
-5. **Prove the update.** Before every version that goes to the public feed, run the verify skill's `qfv update --dry`, which shows nothing. When the change touched the updater, run the whole `qfv update` too, at the owner's word. The recipe of both is `.claude/skills/verify-qotafolio/features/update.md`.
+5. **Prove the update.** Before every version that goes to the public feed, run the verify skill's `qfv update --dry`, which shows nothing. When the change touched the updater, the app's quit or its lease, run the whole `qfv update` too, at the owner's word. The recipe of both is `.claude/skills/verify-qotafolio/features/update.md`.
 6. **Publish it, on the owner's word:**
 
    ```bash
