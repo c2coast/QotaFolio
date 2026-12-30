@@ -140,4 +140,27 @@ nonisolated extension Recorder {
         try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING", arguments: [hash, bytes])
         return hash
     }
+
+    /// Takes the addresses out of the answers that a version before 1.25.0 kept, all or none. Each asking points at its
+    /// answer under the new hash.
+    ///
+    /// The index names the answers that hold an at sign, and SQLite keeps it at every write, an older version's too. So
+    /// the first opening reads every answer, and each one after it reads only those few. The index is no migration,
+    /// because the store has to open when there is no room to write one, and nothing but the time rests on it: where the
+    /// index is absent or was made for other spellings, SQLite reads every answer.
+    static func forgetAddressesInAnswers(_ db: Database) throws {
+        let holdsAtSign = EmailAddress.atSigns
+            .map { "instr(bytes, x'\($0.utf8.map { String(format: "%02x", $0) }.joined())') > 0" }.joined(separator: " OR ")
+        try db.execute(sql: "CREATE INDEX IF NOT EXISTS answerWithAtSign ON answer (hash) WHERE \(holdsAtSign)")
+        try db.inTransaction {
+            for hash in try String.fetchAll(db, sql: "SELECT hash FROM answer WHERE \(holdsAtSign)") {
+                guard let bytes = try Data.fetchOne(db, sql: "SELECT bytes FROM answer WHERE hash = ?", arguments: [hash]) else { continue }
+                let cleaned = EmailAddress.removed(from: bytes)
+                guard cleaned != bytes else { continue }
+                try db.execute(sql: "UPDATE asking SET answer = ? WHERE answer = ?", arguments: [try keep(cleaned, db), hash])
+                try db.execute(sql: "DELETE FROM answer WHERE hash = ?", arguments: [hash])
+            }
+            return .commit
+        }
+    }
 }

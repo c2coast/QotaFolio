@@ -5,8 +5,10 @@
 #   tools/capture <history.sqlite> --into <folder> [--provider <folder of providers/>]
 #   tools/capture <history.sqlite> --replay [--provider <folder of providers/>]
 #
-# --into writes each answer once, byte for byte, as <provider>-<time>-<hash>.raw.json, to start a
-# fixture from. A real answer is a person's own: make up its numbers before it is committed.
+# --into writes each answer once, byte for byte as the store keeps it, as <provider>-<time>-<hash>.raw.json,
+# to start a fixture from. The store keeps an answer with "[email removed]" where an email address stood, from
+# the first time that version 1.25.0 or a later one opened it. A store that only an earlier version opened can
+# still hold one. A real answer is a person's own: make up its numbers and its names before it is committed.
 # --replay runs today's parser over every answer and prints, for each asking, whether the reading is
 # the one the store kept, differs from it and in what, or fails and why, then the counts. It prints
 # no value.
