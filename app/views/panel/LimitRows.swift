@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The limits of one account at rest, a line each, as Kit says them: the limit's name, how much of it is used, a bar in
 /// its level's colour, and its reset with its day. The verdict stands under it in a few words, so the card says whether
-/// each limit lasts without a tap. A limit whose reset has passed keeps its line: its name, an empty bar, and Kit's
-/// words in the reset's place.
+/// each limit lasts without a tap. A verdict that the limit runs out is a warning, and has the weight a card's note has
+/// when it warns. A limit whose reset has passed keeps its line: its name, an empty bar, and Kit's words in the reset's
+/// place.
 ///
 /// One table holds a card's lines, so its bars are of one length: `LimitColumns` says how wide each column is. A name that
 /// is cut has it whole in its tooltip.
@@ -47,8 +48,10 @@ struct LimitRows: View {
             .fixedSize()
             .layoutValue(key: LimitTable.Cell.self, value: .reset)
         if let verdict = read?.verdict {
-            small(verdict)
-                .foregroundStyle(.secondary)
+            let warns = read?.runsOut != nil
+            Text(verdict)
+                .font((warns ? Tokens.Typography.warning : Tokens.Typography.captionFigures).font)
+                .foregroundStyle(warns ? .primary : .secondary)
                 .layoutValue(key: LimitTable.Cell.self, value: .verdict)
         }
     }

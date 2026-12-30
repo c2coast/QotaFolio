@@ -7,7 +7,7 @@ import SwiftUI
 /// person's name for the account, the plan, and a row for each limit as Kit says it at the panel's moment, with its
 /// verdict, and Kit's sentence when the newest asking brought no reading. A compact one is a line: the mark, the name,
 /// a note, and the bar and percent of the one limit Kit names for a line, with that limit's name under the bar when it is
-/// not the week, or the step the account waits for in their place. On a closed card a note that warns, "Back at" and
+/// not the week, or the step the account waits for in their place. On every face a note that warns, "Back at" and
 /// "runs out", has more weight than "As of", which only says how old a reading is. Nothing on it directs. Behind a click
 /// the card grows in place to show, under its rows, the account's week as the Ceiling graph with its two sentences, then
 /// its plan and spend, with its chrome pinned.
@@ -201,7 +201,7 @@ struct AccountCard: View {
                     .layoutPriority(face == .line ? 0 : 1)
                 if face == .line {
                     if let note = now.lineNote {
-                        self.note(note, warns: true)
+                        self.note(note)
                             .padding(.leading, 8)
                             .layoutPriority(1)
                             .transition(trade)
@@ -229,15 +229,16 @@ struct AccountCard: View {
     /// time, or the instant its last-known numbers were true at. Room is left for the `…` that floats beside it.
     @ViewBuilder private var headerNote: some View {
         HStack(spacing: 10) {
-            if let note = now.note { self.note(note, warns: face != .opened) }
+            if let note = now.note { self.note(note) }
             Color.clear.frame(width: PanelMetrics.glyphWell, height: 1)
         }
     }
 
     /// The note. One that warns has the name's ink and a heavier letter, so that it is told from a time without its
-    /// colour, while `warns` lets it: a closed card is read at a glance, and the opened one is read whole.
-    private func note(_ note: AccountNow.Note, warns: Bool) -> some View {
-        let warning = if case .warning = note { warns } else { false }
+    /// colour. It is the same on every face, because the header is one view and a warning that paled as its card
+    /// opened would read as a change in the account.
+    private func note(_ note: AccountNow.Note) -> some View {
+        let warning = if case .warning = note { true } else { false }
         return Text(note.words)
             .font((warning ? Tokens.Typography.warning : Tokens.Typography.note).font)
             .foregroundStyle(warning ? .primary : .secondary)

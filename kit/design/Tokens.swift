@@ -254,9 +254,9 @@ public enum Tokens {
         public static let chartTitle = TypeRole(size: 11, weight: .medium, monospacedDigits: false)
         /// A card's header note that only says a time, such as As of 21:37.
         public static let note = TypeRole(size: 11, weight: .medium, monospacedDigits: true)
-        /// A card's note when it warns, such as Back at 21:37 or runs out Thu 20:00. A step heavier than the
-        /// note, which it is told from by weight as well as by ink, because As of 21:37 stands in the same
-        /// place and only says a time.
+        /// A card's note when it warns, such as Back at 21:37 or runs out Thu 20:00, and a limit's verdict
+        /// that it runs out. A step heavier than the note, which it is told from by weight as well as by ink,
+        /// because As of 21:37 stands in the same place and only says a time.
         public static let warning = TypeRole(size: 11, weight: .semibold, monospacedDigits: true)
         /// The name of a compact card's limit, under its bar when it is not the week. The least of the four
         /// sizes, because the two share the 20 points of the line.
