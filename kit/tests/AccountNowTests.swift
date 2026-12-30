@@ -90,7 +90,7 @@ struct AccountNowTests {
         (0, "new-week-at-zero", false, nil),
     ] as [(Int, String, Bool, String?)])
     func lineNote(account: Int, moment: String, twelveHour: Bool, note: String?) {
-        #expect(Self.now(account, at: Self.at(moment), twelveHour: twelveHour).lineNote == note)
+        #expect(Self.now(account, at: Self.at(moment), twelveHour: twelveHour).lineNote == note.map(AccountNow.Note.warning))
     }
 
     /// The made-up account's week lasts with about 34% left (`HandAccount`), which a line does not say, and its
@@ -99,12 +99,30 @@ struct AccountNowTests {
     @Test("On a line, a limit that lasts says nothing, and last-known numbers say their time before any verdict")
     func lineNoteOfOldNumbers() {
         #expect(HandAccount.now().lineNote == nil)
-        #expect(HandAccount.now(HandAccount.signedOut).lineNote == "As of Wed 12:00")
+        #expect(HandAccount.now(HandAccount.signedOut).lineNote == .readAt("As of Wed 12:00"))
         #expect(HandAccount.now(HandAccount.signedIn, []).lineNote == nil)
         let moment = Self.at("after-banked-reset"), account = Record.signedIn[0]
         let asked = Asking(account: account.id, at: moment.addingTimeInterval(-60), trigger: .scheduled, took: .seconds(1), outcome: .noReading(.unavailable))
         let old = AccountNow(account, readings: Record.sent[0].filter { $0.at <= moment }, asked: asked, words: TimeWords(timeZone: Record.zone, now: moment))
-        #expect(old.lineNote == "As of Tue 23:42")
+        #expect(old.lineNote == .readAt("As of Tue 23:42"))
+    }
+
+    /// By hand: the week is the bar a person expects, so a line that shows it, spent or not, has no word. With no
+    /// week the first row is the model's week, else the session, and once the session's reset has passed at 14:00 its
+    /// empty bar is still the session's.
+    @Test("A line whose bar is the week has no word, and an account with no week names the limit it shows")
+    func lineWord() {
+        func word(_ limits: [SentReading.Limit], at now: Date = HandAccount.date(3, 12, 10)) -> String? {
+            HandAccount.now(HandAccount.signedIn, [HandAccount.reading(limits)], at: now).lineWord
+        }
+        let fable = SentReading.Limit(kind: .modelWeek("Fable"), used: 20, resets: HandAccount.date(5, 13, 0))
+        #expect(word([HandAccount.session(20), HandAccount.week(47)]) == nil)
+        #expect(word([HandAccount.session(20), HandAccount.week(100)]) == nil)
+        #expect(word([HandAccount.session(100), HandAccount.week(47)]) == "Session")
+        #expect(word([HandAccount.session(20), fable]) == "Fable")
+        #expect(word([HandAccount.session(20)]) == "Session")
+        #expect(word([HandAccount.session(20)], at: HandAccount.date(3, 14, 30)) == "Session")
+        #expect(word([]) == nil)
     }
 
     /// The first row alone speaks on a line: once the week's run-out time has passed with nothing read since, or

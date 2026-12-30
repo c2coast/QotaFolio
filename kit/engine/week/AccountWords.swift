@@ -2,7 +2,7 @@ import Foundation
 
 /// What the account now says as a whole, worked out from its standing and its reading, so that no
 /// surface words it: the standing's sentences, the step a person can take, the header's note, a
-/// line's row and note, and what VoiceOver says of the card.
+/// line's row, its word and its note, and what VoiceOver says of the card.
 extension AccountNow {
     /// What the standing says, a sentence each, in order. Empty while the account is read.
     public var sentences: [String] {
@@ -32,14 +32,14 @@ extension AccountNow {
         }
     }
 
-    /// The one thing the card's header says: when a used-up account is back, "Back at Thu 14:52", or
-    /// "Spent" when the provider named no time, else when last-known numbers were read, "As of Thu
-    /// 13:13". None otherwise.
-    public var note: String? {
+    /// The one thing the card's header says: the warning of when a used-up account is back, "Back at Thu
+    /// 14:52", or "Spent" when the provider named no time, else when last-known numbers were read, "As of
+    /// Thu 13:13". None otherwise.
+    public var note: Note? {
         if let usedUp {
-            return usedUp.back.map { "Back at \(words.day($0.instant))" } ?? "Spent"
+            return .warning(usedUp.back.map { "Back at \(words.day($0.instant))" } ?? "Spent")
         }
-        return lastKnown.map { "As of \($0.words)" }
+        return lastKnown.map { .readAt("As of \($0.words)") }
     }
 
     /// The one limit a card of one line shows: the spent limit that a used-up account waits for, else the account's
@@ -48,12 +48,19 @@ extension AccountNow {
         reading?.rows.first { $0.limit == usedUp?.limit } ?? reading?.rows.first
     }
 
-    /// The one thing a card of one line says beside its name: the header's note when there is one, else that the
-    /// line's limit runs out, and when: "runs out Thu 20:00". A limit that lasts says nothing on a line.
-    public var lineNote: String? {
+    /// Which limit a line's bar is, by the title of that limit's row, "Session". None when it is the week, so a bar
+    /// without a word is the week's, and none while there are no numbers.
+    public var lineWord: String? {
+        guard let lineRow, lineRow.limit != .week else { return nil }
+        return lineRow.title
+    }
+
+    /// The one thing a card of one line says beside its name: the header's note when there is one, else the warning
+    /// that the line's limit runs out, and when: "runs out Thu 20:00". A limit that lasts says nothing on a line.
+    public var lineNote: Note? {
         if let note { return note }
         guard case .read(let read)? = lineRow?.state else { return nil }
-        return read.runsOut
+        return read.runsOut.map(Note.warning)
     }
 
     /// What VoiceOver calls the card: "Personal, Anthropic".

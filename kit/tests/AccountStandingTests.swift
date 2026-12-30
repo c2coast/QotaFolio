@@ -85,7 +85,7 @@ struct AccountStandingTests {
         #expect(row.now.standing == row.standing)
         #expect(row.now.sentences == row.sentences)
         #expect(row.now.step == row.step)
-        #expect(row.now.note == row.note)
+        #expect(row.now.note == row.note.map(AccountNow.Note.readAt))
         #expect(row.now.spoken == row.spoken)
         #expect(row.now.label == "Work, ChatGPT")
         #expect(row.now.menuBar.fill?.left == row.fill)
@@ -116,7 +116,7 @@ struct AccountStandingTests {
     ] as [([SentReading.Limit], String?, String, String)])
     func usedUp(limits: [SentReading.Limit], note: String?, spoken: String, battery: String) {
         let now = HandAccount.now(HandAccount.signedIn, [HandAccount.reading(limits, plan: "Plus")])
-        #expect(now.note == note)
+        #expect(now.note == note.map(AccountNow.Note.warning))
         #expect(now.spoken.hasPrefix(spoken), "\(now.spoken)")
         #expect(now.menuBar.text == battery)
     }

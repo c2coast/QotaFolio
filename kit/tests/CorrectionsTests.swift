@@ -14,13 +14,13 @@ struct CorrectionsTests {
     @Test("A used-up account's header stops saying when it is back once that time has come")
     func backAtHasPassed() {
         let before = HandAccount.now(HandAccount.signedIn, Self.usedUp, at: HandAccount.date(3, 13, 59))
-        #expect(before.note == "Back at Wed 14:00")
+        #expect(before.note == .warning("Back at Wed 14:00"))
         let after = HandAccount.now(HandAccount.signedIn, Self.usedUp, at: HandAccount.date(3, 14, 0))
         #expect(after.note == nil)
         #expect(after.spoken == "\(Self.kept) Session, reset Wed 14:00, not read since.")
         // Signed out since, for days: the header says how old the numbers are.
         let signedOut = HandAccount.now(HandAccount.signedOut, Self.usedUp, at: HandAccount.date(4, 9, 0))
-        #expect(signedOut.note == "As of Wed 12:00")
+        #expect(signedOut.note == .readAt("As of Wed 12:00"))
         #expect(!signedOut.spoken.contains("Spent"))
     }
 
@@ -57,7 +57,7 @@ struct CorrectionsTests {
     func refusedWhileSignedIn() {
         let now = HandAccount.now(asked: HandAccount.failed(.signInRefused))
         #expect(now.sentences == ["No reading at Wed 12:05. The provider refused the sign-in."])
-        #expect(now.note == "As of Wed 12:00")
+        #expect(now.note == .readAt("As of Wed 12:00"))
     }
 
     @Test("An account that needs a sign-in has the empty outline in the menu bar, however the app found out",
@@ -86,7 +86,7 @@ struct CorrectionsTests {
     @Test("A used-up account that could not be reached says when it is back, and how old its numbers are to VoiceOver")
     func usedUpAndOld() {
         let now = HandAccount.now(HandAccount.signedIn, Self.usedUp, asked: HandAccount.failed(.unavailable))
-        #expect(now.note == "Back at Wed 14:00")
+        #expect(now.note == .warning("Back at Wed 14:00"))
         #expect(now.spoken == "Spent, back at Wed 14:00. \(Self.kept) Session, 100% used, resets Wed 14:00. "
             + "No reading at Wed 12:05. The provider could not be reached. Numbers as of Wed 12:00.")
     }
@@ -99,7 +99,7 @@ struct CorrectionsTests {
     ])
     func usedUpAndSignedOut(session: SentReading.Limit, row: String) {
         let now = HandAccount.now(HandAccount.signedOut, [HandAccount.reading([HandAccount.week(47), session])])
-        #expect(now.note == "As of Wed 12:00")
+        #expect(now.note == .readAt("As of Wed 12:00"))
         #expect(now.spoken == "\(Self.kept) \(row) Needs sign-in. Numbers as of Wed 12:00.")
     }
 }

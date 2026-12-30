@@ -6,9 +6,10 @@ import SwiftUI
 /// One account, one card, in one of three faces (`CardFace`). A regular card at rest is the provider's mark, the
 /// person's name for the account, the plan, and a row for each limit as Kit says it at the panel's moment, with its
 /// verdict, and Kit's sentence when the newest asking brought no reading. A compact one is a line: the mark, the name,
-/// a note, and the bar and percent of the one limit Kit names for a line, or the step the account waits for in their
-/// place. Nothing on it directs. Behind a click the card grows in place to show, under its rows, the account's week as
-/// the Ceiling graph with its two sentences, then its plan and spend, with its chrome pinned.
+/// a note, and the bar and percent of the one limit Kit names for a line, with that limit's name under the bar when it is
+/// not the week, or the step the account waits for in their place. A note that warns has more weight than "As of", which
+/// only says how old a reading is. Nothing on it directs. Behind a click the card grows in place to show, under its rows,
+/// the account's week as the Ceiling graph with its two sentences, then its plan and spend, with its chrome pinned.
 ///
 /// One header serves every face, so the mark and the name stay the same views while the card opens or the density
 /// changes: they move down together by the few points the header is taller, and the mark grows. Everything else belongs
@@ -179,7 +180,8 @@ struct AccountCard: View {
 
     /// The mark and the name, which every face has, and what one face says beside them. The name takes all the room that
     /// is free. On a line it gives way before the note and the state do, and on a regular card the plan gives way before
-    /// it. Its tooltip has it whole.
+    /// it. A name that is cut is cut in the middle, on every face, because two names that begin alike are told apart by
+    /// their ends. Its tooltip has it whole.
     ///
     /// The header is part of the face the card is carried by (`summary`).
     private var header: some View {
@@ -192,6 +194,7 @@ struct AccountCard: View {
                 Text(account.name)
                     .font(Tokens.Typography.title.font)
                     .lineLimit(1)
+                    .truncationMode(.middle)
                     .contentTransition(.opacity)
                     .help(account.name)
                     .layoutPriority(face == .line ? 0 : 1)
@@ -230,10 +233,14 @@ struct AccountCard: View {
         }
     }
 
-    private func note(_ words: String) -> some View {
-        Text(words)
-            .font(Tokens.Typography.note.font)
-            .foregroundStyle(.secondary)
+    /// The note. One that warns has the name's ink and a heavier letter, so that it is told from a time without its
+    /// colour. It has that weight on every face, because a warning that paled as its card opened would read as a change
+    /// in the account.
+    private func note(_ note: AccountNow.Note) -> some View {
+        let warning = if case .warning = note { true } else { false }
+        return Text(note.words)
+            .font((warning ? Tokens.Typography.warning : Tokens.Typography.note).font)
+            .foregroundStyle(warning ? .primary : .secondary)
             .lineLimit(1)
             .contentTransition(.numericText())
     }
@@ -244,7 +251,7 @@ struct AccountCard: View {
     @ViewBuilder private var lineState: some View {
         if now.step == nil {
             if let row = now.lineRow {
-                LineGauge(row: row)
+                LineGauge(row: row, word: now.lineWord)
             } else if now.standing == .waiting {
                 spinner
             } else if let sentence = now.sentences.first {
