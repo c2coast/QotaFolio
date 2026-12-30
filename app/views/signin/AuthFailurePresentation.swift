@@ -153,7 +153,7 @@ public nonisolated struct AuthFailurePresentation: Equatable, Sendable {
         case .signIn(.listenerUnavailable):
             return retryPresentation(
                 title: "Couldn't start the local sign-in listener",
-                detail: "Your browser had no way back to QotaFolio. Try again. If this persists, restart your Mac.",
+                detail: "Try again. If this persists, restart your Mac.",
                 actionTitle: "Try again",
                 steps: steps
             )
