@@ -229,8 +229,6 @@ final class ProductionAppRuntime {
             statusItem?.togglePanel()
         }
 
-        panelController.dismissalMonitor.escapeHandler = SignInWiring.escape(accountLifecycle)
-
         let uninstall = Uninstall(
             // The vault, not the Keychain store under it. "Uninstall QotaFolio…" ends the grants it
             // deletes, and the refresh token that ends one never leaves the vault -- so the vault
@@ -357,7 +355,9 @@ final class ProductionAppRuntime {
         started = true
         // The person uses QotaFolio while its panel is open, and while a sign-in waits on him in the browser, which is
         // then the active app: an install would quit the app under the sign-in.
-        updater?.start(inUse: { [store, accountLifecycle] in SignInWiring.inUse(store, accountLifecycle) })
+        updater?.start(inUse: { [store, accountLifecycle] in
+            UpdateHold.holds(panelIsOpen: store.isPanelVisible, step: accountLifecycle.activeFlow)
+        })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
         accountLifecycle.finishRemovals()

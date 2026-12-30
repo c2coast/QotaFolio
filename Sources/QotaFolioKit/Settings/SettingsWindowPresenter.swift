@@ -6,7 +6,7 @@ import SwiftUI
     /// The menu-bar panel, handed here by the composition root.
     ///
     /// The wiring goes both ways on this one assignment. Settings uses the panel to get it off
-    /// screen; the panel uses Settings to answer whether the add-account flow is somewhere else.
+    /// screen; the panel asks it who has the sign-in.
     /// Installing the back-reference here means the composition root states the relationship
     /// once, in this one assignment.
     @ObservationIgnored public weak var panel: (any PanelToggling)? {
@@ -28,7 +28,7 @@ import SwiftUI
     private let health: HealthBoard
     private let clock: AppClock
     private let browser: any BrowserOpening
-    /// What Settings does to the Mac. This class decides when, and in what order.
+    /// What Settings does to the Mac. This class calls it in its order.
     private let mac: SettingsMac
     /// The tab the window opens on the first time. The photographer opens one tab at a time.
     public var initialTab: SettingsTab = .general
@@ -78,14 +78,7 @@ import SwiftUI
         watchAppearance()
     }
 
-    /// True while the Settings window has the add-account flow on screen.
-    ///
-    /// The sheet's own presentation condition, plus the window being there to present it. Every
-    /// input is observable, so a SwiftUI body that reads this re-renders when the answer changes.
-    public var settingsIsPresentingAddFlow: Bool {
-        guard windowIsOnScreen else { return false }
-        return settingsPresentsAddFlow(addFlow.activeFlow, uninstallState: uninstall.state)
-    }
+    public var uninstallIsIdle: Bool { uninstall.state == .idle }
 
     public func present() {
         panel?.hide(reason: .supersededBySettings)

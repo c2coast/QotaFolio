@@ -36,35 +36,12 @@ public struct DeviceCodeStep: View {
     public var body: some View {
         Group {
             if surfaceIsOnScreen {
-                Countdown(secondsUntilExpiry) { date in
+                Countdown(Ticks.ofCode(from: .now, until: clock.macTime(of: expiresAt))) { date in
                     content(now: clock.time(ofMac: date))
                 }
             } else {
                 content(now: clock.now())
             }
-        }
-    }
-
-    /// One tick a second up to the expiry the provider set, and then no more.
-    ///
-    /// A periodic schedule never ends, so a periodic countdown would keep waking the process
-    /// every second after the code expired — redrawing the same "Code expired" for as long as the
-    /// surface stayed open, which on the Settings sheet is until the user dismisses it. The
-    /// sequence is lazy and unfolds from `expiresAt` itself; nothing is stored and nothing is
-    /// converted, so the schedule is as absolute as the deadline it counts to.
-    ///
-    /// It runs one entry past expiry on purpose. `ExplicitTimelineSchedule` does not render its
-    /// LAST entry — it uses it as the end of the one before — so a sequence that stopped at
-    /// expiry would never draw the expired state, and a user would read "Code expires in 0m 0s"
-    /// until they gave up. The trailing entry is that terminator, and an already-expired code
-    /// still gets its one render.
-    private var secondsUntilExpiry: UnfoldFirstSequence<Date> {
-        let expiresAt = clock.macTime(of: expiresAt)
-        var drewExpiredState = false
-        return sequence(first: Date.now) { previous in
-            guard !drewExpiredState else { return nil }
-            drewExpiredState = previous >= expiresAt
-            return previous.addingTimeInterval(1)
         }
     }
 

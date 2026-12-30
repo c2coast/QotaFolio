@@ -99,8 +99,9 @@ import Synchronization
             addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {}, updateAutomatically: {}, openAtLogin: {},
             openLoginItemsSettings: {}))
         health.closeFirstSteps()
+        controllerFlow = flow(of: "the panel's controller")
         controller = MenuBarPanelController(
-            catalog: catalog, store: store, addFlow: flow(of: "the panel's controller"), cardDensity: CardDensityChoice(defaults: defaults), mac: panelMac(),
+            catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: CardDensityChoice(defaults: defaults), mac: panelMac(),
             onPanelShown: {}, openSettings: { [weak self] in self?.presenter.present() },
             content: { [visibility, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
                 AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health)
@@ -108,8 +109,6 @@ import Synchronization
                     .opening(through: browser)
                     .environment(\.countdown, self?.countdown(in: .panel)))
             })
-        escapeFlow = flow(of: "the runtime's Escape")
-        controller.dismissalMonitor.escapeHandler = SignInWiring.escape(escapeFlow)
         settingsFlow = flow(of: "Settings", .settings)
         presenter = SettingsWindowPresenter(
             updater: StageUpdater(say: { _ in }), launchAtLogin: StageLoginItem(), catalog: catalog, addFlow: settingsFlow,
@@ -122,8 +121,9 @@ import Synchronization
     }
 
     private(set) var settingsFlow: HeardFlow!
-    /// The runtime's Escape holds it weakly, as it holds the coordinator.
-    private var escapeFlow: HeardFlow!
+    /// The panel's controller takes Escape and every other way out through one flow. The files name Escape's calls apart,
+    /// as the runtime's, which is where they came from when the files were first written.
+    private(set) var controllerFlow: HeardFlow!
 
     /// The coordinator as one part of the app reaches it.
     func flow(of who: String, _ place: Place? = nil) -> HeardFlow {
@@ -221,7 +221,7 @@ import Synchronization
     /// Whether an update waits, asked once the app is at rest. `Updater` asks at each change, in no set order beside the
     /// panel's controller.
     func settleUpdate() {
-        let waits = SignInWiring.inUse(store, coordinator)
+        let waits = UpdateHold.holds(panelIsOpen: store.isPanelVisible, step: coordinator.activeFlow)
         guard waits != updateWaits else { return }
         updateWaits = waits
         record.call("the runtime's hold: an update \(waits ? "waits" : "may install once QotaFolio is not the active app")")

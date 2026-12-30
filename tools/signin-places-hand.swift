@@ -169,7 +169,11 @@ extension Bench {
         try await happens("He presses Escape in \(place.rawValue).") {
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                        characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
-            guard let left = here.map({ $0.handler(key) }) ?? key else { return record.stands("the panel's monitor took the key") }
+            let controllers = controllerFlow.who
+            controllerFlow.who = "the runtime's Escape"
+            let passed = here.map { $0.handler(key) } ?? key
+            controllerFlow.who = controllers
+            guard let left = passed else { return record.stands("the panel's monitor took the key") }
             let took = window.performKeyEquivalent(with: left)
             record.stands(took ? "a button of \(place.rawValue) took the key" : "nothing in \(place.rawValue) took the key")
         }

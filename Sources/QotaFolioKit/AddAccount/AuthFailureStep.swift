@@ -48,7 +48,7 @@ public struct AuthFailureStep: View {
             // Nothing a user reads is derived from that bound — the copy and the enabled-state are
             // re-derived on every tick from the provider's absolute deadline and the clock.
             if surfaceIsOnScreen, case .waiting(let remainingSeconds)? = presentation.retryWindow {
-                Countdown(ticks(remainingSeconds)) { _ in
+                Countdown(Ticks.ofWait(from: .now, seconds: remainingSeconds)) { _ in
                     content(makePresentation(now: ContinuousClock.now))
                 }
             } else {
@@ -62,29 +62,6 @@ public struct AuthFailureStep: View {
         // the user is told about the first failure only; and a view that appears a second time
         // re-announces a failure already heard. The funnel answers "did a step arrive?", which is
         // the question, and it holds the whole flow to one announcement per arrival.
-    }
-
-    /// One tick a second for the seconds the gate has left, plus the one that re-enables it.
-    ///
-    /// A periodic schedule never ends, so a periodic countdown would keep waking the process
-    /// every second after the gate opened — for as long as the surface stayed open, which on the
-    /// Settings sheet is until the user dismisses it. The count is the gate's own remaining
-    /// seconds, not a second reading of the deadline, so there is no derived instant here to go
-    /// stale. It decides only when to stop asking: every value a user reads is re-derived on each
-    /// tick from the provider's absolute deadline and the clock.
-    ///
-    /// Two entries past the last changing number, not one. `ExplicitTimelineSchedule` does not
-    /// render its LAST entry — it uses it as the end of the one before — so one of the two is
-    /// the render that re-enables Try again and the other is the terminator that lets it happen.
-    /// A schedule that stopped at zero would leave the button dead with the gate open: a stuck
-    /// countdown.
-    private func ticks(_ remainingSeconds: Int64) -> UnfoldFirstSequence<Date> {
-        var remaining = remainingSeconds + 1
-        return sequence(first: Date.now) { previous in
-            guard remaining > 0 else { return nil }
-            remaining -= 1
-            return previous.addingTimeInterval(1)
-        }
     }
 
     private func makePresentation(now: ContinuousClock.Instant) -> AuthFailurePresentation {

@@ -47,35 +47,6 @@ import SwiftUI
     }
 }
 
-/// Which surface is holding the add flow, as the panel has to decide it.
-///
-/// **Three answers, and the third is the one a Bool cannot give.** "Is this panel holding the
-/// flow?" and "is the other surface holding it?" are not each other's negation: no flow is a real
-/// third state, and answering the second question with the first question's `false` is how a panel
-/// hands a flow to a surface that has nothing to show.
-///
-/// The order of the two facts is the point. Whether there is a flow is asked first, which is the
-/// panel's own knowledge. Whether the Settings window has it is the other surface's report about
-/// itself, and it decides only which of two surfaces holds a flow that exists at all.
-nonisolated enum AddFlowSurface: Equatable, Sendable {
-    /// This panel is drawing the flow, and it is what a browser sends the user back to.
-    case thisPanel
-    /// The Settings sheet is drawing it, so a handover has somewhere to arrive.
-    case otherSurface
-    /// No flow is open. There is nothing to hand over and nothing to come back to.
-    case noSurface
-}
-
-/// The rule `panelPresentsAddFlow` and `settingsPresentsAddFlow` each state from one side, said
-/// once with all three of its answers.
-nonisolated func surfaceHoldingAddFlow(
-    _ flow: AccountFlowPhase?,
-    settingsIsPresentingAddFlow: Bool
-) -> AddFlowSurface {
-    guard flow != nil else { return .noSurface }
-    return settingsIsPresentingAddFlow ? .otherSurface : .thisPanel
-}
-
 @MainActor public final class MenuBarPanelController<Content: View>: PanelToggling {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
@@ -89,10 +60,11 @@ nonisolated func surfaceHoldingAddFlow(
         any AddFlowPresenting
     ) -> Content
 
-    /// What the panel does to the Mac. This class decides when, and in what order.
+    /// What the panel does to the Mac. This class calls it in its order, and the rules in `app/views/signin/place/` decide
+    /// what a sign-in moves.
     private let mac: PanelMac
     private let panel = MenuBarPanel()
-    let monitor: PanelDismissalMonitor
+    private let monitor: PanelDismissalMonitor
     private let panelObserver = PanelWindowObserver()
     private weak var anchorButton: NSStatusBarButton?
 
@@ -131,8 +103,8 @@ nonisolated func surfaceHoldingAddFlow(
     /// `AccountPromptState`.
     let accountPrompt = AccountPromptState()
 
-    /// The flow phase this controller last saw, so it can tell one transition from another.
-    private var lastObservedFlowPhase: AccountFlowPhase?
+    /// What moves when the step of the sign-in changes. It keeps the step this controller last saw.
+    private var moves: SignInMoves
     private let flowObserver: PanelFlowObserver
 
     public init(
@@ -158,38 +130,16 @@ nonisolated func surfaceHoldingAddFlow(
         self.onPanelShown = onPanelShown
         self.openSettingsAction = openSettings
         self.contentFactory = content
+        self.moves = SignInMoves(from: addFlow.activeFlow)
         self.flowObserver = PanelFlowObserver(addFlow: addFlow)
         // `NSWindow.delegate` is a weak reference and the observer is owned here, so this
         // observation owns no resource and needs no teardown. It is how the controller learns that
-        // AppKit removed the panel without routing through `hide`.
+        // AppKit removed the panel by itself.
         panelObserver.onPanelWindowChanged = { [weak self] in
             self?.disarmDismissalMonitorIfPanelLeftScreen()
         }
         panel.delegate = panelObserver
 
-        // Escape's innermost claimant. The composition root installs the outer one — the live add
-        // flow — on the same monitor, and the monitor tries this one first, so the question
-        // nearest the user is the one Escape answers. It declines while THIS PANEL renders a
-        // flow, because a flow outranks a prompt in the panel's body and Escape must answer what
-        // is on screen. A flow the Settings sheet has is not on this screen, so the prompt below
-        // it is what Escape answers.
-        monitor.panelEscapeClaimant = { [weak self] in
-            guard let self,
-                  !self.panelPresentsTheAddFlow,
-                  self.accountPrompt.prompt != nil
-            else { return false }
-            self.accountPrompt.clear()
-            return true
-        }
-
-        // And the outer claimant may only speak for a flow this panel is showing. It cancels or
-        // acknowledges `addFlow` directly, so without this an Escape pressed on a panel full of
-        // quota numbers would reach into the Settings sheet the user was not even looking at.
-        monitor.addFlowIsOnThePanel = { [weak self] in
-            self?.panelPresentsTheAddFlow ?? false
-        }
-
-        lastObservedFlowPhase = addFlow.activeFlow
         flowObserver.onFlowPhaseChanged = { [weak self] in
             self?.flowPhaseDidChange()
         }
@@ -200,30 +150,8 @@ nonisolated func surfaceHoldingAddFlow(
         mac.isShown(panel)
     }
 
-    /// Which surface is holding the add flow right now.
-    ///
-    /// One reading of one rule, for every decision this controller makes about the flow. The panel
-    /// asks it two ways — "am I the one drawing this?" below, and "who is?" on the two paths that
-    /// move the flow between surfaces — and both are this one value.
-    var addFlowSurface: AddFlowSurface {
-        surfaceHoldingAddFlow(
-            addFlow.activeFlow,
-            settingsIsPresentingAddFlow: settingsAddFlowSurface?.settingsIsPresentingAddFlow ?? false
-        )
-    }
-
-    /// Whether the add-account flow is on the panel rather than in the Settings sheet.
-    ///
-    /// One surface presents the flow at a time and the sheet wins; see `panelPresentsAddFlow`.
-    /// Everything the panel does about the flow — refusing a browser click, letting Escape reach
-    /// it, retiring a failure the user dismissed — is about the flow **this** surface is showing.
-    ///
-    /// Read positively at every call site, and that is why a Bool is enough here: it is asked to
-    /// admit an action about a flow the panel is drawing, never to conclude anything from its own
-    /// `false`. What its `false` does not say is who else has it, or whether anyone does.
-    var panelPresentsTheAddFlow: Bool {
-        addFlowSurface == .thisPanel
-    }
+    /// Who has the sign-in right now.
+    private var signInPlace: SignInPlace? { .having(addFlow, beside: settingsAddFlowSurface) }
 
     /// Whether the process-wide event monitors are installed right now.
     ///
@@ -231,10 +159,6 @@ nonisolated func surfaceHoldingAddFlow(
     /// off screen by the system — Mission Control, Expose, a space change — without any call into
     /// this controller, and conflating the two would let the monitors outlive the panel.
     private(set) var dismissalMonitorIsArmed = false
-
-    public var dismissalMonitor: any EscapeInterceptable {
-        monitor
-    }
 
     public func togglePanel(relativeTo button: NSStatusBarButton) {
         if isPanelShown {
@@ -275,6 +199,11 @@ nonisolated func surfaceHoldingAddFlow(
         mac.place(panel, anchoredToTheButton ? button : nil)
         armDismissalMonitor(statusButton: button)
         mac.light(button, true)
+        orderFront()
+    }
+
+    /// Puts the panel in front. On screen already, this is what moves it onto the space a browser is full-screen on.
+    private func orderFront() {
         if takesKeyboardFocus {
             mac.showWithKeyboard(panel)
         } else {
@@ -307,179 +236,50 @@ nonisolated func surfaceHoldingAddFlow(
     }
 
     public func hide(reason: PanelDismissReason) {
-        // The reason is read, and exactly one reason is refused.
-        //
-        // `.outsideApplicationClick` is the global mouse monitor firing because the user clicked
-        // in another application. While this panel is showing an account flow that other
-        // application is a browser this app opened, on a page this app sent the user to, and the
-        // click is part of the transaction rather than a dismissal of it. The panel is then the
-        // surface that flow has: it is where a device code is displayed and where a browser
-        // sign-in reports its progress, and the app has no Dock icon, no window and no
-        // Cmd-Tab entry to return to once it is gone. Every other reason dismisses — including a
-        // click on this app's own Settings window, which is a deliberate move elsewhere.
-        //
-        // A flow the Settings sheet is showing does not hold the panel open. That sheet is the
-        // surface the browser sends the user back to, and this panel is in front of quota numbers.
-        if reason == .outsideApplicationClick, panelPresentsTheAddFlow {
-            return
-        }
+        // Asked before the panel goes, because it is about what the panel shows as he leaves it.
+        let leaving = PanelLeaving.by(reason, place: signInPlace, step: addFlow.activeFlow, panelIsShown: isPanelShown)
+        guard case .goes(let putAway, let clearsFailure) = leaving else { return }
 
-        // Answered before the panel goes, because the question is about the surface the user was
-        // looking at when they made this gesture. Both halves matter: the gesture has to be the
-        // user putting the panel away, and the failure has to be one this panel was showing. A
-        // rate-limit countdown the user is reading in Settings is not retired by a glance at the
-        // menu bar.
-        let userDismissedAFailure = panelDismissalAcknowledgesFailure(reason)
-            && panelPresentsTheAddFlow
-            && isTerminalFailure(addFlow.activeFlow)
-
-        // Disarming is unconditional. The monitors belong to this controller, not to the panel, so
-        // releasing them must not depend on the panel still being on screen. A `.transient` panel
-        // the system already removed would otherwise leave a global mouse monitor and an app-wide
-        // Escape interceptor running behind it.
+        // The monitors belong to this controller and not to the panel, so they are released whether or not the panel is
+        // still on screen.
         releasePanelResidue()
+        if putAway { mac.putAway(panel) }
+        if clearsFailure { addFlow.acknowledgeFailure() }
+    }
 
-        if isPanelShown {
-            mac.putAway(panel)
+    /// Escape, pressed in the panel.
+    private func escape() {
+        switch PanelEscape.pressed(place: signInPlace, step: addFlow.activeFlow, asksQuestion: accountPrompt.prompt != nil) {
+        case .clearsFailure: addFlow.acknowledgeFailure()
+        case .cancelsSignIn: addFlow.cancelActiveFlow()
+        case .dropsQuestion: accountPrompt.clear()
+        case .closesPanel: hide(reason: .escape)
         }
-
-        // Last, so the flow is cleared behind a panel that has already left the screen rather than
-        // in front of a user watching the failure step blink out into an account list.
-        if userDismissedAFailure {
-            addFlow.acknowledgeFailure()
-        }
     }
 
-    private nonisolated func isTerminalFailure(_ phase: AccountFlowPhase?) -> Bool {
-        if case .some(.failed) = phase { return true }
-        return false
-    }
-
-    /// The moment a browser hands the transaction back, as the panel sees it.
-    ///
-    /// Two moments, and the second is the same fact seen earlier. A flow that has just begun
-    /// on the OTHER surface is a flow this panel has handed over, and the panel goes
-    /// with it. Without that, pressing Add Account in the panel while Settings is open leaves the
-    /// panel sitting there answering with the account list the user already had, while the naming
-    /// step they asked for is in a window behind it.
-    func flowPhaseDidChange() {
-        let previous = lastObservedFlowPhase
-        let current = addFlow.activeFlow
-        lastObservedFlowPhase = current
-
-        // A flow that has just begun, on a surface that is not this one. Both facts
-        // are in `addFlowSurface`, which reads the phase this line already put in `current`.
-        if previous == nil, addFlowSurface == .otherSurface {
-            handTheFlowToItsSurface()
-            return
-        }
-
-        guard Self.isBrowserHandback(from: previous, to: current) else { return }
-        presentAfterBrowserHandback()
-    }
-
-    /// Gives the flow to the surface that has it, and leaves the screen doing it.
-    ///
-    /// **The panel hides itself as it hands over.** A user who presses Add Account here while
-    /// Settings is open pressed a button on one surface and meets their naming step on another,
-    /// and the panel leaving is what marks the handover. It needs no word on the button and no
-    /// caption underneath it, because it is a movement this app already performs and the user has
-    /// already been taught: Settings hides the panel whenever it opens, and a flow that starts
-    /// here and lands there is that same movement seen from the other end.
-    ///
-    /// The reason is `.supersededBySettings`, which is the reason `SettingsWindowPresenter` gives
-    /// for the very same movement. It says the app is moving the flow rather than ending it, and
-    /// that is exactly what is happening: nothing the panel was showing has been answered, and the
-    /// phase the user started is waiting for them on the sheet. On this path the six reasons would
-    /// in fact all behave alike — `hide` retires a failure only when the panel is the surface
-    /// showing it, and by definition it is not showing this one — so the reason is chosen for what
-    /// it says rather than for what it does, and this is the only thing it could honestly say.
-    ///
-    /// Hiding first and bringing the other surface forward second is `present()`'s own order, so a
-    /// handover looks the same whichever side starts it. `present()` asks for the same dismissal
-    /// again on its way past; a panel already off screen answers it by doing nothing.
-    private func handTheFlowToItsSurface() {
-        hide(reason: .supersededBySettings)
-        settingsAddFlowSurface?.bringAddFlowSurfaceForward()
-    }
-
-    /// True when a flow that was waiting on a browser is not waiting any more.
-    ///
-    /// Both kinds of sign-in pass through here. A browser sign-in's loopback listener receives the
-    /// callback and the flow leaves `.waitingInBrowser`; a device code's poll succeeds and the flow
-    /// leaves `.awaitingDeviceCode`. A denial counts too — the listener answers the browser with
-    /// "Authorization was denied. You can return to QotaFolio", and a promise of a return is a
-    /// promise whether the answer was yes or no.
-    ///
-    /// A flow the user cancelled does not count. Cancelling is done from the panel, so the panel
-    /// is already in front of them, and a cancelled flow has no phase.
-    ///
-    /// This answers **when**, and only when. Where the user is put afterwards is
-    /// `addFlowSurface`'s question.
-    nonisolated static func isBrowserHandback(
-        from previous: AccountFlowPhase?,
-        to current: AccountFlowPhase?
-    ) -> Bool {
-        switch previous {
-        case .waitingInBrowser?, .awaitingDeviceCode?:
+    /// The step of the sign-in is another one, seen after the turn in which it changed.
+    private func flowPhaseDidChange() {
+        let panelNow = PanelNow(isShown: isPanelShown, canOpen: lastAnchorButton != nil, takesKeyboard: takesKeyboardFocus)
+        switch moves.see(addFlow.activeFlow, in: signInPlace, panel: panelNow) {
+        case .nothing:
             break
-        default:
-            return false
-        }
-
-        switch current {
-        case .exchanging?, .storing?, .failed?:
-            return true
-        default:
-            return false
-        }
-    }
-
-    /// Gives the user back the surface the browser told them to return to.
-    ///
-    /// This is the one place in the panel that activates the application, and it is the only place
-    /// that should. Activating on an ordinary open would take focus away from whatever the user
-    /// was typing in every time they glanced at their quota — a worse defect than the one this
-    /// repairs. Here the user has just finished a page this app opened, that page has just told
-    /// them to come back, and there is nothing else to come back to: the app is an accessory with
-    /// no Dock icon, and behind a full-screen browser even the menu-bar glyph is off screen.
-    ///
-    /// Which surface they are given back is decided by which surface has the flow, and that is a
-    /// question with three answers rather than two. `isBrowserHandback` above says the moment has
-    /// come; `addFlowSurface` says where to send them, or that there is nowhere to send them.
-    private func presentAfterBrowserHandback() {
-        switch addFlowSurface {
-        case .otherSurface:
-            // The user is being returned to the sign-in, and the sign-in is in the Settings sheet
-            // rather than here. Showing this panel would put quota numbers in front of the result
-            // the provider's page just promised them, with the result itself behind it — and a
-            // panel they reopened during the browser trip is already doing that, so it goes.
-            handTheFlowToItsSurface()
-
-        case .noSurface:
-            // The flow is over, so there is nowhere to send the user and nothing to bring forward.
-            break
-
-        case .thisPanel:
-            if !isPanelShown, let button = lastAnchorButton {
-                show(relativeTo: button)
-            }
+        case .toSettings:
+            hide(reason: .supersededBySettings)
+            settingsAddFlowSurface?.bringAddFlowSurfaceForward()
+        case .toPanel(let opens, let activates):
+            if opens, let lastAnchorButton { show(relativeTo: lastAnchorButton) }
             guard isPanelShown else { return }
-            // Ordering front is what moves a `.moveToActiveSpace` panel onto the space the browser
-            // was full-screen on.
-            if takesKeyboardFocus {
-                mac.activate()
-                mac.showWithKeyboard(panel)
-            } else {
-                mac.showWithoutKeyboard(panel)
-            }
+            if activates { mac.activate() }
+            orderFront()
         }
     }
 
     private func armDismissalMonitor(statusButton: NSStatusBarButton) {
-        monitor.start(panel: panel, statusButton: statusButton) { [weak self] reason in
+        monitor.start(panel: panel, statusButton: statusButton, escape: { [weak self] in
+            self?.escape()
+        }, dismiss: { [weak self] reason in
             self?.hide(reason: reason)
-        }
+        })
         dismissalMonitorIsArmed = true
     }
 
@@ -488,7 +288,7 @@ nonisolated func surfaceHoldingAddFlow(
         dismissalMonitorIsArmed = false
     }
 
-    /// Releases the monitors if the panel has left the screen.
+    /// Lets go of the panel if macOS has taken it off the screen.
     ///
     /// AppKit calls this controller's window-delegate methods when the panel resigns key or changes
     /// occlusion state, which is what happens when the system removes a `.transient` window. The
@@ -497,12 +297,11 @@ nonisolated func surfaceHoldingAddFlow(
         guard dismissalMonitorIsArmed else { return }
         Task { @MainActor [weak self] in
             guard let self, self.dismissalMonitorIsArmed, !self.isPanelShown else { return }
-            self.releasePanelResidue()
+            self.hide(reason: .takenByMacOS)
         }
     }
 
     /// Releases everything the controller holds on the panel's behalf once the panel is off screen.
-    /// Shared by `hide` and by the AppKit path where the system removed the panel for us.
     private func releasePanelResidue() {
         disarmDismissalMonitor()
         // The prompt lasts exactly as long as the user's ability to answer it. The hosting

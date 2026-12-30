@@ -12,11 +12,6 @@ private struct OpenQotaFolioSettingsKey: EnvironmentKey {
     static let defaultValue: OpenSettings = {}
 }
 
-/// A build with no Settings window has one surface, and that surface presents every flow.
-private struct SettingsIsPresentingAddFlowKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 public extension EnvironmentValues {
     /// Whether the surface rendering this view is on screen.
     ///
@@ -39,16 +34,11 @@ public extension EnvironmentValues {
         get { self[OpenQotaFolioSettingsKey.self] }
         set { self[OpenQotaFolioSettingsKey.self] = newValue }
     }
+}
 
-    /// Whether the Settings window has the add-account flow on screen.
-    ///
-    /// The panel's subtree reads this to know whether the flow is its to draw. It is not the same
-    /// question as `surfaceIsOnScreen`: that one asks whether a rendering is being looked at, and
-    /// this one asks whose rendering it is. See `panelPresentsAddFlow`.
-    var settingsIsPresentingAddFlow: Bool {
-        get { self[SettingsIsPresentingAddFlowKey.self] }
-        set { self[SettingsIsPresentingAddFlowKey.self] = newValue }
-    }
+extension EnvironmentValues {
+    /// Who has the sign-in, which `PanelRoot` says and the panel's body draws by.
+    @Entry var signInPlace: SignInPlace?
 }
 
 public struct PanelRoot<Content: View>: View {
@@ -109,9 +99,8 @@ public struct PanelRoot<Content: View>: View {
             // That is why the panel has to answer, and the store's own visibility flag is the
             // answer.
             .environment(\.surfaceIsOnScreen, store.isPanelVisible)
-            // Read here, inside `body`, so the panel re-renders when Settings takes the flow or
-            // gives it back. Both surfaces stay live and only one of them draws the flow.
-            .environment(\.settingsIsPresentingAddFlow, settingsIsPresentingAddFlow)
+            // Read here, inside `body`, so the panel is drawn again when Settings takes the sign-in or gives it back.
+            .environment(\.signInPlace, .having(addFlow, beside: settingsAddFlowSurface()))
             .environment(\.openQotaFolioSettings, openSettingsAction)
             // The panel's own prompt, handed to the whole subtree from the object that owns the
             // panel's lifetime. Nothing below has to carry it, and nothing below outlives it.
@@ -152,10 +141,5 @@ public struct PanelRoot<Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("QotaFolio")
             .accessibilityIdentifier(AXIdentifiers.panel)
-    }
-
-    /// Whether the Settings window has the flow, asked fresh on every render.
-    private var settingsIsPresentingAddFlow: Bool {
-        settingsAddFlowSurface()?.settingsIsPresentingAddFlow ?? false
     }
 }

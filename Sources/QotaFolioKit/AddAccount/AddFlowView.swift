@@ -6,23 +6,8 @@ public struct AddFlowView: View {
 
     @State private var name = ""
     @State private var selectedProvider: Provider = Provider.all[0]
-    /// The sentence this view has already spoken about the flow that is running.
-    ///
-    /// The SENTENCE, not the phase. One device code can arrive twice, with the same code and a
-    /// deadline a few seconds further out: two phases, not equal, while the user's code has not
-    /// changed — so a phase-keyed record would spell the same nine characters at them a second
-    /// time. What must not repeat is what they hear, so that is what is recorded. A phase
-    /// that changes without changing what there is to say is not an arrival.
-    ///
-    /// The two triggers below can both fire for one arrival; this is what makes them produce one
-    /// sentence rather than two. It is the shape `consumeConnectedAnnouncement` gave the connected
-    /// announcement, for the same reason and under the same rule: one arrival, exactly one
-    /// announcement, never zero and never stale.
-    ///
-    /// It is deliberately NOT cleared when the panel is hidden. A user who hides the panel and
-    /// opens it again on the same step has already been told what that step is, and saying it
-    /// again on every look is the running commentary this funnel exists to avoid.
-    @State private var announcedArrival: String?
+    /// What this view has said of the sign-in. The two triggers below can both fire for one arrival, and it is said once.
+    @State private var spoken = SpokenArrival()
 
     /// Whether this rendering of the flow is the one the user can see.
     ///
@@ -51,7 +36,7 @@ public struct AddFlowView: View {
         // surface comes on screen holding a step it has not spoken. The second is not decoration:
         // a browser hand-back re-presents a panel the system had taken off screen, and the failure
         // it hands back is the announcement in this flow a user can least afford to miss.
-        // `announcedArrival` makes whichever fires first the only one that speaks.
+        // `spoken` makes whichever fires first the only one that speaks.
         .onChange(of: addFlow.activeFlow, initial: true) { _, _ in
             announceArrivalIfNeeded()
         }
@@ -78,23 +63,10 @@ public struct AddFlowView: View {
     /// So the sentence is announced, the layout change says the elements under them are new, and
     /// where they go next stays theirs.
     private func announceArrivalIfNeeded() {
-        // A flow that is over takes its record with it, so the next add starts with nothing said.
-        // Above the surface guard on purpose: the record is about the flow, not about who is
-        // looking at it, and a flow that ended while the panel was hidden must not silence the
-        // next one's first step.
-        guard let phase = addFlow.activeFlow else {
-            announcedArrival = nil
-            return
+        let arrival = spoken.sentence(at: addFlow.activeFlow, onScreen: surfaceIsOnScreen) {
+            addFlowArrivalAnnouncement($0, provider: flowProvider, now: ContinuousClock.now)
         }
-        // A rendering nobody can see says nothing. Both surfaces stay live; only one is on screen.
-        guard surfaceIsOnScreen else { return }
-        guard let arrival = addFlowArrivalAnnouncement(
-            phase,
-            provider: flowProvider,
-            now: ContinuousClock.now
-        ) else { return }
-        guard arrival != announcedArrival else { return }
-        announcedArrival = arrival
+        guard let arrival else { return }
 
         AccessibilityAnnouncer.layoutChanged()
         AccessibilityAnnouncer.announce(arrival)

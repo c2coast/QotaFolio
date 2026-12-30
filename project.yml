@@ -1112,7 +1112,7 @@ targets:
 
   # tools/signin-places: what the app calls when a sign-in shows, gives way and comes forward, written down from the real
   # controllers with no window on screen. It goes when the landing it serves is done, as its head says. Built and linked as
-  # views-tool is, for the same reasons. It compiles one file of the app target, which nothing can link.
+  # views-tool is, for the same reasons.
   signin-places-tool:
     templates: [Tool]
     sources:
@@ -1122,7 +1122,6 @@ targets:
       - tools/signin-places-scenes.swift
       - tools/signin-places-ways.swift
       - tools/signin-places-world.swift
-      - Sources/App/Composition/Production/SignInWiring.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }

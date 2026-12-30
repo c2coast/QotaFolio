@@ -23,10 +23,8 @@ public struct PanelContentView: View {
     private let opened: AccountID?
 
     @Environment(\.openQotaFolioSettings) private var openSettings
-    /// Whether the flow is on the other surface. See `panelPresentsAddFlow` for the rule; the
-    /// short version is that the Settings sheet is modal and this panel is a glance surface, so a
-    /// user who opens the panel while a flow is up in Settings gets the quota they came for.
-    @Environment(\.settingsIsPresentingAddFlow) private var settingsIsPresentingAddFlow
+    /// Who has the sign-in. The panel draws it only when the panel has it.
+    @Environment(\.signInPlace) private var signInPlace
     /// The panel's prompt. See `AccountPromptState` for why it is the panel's and not this view's.
     @Environment(AccountPromptState.self) private var accountPrompt
     /// The scrolling of the cards, which one of them asks to show it when it opens.
@@ -92,10 +90,7 @@ public struct PanelContentView: View {
     @ViewBuilder private var content: some View {
         switch panelBody(
             loadState: catalog.loadState,
-            signInPlace: panelPresentsAddFlow(
-                addFlow.activeFlow,
-                settingsIsPresentingAddFlow: settingsIsPresentingAddFlow
-            ) ? .panel : nil,
+            signInPlace: signInPlace,
             hasAccountPrompt: promptedAccount(accountPrompt.prompt, in: presentedAccounts) != nil,
             accountCount: catalog.accounts.count,
             visibleAccountCount: presentedAccounts.count
@@ -232,12 +227,10 @@ public struct PanelContentView: View {
         guard store.isPanelVisible,
               let accountID = addFlow.consumeConnectedAnnouncement()
         else { return }
-        guard visibility.isVisible(accountID) else { return }
-
-        let accountName = catalog.accounts.first(where: { $0.id == accountID })?.name
-            ?? "Account"
+        let name = catalog.accounts.first { $0.id == accountID }?.name
+        guard let sentence = ConnectedWord.sentence(of: name, isHidden: !visibility.isVisible(accountID), in: .panel) else { return }
         AccessibilityAnnouncer.layoutChanged()
-        AccessibilityAnnouncer.announce("\(accountName) connected")
+        AccessibilityAnnouncer.announce(sentence)
     }
 
     private func announceManualRefreshIfNeeded() {

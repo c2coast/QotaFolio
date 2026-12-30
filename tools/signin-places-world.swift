@@ -64,7 +64,7 @@ enum Place: String, CaseIterable {
 /// views of a place.
 @MainActor @Observable final class HeardFlow: AddFlowPresenting {
     @ObservationIgnored private let flow: AccountLifecycleCoordinator
-    @ObservationIgnored private let who: String
+    @ObservationIgnored var who: String
     @ObservationIgnored private let place: Place?
     @ObservationIgnored private let record: Record
     @ObservationIgnored private let name: (AccountID) -> String
