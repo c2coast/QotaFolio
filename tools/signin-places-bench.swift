@@ -56,6 +56,9 @@ import Synchronization
     /// The room that the slab has on the screen, where a scenario needs the app's own function to place the window, or nil for a
     /// window that is high enough for anything.
     var room: Double?
+    /// The frame that the app's own function sets for the panel's window at this showing, told where the batteries are by the
+    /// scenario. It is read from a window with nothing in it, which nothing can make higher.
+    private(set) var setFrame: NSRect?
     private var updateWaits = false
     /// The batteries' button, in a window of its own that no screen shows and that is wider than the button, so that a click can
     /// be in the window and beside the button.
@@ -164,8 +167,13 @@ import Synchronization
             isShown: { [weak self] _ in self?.panelIsShown ?? false },
             place: { [weak self] panel, button, ceiling, rowShows in
                 self?.panel = panel
-                if let room = self?.room {
-                    HeldScreen.whileRoomIs(room, under: button) { PanelMac.live.place(panel, button, ceiling, rowShows) }
+                if let self, let room = self.room {
+                    let empty = MenuBarPanel()
+                    HeldScreen.whileRoomIs(room, under: button) {
+                        PanelMac.live.place(empty, button, SlabCeiling(), self.batteriesAre.now.showsRowInPanel)
+                        PanelMac.live.place(panel, button, ceiling, rowShows)
+                    }
+                    self.setFrame = empty.frame
                 } else {
                     panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: 900))
                 }

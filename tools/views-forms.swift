@@ -20,8 +20,10 @@ struct PanelForm {
     var batteriesAreHidden = false
     /// Whether the first card's sign-in vanished while the app ran.
     var setupIsBroken = false
+    /// Whether nothing on the Mac is set up yet, so that the panel shows its first steps.
+    var showsFirstSteps = false
 
-    static let flags = "--compact, --open, --room, --batteries-at, --batteries-hidden and --broken-setup"
+    static let flags = "--compact, --open, --room, --batteries-at, --batteries-hidden, --broken-setup and --first-steps"
 
     /// The screen that the picture shows from its top to its end. Without one the picture ends a little below the slab.
     @MainActor var screen: ScreenWithADock? {
@@ -32,6 +34,7 @@ struct PanelForm {
     /// What the picture is called. The panel as it opens on a new Mac is `panel`, which README.md shows.
     var name: String {
         "panel" + (density == .compact ? "-compact" : "") + (batteriesAreHidden ? "-batteries-hidden" : "") + (setupIsBroken ? "-broken-setup" : "")
+            + (showsFirstSteps ? "-first-steps" : "")
             + (opened.map { "-open-\($0)" } ?? "") + (room.map { "-room-\(Int($0))" } ?? "") + (batteriesAt.map { "-batteries-at-\(Int($0))" } ?? "")
     }
 
@@ -56,6 +59,7 @@ struct PanelForm {
         batteriesAt = try number("--batteries-at", "how far the batteries' middle is from the screen's left, in points").map(Double.init)
         batteriesAreHidden = has("--batteries-hidden")
         setupIsBroken = has("--broken-setup")
+        showsFirstSteps = has("--first-steps")
         if let unknown = arguments.first(where: { $0.hasPrefix("--") }) { throw Usage(says: "there is no flag \(unknown)") }
         if name != PanelForm().name, arguments.first != PictureSet.panel.rawValue { throw Usage(says: "\(Self.flags) are for the set panel") }
         if let batteriesAt, batteriesAreHidden || batteriesAt > Desktop.size.width {
@@ -92,7 +96,7 @@ struct PanelForm {
     ///
     /// Then the window says that it is on screen, though it is not. SwiftUI makes a window as high as its content at the least.
     /// The content asks for no more than it was told, so nothing grows. Were it to ask for more again, the picture would show
-    /// the window past the Dock: AppKit keeps the top of a window that says it is on screen, and lets it grow downward.
+    /// a longer slab: AppKit keeps the top of a window that says it is on screen, and lets it grow downward.
     func show(_ window: UnseenPanel, under ceiling: SlabCeiling) {
         let asked = class_getInstanceMethod(NSScreen.self, #selector(getter: NSScreen.visibleFrame))!
         let answer: @convention(block) (AnyObject) -> NSRect = { [visible] _ in visible }
@@ -165,13 +169,14 @@ enum StripForm: CaseIterable {
 }
 
 /// The panel over the wallpaper, under the menu bar's batteries, with `typed` in place of the text of its field.
-@MainActor func paintPanel(_ launched: Launched, _ content: some View, form: PanelForm = PanelForm(), ceiling: SlabCeiling = SlabCeiling(),
+@MainActor func paintPanel(_ launched: Launched, _ content: some View, form: PanelForm = PanelForm(), ceiling: SlabCeiling? = nil,
                            typed: String? = nil, dark: Bool, to file: URL) async throws -> Bool {
     let hosting = NSHostingController(rootView: content)
     let panel = UnseenPanel(content: hosting)
     panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     let shadow = PanelLayout.shadowRoom, host = hosting.view, screen = form.screen
     if let screen {
+        guard let ceiling else { throw Usage(says: "a panel on a screen needs the ceiling that its content was given") }
         screen.show(panel, under: ceiling)
     } else {
         panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: PanelLayout.preferredMaxHeight + shadow.top + shadow.bottom))

@@ -14,7 +14,7 @@ enum PictureSet: String, CaseIterable {
 /// Draws the sets on the recording into the folder, and prints each file's path. A picture that never came to rest is
 /// named, because two runs of it may differ.
 @MainActor func draw(_ sets: [PictureSet], recording: URL, form: PanelForm, into folder: URL) async throws {
-    let launched = try await Launched(recording: recording, scratch: Scratch.folder, broken: form.setupIsBroken ? 1 : nil)
+    let launched = try await Launched(recording: recording, scratch: Scratch.folder, broken: form.setupIsBroken ? 1 : nil, firstSteps: form.showsFirstSteps)
     launched.cardDensity.density = form.density
     let opened = form.opened.flatMap(launched.card)
     if let n = form.opened, opened == nil { throw Usage(says: "the recording has no card \(n)") }
