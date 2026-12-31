@@ -130,7 +130,7 @@ import Synchronization
             catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(), menuBarPlacement: { [batteriesAre] in batteriesAre.now },
             onPanelShown: { [record] in record.call("the panel's controller says onPanelShown(), at which the app draws its batteries again") },
             openSettings: { [weak self] in self?.presenter.present() },
-            quit: {},
+            quit: { [record] in record.call("the panel calls the app's quit, which in the app quits QotaFolio") },
             content: { [visibility, keyboard, batteriesAre, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
                 AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health,
                                          menuBarPlacement: { batteriesAre.now })

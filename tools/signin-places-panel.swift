@@ -220,6 +220,7 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         try await $0.choosesInTheFooter("Compact Cards")
         try $0.writePanel()
         try $0.writeFootersMenu()
+        try await $0.choosesInTheFooter("Quit QotaFolio")
         try await $0.choosesInTheFooter("Settings…")
     },
     Scene(name: "open-panel-refresh-now-chosen-and-waited-for", start: five, app: numbers) {
@@ -274,6 +275,7 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
     Scene(name: "open-panel-a-list-that-cannot-be-read", start: "The saved accounts cannot be read." + away, app: { try await Bench(readable: false, in: $0) }) {
         try await $0.pressesBatteries()
         try $0.writePanel()
+        try await $0.presses("Quit QotaFolio", AXIdentifiers.footerQuit, in: .panel)
         try await $0.presses("Open Settings", AXIdentifiers.footerSettings, in: .panel)
     },
     // Only while macOS hides the batteries does the app open the panel in the middle: `AppKitStatusItemSurface.showPanel()`.
