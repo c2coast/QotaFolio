@@ -13,7 +13,7 @@ struct OneAgent: Sendable {
     /// many requests such an agent makes.
     let carries: Double?, reads: Double?
 
-    var whole: Double { work + beside }
+    var whole: Double { work + (carries ?? 0) + (reads ?? 0) }
     /// What it is given beside its brief, as far as it is known.
     var beside: Double { (carries ?? 0) + (reads ?? 0) }
 
