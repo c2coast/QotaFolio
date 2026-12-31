@@ -173,7 +173,7 @@ public enum FitText {
             + " at the rate each account has lately counted such work."
             + (parts.contains { $0.group.family == .sonnet } ? " Where Sonnet and Opus share a limit they share one rate,"
                 + " with Sonnet's work counted at a fixed ratio to Opus's that is not learned from this record." : "")
-            + " Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high."
+            + " Where chat or other use outside Claude Code on this Mac is mixed closely with the work, the figures run high."
             + " The higher figure is three times the likely one."
             + " This session's own turns come on top."
             + (besideSession ? " A Session row is the provider's short limit of a few hours, and an account without one reports no such limit." : "")
