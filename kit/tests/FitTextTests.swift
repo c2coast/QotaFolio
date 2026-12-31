@@ -129,7 +129,7 @@ struct FitTextTests {
     }
 
     /// Home's week rose by other models alone, so it has their price and takes Fable's from Work.
-    @Test func `an account that lacks one of its two prices says which figures are another's`() throws {
+    @Test func `an account that lacks one of its prices says which figures are another's`() throws {
         var world = FitWorld.work()
         world.add("Home", resets: FitWorld.saturday, [.init(-200, 10, fable: 0), .init(-150, 11, fable: 0), .init(-100, 13, fable: 0), .init(-50, 13, fable: 0)])
         world.spend(120, at: -120, on: FitWorld.saturday)

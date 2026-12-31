@@ -104,7 +104,7 @@ struct FitWorld {
         world.spend(14, at: -270, on: friday, "claude-fable-5-2")
         world.spend(28, at: -230, on: friday, "claude-fable-5-2")
         world.spend(50, at: -180, on: friday)
-        world.spend(40, at: -170, on: friday, "claude-sonnet-5-5")
+        world.spend(40, at: -170, on: friday)
         world.ran(50, "claude-opus-5-5", "high", minutes: 8, dollars: 3)
         world.ran(14, "claude-fable-5-2", "high", minutes: 7, dollars: 7)
         return world
