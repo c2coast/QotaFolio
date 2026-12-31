@@ -253,8 +253,8 @@ import OSLog
         }
     }
 
-    /// Ends an unfinished Refresh without claiming it finished, when the run stops: a refresh that did not
-    /// happen must not show a tick. Clearing it puts the button back.
+    /// Ends an unfinished Refresh without claiming it finished, when the run stops: VoiceOver is not told that a refresh which
+    /// did not happen is over. Clearing it puts "Refresh Now" back in the footer's menu.
     func abandonManualCycle() {
         manualLinger?.cancel()
         manualLinger = nil

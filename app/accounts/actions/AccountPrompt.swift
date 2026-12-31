@@ -3,10 +3,9 @@ import Observation
 
 /// Which account the panel is asking about, and what it is asking.
 ///
-/// The panel asks inline, in its own window. A SwiftUI `.sheet` is a second `NSWindow`, and the
-/// dismissal monitor classifies every click and keystroke inside one as an outside click — it
-/// tears the panel down before the button can fire. A prompt that lives in the panel's own window
-/// is reached by the same clicks the account rows are reached by.
+/// The panel asks in its own window, in the place of the cards and the footer, so that nothing else can be begun on them while
+/// the question stands. It is a choice: a click in a sheet would not put the panel away, because `PanelDismissalMonitor`
+/// counts a window that hangs from the panel as the panel.
 public nonisolated enum AccountPrompt: Equatable, Sendable {
     case rename(AccountID)
     case remove(AccountID)
@@ -20,9 +19,7 @@ public nonisolated enum AccountPrompt: Equatable, Sendable {
 
 /// The account a prompt is about, resolved against the rows on screen.
 ///
-/// One derivation with two readers. `PanelContentView` uses it to decide the panel's body and
-/// `AccountListView` uses it to decide what it draws; two derivations of the same question could
-/// disagree, and a disagreement here draws a prompt inside a scrolling list with a footer under it.
+/// `PanelContentView` asks it once, for which body the panel has and for whom the question is about.
 /// A prompt whose account has left the list resolves to nil, so a row removed underneath it takes
 /// its prompt with it rather than leaving a question about an account that is gone.
 nonisolated func promptedAccount(_ prompt: AccountPrompt?, in accounts: [Account]) -> Account? {

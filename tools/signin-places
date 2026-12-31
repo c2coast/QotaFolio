@@ -53,7 +53,7 @@
 #                                                                 new numbers on the cards, for an account with none or a failure too
 #   open-panel-a-refresh-that-ended-while-the-panel-was-away      when its end is said later and when it is not
 #   open-panel-with-no-account-while-settings-signs-in            "Add your first account…", which then does nothing
-#   open-panel-a-list-that-cannot-be-read                         its words and Open Settings
+#   open-panel-a-list-that-cannot-be-read                         its words, Quit QotaFolio and Open Settings
 #   open-panel-the-batteries-hidden-by-macos                      the row that says so, above the cards, a question and a form
 #   open-panel-which-click-and-key-is-a-way-out                   in the panel, in what hangs from it, on the batteries, in
 #                                                                 another window of QotaFolio
@@ -96,9 +96,10 @@
 # it where macOS put the batteries, which a scenario says, and the batteries' own menu, whose Refresh Now a scenario asks of
 # the store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the
 # screen the panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at, and how high
-# it is, but for its height and its top in the two scenarios of a screen with little room; "Quit QotaFolio", in the footer's
-# menu and on the screen of a list that cannot be read, which is written down and never pressed, because it ends this process;
-# and the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
+# it is, but for its height and its top in the two scenarios of a screen with little room; and what the app does once the panel
+# calls its quit, which ProductionAppRuntime does: it closes account changes, hides the panel and does the rest. "Quit
+# QotaFolio" is chosen in the footer's menu and pressed on the screen of a list that cannot be read, and the quit that the
+# bench hands the panel writes one line and does nothing else.
 # Two things need a real click, and no tool holds them: the tap that opens a card, and the area round Retry and "Open
 # Settings…" that takes a click, which is taller than the button.
 #

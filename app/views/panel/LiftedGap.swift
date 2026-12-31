@@ -7,14 +7,16 @@ import Foundation
 /// the gap `reorderedIDs(_:moving:toGap:)` takes — 0 before the first row, `heights.count`
 /// after the last. The card takes the slot whose centre is nearest its own, so a neighbour
 /// gives way once the card is more than half-way across it, and not before; a tall neighbour
-/// asks for a longer carry than a short one.
+/// asks for a longer carry than a short one. A row whose height the list does not know yet counts as
+/// no height at all.
 public nonisolated func liftedGap(
     from index: Int,
     translation: Double,
-    heights: [Double],
+    heights: [Double?],
     gap: Double
 ) -> Int {
     guard heights.indices.contains(index) else { return index }
+    let heights = heights.map { $0 ?? 0 }
     let carried = heights[index]
     var top = 0.0
     for row in 0..<index {

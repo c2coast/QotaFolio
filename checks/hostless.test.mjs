@@ -4,8 +4,9 @@
 // Three test bundles, AppTests, HubTests and DeckHolderTests, link the app's framework, so a test in them can name
 // every type of the app, the ones that reach the Mac too. Such a type does it without the test naming a call of
 // AppKit's, so it is refused here by its own name. The lists below hold the names known to reach the Mac. New code of
-// the framework that puts something on screen, speaks, takes a key or the mouse, opens a port, asks macOS or a server,
-// or quits the app is a new name in one of them.
+// the framework that puts something on screen, speaks, takes a key or the mouse, opens a port, or asks macOS or a server
+// is a new name in one of them. Nothing of the framework quits the app: the app hands the panel its own quit, which no test
+// can name, and a test hands it one that does nothing.
 //
 // The rule reads only what a test writes, and a default argument is not in it. So no default argument of the framework
 // may hand out a name below: the app passes the Mac's own where it is put together, and a test has to write what it
@@ -36,10 +37,6 @@ const REFUSED = [
   {
     pattern: /\b(AccessibilityAnnouncer|Voice\.live)\b/g,
     fix: "It speaks through the person's VoiceOver. Test the sentence as a value.",
-  },
-  {
-    pattern: /\b(requestQotaFolioTermination)\b/g,
-    fix: "It quits the process, which is the one that runs the tests. Test what the app does before it.",
   },
   {
     pattern: /\b(onTheMac)\b/g,

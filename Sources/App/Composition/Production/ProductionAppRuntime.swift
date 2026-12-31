@@ -212,6 +212,7 @@ final class ProductionAppRuntime {
                 statusItem?.panelDidBecomeVisible()
             },
             openSettings: settingsRoute.openSettings,
+            quit: { requestApplicationTermination() },
             content: { catalog, store, addFlow in
                 PanelContentView(
                     catalog: catalog,

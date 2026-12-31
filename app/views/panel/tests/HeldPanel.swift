@@ -11,13 +11,14 @@ import Testing
 /// scenarios on a screen with little room say where an opened card comes to stand, and that the window stays as it was set.
 @MainActor final class HeldPanel {
     let ceiling = SlabCeiling()
+    let density: CardDensityChoice
     let question = AccountPromptState()
     let accounts: HeldAccounts
     private let hiddenBatteries: Bool
     /// The preferences of this panel, in a folder of its own.
     private let folder = Scratch.place("held-panel")
     private let health: HealthBoard
-    private var host: NSHostingView<AnyView>!
+    private(set) var host: NSHostingView<AnyView>!
 
     /// `steps` is what the panel's first steps are made from. Without it the panel shows none. No account has a reading.
     init(accounts count: Int, hiddenBatteries: Bool = false, steps: HealthFacts? = nil) async {
@@ -26,12 +27,13 @@ import Testing
         let defaults = UserDefaults(suiteName: folder.appending(path: "preferences").path)!
         let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {}, updateAutomatically: {},
                                     openAtLogin: {}, openLoginItemsSettings: {})
+        density = CardDensityChoice(defaults: defaults)
         health = HealthBoard(defaults: defaults, actions: nothing, read: { steps.map(Health.lines) ?? [] })
         await health.refresh()
         host = NSHostingView(rootView: AnyView(
-            PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: question, cardDensity: CardDensityChoice(defaults: defaults),
-                      ceiling: ceiling, openSettings: {}) { [accounts, health] catalog, store, addFlow in
-                PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: accounts, health: health,
+            PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: question, cardDensity: density,
+                      ceiling: ceiling, openSettings: {}, quit: {}) { [accounts, health] catalog, store, addFlow in
+                PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: accounts, health: health, opened: accounts.opened,
                                  menuBarPlacement: { hiddenBatteries ? .hiddenByMenuBarSettings : .placed })
             }))
     }
@@ -72,10 +74,13 @@ import Testing
         return abs(menu.convert(menu.bounds, to: host).midY - middle) < 1
     }
 
+    /// How many cards have a `…`. Each has one, but a card that is one line.
+    var cardMenus: Int { (list?.documentView.map(views) ?? []).count { $0 is NSPopUpButton } }
+
     private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 }
 
-/// A list of accounts that work and were never read, and nothing that happens to them.
+/// A list of accounts that work and were never read. Nothing happens to them but what a test sets.
 @MainActor @Observable final class HeldAccounts: AccountCataloging, AccountsStoring, AddFlowPresenting, AccountVisibilityControlling {
     let accounts: [Account]
     init(_ count: Int) {
@@ -84,8 +89,10 @@ import Testing
         }
     }
 
-    let pendingReservationCount = 0
-    let loadState = CatalogLoadState.loaded
+    /// The adds under way. A test sets it.
+    var pendingReservationCount = 0
+    /// What came of reading the list. A test sets it.
+    var loadState = CatalogLoadState.loaded
     let recoveryAdvisory: CatalogRecoveryAdvisory? = nil
     func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) {}
     func reserveAddSlot(name: String, provider: Provider) throws -> AccountID { throw CocoaError(.featureUnsupported) }
@@ -100,8 +107,10 @@ import Testing
     func drainPendingCommits() async {}
 
     var hasAccount: Bool { !accounts.isEmpty }
-    let isPanelVisible = false
-    let manualRefresh: ManualRefreshActivity? = nil
+    /// Whether the panel is open. A test sets it where the store does as the panel comes and goes.
+    var isPanelVisible = false
+    /// The Refresh that runs or has just ended. A test sets it.
+    var manualRefresh: ManualRefreshActivity?
     let readings: AccountReadings = [:]
     let askings: AccountAskings = [:]
     func start() {}
@@ -113,10 +122,15 @@ import Testing
     func requestRefreshAll() {}
     func requestRefresh(_ id: AccountID) {}
 
-    func isVisible(_ accountID: AccountID) -> Bool { true }
+    /// The card that is open when the panel's list is made. A test sets it.
+    var opened: AccountID?
+    /// The accounts that the panel does not show. A test sets them.
+    var hidden: Set<AccountID> = []
+    func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
     func setVisible(_ visible: Bool, for accountID: AccountID) {}
 
-    let activeFlow: AccountFlowPhase? = nil
+    /// The step of the sign-in that is open. A test sets it.
+    var activeFlow: AccountFlowPhase?
     let activeFlowProvider: Provider? = nil
     let pendingConnectedAnnouncement: AccountID? = nil
     let addFlowRefusal: AddFlowRefusal? = nil
@@ -130,4 +144,20 @@ import Testing
     func requestNewDeviceCode() {}
     func reopenAuthorizationBrowser() {}
     func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? { nil }
+}
+
+/// Lays the view out again and again until what is read of it is what a test waits for and has stopped changing, and gives back
+/// what it read last. After ten seconds it gives up, and the test says what stands there. A change of the state is drawn on a later
+/// turn of the main loop, and on a curve, and how long that takes is the Mac's business.
+@MainActor func settled<Reading: Equatable>(_ host: NSView, _ read: (NSView) -> Reading, when isThere: (Reading) -> Bool) async throws -> Reading {
+    let deadline = ContinuousClock.now + .seconds(10)
+    var last = read(host)
+    while ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(50))
+        host.layoutSubtreeIfNeeded()
+        let now = read(host)
+        if now == last, isThere(now) { return now }
+        last = now
+    }
+    return last
 }

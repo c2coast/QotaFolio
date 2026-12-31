@@ -6,11 +6,11 @@ import Testing
 @Suite("A carried card's landing")
 struct LiftedGapTests {
     struct Case: Sendable, CustomTestStringConvertible {
-        let heights: [Double]
+        let heights: [Double?]
         let card: Int
         let carried: Double
         let gap: Int
-        var testDescription: String { "card \(card) of \(heights) by \(carried)" }
+        var testDescription: String { "card \(card) of \(heights.map { $0.map { "\($0)" } ?? "unknown" }) by \(carried)" }
     }
 
     static let cases = [
@@ -29,6 +29,9 @@ struct LiftedGapTests {
         Case(heights: [100, 300], card: 0, carried: 154, gap: 0),
         Case(heights: [100, 300], card: 0, carried: 156, gap: 2),
         Case(heights: [300, 100], card: 0, carried: 56, gap: 2),
+        // A neighbour of unknown height counts as none, so its place is the gap away, and the half is 5.
+        Case(heights: [100, nil], card: 0, carried: 4, gap: 0),
+        Case(heights: [100, nil], card: 0, carried: 6, gap: 2),
         // A card that has left the list lands where it was.
         Case(heights: [100], card: 1, carried: 56, gap: 1),
     ]

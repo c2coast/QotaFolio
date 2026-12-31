@@ -11,6 +11,9 @@ import QotaFolioKit
 /// spins a loop that can never run the task that would end it: the app hangs in
 /// `terminateLater` forever. Handing the call to the run loop first puts that nested loop
 /// outside any main-queue block, and the reply gets through.
+///
+/// Every Quit that a person presses comes here: the batteries' menu calls it, and the panel and Settings' last screen are
+/// handed it.
 @MainActor
 func requestApplicationTermination() {
     RunLoop.main.perform(inModes: [.common]) {

@@ -54,6 +54,7 @@ import SwiftUI
     private let cardDensity: CardDensityChoice
     private let onPanelShown: @MainActor () -> Void
     private let openSettingsAction: OpenSettings
+    private let quitAction: QuitApp
     private let contentFactory: @MainActor (
         any AccountCataloging,
         any AccountsStoring,
@@ -125,6 +126,7 @@ import SwiftUI
         menuBarPlacement: @escaping () -> MenuBarPlacement,
         onPanelShown: @escaping @MainActor () -> Void,
         openSettings: @escaping OpenSettings,
+        quit: @escaping QuitApp,
         @ViewBuilder content: @escaping @MainActor (
             any AccountCataloging,
             any AccountsStoring,
@@ -140,6 +142,7 @@ import SwiftUI
         self.monitor = PanelDismissalMonitor(mac: mac)
         self.onPanelShown = onPanelShown
         self.openSettingsAction = openSettings
+        self.quitAction = quit
         self.contentFactory = content
         self.moves = SignInMoves(from: addFlow.activeFlow)
         self.flowObserver = PanelFlowObserver(addFlow: addFlow)
@@ -256,6 +259,7 @@ import SwiftUI
             cardDensity: cardDensity,
             ceiling: ceiling,
             openSettings: openSettingsAction,
+            quit: quitAction,
             settingsAddFlowSurface: { [weak self] in
                 self?.settingsAddFlowSurface
             },
