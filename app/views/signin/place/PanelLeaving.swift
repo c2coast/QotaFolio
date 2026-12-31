@@ -25,15 +25,19 @@ nonisolated enum PanelLeaving: Equatable, Sendable {
     /// person to, and the panel holds the code he types there. It holds for the form and for a failed step too, where no
     /// browser is.
     ///
-    /// Of the ways of leaving, only the batteries clear a failed step, and only one that the panel showed: he put it away
-    /// himself, with its sentence before him. Escape clears one too and leaves the panel open, by the rule of `PanelEscape`,
+    /// Of the ways of leaving, only the batteries clear a failed step, and only one that the panel showed and that he has
+    /// `heard`: its sentence was said, and the panel had the keyboard with the step on it. A sign-in that failed with nobody
+    /// back from the browser is not brought forward, and it is not spoken into the app he is in. So an open panel can hold a
+    /// failed step that a person who uses VoiceOver knows nothing of, and he comes back to it by the batteries. That press
+    /// closes the panel and the step waits, and the next one shows it and says it.
+    /// Escape clears one too and leaves the panel open, by the rule of `PanelEscape`,
     /// so none is left when Escape closes the panel.
-    static func by(_ reason: PanelDismissReason, place: SignInPlace?, step: AccountFlowPhase?, panelIsShown: Bool) -> PanelLeaving {
+    static func by(_ reason: PanelDismissReason, place: SignInPlace?, step: AccountFlowPhase?, heard: AccountFlowPhase?, panelIsShown: Bool) -> PanelLeaving {
         switch reason {
         case .outsideApplicationClick where place == .panel:
             .stays
         case .statusItemToggle:
-            .goes(putAway: panelIsShown, clearsFailure: place == .panel && hasFailed(step))
+            .goes(putAway: panelIsShown, clearsFailure: place == .panel && hasFailed(step) && heard == step)
         case .outsideApplicationClick, .outsideLocalClick, .escape, .supersededBySettings, .termination, .takenByMacOS:
             .goes(putAway: panelIsShown, clearsFailure: false)
         }

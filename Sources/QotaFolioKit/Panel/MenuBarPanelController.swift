@@ -103,6 +103,9 @@ import SwiftUI
     /// `AccountPromptState`.
     let accountPrompt = AccountPromptState()
 
+    /// The step of the sign-in that the person has heard in the panel. The batteries clear no failed step but that one.
+    private let heardStep = HeardStep()
+
     /// What moves when the step of the sign-in changes. It keeps the step this controller last saw.
     private var moves: SignInMoves
     private let flowObserver: PanelFlowObserver
@@ -225,6 +228,7 @@ import SwiftUI
             store: store,
             addFlow: addFlow,
             accountPrompt: accountPrompt,
+            heardStep: heardStep,
             cardDensity: cardDensity,
             openSettings: openSettingsAction,
             settingsAddFlowSurface: { [weak self] in
@@ -237,7 +241,8 @@ import SwiftUI
 
     public func hide(reason: PanelDismissReason) {
         // Asked before the panel goes, because it is about what the panel shows as he leaves it.
-        let leaving = PanelLeaving.by(reason, place: signInPlace, step: addFlow.activeFlow, panelIsShown: isPanelShown)
+        let leaving = PanelLeaving.by(reason, place: signInPlace, step: addFlow.activeFlow, heard: heardStep.step,
+                                      panelIsShown: isPanelShown)
         guard case .goes(let putAway, let clearsFailure) = leaving else { return }
 
         // The monitors belong to this controller and not to the panel, so they are released whether or not the panel is

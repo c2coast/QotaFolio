@@ -7,19 +7,29 @@
 /// A failure with nobody back from the browser (`someoneCameBack`) brings nothing forward, and the place may stand open
 /// behind the app he is in. So it is said once his keyboard is in the place, and not into that app. Every other step is said
 /// as it arrives: he has just pressed something here, or the place comes forward with it.
+///
+/// It also knows which step he has `heard`: its sentence was said, and his keyboard was in the place with the step on it. A
+/// failure can be said into another app, when he approved and turned away while the sign-in finished. He has not heard that
+/// one, so it is said again when the place is next opened.
 nonisolated struct SpokenArrival: Equatable, Sendable {
     private var last: String?
+    /// The step that is there now, once he has heard it. `PanelLeaving` asks it of a failed step.
+    private(set) var heard: AccountFlowPhase?
 
     /// What to say now, or nil. `words` gives a step's sentence, and nil for a step that has none.
     ///
     /// A sign-in that is over clears the sentence even with nobody looking, so that the next one's first step is said.
     mutating func sentence(at step: AccountFlowPhase?, onScreen: Bool, hasKeyboard: Bool, words: (AccountFlowPhase) -> String?) -> String? {
+        if heard != step { heard = nil }
         guard let step else {
             last = nil
             return nil
         }
+        if case .failed = step, !onScreen, heard == nil { last = nil }
         if case .failed(let failure) = step, !failure.someoneCameBack, !hasKeyboard { return nil }
-        guard onScreen, let sentence = words(step), sentence != last else { return nil }
+        guard onScreen, let sentence = words(step) else { return nil }
+        if hasKeyboard { heard = step }
+        guard sentence != last else { return nil }
         last = sentence
         return sentence
     }

@@ -1,14 +1,19 @@
 @testable import QotaFolioKit
 import Testing
 
-/// What each way of leaving does to the panel, and what Escape does in it, as version 1.26.0 did it. See `SignInPlaceTests`
-/// for where the expected values are from.
+/// What each way of leaving does to the panel, and what Escape does in it, as version 1.26.0 did it, but for the
+/// batteries at a failed step that he has not heard. See `SignInPlaceTests` for where the other expected values are from.
 @Suite("How the panel is left")
 struct PanelLeavingTests {
     private let goes = PanelLeaving.goes(putAway: true, clearsFailure: false)
 
     private func leaving(_ reason: PanelDismissReason, _ step: AccountFlowPhase?, _ place: SignInPlace?, shown: Bool = true) -> PanelLeaving {
-        .by(reason, place: place, step: step, panelIsShown: shown)
+        .by(reason, place: place, step: step, heard: step, panelIsShown: shown)
+    }
+
+    /// The batteries, pressed on a panel that has the sign-in at a step, by one who has heard what `spoken` says he has.
+    private func batteries(_ step: AccountFlowPhase, _ spoken: SpokenArrival) -> PanelLeaving {
+        .by(.statusItemToggle, place: .panel, step: step, heard: spoken.heard, panelIsShown: true)
     }
 
     /// The panel stays at the form and at a failed step too, where he is at no browser: he clicks in another window and the
@@ -25,12 +30,25 @@ struct PanelLeavingTests {
     }
 
     /// A form he put away this way greets him the next time he opens the panel. That is an oddity.
-    @Test("The batteries put the panel away and clear a failed step it showed, and leave any other step as it is")
+    @Test("The batteries put the panel away and clear a failed step it showed and he heard, and leave any other step as it is")
     func batteries() {
         #expect(leaving(.statusItemToggle, Steps.refused, .panel) == .goes(putAway: true, clearsFailure: true))
         #expect(leaving(.statusItemToggle, Steps.outOfTime, .panel) == .goes(putAway: true, clearsFailure: true))
         #expect(Steps.live.allSatisfy { leaving(.statusItemToggle, $0, .panel) == goes })
         #expect(leaving(.statusItemToggle, nil, nil) == goes)
+    }
+
+    /// He was in another app when the time ran out, so nothing was said. He presses the batteries to come back, and that
+    /// closes the panel. He presses them again, and there it is. Then he knows, and puts it away.
+    @Test("The batteries leave a failed step that he has not heard, the next opening says it, and then they clear it (`batteries-at-a-failure-behind-his-work`)")
+    func batteriesAtAnUnheardFailure() {
+        var spoken = SpokenArrival()
+        #expect(spoken.sentence(at: Steps.browser, onScreen: true, hasKeyboard: true) { _ in "the browser" } == "the browser")
+        #expect(spoken.sentence(at: Steps.outOfTime, onScreen: true, hasKeyboard: false) { _ in "expired" } == nil)
+        #expect(batteries(Steps.outOfTime, spoken) == goes)
+        #expect(spoken.sentence(at: Steps.outOfTime, onScreen: false, hasKeyboard: false) { _ in "expired" } == nil)
+        #expect(spoken.sentence(at: Steps.outOfTime, onScreen: true, hasKeyboard: true) { _ in "expired" } == "expired")
+        #expect(batteries(Steps.outOfTime, spoken) == .goes(putAway: true, clearsFailure: true))
     }
 
     @Test("The batteries do not clear a failed step that Settings shows (`panel-over-the-sheet-at-failed`)")

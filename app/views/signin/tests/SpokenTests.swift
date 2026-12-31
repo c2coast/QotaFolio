@@ -71,6 +71,32 @@ struct SpokenTests {
         #expect(said(Steps.refused, hasKeyboard: false) == "the refusal")
     }
 
+    /// He approved, turned to another app, and the sign-in was refused there. VoiceOver spoke while he was at something else.
+    @Test("A refusal said into another app is not heard, and is said again when the panel is opened (`batteries-at-a-refusal-that-came-while-he-had-turned-away`)")
+    mutating func saidIntoAnotherApp() {
+        #expect(said(.exchanging) == nil)
+        #expect(said(Steps.refused, hasKeyboard: false) == "the refusal")
+        #expect(spoken.heard == nil)
+        #expect(said(Steps.refused, onScreen: false, hasKeyboard: false) == nil)
+        #expect(said(Steps.refused) == "the refusal")
+        #expect(spoken.heard == Steps.refused)
+    }
+
+    /// The view can draw the refusal a moment before the panel has the keyboard. He is there for it, and it is said once.
+    @Test("A refusal that brings the panel forward is heard once the panel has the keyboard, and is not said twice")
+    mutating func saidAsItComesForward() {
+        #expect(said(Steps.refused, hasKeyboard: false) == "the refusal")
+        #expect(said(Steps.refused) == nil)
+        #expect(spoken.heard == Steps.refused)
+    }
+
+    @Test("What he heard of one step is not heard of the next")
+    mutating func heardOfOneStep() {
+        #expect(said(Steps.refused) == "the refusal" && spoken.heard == Steps.refused)
+        #expect(said(.starting) == "the start" && said(Steps.outOfTime, hasKeyboard: false) == nil)
+        #expect(spoken.heard == nil)
+    }
+
     @Test("A sign-in that ends with nobody looking clears what was said, so the next one's form is said")
     mutating func overUnseen() {
         #expect(said(.naming) == "the form")

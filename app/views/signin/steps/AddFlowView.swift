@@ -17,6 +17,7 @@ struct AddFlowView: View {
     /// Whether this surface's window has the keyboard. SwiftUI calls the key window's views active, and the panel can be the
     /// key window while another app is the active one.
     @Environment(\.appearsActive) private var hasKeyboard
+    @Environment(\.heardStep) private var heardStep
 
     init(addFlow: any AddFlowPresenting) { self.addFlow = addFlow }
 
@@ -61,6 +62,7 @@ struct AddFlowView: View {
         let arrival = spoken.sentence(at: addFlow.activeFlow, onScreen: surfaceIsOnScreen, hasKeyboard: hasKeyboard) {
             addFlowArrivalAnnouncement($0, provider: flowProvider, now: ContinuousClock.now)
         }
+        heardStep?.step = spoken.heard
         guard let arrival else { return }
 
         AccessibilityAnnouncer.layoutChanged()

@@ -24,4 +24,13 @@ extension EnvironmentValues {
     /// Who has the sign-in, which `PanelRoot` says and the panel's body draws by. Drawn without `PanelRoot`, the panel's
     /// body shows no sign-in.
     @Entry var signInPlace: SignInPlace?
+
+    /// Where the panel's sign-in says which step he has heard. None on Settings, which nobody asks.
+    @Entry var heardStep: HeardStep?
+}
+
+/// The step of a sign-in that the person has heard in the panel (`SpokenArrival.heard`). The sign-in's view writes it, and
+/// the panel's controller, which owns it, reads it when the batteries are pressed.
+@MainActor public final class HeardStep {
+    var step: AccountFlowPhase?
 }
