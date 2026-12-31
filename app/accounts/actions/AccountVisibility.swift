@@ -35,7 +35,7 @@ public nonisolated func accountVisibilityRefusalReason(
 ///
 /// Settings asks before it draws, so the switch on the last visible account arrives dimmed and
 /// carrying its reason and the user never meets a bounce-back. The visibility controller asks
-/// again before it writes, so a caller that drew no switch is refused the same way and told why.
+/// again before it writes, so a caller that drew no switch is refused the same way.
 public nonisolated func accountVisibilityRefusal(
     hiding accountID: AccountID,
     visibleAccountIDs: Set<AccountID>
