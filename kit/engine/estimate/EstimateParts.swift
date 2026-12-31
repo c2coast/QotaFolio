@@ -43,7 +43,7 @@ struct EstimateParts {
             return ("not known. Too little \(FitText.list(on.unpriced(place).map(\.name))) work is on record on this account.", "")
         }
         let detail = switch sized.basis {
-        case .agents(let basis): said(line, line.agents!, basis, one: sized.one!)
+        case .agents(let basis): said(line.agents!, basis, one: sized.one!)
         case .session(let basis): said(basis)
         case .handling(let basis): said(basis)
         case .later(let rate): said(later: rate)
@@ -61,7 +61,7 @@ struct EstimateParts {
     /// What one agent of the line comes to stands first, with everything in it, because a reader multiplies it. Beside it stands
     /// what the usual agent takes, as the record has it. Where the layout gives a size that second figure is left out: the two
     /// would show what the engine allows for a size, which `Learned.sizeCorrection` keeps to itself.
-    private func said(_ line: Takeoff.Line, _ agents: Takeoff.Agents, _ basis: Estimate.OnAgents, one units: [FanOut.Family: Double]) -> String {
+    private func said(_ agents: Takeoff.Agents, _ basis: Estimate.OnAgents, one units: [FanOut.Family: Double]) -> String {
         let family = basis.family, isOne = agents.count.highest == 1, each = isOne ? "it" : "each", Each = isOne ? "It" : "Each"
         let isMessage = agents.again != nil, noun = isMessage ? "message" : agents.kind == .pane ? "pane" : "agent"
         let kind = "usual \(isMessage ? "later message to \(family == .opus ? "an" : "a") \(family.name) agent" : "\(family.name) \(noun)") at \(basis.effort.rawValue)", usual = "your " + kind
@@ -79,7 +79,7 @@ struct EstimateParts {
             said.append("Their number is not known yet: \(low) to \(high), \(reason(why)).\(isShared ? "" : " Each one takes \(price)\(counting).")")
             isPriced = !isShared
         }
-        let stands = stands(basis.usual, line, family, basis.effort, noun: noun), usualPrice = one(basis.usual.units, family), times = Numbers.tenths(basis.times)
+        let stands = UsualAgentWords(basis.usual, family, basis.effort, type: agents.type, minutes: agents.minutes, noun: noun, oneStretch: basis.oneStretch), usualPrice = one(basis.usual.units, family), times = Numbers.tenths(basis.times)
         func comes(_ words: String) { if !isPriced { said.append(words + counting + ".") } }
         if let size = agents.size {
             said.append("The layout takes \(each) as \(times) of \(usual): \(reason(size.why)).")
@@ -132,44 +132,6 @@ struct EstimateParts {
         return said
     }
 
-    /// What a usual agent stands on: a mean of so many, or for an effort with few on record a sentence that says what the figure
-    /// leans on.
-    private struct Stands {
-        let isMean: Bool, words: String
-
-        /// "about 0.16%: the mean of the latest 10.", "about 0.05%. You have run none at low, so ..."
-        func after(_ figure: String) -> String { figure + (isMean ? ": " : ". ") + words }
-
-        /// "That usual agent is the mean of the latest 10.", with no figure.
-        func alone(_ noun: String) -> String { isMean ? "That usual \(noun) is \(words)" : words }
-    }
-
-    private func stands(_ usual: UsualAgent, _ line: Takeoff.Line?, _ family: FanOut.Family?, _ effort: FanOut.Effort, noun: String) -> Stands {
-        let on = usual.stands, type = line?.agents?.type.map { Takeoff.printed($0, most: 40) }
-        var ofType = ""
-        if let of = on.ofType, let type {
-            // The figure leans on the type, so it is not the plain mean of them all, and the sentence says so.
-            ofType = of.count == 0 ? ", none of them of type \(type)" : ", leaning to \(of.isAmongOwn ? "the \(of.count) of them" : "your latest \(of.count)") of type \(type)"
-        }
-        let long = line?.agents?.minutes.map { " that ran \(FitText.minutes(Double($0) / 2)) or more" } ?? ""
-        // With ten at no effort and every one at this effort, what it leans on is themselves.
-        let isAll = on.leansOn == .everyEffort(count: on.own)
-        if let lean = on.leansOn, !isAll {
-            let run = "You have \(noun == "message" ? "sent" : "run") \(on.own == 0 ? "none" : "\(on.own)") at \(effort.rawValue)\(long)\(on.own == 0 ? "" : ofType), so this leans on your "
-            func latest(_ count: Int) -> String { count == UsualAgent.most ? "latest \(count)" : "\(count)" }
-            switch lean {
-            case .effort(let near, let count, let steps):
-                return Stands(isMean: false, words: "\(run)\(latest(count)) at \(near.rawValue), moved by \(steps == 1 ? "a usual step" : "\(steps) usual steps") between efforts.")
-            case .everyEffort(let count):
-                return Stands(isMean: false, words: "\(run)\(latest(count)) \(noun == "message" ? "such " : family.map { $0.name + " " } ?? "")\(noun)s at every effort.")
-            }
-        }
-        let minutes = usual.minutes.map(Numbers.minutes) ?? ""
-        let brief = usual.briefChars.map { " on a brief of \(Numbers.characters($0)) characters" } ?? ""
-        let shape = (usual.isShapeTheirs ? usual.shape : nil).map { ", with \(Numbers.many(Whole.points($0.requests), "request")) in \(minutes)\(brief)" } ?? ", which ran \(minutes)"
-        return Stands(isMean: true, words: "the mean of the \(isAll ? "\(on.own) on record" : "latest \(on.own)")\(long)\(ofType)\(shape).")
-    }
-
     private func said(_ basis: Estimate.OnRequests) -> String {
         let session = basis.session
         var said = ["The layout takes it as \(Numbers.tenths(basis.size.times)) of your usual \(session.family.name) agent at \(session.effort.rawValue): \(reason(basis.size.why)).",
@@ -186,17 +148,16 @@ struct EstimateParts {
     private static func requests(_ usual: Ladder.Requests, like session: CallingSession) -> String {
         let count = "about \(Numbers.many(Whole.points(usual.count), "request"))", effort = session.effort.rawValue, (own, ended) = (usual.stands.own, usual.ended)
         let every = usual.isEveryModel ? "Fewer than five \(session.family.name) agents of yours have their requests on record, so its requests are those of agents of every model. " : ""
-        func latest(_ count: Int) -> String { count == UsualAgent.most ? "latest \(count)" : "\(count)" }
         let leansOn: String? = switch usual.stands.leansOn {
         case nil: nil
         // With ten at no effort and every one at this effort, they lean on themselves.
         case .everyEffort(own)?: nil
-        case .effort(let near, let count, _)?: "\(latest(count)) at \(near.rawValue)"
-        case .everyEffort(let count)?: "\(latest(count)) at every effort"
+        case .effort(let near, let count, _)?: "\(UsualAgentWords.latest(count)) at \(near.rawValue)"
+        case .everyEffort(let count)?: "\(UsualAgentWords.latest(count)) at every effort"
         }
         guard let leansOn else { return every + "Such an agent makes \(count), and this session is taken" }
         let few = own == 0 ? "none" : "\(own)", have = "\(few) \(own < 2 ? "has its" : "have their") requests on record"
-        let run = usual.isEveryModel ? "Of those at \(effort), \(have)" : own == ended ? "You have run \(few) at \(effort)" : "Of your \(latest(ended)) at \(effort), \(have)"
+        let run = usual.isEveryModel ? "Of those at \(effort), \(have)" : own == ended ? "You have run \(few) at \(effort)" : "Of your \(UsualAgentWords.latest(ended)) at \(effort), \(have)"
         return every + "\(run), so \(own == 0 ? "its requests are" : "its requests lean on") those of your \(leansOn): \(count). This session is taken"
     }
 

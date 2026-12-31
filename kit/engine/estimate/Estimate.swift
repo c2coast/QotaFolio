@@ -59,6 +59,8 @@ public struct Estimate: Sendable {
     public struct OnAgents: Sendable {
         let family: FanOut.Family, effort: FanOut.Effort
         let usual: UsualAgent
+        /// The stretch of work that the usual one leans on, when one holds so much of it.
+        let oneStretch: Ladder.OneStretch?
         /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs. The level that
         /// past bodies of work set, and what is allowed for a size, are in each of its amounts.
         let given: OneAgent

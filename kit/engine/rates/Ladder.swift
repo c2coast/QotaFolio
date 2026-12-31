@@ -6,12 +6,15 @@ import Foundation
 struct Ladder: Sendable {
     private let past: PastAgents
     private let evidence: [Asked.Work: [FanOut.Family: Evidence]]
+    /// Which stretch of work each agent was launched in, for those whose launcher is on record.
+    private let stretch: [String: Int]
 
     init(_ past: PastAgents) {
         self.past = past
         evidence = [.launch: past.launches, .pane: past.panes, .message: past.messages].mapValues { work in
             Dictionary(grouping: work, by: \.family).mapValues(Evidence.init)
         }
+        stretch = Dictionary(uniqueKeysWithValues: PastBody.stretches(of: past.agents).enumerated().flatMap { place, one in one.agents.map { ($0.agent, place) } })
     }
 
     /// The fewest past agents that say anything of the next one.
@@ -33,9 +36,28 @@ struct Ladder: Sendable {
 
     /// The usual agent of these. Nil when too few are on record.
     func usual(_ asked: Asked) -> UsualAgent? {
-        guard var alike = evidence[asked.of]?[asked.family] else { return nil }
-        if asked.shortest > 0 { alike = Evidence(alike.all.ended(Cells.always).filter { $0.minutes >= asked.shortest }) }
-        return UsualAgent(alike, effort: asked.effort, type: asked.type)
+        alike(asked).flatMap { UsualAgent($0, effort: asked.effort, type: asked.type) }
+    }
+
+    private func alike(_ asked: Asked) -> Evidence? {
+        guard let alike = evidence[asked.of]?[asked.family], asked.shortest > 0 else { return evidence[asked.of]?[asked.family] }
+        return Evidence(alike.all.ended(Cells.always).filter { $0.minutes >= asked.shortest })
+    }
+
+    /// One stretch of work that much of a figure hangs on: how many of the agents came from it.
+    struct OneStretch: Sendable { let agents: Int, of: Int }
+
+    /// The stretch that holds two fifths or more of the agents at the effort that the usual one is the mean of. Nil where that leans on
+    /// another effort, and for panes and messages.
+    func oneStretch(behind asked: Asked) -> OneStretch? {
+        guard asked.of == .launch, let own = alike(asked)?.all.ended(at: asked.effort, Cells.always) else { return nil }
+        return oneStretch(among: own.suffix(UsualAgent.most))
+    }
+
+    /// Nil for fewer than ten agents, who are no mean by themselves.
+    func oneStretch(among agents: some Collection<PastWork>) -> OneStretch? {
+        let most = Dictionary(grouping: agents.compactMap { stretch[$0.agent] }) { $0 }.values.map(\.count).max() ?? 0
+        return agents.count >= UsualAgent.enough && 5 * most >= 2 * agents.count ? OneStretch(agents: most, of: agents.count) : nil
     }
 
     /// One more agent of a line after `ran` of its agents ended and took `took` together, in the engine's unit of work.

@@ -160,7 +160,7 @@ struct Estimator: Sendable {
         guard let usual = ladder.usual(asked) else {
             return (.none(.tooFew(family, of: asked.of == .message ? .messages : isPane ? .panes : .agents, shortest: asked.shortest)), nil)
         }
-        return (.agents(Estimate.OnAgents(family: family, effort: effort, usual: usual, given: given(usual, highest),
+        return (.agents(Estimate.OnAgents(family: family, effort: effort, usual: usual, oneStretch: ladder.oneStretch(behind: asked), given: given(usual, highest),
                                           beside: given(usual, agents.count.middle).beside,
                                           times: agents.times(agents.count.middle),
                                           isFromBriefs: agents.isFromBriefs,
