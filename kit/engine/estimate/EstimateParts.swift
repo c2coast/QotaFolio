@@ -46,7 +46,7 @@ struct EstimateParts {
         case .agents(let basis): said(line, line.agents!, basis, one: sized.one!)
         case .session(let basis): said(basis)
         case .handling(let basis): said(basis)
-        case .later(let rate): "On your record, what agents were asked later took \(Whole.points(100 * rate))% of what their launches took."
+        case .later(let rate): said(later: rate)
         case .none: ""
         }
         return (Numbers.percent(percent) + ".", detail)
@@ -243,6 +243,14 @@ struct EstimateParts {
         if !basis.saysBriefs { said.append("How long your briefs are is not on record, so writing them is not in the figure.") }
         if !basis.saysReports { said.append("How long reports are is not on record, so only the requests that read them are in the figure.") }
         return said.joined(separator: " ")
+    }
+
+    /// The rate, and the lines whose later work the layout says itself.
+    private func said(later rate: Double) -> String {
+        var back: [String] = []
+        for case let again? in on.estimate.takeoff.lines.map({ $0.agents?.again }) where !back.contains(again.said) { back.append(again.said) }
+        return "On your record, what agents were asked later took \(Whole.points(100 * rate))% of what their launches took."
+            + (back.isEmpty ? "" : " What goes back to \(FitText.list(back)) is a part of its own, and not in this one.")
     }
 
     // MARK: - The whole

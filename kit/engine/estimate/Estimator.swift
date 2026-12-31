@@ -83,7 +83,7 @@ private struct Estimator {
             work.append(one)
         }
         // The lines whose agents are asked again later.
-        let asked = takeoff.lines.indices.filter { takeoff.lines[$0].agents?.kind == .subagent }
+        let asked = takeoff.lines.indices.filter { takeoff.isAskedLater(takeoff.lines[$0]) }
 
         func units(_ place: Int, _ counts: [Double]) -> [Family: Double]? {
             switch work[place] {
