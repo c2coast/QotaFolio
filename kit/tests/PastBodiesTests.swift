@@ -232,4 +232,47 @@ struct PastBodiesTests {
         #expect(said.contains("The range is from 1 to 4 times the likely figure. That width is fixed, because no past body of work of yours of one or two agents is on record yet."))
         #expect(said.contains("The likely figure leans on your 10 past bodies of work of three agents or more and, while they are few, on your usual agents as they are."))
     }
+
+    // MARK: - The score
+
+    /// Sonnet's usual agent is 1. Two sessions at once have three agents each, of 0.5 and of 0.4: 1.5 and 1.2 units where 3 was said, so
+    /// 2^−1 and 2^−1.32. A third, later, has three of 0.7, 2.1 units. The usual agent is then (10 + 1.5 + 1.2) / 16 = 0.79375, and 2.38125
+    /// is said. That is 1.134 times what it took. The engine knows the two bodies: with the made-up ten the middle of its set is
+    /// between −0.3 and −0.1, 2^−0.2, so it says 2.073, and 2.1 is above that.
+    ///
+    /// - Said over took: 8.38125 / 4.8 = 1.75, and with the engine's 8.073 it is 1.68.
+    /// - Off by, the middle of the three: 2. Only the third is off by less than twice.
+    /// - Half is the bottom of half to twice, so the first is in it and the second below. A third holds all three.
+    /// - The engine's range for the third is 2^−1.272 to 2^0.9, 4.5 from bottom to top. Of 4, 4 and 4.5 the middle is 4.
+    /// - Twins: the first two are said alike, a half. The third took most and was said least, twice wrong: 0.5 of 3.
+    ///
+    /// A fourth session has one agent, and an agent of the first launched three: each is in the sets that hold such.
+    @Test func `the score of a small record`() throws {
+        var world = EstimateWorld()
+        world.usualSonnet()
+        world.body("a", at: -20_000, taking: [0.5, 0.5, 0.5])
+        let agent = world.runs.last!.agent
+        world.body("b", at: -20_000, taking: [0.4, 0.4, 0.4])
+        world.body("c", at: -15_000, taking: [0.7, 0.7, 0.7])
+        world.body("d", at: -10_000, taking: [1])
+        world.body(agent, at: -9000, taking: [1, 1, 1], in: "a")
+        let parts = EstimateScore(runs: world.runs, agentRuns: world.rows).text.components(separatedBy: "\n\n")
+        let titles = parts.compactMap { $0.split(separator: "\n").first.map(String.init) }
+        #expect(titles.contains("Launches of three agents or more, each started within a minute of the one before, by anyone: 4"))
+        #expect(titles.contains("Of those, by a session or a pane: 3"))
+        #expect(titles.contains("Bodies of work of any count: 4"))
+        #expect(parts.contains("""
+        Bodies of work of three agents or more: 3
+                              off by  within twice  said/took  took more  in range  above  below  top/bottom      dearer twin
+          today's projection    2.00           33%       1.75         0%      100%     0%     0%         9.0  0.17 of 3 pairs
+          usual agents          2.00           33%       1.75         0%       67%     0%    33%         4.0  0.17 of 3 pairs
+          the engine            2.00           33%       1.68        33%       67%     0%    33%         4.0  0.17 of 3 pairs
+        """))
+        #expect(parts[0].contains("so the 0.8 by which the engine corrects such a size is not scored here"))
+    }
+
+    @Test func `a record with no past work that can be said has no score`() {
+        let text = EstimateScore(runs: [], agentRuns: []).text
+        #expect(text.contains("Bodies of work of any count: none that the record before it can say."))
+    }
 }

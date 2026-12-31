@@ -35,6 +35,18 @@ struct World {
         files = Dictionary(uniqueKeysWithValues: paths.map { ($0, Self.measured($0)) })
     }
 
+    /// How near the engine comes on a record: every run it holds, whatever its age. A store needs no account for it.
+    static func score(of record: URL) async throws -> EstimateScore {
+        guard record.pathExtension == "sqlite" else {
+            let world = try World(madeUp: record)
+            return EstimateScore(runs: world.runs, agentRuns: world.record.runs)
+        }
+        let recorder = try Recorder(readingOnly: record)
+        let runs = try await recorder.runs(since: .distantPast), agentRuns = try await recorder.work(since: .distantPast).runs
+        try recorder.close()
+        return EstimateScore(runs: runs, agentRuns: agentRuns)
+    }
+
     private static func measured(_ path: String) -> NamedFiles.Found {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
         func size(_ file: URL) -> Int? {

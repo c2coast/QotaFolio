@@ -6,7 +6,7 @@ import Foundation
 ///
 /// The whole engine in one place reads: `takeoff/` is what goes in, `rates/` is what the person's record says of agents and
 /// sessions, and how far its past bodies of work fell from that, `price/` is the arithmetic of a line, and `Estimator` puts
-/// the three together.
+/// the three together. `EstimateScore` says how near all of it comes on a record.
 public struct Estimate: Sendable {
     public let at: Date
     /// The layout, with the lines that the program added.

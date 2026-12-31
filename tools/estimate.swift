@@ -4,17 +4,23 @@ import Store
 
 /// `tools/estimate`: a layout of a body of work, priced by Kit's engine and printed as Claude would read it. The record it is
 /// priced from is a made-up one, a JSON file that `tools/estimate-record.swift` reads, or the app's store, opened to read
-/// only. The shell script `tools/estimate` builds this, and its head says each argument.
+/// only. With `--score` it prints how near the engine comes on a record, and takes no layout. The shell script `tools/estimate` builds this, and its head says each argument.
 @main
 enum EstimateTool {
     static let usage = """
         usage: tools/estimate <layout.json> --record <record.json | history.sqlite>
                               [--session "<model> <effort> <tokens of context>"] [--perf]
+               tools/estimate --score <record.json | history.sqlite>
 
         """
 
     static func main() async throws {
         var arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments.first == "--score" {
+            guard arguments.count == 2 else { fail(usage, status: 64) }
+            print(try await World.score(of: URL(filePath: arguments[1])).text)
+            return
+        }
         var layout: String?, record: String?, said: String?, isPerf = false
         while !arguments.isEmpty {
             let argument = arguments.removeFirst()
