@@ -61,7 +61,7 @@
     },
     {
       "changed": "The Room, the hub, the mod, `/deck`, the session's week, the record of work, the projection or the `usage` text",
-      "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/week/UsageText.swift", "app/recorder/Spend.swift", "app/recorder/Work.swift", "app/recorder/Runs.swift", "Sources/Qota/"],
+      "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/price/", "kit/engine/week/UsageText.swift", "app/recorder/Spend.swift", "app/recorder/Work.swift", "app/recorder/Runs.swift", "Sources/Qota/"],
       "proof": "Run `qfv room`, and `qfv room --build 2.1.332`, the oldest build of Claude Code in use. Each ends with `room: pass` or `room: fail`.",
       "recipes": ["room.md"]
     },
