@@ -3,9 +3,11 @@
 // folder of its own there, most had left it, and three lines of work made 12 GB of them in a day.
 //
 // So one place makes such a folder and removes it: checks/scratch.mjs for the checks, kit/tests/Scratch.swift for the
-// Swift tests and tools, tools/scratch.py for the scripts. The tests here hold the first and the last.
+// Swift tests and tools, tools/scratch.py for the scripts. This rule refuses every other way in a test, a check, a tool
+// and a script of the verify skill, and in a tool or a script a path under /tmp too. The words of a test may name one,
+// because a test's data does. It reads no path that is put together while a script runs.
 //
-// This file also sweeps, because every run of the checks runs it: what a killed run left goes once it is three hours old.
+// It also sweeps, because every run of the checks runs it: what a killed run left goes once it is three hours old.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
@@ -13,9 +15,63 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { breachesOver, toolSources, uncommented } from "./scripts.mjs";
 import { HOURS, scratch, sweep } from "./scratch.mjs";
+import { files, report } from "./tree.mjs";
 
+const PLACES = ["checks/scratch.mjs", "kit/tests/Scratch.swift", "tools/scratch.py"];
+const RULE = "checks/scratch.test.mjs";
 const SCRIPT = "tools/scratch.py";
+
+// The lines that stay, whole. None of them makes a folder that nobody removes.
+const STAYS = [
+  {
+    path: "tools/standin",
+    why: "it is a cache of builds, each downloaded once and checked at each use, or the folder that the session is told to use and what the tool removes from it",
+    lines: [
+      'BUILDS = "/tmp/qf-standin-builds"',
+      '"TMPDIR": "/tmp", "TERM": "xterm-256color", "CLAUDE_CONFIG_DIR": cfg,',
+      'shutil.rmtree(f"/tmp/claude-{os.getuid()}/" + re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(work)), ignore_errors=True)',
+    ],
+  },
+  { path: "tools/screens", why: "it is a cache: the emulator is installed once and used by each run", lines: ['PYLIB = "/tmp/qf-screens-pylib"'] },
+  { path: "tools/standin-record.py", why: "it is a word in a recording, and no folder is made there", lines: ['FIXED_CWD = "/private/tmp/qf-room-mod/work"'] },
+  {
+    path: "tools/views.swift",
+    why: "it is where the pictures go when the caller names no folder: one folder, which he reads after the run and the next run writes over",
+    lines: ['let folder = URL(filePath: arguments.dropFirst(sets == nil ? 0 : 2).first ?? NSTemporaryDirectory() + "qf-views")'],
+  },
+  {
+    path: "tools/forecast-draw.swift",
+    why: "it is where a picture goes when the caller names no file: one folder, which he reads after the run and the next run writes over",
+    lines: ['?? FileManager.default.temporaryDirectory.appending(path: "forecast").appending(path: "\\(name).png")'],
+  },
+  {
+    path: "tools/release/publish.sh",
+    why: "the two files are Python's own, which are gone when the block ends",
+    lines: ["import base64, subprocess, sys, tempfile", 'with tempfile.NamedTemporaryFile(suffix=".der") as key, tempfile.NamedTemporaryFile() as raw:'],
+  },
+];
+
+const FIX = "It stays there when the run ends, and a day of them filled the Mac's disk. ";
+const ASK = [
+  [/\.mjs$/, `${FIX}Ask scratch("<name>") of checks/scratch.mjs, which removes it.`],
+  [/\.swift$/, `${FIX}Ask Scratch.place("<name>") of kit/tests/Scratch.swift, which removes it, and give the file to the target in project.yml if it has none.`],
+  [/./, `${FIX}Ask tools/scratch.py, whose head says how a script of Python and one of the shell do, and which removes it.`],
+];
+const MAKES = /\b(?:temporaryDirectory|NSTemporaryDirectory|itemReplacementDirectory|_CS_DARWIN_USER_TEMP_DIR|mk[ds]temps?(?:Sync)?|mktemp|tmpdir|tempfile|TMPDIR)\b/g;
+const NAMES = /(?<![\w.}])(?:\/private)?\/tmp\b(?!\.)/g;
+
+function found(path, text) {
+  const code = uncommented(path, text), fix = ASK.find(([kind]) => kind.test(path))[1];
+  return [MAKES, ...(toolSources.includes(path) ? [NAMES] : [])].flatMap((ways) =>
+    [...code.matchAll(ways)].map((m) => ({ index: m.index, says: `holds ${m[0]}, a way to the Mac's temporary folder past the one place. ${fix}` })),
+  );
+}
+
+const sources = [...files.filter((p) => /(^|\/)tests\/.*\.swift$/.test(p) || /^checks\/.*\.mjs$/.test(p)), ...toolSources]
+  .filter((p) => !PLACES.includes(p) && p !== RULE);
+report("one place that makes a temporary folder and removes it", sources.length, breachesOver(sources, found, STAYS, RULE, "STAYS"));
 
 // The leavings of before: what the tests, the checks and the tools left under names of their own until 31 December 2026,
 // 12 GB of them, by those names whole. The three hours hold for them too, because a worktree that has not taken this in
@@ -73,4 +129,17 @@ test("a leaving of before is known by its whole name", () => {
   for (const name of [`hub-${id}`, id, `recorder-tests-${id}.txt`, "recorder-tests-notes", "qf-views", "qf-release-rule-notes-of-mine", "TemporaryDirectory.aB3xY9"]) assert.doesNotMatch(name, ours);
   for (const name of ["qf-standin-six-2.1.332-19prbw_g", "qf-start.aB3xY9"]) assert.match(name, scripts);
   for (const name of ["qf-standin-builds", "qf-standin-six", "qf-start", "qf-screens-pylib"]) assert.doesNotMatch(name, scripts);
+});
+
+test("the rule finds each way to a temporary folder, and passes a comment and a test's words", () => {
+  const ways = (path, line) => found(path, `${line}\n`).length;
+  for (const [path, line] of [
+    ["app/a/tests/A.swift", 'let folder = FileManager.default.temporaryDirectory.appending(path: "a")'], ["app/a/tests/A.swift", 'URL(filePath: NSTemporaryDirectory())'],
+    ["checks/a.test.mjs", 'mkdtempSync(join(root, "a-"))'], ["checks/a.test.mjs", 'join(tmpdir(), "a")'], ["tools/screens", 'made = tempfile.mkdtemp()'.replace("tempfile.", "")],
+    ["tools/tests/test-start.sh", 'scratch="$(mktemp -d)"'], ["tools/screens", 'OUT = "/tmp/qf-out"'], ["tools/standin", 'os.makedirs(f"/private/tmp/{name}")'], ["tools/tests/test-start.sh", 'cp a "$TMPDIR/a"'],
+  ]) assert.equal(ways(path, line), 1, `${path}: ${line}`);
+  for (const [path, line] of [
+    ["app/a/tests/A.swift", '// not NSTemporaryDirectory()'], ["app/a/tests/A.swift", 'let cwd = "/tmp/hub-test"'], ["app/a/tests/A.swift", 'Scratch.place("a")'],
+    ["tools/tests/test-start.sh", "# into /tmp/before"], ["tools/screens", 'open(f"{made}/tmp/a")'],
+  ]) assert.equal(ways(path, line), 0, `${path}: ${line}`);
 });
