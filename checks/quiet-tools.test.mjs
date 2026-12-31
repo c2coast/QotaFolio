@@ -22,13 +22,15 @@ import { appFiles, lineAt, read, report } from "./tree.mjs";
 
 const SKILL = ".claude/skills/verify-qotafolio/bin/";
 
-// The lines of the repository that hold one of these on purpose, whole, each run only at the owner's word. `qfv launch`
-// puts the app on his screen by starting it by its path, and needs no line here. A line that is not in its file any more is
-// a breach too.
+// The lines of the repository that hold one of these on purpose, whole. Each row says which verb of qfv reaches its lines,
+// and each such verb is one that the verify skill's SKILL.md marks as needing the owner's word. No verb that runs with
+// nobody's word reaches one: build, list, doctor, help, log, room, health, uninstall and `update --dry` pass none of them,
+// and `qfv-deck --selftest` leaves at the top of its script. `qfv launch` puts the app on his screen by starting it by its
+// path, and needs no line here. A line that is not in its file any more is a breach too, and so is a new one beside these.
 const AT_HIS_WORD = [
   {
     path: `${SKILL}qfv`,
-    why: "`qfv shot` takes a picture of the app that `qfv launch` put on his screen",
+    why: "`qfv shot` alone reaches them: it takes a picture of the lane's app and stops when none runs, and only `qfv launch` starts one, at his word",
     lines: [
       'screencapture -x -R"$x,$y,$w,$h" "$file"',
       'screencapture -x -o -l"$(echo "$found" | field window.number)" "$file"',
@@ -36,7 +38,7 @@ const AT_HIS_WORD = [
   },
   {
     path: `${SKILL}qfv-deck`,
-    why: "`qfv deck` opens, moves and closes an iTerm2 window of its own under the Deck, puts the app that was in front back, and samples the lane's app while it does",
+    why: "`qfv deck` alone reaches them, at his word: it opens, moves and closes an iTerm2 window of its own under the Deck, puts the app that was in front back, and samples the lane's app while it does",
     lines: [
       'p = subprocess.run(["/usr/bin/osascript", "-e", script], capture_output=True, text=True, timeout=timeout)',
       'sampler = subprocess.Popen(["/usr/bin/sample", str(proc.pid), str(SAMPLE), "-mayDie", "-file", f"{evidence}/sample.txt"],',
@@ -47,7 +49,7 @@ const AT_HIS_WORD = [
   },
   {
     path: `${SKILL}qfv-update`,
-    why: "`qfv update` starts its scratch copy of the app as Finder does, because Sparkle starts the new one so, and at its end takes the lane's jobs out of launchd and resets what macOS recorded for the lane's own identifier",
+    why: "`qfv update` without --dry alone reaches them, at his word each time: it starts its scratch copy of the app as Finder does, because Sparkle starts the new one so, and at its end takes the lane's jobs out of launchd and resets what macOS recorded for the lane's own identifier. With --dry it returns before either `open`, and its cleanup skips launchd and tccutil",
     lines: [
       'run("/usr/bin/open", "-g", "--stdout", STDOUT, "--stderr", STDOUT, INSTALLED)',
       'run("/usr/bin/open", "-g", INSTALLED)',
