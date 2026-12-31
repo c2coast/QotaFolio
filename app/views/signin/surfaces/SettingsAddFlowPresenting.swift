@@ -7,9 +7,11 @@ import SwiftUI
 @MainActor public protocol SettingsAddFlowPresenting: AnyObject, Observable {
     var windowIsOnScreen: Bool { get }
     var uninstallIsIdle: Bool { get }
+    /// The failed step that he has heard on the sheet. The panel asks it when he opens the panel.
+    var heardStep: HeardStep { get }
 
     /// Brings Settings' window in front of the person, for a sign-in that begins while Settings has it or that the browser
-    /// hands back. The panel takes itself off the screen before it calls this.
+    /// hands back, and for a failed one that he has not heard when he opens the panel. The panel takes itself off the screen before it calls this.
     func bringAddFlowSurfaceForward()
 }
 
@@ -25,12 +27,13 @@ extension EnvironmentValues {
     /// body shows no sign-in.
     @Entry var signInPlace: SignInPlace?
 
-    /// Where the panel's sign-in says which step he has heard. None on Settings, which nobody asks.
+    /// Where the sign-in's view says which failed step he has heard. The panel and Settings each hand their own to their views.
     @Entry var heardStep: HeardStep?
 }
 
-/// The step of a sign-in that the person has heard in the panel (`SpokenArrival.heard`). The sign-in's view writes it, and
-/// the panel's controller, which owns it, reads it when the batteries are pressed.
+/// The failed step that the person has heard in one place (`SpokenArrival.heard`). The sign-in's view writes it. The panel's
+/// controller owns the panel's, and Settings' presenter owns the sheet's. The controller reads both: its own when the
+/// batteries put the panel away, and the sheet's when he opens the panel.
 @MainActor public final class HeardStep {
     var step: AccountFlowPhase?
 }

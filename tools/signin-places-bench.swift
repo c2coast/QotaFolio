@@ -206,8 +206,10 @@ import Synchronization
     private func sheetChanges(_ asks: Binding<Bool>, clock: AppClock, browser: any BrowserOpening) {
         record.draws("sheet(\(asks.wrappedValue))", in: .settings)
         asksForSheet = asks.wrappedValue ? asks : nil
-        drawSheet = { [keyboard, flow = flow(of: "Settings' sheet", .sheet), countdown = countdown(in: .sheet)] in
+        drawSheet = { [keyboard, heardStep = presenter.heardStep, flow = flow(of: "Settings' sheet", .sheet), countdown = countdown(in: .sheet)] in
             AnyView(SettingsAddFlowSheet(addFlow: flow).environment(\.appClock, clock).opening(through: browser).environment(\.countdown, countdown)
+                // Settings' window hands it to a real sheet, through SwiftUI.
+                .environment(\.heardStep, heardStep)
                 .modifier(KeyWindow(place: .sheet, keyboard: keyboard)))
         }
     }

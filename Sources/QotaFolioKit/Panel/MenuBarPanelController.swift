@@ -103,7 +103,7 @@ import SwiftUI
     /// `AccountPromptState`.
     let accountPrompt = AccountPromptState()
 
-    /// The step of the sign-in that the person has heard in the panel. The batteries clear no failed step but that one.
+    /// The failed step that the person has heard in the panel. The batteries clear no failed step but that one.
     private let heardStep = HeardStep()
 
     /// What moves when the step of the sign-in changes. It keeps the step this controller last saw.
@@ -172,11 +172,27 @@ import SwiftUI
     }
 
     public func show(relativeTo button: NSStatusBarButton) {
-        present(from: button, anchoredToTheButton: true)
+        heOpens(from: button, anchoredToTheButton: true)
     }
 
     public func showUnanchored(from button: NSStatusBarButton) {
-        present(from: button, anchoredToTheButton: false)
+        heOpens(from: button, anchoredToTheButton: false)
+    }
+
+    /// The person opens the panel: by the batteries, by the shortcut, or by opening QotaFolio again while it runs. When the
+    /// browser hands back, the panel opens without him, and `flowPhaseDidChange` calls `present` itself.
+    private func heOpens(from button: NSStatusBarButton, anchoredToTheButton: Bool) {
+        guard !isPanelShown else { return }
+        switch SignInMoves.whenHeOpensThePanel(at: addFlow.activeFlow, in: signInPlace, heardOnSettings: settingsAddFlowSurface?.heardStep.step) {
+        case .toSettings: handOverToSettings()
+        case .nothing, .toPanel: present(from: button, anchoredToTheButton: anchoredToTheButton)
+        }
+    }
+
+    /// The panel gives way, and Settings comes forward with the sign-in.
+    private func handOverToSettings() {
+        hide(reason: .supersededBySettings)
+        settingsAddFlowSurface?.bringAddFlowSurfaceForward()
     }
 
     private func present(from button: NSStatusBarButton, anchoredToTheButton: Bool) {
@@ -269,10 +285,9 @@ import SwiftUI
         case .nothing:
             break
         case .toSettings:
-            hide(reason: .supersededBySettings)
-            settingsAddFlowSurface?.bringAddFlowSurfaceForward()
+            handOverToSettings()
         case .toPanel(let opens, let activates):
-            if opens, let lastAnchorButton { show(relativeTo: lastAnchorButton) }
+            if opens, let lastAnchorButton { present(from: lastAnchorButton, anchoredToTheButton: true) }
             guard isPanelShown else { return }
             if activates { mac.activate() }
             orderFront()

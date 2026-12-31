@@ -80,6 +80,28 @@ struct SignInMovesTests {
         #expect(moves.see(Steps.outOfReach, in: .panel, panel: open) == .nothing)
     }
 
+    /// He left the sign-in on Settings and went to his work, where the time ran out. Then he opens the panel by himself.
+    @Test("He opens the panel while a failure that he has not heard waits on Settings, and Settings comes forward (`panel-opened-with-an-unheard-failure-on-settings`)",
+          arguments: [Steps.outOfTime, Steps.alreadyAdded])
+    func opensOverAnUnheardFailure(_ failure: AccountFlowPhase) {
+        #expect(SignInMoves.whenHeOpensThePanel(at: failure, in: .settings, heardOnSettings: nil) == .toSettings)
+        #expect(SignInMoves.whenHeOpensThePanel(at: failure, in: .settings, heardOnSettings: Steps.refused) == .toSettings)
+    }
+
+    /// He knows of it: he went back to Settings and heard it, and left it there.
+    @Test("He opens the panel after he heard the failure on Settings, and it opens (`panel-opened-with-a-heard-failure-on-settings`)")
+    func opensOverAHeardFailure() {
+        #expect(SignInMoves.whenHeOpensThePanel(at: Steps.outOfTime, in: .settings, heardOnSettings: Steps.outOfTime) == .nothing)
+    }
+
+    /// He looks up a number while his sign-in waits on Settings, or the panel has the failure itself and shows it to him.
+    @Test("He opens the panel with a sign-in on Settings that has not failed, with one of the panel's own, or with none, and it opens")
+    func opensOtherwise() {
+        #expect(Steps.live.allSatisfy { SignInMoves.whenHeOpensThePanel(at: $0, in: .settings, heardOnSettings: nil) == .nothing })
+        #expect(Steps.all.allSatisfy { SignInMoves.whenHeOpensThePanel(at: $0, in: .panel, heardOnSettings: nil) == .nothing })
+        #expect(SignInMoves.whenHeOpensThePanel(at: nil, in: nil, heardOnSettings: nil) == .nothing)
+    }
+
     @Test("No other change moves anything", arguments: [SignInPlace.panel, .settings])
     func nothingElse(_ place: SignInPlace) {
         let others: [(AccountFlowPhase, AccountFlowPhase)] = [

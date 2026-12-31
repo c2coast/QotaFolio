@@ -17,7 +17,7 @@ nonisolated struct PanelNow: Equatable, Sendable {
     var takesKeyboard: Bool
 }
 
-/// The rule of what moves, which compares the step now with the step it saw last. Two changes move something:
+/// The rule of what moves, which compares the step now with the step it saw last. Two changes move something, and one press:
 ///
 /// - A sign-in begins, and Settings has it. The person pressed Add Account in the panel and meets the form on Settings, so
 ///   the panel leaves, and that is what tells him where it went.
@@ -26,6 +26,7 @@ nonisolated struct PanelNow: Equatable, Sendable {
 ///   refused. ChatGPT's is known to say only that he approved: no answer to a refusal has been recorded, and a 403 or a 404
 ///   is read as "not typed yet". No other change may take the keyboard from what he is doing: a sign-in that ends with nobody
 ///   back, such as one that runs out of time, waits where it is until he looks.
+/// - He opens the panel while a failed step waits on Settings and he has not heard it (`whenHeOpensThePanel`).
 ///
 /// It is told of a step after the turn in which it came, and not of each change: "Add as a new account" ends one sign-in
 /// and begins another in one turn, and nothing moves for it.
@@ -43,6 +44,15 @@ nonisolated struct SignInMoves: Sendable {
         case .panel where panel.isShown || panel.canOpen: return .toPanel(opens: !panel.isShown, activates: panel.takesKeyboard)
         case .panel, nil: return .nothing
         }
+    }
+
+    /// What moves when he opens the panel, or nothing, and then it opens. A sign-in that failed with nobody back waits on
+    /// Settings' sheet, wherever he left that window. The panel would show him his accounts and an Add Account that is dimmed,
+    /// with nothing that says why. He has come to QotaFolio by himself, so nothing is taken from what he was doing, and
+    /// Settings comes forward in the panel's place. Once he has heard the failure there, the panel opens.
+    static func whenHeOpensThePanel(at step: AccountFlowPhase?, in place: SignInPlace?, heardOnSettings: AccountFlowPhase?) -> SignInMove {
+        guard case .failed = step, place == .settings, heardOnSettings != step else { return .nothing }
+        return .toSettings
     }
 
     /// Whether a sign-in that waited for the person at the browser goes on, or fails, because he came back from there. A
