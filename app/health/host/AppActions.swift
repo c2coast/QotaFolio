@@ -7,19 +7,16 @@ extension HealthActions {
     /// macOS for a permission, which the views never do. Nothing here runs without a person's press. Connecting
     /// Claude Code is the connection's own press, which `AppContainer` hands the board through `HealthBoard.attach`.
     @MainActor public static func app(
-        addFlow: any AddFlowPresenting,
-        catalog: any AccountCataloging,
+        presses: AccountPresses,
         deck: DeckSwitch,
         launchAtLogin: any LoginAtStartupControlling,
         browser: any BrowserOpening,
         updateAutomatically: @escaping @MainActor () -> Void
     ) -> HealthActions {
         HealthActions(
-            addAccount: { addFlow.beginAddFlow() },
-            signIn: { account in
-                guard let found = catalog.accounts.first(where: { $0.id == account }) else { return }
-                _ = addFlow.beginReauth(found.id)
-            },
+            addAccount: { presses.add() },
+            // A sign-in that does not start says nothing here: the list has no place for the reason.
+            signIn: { _ = presses.reconnect($0) },
             connectClaudeCode: {},
             turnDeckOn: { deck.wanted = true },
             // macOS lists the app under Accessibility only once it has asked, so the press asks first, and then opens

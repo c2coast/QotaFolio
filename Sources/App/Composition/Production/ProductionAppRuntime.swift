@@ -182,7 +182,8 @@ final class ProductionAppRuntime {
         #endif
         let settingsRoute = ProductionSettingsRoute()
         let health = HealthBoard(defaults: .standard, actions: .app(
-            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser,
+            presses: AccountPresses(list: catalog, signIns: accountLifecycle, visibility: visibility),
+            deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser,
             updateAutomatically: { updater?.isAutomatic = true }
         ))
         let statusMenu = ProductionStatusMenuController(
