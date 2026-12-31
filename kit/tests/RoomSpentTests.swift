@@ -41,10 +41,13 @@ struct RoomSpentTests {
         }
     }
 
-    /// An agent's row. `ended` is the second it ended, for a status that has ended.
-    static func agent(_ id: String, _ model: String, _ cost: Double?, _ status: String = "running", started: Int = 1, ended: Int? = nil, kind: String = "subagent") -> String {
+    /// An agent's row. `ended` is the second it ended, for a status that has ended. `resumed` is said only when it is true.
+    static func agent(
+        _ id: String, _ model: String, _ cost: Double?, _ status: String = "running", started: Int = 1, ended: Int? = nil, kind: String = "subagent", resumed: Bool = false
+    ) -> String {
         #"{"id": "\#(id)", "kind": "\#(kind)", "parent": "main", "model": "\#(model)", "effort": "high", "status": "\#(status)", "startedAt": \#(at(started))"#
-            + (ended.map { #", "endedAt": \#(at($0))"# } ?? "") + (cost.map { #", "cost": \#($0)"# } ?? "") + "}"
+            + (ended.map { #", "endedAt": \#(at($0))"# } ?? "") + (cost.map { #", "cost": \#($0)"# } ?? "")
+            + (resumed ? #", "resumed": true"# : "") + "}"
     }
 
     static func run(_ id: String, _ model: String, started: Int, ended: Int, _ dollars: Double) -> AgentRun {
@@ -150,6 +153,30 @@ struct RoomSpentTests {
         #expect(seat.post(10, "c1", 5.0) == Taken())
         #expect(Self.spent(seat.post(60, "c1", 5.3, Self.agent("old", Self.haiku, 3.3, started: 0)), [Self.opus: 0.3]))
         #expect(Self.spent(seat.post(120, "c1", 5.5, Self.agent("old", Self.haiku, 3.45, started: 0)), [Self.haiku: 0.15, Self.opus: 0.05]))
+    }
+
+    /// The app starts while a Haiku agent that has cost $3.30 is off Claude Code's list, and the seat's first post, at 0:10,
+    /// says $5.00. At 0:55 the agent is resumed. Claude Code gives it a new start, 0:55, and its whole past cost: at 1:00 it
+    /// says $3.35 and the conversation $5.05. Read against $0, as an agent launched then is, Haiku would get $3.35 and the
+    /// main loop −$3.30. It starts from $3.35, so the $0.05 of that post is the main loop's. At 2:00 the agent says $3.45
+    /// and the conversation $5.20: $0.10 is the agent's and $0.05 the main loop's.
+    @Test("An agent resumed after the app restarted, which Claude Code gives a new start, is read from the cost it first says")
+    func resumedAfterARestart() {
+        var seat = Seat(pid: 100, session: "s")
+        #expect(seat.post(10, "c1", 5.0) == Taken())
+        #expect(Self.spent(seat.post(60, "c1", 5.05, Self.agent("aec322", Self.haiku, 3.35, started: 55, resumed: true)), [Self.opus: 0.05]))
+        #expect(Self.spent(seat.post(120, "c1", 5.2, Self.agent("aec322", Self.haiku, 3.45, started: 55, resumed: true)), [Self.haiku: 0.1, Self.opus: 0.05]))
+    }
+
+    /// As in `resumedLong`, but Claude Code gives the resumed agent a new start, 13:15, and the row says that it was resumed.
+    /// The seat holds the $0.0617 it last said, so its part is 0.07 − 0.0617 = $0.0083, as it was before a row could say so.
+    @Test("An agent resumed with no restart between is read against the cost it last said, whether or not its row says it was resumed", arguments: [true, false])
+    func resumedWithNoRestart(says: Bool) {
+        var seat = Seat(pid: 100, session: "s")
+        _ = seat.post(1, "c1", 0.2, Self.agent("aec322", Self.sonnet, 0.03))
+        _ = seat.post(60, "c1", 0.2317, Self.agent("aec322", Self.sonnet, 0.0617, "finished", ended: 60))
+        #expect(seat.post(700, "c1", 0.2317) == Taken())
+        #expect(Self.spent(seat.post(800, "c1", 0.24, Self.agent("aec322", Self.sonnet, 0.07, started: 795, resumed: says)), [Self.sonnet: 0.0083]))
     }
 
     /// A `/resume` at 0:50 swaps in c1's stored $2.00. An agent of c1, launched at 0:01 and not on the list then, is

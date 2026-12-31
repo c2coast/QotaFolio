@@ -13,13 +13,31 @@ export const notInstalled = (words: Words): string =>
   `QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ${words.again}.`
 const notOurs = (words: Words): string => `~/.local/bin/qota is not QotaFolio's command, so ${words.cannot}.`
 
+/** The sentence for a look at the link that failed, which says nothing of whether QotaFolio is installed. */
+const couldNotLook = (words: Words, why: string): string =>
+  `The plugin could not look for QotaFolio, so ${words.cannot}: ${why}. Wait a moment, then ${words.again}.`
+
+/** Why a `$` call was refused, from its message: Claude Code 2.1.334 says "<plugin>: $.fs.stat(<path>) failed: EACCES" and
+ * "<plugin>: $.fs.stat: <path> refused: <why>". */
+const reasonOf = (err: any): string => String(err?.message ?? err).split(/ (?:failed|refused): /).pop()!.split('\n')[0]!
+
 /** The `qota` the link leads to, or the sentence that says why there is none. */
 async function findQota($: any, words: Words): Promise<{ qota: string } | { refused: string }> {
-  const home = await $.env.get('HOME')
-  if (!home) return { refused: notInstalled(words) }
-  // A missing path rejects, and a dangling link answers with no realPath.
-  const found = await $.fs.stat(`${home}/.local/bin/qota`, { resolve: true }).catch(() => undefined)
-  const qota: string | undefined = found?.realPath
+  let home: string | undefined
+  try {
+    home = await $.env.get('HOME')
+  } catch (err) {
+    return { refused: couldNotLook(words, `HOME could not be read (${reasonOf(err)})`) }
+  }
+  if (!home) return { refused: couldNotLook(words, 'HOME is not set') }
+  let qota: string | undefined
+  try {
+    // A link that leads nowhere answers with no realPath.
+    qota = (await $.fs.stat(`${home}/.local/bin/qota`, { resolve: true }))?.realPath
+  } catch (err) {
+    const why = reasonOf(err)
+    if (!/^(ENOENT|ENOTDIR)\b/.test(why)) return { refused: couldNotLook(words, `~/.local/bin/qota could not be read (${why})`) }
+  }
   if (qota === undefined) return { refused: notInstalled(words) }
   if (!qota.endsWith('.app/Contents/MacOS/qota')) return { refused: notOurs(words) }
   return { qota }

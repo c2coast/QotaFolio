@@ -4,7 +4,8 @@
 // worked out by hand from the list and the answers a test gives, and the head of kit/room/Said.swift is the contract.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROOM_TOOL, VERSION } from "../plugin/mod/register.ts";
+import { VERSION } from "../plugin/mod/register.ts";
+import { ROOM_TOOL } from "../plugin/mod/tools.ts";
 import { entry, hook, mac, settle, begin, spawn, refused, clock, now } from "./plugin-harness.mjs";
 
 const no = async () => assert.fail("no usage asked");
@@ -151,6 +152,21 @@ test("a post that fails is made again a second later, from the list as it is the
   await drain(state, 1);
   assert.deepEqual(posts(state).map((p) => p.body.agents.map((a) => a.id).join()), ["main", "main,a1"]);
   assert.equal(state.calls.lists, 2);
+});
+
+test("a post that fails is made again a second later, also when an agent's end came while it was being made or while it was on its way", async () => {
+  // The app is closed. An end asks for a post at once, and the one that fails has said it: the next waits its second.
+  for (const when of ["while it is made", "while it is on its way"]) {
+    const ends = () => hook("agent.report")(state.$, { agentId: "a1", status: "completed", text: "Done." }, async (e) => e);
+    const gone = refused("$.http.fetch(...) over hub.sock failed: ENOENT: ENOENT");
+    const state = mac({ run: no, fetch: async () => (when === "while it is on its way" && posts(state).length === 1 && (await ends()), gone()), list: [entry("a1")] });
+    const read = state.$.agent.list;
+    // The end comes as the first post reads Claude Code's list, before the post is made.
+    if (when === "while it is made") state.$.agent.list = async () => ((state.$.agent.list = read), await ends(), read());
+    await begin(state);
+    assert.equal(posts(state).length, 1, `an end ${when}: no post goes before the second has passed`);
+    assert.deepEqual(state.calls.timers.filter((t) => !t.cancelled).map((t) => t.ms), [1000], when);
+  }
 });
 
 test("a post the app refuses with 400 is not made again until something changes", async () => {
