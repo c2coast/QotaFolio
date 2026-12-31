@@ -1,6 +1,7 @@
 import Foundation
 import Kit
 @testable import QotaFolioKit
+import SwiftUI
 import Synchronization
 
 // What stands round a sign-in on the bench of tools/signin-places, written by hand: the sheet of paper that the calls go
@@ -118,6 +119,22 @@ enum Place: String, CaseIterable {
     }
 }
 
+/// Which window has the person's keyboard, as macOS would have it after each call and each thing he does. No window of the
+/// bench is on a screen, so none is ever the key window, and the bench says it in macOS's place.
+@MainActor @Observable final class Keyboard {
+    var place: Place?
+
+    /// Settings and its sheet are one window to him: while the sheet is up, it has the keyboard that Settings was given.
+    func isIn(_ asked: Place) -> Bool { (asked == .panel) == (place == .panel) && place != nil }
+}
+
+/// Tells a place's views that their window has the keyboard, which SwiftUI reads from the window itself in the app.
+struct KeyWindow: ViewModifier {
+    let place: Place
+    let keyboard: Keyboard
+    func body(content: Content) -> some View { content.environment(\.appearsActive, keyboard.isIn(place)) }
+}
+
 /// The polling, which on the bench is only told whether the panel shows.
 @MainActor @Observable final class ToldStore: AccountsStoring {
     @ObservationIgnored private let record: Record
@@ -157,9 +174,11 @@ func waits(until holds: () -> Bool) async throws {
 /// The browser, which writes down the page, without the parts of its address that are the sign-in's own.
 struct HeardBrowser: BrowserOpening {
     let record: Record
+    let keyboard: Keyboard
 
     func open(_ url: URL) async -> Bool {
         await record.call("browser.open(\(url.host() ?? "?")\(url.path()))")
+        await MainActor.run { keyboard.place = nil }
         return true
     }
 }
@@ -176,9 +195,11 @@ final class MovedClock: MonotonicClock {
 /// opens a port.
 final class ReturnPage: AnthropicCallbackListening {
     private let ready = Mutex(false)
-    private let answer = Mutex<AnthropicCallbackOutcome?>(nil)
+    private let answer = Mutex<Result<AnthropicCallbackOutcome, any Error>?>(nil)
     func isReady() { ready.withLock { $0 = true } }
-    func hears(_ outcome: AnthropicCallbackOutcome) { answer.withLock { $0 = outcome } }
+    func hears(_ outcome: AnthropicCallbackOutcome) { answer.withLock { $0 = .success(outcome) } }
+    /// Its port is gone, so it can hear nobody any more.
+    func stopsListening() { answer.withLock { $0 = .failure(NotDone("the port is gone")) } }
 
     func startIPv4Only(expectedState: SecretString) async throws -> AnthropicListenerReady {
         try await waits { ready.withLock { $0 } }
@@ -187,7 +208,7 @@ final class ReturnPage: AnthropicCallbackListening {
 
     func awaitCallback() async throws -> AnthropicCallbackOutcome {
         try await waits { answer.withLock { $0 != nil } }
-        return answer.withLock { $0! }
+        return try answer.withLock { try $0!.get() }
     }
 
     func stop() async {}
@@ -196,9 +217,11 @@ final class ReturnPage: AnthropicCallbackListening {
 /// The providers' servers, whose answers are written here. The code and the exchange of a grant wait until the scenario
 /// lets them go, as on a slow network, so the steps that start and finish are there to be seen.
 final class Servers: HTTPTransport {
+    /// What the next asking after a code is told.
+    enum Asked { case notYet, approved, approvedUnreadably, inTrouble, outOfReach }
     private struct State {
         var codesAreHeld = true
-        var approved = false
+        var code = Asked.notYet
         var exchangeIsHeld = true
         var startRefusal: (status: Int, retryAfter: String?)?
         var asked = 0
@@ -208,10 +231,9 @@ final class Servers: HTTPTransport {
 
     init(codeExpires: Date) { expires = codeExpires.ISO8601Format() }
 
-    /// The person typed the code on the provider's page, and approved.
-    func approve() { state.withLock { $0.approved = true } }
+    func tells(_ code: Asked) { state.withLock { $0.code = code } }
     /// Holds each answer again, for a second sign-in of one scenario.
-    func holdAgain() { state.withLock { ($0.codesAreHeld, $0.approved, $0.exchangeIsHeld) = (true, false, true) } }
+    func holdAgain() { state.withLock { ($0.codesAreHeld, $0.code, $0.exchangeIsHeld) = (true, .notYet, true) } }
     func letCodesGo() { state.withLock { $0.codesAreHeld = false } }
     func letExchangeGo() { state.withLock { $0.exchangeIsHeld = false } }
     /// Asks for a code are answered with this status from now on.
@@ -234,8 +256,13 @@ final class Servers: HTTPTransport {
             let code = nth == 1 ? "ABCD-EFGH" : "JKLM-NPQR"
             return answer(200, #"{"device_auth_id":"device-\#(nth)","user_code":"\#(code)","interval":"5","expires_at":"\#(expires)"}"#)
         case "/api/accounts/deviceauth/token":
-            return state.withLock { $0.approved }
-                ? answer(200, #"{"authorization_code":"code","code_challenge":"challenge","code_verifier":"verifier"}"#) : answer(403)
+            return switch state.withLock({ $0.code }) {
+            case .notYet: answer(403)
+            case .approved: answer(200, #"{"authorization_code":"code","code_challenge":"challenge","code_verifier":"verifier"}"#)
+            case .approvedUnreadably: answer(200)
+            case .inTrouble: answer(500)
+            case .outOfReach: throw HTTPTransportError.transport(underlying: URLError(.notConnectedToInternet))
+            }
         case "/oauth/token", "/v1/oauth/token":
             try await waits { state.withLock { !$0.exchangeIsHeld } }
             let claims = Base64URL.encode(Data(#"{"https://api.openai.com/auth":{"chatgpt_account_id":"acct-new"}}"#.utf8))

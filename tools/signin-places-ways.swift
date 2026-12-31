@@ -90,6 +90,10 @@ enum Way: String, CaseIterable {
         Scene(name: "panel-away-\(by)-out-of-time", start: start, before: before) {
             try await $0.passes(.seconds(600), "Ten minutes pass, and nobody is at the browser.", until: "failed")
         },
+        Scene(name: "panel-away-\(by)-out-of-time-and-opened-after", start: start, before: before) {
+            try await $0.passes(.seconds(600), "Ten minutes pass, and nobody is at the browser.", until: "failed")
+            if !$0.panelIsShown { try await $0.pressesBatteries() }
+        },
     ]
 }
 
@@ -156,6 +160,14 @@ enum Way: String, CaseIterable {
         try await Step.browser.comes(to: $0, in: .sheet)
         try await $0.pressesBatteries()
     }) { try await $0.deniesInBrowser() },
+    Scene(name: "panel-over-the-sheet-out-of-time", start: "The list is empty. A sign-in on Settings' sheet waits for the browser, and the panel is open over it.", before: {
+        try await $0.opensSettings()
+        try await Step.browser.comes(to: $0, in: .sheet)
+        try await $0.pressesBatteries()
+    }) {
+        try await $0.passes(.seconds(600), "Ten minutes pass, and nobody is at the browser.", until: "failed")
+        try await $0.comesBack(to: .sheet)
+    },
     Scene(name: "uninstall-has-settings-and-the-panel-the-sign-in", start: "The list is empty. Settings is open with Uninstall's question on it, and the panel is open.", before: {
         try await $0.opensSettings()
         try await $0.uninstallIs(.confirmation, "He presses Uninstall QotaFolio… on Settings.")

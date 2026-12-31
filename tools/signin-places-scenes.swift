@@ -170,7 +170,7 @@ extension Bench {
     },
 ]
 
-/// The browser handing back, the time running out, and a flow that ends as another begins.
+/// The browser handing back, each way a sign-in ends with nobody at the browser, and a flow that ends as another begins.
 @MainActor let handbacks: [Scene] = [false, true].flatMap { onSettings in
     let place = onSettings ? "settings" : "panel"
     let begins: @MainActor (Bench, Bool) async throws -> Void = { bench, byCode in
@@ -205,6 +205,29 @@ extension Bench {
             $0.servers.holdAgain()
             try await $0.presses("Get a new code", AXIdentifiers.deviceCodeGetNew, in: expects, until: "starting")
             try await $0.codeComes("JKLM-NPQR")
+        },
+        Scene(name: "\(place)-out-of-time-and-he-comes-back", start: waits, before: { try await begins($0, false) }) {
+            try await $0.passes(.seconds(600), time, until: "failed")
+            try await $0.comesBack(to: expects)
+        },
+        Scene(name: "\(place)-out-of-time-before-his-eyes", start: waits, before: { try await begins($0, false) }) {
+            try await $0.comesBack(to: expects)
+            try await $0.passes(.seconds(600), "Ten minutes pass, and he does not go to the browser again.", until: "failed")
+        },
+        Scene(name: "\(place)-listener-stops", start: waits, before: { try await begins($0, false) }) {
+            try await $0.listenerStops()
+            try await $0.comesBack(to: expects)
+        },
+        Scene(name: "\(place)-network-goes-with-a-code", start: waitsForCode, before: { try await begins($0, true) }) {
+            try await $0.codeEnds(.outOfReach, "The network goes away, nobody typed the code, and the next asking reaches nobody.")
+            try await $0.comesBack(to: expects)
+        },
+        Scene(name: "\(place)-provider-in-trouble-with-a-code", start: waitsForCode, before: { try await begins($0, true) }) {
+            try await $0.codeEnds(.inTrouble, "ChatGPT's server is in trouble, nobody typed the code, and the next asking is answered with 500.")
+            try await $0.comesBack(to: expects)
+        },
+        Scene(name: "\(place)-approved-code-in-an-answer-nobody-can-read", start: waitsForCode, before: { try await begins($0, true) }) {
+            try await $0.codeEnds(.approvedUnreadably, "He types the code on ChatGPT's page and approves, and the next asking is told so in an answer that QotaFolio cannot read.")
         },
         Scene(name: "\(place)-code-refused-for-a-while", start: "The list is empty. " + shown + " ChatGPT is chosen, and Continue was pressed.", before: { bench in
             try await begins(bench, true)

@@ -104,6 +104,21 @@ extension Bench {
 
     // MARK: - The person, in the panel and on Settings
 
+    /// His click gives a place the keyboard, and the app is at rest again before what he clicked is pressed.
+    private func turns(to place: Place) async throws {
+        guard !keyboard.isIn(place) else { return }
+        keyboard.place = place
+        try await rest()
+    }
+
+    /// He was in the browser, or in another app, and clicks in the panel or on Settings, on nothing.
+    func comesBack(to place: Place) async throws {
+        try await happens("He comes back to \(place.rawValue) by himself.") {
+            _ = try window(place)
+            try await turns(to: place)
+        }
+    }
+
     /// A click on the batteries: the panel's monitor has it first, and then the button's own action.
     func pressesBatteries() async throws {
         try await happens("He presses the batteries.") {
@@ -114,6 +129,7 @@ extension Bench {
 
     func pressesAdd(in place: Place, until step: String = "naming") async throws {
         try await happens("He presses Add Account in \(place.rawValue).", until: step) {
+            try await turns(to: place)
             try press(place == .settings ? AXIdentifiers.settingsAccountsAdd : AXIdentifiers.footerAddAccount, in: place)
         }
     }
@@ -122,6 +138,7 @@ extension Bench {
     func pressesSignIn(_ name: String) async throws {
         let id = try account(name)
         try await happens("He presses Sign In… on the card of \(name).", until: "starting") {
+            try await turns(to: .panel)
             try press(AXIdentifiers.accountReauthenticate(id), in: .panel)
         }
     }
@@ -129,7 +146,10 @@ extension Bench {
     /// Settings' menu is AppKit's and opens on screen, so what its item does is asked here.
     func choosesReconnect(_ name: String) async throws {
         let id = try account(name)
-        try await happens("He chooses Reconnect… for \(name) on Settings.", until: "starting") { _ = settingsFlow.beginReauth(id) }
+        try await happens("He chooses Reconnect… for \(name) on Settings.", until: "starting") {
+            try await turns(to: .settings)
+            _ = settingsFlow.beginReauth(id)
+        }
     }
 
     func account(_ name: String) throws -> AccountID {
@@ -140,6 +160,7 @@ extension Bench {
     func types(_ name: String, in place: Place) async throws {
         try await happens("He types the name \(name) in \(place.rawValue).") {
             guard let field = try field(in: place), let window = field.window else { throw NotDone("no field in \(place.rawValue)") }
+            try await turns(to: place)
             window.makeFirstResponder(field)
             guard let editor = field.currentEditor() as? NSTextView else { throw NotDone("the field does not take the keyboard") }
             editor.insertText(name, replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -148,18 +169,25 @@ extension Bench {
 
     func choosesChatGPT(in place: Place) async throws {
         try await happens("He chooses ChatGPT in \(place.rawValue).") {
+            try await turns(to: place)
             guard let choice = try elements(place).first(where: { label($0) == "ChatGPT" }), choice.accessibilityPerformPress?() == true
             else { throw NotDone("ChatGPT did not take the press") }
         }
     }
 
     func continues(in place: Place, until step: String = "starting") async throws {
-        try await happens("He presses Continue in \(place.rawValue).", until: step) { try press(AXIdentifiers.authContinue, in: place) }
+        try await happens("He presses Continue in \(place.rawValue).", until: step) {
+            try await turns(to: place)
+            try press(AXIdentifiers.authContinue, in: place)
+        }
     }
 
     /// Any other button of a step, by the words on it.
     func presses(_ words: String, _ id: String, in place: Place, until step: String? = nil) async throws {
-        try await happens("He presses \(words) in \(place.rawValue).", until: step) { try press(id, in: place) }
+        try await happens("He presses \(words) in \(place.rawValue).", until: step) {
+            try await turns(to: place)
+            try press(id, in: place)
+        }
     }
 
     /// Escape, with the keyboard in a window. The panel's monitor has it first, while there is one, and what it lets
@@ -167,6 +195,7 @@ extension Bench {
     func pressesEscape(in place: Place) async throws {
         let window = try window(place)
         try await happens("He presses Escape in \(place.rawValue).") {
+            try await turns(to: place)
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                        characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
             let controllers = controllerFlow.who
@@ -185,7 +214,10 @@ extension Bench {
     }
 
     func clicksInAnotherApp() async throws {
-        try await happens("He clicks in another app.") { elsewhere?.handler(mouse(in: bar)) }
+        try await happens("He clicks in another app.") {
+            keyboard.place = nil
+            elsewhere?.handler(mouse(in: bar))
+        }
     }
 
     /// A click in Settings, or in a window of QotaFolio's that is neither Settings nor the panel's.
@@ -194,6 +226,7 @@ extension Bench {
         let window = isSettings ? settings! : NSWindow(contentRect: NSRect(x: 0, y: 0, width: 90, height: 90), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         try await happens("He clicks in \(isSettings ? "Settings' window" : "another window of QotaFolio").") {
+            keyboard.place = isSettings ? .settings : nil
             guard let here, here.handler(mouse(in: window)) != nil else { return record.stands("no monitor let the click through") }
         }
     }
@@ -201,7 +234,7 @@ extension Bench {
     /// Mission Control, or a change of space: the system takes the panel away and asks nobody, and tells the window.
     func systemTakesPanel() async throws {
         try await happens("macOS takes the panel off the screen for Mission Control.") {
-            panelIsShown = false
+            panelIsGone()
             panel?.delegate?.windowDidChangeOcclusionState?(Notification(name: NSWindow.didChangeOcclusionStateNotification, object: panel))
         }
     }
@@ -211,6 +244,7 @@ extension Bench {
     func closesSettings() async throws {
         try await happens("He closes Settings.") {
             settingsAreOpen = false
+            keyboard.place = nil
             settings?.close()
         }
     }
@@ -255,9 +289,21 @@ extension Bench {
 
     func approvesCode() async throws {
         try await happens("He types the code on ChatGPT's page and approves, and the next asking is told.", until: "exchanging") {
-            servers.approve()
+            servers.tells(.approved)
             clock.advance(by: .seconds(5))
         }
+    }
+
+    /// The next asking after the code ends the sign-in.
+    func codeEnds(_ answer: Servers.Asked, _ words: String) async throws {
+        try await happens(words, until: "failed") {
+            servers.tells(answer)
+            clock.advance(by: .seconds(5))
+        }
+    }
+
+    func listenerStops() async throws {
+        try await happens("macOS takes away the port that Anthropic's page goes back to, and nobody is at the browser.", until: "failed") { page.stopsListening() }
     }
 
     /// The provider gives the grant and says whose it is. The write waits at the Keychain.

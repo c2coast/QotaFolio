@@ -12,6 +12,7 @@ import Synchronization
 
 @MainActor final class Bench {
     let record = Record()
+    let keyboard = Keyboard()
     let clock = MovedClock()
     let servers: Servers
     let identity = NamedIdentity()
@@ -67,7 +68,7 @@ import Synchronization
         self.catalog = catalog
         let store = ToldStore(on: record, catalog)
         self.store = store
-        let browser = HeardBrowser(record: record)
+        let browser = HeardBrowser(record: record, keyboard: self.keyboard)
         let vault = QotaFolioTokenVault(itemStore: keychain, transport: servers, now: { moment }, sink: catalog, log: nil, revokers: [:])
         let alertPreferences = AlertPreferences(defaults: defaults), appClock = AppClock(saying: moment, at: Date())
         let alerts = AlertDeliverer(store: store, catalog: catalog, preferences: alertPreferences, center: PrintingAlertCenter(say: { _ in }),
@@ -103,11 +104,12 @@ import Synchronization
         controller = MenuBarPanelController(
             catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: CardDensityChoice(defaults: defaults), mac: panelMac(),
             onPanelShown: {}, openSettings: { [weak self] in self?.presenter.present() },
-            content: { [visibility, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
+            content: { [visibility, keyboard, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
                 AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health)
                     .environment(\.appClock, clock)
                     .opening(through: browser)
-                    .environment(\.countdown, self?.countdown(in: .panel)))
+                    .environment(\.countdown, self?.countdown(in: .panel))
+                    .modifier(KeyWindow(place: .panel, keyboard: keyboard)))
             })
         settingsFlow = flow(of: "Settings", .settings)
         presenter = SettingsWindowPresenter(
@@ -141,11 +143,14 @@ import Synchronization
             },
             light: { [record] in if $0 != nil { record.call("batteries.light(\($1))") } },
             focus: { [record] in if $0 != nil { record.call("batteries.focus()") } },
-            showWithKeyboard: { [weak self] _ in self?.shows("panel.showWithKeyboard()") },
+            showWithKeyboard: { [weak self] _ in
+                self?.shows("panel.showWithKeyboard()")
+                self?.keyboard.place = .panel
+            },
             showWithoutKeyboard: { [weak self] _ in self?.shows("panel.showWithoutKeyboard()") },
             putAway: { [weak self] _ in
                 self?.record.call("panel.putAway()")
-                self?.panelIsShown = false
+                self?.panelIsGone()
             },
             activate: { [record] in record.call("app.activate(), asked by the panel") },
             watchHere: { [weak self] mask, handler in
@@ -175,6 +180,11 @@ import Synchronization
         panelIsShown = true
     }
 
+    func panelIsGone() {
+        panelIsShown = false
+        if keyboard.place == .panel { keyboard.place = nil }
+    }
+
     private func settingsMac(clock: AppClock, browser: any BrowserOpening) -> SettingsMac {
         SettingsMac(
             activate: { [record] in record.call("app.activate(), asked by Settings") },
@@ -183,7 +193,10 @@ import Synchronization
                 self?.settingsAreOpen = true
                 self?.record.call("settings.show()")
             },
-            bringForward: { [record] _ in record.call("settings.bringForward()") },
+            bringForward: { [record, keyboard] _ in
+                record.call("settings.bringForward()")
+                keyboard.place = .settings
+            },
             sheet: Instead { [weak self] in self?.sheetChanges($0, clock: clock, browser: browser) })
     }
 
@@ -193,8 +206,9 @@ import Synchronization
     private func sheetChanges(_ asks: Binding<Bool>, clock: AppClock, browser: any BrowserOpening) {
         record.draws("sheet(\(asks.wrappedValue))", in: .settings)
         asksForSheet = asks.wrappedValue ? asks : nil
-        drawSheet = { [flow = flow(of: "Settings' sheet", .sheet), countdown = countdown(in: .sheet)] in
-            AnyView(SettingsAddFlowSheet(addFlow: flow).environment(\.appClock, clock).opening(through: browser).environment(\.countdown, countdown))
+        drawSheet = { [keyboard, flow = flow(of: "Settings' sheet", .sheet), countdown = countdown(in: .sheet)] in
+            AnyView(SettingsAddFlowSheet(addFlow: flow).environment(\.appClock, clock).opening(through: browser).environment(\.countdown, countdown)
+                .modifier(KeyWindow(place: .sheet, keyboard: keyboard)))
         }
     }
 
