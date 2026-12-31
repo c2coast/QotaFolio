@@ -27,14 +27,16 @@ struct RoomSpentTests {
             (self.pid, self.session, self.teammate) = (pid, session, teammate)
         }
 
-        /// A post at `second`, from the copy of the mod loaded at `loaded`, of the main loop on `main` and `agents`.
-        mutating func post(_ second: Int, _ conversation: String?, _ cost: Double?, loaded: Int = 1, main: String = opus, _ agents: String...) -> Taken {
+        /// A post at `second`, from the copy of the mod loaded at `loaded`, of the main loop on `main` and `agents`, with
+        /// the turns of `work` when it carries any.
+        mutating func post(_ second: Int, _ conversation: String?, _ cost: Double?, loaded: Int = 1, main: String = opus, work: [String]? = nil, _ agents: String...) -> Taken {
             var said = [#""id": "\#(session)", "loaded": \#(loaded), "limits": \#(limits)"#]
             if let teammate { said.append(#""teammate": "\#(teammate)""#) }
             if let conversation { said.append(#""conversation": "\#(conversation)""#) }
             if let cost { said.append(#""cost": \#(cost)"#) }
             let main = #"{"id": "main", "kind": "main", "model": "\#(main)", "status": "running", "startedAt": \#(t0)}"#
-            let json = #"{"session": {\#(said.joined(separator: ", "))}, "agents": [\#(([main] + agents).joined(separator: ", "))]}"#
+            let work = work.map { #", "work": [\#($0.joined(separator: ", "))]"# } ?? ""
+            let json = #"{"session": {\#(said.joined(separator: ", "))}, "agents": [\#(([main] + agents).joined(separator: ", "))]\#(work)}"#
             return room.take(try! JSONDecoder().decode(SessionPost.self, from: Data(json.utf8)), from: pid, at: at(second))
         }
     }

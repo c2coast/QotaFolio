@@ -29,6 +29,7 @@ struct RoomContractTests {
         struct Answer: Decodable, Equatable {
             var want: [String]
             var older: Bool?
+            var work: Bool?
         }
     }
 
@@ -54,7 +55,7 @@ struct RoomContractTests {
     /// The hub that recorded the posts ran Kit's Room, so each answer it gave is held from the other side: replayed in
     /// order from an empty Room, each post wants the lines the recorded answer wanted.
     @Test("Every recorded post decodes, and Kit wants the lines the hub's recorded answer wanted", arguments: [
-        "three-levels", "limits", "cards-3", "cards-5", "cards-8", "cards-10", "cards-20", "families",
+        "three-levels", "limits", "cards-3", "cards-5", "cards-8", "cards-10", "cards-20", "families", "work",
     ])
     func answers(_ name: String) throws {
         let posts = try Self.recorded(name)
@@ -62,7 +63,7 @@ struct RoomContractTests {
         for (n, post) in posts.enumerated() {
             let taken = room.take(post.body, from: post.pid, at: post.at)
             let answer = try #require(post.answer, "post \(n) of \(name) has no answer")
-            #expect(Recorded.Answer(want: taken.want, older: taken.older ? true : nil) == answer, "post \(n) of \(name)")
+            #expect(Recorded.Answer(want: taken.want, older: taken.older ? true : nil, work: taken.work ? true : nil) == answer, "post \(n) of \(name)")
         }
     }
 
@@ -143,5 +144,26 @@ struct RoomContractTests {
             weeks.append(room.week(of: post.pid))
         }
         #expect(weeks == [week, week])
+    }
+
+    /// `recordings/room/work/` holds two sessions side by side, as they stand for days after an update. The session of process
+    /// 1000 has a copy of the mod that says no work: its two posts are those of `recordings/room/limits/`. The session of
+    /// process 2000 says its turns, in three posts written by hand, because the mod that says them came after this
+    /// recording. Its clock starts at 1,796,998,192.8 s: a person's prompt opens turn-1, whose main loop launches agent-1
+    /// four seconds later with a brief of 14 characters, and turn-2, the agent's, ends at nine seconds and turn-1 at twelve.
+    @Test("Of two sessions side by side, one whose mod says work and one whose does not, the runs are the first one's alone")
+    func besideAnOlderMod() throws {
+        let posts = try Self.recorded("work")
+        #expect(try posts.filter { $0.pid == 1000 }.map(\.answer) == Self.recorded("limits").map(\.answer))
+        #expect(posts.filter { $0.pid == 2000 }.map(\.answer) == Array(repeating: .init(want: [], older: nil, work: true), count: 3))
+        var room = Room()
+        let runs = posts.map { room.take($0.body, from: $0.pid, at: $0.at).spent?.runs ?? [] }
+        #expect(runs.map { $0.map(\.turn) } == [[], [], [], ["turn-1", "turn-2"], ["turn-2", "turn-1"]])
+        #expect(runs[4][0] == Run(
+            turn: "turn-2", agent: "agent-1", conversation: "conversation-2", parent: "conversation-2", kind: .subagent, type: "Explore", workflow: nil,
+            background: false, opened: .launch, whole: true, model: "claude-haiku-5-5", effort: "low", startedAt: Date(timeIntervalSince1970: 1_796_998_196.8),
+            endedAt: Date(timeIntervalSince1970: 1_796_998_201.8), outcome: .answer, requests: 3, first: 9_000, last: 11_000,
+            tokens: Run.Tokens(input: 12, written5m: 11_000, written1h: 0, read: 19_000, output: 300), answerChars: 420, parentAtStart: 1, parentAtEnd: 1,
+            briefChars: 14))
     }
 }

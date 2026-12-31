@@ -19,9 +19,10 @@ import Foundation
 /// - A row whose status has ended and that says no `endedAt` takes the one the seat held, else the post's time.
 /// - `session.loaded` is when the posting copy of the mod started. After a reload two copies post for a while, and
 ///   the seat has one writer, the newest: a post whose `loaded` is older than the seat's, or says none when the
-///   seat's does, changes nothing.
+///   seat's does, changes nothing. Only its `work` is taken, because the older copy heard those turns begin.
 /// - The answer is JSON. `want`, always, is a list of ids. `refused`, only when a row was skipped, lists each as
-///   `{"id": <its id, or null>, "why": <one line>}`. `older`, only for a post from an older copy, is `true`.
+///   `{"id": <its id, or null>, "why": <one line>}`. `older`, only for a post from an older copy, is `true`. `work`, only
+///   for a post that carries `work`, is `true`.
 ///
 /// A post is read leniently, because the mod and the app need not be one build. A field the reader does not know is
 /// ignored. A word it does not know reads as `unknown`. A missing optional field is nil. Every time is milliseconds
@@ -48,14 +49,41 @@ import Foundation
 /// `cost`, the dollars that agent has spent from its start. Each is a running total that `Room` turns into what a post
 /// spent. A cost that is not a number from 0 to a million, and a conversation that is not a string, read as not said and
 /// refuse nothing, because the record must never cost the Room a post.
+///
+/// A post may carry `work` beside `session` and `agents`: a list, with one entry for each turn that has had at least one
+/// request answered and has changed since the app last took it. `Run` says what a turn is and what each field means:
+///
+///     {"turn": "t1", "agent": "a00f", "conversation": "c1", "parent": "main", "kind": "subagent", "type": "general-purpose",
+///      "workflow": null, "background": false, "opened": "launch", "whole": true, "model": "claude-opus-5-6", "effort": "high",
+///      "startedAt": 1798657239461, "endedAt": 1798657261000, "outcome": "answer", "requests": 12, "first": 18234, "last": 64211,
+///      "input": 120, "written5m": 0, "written1h": 46000, "read": 512000, "output": 3400, "answerChars": 4100,
+///      "parentAtStart": 31, "parentAtEnd": 31, "briefChars": 5200}
+///
+/// - An entry is whole in itself: the turn's totals so far, never a difference. So the app keeps no memory of what a post
+///   said before, and the mod says an entry again until an answer holds `"work": true`, which is the answer to every post
+///   that carries `work`, an older copy's too. An answer without it is from an app that does not know the field.
+/// - `agent` and `parent` say `main` for the session's main loop.
+/// - `briefChars` is the length of what an agent's launch asked, in UTF-16 units. No text of a brief is in `work`, and
+///   nothing worked out from its words. An entry whose `opened` is not `launch` has no length. A launch that no tool call
+///   made, as a command that runs as a fork, has none either, because its text is what a person typed. Nor has a main loop,
+///   but in a teammate's own process: a pane's first turn is `opened` launch, and its brief is what its lead wrote.
+/// - An entry that does not read is skipped, and refuses nothing. The answer does not name it, and the hub tells its host
+///   why. An id or a name but `type` is from 1 to 200 UTF-16 units.
+///   Times and counts are held as above, but for the five sums of tokens, which go to a million million: a long turn reads
+///   its whole context at each request. A `work` that is no list reads as not said.
+/// - `RoomRuns.swift` says what Kit makes of an entry.
 public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
     public var session: SessionSaid
     /// Every agent of the session, each whole.
     public var agents: [AgentSaid]
     /// The rows of `agents` that did not decode, in order: each is left out of `agents`.
     public var refused: [Refused] = []
+    /// The turns that the post says, those that read. Nil when it carries no `work`.
+    public var work: [TurnSaid]?
+    /// The entries of `work` that did not decode, in order, each by its agent's id. The answer to the post names none.
+    public var refusedWork: [Refused] = []
 
-    /// A row that did not decode: its id when that reads as a string, and why, in one line.
+    /// A row or an entry that did not decode: its agent's id when that reads, and why, in one line.
     public struct Refused: Sendable, Equatable {
         public var id: String?
         public var why: String
@@ -65,7 +93,7 @@ public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
         }
     }
 
-    private enum Key: String, CodingKey { case session, agents }
+    private enum Key: String, CodingKey { case session, agents, work }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
@@ -76,6 +104,9 @@ public nonisolated struct SessionPost: Decodable, Sendable, Equatable {
             case .said(let agent): agents.append(agent)
             case .refused(let row): refused.append(row)
             }
+        }
+        if let list = try? c.decodeIfPresent(TurnSaid.List.self, forKey: .work) {
+            (work, refusedWork) = (list.turns, list.refused)
         }
     }
 
@@ -341,46 +372,5 @@ public nonisolated struct Line: Decodable, Sendable, Equatable {
         default:
             what = .other(text)
         }
-    }
-}
-
-/// A word of the protocol that reads as `unknown` when this reader does not know it.
-public protocol LenientWord: RawRepresentable, Decodable where RawValue == String {
-    static var unknown: Self { get }
-}
-
-extension LenientWord {
-    public init(from decoder: any Decoder) throws {
-        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
-    }
-}
-
-private extension KeyedDecodingContainer {
-    /// A time in milliseconds since 1970, or a length of time: from 0 to 1 January 2100. A fraction is dropped.
-    func time(_ key: Key) throws -> Int64 {
-        let n = try decode(Double.self, forKey: key)
-        guard n >= 0, n <= 4_102_444_800_000 else {
-            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "\(n) is not a time from 1970 to the year 2100 in milliseconds.")
-        }
-        return Int64(n)
-    }
-
-    func timeIfPresent(_ key: Key) throws -> Int64? {
-        try contains(key) && !decodeNil(forKey: key) ? time(key) : nil
-    }
-
-    /// A sum of dollars: a finite number from 0 to a million, or nil for anything else, which refuses nothing.
-    func dollarsIfSaid(_ key: Key) -> Double? {
-        guard let n = (try? decodeIfPresent(Double.self, forKey: key)) ?? nil, n.isFinite, n >= 0, n <= 1_000_000 else { return nil }
-        return n
-    }
-
-    /// A count of tokens or of tools: from 0 to a thousand million.
-    func countIfPresent(_ key: Key) throws -> Int? {
-        guard let n = try decodeIfPresent(Int.self, forKey: key) else { return nil }
-        guard n >= 0, n <= 1_000_000_000 else {
-            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "\(n) is not a count from 0 to a thousand million.")
-        }
-        return n
     }
 }

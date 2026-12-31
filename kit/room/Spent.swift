@@ -3,7 +3,8 @@ import Foundation
 /// What one post of a seat spent since the seat's post before it, in dollars as Claude Code prices the work.
 /// The hub makes one from each post it takes and hands it to its host, and the Recorder keeps the one that says a
 /// week: the dollars in `spend`, added to the row of their minute, week and model, and each finished agent in
-/// `agentRun`.
+/// `agentRun`. The runs that the post says travel in it, so that a post is one write, and the Recorder keeps those in
+/// `run` with a week or without one.
 ///
 /// Claude Code says running totals: the conversation's cost and each agent's cost. A total starts over at a
 /// `/clear` and in a new process, and an in-process `/resume` swaps it for the resumed conversation's stored
@@ -17,7 +18,7 @@ public nonisolated struct Spent: Sendable, Equatable {
     /// The hub's time at the post.
     public var at: Date
     /// When the session's all-models week resets. Nil for a session that has said no such week, of whose
-    /// post the record keeps nothing: no dollars and no finished agent.
+    /// post the record keeps no dollars and no finished agent.
     public var week: ResetTime?
     /// The dollars, by the model that spent them, as Claude Code names it. An agent's part is under its own
     /// model, and the main loop's part, the conversation's rise less its agents', under the main loop's.
@@ -26,16 +27,19 @@ public nonisolated struct Spent: Sendable, Equatable {
     public var dollars: [String: Double]
     /// The agents that this post first says have finished, each with a cost above zero.
     public var finished: [AgentRun]
+    /// The turns that this post says in `work`, each whole, with its totals so far.
+    public var runs: [Run]
 
-    public init(at: Date, week: ResetTime?, dollars: [String: Double], finished: [AgentRun]) {
+    public init(at: Date, week: ResetTime?, dollars: [String: Double], finished: [AgentRun], runs: [Run] = []) {
         self.at = at
         self.week = week
         self.dollars = dollars
         self.finished = finished
+        self.runs = runs
     }
 
     /// Whether there is nothing to keep.
-    public var isEmpty: Bool { dollars.isEmpty && finished.isEmpty }
+    public var isEmpty: Bool { dollars.isEmpty && finished.isEmpty && runs.isEmpty }
 }
 
 /// One finished agent: the cost of its run is what a launch of agents like it is judged by. An agent that is

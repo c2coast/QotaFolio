@@ -32,28 +32,43 @@ import Foundation
 ///   before its start, which the record holds. Claude Code can list an ended agent until the session ends, and the seat
 ///   lets its row go after ten minutes, so the age keeps such an agent from being finished at every post. An agent that is
 ///   resumed and ends again is finished again.
+/// - **A workflow's agent** is in no row, because Claude Code does not list it, and only its turns in `work` say what it
+///   did, in tokens. So each turn of one in the present conversation counts as an agent of its own whose cost is its
+///   tokens at list price, by the rules above. Were a workflow's agent listed one day, its row would say its cost, and its
+///   turns count for nothing here. A turn whose model has no list price stays with the main loop.
 extension Seat {
-    /// What `post`, which this seat has just taken, spent since the seat as it was, `before`, and the cost each agent
-    /// says, kept for the next post. Nil when it spent nothing.
-    mutating func spend(_ post: SessionPost, since before: Seat?, at now: Int64) -> Spent? {
+    /// What an agent, or a turn of a workflow's agent, says it has cost from its start, and the id that is remembered by.
+    private struct Cost {
+        var id: String
+        var model: String?
+        var dollars: Double?
+        var startedAt: Date
+    }
+
+    /// What `post`, which this seat has just taken and whose runs are `runs`, spent since the seat as it was, `before`,
+    /// and the costs it says, kept for the next post. Nil when it spent nothing and says no run.
+    mutating func spend(_ post: SessionPost, runs: [Run], since before: Seat?, at now: Int64) -> Spent? {
         let rows = post.agents.compactMap { agents[$0.id] }.filter { $0.id != "main" }
-        let finished = rows.compactMap { run($0, endedBefore: before?.agents[$0.id]?.status.ended ?? false, at: now) }
-        let week: ResetTime? = if case .resets(let time) = SessionWeek(session.limits) { time } else { nil }
-        let spent = Spent(at: Self.date(now), week: week, dollars: before.map { dollars(of: rows, since: $0) } ?? [:], finished: finished)
+        let turns = runs.filter { $0.kind == .workflow && $0.conversation == session.conversation && agents[$0.agent] == nil }
+        let said = rows.map { Cost(id: $0.id, model: $0.model, dollars: $0.cost, startedAt: Self.date($0.startedAt)) }
+            + turns.map { Cost(id: $0.turn, model: $0.model, dollars: ListPrice(of: $0.model)?.dollars(for: $0.tokens), startedAt: $0.startedAt) }
+        var spent = Spent(of: session, at: now, runs: runs)
+        spent.finished = rows.compactMap { run($0, endedBefore: before?.agents[$0.id]?.status.ended ?? false, at: now) }
+        spent.dollars = before.map { dollars(of: said, since: $0) } ?? [:]
         if session.conversation != before?.session.conversation { (costs, costsSince) = ([:], now) }
-        for row in rows { costs[row.id] = row.cost ?? costs[row.id] ?? 0 }
+        for one in said { costs[one.id] = one.dollars ?? costs[one.id] ?? 0 }
         return spent.isEmpty ? nil : spent
     }
 
     /// The conversation's rise since `before`, by model.
-    private func dollars(of rows: [AgentSaid], since before: Seat) -> [String: Double] {
+    private func dollars(of said: [Cost], since before: Seat) -> [String: Double] {
         guard let conversation = session.conversation, conversation == before.session.conversation,
               let total = session.cost, let was = before.session.cost, total >= was else { return [:] }
         var parts: [String: Double] = [:]
         var left = total - was
-        for row in rows {
-            guard let model = row.model, let cost = row.cost,
-                  let was = before.costs[row.id] ?? (row.startedAt >= before.costsSince ? 0 : nil) else { continue }
+        for one in said {
+            guard let model = one.model, let cost = one.dollars,
+                  let was = before.costs[one.id] ?? (one.startedAt >= Self.date(before.costsSince) ? 0 : nil) else { continue }
             let part = max(0, cost - was)
             parts[model, default: 0] += part
             left -= part
@@ -69,5 +84,13 @@ extension Seat {
         return AgentRun(agent: row.id, model: model, effort: row.effort, startedAt: Self.date(row.startedAt), endedAt: Self.date(end), dollars: cost)
     }
 
-    private static func date(_ milliseconds: Int64) -> Date { Date(timeIntervalSince1970: TimeInterval(milliseconds) / 1000) }
+    static func date(_ milliseconds: Int64) -> Date { Date(timeIntervalSince1970: TimeInterval(milliseconds) / 1000) }
+}
+
+extension Spent {
+    /// The runs that a post of this session says, with its week, and nothing spent.
+    init(of session: SessionSaid, at now: Int64, runs: [Run]) {
+        let week: ResetTime? = if case .resets(let time) = SessionWeek(session.limits) { time } else { nil }
+        self.init(at: Seat.date(now), week: week, dollars: [:], finished: [], runs: runs)
+    }
 }

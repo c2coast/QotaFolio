@@ -12,13 +12,14 @@ import Foundation
 ///   does not read changes nothing: the agent it names keeps the row held. A row with no `lines` keeps the lines
 ///   held, and when its `text` is neither 0 nor the count those lines came with, the hub's answer wants them. The hub answers
 ///   a post of protocol 1, `POST /v1/session`, with 410, and never hands it to the Room.
-/// - A post from an older copy of the mod than the seat's, by `loaded`, changes nothing. A post that says no
-///   `loaded` is older than one that says it.
+/// - A post from an older copy of the mod than the seat's, by `loaded`, changes nothing, and its runs are handed back
+///   all the same. A post that says no `loaded` is older than one that says it.
 /// - An ended agent leaves ten minutes after it ended: at the next post, or when the hub calls `leave(at:)` at
 ///   `nextLeave`. A seat leaves when its process ends.
 /// - Each agent gets a number in launch order, never reused in the room. The main loop is `lead`.
 /// - A post that says costs says what it spent since the seat's post before it, in `Taken.spent`, by the rule at the
-///   head of `RoomSpent.swift`.
+///   head of `RoomSpent.swift`. A post that says turns in `work` hands back its runs there too, by the rule at the head
+///   of `RoomRuns.swift`.
 /// - A teammate in a pane of its own posts from its own seat, which names its id in its team. Its lead is the seat
 ///   whose post has a row of kind `pane` with that id, and its room is its lead's: its main loop fills the lead's entry for it, and
 ///   its agents print under that entry and draw their numbers from the lead's room. A teammate that no seat's post
@@ -38,18 +39,21 @@ public nonisolated struct Room: Sendable {
     /// Keeps what a session said, and says what the hub answers and what the post spent.
     public mutating func take(_ post: SessionPost, from pid: Int32, at now: Int64) -> Taken {
         let fresh = seats[pid]?.session.id != post.session.id
-        if !fresh, let loaded = seats[pid]?.session.loaded, post.session.loaded ?? -1 < loaded { return Taken(older: true) }
+        let runs = runs(of: post, at: now)
+        if !fresh, let loaded = seats[pid]?.session.loaded, post.session.loaded ?? -1 < loaded {
+            return Taken(older: true, work: post.work != nil, spent: runs.isEmpty ? nil : Spent(of: post.session, at: now, runs: runs))
+        }
         let before = fresh ? nil : seats[pid]
         if fresh {
             seats = seats.filter { $0.value.session.id != post.session.id }
             seats[pid] = Seat(session: post.session, lastPost: now)
         }
         let want = seats[pid]?.replace(with: post, at: now) ?? []
-        let spent = seats[pid]?.spend(post, since: before, at: now)
+        let spent = seats[pid]?.spend(post, runs: runs, since: before, at: now)
         touch(pid)
         _ = drop(at: now)
         number()
-        return Taken(want: want, spent: spent)
+        return Taken(want: want, work: post.work != nil, spent: spent)
     }
 
     /// Lets go of every agent that ended ten minutes or more before `now`. True when one left.
@@ -122,7 +126,8 @@ public nonisolated struct Room: Sendable {
         seats.values.filter { root(of: $0).session.id == $0.session.id }
     }
 
-    private func root(of seat: Seat) -> Seat {
+    /// The seat that leads the room of this one: its lead's when it is a teammate's pane, else itself.
+    func root(of seat: Seat) -> Seat {
         seats.values.first { isPane(seat, of: $0) } ?? seat
     }
 
@@ -209,11 +214,14 @@ public nonisolated struct Taken: Sendable, Equatable {
     public var want: [String]
     /// The post came from a copy of the mod older than the seat's, and changed nothing.
     public var older: Bool
-    /// What the post spent since the seat's post before it. Nil when it spent nothing, and for an older copy's post.
+    /// The post carried `work`, so the answer says that this app takes it.
+    public var work: Bool
+    /// What the post spent since the seat's post before it, and the runs it says. Nil when it spent nothing and says no
+    /// run. An older copy's post has its runs alone.
     public var spent: Spent?
 
-    public init(want: [String] = [], older: Bool = false, spent: Spent? = nil) {
-        (self.want, self.older, self.spent) = (want, older, spent)
+    public init(want: [String] = [], older: Bool = false, work: Bool = false, spent: Spent? = nil) {
+        (self.want, self.older, self.work, self.spent) = (want, older, work, spent)
     }
 }
 
@@ -224,7 +232,8 @@ nonisolated struct Seat: Sendable {
     /// The count of changes to its lines that each agent's held lines came with, by id. None is 0.
     var counts: [String: Int] = [:]
     var lastPost: Int64
-    /// The cost each agent last said in the present conversation, kept after its row leaves: `RoomSpent.swift` reads it.
+    /// The cost each agent last said in the present conversation, kept after its row leaves, and what each turn of a
+    /// workflow's agent had cost, by the turn's id: `RoomSpent.swift` reads it.
     var costs: [String: Double] = [:]
     /// When that memory began: the seat's first post of the present conversation. Set with `costs`.
     var costsSince: Int64 = 0
