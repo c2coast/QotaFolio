@@ -89,10 +89,14 @@ struct FitPriceTests {
     }
 
     /// The same 4 points of chat, with spend in them that a later minute takes back: 0.1 + 0.2 - 0.3 is not zero in a Double.
+    /// In the second world a poll at -215 stands between the two, so the last two polls hold the $0.3 that is taken back.
     @Test func `a piece whose spend evens out to nothing has no work`() throws {
         let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 17), .init(-150, 19), .init(-100, 19)],
                                [(-360, 1), (-280, 60), (-230, 0.1), (-229, 0.2), (-228, -0.3), (-180, 60)])
         #expect(try Self.takes(world) == Self.atThirty)
+        let split = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-215, 13), .init(-200, 17), .init(-150, 19), .init(-100, 19)],
+                               [(-360, 1), (-280, 60), (-230, 0.1), (-229, 0.2), (-205, -0.3), (-180, 60)])
+        #expect(try Self.takes(split) == Self.atThirty)
     }
 
     /// 2 points for $60, then 30 cents that move no tenth. Hours later a chat takes 4 points and ends the piece that holds

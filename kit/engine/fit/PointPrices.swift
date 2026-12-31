@@ -12,7 +12,7 @@ import Foundation
 /// better, and a mix of models with paid credits in it bends what is learned.
 ///
 /// A price stands on the pieces in which some of its work was done where the meter rose, between their last two polls. It
-/// leaves out a piece whose dollars of that work come to zero there, with all its points and dollars. The meter also
+/// leaves out a piece whose dollars of that work come to zero, there or over all of it, with its points and dollars. The meter also
 /// counts use that leaves no work on this Mac, chat above all, and a rise with none of the work beside it is not known to
 /// be the work's. Work earlier in the piece is no sign that it is: a session's last cents can move no meter, and a chat
 /// hours later ends their piece. For Fable's price that work is Fable's, and for the other every other model's. Where chat
@@ -55,7 +55,8 @@ struct PointPrices {
                     }
                 }
                 // Spend that a later minute takes back leaves a trace of a Double and not zero, as `RoomSpent` says of a post.
-                return abs(dollars(after: piece.upperBound - 1)) < 1e-9 ? nil : dollars(after: piece.lowerBound)
+                let (whole, rise) = (dollars(after: piece.lowerBound), dollars(after: piece.upperBound - 1))
+                return abs(whole) < 1e-9 || abs(rise) < 1e-9 ? nil : whole
             }, points: points)
         }
         func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }
