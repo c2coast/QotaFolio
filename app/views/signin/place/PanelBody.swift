@@ -1,4 +1,4 @@
-/// Which of the panel's seven bodies is on screen.
+/// Which of the panel's six bodies is on screen.
 ///
 /// One rule decides it: **a failure to read is never rendered as an empty or reassuring state.**
 /// "We could not read your accounts" and "you have no accounts" are different sentences, and only
@@ -18,8 +18,7 @@ nonisolated enum PanelBody: Equatable, Sendable {
     /// While it is on screen the cards and the footer are gone. The row about hidden batteries, when it shows, stands above it
     /// as above every body, and its button works.
     case accountPrompt
-    /// The catalog answered, accounts exist, and every one of them is hidden.
-    case noVisibleAccounts
+    /// The catalog answered, and there are accounts: a card for each that is not hidden.
     case accounts
 }
 
@@ -35,8 +34,7 @@ nonisolated func panelBody(
     loadState: CatalogLoadState,
     signInPlace: SignInPlace?,
     hasAccountPrompt: Bool,
-    accountCount: Int,
-    visibleAccountCount: Int
+    accountCount: Int
 ) -> PanelBody {
     if signInPlace == .panel { return .addFlow }
     switch loadState {
@@ -49,7 +47,6 @@ nonisolated func panelBody(
         return .loading
     case .missing, .loaded:
         if accountCount == 0 { return .noAccounts }
-        if hasAccountPrompt { return .accountPrompt }
-        return visibleAccountCount == 0 ? .noVisibleAccounts : .accounts
+        return hasAccountPrompt ? .accountPrompt : .accounts
     }
 }

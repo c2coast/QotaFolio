@@ -7,6 +7,7 @@ import Testing
 /// window's top is 24 points over the slab, for the glass's shadow, and the footer is 44 points high, with its `…` 24 above its end.
 @Suite("What the panel's content draws")
 @MainActor struct PanelContentTests {
+    /// It is so for one turn of the main loop, after a removal that leaves only hidden accounts: the app then shows the first of them.
     @Test("With every account hidden the panel has no card and keeps its footer, where Settings and Quit are")
     func noVisibleAccount() async throws {
         let panel = await HeldPanel(accounts: 2)

@@ -128,7 +128,7 @@ struct SignInMovesTests {
         #expect(SignInPlace.having(.exchanging, settingsAreOpen: true, uninstallIsIdle: false) == .panel)
         let place = SignInPlace.having(.exchanging, settingsAreOpen: true, uninstallIsIdle: true)
         #expect(place == .settings && SignInPlace.sheetIsAskedFor(.exchanging, uninstallIsIdle: true))
-        #expect(panelBody(loadState: .loaded, signInPlace: place, hasAccountPrompt: false, accountCount: 0, visibleAccountCount: 0) == .noAccounts)
+        #expect(panelBody(loadState: .loaded, signInPlace: place, hasAccountPrompt: false, accountCount: 0) == .noAccounts)
         // The next step comes with Settings as its place, and it is no hand-back either.
         var moves = SignInMoves(from: .exchanging)
         #expect(moves.see(.storing, in: place, panel: open) == .nothing)
