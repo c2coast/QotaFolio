@@ -2,7 +2,7 @@
 // reader is held to cases worked by hand.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { imports, swiftCode } from "./swift.mjs";
+import { imports, swiftCode, swiftStrings } from "./swift.mjs";
 
 const kept = (src, word) => swiftCode(src).indexOf(word) === src.indexOf(word) && src.includes(word);
 const gone = (src, word) => !swiftCode(src).includes(word);
@@ -45,6 +45,13 @@ test("swiftCode drops a multi-line string and keeps every line break", () => {
 
 test("swiftCode ends a one-line string at its line, so a quote in a regex literal hides one line at most", () => {
   assert.ok(kept('let quote = /"/\nlet p = Process()', "Process"));
+});
+
+test("swiftStrings keeps the text of a string in place, and neither code nor a comment", () => {
+  const src = 'let price = "two \\(dollars) a day" // dollars\n/* euros */ let s = "yen"';
+  const said = swiftStrings(src);
+  assert.equal(said.trim().replace(/\s+/g, " "), "two a day yen");
+  assert.equal(said.indexOf("yen"), src.indexOf("yen"));
 });
 
 test("imports finds each module, however the import is written, and nothing in a comment or a string", () => {

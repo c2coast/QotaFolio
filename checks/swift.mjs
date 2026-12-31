@@ -4,8 +4,8 @@ const OPENS_STRING = /(#*)("""|")/y;
 
 // The source with every comment and the text of every string literal turned to spaces, so a rule matches
 // only code. Line breaks stay, so a line number still points at the source. The code inside a string's
-// \( ) stays, because it runs.
-export function swiftCode(src) {
+// \( ) stays, because it runs. With `strings` the text of every string stays too.
+export function swiftCode(src, { strings = false } = {}) {
   let i = 0;
   let out = "";
   const keep = (n) => {
@@ -38,7 +38,7 @@ export function swiftCode(src) {
     while (i < src.length) {
       if (src.startsWith(close, i)) return keep(close.length);
       if (!triple && src[i] === "\n") return;
-      if (!src.startsWith(escape, i)) blank(1);
+      if (!src.startsWith(escape, i)) strings ? keep(1) : blank(1);
       else if (src[i + escape.length] === "(") {
         keep(escape.length + 1);
         code(true);
@@ -69,6 +69,12 @@ export function swiftCode(src) {
 
   code(false);
   return out;
+}
+
+// The text of every string alone, its place kept: what a rule about words reads. The code inside a \( ) is not in it.
+export function swiftStrings(src) {
+  const code = swiftCode(src);
+  return swiftCode(src, { strings: true }).split("").map((c, i) => (c === code[i] && c !== "\n" ? " " : c)).join("");
 }
 
 const IMPORT =

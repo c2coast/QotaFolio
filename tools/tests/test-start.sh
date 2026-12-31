@@ -1,6 +1,6 @@
 #!/bin/bash
-# Starts, through its own script in tools/, each of the eight tools that such a script builds and then starts:
-# forecast, migrate, capture, replay, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
+# Starts, through its own script in tools/, each of the nine tools that such a script builds and then starts:
+# forecast, migrate, capture, replay, estimate, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
 # lane. A tool that builds may still not start: the linker takes a library from where the build put it, and the loader
 # looks only along the tool's own run paths. So this calls each script as a person does, and the script builds in its
 # own configuration. The app scheme's Debug build does not say whether a tool starts: Xcode gives a Debug program the
@@ -10,7 +10,7 @@
 # Xcode keeps a package's binary framework, Sparkle's here, in that folder only while the scheme that it builds uses
 # it, and deletes it at the next build, in the same configuration, of a scheme that does not. So before the second round
 # it deletes the program forecast, a Debug tool that does not use Sparkle, so its build is of the configuration of views and
-# signin-places, which need it. The script of forecast then builds it through its own scheme. The seven others are built by then, so
+# signin-places, which need it. The script of forecast then builds it through its own scheme. The eight others are built by then, so
 # each starts on what that build left. When the program is not where this script looks for it, that is a failure, and
 # there is no second round. There is none either after a first round that failed, as it would only print each error
 # again, under a reason that is not the cause.
@@ -55,6 +55,7 @@ start_all() {
   start migrate 0 "readings added" --from kit/tests/fixtures --into "$scratch/history.sqlite"
   start capture 0 "0 answers" "$scratch/history.sqlite" --replay
   start replay 0 '"cards"' cards-3 --json
+  start estimate 0 "Where it goes, on Harbor's week:" kit/tests/fixtures/estimate/stretch.json --record kit/tests/fixtures/estimate/record.json
   # Neither is asked to work: a hub runs until it is stopped, and a read of the panes needs a permission.
   start hub 64 "usage: tools/hub"
   start panes 64 "usage: tools/panes" --no-such-flag

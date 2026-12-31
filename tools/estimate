@@ -1,0 +1,52 @@
+#!/bin/bash
+# What share of a person's limits a laid-out body of work is likely to take, as Kit's engine says it, printed as Claude
+# would read it.
+#
+#   tools/estimate <layout.json> --record <record.json | history.sqlite> [--session "<model> <effort> <tokens of context>"] [--perf]
+#
+# The layout is the JSON that kit/engine/takeoff/ reads. One it refuses is said in a sentence, with exit status 1.
+#
+# A record of JSON is made up, and holds everything else an answer is worked out from: the moment, the session that asks,
+# the accounts with their readings and their spend, the runs, and the sizes of the files its layouts name.
+# kit/tests/fixtures/estimate/ holds one, record.json, and three layouts for it. World.init(madeUp:) of
+# tools/estimate-record.swift says its form.
+#
+# A .sqlite file is the Recorder's store, such as the installed app's, opened to read only. The moment is then now, and the
+# files a layout names are measured where they lie and never opened. The session that asks is what --session says, such as
+# "claude-opus-5-6 high 200000", and its account is that of the week in QOTA_SESSION_WEEK, as qota takes it. Without them
+# the answer says that they are not known. The store does not say which accounts the person hid, so all are listed. With a
+# record of JSON, --session replaces its session.
+#
+# --perf prices twenty lines against 3,000 runs fifty times, the layout's lines and the record's runs repeated until there
+# are enough. Its last line is estimate: pass when the 95th percentile is under 200 ms, or estimate: fail.
+#
+# The tool is the project's target estimate, which the app scheme builds too. This script builds it through the scheme of
+# the same name, in Release, as the app ships, so the time is the time the app pays, into .build/DerivedData beside make
+# test's products, and only when a source of it is newer than the tool.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tool="$root/.build/DerivedData/Build/Products/Release/estimate"
+
+newer() {
+  find "$root/kit" "$root/app/recorder" "$root/tools/estimate.swift" "$root/tools/estimate-record.swift" "$root/project.yml" \
+    \( -path "$root/kit/tests" -o -path "$root/app/recorder/tests" \) -prune -o \
+    \( -name '*.swift' -o -name project.yml \) -newer "$tool" -print | head -1
+}
+
+if [[ ! -x "$tool" || -n "$(newer)" ]]; then
+  # The layout and the record are named from the caller's folder, so the build does not leave it.
+  (
+    cd "$root"
+    mkdir -p .build
+    xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
+    if ! xcodebuild build -project QotaFolio.xcodeproj -scheme estimate -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
+        -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/estimate.log 2>&1; then
+      grep -E 'error:' .build/estimate.log >&2 || true
+      echo "tools/estimate did not build. The whole log is .build/estimate.log." >&2
+      exit 1
+    fi
+    touch "$tool"
+  )
+fi
+
+exec "$tool" "$@"
