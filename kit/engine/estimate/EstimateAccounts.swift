@@ -29,8 +29,13 @@ public struct EstimateAccounts {
     /// "Mon 28 Dec 14:02 (Europe/London)".
     func moment(_ at: Date) -> String { "\(words.date(at)) (\(words.calendar.timeZone.identifier))" }
 
-    func prices(_ account: Account) -> PointPrices? { prices[account.id] }
+    func share(_ account: Account) -> ShareOfAccount { ShareOfAccount(prices: prices[account.id]) }
     func on(_ account: Account, _ estimate: Estimate) -> EstimateOnAccount { EstimateOnAccount(estimate, at: prices[account.id]) }
+
+    /// A later moment beside an earlier one: the clock alone on the same day.
+    func time(_ moment: Date, after earlier: Date) -> String {
+        words.calendar.isDate(moment, inSameDayAs: earlier) ? words.clock(moment) : words.date(moment)
+    }
 
     /// "Personal (Claude), this session's account, read 1 min ago".
     func heading(_ account: Account) -> String { UsageText.heading(account, last(account), words: words, isSessions: account == theirs) }

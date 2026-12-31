@@ -43,12 +43,13 @@ public enum EstimateText {
 
     /// "Weekly, takes about 1.4% (0.7 to 2.8%). 95% is left until Fri 13:00, so it fits." With no figure it says what is left
     /// alone. `isUnmeasured`: the work has a figure, and what it is of this limit is not known yet.
-    private static func row(
-        _ kind: Limit.Kind, _ whole: (likely: Double, range: ClosedRange<Double>)?, read limit: Limit?, without: String, isUnmeasured: Bool, _ words: TimeWords
+    /// `work`: what takes it, when that is not all of the work.
+    static func row(
+        _ kind: Limit.Kind, _ whole: (likely: Double, range: ClosedRange<Double>)?, read limit: Limit?, without: String, isUnmeasured: Bool, _ words: TimeWords, work: String = ""
     ) -> String {
         guard let limit else {
             guard let whole else { return "\(kind.title), what is left has not been read." }
-            return "\(kind.title), \(takes(whole))\(without). What is left has not been read."
+            return "\(kind.title), \(work)\(takes(whole))\(without). What is left has not been read."
         }
         let left = LimitLeft(limit, words)
         guard let whole else {
@@ -57,7 +58,7 @@ public enum EstimateText {
         let verdict = left.verdict(likely: whole.likely, higher: whole.range.upperBound)
         // A part with no figure can be the largest, so only what is counted can be said to fit.
         let what = without.isEmpty || verdict.hasPrefix("does not") ? "it" : "what is counted"
-        return "\(kind.title), \(takes(whole))\(without). \(left.said), so \(what) \(verdict)."
+        return "\(kind.title), \(work)\(takes(whole))\(without). \(left.said), so \(what) \(verdict)."
     }
 
     private static func takes(_ whole: (likely: Double, range: ClosedRange<Double>)) -> String {
@@ -68,9 +69,13 @@ public enum EstimateText {
     private static func unknown(_ on: EstimateOnAccount, _ parts: EstimateParts) -> [String] {
         let lines = on.estimate.lines.indices.filter { !on.unpriced($0).isEmpty }
         guard !lines.isEmpty else { return [] }
-        let families = FanOut.Family.allCases.filter { family in lines.contains { on.unpriced($0).contains(family) } }.map(\.name)
-        return ["What \(on.figured.isEmpty ? "this work" : parts.called(lines)) takes here is not known yet: too little \(FitText.list(families)) work is on"
-            + " record on this account, and the figure comes as Claude Code does more of it here."]
+        return [unknown(on.figured.isEmpty ? "this work" : parts.called(lines), FanOut.Family.allCases.filter { family in lines.contains { on.unpriced($0).contains(family) } })]
+    }
+
+    /// `families`: the models of the work that have no price on the account.
+    static func unknown(_ work: String, _ families: [FanOut.Family]) -> String {
+        "What \(work) takes here is not known yet: too little \(FitText.list(families.map(\.name))) work is on"
+            + " record on this account, and the figure comes as Claude Code does more of it here."
     }
 
     /// That no account listed has a figure, with what is missing, each said once.
@@ -93,8 +98,10 @@ public enum EstimateText {
                 "A usual agent is the mean of your latest at that model and effort, whatever work they were given."
                     + (estimate.takeoff.isHeadCount ? " Nothing of the work was read." : "")]
             + EstimateBodies(estimate).said
-            + ["Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "")]
+            + [rate(isSonnet: isSonnet)]
     }
+
+    static func rate(isSonnet: Bool) -> String { "Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "") }
 
     /// So many of a list by name, and then how many more there are.
     static func some(_ items: [String]) -> String {
@@ -119,6 +126,9 @@ public enum EstimateText {
         items.append("any use of the account outside this work")
         return "Not counted: " + (items.count == 1 ? items[0] : items.dropLast().joined(separator: ", ") + ", and " + items.last!) + "."
     }
+
+    /// One of the text's own sentences after words that lead it in.
+    static func opened(_ words: String) -> String { words.prefix(1).lowercased() + words.dropFirst() }
 
     /// A sentence of the layout inside one of the text's: no full stop, and no capital that only opened it.
     static func inSentence(_ words: String) -> String {

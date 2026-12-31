@@ -10,6 +10,8 @@ enum EstimateTool {
     static let usage = """
         usage: tools/estimate <layout.json> --record <record.json | history.sqlite>
                               [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--perf]
+               tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account]
+                              [--session "<model> <effort> <tokens of context>"]
                tools/estimate --score <record.json | history.sqlite>
 
         """
@@ -22,24 +24,33 @@ enum EstimateTool {
             return
         }
         var layout: String?, beside: String?, record: String?, said: String?, isPerf = false
+        var since: String?, loop: String?, isOver = false
         while !arguments.isEmpty {
             let argument = arguments.removeFirst()
             switch argument {
             case "--record" where !arguments.isEmpty: record = arguments.removeFirst()
             case "--beside" where !arguments.isEmpty: beside = arguments.removeFirst()
             case "--session" where !arguments.isEmpty: said = arguments.removeFirst()
+            case "--since" where !arguments.isEmpty: since = arguments.removeFirst()
+            case "--of" where !arguments.isEmpty: loop = arguments.removeFirst()
+            case "--account": isOver = true
             case "--perf": isPerf = true
             case _ where !argument.hasPrefix("--") && layout == nil: layout = argument
             default: fail(usage, status: 64)
             }
         }
-        guard let layout, let record else { fail(usage, status: 64) }
+        // An estimate is asked for again by its moment and its loop, and not beside another layout.
+        guard let layout, let record, (since == nil) == (loop == nil), since != nil ? beside == nil && !isPerf : !isOver else { fail(usage, status: 64) }
+        let moment = since.map(moment)
         let first = try Layout(layout), changed = try beside.map(Layout.init)
         let paths = first.takeoff.paths + (changed?.takeoff.paths ?? [])
-        var world = record.hasSuffix(".sqlite") ? try await World(store: URL(filePath: record), naming: Set(paths)) : try World(madeUp: URL(filePath: record))
+        var world = record.hasSuffix(".sqlite") ? try await World(store: URL(filePath: record), naming: Set(paths), since: moment)
+            : try World(madeUp: URL(filePath: record), isAskedAgain: moment != nil)
         if let said { world.session = session(said) }
         if isPerf {
             try perf(first, changed, world)
+        } else if let moment, let loop {
+            print(world.answer(first.takeoff, since: moment, of: loop, isOver: isOver))
         } else {
             print(changed.map { world.answer(first.takeoff, beside: $0.takeoff) } ?? world.answer(first.takeoff))
         }
@@ -70,6 +81,12 @@ enum EstimateTool {
             }
             return try Layout(json: JSONSerialization.data(withJSONObject: layout))
         }
+    }
+
+    /// "2026-12-28T14:02:00Z".
+    private static func moment(_ said: String) -> Date {
+        guard let moment = try? Date(said, strategy: .iso8601) else { fail("--since takes a moment such as 2026-12-28T14:02:00Z\n", status: 64) }
+        return moment
     }
 
     /// "claude-opus-5-6 high 200000".

@@ -3,6 +3,7 @@
 # would read it.
 #
 #   tools/estimate <layout.json> --record <record.json | history.sqlite> [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--perf]
+#   tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account] [--session "..."]
 #   tools/estimate --score <record.json | history.sqlite>
 #
 # The layout is the JSON that kit/engine/takeoff/ reads. One it refuses is said in a sentence, with exit status 1.
@@ -11,12 +12,20 @@
 # how far apart they are, which size would turn their order round, and what no record tells. A line that keeps its place in
 # the work keeps its id. When only one of the two says sizes, the answer is the paragraph that says so.
 #
+# --since and --of ask again for the estimate that a loop made at a moment, such as 2026-12-28T14:02:00Z. A loop is a
+# conversation's id, or a pane's agent's. The estimate is made again from what had ended before that moment, and what the loop
+# launched from then on is its work. While the work runs the answer is a reading: what has ended in the place of what was
+# said, and what is left held against each limit. When the work has ended it is an account: the estimate beside what it took.
+# --account says that it has ended, and else the runs do. --session then says the session as it was at the moment.
+#
 # A record of JSON is made up, and holds everything else an answer is worked out from: the moment, the session that asks,
 # the accounts with their readings and their spend, the runs, and the sizes of the files its layouts name.
 # kit/tests/fixtures/estimate/ holds one, record.json, three layouts for it, and stretch-split.json, which is stretch.json as changed. World.init(madeUp:) of
-# tools/estimate-record.swift says its form.
+# tools/estimate-record.swift says its form. Its `begun` is what came after its moment, and
+# --since reads it: the session f, which began the tickets at 2026-12-28T14:02:00Z.
 #
-# A .sqlite file is the Recorder's store, such as the installed app's, opened to read only. The moment is then now, and the
+# A .sqlite file is the Recorder's store, such as the installed app's, opened to read only, whether the app runs or not. A copy
+# of its main file alone does not open: it needs the -wal and -shm files beside it. The moment is then now, and the
 # files a layout names are measured where they lie and never opened. The session that asks is what --session says, such as
 # "claude-opus-5-6 high 200000", and its account is that of the week in QOTA_SESSION_WEEK, as qota takes it. Without them
 # the answer says that they are not known. The store does not say which accounts the person hid, so all are listed. With a

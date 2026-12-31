@@ -22,12 +22,14 @@ extension Takeoff.Line {
 
 extension Takeoff.Agents {
     /// "7 Opus agents at high", "3 to 14 Sonnet agents at low", "0 to 2 messages to builders".
-    var who: String {
-        let s = count.highest == 1 ? "" : "s"
-        if let again { return "\(count.said) message\(s) to \(again.said)" }
+    var who: String { Self.who(count.lowest, count.highest, model, effort, kind, messagesTo: again?.said) }
+
+    /// - `messagesTo`: how the line is called that messages go back to.
+    static func who(_ lowest: Int, _ highest: Int, _ model: FanOut.Family?, _ effort: FanOut.Effort?, _ kind: Takeoff.Kind, messagesTo again: String?) -> String {
+        let s = highest == 1 ? "" : "s", count = lowest == highest ? "\(lowest)" : "\(lowest) to \(highest)"
+        if let again { return "\(count) message\(s) to \(again)" }
         let noun = (kind == .pane ? "pane" : "agent") + s
-        let named = model.map { "\($0.name) \(noun)" } ?? "\(noun) on this session's model"
-        return "\(count.said) \(named) at \(effort?.rawValue ?? "this session's effort")"
+        return "\(count) \(model.map { "\($0.name) \(noun)" } ?? "\(noun) on this session's model") at \(effort?.rawValue ?? "this session's effort")"
     }
 }
 

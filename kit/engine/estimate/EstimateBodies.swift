@@ -12,6 +12,8 @@ struct EstimateBodies {
     /// Whether the layout has work of the session's own at all, also with no figure.
     private var namesOwnWork: Bool
     private var hasPanes: Bool, hasSizes: Bool, isOpen: Bool
+    /// Whether the work runs, so that the range lies on what of it has not ended.
+    private let isUnderWay: Bool
 
     init(_ estimate: Estimate) {
         (learned, held) = (estimate.learned, estimate.held)
@@ -25,6 +27,19 @@ struct EstimateBodies {
         hasPanes = agents.contains { $0.kind == .pane }
         hasSizes = agents.contains { $0.size != nil } || estimate.takeoff.lines.contains { $0.own?.size != nil }
         isOpen = agents.contains { $0.count.lowest < $0.count.highest }
+        isUnderWay = false
+    }
+
+    /// What a reading of an estimate says while its work runs: the range that a layout of what has not ended gets today. How the
+    /// likely figure was levelled was said when the estimate was made.
+    init(_ reading: EstimateReading) {
+        (learned, held, isUnderWay) = (reading.learned, reading.held, true)
+        (hasAgents, hasOwnWork) = (false, false)
+        let open = reading.lines.filter { !$0.hasEnded }.map { (reading.work.kept.lines[$0.place], $0) }
+        namesOwnWork = open.contains { $0.0.who == .ownWork }
+        hasPanes = open.contains { $0.0.agents?.kind == .pane }
+        hasSizes = open.contains { $0.0.size != nil }
+        isOpen = open.contains { $0.1.toCome.lowerBound < $0.1.toCome.upperBound }
     }
 
     /// Lines of the answer: the range, then the level, then the sizes.
@@ -45,14 +60,13 @@ struct EstimateBodies {
         guard range != changed.range else { return both.said }
         // What a body is, is said at the end of the second.
         let first = changed.range.hasSuffix(Self.whatABodyIs) ? range.replacing(" " + Self.whatABodyIs, with: "") : range
-        func opened(_ words: String) -> String { words.prefix(1).lowercased() + words.dropFirst() }
-        return ["In the first, " + opened(first), (["As changed, " + opened(changed.range), both.untested].compactMap(\.self)).joined(separator: " "), both.likely, both.level, both.sizes].compactMap(\.self)
+        return ["In the first, " + EstimateText.opened(first), (["As changed, " + EstimateText.opened(changed.range), both.untested].compactMap(\.self)).joined(separator: " "), both.likely, both.level, both.sizes].compactMap(\.self)
     }
 
     private static let whatABodyIs = "A body of work is what one session launched until ten quiet minutes."
 
     private var range: String {
-        let wider = "The range is wider where a number is not known yet."
+        let wider = "The range is wider where a number is not known yet.", lies = isUnderWay ? "Here it lies on what has not ended yet. " : ""
         guard let (size, bodies) = learned.rangeStandsOn else { return fixed("and not learned from your own estimates yet") }
         switch bodies {
         case 0:
@@ -60,10 +74,10 @@ struct EstimateBodies {
         case ..<Learned.many:
             // The bodies of three agents or more set the level too. Those of one or two set the range alone.
             let what = size == .several && isLevelled ? "The likely figure and the range lean" : "The range leans"
-            return "\(what) on \(Self.few(bodies, size)) on a fixed start of half to twice. " + (isOpen ? wider + " " : "") + Self.whatABodyIs
+            return "\(what) on \(Self.few(bodies, size)) on a fixed start of half to twice. " + lies + (isOpen ? wider + " " : "") + Self.whatABodyIs
         default:
             return "The range is learned from your latest \(bodies) bodies of work of \(size.said), each said again from only what was on record before it."
-                + " A range made that way held \(held) of them. " + (isOpen ? wider + " " : "") + Self.whatABodyIs
+                + " A range made that way held \(held) of them. " + lies + (isOpen ? wider + " " : "") + Self.whatABodyIs
         }
     }
 
@@ -71,7 +85,7 @@ struct EstimateBodies {
     private func fixed(_ why: String) -> String {
         let (low, high) = (EstimateNumbers.tenths(learned.range.lowerBound), EstimateNumbers.tenths(learned.range.upperBound))
         let ends = (low, high) == ("0.5", "2") ? "half to twice" : "\(low) to \(high) times"
-        return "The range is from \(ends) the likely figure" + (isOpen ? ", and wider where a number is not known yet" : "") + ". That width is fixed, \(why)."
+        return "The range is from \(ends) the likely figure" + (isUnderWay ? " of what has not ended yet" : "") + (isOpen ? ", and wider where a number is not known yet" : "") + ". That width is fixed, \(why)."
     }
 
     private var isLevelled: Bool { hasAgents || hasOwnWork }
