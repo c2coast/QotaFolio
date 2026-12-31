@@ -5,26 +5,23 @@ import SwiftUI
 /// The accounts as cards, in the user's order, on the panel's glass.
 ///
 /// The list owns what is shared between cards: which one is hovered, which one is open, which
-/// one has the keyboard, the carry that reorders them, and the prompt that replaces them while
-/// a rename or a removal waits for an answer. It runs the panel's one clock.
+/// one has the keyboard, and the carry that reorders them. It runs the panel's one clock.
+///
+/// It is made again when a question or a sign-in has stood in its place, so a card that was open before one is closed after it. It
+/// lives on while the panel is away, and its open card with it.
 public struct AccountListView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
     private let visibility: any AccountVisibilityControlling
     private let presses: AccountPresses
-    /// The list's scrolling, asked to show a card as it opens. None where the prompt stands in the list's place.
-    private let scroll: CardScroll?
+    /// The list's scrolling, asked to show a card as it opens.
+    private let scroll: CardScroll
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var clock
-    /// The panel's prompt, not this view's.
-    ///
-    /// `MenuBarPanelController` owns it and clears it whenever the panel leaves the screen. Held
-    /// as `@State` here it would outlive the panel's visit — the hosting controller is built once
-    /// and never torn down — and the next visit would open on a destructive question the user
-    /// never asked.
+    /// The panel's prompt, which a card's Rename and Remove set. The panel's content draws the question.
     @Environment(AccountPromptState.self) private var accountPrompt
     @Environment(CardDensityChoice.self) private var densityChoice
     @Environment(SlabCeiling.self) private var ceiling
@@ -60,7 +57,7 @@ public struct AccountListView: View {
         store: any AccountsStoring,
         visibility: any AccountVisibilityControlling,
         presses: AccountPresses,
-        scroll: CardScroll? = nil,
+        scroll: CardScroll,
         opened: AccountID? = nil,
         lift: Lift? = nil
     ) {
@@ -74,20 +71,9 @@ public struct AccountListView: View {
     }
 
     public var body: some View {
-        Group {
-            if let account = promptedAccount(accountPrompt.prompt, in: presentedAccounts) {
-                // The prompt replaces the rows rather than floating over them. While it is on
-                // screen no other control of the panel is reachable, so no second question and no
-                // add flow can start behind the one waiting for an answer.
-                promptContent(account)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AXIdentifiers.accountPrompt)
-            } else {
-                PanelClock { rowsContent() }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AXIdentifiers.accountList)
-            }
-        }
+        PanelClock { rowsContent() }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AXIdentifiers.accountList)
     }
 
     private func rowsContent() -> some View {
@@ -108,9 +94,9 @@ public struct AccountListView: View {
                         let motion = PanelMotion.card(reduceMotion: reduceMotion)
                         switch now.scrolling(from: before, noCardIsOpen: expanded == nil) {
                         case .show(let inOneStep)?:
-                            scroll?.show(now.top...now.bottom, margin: PanelMetrics.panelPadding, slab: ceiling.height, animation: inOneStep ? nil : motion)
+                            scroll.show(now.top...now.bottom, margin: PanelMetrics.panelPadding, slab: ceiling.height, animation: inOneStep ? nil : motion)
                         case .turnBack?:
-                            scroll?.turnBack(slab: ceiling.height, animation: motion)
+                            scroll.turnBack(slab: ceiling.height, animation: motion)
                         case nil:
                             break
                         }
@@ -233,39 +219,6 @@ public struct AccountListView: View {
             expanded = expanded == id ? nil : id
         }
         AccessibilityAnnouncer.layoutChanged()
-    }
-
-    /// The question the panel is asking, drawn in the panel's own window.
-    @ViewBuilder private func promptContent(_ account: Account) -> some View {
-        switch accountPrompt.prompt {
-        case .rename?:
-            RenamePrompt(
-                account: account,
-                refusalReason: accountPrompt.refusalReason,
-                save: { answer(presses.rename(account.id, to: $0).refusal) },
-                cancel: { accountPrompt.clear() }
-            )
-            .id(account.id)
-        case .remove?:
-            RemoveConfirmation(
-                account: account,
-                refusalReason: accountPrompt.refusalReason,
-                remove: { answer(presses.remove(account.id)) },
-                cancel: { accountPrompt.clear() }
-            )
-        case nil:
-            EmptyView()
-        }
-    }
-
-    /// Hands the question the answer to its button, and says it: the reason that now stands under it, or that the question is
-    /// gone and the cards are back. A rename that is done is not said.
-    ///
-    /// The keyboard is not moved. The pressed button is still on screen and still what the person wants next, and it has the
-    /// reason as its hint. The caption is no control, so a keyboard sent there would be at a dead end.
-    private func answer(_ refusal: String?) {
-        accountPrompt.answered(refusal)
-        if let refusal { AccessibilityAnnouncer.announce(refusal) } else { AccessibilityAnnouncer.layoutChanged() }
     }
 
     private var density: CardDensity { densityChoice.density }

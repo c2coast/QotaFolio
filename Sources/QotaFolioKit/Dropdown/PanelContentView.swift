@@ -71,10 +71,11 @@ public struct PanelContentView: View {
     }
 
     @ViewBuilder private var content: some View {
+        let asked = promptedAccount(accountPrompt.prompt, in: presentedAccounts)
         switch panelBody(
             loadState: catalog.loadState,
             signInPlace: signInPlace,
-            hasAccountPrompt: promptedAccount(accountPrompt.prompt, in: presentedAccounts) != nil,
+            hasAccountPrompt: asked != nil,
             accountCount: catalog.accounts.count,
             visibleAccountCount: presentedAccounts.count
         ) {
@@ -95,7 +96,11 @@ public struct PanelContentView: View {
                 health: health
             )
         case .accountPrompt:
-            accountPromptContent
+            // It takes the cards' place and the footer's, so no second question and no sign-in can begin in the panel behind it.
+            if let prompt = accountPrompt.prompt, let asked {
+                AccountQuestion(prompt: prompt, account: asked, presses: presses)
+                    .padding(20)
+            }
         case .accounts, .noVisibleAccounts:
             // With no visible account there is no card, and the footer stays, with Settings and Quit. It lasts for a turn of the main
             // loop, after a removal that leaves only hidden accounts: `PersistedAccountVisibilityController` then shows the first.
@@ -140,21 +145,6 @@ public struct PanelContentView: View {
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         // The list's own ceiling. The row about hidden batteries stands above the list and adds its height, where the screen has it.
         .frame(maxHeight: PanelLayout.preferredMaxHeight)
-    }
-
-    /// The panel while it waits for an answer about one account.
-    ///
-    /// Everything else goes: no scrolling list behind the question, and no footer, so there is no
-    /// way to start a second change while this one is unanswered. The list draws the prompt, and
-    /// its buttons press `AccountPresses`.
-    private var accountPromptContent: some View {
-        AccountListView(
-            catalog: catalog,
-            store: store,
-            visibility: visibility,
-            presses: presses
-        )
-        .padding(20)
     }
 
     private var presses: AccountPresses {

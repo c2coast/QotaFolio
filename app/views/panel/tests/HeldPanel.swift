@@ -11,13 +11,14 @@ import Testing
 /// scenarios on a screen with little room say where an opened card comes to stand, and that the window stays as it was set.
 @MainActor final class HeldPanel {
     let ceiling = SlabCeiling()
+    let density: CardDensityChoice
     let question = AccountPromptState()
     let accounts: HeldAccounts
     private let hiddenBatteries: Bool
     /// The preferences of this panel, in a folder of its own.
     private let folder = Scratch.place("held-panel")
     private let health: HealthBoard
-    private var host: NSHostingView<AnyView>!
+    private(set) var host: NSHostingView<AnyView>!
 
     /// `steps` is what the panel's first steps are made from. Without it the panel shows none. No account has a reading.
     init(accounts count: Int, hiddenBatteries: Bool = false, steps: HealthFacts? = nil) async {
@@ -26,12 +27,13 @@ import Testing
         let defaults = UserDefaults(suiteName: folder.appending(path: "preferences").path)!
         let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {}, updateAutomatically: {},
                                     openAtLogin: {}, openLoginItemsSettings: {})
+        density = CardDensityChoice(defaults: defaults)
         health = HealthBoard(defaults: defaults, actions: nothing, read: { steps.map(Health.lines) ?? [] })
         await health.refresh()
         host = NSHostingView(rootView: AnyView(
-            PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: question, cardDensity: CardDensityChoice(defaults: defaults),
+            PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: question, cardDensity: density,
                       ceiling: ceiling, openSettings: {}, quit: {}) { [accounts, health] catalog, store, addFlow in
-                PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: accounts, health: health,
+                PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: accounts, health: health, opened: accounts.opened,
                                  menuBarPlacement: { hiddenBatteries ? .hiddenByMenuBarSettings : .placed })
             }))
     }
@@ -120,6 +122,8 @@ import Testing
     func requestRefreshAll() {}
     func requestRefresh(_ id: AccountID) {}
 
+    /// The card that is open when the panel's list is made. A test sets it.
+    var opened: AccountID?
     /// The accounts that the panel does not show. A test sets them.
     var hidden: Set<AccountID> = []
     func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }

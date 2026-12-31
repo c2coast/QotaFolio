@@ -20,9 +20,7 @@ public nonisolated enum AccountPrompt: Equatable, Sendable {
 
 /// The account a prompt is about, resolved against the rows on screen.
 ///
-/// One derivation with two readers. `PanelContentView` uses it to decide the panel's body and
-/// `AccountListView` uses it to decide what it draws; two derivations of the same question could
-/// disagree, and a disagreement here draws a prompt inside a scrolling list with a footer under it.
+/// `PanelContentView` asks it once, for which body the panel has and for whom the question is about.
 /// A prompt whose account has left the list resolves to nil, so a row removed underneath it takes
 /// its prompt with it rather than leaving a question about an account that is gone.
 nonisolated func promptedAccount(_ prompt: AccountPrompt?, in accounts: [Account]) -> Account? {

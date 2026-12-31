@@ -26,7 +26,7 @@ import Testing
         let host = NSHostingView(rootView: PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: AccountPromptState(), cardDensity: density,
                                                      ceiling: SlabCeiling(), openSettings: {}, quit: {}) { catalog, store, addFlow in
             AccountListView(catalog: catalog, store: store, visibility: accounts,
-                            presses: AccountPresses(list: catalog, signIns: addFlow, visibility: accounts), lift: lift)
+                            presses: AccountPresses(list: catalog, signIns: addFlow, visibility: accounts), scroll: CardScroll(), lift: lift)
                 .onChange(of: store.isPanelVisible) { _, isVisible in drawn.isVisible = isVisible }
         })
         host.frame = CGRect(x: 0, y: 0, width: 472, height: 768)
