@@ -2,7 +2,7 @@
 import Testing
 
 /// What is said of an arrival and of an account that is connected, and when it is not said, as version 1.26.0 did it, but for a
-/// failure, which waits for the keyboard since 1.30.0. Those expected values are worked out by hand from where the person is.
+/// failure, which waits for the keyboard since 1.31.0. Those expected values are worked out by hand from where the person is.
 /// See `SignInPlaceTests` for where the others are from. The sentences of the steps are `ArrivalWordsTests`'.
 @Suite("What a sign-in says once")
 struct SpokenTests {

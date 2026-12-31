@@ -2,7 +2,7 @@
 import Testing
 
 /// What moves when the step of a sign-in changes, as version 1.26.0 did it, but for a sign-in that ends with nobody back from
-/// the browser: that one came forward too, until 1.30.0. Those expected values are worked out by hand from where the person
+/// the browser: that one came forward too, until 1.31.0. Those expected values are worked out by hand from where the person
 /// is. See `SignInPlaceTests` for where the others are from.
 @Suite("What moves when the step of a sign-in changes")
 struct SignInMovesTests {

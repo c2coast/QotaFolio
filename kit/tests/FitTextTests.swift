@@ -146,7 +146,7 @@ struct FitTextTests {
 
     static func source(_ stands: String) -> String {
         "The figures come from this person's own record of work: the \(stands), at the rate each account has lately counted such work."
-            + " Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high."
+            + " Where chat or other use outside Claude Code on this Mac is mixed closely with the work, the figures run high."
             + " The higher figure is three times the likely one. This session's own turns come on top."
     }
 
@@ -168,7 +168,7 @@ struct FitTextTests {
         world.ran(5, "claude-sonnet-5-5", "high", minutes: 8, dollars: 3)
         #expect(try world.ending("1 opus high 1 sonnet high")[0].contains(" counted such work."
             + " Where Sonnet and Opus share a limit they share one rate, with Sonnet's work counted at a fixed ratio to Opus's"
-            + " that is not learned from this record. Where an account "))
+            + " that is not learned from this record. Where chat "))
     }
 
     /// The sentence stands only where a listed account shows a Session row. A hidden account's session shows none.

@@ -80,6 +80,29 @@ struct FitPriceTests {
         #expect(try Self.takes(world) == Self.atThirty)
     }
 
+    /// 2 points for $60, 4 points of chat, and 2 points for $60: 4 points of work for $120. With the chat it would be
+    /// $60 over the newest 6 points, $10 a point.
+    @Test func `chat between two stretches of work leaves the price as the work says`() throws {
+        let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 17), .init(-150, 19), .init(-100, 19)],
+                               [(-360, 1), (-280, 60), (-180, 60)])
+        #expect(try Self.takes(world) == Self.atThirty)
+    }
+
+    /// The same 4 points of chat, with spend in them that a later minute takes back: 0.1 + 0.2 - 0.3 is not zero in a Double.
+    @Test func `a piece whose spend evens out to nothing has no work`() throws {
+        let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 17), .init(-150, 19), .init(-100, 19)],
+                               [(-360, 1), (-280, 60), (-230, 0.1), (-229, 0.2), (-228, -0.3), (-180, 60)])
+        #expect(try Self.takes(world) == Self.atThirty)
+    }
+
+    /// Back from the newest: 3 points for $90, 6 of chat, and 2 for $60. The five that have work are the 3 and the 2, and
+    /// the 4 points for $4 before them are past. With the chat it would be $90 over 9 points, $10 a point.
+    @Test func `the five points reach back past chat to older work`() throws {
+        let world = Self.world([.init(-350, 1), .init(-300, 2), .init(-250, 6), .init(-200, 8), .init(-150, 14), .init(-100, 17), .init(-50, 17)],
+                               [(-360, 1), (-280, 4), (-230, 60), (-130, 90)])
+        #expect(try Self.takes(world) == Self.atThirty)
+    }
+
     @Test func `under two points there is no price`() throws {
         let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 12), .init(-200, 12)], [(-360, 1), (-280, 30)])
         #expect(try world.rows("Work", "100 opus high") == ["Weekly, 88% is left until Fri 13:00."])
@@ -188,6 +211,26 @@ struct FitPriceTests {
         #expect(try world.rows("Work", "50 opus high 25 fable high") == [Self.atThirty + ". 86% is left until Fri 13:00, so it fits."])
     }
 
+    /// The week rises 3 points on $90 of Opus, 4 on $28 of Fable, and 4 on $60 of Opus. Fable's limit rises 4 percent, 2
+    /// points of the week, in each of the last two.
+    /// - Opus: the 3 points, and 4 less Fable's 2, are 5 for $150, $30 a point. The 2 that Fable's piece leaves over have
+    ///   no work of another model. With them it would be 7 points, $21 a point.
+    /// - Fable: 2 points for $28, $14 a point. The other 2 have no work of Fable. With them it would be $7 a point.
+    ///
+    /// 10 Fable agents at $7 take 5 points, which are 10 percent of Fable's limit.
+    @Test func `a piece of Fable's work alone takes no part in the other price, nor one without it in Fable's`() throws {
+        var world = Self.world([.init(-350, 10, fable: 20), .init(-300, 11, fable: 22), .init(-250, 14, fable: 22),
+                                .init(-200, 18, fable: 26), .init(-150, 22, fable: 30), .init(-100, 22, fable: 30)],
+                               [(-360, 1), (-280, 90), (-180, 60)])
+        world.spend(28, at: -230, on: FitWorld.friday, "claude-fable-5-2")
+        world.ran(5, "claude-fable-5-2", "high", minutes: 8, dollars: 7)
+        #expect(try Self.takes(world) == Self.atThirty)
+        #expect(try world.rows("Work", "10 fable high") == [
+            "Weekly, takes about 5%, rarely more than 15%. 78% is left until Fri 13:00, so it fits.",
+            "Fable, takes about 10%, rarely more than 30%. 70% is left until Fri 13:00, so it fits.",
+        ])
+    }
+
     // MARK: - The session
 
     /// The session resets at -180. From rise to rise of the week, it takes 8 points, then 5 and 7 across its reset: 20 for
@@ -205,6 +248,18 @@ struct FitPriceTests {
         ])
         #expect(try world.rows("Side", "90 opus high")[1]
             == "Session, takes about 90%, rarely more than 270%. 88% is left until Wed 14:00, so it does not fit before then.")
+    }
+
+    /// The week rises 2 points on $60 while the session takes 20, then 2 on chat while it takes 60. The price is the work's
+    /// $30, so 30 agents take 3 points. The session takes 80 for 4 points, 20 for one, so 60 for the 3. By the work alone it
+    /// would be 10 for one, and 30.
+    @Test func `the session's measure counts the chat that the price leaves out`() throws {
+        let world = Self.world([.init(-350, 10, session: (0, 120)), .init(-300, 11, session: (5, 120)), .init(-250, 13, session: (25, 120)),
+                                .init(-200, 15, session: (85, 120)), .init(-150, 15, session: (85, 120))], [(-360, 1), (-280, 60)])
+        #expect(try world.rows("Work", "30 opus high") == [
+            "Weekly, takes about 3%, rarely more than 9%. 85% is left until Fri 13:00, so it fits.",
+            "Session, takes about 60%, rarely more than 180%. 15% is left until Wed 14:00, so it does not fit before then.",
+        ])
     }
 
     /// One point of the week is too few to measure a session by.
