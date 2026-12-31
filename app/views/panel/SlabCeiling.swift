@@ -10,8 +10,8 @@ import SwiftUI
 ///
 /// The list also has a ceiling of its own, `PanelLayout.preferredMaxHeight`, and that is this height until the first showing.
 /// The row about hidden batteries stands above the list and adds its height to it, so a panel that is shown with the row may
-/// have all of the room. A row that comes while the panel is open finds a window made without it, and takes its height from the list until the
-/// panel is next shown.
+/// have all of the room. A row that comes while the panel is open finds a window made without it, and takes its height from the
+/// list until the panel is next shown.
 @MainActor @Observable public final class SlabCeiling {
     public private(set) var height = PanelLayout.preferredMaxHeight
 
