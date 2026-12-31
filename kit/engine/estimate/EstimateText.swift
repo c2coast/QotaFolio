@@ -151,7 +151,7 @@ extension Estimate.Missing {
         case .noSize: "the layout does not say how large this session's own work is"
         case .noSession: "which session asks is not known"
         case .tooFewTurns: "fewer than five turns of your sessions are on record"
-        case .tooFewAgents: "fewer than five agents are on record that say how a job goes"
+        case .tooFewAgents: "fewer than five agents have their requests on record"
         }
     }
 }

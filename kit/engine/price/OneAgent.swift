@@ -35,17 +35,4 @@ struct OneAgent: Sendable {
             return tokens * write + requests / 2 * tokens * again
         }
     }
-
-    /// A stretch of a session's own work: so many usual agents' jobs, each on the context the session holds already, which
-    /// every request re-reads where an agent's starts near empty.
-    init(_ usual: UsualAgent, times: Double, inContext context: Double, read: Double, at price: ListPrice, requestsAt request: ListPrice, isHour: Bool) {
-        let agent = OneAgent(usual, times: times, carried: 0, read: read, at: price, isHour: isHour)
-        work = agent.work + times * Self.context(usual, context, at: request)
-        (carries, reads) = (0, agent.reads)
-    }
-
-    /// What the session's context adds to one job.
-    static func context(_ usual: UsualAgent, _ context: Double, at price: ListPrice) -> Double {
-        usual.shape.map { $0.requests * max(0, context - $0.first) * price.read / 1_000_000 } ?? 0
-    }
 }

@@ -176,7 +176,7 @@ struct EstimateTextTests {
         let itself = #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": 1, "why": "one story"}, \#(named)}}"#
         let text = try world.text(EstimateWorld.layout(EstimateWorld.builders(7, ", " + named), itself))
         #expect(text.contains("What each reads is within what your usual agent reads.") == isSaid)
-        #expect(text.contains("What it reads is within what your usual agent reads.") == isSaid)
+        #expect(text.contains("What it reads is within what so many requests bring in anyway.") == isSaid)
     }
 
     /// Low is two steps under high, which has ten: 0.8036 / 3.24 = 0.248 units, 0.05 percent.
@@ -214,18 +214,35 @@ struct EstimateTextTests {
         #expect(said.contains("The range is from half to twice the likely figure, and wider where a number is not known yet. That width is fixed, because no past body of work of yours of three agents or more can be held against earlier work yet."))
     }
 
-    /// The first case of the page's two ways, 7.31328 units: 1.5 percent. The context adds 0.72 × 0.8 for each job, 0.115 percent.
+    /// The first case of the page's two ways, 6.336 units: 1.3 percent.
     @Test func `the session's own work, and the same with no word on its size`() throws {
         let itself = { (size: String) in #"{"id": "stories", "does": "draws six stories", "session": {\#(size)}}"# }
         let said = try EstimateWorld.worked().said(EstimateWorld.layout(itself(#""size": {"assumed": 6, "why": "six stories, each like a builder's"}"#)))
-        #expect(said.contains("1. stories, this session, draws six stories: 1.5%."))
+        #expect(said.contains("1. stories, this session, draws six stories: 1.3%."))
         #expect(said.contains("The layout takes it as 6 of your usual Opus agent at high: six stories, each like a builder's."
-            + " That usual agent is the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters."
-            + " This session holds 200 thousand tokens of context now, where such an agent starts with 20 thousand tokens,"
-            + " and re-reading the difference adds about 0.12% for each such agent's work."))
+            + " Such an agent makes about 20 requests, and this session is taken to make as many for the same work, each re-reading its context, which is 200 thousand tokens now."))
         #expect(said.contains { $0.hasSuffix("For work that a session does itself, a range like this is not tested.") })
         #expect(try EstimateWorld.worked().said(EstimateWorld.layout(EstimateWorld.builders(), itself("")))
             .contains("3. stories, this session, draws six stories: not known: the layout does not say how large it is."))
+    }
+
+    /// Six times 20 requests at a price of one would be 1.6 percent beside the 1.3 that is said, and show the 0.8 that is allowed for a size.
+    @Test func `beside the session's own work the price of a request is not said`() throws {
+        let itself = #"{"id": "stories", "does": "draws six stories", "session": {"size": {"assumed": 6, "why": "six stories"}}}"#
+        let said = try EstimateWorld.worked().said(EstimateWorld.layout(EstimateWorld.builders(), itself))
+        #expect(said.contains { $0.hasPrefix("When agents report one at a time,") && $0.hasSuffix(" Each re-reads the context, which is 200 thousand tokens now.") })
+    }
+
+    /// Ten agents at high make 20 requests. One at max made 42: (42 + 10 × 20) / 11 = 22. Of the older table none says its requests.
+    @Test func `the requests of a session's own work name the effort that they lean on`() throws {
+        var world = EstimateWorld.worked()
+        world.session = CallingSession(model: "claude-opus-5-6", effort: .max, context: 200_000)
+        let layout = try EstimateWorld.layout(EstimateTests.itself(1)), taken = "This session is taken to make as many for the same work,"
+        #expect(world.said(layout).contains { $0.contains(" You have run none at max, so its requests are those of your 10 at high: about 20 requests. \(taken)") })
+        world.agents(1, "claude-opus-5-6", "max", requests: 42)
+        #expect(world.said(layout).contains { $0.contains(" You have run 1 at max, so its requests lean on those of your 10 at high: about 22 requests. \(taken)") })
+        world.rows.append(AgentRun(agent: "old", model: "claude-opus-5-6", effort: "max", startedAt: EstimateWorld.time(-500), endedAt: EstimateWorld.time(-490), dollars: 1))
+        #expect(world.said(layout).contains { $0.contains(" Of your 2 at max, 1 has its requests on record, so its requests lean on those of your 10 at high: about 22 requests. \(taken)") })
     }
 
     @Test func `with no session known, only the agents have a figure`() throws {
@@ -264,9 +281,10 @@ struct EstimateTextTests {
     }
 
     /// Fifty Fable agents are on record, in the older table, so what is missing is their requests and not the agents.
-    @Test func `a job of every model says that the requests of the session's own are missing`() throws {
+    @Test func `the requests of every model's agents say that those of the session's own are missing`() throws {
         var world = EstimateWorld()
         world.agents(10)
+        world.turns(5)
         for place in 0..<50 {
             world.rows.append(AgentRun(agent: "f\(place)", model: "claude-fable-5-2", effort: "high", startedAt: EstimateWorld.time(-500), endedAt: EstimateWorld.time(-490), dollars: 1))
         }
@@ -274,7 +292,7 @@ struct EstimateTextTests {
         world.session = CallingSession(model: "claude-fable-5-2", effort: .high, context: 200_000)
         let itself = #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": 1, "why": "one story"}}}"#
         #expect(try world.text(EstimateWorld.layout(itself)).contains(
-            "That agent is of every model, at Fable's rate, because fewer than five Fable agents of yours have their requests on record."))
+            "Fewer than five Fable agents of yours have their requests on record, so its requests are those of agents of every model. Such an agent makes about 20 requests, and this session is taken"))
     }
 
     /// Four requests for each agent, so three agents are 12.

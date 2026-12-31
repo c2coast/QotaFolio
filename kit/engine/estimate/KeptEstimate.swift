@@ -26,7 +26,7 @@ public struct KeptEstimate: Sendable, Equatable {
         /// How many usual agents one was counted as, before the level: `Learned.sizeCorrection` of the size, or the briefs for each.
         /// Nil for a line that stands on no usual agent, as the next two.
         public let countedAs: Double?
-        /// The units of the usual agent of that day.
+        /// The units of the usual agent of that day. Of work that the session does itself, those of as many of its own requests.
         public let usual: Double?
         /// The units that what it carries and reads added to one agent.
         public let beside: Double?
@@ -78,7 +78,7 @@ public struct KeptEstimate: Sendable, Equatable {
             }
             let (usual, beside, times, requests): (Double?, Double?, Double?, Double?) = switch sized.basis {
             case .agents(let basis): (basis.usual.units, basis.beside, basis.times, nil)
-            case .session(let basis): (basis.usual.units, basis.given.beside, basis.size.times, nil)
+            case .session(let basis): (basis.usualUnits, basis.reads, basis.size.times, nil)
             case .handling(let basis): (nil, nil, nil, basis.requests)
             case .later, .none: (nil, nil, nil, nil)
             }

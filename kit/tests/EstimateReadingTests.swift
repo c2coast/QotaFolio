@@ -102,13 +102,13 @@ struct EstimateReadingTests {
         #expect(closed.contains("A part where no agent has ended stands as it was estimated."))
     }
 
-    /// What the session does itself is in every figure from the first reading on: 7.3133 units and the checker's part, 8.2844, 1.657 percent.
+    /// What the session does itself is in every figure from the first reading on: 6.336 units and the checker's part, 7.3071, 1.461 percent.
     @Test func `the session's own work stands as it was estimated`() throws {
         let said = try Self.said(.unlearned(), EstimateWorld.layout(ComparisonTests.drawnHere, ComparisonTests.checker), at: 5)
         #expect(said[0].hasSuffix("Its one agent has not ended."))
-        #expect(said.contains("Weekly, what is left of it takes about 1.7% (0.8 to 3%). 94% is left until Fri 13:00, so it fits."))
-        #expect(said.contains("Where it stands, on Personal's week: about 1.7% in all (0.8 to 3%), where 1.7% was estimated. Its agents have taken nothing so far."))
-        #expect(said.contains("1. drawn here, this session: 1.5%, as estimated: what this session has done so far is not told apart."))
+        #expect(said.contains("Weekly, what is left of it takes about 1.5% (0.7 to 2.9%). 94% is left until Fri 13:00, so it fits."))
+        #expect(said.contains("Where it stands, on Personal's week: about 1.5% in all (0.7 to 2.9%), where 1.5% was estimated. Its agents have taken nothing so far."))
+        #expect(said.contains("1. drawn here, this session: 1.3%, as estimated: what this session has done so far is not told apart."))
         #expect(said.contains("None of its agents has begun, and part 2 is still to come."))
     }
 

@@ -32,7 +32,7 @@ struct Estimator: Sendable {
         (self.files, self.session, self.now) = (files, session, now)
         prices = ModelPrices(runs, record.runs)
         past = PastAgents(runs, record.runs, prices: prices, at: now)
-        habits = SessionHabits(runs, past)
+        habits = SessionHabits(runs, past, prices)
         ladder = Ladder(past)
         pastMisses = PastMisses(PastBody.bodies(of: past), ladder)
         level = pastMisses.learned(for: 0, at: now).level
@@ -173,15 +173,15 @@ struct Estimator: Sendable {
     private func size(_ own: Takeoff.OwnWork) -> (Estimate.Basis, Work?) {
         guard let size = own.size else { return (.none(.noSize), nil) }
         guard let session else { return (.none(.noSession), nil) }
-        let price = prices.price(of: session), requestPrice = prices.requestPrice(of: session), context = Double(session.context)
-        guard let (usual, isEveryModel) = ladder.job(for: session, at: price) else { return (.none(.tooFewAgents), nil) }
-        let read = files.tokens(of: own.reads)
-        let correction = correction(isLevelled: true, size: size)
-        let given = OneAgent(usual, times: size.times, inContext: context, read: read.tokens, at: price,
-                             requestsAt: requestPrice, isHour: agentsWriteHour) * correction
-        return (.session(Estimate.OnJob(usual: usual, isEveryModel: isEveryModel, session: session, size: size,
-                                        context: OneAgent.context(usual, context, at: requestPrice) * correction, given: given,
-                                        isReadingMeasured: read.isAnyMeasured)), .fixed(session.family, given.whole))
+        guard let usual = ladder.requests(like: session) else { return (.none(.tooFewAgents), nil) }
+        guard let turns = habits.turns(like: session) else { return (.none(.tooFewTurns), nil) }
+        let request = SessionRequest(turns, onContext: Double(session.context), at: prices.requestPrice(of: session)), read = files.tokens(of: own.reads)
+        // What past bodies took says nothing of a session's own work, so the level is not on it.
+        let count = size.times * usual.count, made = OwnRequests(count, of: request, read: read.tokens), correction = correction(isLevelled: false, size: size)
+        return (.session(Estimate.OnRequests(
+            usual: usual, usualUnits: usual.count * request.units, session: session, size: size, reads: made.reads * correction,
+            leaves: turns.grows.map { (count * $0 + made.readPast) * correction }, isReadingMeasured: read.isAnyMeasured)),
+            .fixed(session.family, (made.work + made.reads) * correction))
     }
 
     /// What the usual agent that a line stands on took, and what its tokens would take on another model.
@@ -195,7 +195,7 @@ struct Estimator: Sendable {
     /// one launch, which goes out when the first of them does.
     private func handling(_ takeoff: Takeoff, _ counts: [Double]) -> (Estimate.Basis, Work?) {
         guard let session else { return (.none(.noSession), nil) }
-        guard let request = habits.request else { return (.none(.tooFewTurns), nil) }
+        guard let turns = habits.everyTurn else { return (.none(.tooFewTurns), nil) }
         var launches: [(key: [LineID?], launch: Handling.Launch)] = []
         for (place, line) in takeoff.lines.enumerated() {
             guard let agents = line.agents, agents.to == nil else { continue }
@@ -209,7 +209,8 @@ struct Estimator: Sendable {
                 place, habits.brief ?? 0, agents.returns.map { Double($0) / 4 } ?? (isWorkflow ? 0 : habits.report ?? 0),
                 isAlone: agents.arrive.map { $0 == .alone } ?? !habits.isTogether))
         }
-        let handling = Handling(launches.map(\.launch), context: Double(session.context), habits: habits, request: request, at: prices.requestPrice(of: session))
+        let request = SessionRequest(turns, onContext: Double(session.context), at: prices.requestPrice(of: session))
+        let handling = Handling(launches.map(\.launch), of: request, habits: habits)
         let agents = takeoff.lines.compactMap(\.agents).filter { $0.to == nil && $0.kind != .workflow }
         return (.handling(Estimate.OnHabits(
             handling: handling, family: session.family, requests: handling.requests(counts), launched: counts,

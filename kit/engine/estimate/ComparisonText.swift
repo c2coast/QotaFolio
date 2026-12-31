@@ -220,7 +220,7 @@ public enum ComparisonText {
         }
 
         private var unproven: [String] {
-            var said = [on.turn.map(turn)].compactMap(\.self)
+            var said = [on.turn.map(turn), ownWork].compactMap(\.self)
             for side in [Side.changed, .first] {
                 let fewer = on.fewer(side)
                 if !fewer.isEmpty {
@@ -246,6 +246,21 @@ public enum ComparisonText {
             let usual = agents?.again != nil ? "usual later message" : agents?.kind == .pane ? "usual pane" : "usual agent"
             return "The order turns round once \(part)\(which) is \(EstimateNumbers.tenths(turn.size)) of your \(usual) or \(turn.isOrLess ? "less" : "more"),"
                 + " where the layout says \(EstimateNumbers.tenths(turn.said))."
+        }
+
+        /// What a figure of the session's own work rests on, where a reader weighs it against agents. An agent's context is gone when it
+        /// ends, and this session's is not.
+        private var ownWork: String? {
+            guard let own = on.ownWork else { return nil }
+            let left = own.compactMap { one -> String? in
+                let leaves = one.work.compactMap(\.leaves)
+                guard leaves.count == one.work.count else { return nil }
+                let tokens = leaves.reduce(0, +), most = OneAgent.mostTokens
+                return (tokens > most ? "over \(EstimateNumbers.tokens(most))" : "\(tokens < 1000 ? "" : "about ")\(EstimateNumbers.tokens(tokens))") + (own.count > 1 ? " \(side(one.side))" : "")
+            }
+            let agents = own[0].work[0].usual.isEveryModel ? "usual agents of every model at its own effort" : "usual agents of its own model and effort"
+            return "This session is taken to make as many requests as your \(agents), and no past work tests that."
+                + (left.count == own.count ? " What that work leaves in this session's context, \(FitText.list(left)), is re-read by every later request here, and no figure has it." : "")
         }
 
         /// That a usual agent stands for each part that differs, when none of them says how large its work is.

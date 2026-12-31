@@ -26,24 +26,25 @@ struct ComparisonTests {
 
     static let drawnHere = #"{"id": "drawn here", "does": "draws six stories", "session": {"size": {"assumed": 6, "why": "six stories, each like a builder's"}}}"#
     static let checker = agents("checker", "checks each story", 1, EstimateWorld.size(1))
+    static let ownRequests = "This session is taken to make as many requests as your usual agents of its own model and effort, and no past work tests that."
     static let whether = "Whether both layouts do the same work, and how large each part is, is their own word. No past work tests that."
 
-    /// Drawn here is 9.1416 × 0.8 = 7.3133 units, 1.463 percent. Six builders are 3.8573, 0.771, and the checker 0.6429, 0.129. The
-    /// session's own turns are 0.3282 for one agent, 0.066 percent, and 1.2696 for seven, 0.254. The wholes are 8.2844 and 5.7698: 1.657 percent, from 0.828 to
-    /// 3.314, and 1.154, from 0.577 to 2.308, and the one is 0.696 of the other. What differs is 7.3133 against 3.8573 + 0.9414 =
-    /// 4.7987, 1.524 times. At size 4 the first is 4 × 1.21888 + 0.9711 = 5.8466, still the dearer by 0.0768, and at 3.9 it is 5.7247,
-    /// cheaper by 0.0451.
+    /// Drawn here is 6 × 20 requests × 0.066 × 0.8 = 6.336 units, 1.267 percent. Six builders are 3.8573, 0.771, and the checker 0.6429, 0.129. The
+    /// session's own turns are 0.3282 for one agent, 0.066 percent, and 1.2696 for seven, 0.254. The wholes are 7.3071 and 5.7698: 1.461 percent, from 0.731 to
+    /// 2.923, and 1.154, from 0.577 to 2.308, and the one is 0.79 of the other. What differs is 6.336 against 3.8573 + 0.9414 =
+    /// 4.7987, 1.32 times. At size 4.6 the first is 4.6 × 1.056 + 0.9711 = 5.8287, still the dearer by 0.0589, and at 4.5 it is 5.7231,
+    /// cheaper by 0.0467. A request leaves 1,500 tokens in the context: 0.8 × 6 × 20 × 1,500 = 144,000.
     @Test func `the worked case, whole`() throws {
         let builders = Self.agents("builders", "draws one story", 6, EstimateWorld.size(1))
         #expect(try Self.text([Self.drawnHere, Self.checker], [builders, Self.checker]) == """
         QotaFolio's comparison at Mon 28 Dec 14:02 (Europe/London): seven stories, as first laid out and as changed. Each percent is a share of Personal's week.
 
-                                             first               as changed
-          drawn here, this session           1.5%                none
-          builders, 6 Opus agents at high    none                0.8%
-          checker, 1 Opus agent at high      0.1%                0.1%                  the same
-          This session's own turns           0.1%                0.3%
-          The whole                          1.7% (0.8 to 3%)    1.2% (0.6 to 2.3%)
+                                             first                 as changed
+          drawn here, this session           1.3%                  none
+          builders, 6 Opus agents at high    none                  0.8%
+          checker, 1 Opus agent at high      0.1%                  0.1%                  the same
+          This session's own turns           0.1%                  0.3%
+          The whole                          1.5% (0.7 to 2.9%)    1.2% (0.6 to 2.3%)
 
         Weekly, 95% is left until Fri 13:00, so either fits.
 
@@ -52,13 +53,31 @@ struct ComparisonTests {
           Only as changed: builders, 6 Opus agents at high, each draws one story.
           This session makes about 4 requests while agents run in the first, and about 16 as changed.
 
-        As changed comes to about 0.7 of the first. Without what is the same in both, the two stand 1.5 times apart. Their ranges overlap at that distance, so the order can come out the other way round.
-        The order turns round once "drawn here" is 3.9 of your usual agent or less, where the layout says 6.
+        As changed comes to about 0.8 of the first. Without what is the same in both, the two stand 1.3 times apart. Their ranges overlap at that distance, so the order can come out the other way round.
+        The order turns round once "drawn here" is 4.5 of your usual agent or less, where the layout says 6.
+        \(Self.ownRequests) What that work leaves in this session's context, about 144 thousand tokens, is re-read by every later request here, and no figure has it.
         \(Self.whether)
         In the first, the range is from half to twice the likely figure. That width is fixed, because no past body of work of yours of one or two agents can be held against earlier work yet.
         As changed, the range is from half to twice the likely figure. That width is fixed, because no past body of work of yours of three agents or more can be held against earlier work yet. For work that a session does itself, a range like this is not tested.
         How large an agent is, is the layout's own judgement. Such judgements ran high where they were tested, and the figure allows for that.
         """)
+    }
+
+    /// Size 10 leaves 240,000 tokens, and a context holds 200,000. The 60 requests of size 3 write 120,000 to the cache and leave 90,000, and files of 180,000 tokens are 60,000
+    /// past what they write: 0.8 × 150,000 = 120,000.
+    @Test func `what the session's own work leaves in its context`() throws {
+        func own(_ size: Double, _ reads: String = "") -> String {
+            #"{"id": "drawn here", "does": "draws", "session": {"size": {"assumed": \#(size), "why": "so many"}\#(reads)}}"#
+        }
+        let builders = Self.agents("builders", "draws one story", 6, EstimateWorld.size(1))
+        func left(_ tokens: String) -> String { "\(Self.ownRequests) What that work leaves in this session's context, \(tokens), is re-read by every later request here, and no figure has it." }
+        #expect(try Self.said([own(10)], [builders]).contains(left("over 200 thousand tokens")))
+        var world = EstimateWorld.unlearned()
+        world.files["/w/docs.md"] = .file(bytes: 720_000)
+        #expect(try Self.said([own(6)], [own(3, #", "reads": ["/w/docs.md"]"#), builders], in: world).contains(
+            left("about 144 thousand tokens in the first and about 120 thousand tokens as changed")))
+        // Two sizes of the session's own work, with no agents in its place, rest on the same requests.
+        #expect(try !Self.text([own(6)], [own(3)]).contains(Self.ownRequests))
     }
 
     /// Seven builders are 4.5002 units and three pairs of size 2 are 3.8573. The wholes are 5.7698 and 4.7631, 0.826. What differs is 4.5002 +

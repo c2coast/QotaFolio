@@ -7,11 +7,9 @@ import Foundation
 /// level said as the person's own, because the middle of a few and the ten made-up ones is mostly theirs.
 struct EstimateBodies {
     private let learned: Learned, held: Int
-    /// Whether agents that have not run yet, and work of the session's own, are in the figure at the level.
-    private var hasAgents: Bool, hasOwnWork: Bool
-    /// Whether the layout has work of the session's own at all, also with no figure.
-    private var namesOwnWork: Bool
-    private var hasPanes: Bool, hasSizes: Bool, isOpen: Bool
+    /// Whether agents that have not run yet are in the figure at the level.
+    private var hasAgents: Bool
+    private var hasOwnWork: Bool, hasPanes: Bool, hasSizes: Bool, isOpen: Bool
     /// Whether the work runs, so that the range lies on what of it has not ended.
     private let isUnderWay: Bool
 
@@ -22,8 +20,7 @@ struct EstimateBodies {
             guard case .agents = sized.basis else { return false }
             return line.agents!.isLikePastBodies
         }
-        hasOwnWork = estimate.lines.contains { if case .session = $0.basis { true } else { false } }
-        namesOwnWork = estimate.takeoff.lines.contains { $0.own != nil }
+        hasOwnWork = estimate.takeoff.lines.contains { $0.own != nil }
         hasPanes = agents.contains { $0.kind == .pane }
         hasSizes = agents.contains { $0.size != nil } || estimate.takeoff.lines.contains { $0.own?.size != nil }
         isOpen = agents.contains { $0.count.lowest < $0.count.highest }
@@ -34,9 +31,9 @@ struct EstimateBodies {
     /// likely figure was levelled was said when the estimate was made.
     init(_ reading: EstimateReading) {
         (learned, held, isUnderWay) = (reading.learned, reading.held, true)
-        (hasAgents, hasOwnWork) = (false, false)
+        hasAgents = false
         let open = reading.lines.filter { !$0.hasEnded }.map { (reading.work.kept.lines[$0.place], $0) }
-        namesOwnWork = open.contains { $0.0.who == .ownWork }
+        hasOwnWork = open.contains { $0.0.who == .ownWork }
         hasPanes = open.contains { $0.0.agents?.kind == .pane }
         hasSizes = open.contains { $0.0.size != nil }
         isOpen = open.contains { $0.1.toCome.lowerBound < $0.1.toCome.upperBound }
@@ -54,7 +51,6 @@ struct EstimateBodies {
         var both = changed.learned.rangeStandsOn?.size == .several ? changed : self
         both.hasAgents = hasAgents || changed.hasAgents
         both.hasOwnWork = hasOwnWork || changed.hasOwnWork
-        both.namesOwnWork = namesOwnWork || changed.namesOwnWork
         both.hasPanes = hasPanes || changed.hasPanes
         both.hasSizes = hasSizes || changed.hasSizes
         guard range != changed.range else { return both.said }
@@ -73,7 +69,7 @@ struct EstimateBodies {
             return fixed("because no past body of work of yours of \(size.said) can be held against earlier work yet")
         case ..<Learned.many:
             // The bodies of three agents or more set the level too. Those of one or two set the range alone.
-            let what = size == .several && isLevelled ? "The likely figure and the range lean" : "The range leans"
+            let what = size == .several && hasAgents ? "The likely figure and the range lean" : "The range leans"
             return "\(what) on \(Self.few(bodies, size)) on a fixed start of half to twice. " + lies + (isOpen ? wider + " " : "") + Self.whatABodyIs
         default:
             return "The range is learned from your latest \(bodies) bodies of work of \(size.said), each said again from only what was on record before it."
@@ -88,11 +84,9 @@ struct EstimateBodies {
         return "The range is from \(ends) the likely figure" + (isUnderWay ? " of what has not ended yet" : "") + (isOpen ? ", and wider where a number is not known yet" : "") + ". That width is fixed, \(why)."
     }
 
-    private var isLevelled: Bool { hasAgents || hasOwnWork }
-
     /// The bodies that the level leans on, where the sentence on the range does not name them.
     private var likely: String? {
-        guard isLevelled, learned.rangeStandsOn?.size != .several, 1..<Learned.many ~= learned.levelStandsOn else { return nil }
+        guard hasAgents, learned.rangeStandsOn?.size != .several, 1..<Learned.many ~= learned.levelStandsOn else { return nil }
         return "The likely figure leans on \(Self.few(learned.levelStandsOn, .several)) on your usual agents as they are."
     }
 
@@ -103,10 +97,9 @@ struct EstimateBodies {
     /// Said whenever it shows: else a part would print two prices that differ, with no reason given.
     private var level: String? {
         let level = EstimateNumbers.hundredths(learned.level)
-        guard isLevelled, learned.levelStandsOn >= Learned.many, level != "1.00" else { return nil }
-        let agents = "each agent here that \(hasPanes ? "is no pane and " : "")has not run yet", own = "the work that this session does itself"
-        return "Your past bodies of work of \(PastMisses.Size.several.said) came to \(level) of their usual agents, at the middle, so "
-            + (hasAgents && hasOwnWork ? "\(agents), and \(own), is" : hasAgents ? "\(agents) is" : "\(own) is") + " counted at that."
+        guard hasAgents, learned.levelStandsOn >= Learned.many, level != "1.00" else { return nil }
+        return "Your past bodies of work of \(PastMisses.Size.several.said) came to \(level) of their usual agents, at the middle, so"
+            + " each agent here that \(hasPanes ? "is no pane and " : "")has not run yet is counted at that."
     }
 
     private var sizes: String? {
@@ -114,7 +107,7 @@ struct EstimateBodies {
     }
 
     private var untested: String? {
-        let work = [hasPanes ? "work in panes" : nil, namesOwnWork ? "work that a session does itself" : nil].compactMap(\.self)
+        let work = [hasPanes ? "work in panes" : nil, hasOwnWork ? "work that a session does itself" : nil].compactMap(\.self)
         return work.isEmpty ? nil : "For \(FitText.list(work)), a range like this is not tested."
     }
 }

@@ -109,11 +109,11 @@ struct EstimateWorld {
         for lead in 0..<10 { body("l\(lead)", at: -20_000, taking: [0.5, 0.5, 0.5]) }
     }
 
-    /// Turns of sessions, of four requests, each of which writes 2,000 tokens to the hour's cache and says 500.
-    mutating func turns(_ count: Int) {
+    /// Turns of sessions, of four requests, each of which writes 2,000 tokens to the hour's cache and says 500, and leaves 1,500 in the context.
+    mutating func turns(_ count: Int, _ model: String = "claude-opus-5-6", _ effort: String = "high", written: Int = 2000) {
         for place in 0..<count {
-            runs.append(Self.run("m\(place)", "c", .main, .person, parent: nil, "claude-opus-5-6", "high", type: nil, at: Double(place * 30 - 5000), minutes: 5, requests: 4,
-                                 context: (100_000, 106_000), tokens: Run.Tokens(input: 0, written5m: 0, written1h: 8000, read: 412_000, output: 2000),
+            runs.append(Self.run("m\(runs.count)", "c", .main, .person, parent: nil, model, effort, type: nil, at: Double(place * 30 - 5000), minutes: 5, requests: 4,
+                                 context: (100_000, 104_500), tokens: Run.Tokens(input: 0, written5m: 0, written1h: 4 * written, read: 412_000, output: 2000),
                                  outcome: .answer, session: nil))
         }
     }

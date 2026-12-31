@@ -18,8 +18,8 @@ struct PastWork: Sendable {
 
     struct Shape: Sendable {
         let requests: Double
-        /// The tokens of context at its first request, and how many more there were at its last.
-        let first: Double, growth: Double
+        /// How many tokens of context more there were at its last request than at its first.
+        let growth: Double
         let turns: [Run]
         let briefChars: Int?, answerChars: Int?
 
@@ -120,7 +120,7 @@ struct PastAgents: Sendable {
         return PastWork(
             model: first.model, family: family, effort: first.effort.flatMap(FanOut.Effort.init), type: first.type,
             startedAt: first.startedAt, endedAt: last.endedAt, units: sum,
-            shape: PastWork.Shape(requests: Double(turns.reduce(0) { $0 + $1.requests }), first: Double(first.first), growth: Double(last.last - first.first),
+            shape: PastWork.Shape(requests: Double(turns.reduce(0) { $0 + $1.requests }), growth: Double(last.last - first.first),
                                   turns: Array(turns), briefChars: first.briefChars, answerChars: turns.compactMap(\.answerChars).last))
     }
 }

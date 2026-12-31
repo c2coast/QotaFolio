@@ -47,15 +47,23 @@ struct Ladder: Sendable {
         return ran == 0 ? said : (took + saidBefore * said) / (Double(ran) + saidBefore)
     }
 
-    /// The usual agent that one job of a session's own work is taken as: of the session's model, or of every model, its tokens
-    /// at the price of the session's, when too few of its own say their requests. Nil when too few of any do.
-    func job(for session: CallingSession, at price: ListPrice) -> (usual: UsualAgent, isEveryModel: Bool)? {
-        let shaped = past.launches.filter { $0.shape != nil }
-        if shaped.count(where: { $0.family == session.family }) >= Self.fewest,
-           let usual = usual(Asked(family: session.family, effort: session.effort, type: nil, of: .launch)) {
-            return (usual, false)
+    /// How many requests the usual agent of a session's own model and effort makes, which a session is taken to make for the same work.
+    struct Requests: Sendable {
+        let count: Double
+        /// What the number stands on: the agents that say their requests. And how many ended at the effort in all, of the latest fifty.
+        let stands: UsualAgent.Stands, ended: Int
+        /// Whether they are of agents of every model, because too few of the session's say theirs.
+        let isEveryModel: Bool
+    }
+
+    /// Nil when too few agents of any model say theirs.
+    func requests(like session: CallingSession) -> Requests? {
+        func requests(_ usual: UsualAgent?, isEveryModel: Bool) -> Requests? {
+            guard let usual, let shape = usual.shape else { return nil }
+            return Requests(count: shape.requests, stands: usual.shapeStands!, ended: usual.stands.own, isEveryModel: isEveryModel)
         }
-        return UsualAgent(Evidence(shaped), effort: session.effort, type: nil, units: { $0.shape!.units(on: session.family, at: price) }).map { ($0, true) }
+        return requests(usual(Asked(family: session.family, effort: session.effort, type: nil, of: .launch)), isEveryModel: false)
+            ?? requests(UsualAgent(Evidence(past.launches.filter { $0.shape != nil }), effort: session.effort, type: nil), isEveryModel: true)
     }
 
     /// What the usual agent of these took, and what the same tokens would take on another model at its price. It stands on those

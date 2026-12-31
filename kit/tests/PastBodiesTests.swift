@@ -31,9 +31,9 @@ struct PastBodiesTests {
     }
 
     /// A subagent and a workflow's agent are 0.8036 × 0.5. A pane is the 12 units that panes took, and a message the 1 that messages
-    /// took. A size is counted at 0.8 on either: 12 × 1.5 × 0.8. A job of the session's own is 1.5236 units, the context in it, and
-    /// six of them are 9.1416 × 0.5 × 0.8.
-    @Test func `the level is on agents and on the session's own work, and on no pane and no message`() throws {
+    /// took. A size is counted at 0.8 on either: 12 × 1.5 × 0.8. The session's own work is its own requests, so six jobs are 6.336 as they
+    /// are with nothing learned.
+    @Test func `the level is on agents, and on no pane, no message and no work of the session's own`() throws {
         var world = Self.half
         world.agents(5, taking: 12, kind: .pane)
         for _ in 0..<5 {
@@ -51,7 +51,7 @@ struct PastBodiesTests {
         #expect(isNear(try one(#", "kind": "pane", "size": {"assumed": 1.5, "why": "a long one"}"#), 14.4))
         #expect(isNear(try one(#", "again": "builders""#, also: EstimateWorld.builders()), 1))
         let itself = #"{"id": "stories", "does": "draws six stories", "session": {"size": {"assumed": 6, "why": "six stories"}}}"#
-        #expect(isNear(try world.estimate(EstimateWorld.layout(itself)).units("stories"), 3.65664))
+        #expect(isNear(try world.estimate(EstimateWorld.layout(itself)).units("stories"), 6.336))
     }
 
     /// Ten Opus agents took 8.036 units and the thirty of the bodies 15, and five of the first were asked for 0.2009 more: 1.0045 of
@@ -248,12 +248,8 @@ struct PastBodiesTests {
         let all = try world.said(EstimateWorld.layout(open, pane, itself))
         #expect(all.contains(Self.learned + " The range is wider where a number is not known yet." + Self.body
             + " For work in panes and work that a session does itself, a range like this is not tested."))
-        #expect(all.contains(Self.came + " each agent here that is no pane and has not run yet, and the work that this session does itself, is counted at that."))
-        #expect(try world.said(EstimateWorld.layout(itself)).contains(Self.came + " the work that this session does itself is counted at that."))
-        #expect(try !world.text(EstimateWorld.layout(pane)).contains("came to 0.50"))
-        // Work of the session's own that has no figure is counted at nothing.
-        let unsized = #"{"id": "stories", "does": "draws a story", "session": {}}"#
-        #expect(try world.said(EstimateWorld.layout(EstimateWorld.builders(), unsized)).contains(Self.came + " each agent here that has not run yet is counted at that."))
+        #expect(all.contains(Self.came + " each agent here that is no pane and has not run yet is counted at that."))
+        for line in [itself, pane] { #expect(try !world.text(EstimateWorld.layout(line)).contains("came to 0.50")) }
     }
 
     /// Thirty bodies that took what was said leave the level at 1, and there is nothing to say of it. At 0.97 a part prints a price that

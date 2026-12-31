@@ -123,13 +123,27 @@ struct ComparisonOnAccount {
         }
     }
 
+    /// The lines of which a side has something alone.
+    private func linesAlone(_ side: Side) -> [Int] {
+        comparison.pairs.filter { pair in
+            comparison.isSameWork(pair) ? Comparison.isLess(share(pair, side.other).value, share(pair, side).value) : pair[side] != nil
+        }.compactMap { $0[side] }
+    }
+
+    /// What each side takes the session to do itself, when one of them has such work alone and the other has agents in its place.
+    var ownWork: [(side: Side, work: [Estimate.OnRequests])]? {
+        let own = Side.allCases.map { side in
+            (side: side, work: linesAlone(side).compactMap { if case .session(let own) = comparison[side].lines[$0].basis { own } else { nil } })
+        }
+        let isAgainstAgents = own.contains { one in
+            !one.work.isEmpty && linesAlone(one.side.other).contains { comparison[one.side.other].takeoff.lines[$0].agents != nil }
+        }
+        return isAgainstAgents ? own.filter { !$0.work.isEmpty } : nil
+    }
+
     /// Whether what each side has alone is done by other models or at other efforts. A side with nothing of its own compares none.
     var isOnOtherModels: Bool {
-        func models(_ side: Side) -> Set<Comparison.Model> {
-            Set(comparison.pairs.filter { pair in
-                comparison.isSameWork(pair) ? Comparison.isLess(share(pair, side.other).value, share(pair, side).value) : pair[side] != nil
-            }.compactMap { comparison.line($0, side).flatMap(comparison.model) })
-        }
+        func models(_ side: Side) -> Set<Comparison.Model> { Set(linesAlone(side).compactMap { comparison.model(comparison[side].takeoff.lines[$0]) }) }
         let (first, changed) = (models(.first), models(.changed))
         return !first.isEmpty && !changed.isEmpty && first != changed
     }
