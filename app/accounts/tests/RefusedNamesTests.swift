@@ -100,7 +100,7 @@ struct RefusedNamesTests {
     }
 }
 
-/// A loaded list with the accounts it is given, among them one that the real catalog's door would not let in. It takes no
+/// A loaded list with the accounts it is given, which may include one that the real catalog's door would not let in. It takes no
 /// change but the advisory, and says nothing, as the real one does when it declines.
 @MainActor
 final class LoadedList: AccountCataloging {

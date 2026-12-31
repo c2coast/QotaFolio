@@ -116,7 +116,7 @@ struct AccountAnswersTests {
     }
 
     /// The dialog of Settings takes an empty name and does nothing with it. The panel dims its Save instead.
-    @Test("In Settings a refused name stands in its own row and is said, and an empty or the same name leaves it there in silence")
+    @Test("In Settings a refused rename's reason stands in its own row and is said, and an empty or the same name leaves it there in silence")
     func rowRefused() async throws {
         let bench = try await Presses.three()
         try await Presses.put(.anUnreadableList, before: bench)
@@ -130,7 +130,7 @@ struct AccountAnswersTests {
         await bench.quit()
     }
 
-    @Test("The next press on any row takes the reason away or puts its own in its place, and so does leaving the tab")
+    @Test("In Settings a reason stands until the next rename, sign-in or removal that does something or is refused, or until the person leaves the tab")
     func rowAnswered() async throws {
         let bench = try await Presses.three()
         let gone = "This account is no longer in your list."

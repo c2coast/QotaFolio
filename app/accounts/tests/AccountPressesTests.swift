@@ -132,9 +132,9 @@ struct AccountPressesTests {
         await bench.quit()
     }
 
-    /// The one refusal that comes after the list was asked. The real list declines only what it cannot read, so this one is
+    /// The two refusals that come after the list was asked. The real list declines only what it cannot read, so this one is
     /// written by hand.
-    @Test("A list that keeps the account, or its name, is read back and not believed")
+    @Test("A removal or a rename that the list declines in silence is noticed and said")
     func aListThatDeclines() async throws {
         let bench = try await Self.three()
         let presses = Self.pressesOnAListThatDeclines(bench)
@@ -154,7 +154,7 @@ struct AccountPressesTests {
         await bench.quit()
     }
 
-    /// Settings returns here before it clears an earlier refusal and says "Renamed to", and the panel closes its question.
+    /// After these, Settings keeps an earlier refusal and says nothing, and the panel closes its question.
     @Test("An empty name and the same name are nothing to do, which is neither a rename nor a refusal", arguments: ["", "   ", "Work", " Work "],
           [false, true])
     func nothingToRename(_ name: String, isUnreadable: Bool) async throws {
@@ -165,8 +165,8 @@ struct AccountPressesTests {
         await bench.quit()
     }
 
-    /// Settings keeps the account as it was when its alert opened, and the panel can rename it meanwhile.
-    @Test("The name is the same when it is the one that he was asked about")
+    /// Settings holds a new name against the one that its dialog opened with, and the panel can rename the account meanwhile.
+    @Test("Saving the name he was asked about does nothing, even after a rename elsewhere")
     func renamedMeanwhile() async throws {
         let bench = try await Self.three()
         bench.catalog.rename(Self.work, to: "Office")

@@ -5,8 +5,7 @@ import Observation
 /// Which accounts the person hid, for as long as the app runs, and in the preferences between two launches.
 ///
 /// It is `AccountVisibilityControlling` for the running app. `HiddenAccounts` is the list as it is stored, which `qota` reads
-/// too. This is a folder apart from that one because `qota` compiles it whole, and has no list of accounts to hold the
-/// hidden ones against.
+/// too. It is not in `app/settings/hidden/` because `qota` compiles that folder whole, and `qota` has no `AccountCataloging`.
 ///
 /// Two rules hold here whoever asks. An account that is gone from the list is forgotten. And one account always stays visible
 /// (`accountVisibilityRefusal`).
@@ -69,14 +68,14 @@ public final class PersistedAccountVisibilityController: AccountVisibilityContro
     /// Repairs the stored preference against the catalog the app actually has.
     ///
     /// The force-unhide below is the same invariant `setVisible` refuses on, enforced from
-    /// the other side, and it is correct. Removing an account can empty the visible set without
+    /// the other side. Removing an account can empty the visible set without
     /// anybody hiding anything: hide A while B is visible, then remove B. Left alone, the panel
     /// and the status strip would have nothing to show and the only way back would be a Settings
     /// switch the user cannot find a reason to look for. The first account in display order is
     /// the one restored, because that is the row at the top of the user's own list.
     ///
-    /// It stays silent, and that is also correct: nothing the user just did was refused. The
-    /// Settings footer states the rule, so the account that comes back is not unexplained.
+    /// It says nothing, because nothing the user just did was refused. The Settings footer states
+    /// the rule, so the account that comes back is not unexplained.
     private func reconcileWithCatalog() {
         guard catalog.loadState == .loaded else { return }
 

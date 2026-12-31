@@ -15,7 +15,7 @@ struct HiddenAcrossLaunchesTests {
         PersistedAccountVisibilityController(catalog: bench.catalog, defaults: bench.mac.defaults)
     }
 
-    /// What the panel, the batteries and `qota` leave out, by name, as the preferences have it.
+    /// What the panel, the batteries and `qota` leave out, as the preferences have it.
     static func kept(_ bench: SignInBench) -> Set<AccountID> { HiddenAccounts.ids(in: bench.mac.defaults) }
 
     static func shown(_ controller: PersistedAccountVisibilityController) -> [AccountID] {
@@ -73,7 +73,7 @@ struct HiddenAcrossLaunchesTests {
         await bench.quit()
     }
 
-    /// Such a launch holds no account, and one more launch may read the list again.
+    /// A launch that cannot read the list holds no account, and the next may read it.
     @Test("A list that could not be read forgets no hidden account")
     func unreadable() async throws {
         let bench = try await Presses.three()

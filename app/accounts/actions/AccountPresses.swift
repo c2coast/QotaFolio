@@ -2,14 +2,18 @@ import Foundation
 import Kit
 
 /// What a person can do to an account: sign in again, rename, remove, move, hide and add. Each is written here once, for every
-/// place that offers it: a card in the panel, its menu, VoiceOver's actions on a line, a row in Settings and the Health list.
+/// place that offers it: a card in the panel, its menu, VoiceOver's actions on a line, the footer's "+", the empty panel's
+/// button, a row and the Add button in Settings, and the Health list. The "Add as a new account" of a failed sign-in step is
+/// the sign-in form's own, and does not come here.
 ///
-/// A press does the work and gives back what came of it. It asks nothing first and says nothing after, because the places
-/// differ in both: the panel asks in its own window and keeps a refused question open, Settings asks in a dialog and puts the
-/// refusal in the row, and Health says nothing. A refusal comes back as the sentence that a person reads and VoiceOver
-/// speaks. No answer can be dropped without `_ =`.
+/// `reconnect`, `remove` and `rename` can be refused, and each does the work and gives back what came of it. `write`,
+/// `setShown` and `add` give back nothing. No press asks first or speaks after, because the places differ in both: the panel
+/// asks in its own window and keeps a refused question open, Settings asks in a dialog and puts the refusal in the row, and
+/// Health says nothing. A refusal comes back as the sentence that a person reads and VoiceOver speaks. No answer can be
+/// dropped without `_ =`.
 ///
-/// `AccountItems` says which of these a menu offers, `AccountMove` is a move, and `AccountActionWords` has the words.
+/// `AccountItems` says which of these a menu offers, `AccountMove` works out a new order, and `AccountActionWords` has the
+/// words.
 @MainActor public struct AccountPresses {
     private let list: any AccountCataloging
     private let signIns: any AddFlowPresenting
@@ -45,7 +49,7 @@ import Kit
         case nothingToDo
         /// The list has the new name, without the spaces round it.
         case renamed(to: String)
-        /// The list has the old one, and why.
+        /// The name is unchanged. The value is the sentence that says why.
         case refused(String)
 
         /// Why the name is unchanged, for the panel, whose question stays open on a refusal and closes on the other two.
@@ -78,7 +82,7 @@ import Kit
         AccountMove(id, way, among: shown, of: list.accounts.map(\.id))
     }
 
-    /// Writes the move. The panel calls it inside its spring.
+    /// Writes the move. The panel and Settings both call it, the panel inside its spring.
     func write(_ move: AccountMove) {
         list.reorder(move.order)
     }
@@ -102,8 +106,8 @@ import Kit
     /// Whether an account can be added now, for a button that is dimmed when it cannot.
     struct Adding: Equatable {
         let mayBegin: Bool
-        /// Why not, when the list is full. The button says no other reason. An account that is being added has its place in the
-        /// list already, so the list can be full because of it.
+        /// Why not, when the list is full. The button says no other reason. An account that is being added already counts
+        /// toward the limit, so the list can be full because of it.
         let fullListReason: String?
     }
 
@@ -112,8 +116,9 @@ import Kit
         return Adding(mayBegin: signIns.activeFlow == nil && reason == nil && list.loadState != .unreadable, fullListReason: reason)
     }
 
-    /// Opens the form that adds an account. It opens on a full list too, because the Health list and the empty panel do not
-    /// dim their buttons by `adding`, and then Continue says why. It does nothing while a sign-in is open or the app quits.
+    /// Opens the form that adds an account. It opens on a full list too, because the Health list does not dim its "Add
+    /// Account…", which also shows when accounts exist, and then Continue says why. It does nothing while a sign-in is open or
+    /// the app quits.
     func add() {
         signIns.beginAddFlow()
     }

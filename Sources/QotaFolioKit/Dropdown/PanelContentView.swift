@@ -158,9 +158,8 @@ public struct PanelContentView: View {
     /// The panel while it waits for an answer about one account.
     ///
     /// Everything else goes: no scrolling list behind the question, and no footer, so there is no
-    /// way to start a second change while this one is unanswered. The list itself draws the
-    /// prompt, because the list is where every durable account write of the panel is routed
-    /// through its permit, and the write belongs next to the permit that admits it.
+    /// way to start a second change while this one is unanswered. The list draws the prompt, and
+    /// its buttons press `AccountPresses`.
     private var accountPromptContent: some View {
         AccountListView(
             catalog: catalog,

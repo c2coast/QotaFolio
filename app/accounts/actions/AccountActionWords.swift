@@ -1,9 +1,10 @@
 import Kit
 
 /// The words of what a person can do to an account, for the panel, its cards' menu, VoiceOver's actions on a line, and
-/// Settings. A sentence that two places say is written here once. Where the panel and Settings say different words for one
-/// thing, both are here under the name of their place, and each stays what it is. The names in a menu are `AccountItem`'s,
-/// and a full list's sentence is `accountLimitReason`'s. The Health list's buttons have their names in Kit.
+/// Settings. The longer sentences that two places say are here, and why the last visible account may not be hidden is in
+/// `AccountVisibility.swift`. Where the panel and Settings say different words for one thing, both are here under the name of
+/// their place, and each stays what it is. The names in a menu are `AccountItem`'s, and a full list's sentence is
+/// `accountLimitReason`'s. The Health list's buttons have their names in Kit.
 nonisolated enum AccountActionWords {
     /// The button that begins an add, in the panel's footer and in Settings.
     static let add = "Add Account…"
@@ -57,8 +58,8 @@ nonisolated enum AccountActionWords {
 
 /// Why the account is still in the list, in the words a user reads and VoiceOver speaks.
 ///
-/// One sentence per guard `AccountLifecycleCoordinator.removeAccount` returns on. Adding a guard
-/// there adds a case here, and adding a case here is what makes the compiler ask for a sentence.
+/// One sentence per guard `AccountLifecycleCoordinator.removeAccount` returns on. A new guard there needs a case of
+/// `AccountRemovalRefusal`, and the compiler then asks for its sentence here.
 nonisolated func accountRemovalRefusalReason(_ refusal: AccountRemovalRefusal) -> String {
     switch refusal {
     case .accountChangesAreClosed:
@@ -77,8 +78,8 @@ nonisolated func accountRemovalRefusalReason(_ refusal: AccountRemovalRefusal) -
 /// One sentence per case of `AccountReconnectRefusal`, and every one of them leads with the press.
 /// The user pressed a button and nothing happened; "Reconnecting did not start" is the fact they
 /// are missing, and it is the one clause here that can never stop being true. The cause follows,
-/// in the tense it is true in: an admission stays closed for as long as the operation that closed
-/// it runs, while a sign-in that was in progress can be over by the time this is read.
+/// in the tense it is true in: changes stay closed until the app has quit, while a sign-in in
+/// progress can be over by the time this is read.
 nonisolated func accountReconnectRefusalReason(_ refusal: AccountReconnectRefusal) -> String {
     switch refusal {
     case .accountChangesAreClosed:

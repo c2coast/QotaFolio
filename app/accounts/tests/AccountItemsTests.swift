@@ -3,7 +3,7 @@ import Kit
 import Testing
 
 /// The three lists that offer what can be done to an account, and the words. The lists stand for pictures: no menu can be drawn
-/// with nothing on screen. Each is written by hand from the menus of version 1.31.0, one word for an item: its title, its
+/// with nothing on screen. Each is written by hand from the menus of version 1.31.0, one string for each item: its title, its
 /// symbol after a slash, `red` for one that destroys, and `dimmed`.
 @Suite("What a menu offers for an account")
 struct AccountItemsTests {

@@ -1,8 +1,9 @@
 import Kit
 
-/// What a row of Settings' Accounts does with the answers of `AccountPresses`: it keeps why the last press did nothing, until
-/// a press that does something, on any row, or until the person leaves the tab. The dialogs that ask are closed by then, so
-/// the row is where the reason stands. `AccountPromptState` is what the panel does with the same answers.
+/// What a row of Settings' Accounts does with the answers of `AccountPresses`: it keeps why a press did nothing until the
+/// next rename, sign-in or removal that does something or is refused, on any row, or until the person leaves the tab. The
+/// dialogs that ask are closed by then, so the row is where the reason stands. `AccountPromptState` is what the panel does
+/// with the same answers.
 ///
 /// Each answer gives back what VoiceOver says of it, or nil when it says nothing.
 nonisolated struct AccountRowAnswer: Equatable, Sendable {

@@ -15,7 +15,7 @@ extension HealthActions {
     ) -> HealthActions {
         HealthActions(
             addAccount: { presses.add() },
-            // A sign-in that does not start says nothing here: the list has no place for the reason.
+            // A sign-in that does not start says nothing here: the Health list has no place for the reason.
             signIn: { _ = presses.reconnect($0) },
             connectClaudeCode: {},
             turnDeckOn: { deck.wanted = true },

@@ -2,11 +2,11 @@ import { present, pure } from "./pure.mjs";
 import { rules } from "./walls-deck.mjs";
 import { window } from "./walls-views.mjs";
 
-// The walls of a sign-in: what every provider's flow is handed, implements and reports, the presses that add, reconnect
-// and remove an account, what a person can do to an account wherever it is offered, which accounts he hid, the views of a
-// sign-in (what a person reads and hears of it, its steps, its two surfaces, the rules of where it shows and what is done
-// to the Mac for it), and the vault that keeps what a sign-in brings. walls.mjs takes these rows beside its own. Each
-// provider's flow has its wall in walls-providers.mjs.
+// The walls of a sign-in: what every provider's flow is handed, implements and reports, the coordinator that adds,
+// reconnects and removes an account, what a person can do to an account wherever it is offered, which accounts he hid,
+// the views of a sign-in (what a person reads and hears of it, its steps, its two surfaces, the rules of where it shows
+// and what is done to the Mac for it), and the vault that keeps what a sign-in brings. walls.mjs takes these rows
+// beside its own. Each provider's flow has its wall in walls-providers.mjs.
 
 // What a breach of the rules of where a sign-in shows says, where the Deck's sentence would be wrong for them.
 const placeFixes = new Map([
