@@ -86,6 +86,7 @@ extension Bench {
         if ids.contains(AXIdentifiers.accountPrompt) || ids.contains(AXIdentifiers.renameField) { return "a question about an account" }
         if ids.contains(AXIdentifiers.accountList) { return "the accounts" }
         if elements.contains(where: { label($0).hasPrefix("Add your first account") }) { return "that there is no account" }
+        if elements.contains(where: { label($0).hasPrefix("No visible accounts") }) { return "that no account is visible" }
         if elements.contains(where: { label($0).hasPrefix("Account list unavailable") }) { return "that the list cannot be read" }
         return "something else: \(elements.map(label).filter { !$0.isEmpty }.prefix(4))"
     }

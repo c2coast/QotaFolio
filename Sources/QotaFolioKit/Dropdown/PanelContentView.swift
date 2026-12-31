@@ -22,6 +22,7 @@ public struct PanelContentView: View {
     /// The card that is open when the panel is first drawn.
     private let opened: AccountID?
 
+    @Environment(\.openQotaFolioSettings) private var openSettings
     /// Who has the sign-in. The panel draws it only when the panel has it.
     @Environment(\.signInPlace) private var signInPlace
     /// The panel's prompt. See `AccountPromptState` for why it is the panel's and not this view's.
@@ -101,9 +102,11 @@ public struct PanelContentView: View {
                 AccountQuestion(prompt: prompt, account: asked, presses: presses)
                     .padding(20)
             }
-        case .accounts, .noVisibleAccounts:
-            // With no visible account there is no card, and the footer stays, with Settings and Quit. It lasts for a turn of the main
-            // loop, after a removal that leaves only hidden accounts: `PersistedAccountVisibilityController` then shows the first.
+        case .noVisibleAccounts:
+            // In the app it lasts for a turn of the main loop, after a removal that leaves only hidden accounts:
+            // `PersistedAccountVisibilityController` then shows the first.
+            noVisibleAccountsContent
+        case .accounts:
             accountListContent
         }
     }
@@ -145,6 +148,40 @@ public struct PanelContentView: View {
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         // The list's own ceiling. The row about hidden batteries stands above the list and adds its height, where the screen has it.
         .frame(maxHeight: PanelLayout.preferredMaxHeight)
+    }
+
+    private var noVisibleAccountsContent: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Text("No visible accounts")
+                        .font(.title3.weight(.semibold))
+
+                    Text("Your accounts remain connected. Open Settings to show an account in the panel and status strip.")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+
+                Button {
+                    openSettings()
+                } label: {
+                    Label("Open Settings…", systemImage: "gearshape")
+                        .frame(minWidth: 160, minHeight: PanelMetrics.hitTarget)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .frame(maxWidth: .infinity, minHeight: 220)
+            .padding(24)
+
+            PanelFooterView(
+                store: store,
+                presses: presses,
+                hasAccount: true
+            )
+        }
     }
 
     private var presses: AccountPresses {

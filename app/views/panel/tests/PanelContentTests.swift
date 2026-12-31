@@ -7,15 +7,13 @@ import Testing
 /// window's top is 24 points over the slab, for the glass's shadow, and the footer is 44 points high, with its `…` 24 above its end.
 @Suite("What the panel's content draws")
 @MainActor struct PanelContentTests {
-    /// The slab holds the space round the cards, twice 12, and the footer: 68. The `…` is then at 24 + 68 - 24.
     @Test("With every account hidden the panel has no card and keeps its footer, where Settings and Quit are")
     func noVisibleAccount() async throws {
         let panel = await HeldPanel(accounts: 2)
         defer { panel.close() }
         panel.accounts.hidden = Set(panel.accounts.accounts.map(\.id))
         panel.show(room: 704, window: 768)
-        #expect(panel.asks == 24 + 68)
-        #expect(try panel.footersMenu(isAt: 68))
+        #expect(try panel.footersMenu(isAt: panel.asks - 24))
         #expect(panel.cardMenus == 0)
     }
 
