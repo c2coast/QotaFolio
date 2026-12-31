@@ -71,7 +71,6 @@ public struct EmptyStateView: View {
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut("n", modifiers: .command)
-            .disabled(catalog.loadState == .unreadable)
             .accessibilityIdentifier(AXIdentifiers.footerAddAccount)
         }
         // Alone, the empty state stands tall; with first steps under it, the steps hold the room.
