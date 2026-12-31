@@ -1,7 +1,7 @@
 import Foundation
 
 /// A layout that is handed over beside a first one, as it was changed. A line without a size that is as it was takes the size that the
-/// first says, so nobody writes it twice. Fewer agents that each do more are another line, and their size is asked for.
+/// first says, so nobody writes it twice. Messages are such a line too: no size is asked of them, and one that the first says holds. Fewer agents that each do more are another line, and their size is asked for.
 struct StandingLines: Sendable {
     /// The layout with the sizes it took.
     let takeoff: Takeoff
@@ -10,7 +10,7 @@ struct StandingLines: Sendable {
 
     init(_ changed: Takeoff, beside first: Takeoff, in session: CallingSession?) {
         var takeoff = changed, ids: [LineID] = []
-        for (place, line) in changed.lines.enumerated() where line.saysSize == false {
+        for (place, line) in changed.lines.enumerated() where line.size == nil {
             guard let before = first[line.id], let size = before.agents?.size ?? before.own?.size, line.isAsBefore(before, in: session) else { continue }
             takeoff.lines[place] = line.of(size)
             ids.append(line.id)

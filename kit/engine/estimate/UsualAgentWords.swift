@@ -40,10 +40,13 @@ struct UsualAgentWords {
         let brief = usual.briefChars.map { " on a brief of \(Numbers.characters($0)) characters" } ?? ""
         let shape = (usual.isShapeTheirs ? usual.shape : nil).map { ", with \(Numbers.many(Whole.points($0.requests), "request")) in \(took)\(brief)" } ?? ", which ran \(took)"
         isMean = true
-        // Beside the latest of a type that are not all among them, "those" could be either.
-        let those = on.ofType.map { !$0.isAmongOwn } ?? false ? "the latest \(on.own) of every type" : "those \(on.own)"
+        func those(_ stretch: Ladder.OneStretch) -> String {
+            if let type = stretch.type { return "your latest \(stretch.of) of type \(Takeoff.printed(type, most: 40))" }
+            // Beside the latest of a type that are not all among them, "those" could be either.
+            return on.ofType.map { !$0.isAmongOwn } ?? false ? "the latest \(on.own) of every type" : "those \(on.own)"
+        }
         words = "the mean of the \(isAll ? "\(on.own) on record" : "latest \(on.own)")\(long)\(ofType)\(shape)."
-            + (oneStretch.map { " \($0.said(of: those)), so the figure leans on it." } ?? "")
+            + (oneStretch.map { " \($0.said(of: those($0))), so the figure leans on it." } ?? "")
     }
 
     /// "latest 50" where there may be more, and else "12".

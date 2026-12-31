@@ -31,14 +31,15 @@ public enum EstimateText {
     }
 
     /// When the estimate gets better, where that is worth waiting for: the top of the range passes a third of what is left of a week. The
-    /// session's limit does not count, because the line would then stand under nearly every answer.
+    /// session's limit does not count, because the line would then stand under nearly every answer. Some line has two agents or more: a
+    /// reading sizes the rest of a line from its own agents that ended, and never from another line's.
     private static func narrows(_ on: EstimateOnAccount, _ accounts: EstimateAccounts, _ account: Account) -> String? {
-        let agents = on.estimate.takeoff.lines.compactMap(\.agents).filter { $0.again == nil }.reduce(0) { $0 + $1.count.highest }
+        let hasOthers = on.estimate.takeoff.lines.compactMap(\.agents).contains { $0.again == nil && $0.count.highest > 1 }
         let isWide = accounts.limits(account, of: on.estimate.families).contains { kind, read in
             guard kind != .session, let read, let whole = on.whole(of: kind) else { return false }
             return LimitLeft(read, accounts.words).isPastAThird(whole.range.upperBound)
         }
-        return agents > 1 && isWide ? "Asked for again as its agents end, this estimate sizes the rest from what they took, and the range narrows." : nil
+        return hasOthers && isWide ? "Asked for again as its agents end, this estimate sizes the rest from what they took, and the range narrows." : nil
     }
 
     // MARK: - An account

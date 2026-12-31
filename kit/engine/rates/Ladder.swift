@@ -45,13 +45,21 @@ struct Ladder: Sendable {
     }
 
     /// One stretch of work that much of a figure hangs on: how many of the agents came from it.
-    struct OneStretch: Sendable { let agents: Int, of: Int }
+    struct OneStretch: Sendable {
+        let agents: Int, of: Int
+        /// The type that it was counted in alone. Nil when it was counted in agents of any.
+        var type: String?
+    }
 
-    /// The stretch that holds two fifths or more of the agents at the effort that the usual one is the mean of. Nil where that leans on
-    /// another effort, and for panes and messages.
+    /// The stretch that holds two fifths or more of the agents that the usual one mostly stands on: from ten of the line's type at the effort
+    /// on those of the type, and else all at the effort. Nil where that leans on another effort, and for panes and messages.
     func oneStretch(behind asked: Asked) -> OneStretch? {
-        guard asked.of == .launch, let own = alike(asked)?.all.ended(at: asked.effort, Cells.always) else { return nil }
-        return oneStretch(among: own.suffix(UsualAgent.most))
+        guard asked.of == .launch, let cells = alike(asked)?.all else { return nil }
+        if let type = asked.type {
+            let ofType = cells.ended(of: type, at: asked.effort, Cells.always).suffix(UsualAgent.most)
+            if ofType.count >= UsualAgent.enough { return oneStretch(among: ofType).map { OneStretch(agents: $0.agents, of: $0.of, type: type) } }
+        }
+        return oneStretch(among: cells.ended(at: asked.effort, Cells.always).suffix(UsualAgent.most))
     }
 
     /// Nil for fewer than ten agents, who are no mean by themselves.
@@ -69,10 +77,13 @@ struct Ladder: Sendable {
 
     /// Those of the type at the effort, or while they are fewer than five all at the effort, or else all of the model. Nil when they are too few too.
     func shown(_ asked: Asked) -> Shown? {
-        guard let cells = alike(asked)?.all else { return nil }
-        let ofType = asked.type.map { cells.ended(of: $0, at: asked.effort, Cells.always) } ?? []
-        return [(ofType, Shown.Alike.type), (cells.ended(at: asked.effort, Cells.always), .effort), (cells.ended(Cells.always), .model)]
-            .first { $0.0.count >= Self.fewest }.map { Shown(agents: Array($0.0.suffix(UsualAgent.most)), alike: $0.1) }
+        alike(asked).flatMap { Self.shown($0.all, asked.effort, asked.type) }
+    }
+
+    private static func shown(_ cells: Cells, _ effort: FanOut.Effort, _ type: String?) -> Shown? {
+        let ofType = type.map { cells.ended(of: $0, at: effort, Cells.always) } ?? []
+        return [(ofType, Shown.Alike.type), (cells.ended(at: effort, Cells.always), .effort), (cells.ended(Cells.always), .model)]
+            .first { $0.0.count >= fewest }.map { Shown(agents: Array($0.0.suffix(UsualAgent.most)), alike: $0.1) }
     }
 
     /// One more agent of a line after `ran` of its agents ended and took `took` together, in the engine's unit of work.
@@ -95,12 +106,30 @@ struct Ladder: Sendable {
 
     /// Nil when too few agents of any model say theirs.
     func requests(like session: CallingSession) -> Requests? {
-        func requests(_ usual: UsualAgent?, isEveryModel: Bool) -> Requests? {
-            guard let usual, let shape = usual.shape else { return nil }
-            return Requests(count: shape.requests, stands: usual.shapeStands!, ended: usual.stands.own, isEveryModel: isEveryModel)
+        sayingRequests(like: session).flatMap { launches, isEveryModel in
+            UsualAgent(launches, effort: session.effort, type: nil).flatMap { usual in
+                usual.shape.map { Requests(count: $0.requests, stands: usual.shapeStands!, ended: usual.stands.own, isEveryModel: isEveryModel) }
+            }
         }
-        return requests(usual(Asked(family: session.family, effort: session.effort, type: nil, of: .launch)), isEveryModel: false)
-            ?? requests(UsualAgent(Evidence(past.launches.filter { $0.shape != nil }), effort: session.effort, type: nil), isEveryModel: true)
+    }
+
+    /// The past agents that such a session's requests are shown by, by the rule of `shown`, among those that say theirs. `areLatest`: whether
+    /// no later one is left out because it does not.
+    func shownByRequests(like session: CallingSession) -> (shown: Shown, areLatest: Bool)? {
+        sayingRequests(like: session).flatMap { launches, _ in
+            Self.shown(launches.shaped, session.effort, nil).map { shown in
+                let all = shown.alike == .effort ? launches.all.ended(at: session.effort, Cells.always) : launches.all.ended(Cells.always)
+                return (shown, all.suffix(shown.agents.count).allSatisfy { $0.shape != nil })
+            }
+        }
+    }
+
+    /// The launches that such a session's requests are said by: those of its model, or of every model while fewer than five of it say theirs.
+    private func sayingRequests(like session: CallingSession) -> (launches: Evidence, isEveryModel: Bool)? {
+        func areEnough(_ launches: Evidence) -> Bool { launches.shaped.ended(Cells.always).count >= Self.fewest }
+        if let own = evidence[.launch]?[session.family], areEnough(own) { return (own, false) }
+        let every = Evidence(past.launches)
+        return areEnough(every) ? (every, true) : nil
     }
 
     /// What the usual agent of these took, and what the same tokens would take on another model at its price. It stands on those

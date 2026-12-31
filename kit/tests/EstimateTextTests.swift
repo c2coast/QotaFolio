@@ -220,6 +220,21 @@ struct EstimateTextTests {
         #expect(try !world.text(EstimateWorld.layout(low)).contains("one stretch of work"))
     }
 
+    /// Beside agents of no type, each launched an hour after the one before, are reviewers that one loop launched at once, or as many hours apart. Ten of the type carry its figure, though they
+    /// are a fifth of the fifty at high. Nine do not, and are 9 of 49. Ten hours apart hang on nobody, though 20 of the 30 at high are one stretch.
+    @Test(arguments: [(40, 0, 10, " All of your latest 10 of type reviewer came from one stretch of work, so the figure leans on it."), (40, 0, 9, nil), (0, 10, 0, nil)])
+    func `one stretch of work that owns the agents of a type`(others: Int, apart: Int, atOnce: Int, says: String?) throws {
+        var world = EstimateWorld()
+        world.agents(others)
+        world.agents(apart, type: "reviewer")
+        for place in 0..<atOnce { world.launch("r\(place)", taking: 0.8036, at: -500, type: "reviewer", by: "wave") }
+        if apart > 0 { for place in 0..<20 { world.launch("w\(place)", taking: 0.8036, at: -500, by: "wave") } }
+        world.account("Personal")
+        let detail = try #require(try world.said(EstimateWorld.layout(EstimateWorld.builders(7, #", "type": "reviewer""#))).first { $0.hasPrefix("Each is taken as your usual Opus agent at high") })
+        #expect(detail.contains("one stretch of work") == (says != nil))
+        #expect(detail.hasSuffix(says ?? "characters."))
+    }
+
     /// Six messages at high and five at low, all of 1 unit. Fewer than ten at each, so high leans on all eleven.
     @Test func `work sent back stands on past messages`() throws {
         var world = EstimateWorld.worked()
@@ -345,8 +360,9 @@ struct EstimateTextTests {
     }
 
     /// Of 3 percent that are left a third is 1. Seven builders reach 4.77. One of size 10 is 6.4288 units and the session's part 0.3282, 1.35 percent and up to 4.68, and
-    /// one agent has no others to be sized from it.
-    @Test(arguments: [(97.0, EstimateWorld.builders(), true), (5, EstimateWorld.builders(), false), (97, EstimateWorld.builders(1, EstimateWorld.size(10)), false)])
+    /// one agent has no others to be sized from it, nor has each of two lines of one.
+    @Test(arguments: [(97.0, EstimateWorld.builders(), true), (5, EstimateWorld.builders(), false), (97, EstimateWorld.builders(1, EstimateWorld.size(10)), false),
+                      (97, EstimateWorld.builders(1, EstimateWorld.size(10)) + ", " + EstimateWorld.line("checker", #""model": "opus", "effort": "high", "count": {"counted": 1}"# + EstimateWorld.size(10)), false)])
     func `a range that passes a third of what is left of the week says when it narrows`(used: Double, line: String, isSaid: Bool) throws {
         var world = EstimateWorld()
         world.agents(10)

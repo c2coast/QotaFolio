@@ -261,8 +261,10 @@ public enum ComparisonText {
                 let tokens = leaves.reduce(0, +), most = OneAgent.mostTokens
                 return (tokens > most ? "over \(EstimateNumbers.tokens(most))" : "\(tokens < 1000 ? "" : "about ")\(EstimateNumbers.tokens(tokens))") + (own.count > 1 ? " \(side(one.side))" : "")
             }
-            let agents = own[0].work[0].usual.isEveryModel ? "usual agents of every model at its own effort" : "usual agents of its own model and effort"
-            return "This session is taken to make as many requests as your \(agents), and no past work tests that."
+            let usual = own[0].work[0].usual, requests = usual.said(like: own[0].work[0].session)
+            // Where the number is that of another effort, the agents are not called those of the session's own.
+            let agents = requests.areLeaning ? "usual agents" : usual.isEveryModel ? "usual agents of every model at its own effort" : "usual agents of its own model and effort"
+            return "This session is taken to make as many requests as your \(agents), and no past work tests that." + (requests.areLeaning ? " \(requests.words)." : "")
                 + (left.count == own.count ? " What that work leaves in this session's context, \(FitText.list(left)), is re-read by every later request here, and no figure has it." : "")
         }
 

@@ -79,6 +79,16 @@ struct ComparisonTests {
         #expect(try !Self.text([own(6)], [own(3)]).contains(Self.ownRequests))
     }
 
+    /// None ran at max, and ten at high made 20 requests each.
+    @Test func `the requests of the session's own work that are those of another effort`() throws {
+        var world = EstimateWorld.unlearned()
+        world.session = CallingSession(model: "claude-opus-5-6", effort: .max, context: 200_000)
+        let said = try Self.text([Self.drawnHere], [Self.agents("builders", "draws one story", 6, EstimateWorld.size(1))], in: world)
+        #expect(said.contains("\nThis session is taken to make as many requests as your usual agents, and no past work tests that."
+            + " You have run none at max, so its requests are those of your 10 at high: about 20 requests. What that work leaves in this session's context, "))
+        #expect(!said.contains("of its own model and effort"))
+    }
+
     /// Seven builders are 4.5002 units and three pairs of size 2 are 3.8573. The wholes are 5.7698 and 4.7631, 0.826. What differs is 4.5002 +
     /// 0.3638 against 3.8573: 1.261 times. At 0.8 the builders are 3.6001 and the first 4.8697, still the dearer, and at 0.7 it is 4.4198.
     @Test func `agents on both sides`() throws {
@@ -154,6 +164,18 @@ struct ComparisonTests {
         // The session's own model by its name is the same usual agent.
         let named = Self.checker.replacingOccurrences(of: #""model": "opus""#, with: #""model": "session""#)
         #expect(try Self.text([Self.checker], [named], in: world).contains("Nothing in the two layouts differs in what it takes."))
+    }
+
+    /// A message is sized against past messages, and seven of size 6 without a word on it as changed are the same seven.
+    @Test func `messages that say no size have that of the first`() throws {
+        var world = EstimateWorld.unlearned()
+        for _ in 0..<5 {
+            world.agents(1)
+            world.turn(.message, taking: 1)
+        }
+        let builders = { (size: String) in Self.agents("builders", "draws", 7, size) }, back = { (size: String) in Self.agents("sent back", "corrects", 7, #", "again": "builders""# + size) }
+        let said = try Self.said([builders(EstimateWorld.size(1)), back(EstimateWorld.size(6))], [builders(""), back("")], in: world)
+        #expect(said.contains("Nothing in the two layouts differs in what it takes."))
     }
 
     // MARK: - When nothing is on one side, or nothing is apart
