@@ -73,7 +73,7 @@ extension Ceiling.Stroke.Part {
     var kind: Limit.Kind? {
         switch self {
         case .record(let kind), .ceiling(let kind), .forecast(let kind): kind
-        case .grid, .baseline, .now, .limitStretch, .foldBreak: nil
+        case .grid, .baseline, .nowLine, .limitStretch, .foldBreak: nil
         }
     }
 }

@@ -44,7 +44,7 @@
     },
     {
       "changed": "Where a sign-in shows, and what the panel and Settings call when it comes, moves and goes",
-      "paths": ["Sources/QotaFolioKit/Panel/", "Sources/QotaFolioKit/AddAccount/", "Sources/QotaFolioKit/Settings/SettingsView.swift", "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift", "Sources/QotaFolioKit/Settings/SettingsAddFlowSurface.swift", "app/views/signin/", "app/views/accessibility/", "app/views/surface/", "app/accounts/lifecycle/", "tools/signin-places"],
+      "paths": ["Sources/QotaFolioKit/Panel/", "Sources/QotaFolioKit/AddAccount/", "Sources/QotaFolioKit/Settings/SettingsView.swift", "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift", "Sources/QotaFolioKit/Settings/SettingsAddFlowSheet.swift", "Sources/QotaFolioKit/Settings/SettingsAddFlowPresenting.swift", "app/views/signin/", "app/views/accessibility/", "app/views/surface/", "app/accounts/lifecycle/", "tools/signin-places"],
       "proof": "Run `tools/signin-places <folder>` before the change and into a second folder after it. Nothing shows on screen. `diff -r` of the two names nothing, or only the calls that the change is about."
     },
     {

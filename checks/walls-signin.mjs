@@ -1,4 +1,4 @@
-import { pure } from "./pure.mjs";
+import { present, pure } from "./pure.mjs";
 import { rules } from "./walls-deck.mjs";
 
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, what a person reads when one
@@ -83,7 +83,7 @@ export const signin = [
     importFix: "The vault's tests run it on the item store in memory, with a network and a catalog made for the test, and need nothing else.",
     calls: [
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the vault reaches no identity's Keychain. It hands the vault the item store in memory." },
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the vault hands it a clock that stands where the test says." },
+      { call: "Date()", pattern: present, fix: "A test of the vault hands it a clock that stands where the test says." },
     ],
   },
 ];

@@ -1,21 +1,13 @@
 import SwiftUI
 
-public struct BrowserStep: View {
-    public let authorizationURL: URL
-    public let reopen: () -> Void
-    public let cancel: () -> Void
+/// The step on which the person signs in on the provider's page in his browser, and QotaFolio waits for the page to come
+/// back. Of the page's address only the host is shown, because the rest holds the sign-in's own secrets.
+struct BrowserStep: View {
+    let authorizationURL: URL
+    let reopen: () -> Void
+    let cancel: () -> Void
 
-    public init(
-        authorizationURL: URL,
-        reopen: @escaping () -> Void,
-        cancel: @escaping () -> Void
-    ) {
-        self.authorizationURL = authorizationURL
-        self.reopen = reopen
-        self.cancel = cancel
-    }
-
-    public var body: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label {
                 Text(verbatim: "Waiting for \(authorizationURL.host() ?? authorizationURL.absoluteString) to confirm…")
@@ -33,10 +25,7 @@ public struct BrowserStep: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
-                Button("Cancel", action: cancel)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier(AXIdentifiers.authCancel)
-                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+                CancelButton(cancel: cancel)
 
                 Spacer()
 

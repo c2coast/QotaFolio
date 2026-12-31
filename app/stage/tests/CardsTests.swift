@@ -137,7 +137,7 @@ final class Launched {
 
     init(_ folder: URL) async throws {
         store = try Stores.new()
-        let stage = try await Stage.open(recording: folder, store: store, macNow: .now, say: { _ in })
+        let stage = try await Stage.open(recording: folder, store: store, macNow: Script.moment, say: { _ in })
         recording = stage.recording
         let moment = recording.moment
         let clock = StandingClock(at: moment)

@@ -1,12 +1,13 @@
 // The walls of the Deck's folders: its host, which draws the page, its proof, its window's rules, its panel and its
 // holder, and the rules of iTerm2's windows that these read, each with its tests. walls.mjs puts them among the other
 // walls.
+import { present } from "./pure.mjs";
 
 // What the window's rules and iTerm2's rules may not reach: they are pure. They take the time, the screen, the
 // window list and the mouse as values the app reads. A window, a panel, a screen and an event are the app's. The rules of
 // a sign-in's place, in walls-signin.mjs, are held to the same.
 export const rules = (who) => [
-  { call: "a clock", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b|\b(Continuous|Suspending)Clock\b|\bDispatchTime\b|\bCACurrentMediaTime\b|\bmach_\w*time\w*|\bsystemUptime\b|\bTimer\b/g, fix: `${who} is pure. It takes the time as a Duration from the caller.` },
+  { call: "a clock", pattern: new RegExp(`${present.source}|${/\b(Continuous|Suspending)Clock\b|\bDispatchTime\b|\bCACurrentMediaTime\b|\bmach_\w*time\w*|\bsystemUptime\b|\bTimer\b/.source}`, "g"), fix: `${who} is pure. It takes the time as a Duration from the caller.` },
   { call: "Process", pattern: /\bProcess\b|\bposix_spawn\w*/g, fix: `${who} is pure. The app runs programs and hands it the result.` },
   { call: "FileManager", pattern: /\bFileManager\b/g, fix: `${who} is pure. The app reads files and hands it the values.` },
   { call: "URLSession", pattern: /\bURLSession\w*/g, fix: `${who} is pure. The app asks servers and hands it the answer.` },

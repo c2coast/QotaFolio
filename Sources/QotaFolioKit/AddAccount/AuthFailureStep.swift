@@ -1,67 +1,37 @@
-import SwiftUI
 import Kit
+import SwiftUI
 
-// The terminal sign-in failure step. The taxonomy it renders — title, detail, supporting text, affordance and enabled-state for
-// every AccountFlowFailure — lives in AuthFailurePresentation. This type renders that projection and nothing more.
-//
-// It holds no state. AddFlowView draws every `.failed` phase from one ViewBuilder branch, so this view's identity is reused
-// across successive failures — and that is harmless, because there is nothing for a reused identity to carry over. The
-// rate-limit deadline travels inside the failure itself, so every render answers from the failure on screen and the clock.
-public struct AuthFailureStep: View {
-    public let failure: AccountFlowFailure
-    public let provider: Provider
-    public let retry: () -> Void
-    public let requestNewDeviceCode: () -> Void
-    public let addAccount: () -> Void
-    public let dismiss: () -> Void
+/// The step of a sign-in that did not go through. `AuthFailurePresentation` says what each failure is to a person, its
+/// title, its sentences and its button, and this draws it.
+///
+/// It holds no state. `AddFlowView` draws every failure from one branch, so SwiftUI keeps one view from a failure to the
+/// next, and a value kept here would be the last failure's. The end of a rate limit comes inside the failure, and each draw
+/// works out the wait from it and the clock.
+struct AuthFailureStep: View {
+    let failure: AccountFlowFailure
+    let provider: Provider
+    let retry: () -> Void
+    let requestNewDeviceCode: () -> Void
+    let addAccount: () -> Void
+    let dismiss: () -> Void
 
-    /// Not "is the panel open". This step is rendered on two surfaces — the panel and the Settings
-    /// sheet — and the panel's answer is wrong on the other one, where it freezes the retry
-    /// countdown. A frozen retry countdown is worse than a frozen clock: it is the gate that tells
-    /// a user when they may press again, and stuck it either says "wait" for ever or says "go"
-    /// while the provider is still refusing.
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen
+    @Environment(\.appClock) private var clock
 
-    public init(
-        failure: AccountFlowFailure,
-        provider: Provider,
-        retry: @escaping () -> Void,
-        requestNewDeviceCode: @escaping () -> Void,
-        addAccount: @escaping () -> Void,
-        dismiss: @escaping () -> Void
-    ) {
-        self.failure = failure
-        self.provider = provider
-        self.retry = retry
-        self.requestNewDeviceCode = requestNewDeviceCode
-        self.addAccount = addAccount
-        self.dismiss = dismiss
-    }
-
-    public var body: some View {
+    var body: some View {
         let presentation = makePresentation(now: ContinuousClock.now)
         Group {
-            // A gate that is still counting is the only thing here that changes once a second, so
-            // it is the only thing that gets a clock. The remaining seconds come from the gate's
-            // own derivation and bound the schedule: it ends one entry past zero, on the render
-            // that re-enables Try again, instead of waking every second for ever afterwards.
-            // Nothing a user reads is derived from that bound — the copy and the enabled-state are
-            // re-derived on every tick from the provider's absolute deadline and the clock.
+            // A wait is the one thing here that changes with time, so only a wait is drawn again each second, and no more once
+            // the draw that gives the button back is done. The ticks say when to draw. What is drawn is worked out each time
+            // from the moment that the provider named.
             if surfaceIsOnScreen, case .waiting(let remainingSeconds)? = presentation.retryWindow {
-                Countdown(Ticks.ofWait(from: .now, seconds: remainingSeconds)) { _ in
+                Countdown(Ticks.ofWait(from: clock.macTime(of: clock.now()), seconds: remainingSeconds)) { _ in
                     content(makePresentation(now: ContinuousClock.now))
                 }
             } else {
                 content(presentation)
             }
         }
-        // This step's title is announced by `AddFlowView`, with every other step's, not from
-        // here. `onAppear` answers "did this view appear?", which is not the question — and it
-        // gives the wrong answer in both directions. A second, DIFFERENT failure reuses this
-        // view's identity (see the note above), so it appears once and is announced once while
-        // the user is told about the first failure only; and a view that appears a second time
-        // re-announces a failure already heard. The funnel answers "did a step arrive?", which is
-        // the question, and it holds the whole flow to one announcement per arrival.
     }
 
     private func makePresentation(now: ContinuousClock.Instant) -> AuthFailurePresentation {

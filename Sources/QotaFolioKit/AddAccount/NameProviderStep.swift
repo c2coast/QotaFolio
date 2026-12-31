@@ -1,77 +1,21 @@
-import SwiftUI
 import Kit
+import SwiftUI
 
-/// Why the naming step is back on screen, in the words a user reads and VoiceOver speaks.
-public nonisolated func addFlowRefusalReason(_ refusal: AddFlowRefusal) -> String {
-    switch refusal {
-    case .accountLimitReached:
-        "QotaFolio holds \(qotaFolioMaximumAccounts) accounts. Remove one before you add another."
-    case .accountListUnreadable:
-        "QotaFolio cannot read your account list right now. This account was not added."
-    }
-}
-
-/// Why no account can be added while the list is full, or nil while it has room. The two Add buttons, the panel's `+`
-/// and Settings', are dimmed by it and say it in their help, and Settings says it under its button too.
-@MainActor func accountLimitReason(_ catalog: any AccountCataloging) -> String? {
-    catalog.isFull ? addFlowRefusalReason(.accountLimitReached) : nil
-}
-
-/// Records the answer a Continue on the naming step produced, and says it out loud.
-///
-/// The caption the step draws comes from `AddFlowPresenting.addFlowRefusal`, which the presenter
-/// set as it answered. This is the announcement, and it is made from the answer to THIS press.
-/// Reading the observable back instead would announce whatever happens to be in it — including a
-/// refusal an earlier press left behind on a path that returns before the observable is cleared.
-/// One press, one announcement, never zero and never stale.
-///
-/// A refused Continue leaves the naming step exactly where it was, with the typed name still in
-/// the field and VoiceOver still on the button. So the sentence is spoken and the button carries
-/// it as its hint; focus is not moved. The only place to move it to is the caption, which is not
-/// a control, and a user who is put down somewhere they did not ask to be has to find their way
-/// back before they can press anything at all.
-@MainActor public func recordAddSubmissionAnswer(_ refusal: AddFlowRefusal?) {
-    guard let refusal else { return }
-    AccessibilityAnnouncer.announce(addFlowRefusalReason(refusal))
-}
-
-public struct NameProviderStep: View {
-    @Binding public var name: String
-    @Binding public var provider: Provider
-    /// Why the last Continue did not start a flow, or nil.
-    ///
-    /// The cap on accounts unpicks the chosen provider and puts this step back on screen, so
-    /// without a reason a user who pressed Continue watches their own form return with nothing
-    /// said and no next step to take.
-    public let refusalReason: String?
-    public let continueAction: () -> Void
-    public let cancel: () -> Void
+/// The first step of adding an account: its name and its provider, what QotaFolio does with a sign-in, and Continue.
+struct NameProviderStep: View {
+    @Binding var name: String
+    @Binding var provider: Provider
+    /// Why the last Continue did not start a sign-in, or nil. The form comes back as he left it, so without a reason a press
+    /// would seem to do nothing.
+    let refusalReason: String?
+    let continueAction: () -> Void
+    let cancel: () -> Void
 
     @FocusState private var nameFocused: Bool
 
-    /// The step's heading, which VoiceOver also speaks when the step arrives.
-    nonisolated static let heading = "Add an account"
-
-    public init(
-        name: Binding<String>,
-        provider: Binding<Provider>,
-        refusalReason: String?,
-        continueAction: @escaping () -> Void,
-        cancel: @escaping () -> Void
-    ) {
-        self._name = name
-        self._provider = provider
-        self.refusalReason = refusalReason
-        self.continueAction = continueAction
-        self.cancel = cancel
-    }
-
-    public var body: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(Self.heading)
-                .font(.title3.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier(AXIdentifiers.authHeading)
+            StepHeading(words: SignInWords.addAccount)
 
             TextField(SignInWords.accountName, text: $name, prompt: Text("For example, Personal or Work"))
                 .textFieldStyle(.roundedBorder)
@@ -103,10 +47,7 @@ public struct NameProviderStep: View {
                 .accessibilityIdentifier(AXIdentifiers.authError)
 
             HStack {
-                Button("Cancel", action: cancel)
-                    .keyboardShortcut(.cancelAction)
-                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                    .accessibilityIdentifier(AXIdentifiers.authCancel)
+                CancelButton(cancel: cancel)
 
                 Spacer()
 
@@ -114,20 +55,14 @@ public struct NameProviderStep: View {
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                    .disabled(trimmedName.isEmpty)
-                    // The sentence, on the element VoiceOver is still focused on after the press.
-                    // The announcement is heard once, at the moment of the press; this is how the
-                    // user hears it again without going looking for the caption.
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    // The reason again, on the button that VoiceOver stands on after the press, so that he can hear it once more.
                     .help(refusalReason ?? "")
                     .accessibilityHint(refusalReason ?? "")
                     .accessibilityIdentifier(AXIdentifiers.authContinue)
             }
         }
         .onAppear { nameFocused = true }
-    }
-
-    private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// The provider's own mark beside its name, the way the cards carry it.

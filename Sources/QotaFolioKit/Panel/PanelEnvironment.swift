@@ -13,11 +13,6 @@ public extension EnvironmentValues {
     }
 }
 
-extension EnvironmentValues {
-    /// Who has the sign-in, which `PanelRoot` says and the panel's body draws by.
-    @Entry var signInPlace: SignInPlace?
-}
-
 public struct PanelRoot<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     private let catalog: any AccountCataloging

@@ -1,42 +1,25 @@
 import AppKit
 import SwiftUI
 
-public struct DeviceCodeStep: View {
-    public let userCode: String
-    public let verificationURL: URL
-    public let expiresAt: Date
-    /// The provider's name, which the step's words say: "Sign in to" and the name.
-    public let providerName: String
-    public let requestNewCode: () -> Void
-    public let cancel: () -> Void
+/// The step on which the person types a code on the provider's page: the code, the page, how long the code lasts, and, once
+/// it has expired, a new one.
+struct DeviceCodeStep: View {
+    let userCode: String
+    let verificationURL: URL
+    let expiresAt: Date
+    let providerName: String
+    let requestNewCode: () -> Void
+    let cancel: () -> Void
 
-    /// Not "is the panel open". This step is rendered on two surfaces — the panel and the Settings
-    /// sheet — and the panel's answer is wrong on the other one, where it freezes this countdown.
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen
     /// The expiry is the app's time, and the countdown's ticks are the Mac's.
     @Environment(\.appClock) private var clock
     @Environment(\.openURL) private var openURL
 
-    public init(
-        userCode: String,
-        verificationURL: URL,
-        expiresAt: Date,
-        providerName: String,
-        requestNewCode: @escaping () -> Void,
-        cancel: @escaping () -> Void
-    ) {
-        self.userCode = userCode
-        self.verificationURL = verificationURL
-        self.expiresAt = expiresAt
-        self.providerName = providerName
-        self.requestNewCode = requestNewCode
-        self.cancel = cancel
-    }
-
-    public var body: some View {
+    var body: some View {
         Group {
             if surfaceIsOnScreen {
-                Countdown(Ticks.ofCode(from: .now, until: clock.macTime(of: expiresAt))) { date in
+                Countdown(Ticks.ofCode(from: clock.macTime(of: clock.now()), until: clock.macTime(of: expiresAt))) { date in
                     content(now: clock.time(ofMac: date))
                 }
             } else {
@@ -50,10 +33,7 @@ public struct DeviceCodeStep: View {
         let remaining = max(0, Int(ceil(expiresAt.timeIntervalSince(now))))
 
         return VStack(alignment: .leading, spacing: 16) {
-            Text(verbatim: "Sign in to \(providerName)")
-                .font(.title3.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier(AXIdentifiers.authHeading)
+            StepHeading(words: SignInWords.signIn(to: providerName))
 
             if expired {
                 Label("Code expired", systemImage: "clock.badge.exclamationmark")
@@ -72,7 +52,7 @@ public struct DeviceCodeStep: View {
                         .font(.system(.title2, design: .monospaced, weight: .semibold))
                         .textSelection(.enabled)
                         .accessibilityLabel(Text(verbatim: "\(providerName) device code"))
-                        .accessibilityValue(spokenCode)
+                        .accessibilityValue(spokenDeviceCode(userCode))
                         .accessibilityIdentifier(AXIdentifiers.deviceCode)
 
                     Spacer()
@@ -118,10 +98,7 @@ public struct DeviceCodeStep: View {
                 .accessibilityHidden(expired)
 
             HStack {
-                Button("Cancel", action: cancel)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier(AXIdentifiers.authCancel)
-                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+                CancelButton(cancel: cancel)
 
                 Spacer()
 
@@ -159,31 +136,17 @@ public struct DeviceCodeStep: View {
         .accessibilityIdentifier(AXIdentifiers.deviceCodeCopyAddress)
     }
 
-    /// The code spelled out, from the one derivation the arrival announcement also reads.
-    ///
-    /// Written here and only here, it could differ from the sentence a user hears when this step
-    /// arrives.
-    private var spokenCode: String {
-        spokenDeviceCode(userCode)
-    }
-
     private func expirationText(_ seconds: Int) -> String {
         let minutes = seconds / 60
         let remainder = seconds % 60
         return "Code expires in \(minutes.formatted())m \(remainder.formatted())s"
     }
 
-    /// Puts a value on the general pasteboard, optionally marked as one that must not travel.
+    /// Copies a value, marked as one that must not travel when it is `concealed`, which the code is.
     ///
-    /// `NSPasteboard.general` is read by clipboard-history utilities and synced to the user's
-    /// other Apple devices by Universal Clipboard — a route out of the machine that the
-    /// endpoint guard has no view of at all. The device code is the one credential-adjacent
-    /// value this product displays on purpose, so the copy of it
-    /// inherits that care: `org.nspasteboard.ConcealedType` is the community convention that
-    /// clipboard managers and the sync path honour, and it is declared before the string so it
-    /// is already on the item when the first reader sees it.
-    ///
-    /// The verification URL is public and is copied without the mark.
+    /// Clipboard managers read the clipboard and keep it, and Universal Clipboard sends it to the person's other devices.
+    /// `org.nspasteboard.ConcealedType` is the mark that clipboard managers agreed on. It goes on before the string, so
+    /// that the first reader of the string finds it. The page's address is public, and goes without it.
     private func copy(_ value: String, concealed: Bool = false) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()

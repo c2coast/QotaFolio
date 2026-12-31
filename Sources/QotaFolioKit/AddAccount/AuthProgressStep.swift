@@ -1,29 +1,17 @@
 import SwiftUI
-import Kit
 
-public struct AuthProgressStep: View {
-    public let phase: AccountFlowPhase
-    public let provider: Provider
-    public let cancel: (() -> Void)?
+/// A step on which QotaFolio works and the person waits: a sign-in that starts, finishes or is being saved. The last has no
+/// Cancel, because a sign-in that is being saved is not stopped.
+struct AuthProgressStep: View {
+    let providerName: String
+    let sentence: String
+    let cancel: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(
-        phase: AccountFlowPhase,
-        provider: Provider,
-        cancel: (() -> Void)?
-    ) {
-        self.phase = phase
-        self.provider = provider
-        self.cancel = cancel
-    }
-
-    public var body: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(verbatim: "Sign in to \(provider.name)")
-                .font(.title3.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier(AXIdentifiers.authHeading)
+            StepHeading(words: SignInWords.signIn(to: providerName))
 
             HStack(spacing: 12) {
                 if reduceMotion {
@@ -33,28 +21,14 @@ public struct AuthProgressStep: View {
                     ProgressView()
                         .controlSize(.small)
                 }
-                Text(progressText)
+                Text(sentence)
                     .font(.body)
             }
             .frame(maxWidth: .infinity, minHeight: 90, alignment: .leading)
 
             if let cancel {
-                Button("Cancel", action: cancel)
-                    .keyboardShortcut(.cancelAction)
-                    .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                    .accessibilityIdentifier(AXIdentifiers.authCancel)
+                CancelButton(cancel: cancel)
             }
-        }
-    }
-
-    private var progressText: String {
-        switch phase {
-        case .exchanging:
-            "Finishing sign-in…"
-        case .storing:
-            "Saving sign-in…"
-        case .starting, .naming, .waitingInBrowser, .awaitingDeviceCode, .failed:
-            SignInWords.starting
         }
     }
 }
