@@ -10,9 +10,9 @@ dump/usage.jsonl the tokens its answer said. The expected rows come from those t
 of the plugin's, the Room's or the store's code makes them. TURNS says which of an agent's requests are which turn.
 
 `judge` holds that the store has each of those turns whole, with its requests, its tokens and the lengths of its brief and
-its answer, and no other turn of the session. `judge_panes` and `judge_reload` hold two things of the sessions that qfv
-room runs anyway: a teammate in a pane begins with its launch, and what the store says of an agent that was at work when
-Claude Code loaded the plugin again. Run alone, it judges the cast's session in a store that holds no other, and its last
+its answer, and no other turn of the session. `judge_panes`, `judge_notices` and `judge_reload` hold three things of the
+sessions that qfv room runs anyway: a teammate in a pane begins with its launch, an agent that its own agent's notice wakes
+says so, and what the store says of an agent that was at work when Claude Code loaded the plugin again. Run alone, it judges the cast's session in a store that holds no other, and its last
 line is `work: pass` or `work: fail`.
 """
 import json, os, runpy, sqlite3, sys
@@ -96,6 +96,14 @@ def judge_panes(check, say, store, since, until):
     say(f"    each teammate's first turn, what opened it, its brief's length and whether it names its lead: {told}")
     check(f"team: each of the two teammates in a pane begins with a turn of kind pane, a launch of {len(LEAF)} characters by its lead",
           told == [("launch", len(LEAF), True)] * 2, f"they say {told}")
+
+
+def judge_notices(check, say, store, since, until):
+    """In the room script interactive, level one and level two of the chain launch in the background and end, and the notice
+    that their own agent ended wakes each. Claude Code words that notice, so only a real session shows that it is known."""
+    kept = [r for r in rows(store, since, until) if r["kind"] == "subagent"]
+    woken = [r["opened"] for i, r in enumerate(kept) if any(k["agent"] == r["agent"] for k in kept[:i])]
+    check("room interactive: each of the two agents that its own agent's notice woke says that a report opened its turn", woken == ["report"] * 2, f"they say {woken}")
 
 
 def judge_reload(check, say, store, since, until, working):

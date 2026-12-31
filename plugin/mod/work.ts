@@ -243,7 +243,7 @@ export class Work {
     const main = loop.id === 'main', first = loop.first === turn.id
     const message = MESSAGE.exec(text)
     if (NOTICE.test(text)) entry.opened = 'report'
-    else if (text === '') return
+    else if (text === '' || FRAMED.test(text)) return
     else if (!main) {
       // An agent whose first turn heard is no launch is older than this copy, or a command that runs as a fork.
       if (!first || loop.resumed) entry.opened = 'message'
@@ -271,7 +271,8 @@ export class Work {
     if (e.reason) entry.outcome = e.reason
     if (loop.id !== 'main') entry.answerChars = e.answerChars
     const begun = entry.whole && loop.parent ? this.begun(loop.parent) : null
-    if (begun !== null) entry.parentAtEnd = begun
+    // Below the start's, the parent was forgotten between, and counted from 0 again.
+    if (begun !== null && begun >= (entry.parentAtStart ?? 0)) entry.parentAtEnd = begun
     if (entry.requests === 0) this.turns.delete(turn.id)
   }
 
@@ -292,8 +293,10 @@ export class Work {
   }
 }
 
-/** A task's notice, which Claude Code writes as a turn's text. */
-const NOTICE = /^\s*<task-notification\b/
+/** A task's notice, which Claude Code writes as a turn's text: to the main loop as it is, and to an agent under a frame of a
+ * few sentences, which it can write over other things that no person and no agent wrote. */
+const NOTICE = /^\s*(?:\[SYSTEM NOTIFICATION\b[\s\S]*?)?<task-notification\b/
+const FRAMED = /^\s*\[SYSTEM NOTIFICATION\b/
 /** The envelope of a message from a teammate or from another session, with the line that Claude Code can write over it. The
  * group is there for a message of a team's lead, whose name in its envelope is always `team-lead`. */
 const MESSAGE = /^\s*(?:(?:Another Claude|A peer) session sent a message[^\n]*\n)?<(?:teammate-message\b(\s+teammate_id="team-lead")?|cross-session-message\b)[^>]*>/

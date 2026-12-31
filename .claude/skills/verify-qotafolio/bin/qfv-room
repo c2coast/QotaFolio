@@ -12,8 +12,8 @@ text with the session's agents in it. In the team script the lead launches a tea
 which gives the lead a new session id, and the lead launches a second teammate: each must be listed under the lead with
 its pane's own model, the first in an answer after the /clear. Each line the hub logs for these four says `unknown`.
 The seventh session, the cast work headless, makes seven turns, and the store's table `run` must hold each of them and no
-other, as the stand-in sent them. The team script's teammates and the agents at work across room-reload have their rows
-there too (qfv-room-work says what each must say).
+other, as the stand-in sent them. The team script's teammates, the agents that a notice woke in the interactive room script
+and those at work across room-reload have their rows there too (qfv-room-work says what each must say).
 The eighth, after it, runs the room script headless again with --limits, and the hub must log its week, as below.
 The hub keeps what each post spent in a store of its own, spend.sqlite in the evidence, as the app keeps it, and that
 session's dollars must be what the stand-in sent, priced by hand: by model in the week's rows, and each agent in its own
@@ -511,15 +511,16 @@ def judge_reload(s, label="reload"):
     return working
 
 
-def judge_work(team, reload, working, s):
-    """What each turn took, in the store: the cast work's seven turns, the teammates' first, and the agents at work across
-    the reload."""
+def judge_work(plain, reload, working, s):
+    """What each turn took, in the store: the cast work's seven turns, the teammates' first, the agents that a notice woke,
+    and the agents at work across the reload."""
     say(f"--- what each turn took, headless: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
     check("work: the session ran its cast", s["passed"], " / ".join(s["told"][-3:]))
     work = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-room-work")
     store = f"{evidence}/spend.sqlite"
     work["judge"](check, say, store, f"{evidence}/work-headless", *s["span"])
-    work["judge_panes"](check, say, store, *team["span"])
+    work["judge_panes"](check, say, store, *plain["team interactive"]["span"])
+    work["judge_notices"](check, say, store, *plain["room interactive"]["span"])
     work["judge_reload"](check, say, store, *reload["span"], working)
 
 
@@ -798,7 +799,7 @@ def main():
     judge_resume(session("cast room-resume", True))
     reload = session("cast room-reload", True, change_when=RELOAD["long"])
     working = judge_reload(reload)
-    judge_work(plain["team interactive"], reload, working, session("cast work", False))
+    judge_work(plain, reload, working, session("cast work", False))
 
     say("--- the session's week, with no limits")
     for name, s in plain.items():

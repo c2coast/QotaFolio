@@ -12,6 +12,8 @@ import { claude, clock, cost, entry, load, mac, refused, settle } from "./plugin
 const TOOK = async () => ({ status: 200, text: '{"want":[],"work":true}' });
 const no = async () => assert.fail("no usage asked");
 const NOTICE = "<task-notification>\n<task-id>w1</task-id>\n</task-notification>";
+// What Claude Code 2.1.332 and 2.1.358 write over the notice that wakes an agent, and not over the main loop's.
+const FRAME = "[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the user.\n\n";
 const mate = (from, text) => `<teammate-message teammate_id="${from}" color="blue">\n${text}\n</teammate-message>`;
 
 /** A session that has begun, with a copy of the mod, on an app that takes `work` unless `fetch` says otherwise. */
@@ -99,14 +101,12 @@ test("an agent written to again has a turn for each wake, called by what woke it
   assert.ok(posts(state).every((p) => p.agents.every((a) => !("resumed" in a))), "no agent was resumed yet");
   // Claude Code raises the spawn for a message, for the notice of the agent's own agent, twice, and for a turn it continues.
   await wake("t2", "Look again.");
-  await wake("t3", NOTICE);
+  await wake("t3", FRAME + NOTICE);
   await wake("t4", NOTICE);
   await wake("t5", "");
-  const woke = ["t1", "t2", "t3", "t4", "t5"].map((t) => last(state, t, "opened", "briefChars", "parentAtStart"));
-  assert.deepEqual(woke, [
-    { opened: "launch", briefChars: 5, parentAtStart: 1 }, { opened: "message", parentAtStart: 1 }, { opened: "report", parentAtStart: 1 },
-    { opened: "report", parentAtStart: 1 }, { parentAtStart: 1 },
-  ]);
+  await wake("t6", `${FRAME}Something else.`);
+  const woke = ["t1", "t2", "t3", "t4", "t5", "t6"].map((t) => last(state, t, "opened", "briefChars"));
+  assert.deepEqual(woke, [{ opened: "launch", briefChars: 5 }, { opened: "message" }, { opened: "report" }, { opened: "report" }, {}, {}]);
   assert.deepEqual(posts(state).at(-1).agents.map((a) => [a.id, a.resumed]), [["main", undefined], ["a1", true]]);
 });
 
@@ -186,7 +186,7 @@ test("what woke the main loop is read from the text alone: a message that lands 
   const { state, cc } = await session();
   const cross = '<cross-session-message from="peer">\nHello.\n</cross-session-message>';
   const texts = [
-    ["Fix the export.", "person"], [NOTICE, "report"], [mate("researcher", "I am done."), "message"], [cross, "message"],
+    ["Fix the export.", "person"], [NOTICE, "report"], [mate("researcher", "I am done."), "message"], [cross, "message"], [`${FRAME}A mail.`, undefined],
     [`Another Claude session sent a message:\n${cross}`, "message"], ["What does <teammate-message mean?", "person"], ["", undefined],
   ];
   for (const [i, [text, opened]] of texts.entries()) {
