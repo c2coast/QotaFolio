@@ -71,7 +71,8 @@ public struct PanelContentView: View {
     }
 
     @ViewBuilder private var content: some View {
-        let asked = promptedAccount(accountPrompt.prompt, in: presentedAccounts)
+        let shown = visibleAccounts
+        let asked = promptedAccount(accountPrompt.prompt, in: shown)
         switch panelBody(
             loadState: catalog.loadState,
             signInPlace: signInPlace,
@@ -103,19 +104,18 @@ public struct PanelContentView: View {
         case .accounts:
             // It has no card for a turn of the main loop, after a removal that leaves only hidden accounts:
             // `PersistedAccountVisibilityController` then shows the first.
-            accountListContent
+            cards(of: shown)
         }
     }
 
     /// The cards, scrolling when the fleet outgrows the panel, with the footer pinned beneath
     /// them on a hard scroll edge.
-    private var accountListContent: some View {
+    private func cards(of accounts: [Account]) -> some View {
         ScrollingCards(scroll: scroll) {
             VStack(spacing: 0) {
                 AccountListView(
-                    catalog: catalog,
+                    accounts: accounts,
                     store: store,
-                    visibility: visibility,
                     presses: presses,
                     scroll: scroll,
                     opened: opened
@@ -142,7 +142,7 @@ public struct PanelContentView: View {
         AccountPresses(list: catalog, signIns: addFlow, visibility: visibility)
     }
 
-    private var presentedAccounts: [Account] {
+    private var visibleAccounts: [Account] {
         projectedVisibleAccounts(catalog.accounts, using: visibility)
     }
 
@@ -153,7 +153,7 @@ public struct PanelContentView: View {
             let name = catalog.accounts.first { $0.id == id }?.name
             say(PanelVoice.connected(name, isHidden: !visibility.isVisible(id)))
         }
-        if let end = PanelVoice.end(of: store.manualRefresh, at: moment, isVisible: isVisible, saidLast: refreshSaidLast, shown: presentedAccounts.map(\.id)) {
+        if let end = PanelVoice.end(of: store.manualRefresh, at: moment, isVisible: isVisible, saidLast: refreshSaidLast, shown: visibleAccounts.map(\.id)) {
             refreshSaidLast = end.id
             say([end.saying])
         }
