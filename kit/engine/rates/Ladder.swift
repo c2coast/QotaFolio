@@ -2,8 +2,16 @@ import Foundation
 
 /// The ladder: every way to size one agent of a line from this person's own record, the best evidence first. A line takes
 /// the first rung that exists for it, and this is the one place that chooses. A new rung is a case of `Rung` and its answer.
-struct Ladder {
-    let past: PastAgents
+struct Ladder: Sendable {
+    private let past: PastAgents
+    private let evidence: [Asked.Work: [FanOut.Family: Evidence]]
+
+    init(_ past: PastAgents) {
+        self.past = past
+        evidence = [.launch: past.launches, .pane: past.panes, .message: past.messages].mapValues { work in
+            Dictionary(grouping: work, by: \.family).mapValues(Evidence.init)
+        }
+    }
 
     enum Rung: CaseIterable {
         /// Agents of this very line that have ended.
@@ -65,9 +73,20 @@ struct Ladder {
            let one = answer(.kind, Asked(family: session.family, effort: session.effort, type: nil, of: .launch)), let usual = one.usual {
             return (usual, false)
         }
-        return UsualAgent(shaped, effort: session.effort, type: nil, units: { work in
+        return UsualAgent(Evidence(shaped), effort: session.effort, type: nil, units: { work in
             work.shape!.turns.reduce(0) { $0 + price.dollars(for: $1.tokens) * (session.family == .haiku ? ListPrice.tallHaikuRise($1) : 1) }
         }).map { ($0, true) }
+    }
+
+    /// What the rung `kind` would have said of past agents together, from only the launches that ended within `time`. Nil when
+    /// it could not have sized one of them. No agent of a past body stands on the rung `ran`: that is for a line under way.
+    func said(of agents: [PastWork], endedIn time: Range<Date>) -> Double? {
+        var sum = 0.0
+        for agent in agents {
+            guard let one = evidence[.launch]?[agent.family].flatMap({ UsualAgent.units(like: agent, in: $0.all, ended: time) }) else { return nil }
+            sum += one
+        }
+        return sum
     }
 
     private func answer(_ rung: Rung, _ asked: Asked) -> One? {
@@ -78,13 +97,9 @@ struct Ladder {
             guard !took.isEmpty else { return nil }
             return One(ran: took.count, took: took.reduce(0, +), usual: answer(.kind, asked)?.usual)
         case .kind:
-            let alike = switch asked.of {
-            case .launch: past.launches
-            case .pane: past.panes
-            case .message: past.messages
-            }
-            return UsualAgent(alike.filter { $0.family == asked.family && $0.minutes >= asked.shortest }, effort: asked.effort, type: asked.type)
-                .map { One(ran: 0, took: 0, usual: $0) }
+            guard var alike = evidence[asked.of]?[asked.family] else { return nil }
+            if asked.shortest > 0 { alike = Evidence(alike.all.ended(Cells.always).filter { $0.minutes >= asked.shortest }) }
+            return UsualAgent(alike, effort: asked.effort, type: asked.type).map { One(ran: 0, took: 0, usual: $0) }
         }
     }
 }

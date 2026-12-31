@@ -39,7 +39,7 @@ private struct Estimator {
         prices = ModelPrices(used.sorted { $0.0 < $1.0 }.map(\.1))
         past = PastAgents(runs, record.runs, prices: prices, at: now)
         habits = SessionHabits(runs, past)
-        ladder = Ladder(past: past)
+        ladder = Ladder(past)
         func writeHour(_ work: [PastWork]) -> Bool {
             work.reduce(0) { $1.shape!.turns.reduce($0) { $0 + $1.tokens.written1h - $1.tokens.written5m } } > 0
         }
