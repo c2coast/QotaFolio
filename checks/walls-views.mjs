@@ -1,7 +1,8 @@
 import { pure } from "./pure.mjs";
 
-// The walls of what every view of the app leans on, whichever surface draws it: the marks, the identifiers and the voice, and
-// what a surface hands the views in it, with the slot for a sentence that the panel's questions and a sign-in's form share.
+// The walls of what every view of the app leans on, whichever surface draws it: the marks, the identifiers and the voice, what
+// a surface hands the views in it, with the slot for a sentence that the panel's questions and a sign-in's form share, and
+// what the panel and Settings both draw of an account.
 // walls.mjs takes these rows beside its own. The panel's sizes are the panel's, in app/views/panel/.
 
 // What a view may not reach. The walls of a sign-in's views, in walls-signin.mjs, refuse the same.
@@ -17,6 +18,12 @@ export const views = [
     imports: ["Kit", "SwiftUI"],
     importFix: "What VoiceOver is told is an identifier made from Kit's account id, or a sentence that a view hands over, which SwiftUI speaks. It needs nothing else.",
     calls: [...pure("What VoiceOver is told"), window],
+  },
+  {
+    folder: "app/views/accounts/",
+    imports: ["Kit", "SwiftUI"],
+    importFix: "What the panel and Settings both draw of an account, the items of its menu and why a press did nothing, is handed its items or its sentence, which is set in the design values. It needs nothing else.",
+    calls: [...pure("What both surfaces draw of an account"), window],
   },
   {
     folder: "app/views/brand/",

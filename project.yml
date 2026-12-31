@@ -155,6 +155,7 @@ targets:
       # What every view leans on: the marks, the accessibility identifiers and the voice, what the panel and Settings hand
       # the views in them, and the slot for a sentence that the panel's questions and a sign-in's form share.
       - app/views/accessibility
+      - app/views/accounts
       - app/views/brand
       - app/views/surface
       # The Health list as the panel's first steps and Settings' Health tab show it.
