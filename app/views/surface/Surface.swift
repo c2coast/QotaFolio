@@ -1,11 +1,23 @@
 import SwiftUI
 
 // What a surface of the app, the panel or Settings' window, hands every view in it: the clock its times are said by, the
-// browser its pages open in, whether it is on screen, and where the pointer is.
+// browser its pages open in, whether it is on screen, where the pointer is, and how to open Settings and to quit.
 
 /// Written out, because the compiler refuses `@Entry` for a function: two functions cannot be compared.
 private struct PointerOnScreenKey: EnvironmentKey {
     static let defaultValue: @MainActor () -> CGPoint = { .zero }
+}
+
+public typealias OpenSettings = @MainActor () -> Void
+/// Quits QotaFolio. The app hands in its own, `requestApplicationTermination`, because the framework quits nothing.
+public typealias QuitApp = @MainActor () -> Void
+
+private struct OpenQotaFolioSettingsKey: EnvironmentKey {
+    static let defaultValue: OpenSettings = {}
+}
+
+private struct QuitQotaFolioKey: EnvironmentKey {
+    static let defaultValue: QuitApp = {}
 }
 
 extension EnvironmentValues {
@@ -30,6 +42,18 @@ extension EnvironmentValues {
     var pointerOnScreen: @MainActor () -> CGPoint {
         get { self[PointerOnScreenKey.self] }
         set { self[PointerOnScreenKey.self] = newValue }
+    }
+}
+
+public extension EnvironmentValues {
+    var openQotaFolioSettings: OpenSettings {
+        get { self[OpenQotaFolioSettingsKey.self] }
+        set { self[OpenQotaFolioSettingsKey.self] = newValue }
+    }
+
+    var quitQotaFolio: QuitApp {
+        get { self[QuitQotaFolioKey.self] }
+        set { self[QuitQotaFolioKey.self] = newValue }
     }
 }
 

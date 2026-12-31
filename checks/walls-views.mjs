@@ -27,7 +27,7 @@ export const views = [
   {
     folder: "app/views/surface/",
     imports: ["SwiftUI"],
-    importFix: "What a surface hands its views goes through SwiftUI's environment: the app's clock, the app's browser, whether the surface is on screen and where the pointer is. The slot for a sentence is handed its words. Neither needs anything else.",
+    importFix: "What a surface hands its views goes through SwiftUI's environment: the app's clock, the app's browser, whether the surface is on screen, where the pointer is, and how to open Settings and to quit. The slot for a sentence is handed its words. Neither needs anything else.",
     calls: [...pure("What a surface hands its views"), window],
   },
 ];

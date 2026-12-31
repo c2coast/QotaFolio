@@ -1,29 +1,5 @@
 import SwiftUI
 
-public typealias OpenSettings = @MainActor () -> Void
-/// Quits QotaFolio. The app hands in its own, `requestApplicationTermination`, because the framework quits nothing.
-public typealias QuitApp = @MainActor () -> Void
-
-private struct OpenQotaFolioSettingsKey: EnvironmentKey {
-    static let defaultValue: OpenSettings = {}
-}
-
-private struct QuitQotaFolioKey: EnvironmentKey {
-    static let defaultValue: QuitApp = {}
-}
-
-public extension EnvironmentValues {
-    var openQotaFolioSettings: OpenSettings {
-        get { self[OpenQotaFolioSettingsKey.self] }
-        set { self[OpenQotaFolioSettingsKey.self] = newValue }
-    }
-
-    var quitQotaFolio: QuitApp {
-        get { self[QuitQotaFolioKey.self] }
-        set { self[QuitQotaFolioKey.self] = newValue }
-    }
-}
-
 public struct PanelRoot<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     private let catalog: any AccountCataloging
