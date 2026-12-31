@@ -2,72 +2,55 @@ import SwiftUI
 import Kit
 import Graph
 
-/// What a person can do to one account from its card, and which of it he can do now. The list builds it, and every
-/// way to it takes it from here: the `…`, a right-click anywhere on the card, Control-Return on the card that has the
-/// keyboard, and VoiceOver's actions on a card of one line.
-struct AccountActions {
-    let account: Account
-    let canMoveUp: Bool
-    let canMoveDown: Bool
-    let mutationBlocked: Bool
-    let flowBlocked: Bool
-    let rename: @MainActor () -> Void
-    /// Starts the sign-in again, and puts the answer where the card can print it. The menu closes on the press, so
-    /// it cannot show the answer itself.
-    let reconnect: @MainActor () -> Void
-    let moveToTop: @MainActor () -> Void
-    let moveUp: @MainActor () -> Void
-    let moveDown: @MainActor () -> Void
-    let remove: @MainActor () -> Void
-}
-
-/// The actions as a menu's items.
-struct AccountActionItems: View {
-    let actions: AccountActions
+/// The items of an account's menu, in their groups with a line between them, as `AccountItems` lists them. A card's `…`, a
+/// right-click anywhere on the card, Control-Return on the card that has the keyboard and a row's `…` in Settings draw it.
+struct AccountMenuItems: View {
+    let groups: [[AccountItem]]
+    /// The accessibility identifier of an item, or nil for one that has none.
+    var identifier: (AccountItem.Action) -> String? = { _ in nil }
+    let press: @MainActor (AccountItem.Action) -> Void
 
     var body: some View {
-        Button(action: actions.rename) {
-            Label("Rename…", systemImage: "pencil")
+        ForEach(Array(groups.enumerated()), id: \.offset) { place, group in
+            if place > 0 { Divider() }
+            ForEach(group) { item in
+                Button(role: item.isDestructive ? .destructive : nil) {
+                    press(item.action)
+                } label: {
+                    if let symbol = item.symbol { Label(item.title, systemImage: symbol) } else { Text(item.title) }
+                }
+                .disabled(!item.mayBePressed)
+                .accessibilityIdentifier(identifier(item.action) ?? "", isEnabled: identifier(item.action) != nil)
+            }
         }
-        .disabled(actions.mutationBlocked)
+    }
+}
 
-        Button(action: actions.reconnect) {
-            Label("Reconnect…", systemImage: "key.fill")
+/// The menu of an account's card in the panel.
+struct CardMenuItems: View {
+    let account: AccountID
+    let items: AccountItems
+    let press: @MainActor (AccountItem.Action) -> Void
+
+    var body: some View {
+        AccountMenuItems(groups: items.panelMenu, identifier: identifier, press: press)
+    }
+
+    private func identifier(_ action: AccountItem.Action) -> String? {
+        switch action {
+        case .moveToTop: AXIdentifiers.accountMoveToTop(account)
+        case .moveUp: AXIdentifiers.accountMoveUp(account)
+        case .moveDown: AXIdentifiers.accountMoveDown(account)
+        case .rename, .reconnect, .remove: nil
         }
-        .disabled(actions.mutationBlocked || actions.flowBlocked)
-
-        Divider()
-
-        Button(action: actions.moveToTop) {
-            Label("Move to Top", systemImage: "arrow.up.to.line")
-        }
-        .disabled(actions.mutationBlocked || !actions.canMoveUp)
-        .accessibilityIdentifier(AXIdentifiers.accountMoveToTop(actions.account.id))
-
-        Button(action: actions.moveUp) {
-            Label("Move Up", systemImage: "arrow.up")
-        }
-        .disabled(actions.mutationBlocked || !actions.canMoveUp)
-        .accessibilityIdentifier(AXIdentifiers.accountMoveUp(actions.account.id))
-
-        Button(action: actions.moveDown) {
-            Label("Move Down", systemImage: "arrow.down")
-        }
-        .disabled(actions.mutationBlocked || !actions.canMoveDown)
-        .accessibilityIdentifier(AXIdentifiers.accountMoveDown(actions.account.id))
-
-        Divider()
-
-        Button(role: .destructive, action: actions.remove) {
-            Label("Remove Account", systemImage: "trash")
-        }
-        .disabled(actions.mutationBlocked)
     }
 }
 
 /// The `…` beside a card's header.
 struct MoreActionsMenu: View {
-    let actions: AccountActions
+    let account: Account
+    let items: AccountItems
+    let press: @MainActor (AccountItem.Action) -> Void
     /// Whether the card this menu belongs to is under the pointer. The `…` is always drawn, so
     /// it is reachable by keyboard; it comes forward on hover without moving anything.
     let isRaised: Bool
@@ -77,7 +60,7 @@ struct MoreActionsMenu: View {
 
     var body: some View {
         Menu {
-            AccountActionItems(actions: actions)
+            CardMenuItems(account: account.id, items: items, press: press)
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(Tokens.Typography.glyph.font)
@@ -97,20 +80,8 @@ struct MoreActionsMenu: View {
         .onHover { hoveredSelf = $0 }
         .animation(PanelMotion.hover, value: isRaised)
         .animation(PanelMotion.hover, value: hoveredSelf)
-        .help("More actions")
-        .accessibilityLabel(spokenLabel)
-        .accessibilityIdentifier(AXIdentifiers.accountMoreActions(actions.account.id))
-    }
-
-    /// What VoiceOver says when it reaches this button.
-    ///
-    /// The account's name is in it. Up to twenty of these buttons sit in one list, each opens a menu whose
-    /// last item removes an account, and the tree tells them apart by identifier, which VoiceOver never
-    /// speaks. Without the name every one of them announces "More actions" and nothing else, so a user
-    /// arriving at one by rotor or by control navigation could not tell which account they were
-    /// about to rename or remove. The tooltip keeps the short wording: a pointer is already on
-    /// the row it is asking about.
-    private var spokenLabel: String {
-        "More actions for \(actions.account.name)"
+        .help(AccountActionWords.Panel.moreActions)
+        .accessibilityLabel(AccountActionWords.moreActions(for: account.name))
+        .accessibilityIdentifier(AXIdentifiers.accountMoreActions(account.id))
     }
 }

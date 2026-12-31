@@ -51,9 +51,7 @@ nonisolated enum AccountActionWords {
 ///
 /// The list answers nothing to a rename, so whoever renames reads the name back. A list that turned unreadable while the
 /// question was open leaves the name as it was, and without the look back the app would say that the rename happened.
-public nonisolated enum AccountRenameRefusal: Equatable, Sendable {
-    /// The app is quitting, and it holds account changes closed until the process exits.
-    case accountChangesAreClosed
+nonisolated enum AccountRenameRefusal: Equatable, Sendable {
     /// The account list could not be read, so it could not be written either.
     case accountListUnreadable
     /// The list was asked and the account still carries its old name.
@@ -61,10 +59,8 @@ public nonisolated enum AccountRenameRefusal: Equatable, Sendable {
 }
 
 /// Why the name on the device is unchanged, in the words a user reads and VoiceOver speaks.
-public nonisolated func accountRenameRefusalReason(_ refusal: AccountRenameRefusal) -> String {
+nonisolated func accountRenameRefusalReason(_ refusal: AccountRenameRefusal) -> String {
     switch refusal {
-    case .accountChangesAreClosed:
-        "QotaFolio is finishing quitting. The name was not changed."
     case .accountListUnreadable:
         "QotaFolio cannot read your account list right now. The name was not changed."
     case .renameWasNotApplied:

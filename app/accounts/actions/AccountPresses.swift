@@ -10,12 +10,12 @@ import Kit
 /// speaks. No answer can be dropped without `_ =`.
 ///
 /// `AccountItems` says which of these a menu offers, `AccountMove` is a move, and `AccountActionWords` has the words.
-@MainActor struct AccountPresses {
+@MainActor public struct AccountPresses {
     private let list: any AccountCataloging
     private let signIns: any AddFlowPresenting
     private let visibility: any AccountVisibilityControlling
 
-    init(list: any AccountCataloging, signIns: any AddFlowPresenting, visibility: any AccountVisibilityControlling) {
+    public init(list: any AccountCataloging, signIns: any AddFlowPresenting, visibility: any AccountVisibilityControlling) {
         (self.list, self.signIns, self.visibility) = (list, signIns, visibility)
     }
 
@@ -47,6 +47,11 @@ import Kit
         case renamed(to: String)
         /// The list has the old one, and why.
         case refused(String)
+
+        /// Why the name is unchanged, for the panel, whose question stays open on a refusal and closes on the other two.
+        var refusal: String? {
+            if case .refused(let reason) = self { reason } else { nil }
+        }
     }
 
     /// Gives the account a name, and then reads the list back, because the list can decline the write and says nothing.

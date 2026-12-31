@@ -105,7 +105,7 @@ public struct PanelContentView: View {
             EmptyStateView(
                 catalog: catalog,
                 store: store,
-                addFlow: addFlow,
+                presses: presses,
                 health: health
             )
         case .accountPrompt:
@@ -133,8 +133,8 @@ public struct PanelContentView: View {
                 AccountListView(
                     catalog: catalog,
                     store: store,
-                    addFlow: addFlow,
                     visibility: visibility,
+                    presses: presses,
                     scroll: scroll,
                     opened: opened
                 )
@@ -146,9 +146,8 @@ public struct PanelContentView: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             PanelFooterView(
-                catalog: catalog,
                 store: store,
-                addFlow: addFlow,
+                presses: presses,
                 hasAccount: true
             )
         }
@@ -166,8 +165,8 @@ public struct PanelContentView: View {
         AccountListView(
             catalog: catalog,
             store: store,
-            addFlow: addFlow,
-            visibility: visibility
+            visibility: visibility,
+            presses: presses
         )
         .padding(20)
     }
@@ -199,9 +198,8 @@ public struct PanelContentView: View {
             .padding(24)
 
             PanelFooterView(
-                catalog: catalog,
                 store: store,
-                addFlow: addFlow,
+                presses: presses,
                 hasAccount: true
             )
         }
@@ -217,6 +215,10 @@ public struct PanelContentView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 220)
         .accessibilityElement(children: .combine)
+    }
+
+    private var presses: AccountPresses {
+        AccountPresses(list: catalog, signIns: addFlow, visibility: visibility)
     }
 
     private var presentedAccounts: [Account] {

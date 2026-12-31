@@ -9,9 +9,8 @@ import Graph
 /// only when there is an account. No sentence about the accounts lives here; the cards say everything there
 /// is to say about them.
 public struct PanelFooterView: View {
-    private let catalog: any AccountCataloging
     private let store: any AccountsStoring
-    private let addFlow: any AddFlowPresenting
+    private let presses: AccountPresses
     private let hasAccount: Bool
     private let showsAddButton: Bool
 
@@ -21,15 +20,13 @@ public struct PanelFooterView: View {
     @Environment(\.appClock) private var appClock
 
     public init(
-        catalog: any AccountCataloging,
         store: any AccountsStoring,
-        addFlow: any AddFlowPresenting,
+        presses: AccountPresses,
         hasAccount: Bool,
         showsAddButton: Bool = true
     ) {
-        self.catalog = catalog
         self.store = store
-        self.addFlow = addFlow
+        self.presses = presses
         self.hasAccount = hasAccount
         self.showsAddButton = showsAddButton
     }
@@ -56,11 +53,12 @@ public struct PanelFooterView: View {
             }
 
             if showsAddButton {
-                PanelChromeButton(symbol: "plus", label: "Add Account…", help: addHelp) {
-                    addFlow.beginAddFlow()
+                let adding = presses.adding
+                PanelChromeButton(symbol: "plus", label: AccountActionWords.add, help: adding.fullListReason ?? "Add an account (⌘N)") {
+                    presses.add()
                 }
                 .keyboardShortcut("n", modifiers: .command)
-                .disabled(addBlocked)
+                .disabled(!adding.mayBegin)
                 .padding(.vertical, -6)
                 .accessibilityIdentifier(AXIdentifiers.footerAddAccount)
             }
@@ -129,16 +127,6 @@ public struct PanelFooterView: View {
             return "Refreshing…"
         }
         return "Refresh Now"
-    }
-
-    private var addBlocked: Bool {
-        addFlow.activeFlow != nil
-            || accountLimitReason(catalog) != nil
-            || catalog.loadState == .unreadable
-    }
-
-    private var addHelp: String {
-        accountLimitReason(catalog) ?? "Add an account (⌘N)"
     }
 }
 

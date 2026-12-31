@@ -99,7 +99,7 @@ public struct SettingsAccountsSection: View {
             Text(verbatim: "Your name for this \(account.provider.name) account, as the panel and the menu bar say it.")
         }
         .confirmationDialog(
-            removing.map(RemoveConfirmation.question) ?? "",
+            removing.map(AccountActionWords.removalQuestion) ?? "",
             isPresented: $confirmingRemoval,
             titleVisibility: .visible,
             presenting: removing
@@ -109,7 +109,7 @@ public struct SettingsAccountsSection: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text(RemoveConfirmation.promise)
+            Text(AccountActionWords.removalPromise)
         }
         .onDisappear { refusal = nil }
     }
