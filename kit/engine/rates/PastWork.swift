@@ -3,15 +3,18 @@ import Foundation
 /// One piece of an agent's work that has ended, as the ladder compares it: a launch until its report, a pane's whole life,
 /// or what one later message asked.
 struct PastWork: Sendable {
+    /// The model as Claude Code names it.
+    let model: String
     let family: FanOut.Family
     let effort: FanOut.Effort?
     let type: String?
-    let endedAt: Date
-    let minutes: Double
+    let startedAt: Date, endedAt: Date
     /// What it took, in the engine's unit of work.
     let units: Double
     /// What the table `run` says of it. Nil for a row of `agentRun`, which says its dollars and its time alone.
     let shape: Shape?
+
+    var minutes: Double { endedAt.timeIntervalSince(startedAt) / 60 }
 
     struct Shape: Sendable {
         let requests: Double
@@ -26,6 +29,8 @@ struct PastWork: Sendable {
 struct PastAgent: Sendable {
     let id: String
     let isPane: Bool
+    /// The loop that launched it. Nil for a row of `agentRun`, which does not say.
+    let parent: String?
     /// Whether another agent launched it, and not a session.
     let isNested: Bool
     let launch: PastWork
@@ -57,9 +62,9 @@ struct PastAgents: Sendable {
         }
         for row in rows where byAgent[row.agent] == nil {
             guard let family = prices.family(of: row.model) else { continue }
-            let launch = PastWork(family: family, effort: row.effort.flatMap(FanOut.Effort.init), type: nil, endedAt: row.endedAt,
-                                  minutes: row.endedAt.timeIntervalSince(row.startedAt) / 60, units: row.dollars, shape: nil)
-            agents.append(PastAgent(id: row.agent, isPane: false, isNested: false, launch: launch, messages: nil))
+            let launch = PastWork(model: row.model, family: family, effort: row.effort.flatMap(FanOut.Effort.init), type: nil,
+                                  startedAt: row.startedAt, endedAt: row.endedAt, units: row.dollars, shape: nil)
+            agents.append(PastAgent(id: row.agent, isPane: false, parent: nil, isNested: false, launch: launch, messages: nil))
         }
         self.agents = agents.sorted { ($0.launch.endedAt, $0.id) < ($1.launch.endedAt, $1.id) }
     }
@@ -74,7 +79,7 @@ struct PastAgents: Sendable {
         let launch = turns[..<(messages.first ?? turns.endIndex)]
         guard let work = work(launch, prices: prices, or: row?.dollars) else { return nil }
         let later = zip(messages, messages.dropFirst() + [turns.endIndex]).map { Self.work(turns[$0..<$1], prices: prices) }
-        return PastAgent(id: id, isPane: isPane, isNested: first.parent.map { $0 != first.conversation && !loops.contains($0) } ?? false,
+        return PastAgent(id: id, isPane: isPane, parent: first.parent, isNested: first.parent.map { $0 != first.conversation && !loops.contains($0) } ?? false,
                          launch: work, messages: later.contains { $0 == nil } ? nil : later.compactMap(\.self))
     }
 
@@ -84,8 +89,8 @@ struct PastAgents: Sendable {
         guard let first = turns.first, let last = turns.last, let family = prices.family(of: first.model),
               let sum = units.contains(where: { $0 == nil }) ? known : units.reduce(0, { $0 + $1! }) else { return nil }
         return PastWork(
-            family: family, effort: first.effort.flatMap(FanOut.Effort.init), type: first.type, endedAt: last.endedAt,
-            minutes: last.endedAt.timeIntervalSince(first.startedAt) / 60, units: sum,
+            model: first.model, family: family, effort: first.effort.flatMap(FanOut.Effort.init), type: first.type,
+            startedAt: first.startedAt, endedAt: last.endedAt, units: sum,
             shape: PastWork.Shape(requests: Double(turns.reduce(0) { $0 + $1.requests }), first: Double(first.first), growth: Double(last.last - first.first),
                                   turns: Array(turns), briefChars: first.briefChars, answerChars: turns.compactMap(\.answerChars).last))
     }

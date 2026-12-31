@@ -151,16 +151,16 @@ struct LadderTests {
 
     // MARK: - Agents of the line itself
 
-    /// A line of size 3 on the worked record is said at 3 × 0.8036 = 2.4108. After one agent of it that took 3 units the next is
-    /// nine parts of that and one of what was said: 2.94108. The size is not put on what it took again.
+    /// A line of size 3 on the worked record is said at 3 × 0.8036 × 0.8 = 1.92864. After one agent of it that took 3 units the next is
+    /// nine parts of that and one of what was said: 2.892864. The size is not put on what it took again.
     @Test func `after one agent of the line has ended`() throws {
         var world = EstimateWorld.worked()
         world.runs.append(EstimateWorld.run("ended", "ended", .subagent, .launch, parent: "c", "claude-opus-5-6", "xhigh", type: nil, at: -40, minutes: 6, requests: 20,
                                             context: (20_000, 77_000), tokens: EstimateWorld.units(3), outcome: .answer, session: nil))
         let layout = try EstimateWorld.layout(EstimateWorld.builders(7, #", "size": {"assumed": 3, "why": "three scenes each"}"#))
-        try Self.expect(try world.estimate(layout).one("builders"), 2.4108)
+        try Self.expect(try world.estimate(layout).one("builders"), 1.92864)
         world.ran = ["builders": ["ended"]]
-        try Self.expect(try world.estimate(layout).one("builders"), 2.94108)
-        #expect(world.said(layout).contains { $0.hasPrefix("1 of them has ended, and each is taken from that one, about 0.59%, leaning a little on your usual Opus agent at high.") })
+        try Self.expect(try world.estimate(layout).one("builders"), 2.892864)
+        #expect(world.said(layout).contains { $0.hasPrefix("1 of them has ended, and each is taken from that one, about 0.58%, leaning a little on your usual Opus agent at high.") })
     }
 }
