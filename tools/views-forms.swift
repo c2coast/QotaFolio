@@ -6,28 +6,34 @@ import SwiftUI
 // The forms of the panel's picture, which the flags of tools/views ask for, and the pictures of the menu bar's batteries
 // alone. A form is one of the app's own states or screens, reached as the app reaches it.
 
-/// How the panel is drawn. A form that nobody asked for draws the panel as it opens on a new Mac with room for all of it.
+/// How the panel is drawn. With no flag it draws the panel as it opens on a new Mac, on a screen with room for all of it.
 struct PanelForm {
     var density = CardDensity.regular
     /// The card that is open, counted from one.
     var opened: Int?
     /// How much room the slab has between the menu bar and the Dock, in points, on a screen that is drawn to its end.
     var room: Double?
+    /// Where on the menu bar the middle of the batteries is, in points from the screen's left, or nil for where the plain picture
+    /// has them.
+    var batteriesAt: Double?
     /// Whether macOS shows no batteries, so that the panel says so above everything and hangs from none.
     var batteriesAreHidden = false
     /// Whether the first card's sign-in vanished while the app ran.
     var setupIsBroken = false
 
-    static let flags = "--compact, --open, --room, --batteries-hidden and --broken-setup"
+    static let flags = "--compact, --open, --room, --batteries-at, --batteries-hidden and --broken-setup"
 
     /// The screen that the picture shows from its top to its end. Without one the picture ends a little below the slab. The row
     /// about hidden batteries can make the slab higher than its window, so there the window's place counts too.
-    @MainActor var screen: ScreenWithADock? { room.map(ScreenWithADock.init) ?? (batteriesAreHidden ? .usual : nil) }
+    @MainActor var screen: ScreenWithADock? {
+        guard room != nil || batteriesAt != nil || batteriesAreHidden else { return nil }
+        return ScreenWithADock(room: room ?? ScreenWithADock.usualRoom, batteries: batteriesAreHidden ? nil : batteriesAt ?? ScreenWithADock.usualBatteries)
+    }
 
     /// What the picture is called. The panel as it opens on a new Mac is `panel`, which README.md shows.
     var name: String {
         "panel" + (density == .compact ? "-compact" : "") + (batteriesAreHidden ? "-batteries-hidden" : "") + (setupIsBroken ? "-broken-setup" : "")
-            + (opened.map { "-open-\($0)" } ?? "") + (room.map { "-room-\($0.formatted(.number.grouping(.never)))" } ?? "")
+            + (opened.map { "-open-\($0)" } ?? "") + (room.map { "-room-\(Int($0))" } ?? "") + (batteriesAt.map { "-batteries-at-\(Int($0))" } ?? "")
     }
 
     init() {}
@@ -48,48 +54,66 @@ struct PanelForm {
         if has("--compact") { density = .compact }
         opened = try number("--open", "a card's number, from 1")
         room = try number("--room", "the height that the slab may have, in points").map(Double.init)
+        batteriesAt = try number("--batteries-at", "how far the batteries' middle is from the screen's left, in points").map(Double.init)
         batteriesAreHidden = has("--batteries-hidden")
         setupIsBroken = has("--broken-setup")
         if let unknown = arguments.first(where: { $0.hasPrefix("--") }) { throw Usage(says: "there is no flag \(unknown)") }
         if name != PanelForm().name, arguments.first != PictureSet.panel.rawValue { throw Usage(says: "\(Self.flags) are for the set panel") }
+        if let batteriesAt, batteriesAreHidden || batteriesAt > Desktop.size.width {
+            throw Usage(says: batteriesAreHidden ? "batteries that are hidden are nowhere" : "the screen is \(Int(Desktop.size.width)) points wide")
+        }
     }
 }
 
 /// A screen with a Dock, on which the panel's slab has this much room: from 6 points under the menu bar to 8 above the Dock,
-/// as the app works it out.
+/// as the app works it out. The picture is the screen's whole height, and as much of its width as the other pictures have.
 @MainActor struct ScreenWithADock {
     let room: Double
+    /// Where the middle of the batteries is, from the screen's left, or nil where macOS shows none.
+    let batteries: Double?
     static let dock = 70.0
-    /// The desktop of the other pictures, 900 points high.
-    static let usual = ScreenWithADock(room: Desktop.size.height - Desktop.menuBar - PanelLayout.anchorGap - 8 - dock)
+    /// The room on the desktop of the other pictures, 900 points high, and where their batteries are.
+    static let usualRoom = Desktop.size.height - Desktop.menuBar - PanelLayout.anchorGap - 8 - dock
+    static let usualBatteries = Desktop.left + pictureWidth / 2
+    static let side = 40.0
+    static let pictureWidth = PanelLayout.width + 2 * side
 
     /// What macOS leaves the apps, between the menu bar and the Dock.
     private var visible: NSRect { NSRect(x: 0, y: 0, width: Desktop.size.width, height: PanelLayout.anchorGap + room + 8) }
     var height: Double { Desktop.menuBar + visible.height + Self.dock }
 
+    /// Where on the screen the picture begins: with the batteries in its middle, or the menu bar's middle where there are none, but
+    /// for the screen's ends, past which it does not go. The wallpaper behind it is the same part in every picture.
+    var left: Double {
+        min(max((batteries ?? Desktop.size.width / 2) - Self.pictureWidth / 2, 0), Desktop.size.width - Self.pictureWidth)
+    }
+
     /// Puts the window where the app puts the panel, by the app's own function, under the batteries or, where macOS shows
-    /// none, under the middle of the menu bar, and then has it be on screen, as far as AppKit asks the window.
+    /// none, under the middle of the menu bar, and then has it say that it is on screen, though it is not.
     ///
-    /// SwiftUI makes the window as high as its content at the least, once the window is up. AppKit then keeps the top of a
-    /// window that is on screen, and the bottom of one that is not.
-    func show(_ window: UnseenPanel, underBatteries: Bool) {
+    /// SwiftUI makes the window as high as its content at the least, once the window is up. That a window too low for its content
+    /// grows is certain. That it grows downward was read in AppKit's code and was not seen on a screen: AppKit keeps the top of a
+    /// window that says it is on screen, and the bottom of one that does not, and the panel's window grows about when it comes up. If
+    /// it grows downward, as here, a person loses the footer. If the real one grows a moment before macOS counts it as on
+    /// screen, it grows upward, and he has the footer and loses the top of the panel.
+    func show(_ window: UnseenPanel) {
         let asked = class_getInstanceMethod(NSScreen.self, #selector(getter: NSScreen.visibleFrame))!
         let answer: @convention(block) (AnyObject) -> NSRect = { [visible] _ in visible }
         let macs = method_setImplementation(asked, imp_implementationWithBlock(answer))
         defer { method_setImplementation(asked, macs) }
         let button = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 130, height: Desktop.menuBar))
-        let bar = NSWindow(contentRect: NSRect(x: 700, y: visible.maxY, width: 130, height: Desktop.menuBar), styleMask: .borderless,
+        let bar = NSWindow(contentRect: NSRect(x: (batteries ?? 0) - 65, y: visible.maxY, width: 130, height: Desktop.menuBar), styleMask: .borderless,
                            backing: .buffered, defer: false)
         bar.isReleasedWhenClosed = false
         bar.contentView = button
         let panel = MenuBarPanel()
-        PanelMac.live.place(panel, underBatteries ? button : nil)
+        PanelMac.live.place(panel, batteries == nil ? nil : button)
         window.setFrame(panel.frame, display: true)
         window.isSaidToBeVisible = true
     }
 
-    /// How far the window's bottom is above the bottom of the screen.
-    func bottom(of window: NSWindow) -> Double { window.frame.minY + Self.dock }
+    /// The window's bottom left corner in the picture, from the window's own frame.
+    func corner(of window: NSWindow) -> CGPoint { CGPoint(x: window.frame.minX - left, y: window.frame.minY + Self.dock) }
 
     /// The Dock's part of the screen, which the panel lies over. Where the Dock hides, the screen ends at its top.
     func dockLayer(width: Double) -> CALayer {
@@ -119,8 +143,9 @@ struct Question {
     }
 }
 
-/// How the batteries are drawn alone. The item asks macOS for Increase Contrast and Differentiate Without Colour, and the
-/// renderer is told, so the tool tells it.
+/// How the batteries are drawn alone: to the week or the session, and with Increase Contrast or Differentiate Without Colour.
+/// In the app the menu bar's item reads these two settings from macOS and passes them to the renderer. The tool passes them
+/// itself.
 enum StripForm: CaseIterable {
     case week, session, increaseContrast, withoutColour
 
@@ -149,7 +174,7 @@ enum StripForm: CaseIterable {
     panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     let shadow = PanelLayout.shadowRoom, host = hosting.view, screen = form.screen
     if let screen {
-        screen.show(panel, underBatteries: !form.batteriesAreHidden)
+        screen.show(panel)
     } else {
         panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: PanelLayout.preferredMaxHeight + shadow.top + shadow.bottom))
     }
@@ -165,18 +190,19 @@ enum StripForm: CaseIterable {
     }
     removeScrollBars(in: host)
 
-    let strip = launched.strip(dark: dark), side = 40.0, below = 49.0
+    let strip = launched.strip(dark: dark), side = ScreenWithADock.side, below = 49.0
     let barMargin = (Desktop.menuBar - strip.size.height) / 2
     let slabTop = barMargin + strip.size.height + PanelLayout.anchorGap
     let slab = host.fittingSize.height - shadow.top
-    let size = CGSize(width: PanelLayout.width + 2 * side, height: screen?.height ?? (slabTop + slab + below).rounded(.up))
+    let size = CGSize(width: ScreenWithADock.pictureWidth, height: screen?.height ?? (slabTop + slab + below).rounded(.up))
     let batteries = CALayer(), window = host.layer!
     batteries.contents = strip.cgImage(forProposedRect: nil, context: nil, hints: nil)
-    batteries.frame = CGRect(x: (size.width - strip.size.width) / 2, y: size.height - barMargin - strip.size.height,
+    let middle = screen.flatMap { screen in screen.batteries.map { $0 - screen.left } } ?? size.width / 2
+    batteries.frame = CGRect(x: middle - strip.size.width / 2, y: size.height - barMargin - strip.size.height,
                              width: strip.size.width, height: strip.size.height)
     window.removeFromSuperlayer()
     window.anchorPoint = .zero
-    window.position = CGPoint(x: side - shadow.side, y: screen?.bottom(of: panel) ?? size.height - slabTop + shadow.top - window.bounds.height)
+    window.position = screen?.corner(of: panel) ?? CGPoint(x: side - shadow.side, y: size.height - slabTop + shadow.top - window.bounds.height)
     var layers = [try Desktop.layer(dark: dark, picture: size)]
     if let screen { layers.append(screen.dockLayer(width: size.width)) }
     if !form.batteriesAreHidden { layers.append(batteries) }

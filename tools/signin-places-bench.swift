@@ -51,15 +51,16 @@ import Synchronization
     private(set) var elsewhere: (id: Int, handler: (NSEvent) -> Void)?
     private var watches = 0
     /// Whether an element is written with the whole of its value and with what describes the value, and a menu's item with its
-    /// checkmark. A scenario whose cards have numbers asks for it. The others keep the first 160 characters and neither.
+    /// checkmark. The `open-panel-` scenarios ask for it. The others keep the first 160 characters and neither.
     var writesAll = false
     private var updateWaits = false
-    /// The batteries' button, in a window of its own that no screen shows.
+    /// The batteries' button, in a window of its own that no screen shows and that is wider than the button, so that a click can
+    /// be in the window and beside the button.
     let batteries = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 40, height: 22))
-    let bar = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 22), styleMask: .borderless, backing: .buffered, defer: false)
+    let bar = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 22), styleMask: .borderless, backing: .buffered, defer: false)
 
-    /// The app launched on a list of these accounts, each connected but those whose sign-in ended. With `usage`, what the
-    /// store holds of them by their names, it is `Afternoon.now` on the app's clock, in London.
+    /// The app launched on a list of these accounts, each connected but those whose sign-in ended. With `usage`, which is what
+    /// the store holds of each account by name, the app's clock says `Afternoon.now`.
     init(accounts: [String] = [], ended: Set<String> = [], hidden: Set<String> = [], usage: [String: Usage] = [:], keyboard: Bool = true,
          readable: Bool = true, in scratch: URL) async throws {
         let folder = scratch.appending(path: UUID().uuidString)
@@ -103,7 +104,7 @@ import Synchronization
             },
             browser: browser, monotonic: clock, log: Unheard(),
             makeIdentitySource: { [identity] _ in identity })
-        bar.contentView = batteries
+        bar.contentView?.addSubview(batteries)
         AccessibilityAnnouncer.voice = Voice(
             announce: { [record] in record.draws("voice.announce(\($0))", in: record.reading) },
             layoutChanged: { [record] in record.draws("voice.layoutChanged()", in: record.reading) },

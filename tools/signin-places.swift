@@ -10,8 +10,8 @@ import Foundation
         }
         let folder = URL(filePath: CommandLine.arguments[1]), part = CommandLine.arguments.dropFirst(2).first ?? ""
         let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-signin-places-\(UUID().uuidString)")
-        // The panel says its times as a person in London reads them, for this process alone. Set on the views in place of here, the
-        // region gives the menus' items another title.
+        // This process alone has the region of a person in the United Kingdom, whatever the Mac's is, and the panel says its times by
+        // it.
         UserDefaults.standard.setVolatileDomain(["AppleLocale": "en_GB"], forName: UserDefaults.argumentDomain)
         MainActor.assumeIsolated {
             _ = NSApplication.shared.setActivationPolicy(.prohibited)

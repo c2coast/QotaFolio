@@ -3,7 +3,8 @@ import Kit
 @testable import QotaFolioKit
 
 // The polling on the bench of tools/signin-places. It asks no provider. It hands out what a scenario says it has read of each
-// account, writes down each thing that it is asked for, and ends a Refresh when the scenario says.
+// account, writes down when it is told that the panel shows, and each Retry and Refresh, and ends a Refresh when the scenario
+// says. A Refresh ends first and its numbers follow, as in the app's store, which hands them out once they are written.
 
 /// The afternoon of a scenario whose accounts have numbers: Thursday, 17 December 2026, five past two in London, and
 /// half a minute on, so that a card says the same minute from the scenario's beginning to its end.
@@ -32,10 +33,17 @@ struct Usage {
         let begins = Afternoon.weekEnds.addingTimeInterval(-7 * 86_400)
         let last = Afternoon.moment.addingTimeInterval(-lastRead).timeIntervalSince(begins)
         return stride(from: last, through: 0, by: -3 * 3600).reversed().map { since in
-            var limits = [SentReading.Limit(kind: .week, used: week * since / last, resets: Afternoon.weekEnds)]
-            if since == last, let session { limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session, resets: Afternoon.sessionEnds)) }
-            return SentReading(account: account, at: begins.addingTimeInterval(since), limits: limits, plan: plan)
+            guard since < last else { return reading(of: account, at: begins.addingTimeInterval(last)) }
+            let limit = SentReading.Limit(kind: .week, used: week * since / last, resets: Afternoon.weekEnds)
+            return SentReading(account: account, at: begins.addingTimeInterval(since), limits: [limit], plan: plan)
         }
+    }
+
+    /// The one reading that these numbers are, at a moment.
+    func reading(of account: AccountID, at moment: Date) -> SentReading {
+        var limits = [SentReading.Limit(kind: .week, used: week, resets: Afternoon.weekEnds)]
+        if let session { limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session, resets: Afternoon.sessionEnds)) }
+        return SentReading(account: account, at: moment, limits: limits, plan: plan)
     }
 
     func asking(of account: AccountID) -> Asking? {
@@ -94,8 +102,19 @@ struct Usage {
         askings[id] = usage.asking(of: id)
     }
 
-    /// Every account's part of the Refresh has ended, and these were read.
+    /// Every account's part of the Refresh has ended, and these were read. What they were read as is not handed out yet.
     func refreshEnds(read: Set<AccountID>) { manualRefresh = .completed(id: refreshes, read: read) }
+
+    /// What the newest Refresh brought of an account is written, and handed out: a reading beside those before it, or why there
+    /// is none. It is a few seconds past the minute that the panel's clock last struck, so a card that was said at that minute
+    /// would leave it out.
+    func hands(out newest: Usage, of id: AccountID) {
+        let at = Afternoon.moment.addingTimeInterval(5 * Double(refreshes))
+        let reading = newest.failed == nil ? newest.reading(of: id, at: at) : nil
+        if let reading { readings[id, default: []].append(reading) }
+        let outcome = newest.failed.map(Asking.Outcome.noReading) ?? .reading(reading!)
+        askings[id] = Asking(account: id, at: at, trigger: .manual, took: .seconds(1), outcome: outcome)
+    }
 
     /// Five seconds after its end the store forgets the Refresh.
     func forgetsRefresh() { manualRefresh = nil }

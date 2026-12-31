@@ -10,7 +10,8 @@ import Synchronization
 // the parts that show on screen: no status item, no panel ordered in, no Settings window, no hub.
 
 /// The app as a launch on the stage leaves it, once its accounts are asked: the store seeded from the recording, the
-/// catalog, the sweep, and the Collector, which asks each account once through the recording's player.
+/// catalog, the sweep, and the Collector, which asks each account once through the recording's player, and with
+/// `--broken-setup` one of them a second time.
 @MainActor final class Launched {
     /// A clock for one picture, half a minute past the recording's moment now, so the picture says the same minute however
     /// long the run before it took.
@@ -77,7 +78,7 @@ import Synchronization
                 try await Task.sleep(for: .milliseconds(50))
             }
         }
-        // Each account is asked once. Asked again in a long run, three minutes on, its pictures would say the later time.
+        // The run asks no more after this. Asked again in a long run, three minutes on, an account's pictures would say the later time.
         store.stop()
         // The panel counts a device code's seconds down only while it is visible.
         store.setPanelVisible(false)

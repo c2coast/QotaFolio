@@ -2,10 +2,10 @@ import AppKit
 import Kit
 @testable import QotaFolioKit
 
-// What a person does in the open panel beside a sign-in and beside what he does to an account, on the bench of
-// tools/signin-places: he opens a card, presses Retry, chooses from the footer's menu, waits for a Refresh, and meets the
-// screen of a list that cannot be read and the row about hidden batteries. And what the panel's window is, and which click
-// and key is a way out of it. Each scenario's name begins with open-panel-.
+// What a person does in the open panel other than signing in and acting on an account, on the bench of tools/signin-places: he
+// opens a card, presses Retry, chooses from the footer's menu, waits for a Refresh and its numbers, and meets the screen of a
+// list that cannot be read and the row about hidden batteries. And what the panel's window is, and which click and key is a way
+// out of it. Each scenario's name begins with open-panel-.
 
 extension Bench {
     /// Writes down what VoiceOver finds in the panel, the whole of it.
@@ -52,9 +52,14 @@ extension Bench {
         }
     }
 
-    fileprivate func refreshEnds(read names: [String]) async throws {
-        let read = try Set(names.map(account))
-        try await happens("The Refresh ends, and has read \(names.formatted(.list(type: .and))).") { store.refreshEnds(read: read) }
+    /// The Refresh ends, and then its numbers come, which is the app's order. An account that it asked in vain is there with why.
+    fileprivate func refreshEnds(with brought: KeyValuePairs<String, Usage>) async throws {
+        func list(_ names: [String]) -> String { names.formatted(.list(type: .and)) }
+        let read = brought.filter { $0.value.failed == nil }.map(\.key)
+        try await happens("The Refresh ends, and has read \(list(read)).") { store.refreshEnds(read: try Set(read.map(account))) }
+        try await happens("The store hands out what the Refresh brought of \(list(brought.map(\.key))).") {
+            for (name, newest) in brought { store.hands(out: newest, of: try account(name)) }
+        }
     }
 
     fileprivate func refreshIsForgotten() async throws {
@@ -67,11 +72,11 @@ extension Bench {
 
     // MARK: - The panel's window
 
-    fileprivate func choosesLook(_ look: QotaFolioAppearance) async throws {
-        try await happens("He chooses \(look.rawValue) for QotaFolio's windows on Settings.") { appearance.appearance = look }
+    fileprivate func looks(_ look: QotaFolioAppearance) async throws {
+        try await happens("The choice of light or dark, which Settings offers, is set to \(look.rawValue).") { appearance.appearance = look }
     }
 
-    /// What the controller made the window, and made of it at this showing, read from the window itself.
+    /// The panel's window as the controller made it and set it at this showing, read from the window.
     fileprivate func writeWindow() {
         guard let panel else { return record.stands("the panel has no window") }
         let spaces: [(NSWindow.CollectionBehavior, String)] = [
@@ -88,6 +93,9 @@ extension Bench {
         record.stands("it can be the main window: \(panel.canBecomeMain)")
         record.stands("it has a title bar: \(panel.styleMask.contains(.titled)), and can be dragged: \(panel.isMovable)")
         record.stands("it has a shadow of its own: \(panel.hasShadow), and is opaque: \(panel.isOpaque), on the colour \(panel.backgroundColor == .clear ? "clear" : "\(panel.backgroundColor!)")")
+        record.stands("its content fills the whole of it: \(panel.styleMask.contains(.fullSizeContentView))")
+        // Once its content is in it, a window says that it does, whatever it was made to do. So one with no content is asked too.
+        record.stands("it works out the way of the Tab key again as its content changes: \(panel.autorecalculatesKeyViewLoop), and as it is made: \(MenuBarPanel().autorecalculatesKeyViewLoop)")
         record.stands("it goes when it closes: \(panel.isReleasedWhenClosed)")
         record.stands("its light or dark: \(panel.appearance?.name.rawValue ?? "the Mac's own")")
         record.stands("its fade: \(fades[panel.animationBehavior] ?? "\(panel.animationBehavior.rawValue)")")
@@ -132,7 +140,7 @@ private final class HangingWindow: NSWindow {
 }
 
 /// Reduce Motion, as this process alone hears it, for as long as a scenario needs it to stand still. The panel's controller
-/// asks macOS itself at each showing, and no function stands between them yet.
+/// asks macOS itself at each showing, and no function stands between them.
 @MainActor private enum HeldMotion {
     private static let asked = class_getInstanceMethod(NSWorkspace.self, #selector(getter: NSWorkspace.accessibilityDisplayShouldReduceMotion))!
 
@@ -157,7 +165,7 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
     ], in: scratch)
 }
 
-/// What a person does in the open panel beside a sign-in and beside what he does to an account.
+/// What a person does in the open panel other than signing in and acting on an account.
 @MainActor let inThePanel: [Scene] = [
     Scene(name: "open-panel-a-card-opened-another-in-its-place-and-closed", start: five, app: numbers) {
         try await $0.pressesBatteries()
@@ -175,7 +183,7 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         try await $0.pressesCard("Lab")
         try await $0.pressesCard("Lab")
     },
-    Scene(name: "open-panel-a-card-left-open-as-he-leaves-is-asked-about-and-is-hidden", start: five, app: numbers) { bench in
+    Scene(name: "open-panel-a-card-left-open-as-he-leaves-whose-account-is-asked-about-and-then-hidden", start: five, app: numbers) { bench in
         try await bench.pressesBatteries()
         try await bench.pressesCard("Work")
         try await bench.pressesBatteries()
@@ -220,24 +228,28 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         try $0.writePanel()
         try $0.writeFootersMenu()
         try await $0.choosesInTheFooter("Refreshing…")
-        try await $0.refreshEnds(read: ["Work", "Home", "Spare", "Last", "Lab"])
+        // A card that had numbers has new ones, and so has one that had a failure, one that had both and one that had neither.
+        try await $0.refreshEnds(with: ["Work": Usage(week: 48, session: 41, plan: "Max 20x"), "Home": Usage(week: 13), "Spare": Usage(week: 21, plan: "Pro"),
+                                        "Last": Usage(week: 63), "Lab": Usage(week: 5)])
         try $0.writePanel()
         try $0.writeFootersMenu()
         try await $0.refreshIsForgotten()
         try await $0.choosesInTheFooter("Refresh Now")
         // Home is hidden, so nothing is said of it.
-        try await $0.refreshEnds(read: ["Work", "Lab"])
+        try await $0.refreshEnds(with: ["Work": Usage(week: 49, session: 44, plan: "Max 20x"), "Home": Usage(failed: .unavailable),
+                                        "Spare": Usage(failed: .unavailable), "Last": Usage(failed: .misconfigured), "Lab": Usage(week: 6)])
+        try $0.writePanel()
         try await $0.refreshIsForgotten()
     },
-    Scene(name: "open-panel-a-refresh-that-ended-while-the-panel-was-away", start: "A Refresh that he chose from the batteries' menu runs. " + five, app: numbers,
+    Scene(name: "open-panel-a-refresh-that-ended-while-the-panel-was-away", start: "The store was asked for a Refresh, as Refresh Now in the batteries' menu asks it, and it runs. " + five, app: numbers,
           before: { $0.store.requestRefreshAll() }) {
-        try await $0.refreshEnds(read: ["Work"])
+        try await $0.refreshEnds(with: ["Work": Usage(week: 48, session: 41, plan: "Max 20x")])
         // The panel's first opening makes its content, which says it.
         try await $0.pressesBatteries()
         try await $0.pressesBatteries()
         try await $0.refreshIsForgotten()
-        try await $0.happens("He chooses Refresh Now from the batteries' menu.") { [store = $0.store] in store.requestRefreshAll() }
-        try await $0.refreshEnds(read: ["Work"])
+        try await $0.happens("The store is asked for a Refresh, as Refresh Now in the batteries' menu asks it.") { [store = $0.store] in store.requestRefreshAll() }
+        try await $0.refreshEnds(with: ["Work": Usage(week: 48, session: 41, plan: "Max 20x")])
         // A later opening does not.
         try await $0.pressesBatteries()
         try await $0.refreshIsForgotten()
@@ -245,7 +257,7 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         try await $0.choosesInTheFooter("Refresh Now")
         try await $0.pressesBatteries()
         try await $0.pressesBatteries()
-        try await $0.refreshEnds(read: ["Work"])
+        try await $0.refreshEnds(with: ["Work": Usage(week: 48, session: 41, plan: "Max 20x")])
     },
     Scene(name: "open-panel-with-no-account-while-settings-signs-in", start: "The list is empty, the panel is away, and Settings was never opened.") {
         try await $0.opensSettings()
@@ -264,11 +276,10 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         try $0.writePanel()
         try await $0.presses("Open Settings", AXIdentifiers.footerSettings, in: .panel)
     },
-    Scene(name: "open-panel-the-batteries-hidden-by-macos", start: "macOS has not said yet whether it shows the batteries. " + five, app: numbers,
-          before: { $0.batteriesAre.now = .pending }) { bench in
+    // Only while macOS hides the batteries does the app open the panel in the middle: `AppKitStatusItemSurface.showPanel()`.
+    Scene(name: "open-panel-the-batteries-hidden-by-macos", start: "macOS hides the batteries. " + five, app: numbers,
+          before: { $0.batteriesAre.now = .hiddenByMenuBarSettings }) { bench in
         try await bench.happens("He opens QotaFolio a second time, which shows the panel.") { bench.controller.showUnanchored(from: bench.batteries) }
-        try bench.writePanel()
-        try await bench.batteriesAre(.hiddenByMenuBarSettings, "macOS says that it does not show the batteries.")
         try bench.writePanel()
         try await bench.presses("Open…", "Open…", in: .panel)
         // The row stands above a question and above a sign-in too.
@@ -278,6 +289,9 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         try await bench.pressesAdd(in: .panel)
         try bench.writePanel()
         try await bench.batteriesAre(.placed, "He turns them on, and macOS shows the batteries.")
+        try bench.writePanel()
+        try await bench.presses("Cancel", AXIdentifiers.authCancel, in: .panel)
+        try await bench.batteriesAre(.hiddenByMenuBarSettings, "He turns them off again, and macOS hides the batteries.")
         try bench.writePanel()
     },
     Scene(name: "open-panel-which-click-and-key-is-a-way-out", start: five, app: numbers) { bench in
@@ -303,7 +317,7 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         bench.writeWindow()
         try await bench.pressesBatteries()
         for look in [QotaFolioAppearance.dark, .light, .system] {
-            try await bench.choosesLook(look)
+            try await bench.looks(look)
             try await bench.pressesBatteries()
             bench.writeWindow()
             try await bench.pressesBatteries()

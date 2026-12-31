@@ -4,8 +4,8 @@ import QotaFolioKit
 import SwiftUI
 
 // The sets of pictures on a recording, each picture light and dark: the open panel and the two questions it asks about an
-// account, every tab of Settings, each step of adding an account, on the panel and on Settings' sheet, and the menu bar's
-// batteries alone. See tools/views for the command and the files.
+// account, in five states, every tab of Settings, each step of adding an account, on the panel and on Settings' sheet, and the
+// menu bar's batteries alone. See tools/views for the command and the files.
 
 enum PictureSet: String, CaseIterable {
     case panel, settings, addAccount = "add-account", strip
@@ -31,7 +31,9 @@ enum PictureSet: String, CaseIterable {
                 try await picture(form.name) {
                     try await paintPanel(launched, launched.panel(NoAccounts(), opened: opened, batteries: placement), form: form, dark: dark, to: $0)
                 }
-                // A question takes the cards' place, so it looks the same whatever form they have, and is drawn once.
+                // A question takes the cards' place, so it looks the same whatever form they have, and is drawn once, in its five
+                // states. Where macOS hides the batteries the row that says so stands above it, which no picture shows: the record of
+                // tools/signin-places holds that.
                 guard form.name == PanelForm().name, let first = launched.card(1) else { continue }
                 for question in Question.all(about: first) {
                     try await picture("panel-\(question.name)") {
