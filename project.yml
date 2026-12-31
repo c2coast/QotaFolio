@@ -1115,15 +1115,18 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
 
-  # tools/signin-places: what the app calls when a sign-in shows, gives way and comes forward, written down from the real
-  # controllers with no window on screen, to be compared between two commits. Built and linked as views-tool is, for the
+  # tools/signin-places: what the app calls when a sign-in shows, gives way and comes forward, and what each menu and
+  # VoiceOver offer for an account, written down from the real controllers and views with no window on screen, to be
+  # compared between two commits. Built and linked as views-tool is, for the
   # same reasons.
   signin-places-tool:
     templates: [Tool]
     sources:
       - tools/signin-places.swift
+      - tools/signin-places-accounts.swift
       - tools/signin-places-bench.swift
       - tools/signin-places-hand.swift
+      - tools/signin-places-reading.swift
       - tools/signin-places-scenes.swift
       - tools/signin-places-ways.swift
       - tools/signin-places-world.swift

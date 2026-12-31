@@ -1,12 +1,13 @@
 #!/bin/bash
-# What the app calls when a sign-in shows, gives way and comes forward, written down for each of about 150 scenarios, with
-# no window on screen.
+# What the app calls when a sign-in shows, gives way and comes forward, and what each menu and VoiceOver offer for an
+# account and what comes of it, written down for each of about 160 scenarios, with no window on screen.
 #
 #   tools/signin-places <folder> [<part of a scenario's name>]
 #
 # It proves a change of where a sign-in shows: whether it is in the panel or on Settings' sheet, which of the two gives way
 # and which comes forward. The rules are values with tests, in app/views/signin/place/. This shows that the panel's
-# controller, Settings' presenter and the views carry them out, which no picture and no test does. It keeps no record of its
+# controller, Settings' presenter and the views carry them out, which no picture and no test does. And it proves a change of
+# the panel's or Settings' views that must leave the menus and what VoiceOver finds as they were. It keeps no record of its
 # own and judges nothing. Its files are compared between two commits: write them on the commit before the change and again
 # on the change, into two folders, and read what differs.
 #
@@ -15,6 +16,23 @@
 #
 # A change that moves code names nothing. A change that adds, drops or reorders a call on purpose names that call, in each
 # scenario that makes it, and nothing else.
+#
+# The scenarios whose names begin with accounts- are what a person does to an account, and `accounts-` as the part of a name
+# writes these alone. Each says what the app calls, what is said, how the list ends and what the panel then asks. Where a
+# person looks at a place, the file has each element that VoiceOver finds there, with its label, title, hint, identifier, the
+# first 160 characters of its value and its actions, in the order that macOS hands them over, and each item of each menu,
+# with its symbol, its key, its identifier and whether it is dimmed:
+#
+#   accounts-moved-renamed-and-removed-from-a-cards-menu          the panel, its cards' menus and a right-click on each card
+#   accounts-moved-renamed-and-removed-by-voiceover-on-a-line     the same with Compact Cards on, by VoiceOver's actions
+#   accounts-moved-hidden-and-reconnected-from-a-row              Settings' rows: the arrows, the menu and the Show switch
+#   accounts-reconnected-and-removed-in-the-panel-while-the-app-quits
+#   accounts-reconnected-and-added-on-settings-while-the-app-quits
+#   accounts-renamed-in-the-panel-as-the-list-breaks              a list that can no longer be written
+#   accounts-moved-on-settings-as-the-list-breaks
+#   accounts-looked-at-while-settings-signs-in                    what a sign-in that is open dims
+#   accounts-looked-at-on-a-full-list
+#   accounts-looked-at-on-an-empty-list
 #
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
 # presenter and all their views run here. A press is a press of the view's own button, as VoiceOver presses it. What stands
@@ -32,10 +50,11 @@
 #   - Whether an update waits, when that changed.
 #   - Lines that start with =, which are no calls but how things stand once the app is at rest.
 #
-# Not in the files: what macOS does with a call, such as whether it lets the app come forward, and with a sheet that a
-# closed Settings asks for; a sheet's own Escape, which the bench has no real sheet for; a second that a countdown ticks;
-# the status item, which is a real one or none; and the rest of the quit, which ProductionAppRuntime does after it has
-# closed account changes and hidden the panel.
+# Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
+# VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as
+# whether it lets the app come forward, and with a sheet that a closed Settings asks for; a sheet's own Escape, which
+# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none; and
+# the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
 #
 # The tool is the project's target signin-places-tool. Like views-tool it links the app's framework, so only the app scheme
 # builds it, into .build/DerivedData, and only when a file that it is built from is newer than the tool.
