@@ -171,8 +171,8 @@ public enum FitText {
         }
         return "The figures come from this person's own record of work: the \(stands.count == 1 ? "average" : "averages") of \(list(stands)),"
             + " at the rate each account has lately counted such work."
-            + (parts.contains { $0.group.family == .sonnet } ? " Sonnet's rate is assumed from Opus's by one fixed ratio,"
-                + " and not learned from this record." : "")
+            + (parts.contains { $0.group.family == .sonnet } ? " Where Sonnet and Opus share a limit they share one rate,"
+                + " with Sonnet's work counted at a fixed ratio to Opus's that is not learned from this record." : "")
             + " Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high."
             + " The higher figure is three times the likely one."
             + " This session's own turns come on top."

@@ -167,7 +167,8 @@ struct FitTextTests {
         var world = FitWorld.work()
         world.ran(5, "claude-sonnet-5-5", "high", minutes: 8, dollars: 3)
         #expect(try world.ending("1 opus high 1 sonnet high")[0].contains(" counted such work."
-            + " Sonnet's rate is assumed from Opus's by one fixed ratio, and not learned from this record. Where "))
+            + " Where Sonnet and Opus share a limit they share one rate, with Sonnet's work counted at a fixed ratio to Opus's"
+            + " that is not learned from this record. Where an account "))
     }
 
     /// The sentence stands only where a listed account shows a Session row. A hidden account's session shows none.
