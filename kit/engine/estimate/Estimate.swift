@@ -5,8 +5,10 @@ import Foundation
 /// `EstimateOnAccount` turns it into shares of an account's limits, and `EstimateText` says it.
 ///
 /// The whole engine in one place reads: `takeoff/` is what goes in, `rates/` is what the person's record says of agents and
-/// sessions, and how far its past bodies of work fell from that, `price/` is the arithmetic of a line, and `Estimator` puts
+/// sessions, and how far its past bodies of work and its past estimates fell from what was said of them, `price/` is the arithmetic of a line, and `Estimator` puts
 /// the three together. `EstimateScore` says how near all of it comes on a record.
+///
+/// Before a layout has sizes, `Yardsticks` says what each line is measured against, for whoever writes them.
 ///
 /// An estimate is asked for again in three ways. `Comparison` sets a second layout of the same work beside the first. What is kept of
 /// one is a `KeptEstimate`, `EstimateWork` finds the runs that are its work, and `EstimateReading` says it anew while they run.
@@ -20,10 +22,8 @@ public struct Estimate: Sendable {
     let notCounted: NotCounted
     /// The session that asked, when it is known.
     let session: CallingSession?
-    /// What past bodies of work say of the level and the range.
+    /// What past bodies of work and past estimates say of the level and the range.
     let learned: Learned
-    /// How many of the bodies that set the range were held by one made that way.
-    let held: Int
     /// How many times the likely figure each of the draws takes.
     let misses: [Double]
 
@@ -51,7 +51,7 @@ public struct Estimate: Sendable {
     /// What a line's figure stands on, or why it has none.
     public enum Basis: Sendable {
         case agents(OnAgents)
-        case session(OnJob)
+        case session(OnRequests)
         case handling(OnHabits)
         case later(rate: Double)
         case none(Missing)
@@ -61,6 +61,8 @@ public struct Estimate: Sendable {
     public struct OnAgents: Sendable {
         let family: FanOut.Family, effort: FanOut.Effort
         let usual: UsualAgent
+        /// The stretch of work that the usual one leans on, when one holds so much of it.
+        let oneStretch: Ladder.OneStretch?
         /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs. The level that
         /// past bodies of work set, and what is allowed for a size, are in each of its amounts.
         let given: OneAgent
@@ -73,14 +75,16 @@ public struct Estimate: Sendable {
         let isReadingMeasured: Bool
     }
 
-    /// The session's own work, as so many jobs of a usual agent on the context the session holds.
-    public struct OnJob: Sendable {
-        let usual: UsualAgent, isEveryModel: Bool
+    /// The session's own work, as so many of its own requests: those that a usual agent makes, times the size.
+    public struct OnRequests: Sendable {
+        /// Of one usual agent, and what so many of the session's take.
+        let usual: Ladder.Requests, usualUnits: Double
         let session: CallingSession
         let size: Takeoff.Size
-        /// What the session's context adds to one job. The level and what is allowed for the size are in it, as in `given`.
-        let context: Double
-        let given: OneAgent
+        /// What is read past what so many requests bring in anyway. What is allowed for the size is in it.
+        let reads: Double
+        /// The tokens that the work leaves in the session's context, allowed for as the figure is. Nil when no turn says how a context grows.
+        let leaves: Double?
         /// Whether any of what it reads could be measured.
         let isReadingMeasured: Bool
     }
@@ -104,7 +108,7 @@ public struct Estimate: Sendable {
         case noSize
         /// The calling session is not known.
         case noSession
-        /// Too few turns of sessions, and too few agents to take a session's job from.
+        /// Too few turns of sessions, and too few agents that say their requests.
         case tooFewTurns
         case tooFewAgents
 

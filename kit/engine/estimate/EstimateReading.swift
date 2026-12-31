@@ -11,8 +11,8 @@ struct EstimateReading {
     let work: EstimateWork
     /// In the kept estimate's order.
     let lines: [Line]
-    /// The range that a layout of as many agents as have not ended gets today, and how many past bodies one made that way held.
-    let learned: Learned, held: Int
+    /// What a layout gets today, whose range lies here on what has not ended: what a layout did not know is still ahead of it.
+    let learned: Learned
     /// How many times the likely figure of what has not ended each draw takes.
     let misses: [Double]
 
@@ -35,22 +35,12 @@ struct EstimateReading {
         var hasEnded: Bool { rest.map { $0.likely.values.allSatisfy { $0 == 0 } && $0.drawn.isEmpty } ?? false }
     }
 
-    /// - `past`: how far past bodies of work fell from what was said of them, as the record has it now.
-    init(_ work: EstimateWork, past: PastMisses, at now: Date) {
-        self.work = work
+    init(_ work: EstimateWork, _ learned: Learned) {
+        (self.work, self.learned, misses) = (work, learned, Draws.misses(learned.ofLayout))
         let kept = work.kept
         var lines = kept.lines.indices.map { Self.line($0, of: work) }
         for place in lines.indices where kept.lines[place].who == .askedLater { lines[place] = Self.later(place, of: work, lines) }
         self.lines = lines
-
-        // The agents that a past body of work would count: `Takeoff.agentsOfBodies`, of those that have not ended.
-        let open = lines.reduce(0.0) { sum, line in
-            guard let agents = kept.lines[line.place].agents, agents.again == nil, agents.kind != .pane, agents.to.map({ kept.lines[$0].agents?.kind == .pane }) ?? true else { return sum }
-            return sum + Double(line.running) + line.toCome.middle
-        }
-        learned = past.learned(for: open, at: now)
-        held = learned.rangeStandsOn.map { past.held($0.size, at: now) } ?? 0
-        misses = Draws.misses(learned)
     }
 
     private static func line(_ place: Int, of work: EstimateWork) -> Line {

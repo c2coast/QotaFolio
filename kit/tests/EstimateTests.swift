@@ -17,14 +17,13 @@ struct EstimateTests {
         #expect(estimate.lines.map(\.line) == ["builders", .handling])
     }
 
-    /// The session's six jobs, each an agent's 0.8036 and 20 requests that re-read 180,000 tokens more than an agent starts
-    /// with, 0.72, are 9.1416. Six builders are 4.8216. With six briefs, 0.12, and six reports, 3,000 × 8 and 3,000 × 8 × 0.2
-    /// a million, the session's part is 0.16 + 1.056 + 0.0288. A size is counted at 0.8 of what it says: the first is 7.31328,
-    /// and builders with a size of 1 are 3.85728.
+    /// The session's six jobs are 20 requests each, as many as an agent makes, at 0.066: 7.92. Six builders are 4.8216. With six
+    /// briefs, 0.12, and six reports, 3,000 × 8 and 3,000 × 8 × 0.2 a million, the session's part is 0.16 + 1.056 + 0.0288. A size
+    /// is counted at 0.8 of what it says: the first is 6.336, and builders with a size of 1 are 3.85728.
     @Test func `the same work cut two ways`() throws {
         let itself = #"{"id": "stories", "does": "draws six stories", "session": {"size": {"assumed": 6, "why": "six stories, each like a builder's"}}}"#
         let one = try EstimateWorld.worked().estimate(EstimateWorld.layout(itself))
-        #expect(isNear(try one.units("stories"), 7.31328))
+        #expect(isNear(try one.units("stories"), 6.336))
         #expect(one.lines.count == 1)
         let six = try EstimateWorld.worked().estimate(EstimateWorld.layout(EstimateWorld.builders(6)))
         #expect(isNear(try six.units("builders"), 4.8216))
@@ -163,22 +162,59 @@ struct EstimateTests {
         #expect(isNear(try world.estimate(EstimateWorld.layout(script)).units(.handling), 0.0075 + 0.01075))
     }
 
-    /// The session is on Fable, of which no agent is on record. Its job is the usual agent of every model at Fable's price:
-    /// 77,000 × 10, 893,000 × 0.2 and 12,000 × 40 a million, 0.77 + 0.1786 + 0.48, and the context, 20 × 180,000 × 0.2 a million. A size is
-    /// counted at 0.8.
-    @Test func `a session whose model no agent ran on takes a job of every model at its own price`() throws {
+    static func itself(_ size: Double, _ more: String = "") -> String {
+        #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": \#(size), "why": "one story"}\#(more)}}"#
+    }
+
+    /// Size 2 is 40 requests, which write 80,000 tokens to the cache anyway: 40 × 0.066 × 0.8 = 2.112 units. Files of 120,000 tokens are 40,000
+    /// past that: 0.32 written for the hour, and 0.16 read again by 20 requests, at 0.8. Files of a gigabyte count as 200,000: 1.6 + 0.8.
+    @Test(arguments: [(320_000, 2.112), (480_000, 2.112 + 0.384), (1_000_000_000, 2.112 + 1.92)])
+    func `what a session reads counts past what so many requests bring in`(bytes: Int, units: Double) throws {
+        var world = EstimateWorld.worked()
+        world.files["/w/docs.md"] = .file(bytes: bytes)
+        #expect(isNear(try world.estimate(EstimateWorld.layout(Self.itself(2, #", "reads": ["/w/docs.md"]"#))).units("stories"), units))
+    }
+
+    /// The eight turns on record are at high, and those at max write 12,000 tokens at each request. With ten of them a request at max is 0.04 + 0.096 +
+    /// 0.01 = 0.146. With nine every turn speaks: (8 × 2,000 + 9 × 12,000) / 17 = 7,294 tokens, 0.0584. No agent ran at max, so the requests are
+    /// the 20 at high. The session's part while agents run is of every turn either way: with ten, (16 + 120) / 18 = 7,556 tokens, 0.0604.
+    @Test(arguments: [(9, 0.05 + 124_000 / 17 * 8e-6), (10, 0.146)])
+    func `a session's request is that of its own effort from ten turns on`(turns: Int, request: Double) throws {
+        var world = EstimateWorld.worked()
+        world.turns(turns, "claude-opus-5-6", "max", written: 12_000)
+        world.session = CallingSession(model: "claude-opus-5-6", effort: .max, context: 200_000)
+        #expect(isNear(try world.estimate(EstimateWorld.layout(Self.itself(1))).units("stories"), 0.8 * 20 * request))
+        let every = 0.05 + Double(16_000 + turns * 12_000) / Double(8 + turns) * 8e-6
+        let script = EstimateWorld.line("script", #""model": "opus", "effort": "high", "count": {"counted": 40}, "kind": "workflow""#)
+        #expect(isNear(try world.estimate(EstimateWorld.layout(script)).units(.handling), 0.04 + every))
+    }
+
+    @Test func `with four turns of sessions, or four agents that say their requests, a session's own work has no figure`() throws {
+        var world = EstimateWorld()
+        world.agents(10)
+        world.turns(4)
+        world.account("Personal")
+        #expect(try world.said(EstimateWorld.layout(Self.itself(1))).contains { $0.contains("fewer than five turns of your sessions are on record") })
+        world.runs.removeAll { $0.kind == .subagent }
+        world.turns(1)
+        world.agents(4)
+        #expect(try world.said(EstimateWorld.layout(Self.itself(1))).contains { $0.contains("fewer than five agents have their requests on record") })
+    }
+
+    /// The session is on Fable, of which no agent is on record, so it makes the 20 requests of the usual agent of every model. At Fable's price each is 200,000 ×
+    /// 0.2, 2,000 × 16 and 500 × 40 a million: 0.092. A size is counted at 0.8.
+    @Test func `a session whose model no agent ran on makes the requests of every model's, at its own price`() throws {
         var world = EstimateWorld.worked()
         world.session = CallingSession(model: "claude-fable-5-2", effort: .high, context: 200_000)
-        let itself = #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": 1, "why": "one story"}}}"#
-        #expect(isNear(try world.estimate(EstimateWorld.layout(itself)).units("stories"), 0.8 * (1.4286 + 0.72)))
+        #expect(isNear(try world.estimate(EstimateWorld.layout(Self.itself(1))).units("stories"), 0.8 * 20 * 0.092))
     }
 
     // MARK: - The range
 
-    /// The whole is 6.8948 units, 1.379 percent of a week where a point costs 5. Half of it is 0.69 and twice 2.76.
-    @Test func `one layout is priced the same twice, from half to twice`() throws {
+    /// The whole is 6.8948 units, 1.379 percent of a week where a point costs 5. From 0.317 to 3.46 times are 0.437 and 4.77.
+    @Test func `one layout is priced the same twice`() throws {
         let world = EstimateWorld.worked(), layout = try EstimateWorld.layout(EstimateWorld.builders())
         #expect(world.text(layout) == world.text(layout))
-        #expect(world.said(layout)[3].hasPrefix("Weekly, takes about 1.4% (0.7 to 2.8%)."))
+        #expect(world.said(layout)[3].hasPrefix("Weekly, takes about 1.4% (0.4 to 5%)."))
     }
 }

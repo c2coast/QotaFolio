@@ -9,7 +9,7 @@ import Store
 enum EstimateTool {
     static let usage = """
         usage: tools/estimate <layout.json> --record <record.json | history.sqlite>
-                              [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--perf]
+                              [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--yardsticks | --perf]
                tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account]
                               [--session "<model> <effort> <tokens of context>"]
                tools/estimate --score <record.json | history.sqlite>
@@ -23,7 +23,7 @@ enum EstimateTool {
             print(try await World.score(of: URL(filePath: arguments[1])).text)
             return
         }
-        var layout: String?, beside: String?, record: String?, said: String?, isPerf = false
+        var layout: String?, beside: String?, record: String?, said: String?, isPerf = false, isMeasured = false
         var since: String?, loop: String?, isOver = false
         while !arguments.isEmpty {
             let argument = arguments.removeFirst()
@@ -35,12 +35,13 @@ enum EstimateTool {
             case "--of" where !arguments.isEmpty: loop = arguments.removeFirst()
             case "--account": isOver = true
             case "--perf": isPerf = true
+            case "--yardsticks": isMeasured = true
             case _ where !argument.hasPrefix("--") && layout == nil: layout = argument
             default: fail(usage, status: 64)
             }
         }
         // An estimate is asked for again by its moment and its loop, and not beside another layout.
-        guard let layout, let record, (since == nil) == (loop == nil), since != nil ? beside == nil && !isPerf : !isOver else { fail(usage, status: 64) }
+        guard let layout, let record, (since == nil) == (loop == nil), since != nil ? beside == nil && !isPerf && !isMeasured : !isOver, !(isPerf && isMeasured) else { fail(usage, status: 64) }
         let moment = since.map(moment)
         let first = try Layout(layout), changed = try beside.map(Layout.init)
         let paths = first.takeoff.paths + (changed?.takeoff.paths ?? [])
@@ -51,6 +52,8 @@ enum EstimateTool {
             try perf(first, changed, world)
         } else if let moment, let loop {
             print(world.answer(first.takeoff, since: moment, of: loop, isOver: isOver))
+        } else if isMeasured, let yardsticks = changed.map({ world.yardsticks($0.takeoff, beside: first.takeoff) }) ?? world.yardsticks(first.takeoff, beside: nil) {
+            print(yardsticks)
         } else {
             print(changed.map { world.answer(first.takeoff, beside: $0.takeoff) } ?? world.answer(first.takeoff))
         }

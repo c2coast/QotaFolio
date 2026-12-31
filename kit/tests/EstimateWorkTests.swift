@@ -68,7 +68,7 @@ struct EstimateWorkTests {
         for (value, by) in [(line.countedAs, 3.2), (line.usual, 0.8036), (line.beside, 0.1664), (line.took, 4.19008)] { #expect(isNear(try #require(value), by)) }
         #expect(isNear(try #require(line.cameTo), 2.4))
         #expect(isNear(try #require(kept.lines[0].one?[.opus]), 3.2 * 0.8036 + 0.1664))
-        #expect(abs(kept.ends.lowerBound - 0.5) < 0.001 && abs(kept.ends.upperBound - 2) < 0.004)
+        #expect(abs(kept.ends.lowerBound - 0.317) < 0.001 && abs(kept.ends.upperBound - 3.46) < 0.005)
         #expect(kept.lines[1].requests == 8)
     }
 
@@ -82,6 +82,34 @@ struct EstimateWorkTests {
         let lines = world.account(kept, at: 120).lines
         #expect(isNear(lines[0].level, 0.5) && lines[1].level == 1)
         for line in lines { #expect(isNear(try #require(line.cameTo), 2)) }
+    }
+
+    /// The worked account of `EstimateReadingTests`: 8.45 units where 6.8948 were said. The last agent ended at 61, so at 70 it is not over. Scouts that never ran stay in what
+    /// was said: 2 × 0.8036 / 3.24 for two at low, two steps under high, and with nine agents the session's part is 1.3192. Work of the session's own is on neither side,
+    /// 6.336 units here, nor are its own turns when no turn of it is on record.
+    @Test func `what an estimate says to the next ones when its work has ended`() throws {
+        let before = EstimateWorld.unlearned(), world = EstimateReadingTests.ended(), usual = try before.kept(EstimateWorld.layout(EstimateWorld.builders()))
+        let ended = try #require(world.account(usual, at: 78).ended)
+        #expect(isNear(ended.said, 6.8948) && isNear(ended.took, 8.45) && ended.ends == usual.ends && ended.endedAt == EstimateWorld.time(61))
+        #expect(world.account(usual, at: 70).ended == nil)
+        let scouts = EstimateWorld.line("scouts", #""model": "opus", "effort": "low", "count": {"counted": 2}"#)
+        let more = try #require(try world.account(before.kept(EstimateWorld.layout(EstimateWorld.builders(), scouts, ComparisonTests.drawnHere)), at: 78).ended)
+        #expect(isNear(more.said, 5.6252 + 1.6072 / 3.24 + 1.3192) && isNear(more.took, 8.45))
+        var silent = world
+        silent.runs.removeAll { $0.agent == "c" }
+        let without = try #require(silent.account(usual, at: 78).ended)
+        #expect(isNear(without.said, 5.6252) && isNear(without.took, 7.05))
+    }
+
+    /// One runs, or none was launched, or no line has a figure.
+    @Test func `an estimate whose agents still run, one that launched nothing and one that said nothing teach nothing`() throws {
+        let kept = try EstimateWorld.unlearned().kept(EstimateWorld.layout(EstimateWorld.builders()))
+        #expect(EstimateReadingTests.begun().account(kept, at: 29).ended == nil)
+        #expect(EstimateWorld.unlearned().account(kept, at: 600).ended == nil)
+        var empty = EstimateWorld()
+        let unsaid = try empty.kept(EstimateWorld.layout(EstimateWorld.builders()))
+        empty.launch("one", taking: 1, at: 1)
+        #expect(empty.account(unsaid, at: 600).ended == nil)
     }
 
     // MARK: - Which line

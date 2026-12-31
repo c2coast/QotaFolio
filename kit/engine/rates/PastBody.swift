@@ -10,7 +10,7 @@ import Foundation
 struct PastBody: Sendable {
     /// In the order they started.
     private(set) var agents: [PastWork]
-    /// Whether an agent is the lead. No body has one, and the score's launches may.
+    /// Whether an agent is the lead. No body has one, and a stretch or one of the score's launches may.
     let isNested: Bool
     /// The first agent's id, which orders two that ended at once.
     private let first: String
@@ -27,8 +27,12 @@ struct PastBody: Sendable {
         (agents, isNested, first, endedAt) = ([agent.launch], agent.isNested, agent.id, agent.launch.endedAt)
     }
 
-    static func bodies(of past: PastAgents) -> [PastBody] {
-        cut(past.agents.filter { !$0.isNested }) { body, next in next.startedAt.timeIntervalSince(body.endedAt) > quiet }
+    static func bodies(of past: PastAgents) -> [PastBody] { stretches(of: past.agents.filter { !$0.isNested }) }
+
+    /// The stretches of work that these agents were: what one loop, a session or an agent, launched until ten quiet minutes. A body is the
+    /// stretch of a lead.
+    static func stretches(of agents: [PastAgent]) -> [PastBody] {
+        cut(agents) { stretch, next in next.startedAt.timeIntervalSince(stretch.endedAt) > quiet }
     }
 
     /// Each lead's launches in the order they started, cut before each that opens the next piece. By their end, oldest first.

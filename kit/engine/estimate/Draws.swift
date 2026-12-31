@@ -1,13 +1,13 @@
 import Foundation
 
-/// The draws a range is read from. Each has one miss for the whole work, a percentile of what past bodies of work missed by,
+/// The draws a range is read from. Each has one miss for the whole work, a percentile of what past work missed by,
 /// and a count for every number not known yet. They are evenly spaced quantiles in an order that a fixed generator gives, so
 /// one layout is priced the same twice, and another can be priced on the same draws.
 enum Draws {
     static let count = 2000
 
     /// How many times the likely figure each draw takes.
-    static func misses(_ learned: Learned) -> [Double] { shares.map(learned.times) }
+    static func misses(_ width: Width) -> [Double] { shares.map(width.times) }
 
     private static let shares = shuffled(quantiles, seed: 0x71_6f_74_61)
 

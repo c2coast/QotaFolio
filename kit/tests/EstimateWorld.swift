@@ -19,6 +19,8 @@ struct EstimateWorld {
     var rows: [AgentRun] = []
     var runs: [Run] = []
     var files: [String: NamedFiles.Found] = [:]
+    /// The estimates whose work has ended.
+    var ended: [EndedEstimate] = []
     var session: CallingSession? = CallingSession(model: "claude-opus-5-6", effort: .high, context: 200_000)
 
     /// The record of the page's worked case: ten Opus agents at high, all alike, whose session made four requests until each
@@ -35,7 +37,7 @@ struct EstimateWorld {
     }
 
     /// The same with its ten agents out at once. They are then one body of work with nothing before it to be said from, so no past
-    /// body sets a level or a range: every range is from half to twice. The four requests for each agent are the assumed ones.
+    /// body sets a level or a range: every range is from 0.317 to 3.46 times the likely figure, as `RangeTests` works out. The four requests for each agent are the assumed ones.
     static func unlearned() -> EstimateWorld {
         var world = worked()
         for place in world.runs.indices where world.runs[place].kind == .subagent {
@@ -109,11 +111,16 @@ struct EstimateWorld {
         for lead in 0..<10 { body("l\(lead)", at: -20_000, taking: [0.5, 0.5, 0.5]) }
     }
 
-    /// Turns of sessions, of four requests, each of which writes 2,000 tokens to the hour's cache and says 500.
-    mutating func turns(_ count: Int) {
+    /// Estimates whose work took so many times what was said, a unit each, with a range of 0.3 to 3.5 times.
+    mutating func estimates(_ took: [Double]) {
+        ended += took.enumerated().map { EndedEstimate(endedAt: Self.time(Double($0 - 10_000)), said: 1, took: $1, ends: 0.3...3.5)! }
+    }
+
+    /// Turns of sessions, of four requests, each of which writes 2,000 tokens to the hour's cache and says 500, and leaves 1,500 in the context.
+    mutating func turns(_ count: Int, _ model: String = "claude-opus-5-6", _ effort: String = "high", written: Int = 2000) {
         for place in 0..<count {
-            runs.append(Self.run("m\(place)", "c", .main, .person, parent: nil, "claude-opus-5-6", "high", type: nil, at: Double(place * 30 - 5000), minutes: 5, requests: 4,
-                                 context: (100_000, 106_000), tokens: Run.Tokens(input: 0, written5m: 0, written1h: 8000, read: 412_000, output: 2000),
+            runs.append(Self.run("m\(runs.count)", "c", .main, .person, parent: nil, model, effort, type: nil, at: Double(place * 30 - 5000), minutes: 5, requests: 4,
+                                 context: (100_000, 104_500), tokens: Run.Tokens(input: 0, written5m: 0, written1h: 4 * written, read: 412_000, output: 2000),
                                  outcome: .answer, session: nil))
         }
     }
@@ -180,11 +187,16 @@ struct EstimateWorld {
     var record: WorkRecord { WorkRecord(spend: spend.sorted { $0.at < $1.at }, runs: rows, readings: readings.map { $0.map(\.reading) }) }
 
     func estimate(_ takeoff: Takeoff) -> Estimate {
-        Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, at: Self.now)
+        Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, ended: ended, at: Self.now)
+    }
+
+    /// What the lines without a size are measured against, or nil when the layout is to be priced.
+    func yardsticks(_ takeoff: Takeoff, beside first: Takeoff? = nil) -> String? {
+        Yardsticks(of: takeoff, beside: first, files: NamedFiles(files), session: session, runs: runs, record: record, at: Self.now).map(YardstickText.text)
     }
 
     func comparison(_ first: Takeoff, _ changed: Takeoff) throws(Comparison.Unlike) -> Comparison {
-        try Comparison(of: first, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, at: Self.now)
+        try Comparison(of: first, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, ended: ended, at: Self.now)
     }
 
     func text(_ takeoff: Takeoff) -> String {

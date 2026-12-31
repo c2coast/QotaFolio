@@ -32,7 +32,7 @@ struct EstimateOnAccount {
     /// known yet, times the top of the range, less what it takes at the lowest, times the bottom. The largest, and the second
     /// when it is at least half as large.
     var movers: [Int] {
-        let range = estimate.learned.range
+        let range = estimate.learned.ofLayout.ends
         let swings = figured.map { place in
             let spread = estimate.lines[place].spread!
             return (place, swing: (ofWeek(spread.high) ?? 0) * range.upperBound - (ofWeek(spread.low) ?? 0) * range.lowerBound)

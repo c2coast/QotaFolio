@@ -9,6 +9,9 @@ public struct Comparison: Sendable {
     let first: Estimate, changed: Estimate
     /// The first's lines in its order, then those that only the changed one has.
     let pairs: [Pair]
+    /// How many times the likely figure each draw takes when usual agents alone miss. What no plan knew of a work falls on both layouts
+    /// of it, so it says nothing of their order.
+    let missesOfAgents: [Double]
     private let estimator: Estimator
 
     enum Side: CaseIterable {
@@ -22,15 +25,18 @@ public struct Comparison: Sendable {
         subscript(_ side: Side) -> Int? { side == .first ? first : changed }
     }
 
-    /// Prices both. What is refused is said before anything is read.
+    /// Prices both. A line of the changed one that is as it was and says no size has that of the first. What is refused is said before anything is read.
     ///
     /// - `files`: what the caller measured at the paths of both.
     /// - `runs` and `record`: of the thirty days before `now`.
+    /// - `ended`: this person's earlier estimates whose work has ended. Empty when none is kept.
     public init(
-        of first: Takeoff, beside changed: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, at now: Date
+        of first: Takeoff, beside changed: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], at now: Date
     ) throws(Unlike) {
-        if let unlike = Unlike(first, changed) { throw unlike }
-        estimator = Estimator(files, session, runs, record, at: now)
+        let changed = StandingLines(changed, beside: first, in: session).takeoff
+        if let unlike = Unlike(first, changed, in: session) { throw unlike }
+        estimator = Estimator(files, session, runs, record, ended, at: now)
+        missesOfAgents = Draws.misses(estimator.learned.ofAgents)
         (self.first, self.changed) = (estimator.estimate(first), estimator.estimate(changed))
         pairs = Self.pairs(self.first.takeoff, self.changed.takeoff)
     }
@@ -51,7 +57,7 @@ public struct Comparison: Sendable {
     /// figures alone can differ.
     func isSameWork(_ pair: Pair) -> Bool {
         guard let first = line(pair, .first), let changed = line(pair, .changed) else { return false }
-        return first.isSameWork(as: changed)
+        return first.isSameWork(as: changed, in: estimator.session)
     }
 
     /// The same work, and as much of it. An added line is the same when it has a figure in both and the two are equal: one that nothing
@@ -68,13 +74,13 @@ public struct Comparison: Sendable {
 
     /// The model and the effort that work in a line, those of the session in one of its own. None in an added line.
     func model(_ line: Takeoff.Line) -> Model? {
-        switch line.work {
-        case .agents(let agents):
-            guard let family = agents.model ?? estimator.session?.family, let effort = agents.effort ?? estimator.session?.effort else { return nil }
-            return Model(family: family, effort: effort)
-        case .session: return estimator.session.map { Model(family: $0.family, effort: $0.effort) }
-        case .added: return nil
-        }
+        line.asked(in: estimator.session).map { Model(family: $0.family, effort: $0.effort) }
+    }
+
+    /// Whether a part says one size in both and another usual agent stands behind it in each, of a model, an effort or a type of its own.
+    func isOfAnotherUsual(_ pair: Pair) -> Bool {
+        guard let first = line(pair, .first), let changed = line(pair, .changed), let size = first.size, size == changed.size, changed.saysSize == true else { return false }
+        return first.asked(in: estimator.session) != changed.asked(in: estimator.session)
     }
 
     struct Model: Hashable { let family: FanOut.Family, effort: FanOut.Effort }
@@ -84,15 +90,15 @@ public struct Comparison: Sendable {
     /// What each line of one side takes when one of them is of another size. No draw is made for it.
     func likely(_ side: Side, _ place: Int, ofSize times: Double) -> [[FanOut.Family: Double]?] {
         var takeoff = self[side].takeoff
-        takeoff.lines[place] = takeoff.lines[place].ofSize(times)
+        takeoff.lines[place] = takeoff.lines[place].of(Takeoff.Size(times: times, why: ""))
         return estimator.likely(takeoff)
     }
 
     /// What the usual agent of a line's own model took, and what its tokens would take on the model that works there as changed. Nil
     /// for two of one model, and when fewer than five agents of the first's say their tokens.
     func sameTokens(_ pair: Pair) -> (here: [FanOut.Family: Double], there: [FanOut.Family: Double])? {
-        guard let line = line(pair, .first), let here = model(line), let there = self.line(pair, .changed).flatMap(model), here.family != there.family else { return nil }
-        return estimator.sameTokens(line, as: here, on: there.family).map { ([here.family: $0.here], [there.family: $0.there]) }
+        guard let here = line(pair, .first)?.asked(in: estimator.session), let there = line(pair, .changed).flatMap(model), here.family != there.family else { return nil }
+        return estimator.ladder.sameTokens(here, on: there.family, at: estimator.prices.price(of: there.family)).map { ([here.family: $0.here], [there.family: $0.there]) }
     }
 }
 
@@ -103,11 +109,11 @@ extension Comparison {
     public struct Unlike: Error, Equatable, CustomStringConvertible {
         public let description: String
 
-        init?(_ first: Takeoff, _ changed: Takeoff) {
+        init?(_ first: Takeoff, _ changed: Takeoff, in session: CallingSession?) {
             var sized: [String] = [], unsized: [String] = []
             for pair in Comparison.pairs(first, changed) {
                 let lines = [(pair.first.map { first.lines[$0] }, " in the first"), (pair.changed.map { changed.lines[$0] }, " as changed")]
-                if let one = lines[0].0, let other = lines[1].0, one.isSameWork(as: other), one.isSameCount(as: other) { continue }
+                if let one = lines[0].0, let other = lines[1].0, one.isSameWork(as: other, in: session), one.isSameCount(as: other) { continue }
                 let says = lines.compactMap { line, side in line.flatMap(\.saysSize).map { (saysSize: $0, side: side) } }
                 // One name is enough for a line that is alike in both.
                 let isTwice = says.count == 2 && says[0].saysSize != says[1].saysSize
@@ -127,43 +133,8 @@ extension Comparison {
 private extension Takeoff.Line {
     /// Whether one agent of the line comes to what one of the other does. Why a size was said does not count, nor what the line
     /// `does`, nor who reads its reports.
-    func isSameWork(as other: Takeoff.Line) -> Bool {
-        switch (work, other.work) {
-        case (.agents(let a), .agents(let b)):
-            a.model == b.model && a.effort == b.effort && a.type == b.type && a.kind == b.kind && a.size?.times == b.size?.times && a.carries == b.carries
-                && a.reads == b.reads && a.again == b.again && a.minutes == b.minutes
-                && a.count.three.map(a.times) == b.count.three.map(b.times)
-        case (.session(let a), .session(let b)): a.size?.times == b.size?.times && a.brief == b.brief && a.reads == b.reads
-        case (.added, .added): true
-        default: false
-        }
-    }
-
-    func isSameCount(as other: Takeoff.Line) -> Bool {
-        agents.map { [$0.count.lowest, $0.count.highest] } == other.agents.map { [$0.count.lowest, $0.count.highest] }
-    }
-
-    /// Whether work that a size is asked of says one. Nil for a message and an added line, of which none is.
-    var saysSize: Bool? {
-        switch work {
-        case .agents(let agents): agents.again == nil ? agents.size != nil : nil
-        case .session(let own): own.size != nil
-        case .added: nil
-        }
-    }
-
-    func ofSize(_ times: Double) -> Takeoff.Line {
-        let size = Takeoff.Size(times: times, why: "")
-        func with(_ work: Takeoff.Work) -> Takeoff.Line { Takeoff.Line(id: id, does: does, quote: quote, work: work) }
-        switch work {
-        case .agents(var agents):
-            agents.size = size
-            return with(.agents(agents))
-        case .session(var own):
-            own.size = size
-            return with(.session(own))
-        case .added: return self
-        }
+    func isSameWork(as other: Takeoff.Line, in session: CallingSession?) -> Bool {
+        size == other.size && isGivenAs(other, in: session) && agents.map { $0.count.three.map($0.times) } == other.agents.map { $0.count.three.map($0.times) }
     }
 }
 

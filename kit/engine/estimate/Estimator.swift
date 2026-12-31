@@ -6,10 +6,11 @@ extension Estimate {
     /// - `files`: what the caller measured at `takeoff.paths`.
     /// - `session`: the calling session, or nil when it is not known.
     /// - `runs` and `record`: of the thirty days before `now`.
+    /// - `ended`: this person's earlier estimates whose work has ended. Empty when none is kept.
     public init(
-        of takeoff: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, at now: Date
+        of takeoff: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], at now: Date
     ) {
-        self = Estimator(files, session, runs, record, at: now).estimate(takeoff)
+        self = Estimator(files, session, runs, record, ended, at: now).estimate(takeoff)
     }
 }
 
@@ -23,19 +24,17 @@ struct Estimator: Sendable {
     /// Whether past agents, and panes, wrote more to the hour's cache than to the five minutes'.
     let agentsWriteHour: Bool, panesWriteHour: Bool
     let laterRate: Double?
-    let pastMisses: PastMisses
-    /// What an agent that has not run yet is multiplied by, in every layout.
-    let level: Double
+    /// The same for every layout.
+    let learned: Learned
     let now: Date
 
-    init(_ files: NamedFiles, _ session: CallingSession?, _ runs: [Run], _ record: WorkRecord, at now: Date) {
+    init(_ files: NamedFiles, _ session: CallingSession?, _ runs: [Run], _ record: WorkRecord, _ ended: [EndedEstimate], at now: Date) {
         (self.files, self.session, self.now) = (files, session, now)
         prices = ModelPrices(runs, record.runs)
         past = PastAgents(runs, record.runs, prices: prices, at: now)
-        habits = SessionHabits(runs, past)
+        habits = SessionHabits(runs, past, prices)
         ladder = Ladder(past)
-        pastMisses = PastMisses(PastBody.bodies(of: past), ladder)
-        level = pastMisses.learned(for: 0, at: now).level
+        learned = PastMisses(PastBody.bodies(of: past), ladder).learned(with: ended, at: now)
         func writeHour(_ work: [PastWork]) -> Bool {
             work.reduce(0) { $1.shape!.turns.reduce($0) { $0 + $1.tokens.written1h - $1.tokens.written5m } } > 0
         }
@@ -49,13 +48,12 @@ struct Estimator: Sendable {
         let sized = sized(all)
         // Nothing is asked later of agents that nothing sizes.
         all.lines.removeAll { line in !sized.contains { $0.line == line.id } }
-        let learned = pastMisses.learned(for: takeoff.agentsOfBodies, at: now)
         return Estimate(
             at: now, takeoff: all, lines: sized,
             notCounted: Estimate.NotCounted(
                 unmeasured: unmeasured(all), unnamed: files.files(under: all.source, besides: all.lines.flatMap(\.paths)),
                 nested: all.lines.contains { $0.agents?.to != nil } || all.lines.allSatisfy { $0.agents == nil } ? nil : past.nestedShare),
-            session: session, learned: learned, held: learned.rangeStandsOn.map { pastMisses.held($0.size, at: now) } ?? 0, misses: Draws.misses(learned))
+            session: session, learned: learned, misses: Draws.misses(learned.ofLayout))
     }
 
     /// What each line of a layout is likely to take, in its order, and nothing of its range. `takeoff` has its added lines.
@@ -146,7 +144,7 @@ struct Estimator: Sendable {
     /// What one agent of a line is multiplied by, with all that it is given, before any agent of the line has ended. `isLevelled`:
     /// whether past bodies of work say anything of such a line.
     private func correction(isLevelled: Bool, size: Takeoff.Size?) -> Double {
-        (isLevelled ? level : 1) * (size == nil ? 1 : Learned.sizeCorrection)
+        (isLevelled ? learned.level : 1) * (size == nil ? 1 : Learned.sizeCorrection)
     }
 
     private func size(_ agents: Takeoff.Agents) -> (Estimate.Basis, Work?) {
@@ -162,7 +160,7 @@ struct Estimator: Sendable {
         guard let usual = ladder.usual(asked) else {
             return (.none(.tooFew(family, of: asked.of == .message ? .messages : isPane ? .panes : .agents, shortest: asked.shortest)), nil)
         }
-        return (.agents(Estimate.OnAgents(family: family, effort: effort, usual: usual, given: given(usual, highest),
+        return (.agents(Estimate.OnAgents(family: family, effort: effort, usual: usual, oneStretch: ladder.oneStretch(behind: asked), given: given(usual, highest),
                                           beside: given(usual, agents.count.middle).beside,
                                           times: agents.times(agents.count.middle),
                                           isFromBriefs: agents.isFromBriefs,
@@ -173,21 +171,15 @@ struct Estimator: Sendable {
     private func size(_ own: Takeoff.OwnWork) -> (Estimate.Basis, Work?) {
         guard let size = own.size else { return (.none(.noSize), nil) }
         guard let session else { return (.none(.noSession), nil) }
-        let price = prices.price(of: session), requestPrice = prices.requestPrice(of: session), context = Double(session.context)
-        guard let (usual, isEveryModel) = ladder.job(for: session, at: price) else { return (.none(.tooFewAgents), nil) }
-        let read = files.tokens(of: own.reads)
-        let correction = correction(isLevelled: true, size: size)
-        let given = OneAgent(usual, times: size.times, inContext: context, read: read.tokens, at: price,
-                             requestsAt: requestPrice, isHour: agentsWriteHour) * correction
-        return (.session(Estimate.OnJob(usual: usual, isEveryModel: isEveryModel, session: session, size: size,
-                                        context: OneAgent.context(usual, context, at: requestPrice) * correction, given: given,
-                                        isReadingMeasured: read.isAnyMeasured)), .fixed(session.family, given.whole))
-    }
-
-    /// What the usual agent that a line stands on took, and what its tokens would take on another model.
-    func sameTokens(_ line: Takeoff.Line, as model: Comparison.Model, on family: Family) -> (here: Double, there: Double)? {
-        let asked = line.agents?.asked(model.family, model.effort) ?? Ladder.Asked(family: model.family, effort: model.effort, type: nil, of: .launch)
-        return ladder.sameTokens(asked, on: family, at: prices.price(of: family))
+        guard let usual = ladder.requests(like: session) else { return (.none(.tooFewAgents), nil) }
+        guard let turns = habits.turns(like: session) else { return (.none(.tooFewTurns), nil) }
+        let request = SessionRequest(turns, onContext: Double(session.context), at: prices.requestPrice(of: session)), read = files.tokens(of: own.reads)
+        // What past bodies took says nothing of a session's own work, so the level is not on it.
+        let count = size.times * usual.count, made = OwnRequests(count, of: request, read: read.tokens), correction = correction(isLevelled: false, size: size)
+        return (.session(Estimate.OnRequests(
+            usual: usual, usualUnits: usual.count * request.units, session: session, size: size, reads: made.reads * correction,
+            leaves: turns.grows.map { (count * $0 + made.readPast) * correction }, isReadingMeasured: read.isAnyMeasured)),
+            .fixed(session.family, (made.work + made.reads) * correction))
     }
 
     /// The first added line. The agents that report to the session go out in the launches that `after` makes. A line that
@@ -195,7 +187,7 @@ struct Estimator: Sendable {
     /// one launch, which goes out when the first of them does.
     private func handling(_ takeoff: Takeoff, _ counts: [Double]) -> (Estimate.Basis, Work?) {
         guard let session else { return (.none(.noSession), nil) }
-        guard let request = habits.request else { return (.none(.tooFewTurns), nil) }
+        guard let turns = habits.everyTurn else { return (.none(.tooFewTurns), nil) }
         var launches: [(key: [LineID?], launch: Handling.Launch)] = []
         for (place, line) in takeoff.lines.enumerated() {
             guard let agents = line.agents, agents.to == nil else { continue }
@@ -209,7 +201,8 @@ struct Estimator: Sendable {
                 place, habits.brief ?? 0, agents.returns.map { Double($0) / 4 } ?? (isWorkflow ? 0 : habits.report ?? 0),
                 isAlone: agents.arrive.map { $0 == .alone } ?? !habits.isTogether))
         }
-        let handling = Handling(launches.map(\.launch), context: Double(session.context), habits: habits, request: request, at: prices.requestPrice(of: session))
+        let request = SessionRequest(turns, onContext: Double(session.context), at: prices.requestPrice(of: session))
+        let handling = Handling(launches.map(\.launch), of: request, habits: habits)
         let agents = takeoff.lines.compactMap(\.agents).filter { $0.to == nil && $0.kind != .workflow }
         return (.handling(Estimate.OnHabits(
             handling: handling, family: session.family, requests: handling.requests(counts), launched: counts,
@@ -233,21 +226,9 @@ struct Estimator: Sendable {
     }
 }
 
-private extension Takeoff {
-    /// How many agents a past body of work would count, which chooses the bodies that set the range. An agent that another
-    /// agent launches is in no body, so a line whose `to` names agents is left out. A pane leads bodies, so one that names
-    /// panes counts.
-    var agentsOfBodies: Double {
-        lines.compactMap(\.agents).filter { agents in
-            agents.isLikePastBodies && agents.to.flatMap { self[$0]?.agents }.map { $0.kind == .pane } ?? true
-        }.reduce(0) { $0 + $1.count.middle }
-    }
-}
-
 extension Takeoff.Agents {
     /// Whether what past bodies took says anything of such agents, so that the level multiplies them: they are no panes and no
-    /// messages. Whether a body would count them too is another question, which `agentsOfBodies` answers: agents that agents
-    /// launch are levelled as a session's are, and not counted.
+    /// messages. Agents that agents launch are in no body, and are levelled as a session's are.
     var isLikePastBodies: Bool { again == nil && kind != .pane }
 
     /// What the ladder is asked for one of them, on the model and at the effort that the line has or takes from its session.
