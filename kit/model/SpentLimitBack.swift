@@ -1,9 +1,9 @@
 import Foundation
 
 /// That a limit which had reached 100 percent is back: the condition of the alert "a spent limit
-/// is back". The newest reading of one account reads the limit below 100, and the latest earlier
-/// reading that carries the limit read it at 100. With the same reset, a fall of a point or less is
-/// not back; `newest(in:)` says why.
+/// is back". The newest reading of one account reads the limit below 100, and is the first to find it
+/// back since a reading read it at 100. A dip of a point or less before the reset is not back, and the
+/// limit is still spent after it; `newest(in:)` says why.
 ///
 /// It is the account, the limit, the reset of the occurrence it was spent in, and how it came
 /// back, so one event is one value however often it is worked out, and two events are two: a

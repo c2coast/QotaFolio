@@ -62,19 +62,45 @@ struct SpentLimitBackTests {
     /// A week read at 100 on Tue 25 Nov 10:00 and resetting Wed 21:00, and the next reading that carries it. The
     /// expected value of each is worked out from what gives points back: a banked reset gives many, and a reset
     /// brings a new week.
-    @Test("From 100 with the same reset, a fall of a point is not back and a larger one is banked; at a reset any fall is back", arguments: [
+    @Test("From 100 before the reset, a fall of a point is not back and a larger one is; at a reset any fall is back", arguments: [
         ("a point, the same reset", 99, Record.moment(25, 10, 5), Record.moment(26, 21, 0), nil),
         ("more than a point, the same reset", 98.9, Record.moment(25, 10, 5), Record.moment(26, 21, 0), .banked),
         ("a point, a new reset time", 99, Record.moment(25, 10, 5), Record.moment(33, 21, 0), .reset),
         ("a point, the reset's time come", 99, Record.moment(26, 21, 0), Record.moment(26, 21, 0), .reset),
-    ] as [(String, Double, Date, Date, SpentLimitBack.How?)])
-    func fall(_ fall: String, to used: Double, at: Date, resets: Date, how: SpentLimitBack.How?) {
-        let until = ResetTime(Record.moment(26, 21, 0))
-        func reading(_ at: Date, _ used: Double, _ resets: ResetTime) -> Reading {
-            Reading(account: AccountID("S"), at: at, limits: [Limit(kind: .week, used: Percent(used)!, resets: resets)])
+        ("a point, no reset time", 99, Record.moment(25, 10, 5), nil, nil),
+        ("more than a point, no reset time", 98.9, Record.moment(25, 10, 5), nil, .reset),
+    ] as [(String, Double, Date, Date?, SpentLimitBack.How?)])
+    func fall(_ fall: String, to used: Double, at: Date, resets: Date?, how: SpentLimitBack.How?) {
+        let back = SpentLimitBack.newest(in: [Self.week(Record.moment(25, 10, 0), 100, Self.until), Self.week(at, used, resets)])
+        #expect(back == (how.map { [Self.back($0)] } ?? []))
+    }
+
+    /// The same week, read again and again: each reading's time that Wednesday, its percent and the reset it names, and what
+    /// that reading finds, or nil for nothing. 20:55 is before the week's reset, and 21:05 after it.
+    @Test("A week that dipped by a point is still spent, so what brings it back is found past the dip, once", arguments: [
+        ("a dip, then its reset", [(20, 45, 100, until, nil), (20, 50, 99, until, nil), (21, 5, 2, next, .reset), (21, 10, 2, next, nil)]),
+        ("a dip that names no reset time, then its reset", [(20, 45, 100, until, nil), (20, 50, 99, nil, nil), (21, 5, 2, next, .reset)]),
+        ("two readings of a dip, then a banked reset",
+         [(20, 40, 100, until, nil), (20, 45, 99, until, nil), (20, 50, 99, until, nil), (20, 55, 40, until, .banked)]),
+        ("a point down after its reset's time, read twice", [(20, 55, 100, until, nil), (21, 5, 99, until, .reset), (21, 10, 99, until, nil)]),
+        ("a week that never read 100", [(20, 45, 99, until, nil), (20, 50, 99, until, nil), (21, 5, 2, next, nil)]),
+    ] as [(String, [(Int, Int, Double, Date?, SpentLimitBack.How?)])])
+    func pastADip(_ story: String, _ rows: [(hour: Int, minute: Int, used: Double, resets: Date?, finds: SpentLimitBack.How?)]) {
+        let readings = rows.map { Self.week(Record.moment(26, $0.hour, $0.minute), $0.used, $0.resets) }
+        for (k, row) in rows.enumerated() {
+            #expect(SpentLimitBack.newest(in: readings[...k]) == (row.finds.map { [Self.back($0)] } ?? []), "the reading of \(row.hour):\(row.minute)")
         }
-        let back = SpentLimitBack.newest(in: [reading(Record.moment(25, 10, 0), 100, until), reading(at, used, ResetTime(resets))])
-        #expect(back == (how.map { [SpentLimitBack(account: AccountID("S"), limit: .week, spentUntil: until, how: $0)] } ?? []))
+    }
+
+    /// The reset of the week in the two tests above, Wed 26 Nov 21:00, and the one after it.
+    static let until = Record.moment(26, 21, 0), next = Record.moment(33, 21, 0)
+
+    static func week(_ at: Date, _ used: Double, _ resets: Date?) -> Reading {
+        Reading(account: AccountID("S"), at: at, limits: [Limit(kind: .week, used: Percent(used)!, resets: resets.map(ResetTime.init))])
+    }
+
+    static func back(_ how: SpentLimitBack.How) -> SpentLimitBack {
+        SpentLimitBack(account: AccountID("S"), limit: .week, spentUntil: ResetTime(until), how: how)
     }
 
     /// Two of the record's events in words, said at the reading that found them, worked by hand: B's
