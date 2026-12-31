@@ -1,11 +1,7 @@
 import Kit
 import SwiftUI
 
-/// Renaming an account, inline in the panel's own window.
-///
-/// A SwiftUI `.sheet` is its own `NSWindow`, so the panel's dismissal monitor reads every
-/// keystroke in the field as a click outside the panel and tears the panel down before the
-/// character arrives. The name says prompt because the panel opens no second window.
+/// The question that asks for an account's new name, in the panel's own window. `AccountPrompt` says why it stands there.
 public struct RenamePrompt: View {
     public let account: Account
     /// Why the last Save did nothing. The prompt stays open on a refusal: it is the one surface

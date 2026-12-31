@@ -15,7 +15,8 @@ nonisolated enum PanelBody: Equatable, Sendable {
     ///
     /// It is a body, not an overlay, for the same reason `addFlow` is one: the panel opens no
     /// second window, so a question that needs an answer has to be the thing the panel shows.
-    /// While it is on screen no other control of the panel is reachable.
+    /// While it is on screen the cards and the footer are gone. The row about hidden batteries, when it shows, stands above it
+    /// as above every body, and its button works.
     case accountPrompt
     /// The catalog answered, accounts exist, and every one of them is hidden.
     case noVisibleAccounts

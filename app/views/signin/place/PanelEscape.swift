@@ -1,4 +1,6 @@
-/// What Escape does in the panel: it answers what the panel draws. The key in any other window is that window's.
+/// What Escape does in the panel: it answers the sign-in that the panel has, then the question that stands, and with neither it
+/// closes the panel. A question stands until it is answered, also where the panel no longer draws it, as when the list can no
+/// longer be read: the key then drops a question that nobody sees. The key in any other window is that window's.
 nonisolated enum PanelEscape: Equatable, Sendable {
     /// The panel shows a failed step. It is cleared, and the panel stays open.
     case clearsFailure

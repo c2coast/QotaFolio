@@ -1,11 +1,7 @@
 import Kit
 import SwiftUI
 
-/// Confirming an account removal, inline in the panel's own window.
-///
-/// A SwiftUI `.sheet` is a second `NSWindow`. The panel's dismissal monitor classifies the click
-/// on Remove and the click on Cancel inside one as clicks outside the panel, and tears the panel
-/// down before either button completes its mouse-down/mouse-up pair.
+/// The question that asks before an account is removed, in the panel's own window. `AccountPrompt` says why it stands there.
 public struct RemoveConfirmation: View {
     public let account: Account
     /// Why the last Remove did nothing. The prompt stays open on a refusal: closing it would

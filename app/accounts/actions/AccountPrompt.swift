@@ -3,10 +3,9 @@ import Observation
 
 /// Which account the panel is asking about, and what it is asking.
 ///
-/// The panel asks inline, in its own window. A SwiftUI `.sheet` is a second `NSWindow`, and the
-/// dismissal monitor classifies every click and keystroke inside one as an outside click — it
-/// tears the panel down before the button can fire. A prompt that lives in the panel's own window
-/// is reached by the same clicks the account rows are reached by.
+/// The panel asks in its own window, in the place of the cards and the footer, so that nothing else can be begun on them while
+/// the question stands. It is a choice: a click in a sheet would not put the panel away, because `PanelDismissalMonitor`
+/// counts a window that hangs from the panel as the panel.
 public nonisolated enum AccountPrompt: Equatable, Sendable {
     case rename(AccountID)
     case remove(AccountID)
