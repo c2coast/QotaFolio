@@ -152,7 +152,7 @@ struct LevelBar: View {
                 }
             }
             .clipShape(Capsule())
-            .animation(reduceMotion ? Tokens.Motion.dissolve.animation : .smooth(duration: 0.6), value: used)
+            .animation(PanelMotion.fill(reduceMotion: reduceMotion), value: used)
         }
         .accessibilityHidden(true)
     }

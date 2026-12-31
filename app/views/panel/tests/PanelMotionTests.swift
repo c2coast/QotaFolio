@@ -38,6 +38,12 @@ struct PanelMotionTests {
         #expect(PanelMotion.leave == .easeOut(duration: 0.1))
     }
 
+    @Test("The fill of a limit's bar goes to a new reading slowly, and sooner with less movement asked for")
+    func fills() {
+        #expect(PanelMotion.fill(reduceMotion: false) == .smooth(duration: 0.6))
+        #expect(PanelMotion.fill(reduceMotion: true) == .easeInOut(duration: 0.2))
+    }
+
     @Test("A carried card and a pressed button change their size, and with less movement asked for they do not")
     func sizes() {
         #expect(PanelMotion.liftedScale(isLifted: true, reduceMotion: false) == 1.02)

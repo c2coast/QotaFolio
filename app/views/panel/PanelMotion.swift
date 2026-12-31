@@ -21,6 +21,10 @@ nonisolated enum PanelMotion {
     /// that a person is shown.
     static func ownFade(reduceMotion: Bool) -> Animation? { reduceMotion ? dissolve : nil }
 
+    /// The fill of a limit's bar goes to a new reading. For someone who has asked for less movement it goes there sooner, on the
+    /// curve of a dissolve, and not at once.
+    static func fill(reduceMotion: Bool) -> Animation { reduceMotion ? dissolve : .smooth(duration: 0.6) }
+
     // MARK: - The carry
 
     // The carried card rides the pointer, and no motion comes between them.
