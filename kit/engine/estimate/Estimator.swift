@@ -10,8 +10,7 @@ extension Estimate {
     public init(
         of takeoff: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, ran: [LineID: [String]] = [:], at now: Date
     ) {
-        let agents = takeoff.lines.compactMap(\.agents).reduce(0) { $1.isLikePastBodies ? $0 + $1.count.middle : $0 }
-        let estimator = Estimator(files, session, runs, record, ran, agents: agents, at: now)
+        let estimator = Estimator(files, session, runs, record, ran, agents: takeoff.agentsOfBodies, at: now)
         var all = takeoff.withAddedLines(asksLater: (estimator.laterRate ?? 0) > 0)
         let sized = estimator.sized(all)
         // Nothing is asked later of agents that nothing sizes.
@@ -38,7 +37,7 @@ private struct Estimator {
     let laterRate: Double?
     let pastMisses: PastMisses, learned: Learned
 
-    /// `agents`: how many the layout has that a past body of work would hold.
+    /// `agents`: how many the layout has that a past body of work would count.
     init(
         _ files: NamedFiles, _ session: CallingSession?, _ runs: [Run], _ record: WorkRecord, _ ran: [LineID: [String]], agents: Double, at now: Date
     ) {
@@ -212,9 +211,21 @@ private struct Estimator {
     }
 }
 
+private extension Takeoff {
+    /// How many agents a past body of work would count, which chooses the bodies that set the range. An agent that another
+    /// agent launches is in no body, so a line whose `to` names agents is left out. A pane leads bodies, so one that names
+    /// panes counts.
+    var agentsOfBodies: Double {
+        lines.compactMap(\.agents).filter { agents in
+            agents.isLikePastBodies && agents.to.flatMap { self[$0]?.agents }.map { $0.kind == .pane } ?? true
+        }.reduce(0) { $0 + $1.count.middle }
+    }
+}
+
 extension Takeoff.Agents {
-    /// Whether a past body of work would hold such agents: a session's or a workflow's, and no panes and no messages. Only
-    /// these are counted, and only these are levelled by what past bodies took.
+    /// Whether what past bodies took says anything of such agents, so that the level multiplies them: they are no panes and no
+    /// messages. Whether a body would count them too is another question, which `agentsOfBodies` answers: agents that agents
+    /// launch are levelled as a session's are, and not counted.
     var isLikePastBodies: Bool { again == nil && kind != .pane }
 }
 

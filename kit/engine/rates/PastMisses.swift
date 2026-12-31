@@ -47,16 +47,18 @@ struct PastMisses: Sendable {
 
     /// What an estimate made at a moment takes from them.
     ///
-    /// - `agents`: how many the layout has, panes and messages left out.
-    func learned(for agents: Double, at moment: Date) -> Learned {
-        let size = Size(agents: agents), level = set(.several, at: moment)
+    /// - `agents`: how many the layout has that a past body would count.
+    func learned(for agents: Double, at moment: Date) -> Learned { learned(Size(agents: agents), at: moment) }
+
+    private func learned(_ size: Size?, at moment: Date) -> Learned {
+        let level = set(.several, at: moment)
         guard let size else { return Learned(level: level, range: nil) }
         return Learned(level: level, range: (size, size == .several ? level : set(size, at: moment)))
     }
 
-    /// How many of the latest bodies of a size were held by the range that the bodies known when each began would have set.
+    /// How many of the latest bodies of a size were held by the range that an estimate made when each began would have printed.
     func held(_ size: Size, at moment: Date) -> Int {
-        latest(size, at: moment).count { set(size, at: $0.startedAt).holds($0.power) }
+        latest(size, at: moment).count { learned(size, at: $0.startedAt).holds($0.power) }
     }
 }
 
@@ -75,16 +77,9 @@ struct MissSet: Sendable {
 
     /// The miss below which this share of the set lies. Each value is the middle of an equal share, and between two of them runs
     /// a straight line, on the logarithms.
-    func miss(at share: Double) -> Double { exp2(power(at: share)) }
-
-    private func power(at share: Double) -> Double {
+    func miss(at share: Double) -> Double {
         let place = min(max(share * Double(powers.count) - 0.5, 0), Double(powers.count - 1)), below = Int(place)
-        return powers[below] + (place - Double(below)) * (powers[min(below + 1, powers.count - 1)] - powers[below])
-    }
-
-    /// Whether the range that the set makes holds a miss. Two sums of the same work differ in their last digits.
-    func holds(_ power: Double) -> Bool {
-        power >= self.power(at: Learned.tenth) - 1e-9 && power <= self.power(at: 1 - Learned.tenth) + 1e-9
+        return exp2(powers[below] + (place - Double(below)) * (powers[min(below + 1, powers.count - 1)] - powers[below]))
     }
 }
 
@@ -120,9 +115,21 @@ struct Learned: Sendable {
         over = range == nil ? 1 : self.level
     }
 
-    /// How many times the likely figure such work takes at this share of its misses.
-    func times(at share: Double) -> Double { misses.miss(at: share) / over }
+    /// How many times the likely figure such work takes at this share of its misses: at most 1 below the middle, and at least 1
+    /// from there on. The misses and the level can come from bodies of two sizes. Small bodies that were nearly all cheap would
+    /// else put the likely figure above the top of its own range, and a text would say that work fits which likely does not.
+    func times(at share: Double) -> Double {
+        let times = misses.miss(at: share) / over
+        return share < 0.5 ? min(times, 1) : max(times, 1)
+    }
 
     /// The two ends of the range, in times the likely figure.
     var range: ClosedRange<Double> { times(at: Self.tenth)...times(at: 1 - Self.tenth) }
+
+    /// Whether the range holds a past body, by the power of two that its miss is. A miss is over what was said before the level,
+    /// and the range is around the likely figure, which has the level in it. Two sums of the same work differ in their last digits.
+    func holds(_ power: Double) -> Bool {
+        let times = power - log2(level)
+        return times >= log2(range.lowerBound) - 1e-9 && times <= log2(range.upperBound) + 1e-9
+    }
 }

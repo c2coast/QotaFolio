@@ -39,7 +39,7 @@ struct EstimateBodies {
         guard let (size, bodies) = learned.rangeStandsOn else { return fixed("and not learned from your own estimates yet") }
         switch bodies {
         case 0:
-            return fixed("because no past body of work of yours of \(size.said) is on record yet")
+            return fixed("because no past body of work of yours of \(size.said) can be held against earlier work yet")
         case ..<Learned.many:
             // The bodies of three agents or more set the level too. Those of one or two set the range alone.
             let what = size == .several && isLevelled ? "The likely figure and the range lean" : "The range leans"
@@ -66,13 +66,15 @@ struct EstimateBodies {
     }
 
     private static func few(_ bodies: Int, _ size: PastMisses.Size) -> String {
-        "your \(bodies) past \(bodies == 1 ? "body" : "bodies") of work of \(size.said) and, while \(bodies == 1 ? "there are" : "they are") few,"
+        "\(bodies == 1 ? "one" : "\(bodies)") of your past bodies of work of \(size.said) and, while \(bodies == 1 ? "there are" : "they are") few,"
     }
 
+    /// Said whenever it shows: else a part would print two prices that differ, with no reason given.
     private var level: String? {
-        guard isLevelled, learned.levelStandsOn >= Learned.many, !(0.95...1.05).contains(learned.level) else { return nil }
+        let level = EstimateNumbers.hundredths(learned.level)
+        guard isLevelled, learned.levelStandsOn >= Learned.many, level != "1.00" else { return nil }
         let agents = "each agent here that \(hasPanes ? "is no pane and " : "")has not run yet", own = "the work that this session does itself"
-        return "Your past bodies of work of \(PastMisses.Size.several.said) came to \(EstimateNumbers.hundredths(learned.level)) of their usual agents, at the middle, so "
+        return "Your past bodies of work of \(PastMisses.Size.several.said) came to \(level) of their usual agents, at the middle, so "
             + (hasAgents && hasOwnWork ? "\(agents), and \(own), is" : hasAgents ? "\(agents) is" : "\(own) is") + " counted at that."
     }
 

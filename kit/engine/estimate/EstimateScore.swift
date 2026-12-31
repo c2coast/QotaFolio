@@ -99,7 +99,7 @@ public struct EstimateScore {
     }
 
     private static let head = """
-        How near QotaFolio's estimates come on this record. Each launch of agents, and each body of work, which is what one session or pane launched until ten quiet minutes, is said again from only the thirty days before it began, and held against what its agents took. One with an agent that could not be sized then is left out.
+        How near QotaFolio's estimates come on this record. Each launch of agents, and each body of work, which is what one session or pane launched until ten quiet minutes, is said again from only the thirty days before it began, and held against what its agents took. One with an agent that could not be sized then is left out. The app's store keeps thirty days of runs, so its early work is said from less.
         Past work has no size that a layout gave it, so the \(EstimateNumbers.tenths(Learned.sizeCorrection)) by which the engine corrects such a size is not scored here, and neither is a session's own part.
 
         \(Way.projection.rawValue): the mean of the latest agents of the model at the effort, with three times that as the top and a third of it as the bottom.

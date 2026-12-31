@@ -35,13 +35,13 @@ struct EstimateWorld {
         return world
     }
 
-    /// An account whose week reads 5 and resets on Friday, where a point has lately cost 5 units of a model: the week rose a
+    /// An account whose week reads 5, or what is `used`, and resets on Friday, where a point has lately cost 5 units of a model: the week rose a
     /// point from -350 to -300 and another to -250, with 5 units spent in each. The rise at -350 opens the first piece.
-    mutating func account(_ name: String, model: String? = "claude-opus-5-6", resets: Date = friday) {
+    mutating func account(_ name: String, model: String? = "claude-opus-5-6", resets: Date = friday, used: Double = 5) {
         let account = Account(id: AccountID(name), provider: .anthropic, name: name, order: accounts.count, status: .connected, identity: nil)
         accounts.append(account)
         let polls = [(-400.0, 2.0), (-350, 3), (-300, 4), (-250, 5), (-200, 5), (-150, 5), (-100, 5), (-50, 5), (-1, 5)]
-        readings.append(polls.map { SentReading(account: account.id, at: Self.time($0), limits: [.init(kind: .week, used: $1, resets: resets)]) })
+        readings.append(polls.map { SentReading(account: account.id, at: Self.time($0), limits: [.init(kind: .week, used: $1 + used - 5, resets: resets)]) })
         guard let model else { return }
         for minute in [-410.0, -320, -270] { spend.append(SpentMinute(at: Self.time(minute), week: ResetTime(resets), model: model, dollars: 5)) }
     }
