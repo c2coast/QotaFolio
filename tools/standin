@@ -23,7 +23,7 @@ the stand-in model (standin-model.py) on 127.0.0.1.
 
   --keep         Leaves the folder of the run's logs, for a person or a script that reads it once the session has ended
                  and then removes it. Without it the folder goes when the run ends. A later run of a tool removes one
-                 that nothing has changed for three hours (tools/scratch.py).
+                 whose own date is more than a day old (tools/scratch.py).
   --build        The pinned build by default, tested.claudeCodeMechanics in ~/.claude/config/provider-lanes.json.
                  A version is downloaded into /tmp/qf-standin-builds/<version>/, checked against Anthropic's
                  manifest, and never put into ~/.local/share/claude/versions/.

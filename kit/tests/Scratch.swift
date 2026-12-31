@@ -3,22 +3,31 @@ import Foundation
 /// The one place where a Swift test or a Swift tool makes a temporary folder, and what removes it. Each test bundle and
 /// tool that needs one compiles this file, as `project.yml` says, so every runner of the tests is covered.
 ///
-/// All the folders of a process lie in one, `qf-run.<eight characters>`, in the Mac's temporary folder. That one goes when
-/// the process ends, whatever its tests removed. A process that is killed leaves it, and the next process that makes one
-/// begins by removing those that no one has changed for three hours. The checks have the same in `checks/scratch.mjs`
-/// and the scripts in `tools/scratch.py`, with the same name and the same hours.
+/// All the folders of a process lie in one, `qf-run.<eight letters>`, in the Mac's temporary folder. That one goes when
+/// the process ends, with whatever is still in it. A process that is killed leaves it, and the next process that makes
+/// one begins by removing those whose own date is more than a day old. That date changes only when something is added or
+/// removed directly in the folder, and a Mac can sleep through a run, so the limit is a day, which no run of this project
+/// lasts: `tools/scratch.py` says what was looked at. The checks have the same in `checks/scratch.mjs` and the scripts in
+/// `tools/scratch.py`: the names begin alike and one pattern knows them all, the day is the same, and the scripts'
+/// folders lie under `/tmp`. `checks/scratch-names.json` holds the three to the same names and the same day.
 ///
 /// Why: until 31 December 2026 each test made a folder of its own and most left it there, 12 GB in a day, until the Mac's
 /// disk was full.
 enum Scratch {
-    static let mark = "qf-run."
-    static let hours = 3.0
+    static let hours = 24.0
+    /// No vowel and no digit, so that no word and no date is a run's name.
+    static let letters = "BCDFGHJKLMNPQRSTVWXZ"
+
+    /// Whether this whole name is one that this place or one of the other two gives.
+    static func isRun(_ name: String) -> Bool {
+        name.wholeMatch(of: #/qf-run\.(?:[a-z]+\.)?[BCDFGHJKLMNPQRSTVWXZ]{8}/#) != nil
+    }
 
     /// This process's folder.
     static let run: URL = {
         let temporary = FileManager.default.temporaryDirectory
         sweep(temporary)
-        let made = temporary.appending(path: "\(mark)\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        let made = temporary.appending(path: "qf-run." + String((0..<8).map { _ in letters.randomElement()! }), directoryHint: .isDirectory)
         do { try FileManager.default.createDirectory(at: made, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]) } catch {
             fatalError("No scratch folder could be made: \(error)")
         }
@@ -33,14 +42,15 @@ enum Scratch {
         run.appending(path: "\(name)-\(UUID().uuidString.prefix(8))", directoryHint: .notDirectory)
     }
 
-    /// Removes what stands directly in `folder`, has a run's name and was last changed more than three hours ago. It goes by
-    /// age alone, because a younger one can be a run's that is at work.
+    /// Removes each folder directly in `folder` whose whole name is a run's and whose own date is more than a day old, and
+    /// never a file or a link. A younger one stays, because it can be a run's that is at work.
     static func sweep(_ folder: URL) {
         let files = FileManager.default
-        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(mark) {
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where isRun(name) {
             let left = folder.appending(path: name)
-            guard let changed = (try? files.attributesOfItem(atPath: left.path))?[.modificationDate] as? Date,
-                  Date.now.timeIntervalSince(changed) > hours * 3600 else { continue }
+            // These are the link's own when the name is a link's.
+            guard let its = try? files.attributesOfItem(atPath: left.path), its[.type] as? FileAttributeType == .typeDirectory,
+                  let changed = its[.modificationDate] as? Date, Date.now.timeIntervalSince(changed) > hours * 3600 else { continue }
             try? files.removeItem(at: left)
         }
     }

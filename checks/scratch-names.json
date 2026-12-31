@@ -1,0 +1,12 @@
+{
+  "about": "What a sweep of temporary folders takes and what it leaves, for the three places that make one: checks/scratch.mjs, tools/scratch.py and kit/tests/Scratch.swift. checks/scratch.test.mjs asks the first two, and kit/tests/ScratchTests.swift the third. A folder of a name in `runs` goes when it is `goes` hours old and stays when it is `stays`. A name in `others` is not a run's: a folder of it stays at any age.",
+  "goes": 24.1,
+  "stays": 23.9,
+  "runs": ["qf-run.BCDFGHJK", "qf-run.ZXWVTSRQ", "qf-run.standin.LMNPQRST", "qf-run.start.KKKKKKKK"],
+  "others": [
+    "qf-run.log", "qf-run.backup", "qf-run.notes", "qf-run", "qf-run.", "qf-run1", "qf-run.20261231", "qf-run.PICTURES", "qf-run.old.pictures",
+    "qf-run.start.20261231", "qf-run.start", "qf-run.aB3xY9", "qf-run.0D1E2F3A", "qf-run.start.19prbw_g", "qf-run.bcdfghjm", "qf-run.BCDFGHJ", "qf-run.BCDFGHJKL",
+    "qf-run.BCDFGHJK.txt", "qf-run.BCDFGHJK copy", "qf-run.BCDFGHJK\n", "qf-run.Start.BCDFGHJK", "qf-run.old.start.BCDFGHJK", "qf-run..BCDFGHJK",
+    "qf-runs.BCDFGHJK", "my-qf-run.BCDFGHJK", "qf-scratch-of-a-person"
+  ]
+}

@@ -119,7 +119,7 @@
     },
     {
       "changed": "The place that makes a temporary folder and removes it",
-      "paths": ["kit/tests/Scratch.swift", "tools/scratch.py", "checks/scratch.mjs"],
+      "paths": ["kit/tests/Scratch.swift", "tools/scratch.py", "checks/scratch.mjs", "checks/scratch-names.json"],
       "proof": "List the folders of runs, `ls -d \"$TMPDIR\"/qf-run.* /tmp/qf-run.*`, run `make test` and `tools/standin six`, and list them again: a run that ended left none. The tests hold what a sweep takes and leaves."
     }
   ]
