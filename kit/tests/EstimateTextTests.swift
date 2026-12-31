@@ -8,7 +8,7 @@ import Testing
 struct EstimateTextTests {
     static let closing = """
         A usual agent is the mean of your latest at that model and effort, whatever work they were given.
-        The range is from half to twice the likely figure, a fixed width that is not learned from your own estimates yet.
+        The range is from half to twice the likely figure. That width is fixed, and not learned from your own estimates yet.
         Percents are at the rate each account has lately counted such work.
         """
 
@@ -117,7 +117,7 @@ struct EstimateTextTests {
         Not counted: any use of the account outside this work.
         Of this estimate, 91% stands on your usual agents and 9% on how your sessions work.
         A usual agent is the mean of your latest at that model and effort, whatever work they were given. Nothing of the work was read.
-        The range is from half to twice the likely figure, a fixed width that is not learned from your own estimates yet.
+        The range is from half to twice the likely figure. That width is fixed, and not learned from your own estimates yet.
         Percents are at the rate each account has lately counted such work.
         """)
     }
@@ -174,7 +174,7 @@ struct EstimateTextTests {
         #expect(said.contains("1. checkers, 0 to 20 Opus agents at high, each checks one build: 1.6%."))
         #expect(said.contains { $0.hasPrefix("Their number is not known yet: 0 to 20, how many findings there are. Each one takes about 0.16%.") })
         #expect(said.contains("What moves the range most: how many checkers there are."))
-        #expect(said.contains("The range is from half to twice the likely figure, and wider for a number that is not known yet, a fixed width that is not learned from your own estimates yet."))
+        #expect(said.contains("The range is from half to twice the likely figure, and wider where a number is not known yet. That width is fixed, and not learned from your own estimates yet."))
     }
 
     /// The first case of the page's two ways, 9.1416 units: 1.8 percent. The context adds 0.72 for each job, 0.144 percent.

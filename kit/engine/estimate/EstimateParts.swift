@@ -85,7 +85,7 @@ struct EstimateParts {
     private func said(_ line: Takeoff.Line, _ agents: Takeoff.Agents, _ basis: Estimate.OnAgents, one units: [FanOut.Family: Double]) -> String {
         let family = basis.family, isOne = agents.count.highest == 1, each = isOne ? "it" : "each", Each = isOne ? "It" : "Each"
         let isMessage = agents.again != nil, noun = isMessage ? "message" : agents.kind == .pane ? "pane" : "agent"
-        let usual = "your usual \(isMessage ? "later message to an \(family.name) agent" : "\(family.name) \(noun)") at \(basis.effort.rawValue)"
+        let usual = "your usual \(isMessage ? "later message to \(family == .opus ? "an" : "a") \(family.name) agent" : "\(family.name) \(noun)") at \(basis.effort.rawValue)"
         var said: [String] = [], isPriced = false
         switch agents.count {
         case .counted, .stated: break
@@ -131,10 +131,12 @@ struct EstimateParts {
         if given.carries == nil || given.reads == nil {
             return ["What \(each) is given beside its brief is not in the figure: how many requests such agents make is not on record."]
         }
-        if given.carries! > 0 { said.append("What \(each) carries from its start adds \(one(given.carries!, family)).") }
-        if given.reads! > 0 {
+        /// Less than a twentieth of the agent is in its figure and changes no reader's mind.
+        func isWorthSaying(_ units: Double) -> Bool { units * 20 >= given.whole }
+        if isWorthSaying(given.carries!), given.carries! > 0 { said.append("What \(each) carries from its start adds \(one(given.carries!, family)).") }
+        if isWorthSaying(given.reads!), given.reads! > 0 {
             said.append("What \(each) reads past what your usual agent reads adds \(one(given.reads!, family)).")
-        } else if !reads.isEmpty {
+        } else if !reads.isEmpty, given.reads == 0 {
             said.append("What \(each) reads is within what your usual agent reads.")
         }
         return said
@@ -146,7 +148,7 @@ struct EstimateParts {
         let on = usual.stands, type = line?.agents?.type.map { Takeoff.printed($0, most: 40) }
         var ofType = ""
         if let of = on.ofType, let type {
-// The figure leans on the type, so it is not the plain mean of them all, and the sentence says so.
+            // The figure leans on the type, so it is not the plain mean of them all, and the sentence says so.
             ofType = of.count == 0 ? ", none of them of type \(type)" : ", leaning to \(of.isAmongOwn ? "the \(of.count) of them" : "your latest \(of.count)") of type \(type)"
         }
         let long = line?.agents?.minutes.map { " that ran \(FitText.minutes(Double($0) / 2)) or more" } ?? ""

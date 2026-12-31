@@ -99,6 +99,9 @@ struct EstimateTests {
         #expect(isNear(try handling(EstimateWorld.line("checkers", three)), together))
         #expect(isNear(try handling(two, EstimateWorld.line("checkers", three + #", "after": "builders""#)), alone + together))
         #expect(isNear(try handling(EstimateWorld.line("script", #"\#(usual), "count": {"counted": 40}, "kind": "workflow""#)), 0.106))
+        // One script starts them all, also those that wait on others of it.
+        let script = EstimateWorld.line("script", #"\#(usual), "count": {"counted": 40}, "kind": "workflow""#)
+        #expect(isNear(try handling(script, EstimateWorld.line("sorter", #"\#(usual), "count": {"counted": 1}, "kind": "workflow", "after": "script""#)), 0.106))
         // Agents that report to other agents are none of the session's.
         #expect(isNear(try handling(two, EstimateWorld.line("helpers", #"\#(usual), "count": {"counted": 9}, "to": "builders""#)), alone))
     }

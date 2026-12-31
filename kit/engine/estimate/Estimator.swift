@@ -149,14 +149,18 @@ private struct Estimator {
     }
 
     /// The first added line. The agents that report to the session go out in the launches that `after` makes. A line that
-    /// sends work back is a launch of its own, and so are the workflows of one launch, which one script starts.
+    /// sends work back is a launch of its own. One script starts all its agents, so workflow lines that wait on each other are
+    /// one launch, which goes out when the first of them does.
     private func handling(_ takeoff: Takeoff, _ counts: [Double]) -> (Estimate.Basis, Work?) {
         guard let session else { return (.none(.noSession), nil) }
         guard let request = habits.request else { return (.none(.tooFewTurns), nil) }
         var launches: [(key: [LineID?], launch: Handling.Launch)] = []
         for (place, line) in takeoff.lines.enumerated() {
             guard let agents = line.agents, agents.to == nil else { continue }
-            let isWorkflow = agents.kind == .workflow, key = [agents.after, agents.again == nil ? nil : line.id]
+            let isWorkflow = agents.kind == .workflow
+            var after = agents.after
+            while isWorkflow, let before = after.flatMap({ takeoff[$0]?.agents }), before.kind == .workflow { after = before.after }
+            let key = [after, agents.again == nil ? nil : line.id]
             let at = launches.firstIndex { $0.key == key && $0.launch.isWorkflow == isWorkflow } ?? launches.endIndex
             if at == launches.endIndex { launches.append((key, Handling.Launch(isWorkflow: isWorkflow))) }
             launches[at].launch.lines.append((

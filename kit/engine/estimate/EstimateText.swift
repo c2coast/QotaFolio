@@ -120,8 +120,8 @@ public enum EstimateText {
         return [parts.movers, notCounted(estimate), parts.standsOn,
                 "A usual agent is the mean of your latest at that model and effort, whatever work they were given."
                     + (estimate.takeoff.isHeadCount ? " Nothing of the work was read." : ""),
-                "The range is from half to twice the likely figure" + (isOpen ? ", and wider for a number that is not known yet" : "")
-                    + ", a fixed width that is not learned from your own estimates yet."
+                "The range is from half to twice the likely figure" + (isOpen ? ", and wider where a number is not known yet" : "")
+                    + ". That width is fixed, and not learned from your own estimates yet."
                     + (parts.hasOwnWork ? " For work that a session does itself, a range like this is not tested." : ""),
                 "Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "")]
     }
