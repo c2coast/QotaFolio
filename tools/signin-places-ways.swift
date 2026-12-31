@@ -97,6 +97,41 @@ enum Way: String, CaseIterable {
     ]
 }
 
+/// The batteries pressed on a panel that holds a failed step: one that came while he was in another app, and one that he had
+/// before him with the keyboard in the panel.
+@MainActor let batteriesAtAFailedStep: [Scene] = {
+    let start = "The list is empty, and Settings was never opened. A sign-in waits for the browser, and the panel is open."
+    let before: @MainActor (Bench) async throws -> Void = {
+        try await $0.pressesBatteries()
+        try await Step.browser.comes(to: $0, in: .panel)
+    }
+    let time = "Ten minutes pass, and nobody is at the browser."
+    return [
+        Scene(name: "batteries-at-a-failure-behind-his-work", start: start, before: before) {
+            try await $0.passes(.seconds(600), time, until: "failed")
+            for _ in 0..<4 { try await $0.pressesBatteries() }
+        },
+        Scene(name: "batteries-at-a-failure-he-clicked-into", start: start, before: before) {
+            try await $0.passes(.seconds(600), time, until: "failed")
+            try await $0.comesBack(to: .panel)
+            for _ in 0..<2 { try await $0.pressesBatteries() }
+        },
+        Scene(name: "batteries-at-a-failure-before-his-eyes", start: start, before: before) {
+            try await $0.comesBack(to: .panel)
+            try await $0.passes(.seconds(600), "Ten minutes pass, and he does not go to the browser again.", until: "failed")
+            for _ in 0..<2 { try await $0.pressesBatteries() }
+        },
+        Scene(name: "batteries-at-a-refusal-that-came-while-he-had-turned-away",
+              start: "The account Work is connected, and Settings was never opened. A sign-in waits for the browser, and the panel is open.",
+              app: { try await Bench(accounts: ["Work"], in: $0) }, before: before) {
+            try await $0.approvesInBrowser()
+            try await $0.clicksInAnotherApp()
+            try await $0.grantComes(of: "acct-0", until: "failed")
+            for _ in 0..<4 { try await $0.pressesBatteries() }
+        },
+    ]
+}()
+
 /// The sheet on Settings at each step: Escape in it, the panel opened over it and left by each way, and the sheet closed by
 /// SwiftUI.
 @MainActor let waysOutOfTheSheet: [Scene] = Step.allCases.flatMap { step in

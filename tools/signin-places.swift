@@ -17,7 +17,7 @@ import Foundation
             _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetEnhancedUserInterfaceAttribute:"), with: true as NSNumber)
         }
         Task { @MainActor in
-            let failed = await write(wholeSignIns + handbacks + handbacksToAPanelAway + waysOutOfThePanel + waysOutOfTheSheet + quits + theRest,
+            let failed = await write(wholeSignIns + handbacks + handbacksToAPanelAway + batteriesAtAFailedStep + waysOutOfThePanel + waysOutOfTheSheet + quits + theRest,
                                      with: part, into: folder, scratch: scratch)
             try? FileManager.default.removeItem(at: scratch)
             exit(failed == 0 ? 0 : 1)
