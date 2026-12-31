@@ -75,7 +75,6 @@ let moments = [
 
     func isVisible(_ accountID: AccountID) -> Bool { true }
     func setVisible(_ visible: Bool, for accountID: AccountID) {}
-
     var activeFlow: AccountFlowPhase?
     var activeFlowProvider: Provider?
     var pendingConnectedAnnouncement: AccountID?
@@ -168,8 +167,7 @@ struct Slab<Content: View>: View {
         guard !board.firstSteps.isEmpty else { continue }
         let panel = folder.appending(path: "\(name)-panel-\(look).png")
         if !accounts {
-            let none = NoAccounts()
-            let presses = AccountPresses(list: none, signIns: none, visibility: none)
+            let none = NoAccounts(), presses = AccountPresses(list: none, signIns: none, visibility: none)
             try draw(Slab { VStack(spacing: 0) { EmptyStateView(catalog: none, store: none, presses: presses, health: board) } },
                      dark: dark, to: panel)
         } else {

@@ -89,4 +89,52 @@ struct AccountAnswersTests {
         #expect(promptedAccount(.remove(Presses.spare), in: shown) == nil && promptedAccount(nil, in: shown) == nil)
         await bench.quit()
     }
+
+    // MARK: - A row of Settings
+
+    @Test("Settings says a new name aloud, and the row has nothing to say")
+    func rowRenamed() async throws {
+        let bench = try await Presses.three()
+        var row = AccountRowAnswer()
+        #expect(row.renamed(Presses.presses(bench).rename(try bench.account(Presses.work), to: " Office "), for: Presses.work) == "Renamed to Office")
+        #expect(row.refusalReason(for: Presses.work) == nil)
+        await bench.quit()
+    }
+
+    /// The dialog of Settings takes an empty name and does nothing with it. The panel dims its Save instead.
+    @Test("In Settings a refused name stands in its own row and is said, and an empty or the same name leaves it there in silence")
+    func rowRefused() async throws {
+        let bench = try await Presses.three()
+        try await Presses.put(.anUnreadableList, before: bench)
+        let work = try bench.account(Presses.work)
+        var row = AccountRowAnswer()
+        #expect(row.renamed(Presses.presses(bench).rename(work, to: "Office"), for: Presses.work) == Self.unreadable)
+        #expect(row.refusalReason(for: Presses.work) == Self.unreadable && row.refusalReason(for: Presses.home) == nil)
+        for name in ["", "   ", "Work"] {
+            #expect(row.renamed(Presses.presses(bench).rename(work, to: name), for: Presses.work) == nil)
+            #expect(row.refusalReason(for: Presses.work) == Self.unreadable)
+        }
+        await bench.quit()
+    }
+
+    @Test("The next press on any row takes the reason away or puts its own in its place, and so does leaving the tab")
+    func rowAnswered() async throws {
+        let bench = try await Presses.three()
+        let gone = "This account is no longer in your list."
+        var row = AccountRowAnswer()
+        #expect(row.answered(Presses.presses(bench).remove(Presses.stranger), for: Presses.stranger) == gone)
+        #expect(row.answered(Presses.presses(bench).remove(Presses.home), for: Presses.home) == nil)
+        #expect(row == AccountRowAnswer())
+
+        #expect(row.answered(gone, for: Presses.stranger) == gone)
+        #expect(row.renamed(Presses.presses(bench).rename(try bench.account(Presses.work), to: "Office"), for: Presses.work) == "Renamed to Office")
+        #expect(row.refusalReason(for: Presses.stranger) == nil)
+
+        #expect(row.answered(gone, for: Presses.stranger) == gone)
+        #expect(row.answered("Another.", for: Presses.work) == "Another.")
+        #expect(row.refusalReason(for: Presses.stranger) == nil && row.refusalReason(for: Presses.work) == "Another.")
+        row.clear()
+        #expect(row.refusalReason(for: Presses.work) == nil)
+        await bench.quit()
+    }
 }

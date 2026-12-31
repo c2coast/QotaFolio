@@ -14,14 +14,8 @@ public struct SettingsAccountsSection: View {
     /// The account the removal prompt last asked about. It outlives the answer, so the prompt
     /// keeps its title while it closes.
     @State private var removing: Account?
-    /// The last rename, sign-in or removal that did nothing, and why, said in the row that was pressed until the next one
-    /// that does something, or until the person leaves the tab.
-    @State private var refusal: Refusal?
-
-    private struct Refusal {
-        let account: AccountID
-        let reason: String
-    }
+    /// Why the last rename, sign-in or removal did nothing, said in the row that was pressed.
+    @State private var answer = AccountRowAnswer()
 
     public init(
         catalog: any AccountCataloging,
@@ -33,22 +27,27 @@ public struct SettingsAccountsSection: View {
         self.visibility = visibility
     }
 
+    private var presses: AccountPresses {
+        AccountPresses(list: catalog, signIns: addFlow, visibility: visibility)
+    }
+
     public var body: some View {
+        let adding = presses.adding
         Form {
             Section {
                 Button {
-                    addFlow.beginAddFlow()
+                    presses.add()
                 } label: {
-                    Label("Add Account…", systemImage: "plus")
+                    Label(AccountActionWords.add, systemImage: "plus")
                 }
                 .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-                .disabled(addBlocked)
-                .help(accountLimitReason(catalog) ?? "")
-                .accessibilityHint(accountLimitReason(catalog) ?? "")
+                .disabled(!adding.mayBegin)
+                .help(adding.fullListReason ?? "")
+                .accessibilityHint(adding.fullListReason ?? "")
                 .accessibilityIdentifier(AXIdentifiers.settingsAccountsAdd)
             } footer: {
                 // An account that is being added already holds its place, so the count is full before the list is.
-                if addFlow.activeFlow == nil, let reason = accountLimitReason(catalog) {
+                if addFlow.activeFlow == nil, let reason = adding.fullListReason {
                     Text(reason)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,13 +85,13 @@ public struct SettingsAccountsSection: View {
         }
         .formStyle(.grouped)
         .alert(
-            "Rename Account",
+            AccountActionWords.Settings.rename,
             isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
             presenting: renaming
         ) { account in
             TextField(SignInWords.accountName, text: $renameDraft)
             Button("Save") {
-                rename(account, to: renameDraft)
+                say(answer.renamed(presses.rename(account, to: renameDraft), for: account.id))
             }
             Button("Cancel", role: .cancel) {}
         } message: { account in
@@ -104,31 +103,30 @@ public struct SettingsAccountsSection: View {
             titleVisibility: .visible,
             presenting: removing
         ) { account in
-            Button("Remove Account", role: .destructive) {
-                remove(account)
+            Button(AccountActionWords.Settings.remove, role: .destructive) {
+                say(answer.answered(presses.remove(account.id), for: account.id))
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text(AccountActionWords.removalPromise)
         }
-        .onDisappear { refusal = nil }
+        .onDisappear { answer.clear() }
     }
 
     private func accountRow(_ account: Account, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             controls(account, index: index)
-            if let refusal, refusal.account == account.id {
-                RefusalCaption(reason: refusal.reason)
+            if let reason = answer.refusalReason(for: account.id) {
+                RefusalCaption(reason: reason)
                     .accessibilityIdentifier(SettingsAXIdentifiers.accountRefusal(account.id))
             }
         }
     }
 
     private func controls(_ account: Account, index: Int) -> some View {
-        let hideRefusal = accountVisibilityRefusal(
-            hiding: account.id,
-            visibleAccountIDs: visibleAccountIDs
-        )
+        let items = presses.items(at: index, of: catalog.accounts.count)
+        // Read as the row is drawn, so that hiding the second-to-last visible account dims the last one's switch at once.
+        let hidingRefusal = presses.hidingRefusal(of: account.id)
 
         return HStack(spacing: 12) {
             ProviderMark(provider: account.provider)
@@ -145,24 +143,7 @@ public struct SettingsAccountsSection: View {
             Spacer()
 
             Menu {
-                Button("Rename…") {
-                    renameDraft = account.name
-                    renaming = account
-                }
-                Button("Reconnect…") {
-                    reconnect(account)
-                }
-                .disabled(addFlow.activeFlow != nil)
-                Divider()
-                Button("Move to Top") {
-                    move(account, from: index, toGap: 0)
-                }
-                .disabled(index == 0)
-                Divider()
-                Button("Remove Account", role: .destructive) {
-                    removing = account
-                    confirmingRemoval = true
-                }
+                AccountMenuItems(groups: items.settingsMenu) { press($0, on: account) }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
@@ -170,95 +151,65 @@ public struct SettingsAccountsSection: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-            .disabled(catalog.loadState == .unreadable)
-            .help("Rename, reconnect, move to top, remove")
-            .accessibilityLabel(Text(verbatim: "More actions for \(account.name)"))
+            .disabled(items.listIsUnreadable)
+            .help(AccountActionWords.Settings.moreActions)
+            .accessibilityLabel(Text(verbatim: AccountActionWords.moreActions(for: account.name)))
             .accessibilityIdentifier(SettingsAXIdentifiers.accountActions(account.id))
 
             Toggle("Show", isOn: Binding(
                 get: { visibility.isVisible(account.id) },
-                set: { visibility.setVisible($0, for: account.id) }
+                // The switch that would be refused is dimmed, and its tip and its hint are the reason.
+                set: { _ = presses.setShown($0, account.id) }
             ))
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .disabled(hideRefusal != nil)
-                .help(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
+                .disabled(hidingRefusal != nil)
+                .help(hidingRefusal ?? "")
                 .accessibilityLabel(Text(verbatim: "Show \(account.name)"))
-                .accessibilityHint(hideRefusal.map(accountVisibilityRefusalReason) ?? "")
+                .accessibilityHint(hidingRefusal ?? "")
 
-            Button {
-                move(account, from: index, toGap: index - 1)
-            } label: {
-                Image(systemName: "arrow.up")
-            }
-            .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-            .disabled(index == 0 || catalog.loadState == .unreadable)
-            .help("Move Up")
-            .accessibilityLabel(Text(verbatim: "Move \(account.name) up"))
-
-            Button {
-                move(account, from: index, toGap: index + 2)
-            } label: {
-                Image(systemName: "arrow.down")
-            }
-            .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
-            .disabled(index == catalog.accounts.count - 1 || catalog.loadState == .unreadable)
-            .help("Move Down")
-            .accessibilityLabel(Text(verbatim: "Move \(account.name) down"))
+            arrow(items[.moveUp], of: account, spoken: "Move \(account.name) up")
+            arrow(items[.moveDown], of: account, spoken: "Move \(account.name) down")
         }
     }
 
-    /// Reading this inside `body` is what makes the switches redraw the moment the count of
-    /// visible accounts changes — hiding the second-to-last one dims the last one immediately.
-    private var visibleAccountIDs: Set<AccountID> {
-        Set(catalog.accounts.map(\.id).filter { visibility.isVisible($0) })
+    private func arrow(_ item: AccountItem, of account: Account, spoken: String) -> some View {
+        Button {
+            press(item.action, on: account)
+        } label: {
+            item.symbol.map(Image.init(systemName:))
+        }
+        .frame(minWidth: PanelMetrics.hitTarget, minHeight: PanelMetrics.hitTarget)
+        .disabled(!item.mayBePressed)
+        .help(item.title)
+        .accessibilityLabel(Text(verbatim: spoken))
     }
 
-    private var addBlocked: Bool {
-        addFlow.activeFlow != nil
-            || accountLimitReason(catalog) != nil
-            || catalog.loadState == .unreadable
-    }
-
-    /// Renames, then reads the catalog back: a rename the catalog declined is said, not assumed.
-    private func rename(_ account: Account, to name: String) {
-        let requested = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !requested.isEmpty, requested != account.name else { return }
-        catalog.rename(account.id, to: requested)
-        let applied = catalog.accounts.contains { $0.id == account.id && $0.name == requested }
-        if applied {
-            refusal = nil
-            AccessibilityAnnouncer.announce("Renamed to \(requested)")
-        } else {
-            answer(account, accountRenameRefusalReason(catalog.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied))
+    /// Does what an item of the row says. Settings asks before a rename and a removal, in a dialog.
+    private func press(_ action: AccountItem.Action, on account: Account) {
+        switch action {
+        case .rename:
+            renameDraft = account.name
+            renaming = account
+        case .reconnect:
+            say(answer.answered(presses.reconnect(account.id), for: account.id))
+        case .moveToTop: move(account, .toTop)
+        case .moveUp: move(account, .up)
+        case .moveDown: move(account, .down)
+        case .remove:
+            removing = account
+            confirmingRemoval = true
         }
     }
 
-    private func reconnect(_ account: Account) {
-        answer(account, addFlow.beginReauth(account.id).map(accountReconnectRefusalReason))
+    /// Moves the account among all of them, the hidden ones too, because this tab shows them all.
+    private func move(_ account: Account, _ way: AccountWay) {
+        guard let move = presses.move(account.id, way, among: catalog.accounts.map(\.id)) else { return }
+        presses.write(move)
+        say(AccountActionWords.moved(account.name, move))
     }
 
-    private func remove(_ account: Account) {
-        answer(account, addFlow.removeAccount(account.id).map(accountRemovalRefusalReason))
+    private func say(_ sentence: String?) {
+        if let sentence { AccessibilityAnnouncer.announce(sentence) }
     }
-
-    /// Keeps why a press did nothing for the row to say, and says it to VoiceOver, or clears an earlier one after a press
-    /// that did something.
-    private func answer(_ account: Account, _ reason: String?) {
-        refusal = reason.map { Refusal(account: account.id, reason: $0) }
-        if let reason { AccessibilityAnnouncer.announce(reason) }
-    }
-
-    private func move(_ account: Account, from index: Int, toGap gap: Int) {
-        let current = catalog.accounts.map(\.id)
-        let next = reorderedIDs(current, moving: account.id, toGap: gap)
-        guard next != current else { return }
-
-        catalog.reorder(next)
-
-        AccessibilityAnnouncer.announce(
-            "Moved \(account.name) to position \(((next.firstIndex(of: account.id) ?? index) + 1).formatted()) of \(next.count.formatted())"
-        )
-    }
-
 }
