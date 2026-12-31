@@ -3,9 +3,10 @@ import { rules } from "./walls-deck.mjs";
 import { window } from "./walls-views.mjs";
 
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, the presses that add, reconnect
-// and remove an account, the views of a sign-in (what a person reads and hears of it, its steps, its two surfaces, the
-// rules of where it shows and what is done to the Mac for it), and the vault that keeps what a sign-in brings. walls.mjs
-// takes these rows beside its own. Each provider's flow has its wall in walls-providers.mjs.
+// and remove an account, what a person can do to an account wherever it is offered, the views of a sign-in (what a person
+// reads and hears of it, its steps, its two surfaces, the rules of where it shows and what is done to the Mac for it), and
+// the vault that keeps what a sign-in brings. walls.mjs takes these rows beside its own. Each provider's flow has its wall
+// in walls-providers.mjs.
 
 // What a breach of the rules of where a sign-in shows says, where the Deck's sentence would be wrong for them.
 const placeFixes = new Map([
@@ -24,6 +25,15 @@ export const signin = [
       { call: "a token", pattern: /\baccessToken\b|\brefreshToken\b|\bOAuthTokenSet\b/g, fix: "A token stays between the provider's flow and the vault. Hand the ValidAccessToken on whole, to the one who asks the provider." },
       { call: "the reconnect rule's writes", pattern: /\brecordProviderIdentity\b|\bforgetHistory\b/g, fix: "Only Reconnect.settle writes whose account a row is and forgets a history. Call it with the provider's answer." },
       { call: "a clock of its own", pattern: /\bContinuousClock\b|\bSystemMonotonicClock\b|\bTask\.sleep\b/g, fix: "Read the time from the MonotonicClock that the coordinator is handed, and wait with awaitWithinTerminationDeadline." },
+    ],
+  },
+  {
+    folder: "app/accounts/actions/",
+    imports: ["Foundation", "Kit", "Observation"],
+    importFix: "What a person can do to an account is done through the list, the coordinator and the hidden accounts it is handed, and gives back what came of it. A menu, a binding and a motion are the view's.",
+    calls: [
+      ...pure("What a person can do to an account"),
+      { call: "VoiceOver", pattern: /\bAccessibility\w*|\bVoice\b/g, fix: "Give the sentence back, and the place that was pressed says it, because one place speaks where another is silent." },
     ],
   },
   {

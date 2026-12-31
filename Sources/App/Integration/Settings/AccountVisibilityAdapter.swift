@@ -1,7 +1,6 @@
 import Foundation
 import Kit
 import Observation
-import SwiftUI
 import QotaFolioKit
 
 @MainActor
@@ -68,7 +67,7 @@ final class PersistedAccountVisibilityController: AccountVisibilityControlling {
     /// Applies a visibility change, or answers why it was refused.
     ///
     /// Deliberately not `@discardableResult`. A caller that drops the answer refuses the last
-    /// visible account by returning: the binding reads the unchanged value back, and the switch
+    /// visible account by returning: Settings' binding reads the unchanged value back, and the switch
     /// animates itself on again with nothing said. Settings asks `accountVisibilityRefusal` before
     /// it draws, so the refused switch arrives dimmed and carrying its reason; this is the same
     /// rule enforced where the write happens.
@@ -97,13 +96,6 @@ final class PersistedAccountVisibilityController: AccountVisibilityControlling {
         }
         commit(next)
         return nil
-    }
-
-    func visibilityBinding(for accountID: AccountID) -> Binding<Bool> {
-        Binding(
-            get: { self.isVisible(accountID) },
-            set: { self.setVisible($0, for: accountID) }
-        )
     }
 
     func cancelObservation() {

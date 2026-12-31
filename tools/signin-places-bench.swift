@@ -263,5 +263,4 @@ private final class Pages: Sendable {
     var hidden: Set<AccountID> = []
     func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
     func setVisible(_ visible: Bool, for accountID: AccountID) {}
-    func visibilityBinding(for accountID: AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
 }

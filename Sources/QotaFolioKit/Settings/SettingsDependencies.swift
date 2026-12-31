@@ -58,9 +58,3 @@ public extension LoginAtStartupControlling {
     /// A controller with no system registration behind it never reconciles.
     var externalStatusChangeCount: Int { 0 }
 }
-
-@MainActor public protocol AccountVisibilityControlling: AnyObject, Observable {
-    func isVisible(_ accountID: AccountID) -> Bool
-    func setVisible(_ visible: Bool, for accountID: AccountID)
-    func visibilityBinding(for accountID: AccountID) -> Binding<Bool>
-}
