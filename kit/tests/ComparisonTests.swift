@@ -195,7 +195,7 @@ struct ComparisonTests {
         var world = EstimateWorld.unlearned()
         world.session = nil
         let said = try Self.said([Self.agents("one", "draws six stories", 1, EstimateWorld.size(6))], [Self.agents("six", "draws one story", 6, EstimateWorld.size(0.9))], in: world)
-        #expect(said.contains("Which takes less is not said, because this session's own turns have no figure: which session asks is not known."))
+        #expect(said.contains("Which takes less is not said, because this session's own turns have no figure: the model, effort or context of the session that asks is not known."))
         #expect(said.contains { $0.hasPrefix("This session's own turns ") && $0.hasSuffix(" not known") })
         #expect(!said.contains { $0.hasPrefix("As changed comes") || $0.hasPrefix("The order turns") })
     }

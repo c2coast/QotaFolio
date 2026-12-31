@@ -130,7 +130,7 @@ struct YardstickTests {
         var world = EstimateWorld.worked()
         world.session = nil
         #expect(try #require(world.yardsticks(EstimateWorld.layout(Self.line("checkers", 2, model: "session")))).hasSuffix(
-            #""checkers" takes its model or its effort from this session, and which session asks is not known, so nothing can be shown. A size is still written."#))
+            #""checkers" takes its model or its effort from this session, and the model, effort or context of the session that asks is not known, so nothing can be shown. A size is still written."#))
     }
 
     // MARK: - Sizes on some lines

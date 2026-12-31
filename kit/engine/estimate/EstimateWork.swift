@@ -175,6 +175,15 @@ extension EstimateWork {
     /// Whether the loop launched any agent for it. Without one there is no work to hold it against.
     var hasLaunched: Bool { (ofLine.joined() + inNoPart).contains { !$0.isMessage && $0.parent == loop } }
 
+    /// What the word that the work is over leaves out of it: what the loop launched after the word, and how many messages it sent to agents of the work, that would be of
+    /// the work had the word not come. A pane is one piece with all its turns, so what it was asked is told by its turns.
+    func leftOut(among pieces: WorkPieces) -> (launched: [WorkPiece], messages: Int) {
+        guard let overAt else { return ([], 0) }
+        let without = EstimateWork(kept, by: loop, among: pieces, overAt: nil), loops = (without.ofLine.joined() + without.inNoPart).filter { $0.parent == loop }
+        let since = loops.filter { $0.startedAt > overAt }, panes = loops.filter { $0.kind == .pane && $0.startedAt <= overAt }
+        return (since.filter { !$0.isMessage }, since.count(where: \.isMessage) + panes.reduce(0) { $0 + $1.turns.count { $0.opened == .message && $0.startedAt > overAt } })
+    }
+
     /// How many of a line are still to come: the lowest and the highest number.
     func toCome(_ place: Int) -> ClosedRange<Int> {
         guard let agents = kept.lines[place].agents else { return 0...0 }

@@ -266,8 +266,8 @@ struct EstimateTextTests {
         let layout = try EstimateWorld.layout(EstimateWorld.builders(), EstimateWorld.line("checkers", #""model": "session", "effort": "session", "count": {"counted": 3}"#))
         let said = world.said(layout)
         #expect(said.contains("Weekly, takes about 1.1% (0.4 to 4%) without parts 2 and 3. 95% is left until Fri 13:00, so what is counted fits."))
-        #expect(said.contains("2. checkers, 3 agents on this session's model at this session's effort, each checks one build: not known. Which session asks is not known."))
-        #expect(said.contains("3. This session's own turns, from the launch to the last report: not known. Which session asks is not known."))
+        #expect(said.contains("2. checkers, 3 agents on this session's model at this session's effort, each checks one build: not known. The model, effort or context of the session that asks is not known."))
+        #expect(said.contains("3. This session's own turns, from the launch to the last report: not known. The model, effort or context of the session that asks is not known."))
     }
 
     /// The older table says what an agent took and how long, and nothing of its requests, so what carrying costs is not known.

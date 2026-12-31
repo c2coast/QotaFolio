@@ -169,7 +169,7 @@ struct KeptEstimateTests {
         Parts 3 and 4 are alike in model, effort and type, so which agent was of which is taken from the order they began.
         Parts 5 and 6 are alike in model, effort and type, so which agent was of which is taken from the order they began.
         2 Opus agents at high began from Mon 28 Dec 18:00 on, after an hour in which nothing of it ran, and no part was short of them. They are taken as other work.
-        The conversation that asked never said that its work was over.
+        The conversation that asked did not say that its work was over before this estimate was finished with.
         """)
     }
 
@@ -177,6 +177,6 @@ struct KeptEstimateTests {
     @Test func `one that nobody was launched for says so`() throws {
         let row = try #require(Self.row(Self.said, nil, loop: nil)), said = EstimateReadingText.text(row, layout: nil, on: EstimateWorld.unlearned().shown(at: EstimateWorld.time(4400)))
         #expect(said.contains("\n\nNo agent was launched for this estimate.\n\n") && said.contains("none of 7 ran"))
-        #expect(said.hasSuffix("The conversation that asked never said that its work was over."))
+        #expect(said.hasSuffix("The conversation that asked did not say that its work was over before this estimate was finished with."))
     }
 }

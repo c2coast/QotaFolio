@@ -109,7 +109,7 @@ public struct Estimate: Sendable {
         case tooFew(FanOut.Family, of: Kind, shortest: Double)
         /// The layout does not say how large the session's own work is.
         case noSize
-        /// The calling session is not known.
+        /// The calling session is not known, or its model, its effort or its context is not.
         case noSession
         /// Too few turns of sessions, and too few agents that say their requests.
         case tooFewTurns

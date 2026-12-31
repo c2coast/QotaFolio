@@ -119,8 +119,14 @@ struct EstimateDeskTests {
 
     @Test func `an estimate that no session is known to have asked for, and one that could not be written, have no number`() throws {
         var table = Table()
+        let unknown = "not known. The model, effort or context of the session that asks is not known."
         let nobody = try table.text(#"{"layout": \#(Self.seven)}"#, .unlearned(), by: nil)
-        #expect(nobody.hasSuffix("\nNo session is known to have asked for this, so it is not kept and has no number.") && nobody.contains("which session asks is not known") == false && table.rows.isEmpty)
+        #expect(nobody.hasSuffix("\nNo session is known to have asked for this, so it is not kept and has no number.") && nobody.contains(unknown) && table.rows.isEmpty)
+        // Of a session that is known its model, its effort or its context may not be. Its estimate is kept, and the same is said of it.
+        var known = Table(), world = EstimateWorld.unlearned()
+        world.session = nil
+        let kept = try known.text(#"{"layout": \#(Self.seven)}"#, world)
+        #expect(kept.hasSuffix("\n" + Self.number) && kept.contains(unknown) && !kept.contains("hich session asks"))
         let full = try table.ask(#"{"layout": \#(Self.seven)}"#, .unlearned(), isWritable: false).text
         #expect(full.contains("Weekly, takes about 1.4%") && full.hasSuffix("\nIt could not be kept, so it has no number."))
     }
@@ -181,11 +187,50 @@ struct EstimateDeskTests {
         #expect(try table.text(#"{"number": 1, "over": false}"#, world, at: 73).hasPrefix("QotaFolio's estimate of "))
     }
 
+    /// Three builders end at 6 and the word comes at 20, which is 14:22. The repair at 30 fits no line, and it and the message at 32 are of the work by the hour, which would run to 66.
+    /// So is a message at 95, because one is of the work after any pause under three days, and an agent at 90 is other work.
+    @Test func `an account says what an early word leaves out of the work`() throws {
+        var table = Table(), world = EstimateWorld.unlearned()
+        _ = try table.ask(#"{"layout": \#(Self.layout(EstimateWorld.builders(3)))}"#, world)
+        for id in ["one", "two", "three"] { world.launch(id, taking: 1, at: 1) }
+        #expect(try !table.text(#"{"number": 1, "over": true}"#, world, at: 20).contains("since then"))
+        let ended = world, head = "\nThe conversation that asked said at 14:22 that the work was over, so "
+
+        world.launch("repair", taking: 1, at: 30)
+        world.launch("its helper", taking: 1, at: 31, by: "repair")
+        world.ask("one", taking: 1, at: 32)
+        let both = head + "1 Opus agent at high and 1 message since then are not counted. If they are of this work, it can say with the number that it is not over."
+        for loop in ["c", "d"] { #expect(try table.text(#"{"number": 1}"#, world, at: 40, by: loop).contains(both)) }
+        #expect(table.rows[1]?.took?.lines[0].ran == 3 && table.rows[1]?.took?.inNoPart.who == [])
+        var back = table
+        #expect(try !back.text(#"{"number": 1, "over": false}"#, world, at: 41).contains("since then"))
+        #expect(back.rows[1]?.took?.inNoPart.who.map(\.agents) == [1] && back.rows[1]?.took?.inNoPart.messages == 1)
+
+        world = ended
+        world.launch("next work", taking: 1, at: 90)
+        #expect(try !table.text(#"{"number": 1}"#, world, at: 100).contains("since then"))
+        world.ask("one", taking: 1, at: 95)
+        #expect(try table.text(#"{"number": 1}"#, world, at: 100).contains(head + "1 message since then is not counted. If it is of this work, it can say with the number that it is not over."))
+        // Three days after 6 are 4,326 minutes: the row is settled, and nothing more can be said of it.
+        #expect(try !table.text(#"{"number": 1}"#, world, at: 4327).contains("since then") && table.rows[1]?.isSettled == true)
+    }
+
+    /// A pane is one piece with all its turns, so what it was asked after the word is told by its turns.
+    @Test func `an account says what a pane was asked after an early word`() throws {
+        var table = Table(), world = EstimateWorld.unlearned()
+        _ = try table.ask(#"{"layout": \#(Self.layout(EstimateWorkTests.line("lead", 1, #", "kind": "pane""#)))}"#, world)
+        world.launch("lead", taking: 1, at: 1, kind: .pane)
+        world.ask("lead", taking: 1, at: 10)
+        _ = try table.ask(#"{"number": 1, "over": true}"#, world, at: 20)
+        world.ask("lead", taking: 1, at: 30)
+        #expect(try table.text(#"{"number": 1}"#, world, at: 40).contains("so 1 message since then is not counted."))
+    }
+
     /// The last agent ended at 61, and three days later are 4,381 minutes. A word at 4,400 is taken before that request settles the row.
     @Test func `the word on a row that the same request settles still counts`() throws {
         var (table, world) = try Self.ended()
         let said = try table.text(#"{"number": 1, "over": true}"#, world, at: 4400), row = try #require(table.rows[1])
-        #expect(said.hasPrefix("QotaFolio's account") && !said.contains("never said"))
+        #expect(said.hasPrefix("QotaFolio's account") && !said.contains("did not say"))
         #expect(row.isSettled && row.overAt == EstimateWorld.time(4400) && row.took?.held != nil && !(row.tookJSON!.contains("Explore")))
         // Another request had settled this one before the word came.
         (table, world) = try Self.ended()
@@ -193,7 +238,7 @@ struct EstimateDeskTests {
         let settled = try #require(table.rows[1])
         let late = try table.text(#"{"number": 1, "over": true}"#, world, at: 4401)
         #expect(settled.isSettled && table.rows[1] == settled && settled.overAt == nil && settled.took?.held == nil)
-        #expect(late.hasPrefix("QotaFolio's account") && late.hasSuffix("\nThe conversation that asked never said that its work was over."))
+        #expect(late.hasPrefix("QotaFolio's account") && late.hasSuffix("\nThe conversation that asked did not say that its work was over before this estimate was finished with."))
         #expect(late.contains("Part 1, 7 Opus agents at high") && late.contains("1 Haiku agent at low\n"))
     }
 
@@ -203,7 +248,7 @@ struct EstimateDeskTests {
         _ = try table.ask(#"{"layout": \#(Self.seven)}"#, .unlearned())
         #expect(try table.text(#"{"number": 1}"#, .unlearned(), at: 4319).contains("None of 7 agents has ended, and none runs.") && table.rows[1]?.isSettled == false)
         let said = try table.text(#"{"number": 1}"#, .unlearned(), at: 4321)
-        #expect(said.contains("\nNo agent was launched for this estimate.\n") && said.hasSuffix("never said that its work was over."))
+        #expect(said.contains("\nNo agent was launched for this estimate.\n") && said.hasSuffix("did not say that its work was over before this estimate was finished with."))
         #expect(table.rows[1]?.isSettled == true && table.rows[1]?.took == nil)
     }
 

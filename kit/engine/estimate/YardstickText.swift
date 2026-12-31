@@ -20,7 +20,7 @@ public enum YardstickText {
         said += yardsticks.all.map { one in Self.said(one, yardsticks.session, saysLaunched: one.ownAgents != nil && types.insert(one.asked.type!).inserted) }
         if !yardsticks.unknown.isEmpty {
             let isOne = yardsticks.unknown.count == 1
-            said.append("\(called(yardsticks.unknown)) \(isOne ? "takes its model or its" : "take their model or their") effort from this session, and which session asks is not known, so nothing can be shown."
+            said.append("\(called(yardsticks.unknown)) \(isOne ? "takes its model or its" : "take their model or their") effort from this session, and the model, effort or context of the session that asks is not known, so nothing can be shown."
                 + " A size is still written.")
         }
         return said.joined(separator: "\n\n")

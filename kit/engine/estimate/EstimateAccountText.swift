@@ -16,7 +16,7 @@ enum EstimateAccountText {
         var lines = [made + "at \(accounts.time(accounts.words.now, after: again.kept.at))" + (words.name.map { ": \($0)." } ?? "."), ""] + held.judged + [""] + EstimateTable.said(held.table)
         var notes = running(took.running, isFinal: again.isSettled)
         for place in words.order { notes += words.unusual(took.lines[place]).map { "Of \(words.called([place])): " + EstimateText.opened($0) } }
-        notes += words.alike(took, words.called) + words.other(took, accounts) + again.word
+        notes += words.alike(took, words.called) + words.other(took, accounts) + again.word(accounts)
         if !notes.isEmpty { lines += [""] + notes }
         return lines
     }

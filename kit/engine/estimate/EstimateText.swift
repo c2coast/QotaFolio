@@ -161,7 +161,7 @@ extension Estimate.Missing {
             case .messages: "fewer than five later messages to \(family.name) agents are on record"
             }
         case .noSize: "the layout does not say how large this session's own work is"
-        case .noSession: "which session asks is not known"
+        case .noSession: "the model, effort or context of the session that asks is not known"
         case .tooFewTurns: "fewer than five turns of your sessions are on record"
         case .tooFewAgents: "fewer than five agents have their requests on record"
         }
