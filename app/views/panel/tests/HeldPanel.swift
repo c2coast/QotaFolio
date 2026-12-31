@@ -30,7 +30,7 @@ import Testing
         await health.refresh()
         host = NSHostingView(rootView: AnyView(
             PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: question, cardDensity: CardDensityChoice(defaults: defaults),
-                      ceiling: ceiling, openSettings: {}) { [accounts, health] catalog, store, addFlow in
+                      ceiling: ceiling, openSettings: {}, quit: {}) { [accounts, health] catalog, store, addFlow in
                 PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: accounts, health: health,
                                  menuBarPlacement: { hiddenBatteries ? .hiddenByMenuBarSettings : .placed })
             }))

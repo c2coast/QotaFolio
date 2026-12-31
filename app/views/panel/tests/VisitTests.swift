@@ -24,7 +24,7 @@ import Testing
         accounts.isPanelVisible = true
         let lift = AccountListView.Lift(id: accounts.accounts[0].id, index: 0, translation: 100, gap: 2)
         let host = NSHostingView(rootView: PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: AccountPromptState(), cardDensity: density,
-                                                     ceiling: SlabCeiling(), openSettings: {}) { catalog, store, addFlow in
+                                                     ceiling: SlabCeiling(), openSettings: {}, quit: {}) { catalog, store, addFlow in
             AccountListView(catalog: catalog, store: store, visibility: accounts,
                             presses: AccountPresses(list: catalog, signIns: addFlow, visibility: accounts), lift: lift)
         })

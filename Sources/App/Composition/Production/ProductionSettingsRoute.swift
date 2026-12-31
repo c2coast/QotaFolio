@@ -95,7 +95,7 @@ final class ProductionStatusMenuController: NSObject, NSMenuItemValidation {
     /// action after dismissing the menu, which is precisely that position, and the app would
     /// hang in `terminateLater` — unquittable from its own menu.
     @objc private func quitApplication(_ sender: NSMenuItem) {
-        requestQotaFolioTermination()
+        requestApplicationTermination()
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

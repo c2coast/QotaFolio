@@ -97,7 +97,8 @@
 # the store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the
 # screen the panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at, and how high
 # it is, but for its height and its top in the two scenarios of a screen with little room; "Quit QotaFolio", in the footer's
-# menu and on the screen of a list that cannot be read, which is written down and never pressed, because it ends this process;
+# menu and on the screen of a list that cannot be read, which is written down and never pressed, and the bench hands the panel
+# a quit that does nothing;
 # and the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
 # Two things need a real click, and no tool holds them: the tap that opens a card, and the area round Retry and "Open
 # Settings…" that takes a click, which is taller than the button.

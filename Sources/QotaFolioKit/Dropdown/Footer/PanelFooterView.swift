@@ -14,6 +14,7 @@ public struct PanelFooterView: View {
     private let hasAccount: Bool
 
     @Environment(\.openQotaFolioSettings) private var openSettings
+    @Environment(\.quitQotaFolio) private var quit
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var appClock
@@ -94,7 +95,7 @@ public struct PanelFooterView: View {
             Divider()
 
             Button("Quit QotaFolio") {
-                requestQotaFolioTermination()
+                quit()
             }
             .keyboardShortcut("q", modifiers: .command)
             .accessibilityIdentifier(AXIdentifiers.footerQuit)
