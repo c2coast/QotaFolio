@@ -22,6 +22,15 @@ struct HubSpentTests {
             """#
     }
 
+    /// The same post with one turn of a1 in `work`, with these requests answered.
+    static func work(loaded: Int, requests: Int) -> String {
+        post(loaded: loaded, cost: 0.5, a1: 0.125, ended: false).trimmingCharacters(in: .whitespacesAndNewlines).dropLast() + #"""
+            , "work": [{"turn": "t1", "agent": "a1", "conversation": "c1", "parent": "main", "kind": "subagent", "opened": "launch", "whole": true,
+                        "model": "claude-sonnet-5-5", "startedAt": \#(now - 30_000), "endedAt": \#(now - 1_000), "requests": \#(requests), "first": 1, "last": 1,
+                        "input": 1, "written5m": 0, "written1h": 0, "read": 0, "output": 1}]}
+            """#
+    }
+
     static let expected = Spent(
         at: Date(timeIntervalSince1970: TimeInterval(now) / 1000), week: HubTests.week,
         dollars: ["claude-opus-5-5": 0.125, "claude-sonnet-5-5": 0.125],
@@ -39,6 +48,19 @@ struct HubSpentTests {
             poster.send(Caller.post(Self.post(loaded: 5, cost: 0.75, a1: 0.25, ended: true)))
             #expect(poster.answers(4).map(\.text) == [#"{"want":[]}"#, #"{"want":[]}"#, #"{"older":true,"want":[]}"#, #"{"want":[]}"#])
             #expect(told.all == [Self.expected])
+        }
+    }
+
+    @Test("The answer to a post that carries work says that the app takes it, an older copy's too, and the host is handed its runs")
+    func workIsTaken() async throws {
+        let told = Told<Spent>()
+        try await withHub(at: Self.now, spent: { told.add($0) }) { _, socket in
+            let poster = Caller(socket)
+            poster.send(Caller.post(Self.work(loaded: 5, requests: 1)))
+            poster.send(Caller.post(Self.work(loaded: 4, requests: 2)))
+            #expect(poster.answers(2).map(\.text) == [#"{"want":[],"work":true}"#, #"{"older":true,"want":[],"work":true}"#])
+            #expect(told.all.map { $0.runs.map(\.requests) } == [[1], [2]])
+            #expect(told.all.allSatisfy { $0.dollars.isEmpty && $0.week == HubTests.week })
         }
     }
 

@@ -55,9 +55,14 @@
     },
     {
       "changed": "The Room, the hub, the mod, `/deck`, the session's week, the record of work, the projection or the `usage` text",
-      "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/week/UsageText.swift", "app/recorder/Spend.swift", "app/recorder/Work.swift", "Sources/Qota/"],
+      "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/week/UsageText.swift", "app/recorder/Spend.swift", "app/recorder/Work.swift", "app/recorder/Runs.swift", "Sources/Qota/"],
       "proof": "Run `qfv room`, and `qfv room --build 2.1.332`, the oldest build of Claude Code in use. Each ends with `room: pass` or `room: fail`.",
       "recipes": ["room.md"]
+    },
+    {
+      "changed": "The record of runs: what a post says in `work`, or the table `run`",
+      "paths": ["kit/engine/rates/", "kit/room/RoomRuns.swift", "app/recorder/Runs.swift"],
+      "proof": "Start `tools/hub /tmp/<name>.sock --store /tmp/<name>.sqlite`. Post the bodies of `recordings/room/work/posts.jsonl` whose `pid` is 2000, one after the other, with their turns moved to now, because a run is kept for thirty days: `jq -c 'select(.pid == 2000).body | .work[] |= (.startedAt += (now - 1796998205) * 1000 | .endedAt += (now - 1796998205) * 1000)' recordings/room/work/posts.jsonl | while read -r post; do curl -s --unix-socket /tmp/<name>.sock --data-binary \"$post\" http://hub/v2/session; done`. Each answer holds `\"work\":true`. Stop the hub, and read the rows with `sqlite3 /tmp/<name>.sqlite 'SELECT * FROM run'`: two turns, each with its last totals, and `briefChars` on the agent's alone."
     },
     {
       "changed": "The Health list, a line, its text, its route in the hub or `qota doctor`",

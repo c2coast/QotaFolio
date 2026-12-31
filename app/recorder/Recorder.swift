@@ -4,7 +4,7 @@ import Kit
 
 /// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole but for
 /// the email addresses in it, every asking and how it ended, the spans the app watched, what Claude Code
-/// work cost and each agent that finished, and each migration from version 1.0.0.
+/// work cost, each agent that finished, each turn's run, and each migration from version 1.0.0.
 ///
 /// Every write runs on the store's own queue, GRDB's writer, and the calls are `async`, so a caller on
 /// the main actor waits without blocking it. A read-only store, as `qota` and the tools open it, reads
@@ -345,6 +345,43 @@ public nonisolated final class Recorder: Sendable {
                   id INTEGER PRIMARY KEY,
                   account TEXT NOT NULL UNIQUE
                 ) STRICT;
+                """)
+        }
+        // One turn of one loop, which Kit's `Run` says column by column, and Runs.swift writes. It names no account, and of a
+        // brief it holds the length alone. `kind`, `opened` and `outcome` are words with no check, because a later build may
+        // write a new one, and this one reads it as unknown.
+        migrator.registerMigration("6") { db in
+            try db.execute(sql: """
+                CREATE TABLE run (
+                  turn TEXT PRIMARY KEY NOT NULL,
+                  agent TEXT NOT NULL,
+                  conversation TEXT NOT NULL,
+                  parent TEXT,
+                  kind TEXT NOT NULL,
+                  type TEXT,
+                  workflow TEXT,
+                  background INTEGER,
+                  opened TEXT,
+                  whole INTEGER NOT NULL,
+                  model TEXT NOT NULL,
+                  effort TEXT,
+                  startedAt REAL NOT NULL,
+                  endedAt REAL NOT NULL,
+                  outcome TEXT,
+                  requests INTEGER NOT NULL,
+                  first INTEGER NOT NULL,
+                  last INTEGER NOT NULL,
+                  input INTEGER NOT NULL,
+                  written5m INTEGER NOT NULL,
+                  written1h INTEGER NOT NULL,
+                  read INTEGER NOT NULL,
+                  output INTEGER NOT NULL,
+                  answerChars INTEGER,
+                  parentAtStart INTEGER,
+                  parentAtEnd INTEGER,
+                  briefChars INTEGER
+                ) STRICT;
+                CREATE INDEX runByEnd ON run (endedAt);
                 """)
         }
         return migrator
