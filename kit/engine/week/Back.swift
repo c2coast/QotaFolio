@@ -7,11 +7,17 @@ extension SpentLimitBack {
     /// all. A limit that was not spent is never back, and a limit the newest reading does not carry is
     /// found when a reading carries it again.
     ///
-    /// Once the reset's time has come, any fall from 100 is back. Before it a dip of a point or less is
-    /// not, whatever reset the reading names or does not name: a limit can read 100 on the tenths of an
-    /// answer alone, and 99 when the next answer's tenths say 99.9 or are left out, while it is still
-    /// closed. A larger fall is a banked reset where the reading names the same reset, and a reset where
-    /// it does not.
+    /// Once the reset's time has come, any fall from 100 is back, at its reset. Before it a dip of a
+    /// point or less is not back: a limit can read 100 on the tenths of an answer alone, and 99 when the
+    /// next answer's tenths say 99.9 or are left out, while it is still closed. A larger fall is back
+    /// early, as a banked reset, whatever reset time the later reading names, except within half of the
+    /// step to which a reset time is kept, `ResetTime.halfStep`, before the reset's time. A time still to
+    /// come is not when the limit reset, and the two returns have their own keys, so a limit that is used
+    /// up again is told at its reset too. The instant a provider sent can lie that far before the kept
+    /// time, so the reset itself can have come, and there a reading that names another reset time or none
+    /// has met it. On a real record, right after a reset the provider's answer names no reset time in 5 of
+    /// 16 returns, and only a limit at 0 comes without one, so a reading without a reset time is an
+    /// ordinary one.
     ///
     /// A limit that dipped so is still spent, so what brings it back later is found past the dip, and the
     /// fall is measured from the 100. The forecast ignores a fall of a point or less too, in `findFalls`,
@@ -40,7 +46,8 @@ extension SpentLimitBack {
     private static func how(_ limit: Limit, at: Date, spentUntil until: ResetTime) -> How? {
         if at >= until.instant { return .reset }
         if 100 - limit.used.value <= 1 { return nil }
-        return limit.resets == until ? .banked : .reset
+        if limit.resets != until, at >= until.instant - ResetTime.halfStep { return .reset }
+        return .banked
     }
 }
 

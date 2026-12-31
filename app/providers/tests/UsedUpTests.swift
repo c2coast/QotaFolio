@@ -79,4 +79,22 @@ struct UsedUpTests {
         #expect(readings.indices.flatMap { SpentLimitBack.newest(in: readings[...$0]) }
             == [SpentLimitBack(account: FixtureTests.account, limit: .week, spentUntil: ResetTime(reset), how: .reset)])
     }
+
+    /// A limit that the provider gives back early can come with no reset time, as a period that has not started. The
+    /// first answer is of Tue 1 Dec 10:00, with the week at 100 until Thu 3 Dec 21:00. The next two, five and ten
+    /// minutes later, say 0 and name no reset.
+    @Test("A week at 0 with no reset time, before the reset's time, is back early, once")
+    func backEarlyWithNoResetTime() throws {
+        let reset = Self.moment.addingTimeInterval(59 * 3600)
+        func week(_ figures: String, at: Date) throws -> Reading {
+            try Self.read(Data(#"{"limits": [{"kind": "weekly_all", \#(figures)}]}"#.utf8), at: at).reading
+        }
+        let readings = [
+            try week(#""percent": 100, "resets_at": "2026-12-03T21:00:00Z""#, at: Self.moment),
+            try week(#""percent": 0, "resets_at": null"#, at: Self.moment + 300),
+            try week(#""percent": 0"#, at: Self.moment + 600),
+        ]
+        #expect(readings.indices.flatMap { SpentLimitBack.newest(in: readings[...$0]) }
+            == [SpentLimitBack(account: FixtureTests.account, limit: .week, spentUntil: ResetTime(reset), how: .banked)])
+    }
 }
