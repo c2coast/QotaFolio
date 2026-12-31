@@ -39,8 +39,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.26.0"
-    CURRENT_PROJECT_VERSION: "350"
+    MARKETING_VERSION: "1.27.0"
+    CURRENT_PROJECT_VERSION: "360"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -1116,8 +1116,8 @@ targets:
         CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
 
   # tools/signin-places: what the app calls when a sign-in shows, gives way and comes forward, written down from the real
-  # controllers with no window on screen. It goes when the landing it serves is done, as its head says. Built and linked as
-  # views-tool is, for the same reasons.
+  # controllers with no window on screen. Its head says which landing takes it out. Built and linked as views-tool is, for
+  # the same reasons.
   signin-places-tool:
     templates: [Tool]
     sources:

@@ -4,22 +4,28 @@
 #
 #   tools/signin-places <folder> [<part of a scenario's name>]
 #
-# IT GOES WHEN ITS LANDING IS DONE. The rules that say whether a sign-in shows in the panel or on Settings' sheet, which
-# of the two gives way and which comes forward are being moved from the panel's controller and Settings' presenter into
-# values with tests, and nothing that a person sees may change. This is that proof. The files were written once on the
-# rules as they stood, and written again on the finished code they are the same, byte for byte:
+# It proves a change of where a sign-in shows: whether it is in the panel or on Settings' sheet, which of the two gives way
+# and which comes forward. The rules are values with tests, in app/views/signin/place/. This shows that the panel's
+# controller, Settings' presenter and the views carry them out, which no picture and no test does. It keeps no record of its
+# own and judges nothing. Its files are compared between two commits: write them on the commit before the change and again
+# on the change, into two folders, and read what differs.
 #
+#   tools/signin-places /tmp/before     on the commit before
 #   tools/signin-places /tmp/after && diff -r /tmp/before /tmp/after
 #
-# Then delete this script, tools/signin-places*.swift, the target signin-places-tool of project.yml, the line in
-# tools/tests/test-start.sh and the row in checks/proofs.json. A change of the app that adds, drops or reorders a call on
-# purpose, before then, is a difference in the files, to be read.
+# A change that moves code names nothing. A change that adds, drops or reorders a call on purpose names that call, in each
+# scenario that makes it, and nothing else.
+#
+# IT GOES WITH THE NEXT LANDING OF THIS PART, the one after version 1.27.0, in which a sign-in that ran out of time no longer
+# brings the panel or Settings forward. The difference of its files is that landing's proof: that one call is gone. Then
+# delete this script, tools/signin-places*.swift, the target signin-places-tool of project.yml, the line in
+# tools/tests/test-start.sh and the row in checks/proofs.json.
 #
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
 # presenter and all their views run here. A press is a press of the view's own button, as VoiceOver presses it. What stands
-# in is the Mac under them: the functions of app/views/signin/mac/, the voice, the browser, the servers, the Keychain, the page the
-# browser goes back to, and the clock of a sign-in's deadline. Nothing is read of the person's, no window is ordered in,
-# nothing is spoken, no monitor is installed and no request is sent.
+# in is the Mac under them: the functions of app/views/signin/mac/, the voice, the browser, the servers, the Keychain, the
+# page the browser goes back to, and the clock of a sign-in's deadline. Nothing is read of the person's, no window is
+# ordered in, nothing is spoken, no monitor is installed and no request is sent.
 #
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
 #
