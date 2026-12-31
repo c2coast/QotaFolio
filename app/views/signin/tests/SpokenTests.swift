@@ -1,8 +1,9 @@
 @testable import QotaFolioKit
 import Testing
 
-/// What is said of an arrival and of an account that is connected, and when it is not said, as version 1.26.0 did it. See
-/// `SignInPlaceTests` for where the expected values are from. The sentences of the steps are `ArrivalWordsTests`'.
+/// What is said of an arrival and of an account that is connected, and when it is not said, as version 1.26.0 did it, but for a
+/// failure, which waits for the keyboard since 1.31.0. Those expected values are worked out by hand from where the person is.
+/// See `SignInPlaceTests` for where the others are from. The sentences of the steps are `ArrivalWordsTests`'.
 @Suite("What a sign-in says once")
 struct SpokenTests {
     private var spoken = SpokenArrival()
@@ -18,8 +19,8 @@ struct SpokenTests {
         }
     }
 
-    private mutating func said(_ step: AccountFlowPhase?, onScreen: Bool = true) -> String? {
-        spoken.sentence(at: step, onScreen: onScreen, words: words)
+    private mutating func said(_ step: AccountFlowPhase?, onScreen: Bool = true, hasKeyboard: Bool = true) -> String? {
+        spoken.sentence(at: step, onScreen: onScreen, hasKeyboard: hasKeyboard, words: words)
     }
 
     @Test("Each step is said as it arrives, and one with no words says nothing")
@@ -46,6 +47,53 @@ struct SpokenTests {
         #expect(said(Steps.browser) == nil)
         #expect(said(Steps.refused, onScreen: false) == nil)
         #expect(said(Steps.refused) == "the refusal")
+    }
+
+    @Test("A sign-in that ran out of time behind his work is said when he comes back to it, once, and not into the app he is in (`panel-out-of-time-and-he-comes-back`)")
+    mutating func behindHisWork() {
+        #expect(said(Steps.browser) == "the browser")
+        #expect(said(Steps.outOfTime, hasKeyboard: false) == nil)
+        #expect(said(Steps.outOfTime) == "the refusal")
+        #expect(said(Steps.outOfTime, hasKeyboard: false) == nil)
+        #expect(said(Steps.outOfTime) == nil)
+    }
+
+    @Test("A sign-in that ran out of time with the panel away is said when the panel opens (`panel-away-by-the-batteries-out-of-time-and-opened-after`)")
+    mutating func awayOutOfTime() {
+        #expect(said(Steps.outOfTime, onScreen: false, hasKeyboard: false) == nil)
+        #expect(said(Steps.outOfTime) == "the refusal")
+    }
+
+    /// QotaFolio opens the page and the browser comes to the front with it, so the keyboard may be gone when this is said.
+    @Test("The step that sends him to the browser is said as it arrives, though the browser has the keyboard by then")
+    mutating func withoutTheKeyboard() {
+        #expect(said(Steps.browser, hasKeyboard: false) == "the browser")
+        #expect(said(Steps.code, hasKeyboard: false) == "the code ABCD-EFGH")
+    }
+
+    /// He approved in the browser, turned to another app, and then it came out that he has this account already.
+    @Test("A sign-in that failed after he approved and turned away is said when he comes back, and not into the app he is in (`batteries-at-a-failure-that-came-while-he-had-turned-away`)")
+    mutating func turnedAway() {
+        #expect(said(.exchanging) == nil)
+        #expect(said(Steps.alreadyAdded, hasKeyboard: false) == nil && spoken.heard == nil)
+        #expect(said(Steps.alreadyAdded) == "the refusal" && spoken.heard == Steps.alreadyAdded)
+        #expect(said(Steps.alreadyAdded) == nil && spoken.heard == Steps.alreadyAdded)
+    }
+
+    /// He refused in the browser. The view can draw it a moment before the panel, which comes forward, has the keyboard.
+    @Test("A refusal that brings the panel forward is said once, as the panel gets the keyboard")
+    mutating func saidAsItComesForward() {
+        #expect(said(Steps.refused, hasKeyboard: false) == nil)
+        #expect(said(Steps.refused) == "the refusal" && spoken.heard == Steps.refused)
+        #expect(said(Steps.refused) == nil)
+    }
+
+    /// He heard that he had refused, pressed Start over, and went back to his work. Then the time ran out.
+    @Test("Having heard one failure, he has not thereby heard the next")
+    mutating func heardOfOneStep() {
+        #expect(said(Steps.refused) == "the refusal" && spoken.heard == Steps.refused)
+        #expect(said(.starting) == "the start" && said(Steps.outOfTime, hasKeyboard: false) == nil)
+        #expect(spoken.heard == nil)
     }
 
     @Test("A sign-in that ends with nobody looking clears what was said, so the next one's form is said")

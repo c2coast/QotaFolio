@@ -80,6 +80,9 @@ import SwiftUI
 
     public var uninstallIsIdle: Bool { uninstall.state == .idle }
 
+    /// The failed step that the person has heard on the sheet.
+    @ObservationIgnored public let heardStep = HeardStep()
+
     public func present() {
         panel?.hide(reason: .supersededBySettings)
         mac.activate()
@@ -155,6 +158,7 @@ import SwiftUI
             .environment(\.appClock, clock)
             .opening(through: browser)
             .environment(\.signInSheet, mac.sheet)
+            .environment(\.heardStep, heardStep)
         )
         window.appearance = appearance.nsAppearance
         window.center()

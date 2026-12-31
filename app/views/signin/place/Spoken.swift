@@ -3,18 +3,34 @@
 /// It keeps the sentence and not the step. A code can come twice, with a deadline a few seconds further out: that is another
 /// step and the same nine characters, and he is not made to hear them again. It keeps the sentence while the panel is away
 /// too, so a step he has heard is not said again when the panel opens on it.
+///
+/// A failure waits until his keyboard is in the place, and is said then. It can come while he is in another app, with the
+/// place open behind it: when the time ran out, or when he approved and turned away while the sign-in finished. VoiceOver
+/// would say it into that app. A failure that brings the place forward is said at once, because the keyboard comes with it.
+/// So a failure that was said is one he has `heard`.
+///
+/// Every other step is said as it arrives, wherever the keyboard is. It follows on something he pressed here, and the
+/// browser's step is said as the browser comes to the front.
 nonisolated struct SpokenArrival: Equatable, Sendable {
     private var last: String?
+    /// The failed step that is there now, once it was said. `PanelLeaving` asks it.
+    private(set) var heard: AccountFlowPhase?
 
     /// What to say now, or nil. `words` gives a step's sentence, and nil for a step that has none.
     ///
     /// A sign-in that is over clears the sentence even with nobody looking, so that the next one's first step is said.
-    mutating func sentence(at step: AccountFlowPhase?, onScreen: Bool, words: (AccountFlowPhase) -> String?) -> String? {
+    mutating func sentence(at step: AccountFlowPhase?, onScreen: Bool, hasKeyboard: Bool, words: (AccountFlowPhase) -> String?) -> String? {
+        if heard != step { heard = nil }
         guard let step else {
             last = nil
             return nil
         }
-        guard onScreen, let sentence = words(step), sentence != last else { return nil }
+        guard onScreen, let sentence = words(step) else { return nil }
+        if case .failed = step {
+            guard hasKeyboard else { return nil }
+            heard = step
+        }
+        guard sentence != last else { return nil }
         last = sentence
         return sentence
     }

@@ -39,7 +39,7 @@ public nonisolated enum AccountFlowPhase: Equatable, Sendable, CustomStringConve
   case starting                                                                        // flow starting — slot reserved (.add only; reauth reserves none), acquirer being built. Both add and reauth pass through here.
   case waitingInBrowser(authorizationURL: URL)   // The URL is CARRIED, not merely described in prose: `reopenAuthorizationBrowser()` has no other source for one. It re-opens the SAME live URL — same state, same PKCE, same port — and never starts a new flow.
   case awaitingDeviceCode(userCode: String, verificationURL: URL, expiresAt: Date)   // device code shown; polling
-  case exchanging                                                                      // callback/code received; exchanging
+  case exchanging                                                                      // callback/code received; exchanging. It is also what says that a person came back from the browser, so a flow reports it for every answer that says he approved, also for one that it cannot read
   case storing                                                                         // the vault writes the sign-in, and the row follows. The provider was asked whose it is before, during `.exchanging`. Escape and a quit do not cancel this step. Removing the account does
   case failed(AccountFlowFailure)
   // Without all three conformances — on the one enum deliberately made to CARRY the live authorize URL — interpolation,

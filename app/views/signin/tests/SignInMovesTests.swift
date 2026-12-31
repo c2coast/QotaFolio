@@ -1,8 +1,9 @@
 @testable import QotaFolioKit
 import Testing
 
-/// What moves when the step of a sign-in changes, as version 1.26.0 did it. See `SignInPlaceTests` for where the expected
-/// values are from.
+/// What moves when the step of a sign-in changes, as version 1.26.0 did it, but for a sign-in that ends with nobody back from
+/// the browser: that one came forward too, until 1.31.0. Those expected values are worked out by hand from where the person
+/// is. See `SignInPlaceTests` for where the others are from.
 @Suite("What moves when the step of a sign-in changes")
 struct SignInMovesTests {
     private let open = PanelNow(isShown: true, canOpen: true, takesKeyboard: true)
@@ -14,7 +15,12 @@ struct SignInMovesTests {
         return moves.see(now, in: place, panel: panel)
     }
 
-    private static let afterTheBrowser: [AccountFlowPhase] = [.exchanging, .storing, Steps.refused]
+    /// He approved, or refused. The rest are for one who approved and whose sign-in failed before the rule was told of a
+    /// step between: the grant was refused or came back short, the Keychain did not take it, or it was for another account.
+    private static let afterTheBrowser: [AccountFlowPhase] = [.exchanging, .storing, Steps.refused] + [
+        .signIn(.exchangeFailed), .signIn(.scopeNotGranted), .storeFailed, .storageUnavailable, .alreadyConnected(accountName: "Work"),
+        .anotherAccount(accountName: "Work", other: .new),
+    ].map(AccountFlowPhase.failed)
 
     @Test("A sign-in that begins with Settings holding it sends the panel away and Settings forward, and one that the panel has moves nothing")
     func begins() {
@@ -24,7 +30,7 @@ struct SignInMovesTests {
         }
     }
 
-    @Test("When the browser hands back, the place that has the sign-in comes forward", arguments: [Steps.browser, Steps.code], afterTheBrowser)
+    @Test("When a person comes back from the browser, the place that has the sign-in comes forward", arguments: [Steps.browser, Steps.code], afterTheBrowser)
     func handsBack(_ waiting: AccountFlowPhase, _ after: AccountFlowPhase) {
         #expect(move(waiting, after, .settings, open) == .toSettings)
         #expect(move(waiting, after, .settings, neverOpened) == .toSettings)
@@ -43,13 +49,57 @@ struct SignInMovesTests {
         #expect(move(Steps.browser, .exchanging, .panel, PanelNow(isShown: false, canOpen: true, takesKeyboard: false)) == .toPanel(opens: true, activates: false))
     }
 
-    /// A fault, held as it is: he walked away from the browser's page, and ten or fifteen minutes later the place comes
-    /// forward by itself and takes the keyboard.
-    @Test("FAULT: a sign-in that runs out of time with nobody at the browser comes forward (the six `out-of-time` scenarios)", arguments: [Steps.browser, Steps.code])
+    private func staysWhereItIs(_ waiting: AccountFlowPhase, _ failure: AccountFlowPhase) -> Bool {
+        [open, away, neverOpened].allSatisfy { panel in
+            move(waiting, failure, .panel, panel) == .nothing && move(waiting, failure, .settings, panel) == .nothing
+        }
+    }
+
+    /// He walked away from the browser's page, and ten or fifteen minutes later he is at his work in another app.
+    @Test("A sign-in that runs out of time with nobody at the browser waits where it is (the `out-of-time` scenarios)", arguments: [Steps.browser, Steps.code])
     func outOfTime(_ waiting: AccountFlowPhase) {
-        #expect(move(waiting, Steps.outOfTime, .panel, open) == .toPanel(opens: false, activates: true))
-        #expect(move(waiting, Steps.outOfTime, .panel, away) == .toPanel(opens: true, activates: true))
-        #expect(move(waiting, Steps.outOfTime, .settings, away) == .toSettings)
+        #expect(staysWhereItIs(waiting, Steps.outOfTime))
+    }
+
+    @Test("When the port that the browser goes back to is gone, nobody came back, and the sign-in waits where it is (`panel-listener-stops`)")
+    func listenerStops() {
+        #expect(staysWhereItIs(Steps.browser, .failed(.signIn(.listenerUnavailable))))
+    }
+
+    /// The step before the failure is the code's, so nothing has said that he approved.
+    @Test("When an asking about his code gets an answer that says nothing of him, the sign-in fails and waits where it is (`panel-code-asked-after-behind-someone-elses-page`)")
+    func outOfReach() {
+        #expect(staysWhereItIs(Steps.code, Steps.outOfReach))
+    }
+
+    /// The failure is the same as in the test above. The finishing step before it says that he approved.
+    @Test("When he approved a code and the answer cannot be read, the panel comes forward once (`panel-approved-code-in-an-answer-nobody-can-read`)")
+    func approvedUnreadably() {
+        var moves = SignInMoves(from: Steps.code)
+        #expect(moves.see(.exchanging, in: .panel, panel: away) == .toPanel(opens: true, activates: true))
+        #expect(moves.see(Steps.outOfReach, in: .panel, panel: open) == .nothing)
+    }
+
+    /// He left the sign-in on Settings and went to his work, where the time ran out. Then he opens the panel by himself.
+    @Test("He opens the panel while a failure that he has not heard waits on Settings, and Settings comes forward (`panel-opened-with-an-unheard-failure-on-settings`)",
+          arguments: [Steps.outOfTime, Steps.alreadyAdded])
+    func opensOverAnUnheardFailure(_ failure: AccountFlowPhase) {
+        #expect(SignInMoves.whenHeOpensThePanel(at: failure, in: .settings, heardOnSettings: nil) == .toSettings)
+        #expect(SignInMoves.whenHeOpensThePanel(at: failure, in: .settings, heardOnSettings: Steps.refused) == .toSettings)
+    }
+
+    /// He knows of it: he went back to Settings and heard it, and left it there.
+    @Test("He opens the panel after he heard the failure on Settings, and it opens (`panel-opened-with-a-heard-failure-on-settings`)")
+    func opensOverAHeardFailure() {
+        #expect(SignInMoves.whenHeOpensThePanel(at: Steps.outOfTime, in: .settings, heardOnSettings: Steps.outOfTime) == .nothing)
+    }
+
+    /// He looks up a number while his sign-in waits on Settings, or the panel has the failure itself and shows it to him.
+    @Test("He opens the panel with a sign-in on Settings that has not failed, with one of the panel's own, or with none, and it opens")
+    func opensOtherwise() {
+        #expect(Steps.live.allSatisfy { SignInMoves.whenHeOpensThePanel(at: $0, in: .settings, heardOnSettings: nil) == .nothing })
+        #expect(Steps.all.allSatisfy { SignInMoves.whenHeOpensThePanel(at: $0, in: .panel, heardOnSettings: nil) == .nothing })
+        #expect(SignInMoves.whenHeOpensThePanel(at: nil, in: nil, heardOnSettings: nil) == .nothing)
     }
 
     @Test("No other change moves anything", arguments: [SignInPlace.panel, .settings])

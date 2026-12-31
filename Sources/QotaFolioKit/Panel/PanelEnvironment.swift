@@ -19,6 +19,7 @@ public struct PanelRoot<Content: View>: View {
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
     private let accountPrompt: AccountPromptState
+    private let heardStep: HeardStep?
     private let cardDensity: CardDensityChoice
     private let openSettingsAction: OpenSettings
     /// The flow's other surface, looked up on every render rather than captured once.
@@ -38,6 +39,7 @@ public struct PanelRoot<Content: View>: View {
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
         accountPrompt: AccountPromptState,
+        heardStep: HeardStep? = nil,
         cardDensity: CardDensityChoice,
         openSettings: @escaping OpenSettings,
         settingsAddFlowSurface: @escaping @MainActor () -> (any SettingsAddFlowPresenting)? = { nil },
@@ -51,6 +53,7 @@ public struct PanelRoot<Content: View>: View {
         self.store = store
         self.addFlow = addFlow
         self.accountPrompt = accountPrompt
+        self.heardStep = heardStep
         self.cardDensity = cardDensity
         self.openSettingsAction = openSettings
         self.settingsAddFlowSurface = settingsAddFlowSurface
@@ -73,6 +76,7 @@ public struct PanelRoot<Content: View>: View {
             .environment(\.surfaceIsOnScreen, store.isPanelVisible)
             // Read here, inside `body`, so the panel is drawn again when Settings takes the sign-in or gives it back.
             .environment(\.signInPlace, .having(addFlow, beside: settingsAddFlowSurface()))
+            .environment(\.heardStep, heardStep)
             .environment(\.openQotaFolioSettings, openSettingsAction)
             // The panel's own prompt, handed to the whole subtree from the object that owns the
             // panel's lifetime. Nothing below has to carry it, and nothing below outlives it.
