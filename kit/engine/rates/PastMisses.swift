@@ -46,11 +46,16 @@ private struct MissSet: Sendable {
         powers = (own + Self.madeUp.map { $0 * abs(log2($0 < 0 ? start.lowerBound : start.upperBound)) }).sorted()
     }
 
-    /// The miss below which this share of the set lies. Each value is the middle of an equal share, and between two of them runs
-    /// a straight line, on the logarithms.
-    func miss(at share: Double) -> Double {
-        let place = min(max(share * Double(powers.count) - 0.5, 0), Double(powers.count - 1)), below = Int(place)
-        return exp2(powers[below] + (place - Double(below)) * (powers[min(below + 1, powers.count - 1)] - powers[below]))
+    /// The miss below which this share of the set lies.
+    func miss(at share: Double) -> Double { powers.times(at: share) }
+}
+
+extension [Double] {
+    /// Of sorted powers of two, the number below which this share of them lies. Each is the middle of an equal share, and between two of
+    /// them runs a straight line.
+    func times(at share: Double) -> Double {
+        let place = Swift.min(Swift.max(share * Double(count) - 0.5, 0), Double(count - 1)), below = Int(place)
+        return exp2(self[below] + (place - Double(below)) * (self[Swift.min(below + 1, count - 1)] - self[below]))
     }
 }
 

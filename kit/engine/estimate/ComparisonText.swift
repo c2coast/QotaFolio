@@ -229,6 +229,9 @@ public enum ComparisonText {
                 }
             }
             if let noSizes { said.append(noSizes) }
+            for pair in comparison.pairs where comparison.isOfAnotherUsual(pair) {
+                said.append("\(called(pair)) says the size it had, \(EstimateNumbers.tenths(comparison.line(pair, .changed)!.size!)), against another usual agent than in the first.")
+            }
             if on.isOnOtherModels { said.append("Your usual agent of each was given other work, so these figures do not say what the same work takes on another model or effort.") }
             return said + ["Whether both layouts do the same work, and how large each part is, is their own word. No past work tests that."]
         }

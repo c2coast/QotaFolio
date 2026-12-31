@@ -8,6 +8,8 @@ import Foundation
 /// sessions, and how far its past bodies of work and its past estimates fell from what was said of them, `price/` is the arithmetic of a line, and `Estimator` puts
 /// the three together. `EstimateScore` says how near all of it comes on a record.
 ///
+/// Before a layout has sizes, `Yardsticks` says what each line is measured against, for whoever writes them.
+///
 /// An estimate is asked for again in three ways. `Comparison` sets a second layout of the same work beside the first. What is kept of
 /// one is a `KeptEstimate`, `EstimateWork` finds the runs that are its work, and `EstimateReading` says it anew while they run.
 /// When they have ended it lies beside what they took, and `EstimateAccount` is what is learned from that.

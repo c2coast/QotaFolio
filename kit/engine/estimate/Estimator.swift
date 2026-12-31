@@ -182,12 +182,6 @@ struct Estimator: Sendable {
             .fixed(session.family, (made.work + made.reads) * correction))
     }
 
-    /// What the usual agent that a line stands on took, and what its tokens would take on another model.
-    func sameTokens(_ line: Takeoff.Line, as model: Comparison.Model, on family: Family) -> (here: Double, there: Double)? {
-        let asked = line.agents?.asked(model.family, model.effort) ?? Ladder.Asked(family: model.family, effort: model.effort, type: nil, of: .launch)
-        return ladder.sameTokens(asked, on: family, at: prices.price(of: family))
-    }
-
     /// The first added line. The agents that report to the session go out in the launches that `after` makes. A line that
     /// sends work back is a launch of its own. One script starts all its agents, so workflow lines that wait on each other are
     /// one launch, which goes out when the first of them does.

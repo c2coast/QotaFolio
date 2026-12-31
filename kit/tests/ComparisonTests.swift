@@ -143,6 +143,19 @@ struct ComparisonTests {
         #expect(said.contains("builders: 7 Opus agents at high of size 1 in the first, 7 Opus agents at high of size 1.4 as changed."))
     }
 
+    /// Seven builders are as they were, and the first says their size: 4.5002 units on either side. The checker has the size it had, on a model whose usual agent is another.
+    @Test func `a line that says no size has that of the first, and an old size against another usual agent is said`() throws {
+        var world = EstimateWorld.unlearned()
+        world.usualSonnet()
+        let sonnet = #"{"id": "checker", "does": "checks each story", "agents": {"model": "sonnet", "effort": "high", "count": {"counted": 1}\#(EstimateWorld.size(1))}}"#
+        let said = try Self.said([Self.agents("builders", "draws", 7, EstimateWorld.size(1)), Self.checker], [Self.agents("builders", "draws", 7), sonnet], in: world)
+        #expect(said.contains { $0.hasPrefix("builders, 7 Opus agents at high") && $0.hasSuffix(" the same") })
+        #expect(said.contains(#""checker" says the size it had, 1, against another usual agent than in the first."#))
+        // The session's own model by its name is the same usual agent.
+        let named = Self.checker.replacingOccurrences(of: #""model": "opus""#, with: #""model": "session""#)
+        #expect(try Self.text([Self.checker], [named], in: world).contains("Nothing in the two layouts differs in what it takes."))
+    }
+
     // MARK: - When nothing is on one side, or nothing is apart
 
     /// The first has no figure, or none of its builders, so it takes nothing: 3 × 0.8036 + 0.9058 = 3.3166 units are no multiple of that.

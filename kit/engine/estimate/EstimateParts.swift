@@ -133,32 +133,15 @@ struct EstimateParts {
     }
 
     private func said(_ basis: Estimate.OnRequests) -> String {
-        let session = basis.session
+        let session = basis.session, requests = basis.usual.said(like: session)
         var said = ["The layout takes it as \(Numbers.tenths(basis.size.times)) of your usual \(session.family.name) agent at \(session.effort.rawValue): \(reason(basis.size.why)).",
-                    Self.requests(basis.usual, like: session) + " to make as many for the same work, each re-reading its context, which is \(Numbers.tokens(Double(session.context))) now."]
+                    requests.words + (requests.areLeaning ? ". This session" : ", and this session") + " is taken to make as many for the same work, each re-reading its context, which is \(Numbers.tokens(Double(session.context))) now."]
         if basis.reads > 0 {
             said.append("What it reads past what so many requests bring in anyway adds \(one(basis.reads, session.family)).")
         } else if basis.isReadingMeasured {
             said.append("What it reads is within what so many requests bring in anyway.")
         }
         return said.joined(separator: " ")
-    }
-
-    /// "Such an agent makes about 20 requests, and this session is taken", and where few at the effort say theirs, what the number leans on.
-    private static func requests(_ usual: Ladder.Requests, like session: CallingSession) -> String {
-        let count = "about \(Numbers.many(Whole.points(usual.count), "request"))", effort = session.effort.rawValue, (own, ended) = (usual.stands.own, usual.ended)
-        let every = usual.isEveryModel ? "Fewer than five \(session.family.name) agents of yours have their requests on record, so its requests are those of agents of every model. " : ""
-        let leansOn: String? = switch usual.stands.leansOn {
-        case nil: nil
-        // With ten at no effort and every one at this effort, they lean on themselves.
-        case .everyEffort(own)?: nil
-        case .effort(let near, let count, _)?: "\(UsualAgentWords.latest(count)) at \(near.rawValue)"
-        case .everyEffort(let count)?: "\(UsualAgentWords.latest(count)) at every effort"
-        }
-        guard let leansOn else { return every + "Such an agent makes \(count), and this session is taken" }
-        let few = own == 0 ? "none" : "\(own)", have = "\(few) \(own < 2 ? "has its" : "have their") requests on record"
-        let run = usual.isEveryModel ? "Of those at \(effort), \(have)" : own == ended ? "You have run \(few) at \(effort)" : "Of your \(UsualAgentWords.latest(ended)) at \(effort), \(have)"
-        return every + "\(run), so \(own == 0 ? "its requests are" : "its requests lean on") those of your \(leansOn): \(count). This session is taken"
     }
 
     private func said(_ basis: Estimate.OnHabits) -> String {

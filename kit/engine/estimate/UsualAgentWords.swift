@@ -7,7 +7,7 @@ struct UsualAgentWords {
 
     /// Whether the words go on from a figure, "the mean of the latest 10.", or are a sentence.
     let isMean: Bool
-    private let words: String
+    let words: String
 
     /// "about 0.16%: the mean of the latest 10.", "about 0.05%. You have run none at low, so ..."
     func after(_ figure: String) -> String { figure + (isMean ? ": " : ". ") + words }
@@ -43,9 +43,33 @@ struct UsualAgentWords {
         // Beside the latest of a type that are not all among them, "those" could be either.
         let those = on.ofType.map { !$0.isAmongOwn } ?? false ? "the latest \(on.own) of every type" : "those \(on.own)"
         words = "the mean of the \(isAll ? "\(on.own) on record" : "latest \(on.own)")\(long)\(ofType)\(shape)."
-            + (oneStretch.map { " \($0.agents) of \(those) came from one stretch of work, so the figure leans on it." } ?? "")
+            + (oneStretch.map { " \($0.said(of: those)), so the figure leans on it." } ?? "")
     }
 
     /// "latest 50" where there may be more, and else "12".
     static func latest(_ count: Int) -> String { count == UsualAgent.most ? "latest \(count)" : "\(count)" }
+}
+
+extension Ladder.OneStretch {
+    /// "32 of those 50 came from one stretch of work".
+    func said(of those: String) -> String { "\(agents == of ? "All" : "\(agents)") of \(those) came from one stretch of work" }
+}
+
+extension Ladder.Requests {
+    /// "Such an agent makes about 20 requests", and where few at the effort say theirs what the number leans on, with no full stop.
+    func said(like session: CallingSession) -> (words: String, areLeaning: Bool) {
+        let about = "about \(EstimateNumbers.many(Whole.points(count), "request"))", effort = session.effort.rawValue, own = stands.own
+        let every = isEveryModel ? "Fewer than five \(session.family.name) agents of yours have their requests on record, so its requests are those of agents of every model. " : ""
+        let leansOn: String? = switch stands.leansOn {
+        case nil: nil
+        // With ten at no effort and every one at this effort, they lean on themselves.
+        case .everyEffort(own)?: nil
+        case .effort(let near, let count, _)?: "\(UsualAgentWords.latest(count)) at \(near.rawValue)"
+        case .everyEffort(let count)?: "\(UsualAgentWords.latest(count)) at every effort"
+        }
+        guard let leansOn else { return (every + "Such an agent makes \(about)", false) }
+        let few = own == 0 ? "none" : "\(own)", have = "\(few) \(own < 2 ? "has its" : "have their") requests on record"
+        let run = isEveryModel ? "Of those at \(effort), \(have)" : own == ended ? "You have run \(few) at \(effort)" : "Of your \(UsualAgentWords.latest(ended)) at \(effort), \(have)"
+        return (every + "\(run), so \(own == 0 ? "its requests are" : "its requests lean on") those of your \(leansOn): \(about)", true)
+    }
 }

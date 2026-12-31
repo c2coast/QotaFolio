@@ -28,6 +28,13 @@ struct World {
         }
     }
 
+    /// What the lines without a size are measured against, or nil when there is none and the layout is to be priced.
+    ///
+    /// - `first`: the layout that this one is a change of.
+    func yardsticks(_ takeoff: Takeoff, beside first: Takeoff?) -> String? {
+        Yardsticks(of: takeoff, beside: first, files: NamedFiles(files), session: session, runs: runs, record: record, at: now).map(YardstickText.text)
+    }
+
     /// The estimate that a session made at a moment, asked for again now: as it stands while its work runs, or beside what the work took
     /// when that has ended. It is made again from what had ended before that moment, because nothing keeps an estimate yet.
     func answer(_ takeoff: Takeoff, since moment: Date, of loop: String, isOver: Bool) -> String {

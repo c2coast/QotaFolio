@@ -24,7 +24,7 @@ struct Ladder: Sendable {
     static let saidBefore = 1.0 / 9
 
     /// What is asked of the ladder: one agent of these.
-    struct Asked {
+    struct Asked: Hashable {
         let family: FanOut.Family, effort: FanOut.Effort, type: String?
         let of: Work
         /// The fewest minutes that a past agent ran to count here.
@@ -58,6 +58,21 @@ struct Ladder: Sendable {
     func oneStretch(among agents: some Collection<PastWork>) -> OneStretch? {
         let most = Dictionary(grouping: agents.compactMap { stretch[$0.agent] }) { $0 }.values.map(\.count).max() ?? 0
         return agents.count >= UsualAgent.enough && 5 * most >= 2 * agents.count ? OneStretch(agents: most, of: agents.count) : nil
+    }
+
+    /// The past agents that a usual one is shown by, the latest fifty in the order they ended.
+    struct Shown: Sendable {
+        let agents: [PastWork], alike: Alike
+        /// What they have in common besides the model: the type at the effort, the effort alone, or neither.
+        enum Alike: Sendable { case type, effort, model }
+    }
+
+    /// Those of the type at the effort, or while they are fewer than five all at the effort, or else all of the model. Nil when they are too few too.
+    func shown(_ asked: Asked) -> Shown? {
+        guard let cells = alike(asked)?.all else { return nil }
+        let ofType = asked.type.map { cells.ended(of: $0, at: asked.effort, Cells.always) } ?? []
+        return [(ofType, Shown.Alike.type), (cells.ended(at: asked.effort, Cells.always), .effort), (cells.ended(Cells.always), .model)]
+            .first { $0.0.count >= Self.fewest }.map { Shown(agents: Array($0.0.suffix(UsualAgent.most)), alike: $0.1) }
     }
 
     /// One more agent of a line after `ran` of its agents ended and took `took` together, in the engine's unit of work.

@@ -190,6 +190,11 @@ struct EstimateWorld {
         Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, ended: ended, at: Self.now)
     }
 
+    /// What the lines without a size are measured against, or nil when the layout is to be priced.
+    func yardsticks(_ takeoff: Takeoff, beside first: Takeoff? = nil) -> String? {
+        Yardsticks(of: takeoff, beside: first, files: NamedFiles(files), session: session, runs: runs, record: record, at: Self.now).map(YardstickText.text)
+    }
+
     func comparison(_ first: Takeoff, _ changed: Takeoff) throws(Comparison.Unlike) -> Comparison {
         try Comparison(of: first, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, ended: ended, at: Self.now)
     }
