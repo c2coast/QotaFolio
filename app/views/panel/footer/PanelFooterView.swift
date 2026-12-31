@@ -8,7 +8,7 @@ import Graph
 /// panels keep one entry at the bottom. The button is the menu's Compact Cards in view, and both are there
 /// only when there is an account, as `+` is. `FooterWords` says what is offered and in which words. No sentence
 /// about the accounts lives here; the cards say everything there is to say about them.
-public struct PanelFooterView: View {
+struct PanelFooterView: View {
     private let store: any AccountsStoring
     private let presses: AccountPresses
     private let hasAccount: Bool
@@ -19,7 +19,7 @@ public struct PanelFooterView: View {
     @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var appClock
 
-    public init(
+    init(
         store: any AccountsStoring,
         presses: AccountPresses,
         hasAccount: Bool
@@ -29,7 +29,7 @@ public struct PanelFooterView: View {
         self.hasAccount = hasAccount
     }
 
-    public var body: some View {
+    var body: some View {
         HStack(alignment: .center, spacing: 8) {
             if let updated = FooterWords.updated(store.readings, in: TimeWords(locale: locale, timeZone: timeZone, now: appClock.now())) {
                 Text(verbatim: updated.drawn)
