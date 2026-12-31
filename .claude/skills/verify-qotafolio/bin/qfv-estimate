@@ -1,0 +1,329 @@
+#!/usr/bin/python3 -I
+"""qfv estimate: an estimate from the layout to the account, with no app on screen.
+
+  qfv-estimate <root> <evidence root> <lane>
+
+It runs tools/hub, the app's real hub on the app's own store, which starts empty. This script writes a made-up record into the store with sqlite3, posts a session as
+the plugin does, whose seat is its own process, and asks with tools/estimate --hub, which measures the files that the layout names. Then it asks:
+
+  1. For the estimate of seven stories, each from a ticket. The answer is held whole against the text below, with its number.
+  2. By that number, when three builders have ended and one runs: the reading.
+  3. By that number with the word that the work is over, when all have ended: the account.
+  4. The row, with /usr/bin/sqlite3: what it holds, and that no word of the layout and no path is in it.
+  5. For a number that is not there, and for an agent that the session does not have: each is refused in its sentence.
+  6. How long the hub takes from the request to the answer on a record of 3,000 runs, beside GET /v1/room. Over 2 seconds is a failure.
+
+By hand, in the engine's unit, on the record that `fill` writes, which is that of EstimateWorld in kit/tests: a usual Opus agent at high takes 0.8036, and a point of Personal's week
+is 5. Seven are 5.6252 and the session's own turns 1.2696, 6.8948 in all: 1.38 percent, from 0.317 to 3.46 times. Three ended with 1, 1.2 and 0.8, and one runs at 0.3,
+as in EstimateReadingTests. All seven take 7. The session's requests cost 0.0466 each, and the 19 that it made while agents ran, with the one that launched them, are 0.932. With the
+0.05 of an agent that no part has the work took 7.982, 1.6 percent. The turn that asked had made 14 requests by then and 30 in the end, so 16 are the session's part.
+
+The expected texts are written here by hand and never taken from the engine. Every answer goes to <evidence root>/<time>-<lane>-estimate/answers.txt. The last line starts with
+`estimate: pass` or `estimate: fail`. It stops what it started, by pid, and its folder with the store, the tickets and the socket goes when it ends.
+"""
+import json, os, re, runpy, signal, socket, sqlite3, subprocess, sys, time
+
+if len(sys.argv) != 4:
+    sys.exit("usage: qfv estimate")
+ROOT, EVIDENCE_ROOT, LANE = sys.argv[1:4]
+os.environ["TZ"] = "Europe/London"
+time.tzset()
+folder = runpy.run_path(f"{ROOT}/tools/scratch.py")["folder"]("estimate")
+sock, store, tickets = f"{folder}/hub.sock", f"{folder}/history.sqlite", f"{folder}/tickets"
+evidence = f"{EVIDENCE_ROOT}/{time.strftime('%Y%m%d-%H%M%S')}-{LANE}-estimate"
+os.makedirs(evidence)
+checks, hub = [], None
+SLOWEST = 2.0
+WEEK = (int(time.time()) // 60 + 5698) * 60
+
+ESTIMATE = """\
+QotaFolio's estimate at {now} (Europe/London): seven stories, laid out in 2 parts. Each percent is a share of that limit.
+
+Personal (Claude), this session's account, read N min ago
+  Weekly, takes about 1.4% (0.4 to 5%). 95% is left until {reset}, so it fits.
+
+Where it goes, on Personal's week:
+  1. builders, 7 Opus agents at high, each builds one story from its ticket: 1.1%.
+     Each is taken as your usual Opus agent at high, about 0.16%: the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters.
+  2. This session's own turns, from the launch to the last report: 0.3%.
+     When agents report one at a time, your sessions make about 16 requests in that time for four agents or more. Each re-reads the context, which is 200 thousand tokens now, and takes about 0.013%.
+
+What moves the range most: how far builders run past the usual agent.
+Not counted: changes asked for after the stories are seen, 1 file of the source that no part names ({tickets}/later.md), and any use of the account outside this work.
+Of this estimate, 82% stands on your usual agents and 18% on how your sessions work.
+A usual agent is the mean of your latest at that model and effort, whatever work they were given.
+The range is from 0.3 to 3.5 times the likely figure, which is meant as its middle. """
+WIDTH = ("Much of that width is what a layout leaves out or guesses: agents that no part has, a number not known, a part that never runs. That is a fixed start, because none of your "
+         "estimates can be held against its work yet. The rest of the width is how far usual agents miss, taken as half to twice, because no past body of work of yours of three agents or more "
+         "can be held against earlier work yet.\nPercents are at the rate each account has lately counted such work.")
+NUMBER = ("\nThis is estimate 1. Asked for by that number, it says how its work goes. When the work is over, say so with the number: it then says what the work took, and the next "
+          "estimates learn from it.")
+READING = """\
+QotaFolio's estimate of {made} (Europe/London), as it stands at {clock}: seven stories. 3 of 7 agents have ended, and 1 runs.
+
+Personal (Claude), this session's account, read N min ago
+  Weekly, what is left of it takes about 1% (0.3 to 4%). 95% is left until {reset}, so it fits.
+
+Where it stands, on Personal's week: about 1.6% in all (0.9 to 4%), where 1.4% was estimated. Its agents have taken 0.7% so far.
+  1. builders, 7 Opus agents at high: 1.4%, where 1.1% was estimated.
+     3 have ended and took about 0.2% each, where about 0.16% was said. The one that runs and the 3 to come are taken from those.
+  2. This session's own turns: 0.3%, as estimated. They are counted when the work has ended.
+
+The range of what has not ended is from 0.3 to 3.5 times its likely figure, which is meant as its middle. """
+ACCOUNT = """\
+QotaFolio's account of the estimate of {made} (Europe/London), at {clock}: seven stories.
+
+On Personal's week it took 1.6%. The estimate was about 1.4% (0.4 to 5%), so it ended inside its range.
+
+                                     estimated    took
+  builders, 7 Opus agents at high    1.1%         1.4%
+  This session's own turns           0.3%         0.2%          19 requests, where about 16 were estimated
+  In no part                         none         under 0.1%    1 Haiku agent at low, of type Explore"""
+
+
+def say(line=""):
+    print(line, flush=True)
+    with open(f"{evidence}/verdict.txt", "a") as f:
+        f.write(line + "\n")
+
+
+def check(name, ok, why=""):
+    checks.append((name, ok, why))
+    say(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {why}"))
+
+
+def said(moment):
+    """A moment as an answer says it: Mon 28 Dec 14:02."""
+    t = time.localtime(moment)
+    return time.strftime("%a ", t) + str(t.tm_mday) + time.strftime(" %b %H:%M", t)
+
+
+def reset():
+    """The week's end, four days from now, as an answer says a time so near: Fri 13:00."""
+    return time.strftime("%a %H:%M", time.localtime(WEEK))
+
+
+def differ(got, forms):
+    """The first line where a text differs from the nearest of some forms, or empty when it is one of them. How long ago a reading was read moves on as this runs."""
+    got = re.sub(r"read (\d+ min ago|just now)", "read N min ago", got).split("\n")
+    worst = ""
+    for want in ([line for line in form.split("\n")] for form in forms):
+        at = next((i for i in range(max(len(got), len(want))) if got[i:i + 1] != want[i:i + 1]), None)
+        if at is None:
+            return ""
+        worst = f"line {at + 1} is {''.join(got[at:at + 1])!r}, and should be {''.join(want[at:at + 1])!r}"
+    return worst
+
+
+# The record.
+
+def turn(name, agent, conversation, parent, kind, opened, model, effort, start, end, outcome, requests, first, last, tokens, type=None, answer=None, before=None, after=None, brief=None):
+    """A row of the table run, whose columns are Kit's Run. tokens: read afresh, written for five minutes, for an hour, read from the cache, written by the model."""
+    return (name, agent, conversation, parent, kind, type, None, None, opened, 1, model, effort, start, end, outcome, requests, first, last, *tokens, answer, before, after, brief)
+
+
+def fill(db, now):
+    """One account whose week reads 5, ten past agents an hour apart, and eight turns of sessions: the worked record of kit/tests/EstimateWorld.swift. Times are minutes from now."""
+    at = lambda minutes: now + 60 * minutes
+    db.execute("INSERT INTO account (id, provider, name, position, status) VALUES ('personal', 'anthropic', 'Personal', 0, 'connected')")
+    db.execute("UPDATE store SET heldAccounts = 1")
+    for minutes, used in [(-400, 2), (-350, 3), (-300, 4), (-250, 5), (-200, 5), (-150, 5), (-100, 5), (-50, 5), (-1, 5)]:
+        reading = db.execute("INSERT INTO reading (account, at, recordedAt, source, content) VALUES ('personal', ?, ?, 'poll', ?)", (at(minutes), at(minutes), f"made up {minutes}")).lastrowid
+        db.execute("INSERT INTO readingLimit (reading, position, period, used, resets) VALUES (?, 0, 'week', ?, ?)", (reading, used, WEEK))
+    db.executemany("INSERT INTO spend VALUES (?, ?, 'claude-opus-5-6', 5)", [(int(at(minutes) // 60), WEEK) for minutes in (-410, -320, -270)])
+    insert(db, [turn(f"a{k}", f"a{k}", "c", "c", "subagent", "launch", "claude-opus-5-6", "high", at(60 * k - 30000), at(60 * k - 29994), "answer", 20, 20000, 77000,
+                     (0, 77000, 0, 893000, 12000), answer=2000, before=10, after=13, brief=4000) for k in range(10)]
+           + [turn(f"m{k}", "c", "c", None, "main", "person", "claude-opus-5-6", "high", at(30 * k - 5000), at(30 * k - 4995), "answer", 4, 100000, 104500,
+                   (0, 0, 8000, 412000, 2000)) for k in range(8)])
+
+
+def insert(db, rows):
+    db.executemany(f"INSERT INTO run VALUES ({', '.join('?' * 27)})", rows)
+
+
+# The session.
+
+def request(method, target, body=None):
+    """One request as the mod frames it: the status, the text, and how long the answer took."""
+    sent = b"" if body is None else json.dumps(body).encode()
+    begin = time.monotonic()
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(30)
+        s.connect(sock)
+        s.sendall(f"{method} {target} HTTP/1.1\r\nhost: qotafolio\r\ncontent-length: {len(sent)}\r\n\r\n".encode() + sent)
+        got = b""
+        while b"\r\n\r\n" not in got or len(got.split(b"\r\n\r\n", 1)[1]) < int(re.search(rb"content-length: (\d+)", got)[1]):
+            part = s.recv(1 << 16)
+            if not part:
+                break
+            got += part
+    head, text = got.split(b"\r\n\r\n", 1)
+    return int(head.split()[1]), text.decode(), time.monotonic() - begin
+
+
+def post(work, requests):
+    """The session's post: its main loop, whose turn goes on, and the turns of its agents."""
+    now = int(time.time() * 1000)
+    main = {"turn": "asking", "agent": "main", "conversation": "conv-1", "kind": "main", "opened": "person", "whole": True, "model": "claude-opus-5-6", "effort": "high",
+            "startedAt": int(began * 1000) - 600_000, "endedAt": now, "requests": requests, "first": 180500, "last": 180500 + 1500 * (requests - 1),
+            "input": 0, "written5m": 0, "written1h": 2000 * requests, "read": 103000 * requests, "output": 500 * requests}
+    body = {"session": {"id": "s1", "conversation": "conv-1", "limits": [{"kind": "seven_day", "resetsAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(WEEK))}]},
+            "agents": [{"id": "main", "kind": "main", "model": "claude-opus-5-6", "effort": "high", "context": {"tokens": 200000, "window": 1000000}, "status": "running", "startedAt": main["startedAt"]}],
+            "work": [main] + work}
+    status, text, _ = request("POST", "/v2/session", body)
+    return status == 200 and '"work":true' in text
+
+
+def agent(name, units, launched, ended=True, model="claude-opus-5-6", effort="high", tokens=50000, counts=(10, 28), type=None):
+    """An agent that the session launched, that took so many units, all of it written by the model."""
+    said = {"turn": name, "agent": name, "conversation": "conv-1", "parent": "main", "kind": "subagent", "type": type, "background": True, "opened": "launch", "whole": True, "model": model,
+            "effort": effort, "startedAt": int(launched * 1000), "endedAt": int(time.time() * 1000), "outcome": "answer" if ended else None, "requests": 5, "first": 20000, "last": 30000, "input": 0,
+            "written5m": 0, "written1h": 0, "read": 0, "output": round(units * tokens), "parentAtStart": counts[0], "parentAtEnd": counts[1]}
+    return {key: value for key, value in said.items() if value is not None}
+
+
+def estimate(name, *arguments):
+    """One run of tools/estimate --hub, which is beneath this process and so asks for its session."""
+    begin = time.time()
+    p = subprocess.run([f"{ROOT}/tools/estimate", *arguments, "--hub", sock], capture_output=True, text=True, timeout=900)
+    with open(f"{evidence}/answers.txt", "a") as f:
+        f.write(f"=== {name}: exit {p.returncode}\n{p.stdout}{p.stderr}\n")
+    return p.returncode, p.stdout.rstrip("\n"), p.stderr.strip(), (begin, time.time())
+
+
+def start_hub():
+    global hub
+    log = open(f"{evidence}/hub.log", "a")
+    hub = subprocess.Popen([f"{ROOT}/tools/hub", sock, "--store", store], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    begin = time.time()
+    while not os.path.exists(sock) and hub.poll() is None and time.time() - begin < 900:
+        time.sleep(0.2)
+    return os.path.exists(sock)
+
+
+def stop_hub():
+    if hub is None or hub.poll() is not None:
+        return
+    try:
+        os.killpg(hub.pid, signal.SIGTERM)
+        hub.wait(5)
+    except ProcessLookupError:
+        pass
+    except subprocess.TimeoutExpired:
+        os.killpg(hub.pid, signal.SIGKILL)
+        hub.wait()
+
+
+def main():
+    global began
+    say(f"qfv estimate: the app's hub and store, in {folder}")
+    say(f"evidence {evidence}")
+    os.makedirs(tickets)
+    for name, size in [*((f"0{k}.md", 4000 + 100 * k) for k in range(1, 8)), ("later.md", 2200)]:
+        with open(f"{tickets}/{name}", "w") as f:
+            f.write("x" * size)
+    layout = f"{folder}/seven.json"
+    with open(layout, "w") as f:
+        json.dump({"name": "seven stories", "source": [tickets], "leftOut": ["Changes asked for after the stories are seen."], "lines": [
+            {"id": "builders", "does": "builds one story from its ticket", "quote": "one builder each", "agents": {
+                "model": "opus", "effort": "high", "count": {"counted": 7}, "briefs": [{"path": f"{tickets}/0{k}.md"} for k in range(1, 8)]}}]}, f)
+    # The tool is built before the clock of this record starts.
+    subprocess.run([f"{ROOT}/tools/estimate"], capture_output=True, timeout=900)
+    if not start_hub():
+        return check("tools/hub answers", False, f"no socket after its start; see {evidence}/hub.log")
+    db = sqlite3.connect(store, timeout=10)
+    began = time.time()
+    with db:
+        fill(db, began)
+    check("the session's post is taken, with the turn that asks", post([], 14))
+
+    # 1. The estimate.
+    code, out, err, times = estimate("the estimate", layout)
+    forms = [ESTIMATE.format(now=said(t), reset=reset(), tickets=tickets) + WIDTH + NUMBER for t in times]
+    why = differ(out, forms)
+    check("the layout of seven tickets: exit 0, and the whole answer with its number", code == 0 and not why, why or f"exit {code}: {err}")
+    row = db.execute("SELECT at, loop, overAt, took FROM estimate").fetchone()
+    if row is None:
+        return check("the estimate is kept", False, "the table estimate is empty")
+    made = row[0]
+    check("the estimate is kept with its conversation, and with nothing taken yet", row[1:] == ("conv-1", None, None), str(row))
+
+    # 2. The reading.
+    launched = time.time()
+    time.sleep(0.1)
+    check("the post of four builders is taken", post([agent("n0", 1, launched), agent("n1", 1.2, launched), agent("n2", 0.8, launched), agent("n3", 0.3, launched, ended=False)], 20))
+    time.sleep(0.3)
+    code, out, err, times = estimate("the reading", layout, "--number", "1")
+    why = differ(out, [READING.format(made=said(made), clock=time.strftime("%H:%M", time.localtime(t)), reset=reset()) + WIDTH for t in times])
+    check("asked for by its number while it runs: the reading", code == 0 and not why, why or f"exit {code}: {err}")
+
+    # 3. The account.
+    check("the post of all seven is taken, and of one that no part has",
+          post([agent("n3", 1, launched)] + [agent(f"n{k}", 1, launched) for k in (4, 5, 6)]
+               + [agent("look", 0.05, launched, model="claude-haiku-5-5", effort="low", tokens=2_000_000, counts=(12, 14), type="Explore")], 30))
+    time.sleep(0.3)
+    code, out, err, times = estimate("the account", layout, "--number", "1", "--over", "yes")
+    why = differ(out, [ACCOUNT.format(made=said(made), clock=time.strftime("%H:%M", time.localtime(t))) for t in times])
+    check("said to be over: the account", code == 0 and not why, why or f"exit {code}: {err}")
+
+    # 4. The row, as a person reads it.
+    rows = json.loads(subprocess.run(["/usr/bin/sqlite3", "-readonly", "-json", store, "SELECT * FROM estimate"], capture_output=True, text=True).stdout or "[]")
+    one = rows[0] if len(rows) == 1 else {}
+    took, kept = json.loads(one.get("took") or "{}"), one.get("said") or ""
+    near = lambda a, b: a is not None and abs(a - b) < 1e-6
+    check("one row, with its number, its conversation and when it was over", (one.get("number"), one.get("loop")) == (1, "conv-1") and times[0] <= (one.get("overAt") or 0) <= times[1], str(rows)[:300])
+    held, session = took.get("held") or {}, took.get("session") or {}
+    check("what each builder took, and what the next estimates learn: 6.8948 said and 7.982 taken",
+          sorted((took.get("lines") or [{}])[0].get("each") or []) == [0.8, 1, 1, 1, 1, 1, 1.2] and near(held.get("said"), 6.8948) and near(held.get("took"), 7.982), json.dumps(took)[:400])
+    check("what the session did itself: 16 requests, 0.7456", session.get("requests") == 16 and near((session.get("took") or {}).get("opus"), 0.7456), str(session))
+    found = [word for word in ("builders", "seven", "story", "stories", "ticket", "one builder", ".md", folder, "Changes") if word in kept + one.get("took", "")]
+    check("no word of the layout and no path is in the row", kept.startswith("{") and not found, f"it holds {found}")
+
+    # 5. What is refused.
+    code, out, err, _ = estimate("a number that is not there", "--number", "7")
+    check("a number that is not there: its sentence, and exit 1", (code, out, err) == (1, "", "No estimate 7 is kept. One that nobody acted on goes after thirty days."), f"exit {code}: {err}")
+    status, text, _ = request("POST", "/v1/estimate", {"number": 1, "agent": "nobody"})
+    check("an agent that the session does not have: 400, and its sentence", status == 400 and text.startswith('The request: agent is "nobody", and this session\'s list has no such agent.'), f"{status}: {text}")
+
+    # 6. The wait, on a record of 3,000 runs: the past ones over and over, each copy of other sessions.
+    now, there = time.time(), db.execute("SELECT count(*) FROM run").fetchone()[0]
+    with db:
+        insert(db, [turn(f"x{k}", f"x{k}", f"y{k // 4}", f"y{k // 4}", "subagent", "launch", "claude-opus-5-6", ("high", "medium", "low")[k % 3], now - 2_400_000 + 700 * k, now - 2_399_640 + 700 * k, "answer",
+                         20, 20000, 77000, (0, 77000, 0, 893000, 12000 + 10 * (k % 90)), type="general-purpose", answer=2000, before=10, after=13, brief=4000) for k in range(3000 - there)])
+    body = {"layout": json.load(open(layout)), "files": {}}
+    waits, rooms = [], []
+    for _ in range(5):
+        status, text, wait = request("POST", "/v1/estimate", body)
+        if status != 200 or "Weekly, takes about" not in text:
+            return check("an estimate on 3,000 runs", False, f"{status}: {text[:200]}")
+        waits.append(wait)
+        rooms.append(request("GET", "/v1/room")[2])
+    say(f"      on {db.execute('SELECT count(*) FROM run').fetchone()[0]} runs an estimate took {sorted(waits)[2] * 1000:.0f} ms at the middle of five and {max(waits) * 1000:.0f} at most, from the request to the answer. "
+        f"GET /v1/room took {sorted(rooms)[2] * 1000:.1f} ms.")
+    check(f"no estimate on 3,000 runs takes over {SLOWEST:g} seconds", max(waits) <= SLOWEST, f"{max(waits):.2f} s")
+    db.close()
+
+
+def interrupted(signum, frame):
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGTERM, interrupted)
+signal.signal(signal.SIGINT, interrupted)
+try:
+    main()
+except KeyboardInterrupt:
+    check("the run was not interrupted", False, "it was")
+except Exception as err:
+    import traceback
+    with open(f"{evidence}/error.txt", "w") as f:
+        f.write(traceback.format_exc())
+    check("the run ended as written", False, f"{type(err).__name__}: {err}; see {evidence}/error.txt")
+finally:
+    stop_hub()
+    failed = [c for c in checks if not c[1]]
+    if failed:
+        say(f"estimate: fail, {len(failed)} of {len(checks)} checks: {failed[0][0]}: {failed[0][2]}")
+    else:
+        say(f"estimate: pass, {len(checks)} checks, evidence {evidence}")
+    sys.exit(1 if failed else 0)

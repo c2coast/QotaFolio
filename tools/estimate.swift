@@ -4,7 +4,7 @@ import Store
 
 /// `tools/estimate`: a layout of a body of work, priced by Kit's engine and printed as Claude would read it. The record it is
 /// priced from is a made-up one, a JSON file that `tools/estimate-record.swift` reads, or the app's store, opened to read
-/// only. With `--score` it prints how near the engine comes on a record, and takes no layout. The shell script `tools/estimate` builds this, and its head says each argument.
+/// only. With `--hub` the app answers, or `tools/hub`, and keeps the estimate. With `--score` it prints how near the engine comes on a record, and takes no layout. The shell script `tools/estimate` builds this, and its head says each argument.
 @main
 enum EstimateTool {
     static let usage = """
@@ -12,6 +12,8 @@ enum EstimateTool {
                               [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--yardsticks | --perf]
                tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account]
                               [--session "<model> <effort> <tokens of context>"]
+               tools/estimate <layout.json> --hub <socket> [--beside <changed.json> [--first <number>]] [--yardsticks] [--agent <id>]
+               tools/estimate [<layout.json>] --hub <socket> --number <number> [--over yes | no] [--agent <id>]
                tools/estimate --score <record.json | history.sqlite>
 
         """
@@ -25,6 +27,7 @@ enum EstimateTool {
         }
         var layout: String?, beside: String?, record: String?, said: String?, isPerf = false, isMeasured = false
         var since: String?, loop: String?, isOver = false
+        var hub: String?, asked = HubRequest()
         while !arguments.isEmpty {
             let argument = arguments.removeFirst()
             switch argument {
@@ -34,12 +37,26 @@ enum EstimateTool {
             case "--since" where !arguments.isEmpty: since = arguments.removeFirst()
             case "--of" where !arguments.isEmpty: loop = arguments.removeFirst()
             case "--account": isOver = true
+            case "--hub" where !arguments.isEmpty: hub = arguments.removeFirst()
+            case "--number" where !arguments.isEmpty: asked.number = number(arguments.removeFirst())
+            case "--first" where !arguments.isEmpty: asked.firstNumber = number(arguments.removeFirst())
+            case "--over" where ["yes", "no"].contains(arguments.first): asked.isOver = arguments.removeFirst() == "yes"
+            case "--agent" where !arguments.isEmpty: asked.agent = arguments.removeFirst()
             case "--perf": isPerf = true
             case "--yardsticks": isMeasured = true
             case _ where !argument.hasPrefix("--") && layout == nil: layout = argument
             default: fail(usage, status: 64)
             }
         }
+        if let hub {
+            // A number asks for a kept estimate, and else there is a layout to price. The hub knows the record and the session.
+            let isAgain = asked.number != nil, isPlain = record == nil && said == nil && since == nil && loop == nil && !isPerf && !isOver
+            guard isPlain, isAgain ? beside == nil && asked.firstNumber == nil && !isMeasured : layout != nil && asked.isOver == nil && (beside != nil || asked.firstNumber == nil) else { fail(usage, status: 64) }
+            let (first, changed) = (try layout.map(Layout.init), try beside.map(Layout.init))
+            (asked.layout, asked.first, asked.isMeasured) = (changed?.json ?? first?.json, changed == nil ? nil : first?.json, isMeasured)
+            return try asked.send(to: URL(filePath: hub))
+        }
+        guard asked.number == nil, asked.firstNumber == nil, asked.isOver == nil, asked.agent == nil else { fail(usage, status: 64) }
         // An estimate is asked for again by its moment and its loop, and not beside another layout.
         guard let layout, let record, (since == nil) == (loop == nil), since != nil ? beside == nil && !isPerf && !isMeasured : !isOver, !(isPerf && isMeasured) else { fail(usage, status: 64) }
         let moment = since.map(moment)
@@ -84,6 +101,11 @@ enum EstimateTool {
             }
             return try Layout(json: JSONSerialization.data(withJSONObject: layout))
         }
+    }
+
+    private static func number(_ said: String) -> Int {
+        guard let number = Int(said), number > 0 else { fail("\(said) is not the number of an estimate\n", status: 64) }
+        return number
     }
 
     /// "2026-12-28T14:02:00Z".

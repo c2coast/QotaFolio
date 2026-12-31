@@ -913,6 +913,8 @@ targets:
       # The one reader of a recording's says.txt, which holds Kit's value to the cards and the batteries as
       # AppTests holds the app.
       - app/stage/tests/Says.swift
+      # How tools/estimate measures the files that a layout names. The app measures none.
+      - tools/estimate-files.swift
     dependencies:
       - { target: Kit }
       - { target: Store }
@@ -1020,14 +1022,18 @@ targets:
       - { package: GRDB, product: GRDB-dynamic }
 
   # tools/estimate: a layout priced from a made-up record or from the app's store, which it opens to read only, as Kit's
-  # engine says it. The app scheme builds it, and the script tools/estimate builds it through the scheme of the same name.
+  # engine says it, or asked for at a hub's socket. The app scheme builds it, and the script tools/estimate builds it through the scheme of the same name.
   estimate:
     templates: [Tool]
     sources:
       - tools/estimate.swift
+      - tools/estimate-files.swift
+      - tools/estimate-hub.swift
       - tools/estimate-record.swift
     dependencies:
       - { target: Kit }
+      # --hub asks as qota does.
+      - { target: Hub }
       - { target: Store }
       - { package: GRDB, product: GRDB-dynamic }
 
@@ -1086,7 +1092,7 @@ targets:
       - { target: Hub }
       - { target: Health }
       - { target: Kit }
-      # --store keeps through the app's own add.
+      # --store keeps through the app's own add, and an estimate is answered through its own answer.
       - { target: Store }
       - { package: GRDB, product: GRDB-dynamic }
 

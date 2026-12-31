@@ -30,6 +30,9 @@ import Store
 /// `--store <file>` keeps what each post spent, and the runs it says, in a store at that path, made new, through the
 /// Recorder's `add(_:)`, as the app keeps them: its `spend`, `agentRun` and `run` tables can then be read with `sqlite3`.
 /// `run` is how a post's `work` is seen: a row for each turn. Every write is in the store when the tool has stopped.
+///
+/// `POST /v1/estimate` is answered from that store and kept in it, as the app does it. The store is new, so it holds no account until somebody writes
+/// one into it with `sqlite3`, as `qfv estimate` does while the tool runs. It has no hidden accounts. Without `--store` the answer is that of an app whose store did not open.
 @main
 enum HubTool {
     static func main() async {
@@ -73,7 +76,10 @@ enum HubTool {
             }
         }
         let hub = Hub(socket: socket, posted: posted, spent: { spent.yield($0) }, refused: refused, changed: changed,
-                      health: health ? standInHealth : nil, deck: { await presses.take($0, for: $1) })
+                      health: health ? standInHealth : nil, deck: { await presses.take($0, for: $1) }, estimate: { ask, asker in
+            // On a 24-hour clock whatever the Mac's own, in the time zone of the environment.
+            await recorder?.answer(ask, from: asker, hiding: [], TimeWords(timeZone: .current, now: Date())) { say("tools/hub: the store did not take or give what an estimate needs: \($0)") } ?? .noRecord
+        })
         do {
             try await hub.start()
         } catch {

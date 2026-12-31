@@ -20,7 +20,8 @@
 # --health answers GET /v1/health for a stand-in Mac, which the head of tools/hub.swift describes.
 #
 # --store keeps what each post spent in a store at that path, made new at the start, through the Recorder's add, as
-# the app keeps it. Read its tables spend, agentRun and run with sqlite3 once the hub has stopped.
+# the app keeps it. Read its tables spend, agentRun, run and estimate with sqlite3 once the hub has stopped. POST /v1/estimate
+# is answered from it and kept in it, as the app does it. The store holds no account until one is written into it with sqlite3.
 #
 # A socket's path holds at most 103 bytes, so give a short one, such as /tmp/qf-hub/hub.sock. A file at the path
 # is removed first. Without a log, the hub keeps the Room in memory and writes nothing.

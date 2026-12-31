@@ -1,6 +1,6 @@
 # QotaFolio verification map
 
-This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Five exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window; [The Room](./room.md) and [Uninstall](./uninstall.md) launch no app; [Updates](./update.md) runs `qfv update`, which opens its own scratch copies; and [The Health list](./health.md)'s `qfv health` launches no app either.
+This folder is the maintained source for verifying what a QotaFolio user can see and do. Read this index before you drive the app, then use the matching feature file as the recipe. Every command is `qfv`, from `../SKILL.md`, with `Q` set as that file shows. Six exceptions: [The Deck's page](./deck.md) runs `make test` and `tools/replay`, and needs neither the baseline build nor a launch; [The Deck on a pane](./deck-window.md) runs `qfv deck`, which starts its own app and window; [The Room](./room.md) and [Uninstall](./uninstall.md) launch no app; [Updates](./update.md) runs `qfv update`, which opens its own scratch copies; and [The Health list](./health.md)'s `qfv health` and [An estimate](./estimate.md)'s `qfv estimate` launch no app either.
 
 ## Baseline preconditions
 
@@ -44,6 +44,7 @@ Each feature file starts with an H1 title and one paragraph about the user-visib
 | [Settings](./settings.md) | Opening Settings, the tabs, strip and appearance choices, account visibility, the full list at twenty accounts |
 | [Alerts](./alerts.md) | "A spent limit is back": one alert when a poll finds a spent limit back, shown once |
 | [The Health list](./health.md) | `qota doctor` against a lane that is not running, and against the app's real hub with a stand-in Mac, with no app on screen: `qfv health` |
+| [An estimate](./estimate.md) | What a laid-out body of work is likely to take, asked at the app's socket, read again by its number while the work runs, and set beside what the work took, with no app on screen: `qfv estimate` |
 | [First steps and the Health tab](./first-steps.md) | The panel's first steps under the cards or the empty state, the cross that closes them for good, and Settings' Health tab with every line, each read through accessibility and held to words written by hand: `qfv steps`, on a launched lane |
 | [The Room](./room.md) | `qota room` on real stand-in sessions three levels deep and a teammate, through the real hub, and `/deck` typed in a session, with no app on screen: `qfv room`. Through the link into the app's bundle, and a swap of the bundle under an open session: `qfv room --link` |
 | [Uninstall](./uninstall.md) | Uninstall's table on a copy of the lane's app: every place made, removed and listed before and after, the bundle in the Trash, with no app on screen: `qfv uninstall` |

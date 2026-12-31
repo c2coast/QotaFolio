@@ -7,7 +7,7 @@ description: Drive the real QotaFolio macOS menu-bar app and its `qota` command 
 
 QotaFolio is a menu-bar app. A user touches it in three places: the batteries in the menu bar, the panel that opens under them, and the Settings window. A fourth surface is `qota`, the command-line tool inside the app bundle. This skill builds a Debug copy of the app, starts it on the stage over a recording of invented accounts, drives it through the accessibility API, and keeps the evidence.
 
-One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health`, `steps`, `uninstall`, `deck` and `update`, which print their checks. Start every session with:
+One command does all of it: `qfv`, in this skill's `bin/`. Every subcommand prints JSON, except `id`, `log` and `qota`, which print what they read, and `room`, `health`, `estimate`, `steps`, `uninstall`, `deck` and `update`, which print their checks. Start every session with:
 
 ```bash
 Q="$(git rev-parse --show-toplevel)/.claude/skills/verify-qotafolio/bin/qfv"
@@ -27,7 +27,7 @@ The stage runs on the owner's own Mac, beside his work. Ask him before you run `
 - `qfv update` puts a second status item in his menu bar in each of its two passes, opens its panel by itself for about half a minute in the second, and for a second at each quit. It needs his word each time.
 - `qfv deck` opens a new iTerm2 window with a session in it and the Deck on the session's agent rows, and for about two and a half minutes moves it, resizes it, splits it, opens a second tab, changes the session's font, covers it with Finder, minimizes it and restores it. The new window takes iTerm2's keyboard throughout. Run it only at the owner's word, and with nobody touching the keyboard or the mouse.
 
-`build`, `list`, `doctor`, `help`, `log`, `room`, `health`, `uninstall` and `update --dry` show nothing, so run them at any time. `uninstall --access` shows nothing either, but it changes the owner's privacy settings, so run it only at his word. Keep runs short, and end every run with `qfv clean`.
+`build`, `list`, `doctor`, `help`, `log`, `room`, `health`, `estimate`, `uninstall` and `update --dry` show nothing, so run them at any time. `uninstall --access` shows nothing either, but it changes the owner's privacy settings, so run it only at his word. Keep runs short, and end every run with `qfv clean`.
 
 ## How lanes keep apart
 
@@ -83,6 +83,14 @@ With `--link`, each session gets the plugin as a person's Claude Code does once 
 ```
 
 `health` launches no app. It runs the lane's own `qota doctor` with no hub, which says that QotaFolio is not running and exits 2, then against `tools/hub --health`, the app's real hub with a stand-in Mac in place of the app's host, which prints every line, then with sessions at work on a week no account has and on a plan with no week, and last against a hub with no list. It prints a line for each check, not JSON. [features/health.md](features/health.md) is its recipe.
+
+## An estimate
+
+```bash
+"$Q" estimate                # an estimate, its reading and its account through the app's hub and store, no app; last line estimate: pass or estimate: fail
+```
+
+`estimate` launches no app and builds no lane. It runs `tools/hub` on a new store, writes a made-up record into it, posts a session as the plugin does, and asks with `tools/estimate --hub` for the estimate of seven tickets, for its reading by its number, and for its account with the word that the work is over. It prints a line for each check, not JSON, and how long an answer takes on 3,000 runs. [features/estimate.md](features/estimate.md) is its recipe.
 
 ## First steps and the Health tab
 

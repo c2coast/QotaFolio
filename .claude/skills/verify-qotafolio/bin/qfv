@@ -5,7 +5,7 @@
 # name the app owns from it and the signing team: its group, its preferences domain, its Keychain
 # service and the support folder that holds its single-instance lease. So the installed app (net.c2coast.QotaFolio) and a
 # developer's own `.dev` build are never touched.
-# Every subcommand prints JSON on stdout, except room, health, steps, uninstall, deck and update, which print their checks and a verdict. Run `qfv help`.
+# Every subcommand prints JSON on stdout, except room, health, estimate, steps, uninstall, deck and update, which print their checks and a verdict. Run `qfv help`.
 set -euo pipefail
 
 SKILL_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -340,6 +340,11 @@ cmd_health() {  # qota doctor end to end, no app; it prints its checks, and last
   exec /usr/bin/python3 -I "$SKILL_BIN/qfv-health" "$ROOT" "$APP/Contents/MacOS/qota" "$EVIDENCE_ROOT" "$LANE"
 }
 
+cmd_estimate() {  # an estimate from the layout to the account, no app; it prints its checks, and last a line estimate: pass or estimate: fail
+  REPORTED=1   # qfv-estimate prints the answer
+  exec /usr/bin/python3 -I "$SKILL_BIN/qfv-estimate" "$ROOT" "$EVIDENCE_ROOT" "$LANE"
+}
+
 cmd_steps() {  # the panel's first steps and Settings' Health tab on the running lane, read through accessibility; last line steps: pass|fail
   REPORTED=1   # qfv-steps prints the answer
   local pid; pid=$(our_pid); [ -n "$pid" ] || { echo "steps: fail: no $LANE instance is running; run qfv launch <recording>"; return 3; }
@@ -399,7 +404,7 @@ cmd_update() {  # QotaFolio updates itself under the real Sparkle, on scratch co
 
 cmd_help() {
   cat <<EOF
-qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room, health, steps, uninstall, deck and update.
+qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints JSON, except room, health, estimate, steps, uninstall, deck and update.
   qfv build                               xcodegen + Debug build of the lane, about 30 s cold
   qfv list                                the recordings, from recordings/usage/
   qfv launch <recording> [QOTAFOLIO_UI_X=v ...]   start the stage on a recording; prints its accounts' ids
@@ -424,6 +429,7 @@ qfv — QotaFolio verification lane "$LANE" ($BUNDLE_ID). Every command prints J
   qfv stop                                quit, or signal the recorded pid if Quit cannot
   qfv clean                               stop, remove what the lane left on this Mac; keep evidence
   qfv health                              qota doctor end to end on a stand-in Mac, no app; last line health: pass|fail
+  qfv estimate                            an estimate, its reading and its account through the app's hub and store, no app; last line estimate: pass|fail
   qfv room [--build <version>] [--link]   the Room end to end on stand-in sessions, no app; last line room: pass|fail
                                           --link: every session through ~/.claude/skills/qotafolio into a copy of the
                                           lane's bundle, then the bundle swapped under an open session
@@ -461,6 +467,7 @@ case "$sub" in
   clean) cmd_clean "$@" ;;
   room) cmd_room "$@" ;;
   health) cmd_health "$@" ;;
+  estimate) cmd_estimate "$@" ;;
   steps) cmd_steps "$@" ;;
   uninstall) cmd_uninstall "$@" ;;
   deck) cmd_deck "$@" ;;

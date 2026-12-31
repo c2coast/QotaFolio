@@ -10,7 +10,7 @@ struct World {
     var accounts: [Account] = [], hidden: [Account] = []
     var readings: [[SentReading]] = [], askings: [Asking] = []
     var record = WorkRecord(spend: [], runs: [], readings: []), runs: [Run] = []
-    /// The estimates whose work has ended. The app's store holds none yet.
+    /// The estimates whose work was said to be over. Of the app's store none is read: this makes an estimate, and does not ask for a kept one.
     var ended: [EndedEstimate] = []
     var files: [String: NamedFiles.Found] = [:]
 
@@ -36,7 +36,7 @@ struct World {
     }
 
     /// The estimate that a session made at a moment, asked for again now: as it stands while its work runs, or beside what the work took
-    /// when that has ended. It is made again from what had ended before that moment, because nothing keeps an estimate yet.
+    /// when that has ended. It is made again from what had ended before that moment. One that the app keeps is asked for by its number, with --hub.
     func answer(_ takeoff: Takeoff, since moment: Date, of loop: String, isOver: Bool) -> String {
         var past = record
         past.runs.removeAll { $0.endedAt > moment }
@@ -66,7 +66,7 @@ struct World {
         runs = try await recorder.runs(since: since)
         try recorder.close()
         sessionWeek = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
-        files = Dictionary(uniqueKeysWithValues: paths.map { ($0, Self.measured($0)) })
+        files = FileSizes().found(at: paths)
     }
 
     /// How near the engine comes on a record: every run it holds, whatever its age. A store needs no account for it.
@@ -87,23 +87,6 @@ struct World {
         } catch {
             EstimateTool.fail("\(store.path) did not open: \(error). The app's own store opens whether the app runs or not. A copy of its main file needs the -wal and -shm files beside it.\n")
         }
-    }
-
-    private static func measured(_ path: String) -> NamedFiles.Found {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
-        func size(_ file: URL) -> Int? {
-            guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true else { return nil }
-            return values.fileSize
-        }
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) else { return .missing }
-        let url = URL(filePath: path)
-        guard isFolder.boolValue else { return size(url).map(NamedFiles.Found.file) ?? .missing }
-        var under: [String: Int] = [:]
-        for case let file as URL in FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)! {
-            if let size = size(file) { under[file.path] = size }
-        }
-        return .folder(under)
     }
 
     // MARK: - A record made up in JSON

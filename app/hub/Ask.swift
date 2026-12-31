@@ -33,8 +33,14 @@ extension Hub {
         ask(socket, "GET /v1/health", within: deadline)
     }
 
-    /// Sends one request line and reads its answer. `line` is the method and the target, such as `GET /v1/room`.
-    nonisolated static func ask(_ socket: URL, _ line: String, within deadline: Duration) -> Heard {
+    /// Asks for an estimate with this body, one JSON object that Kit's `EstimateAsk` reads, as `tools/estimate --hub` does. It blocks, so never call it on the
+    /// main thread of an app.
+    public nonisolated static func askEstimate(_ socket: URL, _ body: Data, within deadline: Duration = .seconds(30)) -> Heard {
+        ask(socket, "POST /v1/estimate", body, within: deadline)
+    }
+
+    /// Sends one request line, with a body when there is one, and reads its answer. `line` is the method and the target, such as `GET /v1/room`.
+    nonisolated static func ask(_ socket: URL, _ line: String, _ body: Data = Data(), within deadline: Duration) -> Heard {
         let end = ContinuousClock.now + deadline
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return .failed(errno: errno) }
@@ -52,7 +58,8 @@ extension Hub {
         }
         guard connected == 0 else { return errno == ENOENT || errno == ECONNREFUSED ? .notRunning : .failed(errno: errno) }
 
-        let request = Array("\(line) HTTP/1.1\r\nhost: qotafolio\r\nconnection: close\r\n\r\n".utf8)
+        let length = body.isEmpty ? "" : "content-length: \(body.count)\r\n"
+        let request = Array("\(line) HTTP/1.1\r\nhost: qotafolio\r\n\(length)connection: close\r\n\r\n".utf8) + body
         guard request.withUnsafeBytes({ write(fd, $0.baseAddress, $0.count) }) == request.count else { return .failed(errno: errno) }
         var received: [UInt8] = []
         var chunk = [UInt8](repeating: 0, count: 64 << 10)
