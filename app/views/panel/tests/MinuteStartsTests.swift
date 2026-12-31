@@ -23,7 +23,7 @@ struct MinuteStartsTests {
         #expect(Self.ticks(from: start, ahead: 25) == ticks)
     }
 
-    /// A recording's clock stands some whole time and 25 seconds behind.
+    /// A recording's clock stands behind the Mac's by no whole minute. Here it is an hour and 25 seconds.
     @Test("A clock that stands behind ticks at its own minutes too")
     func clockBehind() {
         #expect(Self.ticks(from: 10, ahead: -3625) == [-35, 25, 85])

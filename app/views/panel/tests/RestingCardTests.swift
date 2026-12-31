@@ -1,7 +1,7 @@
 @testable import QotaFolioKit
 import Testing
 
-/// When the panel's list scrolls by itself, a case for each row of the table. A card is 100 points high and stands at 200, unless
+/// When the panel's list scrolls by itself, a case for each way that a card can change, worked by hand. A card is 100 points high and stands at 200, unless
 /// the case says otherwise. Where the list then stops is held by `ListScrollTests`.
 @Suite("When the list scrolls by itself")
 struct RestingCardTests {

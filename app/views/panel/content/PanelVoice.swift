@@ -55,8 +55,8 @@ nonisolated enum PanelVoice {
     /// The end of a Refresh, when it is said now. It is said once, so `saidLast` is the id of the one said before. `shown` is the
     /// accounts that the panel shows.
     ///
-    /// A Refresh that ended while the panel was away is said if the content is made then, and not when the panel is shown
-    /// again, though the store still holds it for some seconds. That is odd. A test holds it.
+    /// A Refresh that ended while the panel was away is said at the first showing of a launch, which makes the content, and at no
+    /// later one, though the store still holds it for some seconds. That is odd. A test holds it.
     static func end(of refresh: ManualRefreshActivity?, at moment: Moment, isVisible: Bool, saidLast: UInt64?, shown: [AccountID]) -> RefreshEnd? {
         guard moment == .made || moment == .refresh, isVisible, case .completed(let id, let read)? = refresh, id != saidLast else { return nil }
         return RefreshEnd(id: id, saying: .sentence(RefreshSentence.after(shown: shown, read: read)))

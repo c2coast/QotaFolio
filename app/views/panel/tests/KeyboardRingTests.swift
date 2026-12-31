@@ -2,7 +2,8 @@
 import SwiftUI
 import Testing
 
-/// The keyboard's ring, a test for each row of the table, on a list of four cards. The pointer lies still unless a test moves it.
+/// The keyboard's ring, a test for each thing that a key or the pointer does to it, worked by hand, on a list of four cards. The pointer
+/// lies still unless a test moves it.
 @Suite("The keyboard's ring")
 struct KeyboardRingTests {
     static let still = CGPoint(x: 10, y: 10), elsewhere = CGPoint(x: 10, y: 11)

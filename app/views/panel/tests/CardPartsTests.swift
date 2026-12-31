@@ -3,7 +3,7 @@ import Kit
 import SwiftUI
 import Testing
 
-/// What a card shows for each standing and each face, a case for each row of the two tables, on an account made up here.
+/// What a card shows for each standing and each face, a case for each standing and face, worked by hand, on an account made up here.
 ///
 /// The account was read Wed 3 Dec 2025 at 12:00 UTC, with its week at 47 used and resetting Fri 5 Dec 13:00, and was asked again at
 /// 12:05. The moment is 12:10. What Kit says of each standing is held by `AccountStandingTests`. Here it is only told apart.

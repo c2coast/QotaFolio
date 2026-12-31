@@ -2,6 +2,7 @@ import Kit
 
 /// What an account's card shows, for each face it can have and each standing that Kit gives the account. `AccountCard` draws
 /// it, and lays out by the face alone. It words nothing but the hint: every sentence is Kit's.
+/// A card on any face also shows why its Reconnect did not start, which `AccountCard` has from `AccountPromptState` and not from here.
 ///
 /// A line has the mark, the name, a note and one thing at its end. The other two faces have the mark, the name, the plan and
 /// the note, then the rows, and what the standing says above the rows or under them. An opened card has the week, the plan and

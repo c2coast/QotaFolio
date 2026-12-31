@@ -2,7 +2,7 @@ import Kit
 import SwiftUI
 
 /// How the panel's parts move, and what someone who has asked for less movement gets in its place. The timings of the first four
-/// are the design's. A nil is no motion: the change is there at once.
+/// are the design's. A nil from the curve of the card or of a part of the carry is no motion: the change is there at once.
 nonisolated enum PanelMotion {
     /// The card's animation, and nothing at all for someone who has asked for less movement.
     static func card(reduceMotion: Bool) -> Animation? {
