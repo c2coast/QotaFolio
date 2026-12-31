@@ -4,6 +4,7 @@
 #
 #   tools/estimate <layout.json> --record <record.json | history.sqlite> [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--yardsticks | --perf]
 #   tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account] [--session "..."]
+#   tools/estimate --launch "<count> <model> <effort> [<minutes>] ..." --record <record.json | history.sqlite> [--session "..."]
 #   tools/estimate --score <record.json | history.sqlite>
 #
 # The layout is the JSON that kit/engine/takeoff/ reads. One it refuses is said in a sentence, with exit status 1.
@@ -22,6 +23,11 @@
 # launched from then on is its work. While the work runs the answer is a reading: what has ended in the place of what was
 # said, and what is left held against each limit. When the work has ended it is an account: the estimate beside what it took.
 # --account says that it has ended, and else the runs do. --session then says the session as it was at the moment.
+#
+# --launch takes a head-count in place of a layout, in the words that qota usage takes, such as "6 opus high 60 4 sonnet medium",
+# and prices it as a layout of a line for each group. The answer says that nothing of the work was read.
+# It is the engine's own answer. On a store it lists the accounts that the person hid too, says a time on a 24-hour clock whatever the
+# Mac's own, and knows the session by --session alone. Whoever holds another program's answer from the engine against it allows for those three.
 #
 # A record of JSON is made up, and holds everything else an answer is worked out from: the moment, the session that asks,
 # the accounts with their readings and their spend, the runs, and the sizes of the files its layouts name.

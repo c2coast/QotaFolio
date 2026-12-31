@@ -56,6 +56,8 @@ start_all() {
   start capture 0 "0 answers" "$scratch/history.sqlite" --replay
   start replay 0 '"cards"' cards-3 --json
   start estimate 0 "Where it goes, on Harbor's week:" kit/tests/fixtures/estimate/stretch.json --record kit/tests/fixtures/estimate/record.json
+  # A launch has several groups, each with its minutes or without. No Swift test reaches the words of a tool.
+  start estimate 0 ": 6 Opus agents at high, 60 minutes each, and 4 Sonnet agents at medium, laid out in 4 parts." --launch "6 opus high 60 4 sonnet medium" --record kit/tests/fixtures/estimate/record.json
   # Neither is asked to work: a hub runs until it is stopped, and a read of the panes needs a permission.
   start hub 64 "usage: tools/hub"
   start panes 64 "usage: tools/panes" --no-such-flag
