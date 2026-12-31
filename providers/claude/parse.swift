@@ -37,7 +37,11 @@ public enum Claude {
     ///
     /// Below 99 the tenths raise nothing. On a real record the two are never more than a point apart, so this loses
     /// nothing. But the endpoint is undocumented: without that floor, tenths sent on a larger scale, such as 3400 for
-    /// 34, would read almost any limit as used up. Tenths with no `percent` are no amount.
+    /// 34, would read almost any limit as used up. Tenths with no `percent` are no amount. The Recorder's overlay of the
+    /// tenths, `SentReading.with` in `app/recorder/Work.swift`, has a guard of its own: it takes a limit's tenths only
+    /// within 1 of the reading's percent. A reading raised to 100 here moves what that is measured from. Beside a whole
+    /// 99, tenths above 100.0 and up to 101.0 would be dropped against the 99 and are taken against the 100, and above
+    /// 101.0 they are dropped against either. On a real record the largest tenths is 100.0, so nothing moves.
     ///
     /// A real record does not show whether a week at 99 with tenths of 100.0 is closed. One stood so for 146 minutes
     /// with nothing else in the answers changing, and then `percent` said 100. On that record `percent` says 99 beside

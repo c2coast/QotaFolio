@@ -48,8 +48,9 @@ nonisolated extension Recorder {
         }
     }
 
-    /// The percents in tenths that Claude's kept answers hold beside the whole ones that a reading keeps, by reading and
-    /// limit. SQLite reads them out of the answers itself, because thirty days of answers are some 30 MB of JSON.
+    /// The percents in tenths that Claude's kept answers hold beside the whole ones, by reading and limit. A reading keeps
+    /// the whole one, or 100 where the tenths have reached it. SQLite reads them out of the answers itself, because thirty
+    /// days of answers are some 30 MB of JSON.
     ///
     /// The words are those of `limits[]`, as `providers/claude/parse.swift` reads them. An answer that says them otherwise,
     /// or not at all, has no tenths here. Of two rows of one limit the one more used stands, as in a reading.
