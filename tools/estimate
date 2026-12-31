@@ -26,8 +26,8 @@
 #
 # --launch takes a head-count in place of a layout, in the words that qota usage takes, such as "6 opus high 60 4 sonnet medium",
 # and prices it as a layout of a line for each group. The answer says that nothing of the work was read.
-# On a store it differs from what the app would say in two ways: the accounts that the person hid are listed, and a time is on a 24-hour
-# clock whatever the Mac's own.
+# It is the engine's own answer. On a store it lists the accounts that the person hid too, says a time on a 24-hour clock whatever the
+# Mac's own, and knows the session by --session alone. Whoever holds another program's answer from the engine against it allows for those three.
 #
 # A record of JSON is made up, and holds everything else an answer is worked out from: the moment, the session that asks,
 # the accounts with their readings and their spend, the runs, and the sizes of the files its layouts name.
