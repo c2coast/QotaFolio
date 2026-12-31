@@ -5,11 +5,14 @@ import { window } from "./walls-views.mjs";
 // the questions and the footer. walls.mjs takes these rows beside its own. What stands in them is what each part decides, as
 // values with no view, and the views that draw it, the list itself among them.
 
+// Each folder holds values and the views that draw them, and the two come by the time in different ways.
+const clock = (who) => `${who} reads no clock of the Mac. A value takes now as a parameter, and a view reads the app's clock, \`appClock\` in the environment, where it reads the store.`;
+
 const part = (folder, who, imports, importFix) => ({
   folder: `app/views/panel/${folder}/`,
   imports,
   importFix,
-  calls: [...pure(who), window],
+  calls: [...pure(who).map((rule) => (rule.call === "Date()" ? { ...rule, fix: clock(who) } : rule)), window],
 });
 
 export const panel = [

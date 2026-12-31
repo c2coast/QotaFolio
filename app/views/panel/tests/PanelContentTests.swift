@@ -15,6 +15,7 @@ import Testing
         panel.accounts.hidden = Set(panel.accounts.accounts.map(\.id))
         panel.show(room: 704, window: 768)
         #expect(try panel.footersMenu(isAt: panel.asks - 24))
+        #expect(panel.list != nil, "A screen of its own stands where the cards, none of them, should.")
         #expect(panel.cardMenus == 0)
     }
 
