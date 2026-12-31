@@ -1,0 +1,8 @@
+{
+  "why": "The week is used up: its whole percent still stands at 99, and the tenths beside it say 100.0, so it reads 100. The session and Fable's week keep the whole percent the provider sent, 22 and 81, and not the tenths.",
+  "limits": [
+    { "period": "session", "used": 22, "resets": "2026-12-01T13:00:00.250000+00:00", "severity": "normal" },
+    { "period": "week", "used": 100, "resets": "2026-12-03T21:00:00.250000+00:00", "severity": "critical" },
+    { "model": "Fable", "period": "week", "used": 81, "resets": "2026-12-03T21:00:00.250000+00:00", "severity": "warning" }
+  ]
+}
