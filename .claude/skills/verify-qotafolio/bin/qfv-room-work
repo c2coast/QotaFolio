@@ -1,0 +1,123 @@
+#!/usr/bin/python3 -I
+"""What each turn of a stand-in session took, as the store kept it and as the stand-in model sent it: room-work.
+
+  qfv-room-work <store> <stand-in's dump folder>
+
+The store is the one `tools/hub --store` keeps, and its table `run` has a row for each turn that the plugin said. The
+session is the cast work, tools/standin-casts/work.py, played headless. The dump folder is the stand-in model's:
+dump/index.jsonl says which agent of the cast made each request, with the model and the effort it carried, and
+dump/usage.jsonl the tokens its answer said. The expected rows come from those two and from the cast's script, and nothing
+of the plugin's, the Room's or the store's code makes them. TURNS says which of an agent's requests are which turn.
+
+`judge` holds that the store has each of those turns whole, with its requests, its tokens and the lengths of its brief and
+its answer, and no other turn of the session. `judge_panes` and `judge_reload` hold two things of the sessions that qfv
+room runs anyway: a teammate in a pane begins with its launch, and what the store says of an agent that was at work when
+Claude Code loaded the plugin again. Run alone, it judges the cast's session in a store that holds no other, and its last
+line is `work: pass` or `work: fail`.
+"""
+import json, os, runpy, sqlite3, sys
+
+TOOLS = os.path.realpath(f"{os.path.dirname(os.path.realpath(__file__))}/../../../../tools")
+# Each turn of the cast work: the agent's key, the row's kind and what opened it, and the agent's first and last request in
+# it, by their place in its script. The reader's first turn ends with its second answer, and the message after it asks for
+# a third. The main loop answers its prompt with its fifth request, and the workflow's notice with a sixth.
+TURNS = [("main", "main", "person", 0, 4), ("reader", "subagent", "launch", 0, 1), ("timer", "subagent", "launch", 0, 0), ("reader", "subagent", "message", 2, 2),
+         ("writer", "workflow", "launch", 0, 1), ("checker", "workflow", "launch", 0, 0), ("main", "main", "report", 5, 5)]
+SHOWN = ("kind", "opened", "whole", "outcome", "model", "effort", "requests", "first", "last", "input", "output", "read", "written5m", "written1h", "briefChars", "answerChars")
+LEAF = "QF-LEAF"  # what the team script's lead writes to each teammate
+
+
+def cast(name):
+    return runpy.run_path(f"{TOOLS}/standin-casts/{name}.py", init_globals=runpy.run_path(f"{TOOLS}/standin-cast.py"))["CAST"]["agents"]
+
+
+def length(text):
+    return len(text.encode("utf-16-le")) // 2
+
+
+def rows(store, since, until):
+    """The turns that began in the span, oldest first."""
+    db = sqlite3.connect(f"file:{store}?mode=ro", uri=True)
+    db.row_factory = sqlite3.Row
+    try:
+        return [dict(r) for r in db.execute("SELECT * FROM run WHERE startedAt BETWEEN ? AND ? ORDER BY startedAt", (since, until))]
+    finally:
+        db.close()
+
+
+def expected(dump):
+    """The rows that the cast's script and the stand-in's own record make, and what is wrong when they do not fit."""
+    agents = cast("work")
+    index = [json.loads(line) for line in open(f"{dump}/index.jsonl")]
+    usage = {u["k"]: u for u in map(json.loads, open(f"{dump}/usage.jsonl"))}
+    sent = {key: [r for r in index if r["cast"] == key] for key in agents}
+    want = {key: max(last for k, *_, last in TURNS if k == key) + 1 for key in agents}
+    if any(len(sent[key]) != n for key, n in want.items()):
+        return [], f"the stand-in got {({key: len(rs) for key, rs in sent.items()})} requests, and the script makes {want}"
+    turns = []
+    for key, kind, opened, first, last in TURNS:
+        said = [usage[r["k"]] for r in sent[key][first:last + 1]]
+        script = agents[key]["turns"]
+        answer = "".join(b["text"] for b in script[min(last, len(script) - 1)] if b["k"] == "say")
+        turns.append(dict(zip(SHOWN, (
+            kind, opened, 1, "answer", sent[key][last]["model"], sent[key][last]["effort"], len(said), said[0]["input"], said[-1]["input"],
+            sum(u["input"] for u in said), sum(u["output"] for u in said), 0, 0, 0,
+            length(agents[key]["prompt"]) if opened == "launch" else None, None if kind == "main" else length(answer)))))
+    return turns, ""
+
+
+def judge(check, say, store, dump, since=0.0, until=4e9):
+    kept = rows(store, since, until)
+    turns, why = expected(dump)
+    key = lambda t: json.dumps([t[c] for c in SHOWN])
+    say("    each turn, as the store kept it: " + ", ".join(SHOWN))
+    for r in kept:
+        say("      " + " ".join(str(r[c]) if r[c] is not None else "-" for c in SHOWN))
+    missing = [t for t in turns if key(t) not in map(key, kept)]
+    check(f"work: the store holds each of the {len(TURNS)} turns the cast made, with the requests and the tokens the stand-in sent, and the lengths of its script",
+          not why and not missing, why or f"it lacks {missing}")
+    other = [r for r in kept if key(r) not in map(key, turns)]
+    check("work: it holds no other turn of the session", len(kept) == len(TURNS) and not other, f"it holds {len(kept)}, and of no such turn {other[:2]}")
+    flows = [r["workflow"] for r in kept if r["kind"] == "workflow"]
+    check("work: the workflow's two agents are of one run, and no other turn names one", len(flows) == 2 and len(set(flows)) == 1 and flows[0]
+          and all(r["workflow"] is None for r in kept if r["kind"] != "workflow"), f"they say {flows}")
+    lead = {r["agent"] for r in kept if r["kind"] == "main"}
+    check("work: every agent's turn has the main loop's conversation as its parent", len(lead) == 1 and all({r["parent"]} == lead for r in kept if r["kind"] != "main"),
+          f"the main loop is {lead}, the parents {[r['parent'] for r in kept]}")
+
+
+def judge_panes(check, say, store, since, until):
+    """The first turn of each teammate in a pane is its launch, with the length of what its lead wrote."""
+    first = {}
+    for r in rows(store, since, until):
+        if r["kind"] == "pane":
+            first.setdefault(r["agent"], r)
+    told = [(r["opened"], r["briefChars"], r["parent"] is not None) for r in first.values()]
+    say(f"    each teammate's first turn, what opened it, its brief's length and whether it names its lead: {told}")
+    check(f"team: each of the two teammates in a pane begins with a turn of kind pane, a launch of {len(LEAF)} characters by its lead",
+          told == [("launch", len(LEAF), True)] * 2, f"they say {told}")
+
+
+def judge_reload(check, say, store, since, until, working):
+    """An agent at work as Claude Code loaded the plugin again, by its key in `working`, was heard by two copies of the mod, a
+    part by each, and what streamed between them by neither. Its row is the part with more requests, so it never says that
+    a turn cut short is whole and has ended. When the new copy heard more, the row says the end, and that it is a part."""
+    agents, kept = cast("room-reload"), rows(store, since, until)
+    for name in working:
+        brief, full = length(agents[name]["prompt"]), len(agents[name]["turns"])
+        mine = [r for r in kept if r["briefChars"] == brief and r["kind"] == "subagent"]
+        said = [(r["requests"], r["whole"], r["outcome"]) for r in mine]
+        say(f"    {name}, which made {full} requests, says {', '.join(f'{n} requests, whole {w}, outcome {o}' for n, w, o in said) or 'nothing'}")
+        check(f"reload: {name}, at work across it, has one row, which is all of its turn or says that it is not", len(said) == 1
+              and (said[0][0] == full if said[0][1] and said[0][2] else 0 < said[0][0] <= full), f"it has {said}")
+    ends = [r for r in kept if r["kind"] == "subagent" and not r["whole"] and r["outcome"] == "answer"]
+    check("reload: an agent that worked on longer than before it says its end, and that it was not heard from its first request", bool(ends), "no row does")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__.split("\n\n")[1])
+    results = []
+    judge(lambda n, ok, why="": (results.append(ok), print(f"{'ok  ' if ok else 'FAIL'} {n}" + ("" if ok else f": {why}"))), print, *sys.argv[1:])
+    print(f"work: {'pass' if results and all(results) else 'fail'}")
+    sys.exit(0 if results and all(results) else 1)

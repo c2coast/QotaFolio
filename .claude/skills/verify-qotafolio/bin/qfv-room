@@ -4,14 +4,17 @@
   qfv-room <root> <lane's qota> <evidence root> <lane> [--build <version>] [--link]
 
 `qfv room` builds the lane when its build is stale and runs this. It starts tools/hub, the app's real hub, at the
-path the lane's `qota socket` prints, with a work log, and runs thirteen stand-in sessions with the worktree's plugin and the lane's
+path the lane's `qota socket` prints, with a work log, and runs fourteen stand-in sessions with the worktree's plugin and the lane's
 qota. Four have no limits: the room script headless, the room script interactive, the team script interactive and the
 roomtool script. While each runs, it asks `qota room` four times a second, and `qota room <number>` for the agent
 three levels deep. In the roomtool session the model calls the plugin's `room` tool, and the check holds its result to the hub's
 text with the session's agents in it. In the team script the lead launches a teammate in a pane, the session runs /clear,
 which gives the lead a new session id, and the lead launches a second teammate: each must be listed under the lead with
 its pane's own model, the first in an answer after the /clear. Each line the hub logs for these four says `unknown`.
-A seventh session, after the two casts, runs the room script headless again with --limits, and the hub must log its week, as below.
+The seventh session, the cast work headless, makes seven turns, and the store's table `run` must hold each of them and no
+other, as the stand-in sent them. The team script's teammates and the agents at work across room-reload have their rows
+there too (qfv-room-work says what each must say).
+The eighth, after it, runs the room script headless again with --limits, and the hub must log its week, as below.
 The hub keeps what each post spent in a store of its own, spend.sqlite in the evidence, as the app keeps it, and that
 session's dollars must be what the stand-in sent, priced by hand: by model in the week's rows, and each agent in its own
 row, to a cent (qfv-room-spent says how).
@@ -29,7 +32,7 @@ runs with --focus, so its terminal reports the focus in, out and in again. On a 
 later, the deck must say each, focused or blurred, within 1 s of the report; on an older one, every line says unknown. For
 each of the four sessions, the deck must leave within 1 s of the session's process ending.
 
-Then it seeds the lane's store, and runs the usagetool script three times with --limits, the eighth to the tenth session, so the
+Then it seeds the lane's store, and runs the usagetool script three times with --limits, the ninth to the eleventh session, so the
 stand-in sends the limits of an account: the week of one account in the store, a week that two accounts share, and a week no
 account has. The hub's work log must say each session's week from the first line that says it, within 1 s of its first
 answer, and may say `unknown` before that line. The `usage` tool's text must
@@ -494,7 +497,7 @@ def judge_reload(s, label="reload"):
     check(f"{label}: Claude Code loaded the plugin again while agents were at work", reloaded is not None and len(working) >= 2,
           "it never said so" if reloaded is None else f"only {working} worked on after it")
     if reloaded is None:
-        return
+        return []
     for key in working:
         seen = listed(s, RELOAD[key], reloaded, ends[key])
         check(f"{label}: after the reload the room lists {RELOAD[key]} at work", any(at_work(r) for _, rs in seen for r in rs),
@@ -505,6 +508,19 @@ def judge_reload(s, label="reload"):
     check(f"{label}: no answer lists an agent {LATE:.0f} s or more after it ended", not stale,
           f"{len(stale)} rows were, such as {stale[:2]}")
     say(f"    {asked} answers were asked {LATE:.0f} s or more after the first agent ended")
+    return working
+
+
+def judge_work(team, reload, working, s):
+    """What each turn took, in the store: the cast work's seven turns, the teammates' first, and the agents at work across
+    the reload."""
+    say(f"--- what each turn took, headless: {s['told'][-3] if len(s['told']) >= 3 else ' '.join(s['told'])}")
+    check("work: the session ran its cast", s["passed"], " / ".join(s["told"][-3:]))
+    work = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-room-work")
+    store = f"{evidence}/spend.sqlite"
+    work["judge"](check, say, store, f"{evidence}/work-headless", *s["span"])
+    work["judge_panes"](check, say, store, *team["span"])
+    work["judge_reload"](check, say, store, *reload["span"], working)
 
 
 def logged(s):
@@ -780,7 +796,9 @@ def main():
     judge_team("interactive", plain["team interactive"])
     judge_tool(plain["roomtool headless"])
     judge_resume(session("cast room-resume", True))
-    judge_reload(session("cast room-reload", True, change_when=RELOAD["long"]))
+    reload = session("cast room-reload", True, change_when=RELOAD["long"])
+    working = judge_reload(reload)
+    judge_work(plain["team interactive"], reload, working, session("cast work", False))
 
     say("--- the session's week, with no limits")
     for name, s in plain.items():
