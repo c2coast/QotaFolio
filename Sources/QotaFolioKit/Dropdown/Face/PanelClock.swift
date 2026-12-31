@@ -25,8 +25,7 @@ struct PanelClock<Content: View>: View {
     }
 }
 
-/// The start of every minute of the app's clock, at the Mac's time that clock reaches it, from the
-/// minute that holds the start: on the Mac's own clock, the minutes `.everyMinute` gives.
+/// `minuteStarts`, as SwiftUI takes a schedule.
 private struct EveryMinute: TimelineSchedule {
     let clock: AppClock
 
@@ -35,7 +34,6 @@ private struct EveryMinute: TimelineSchedule {
     }
 
     func entries(from startDate: Date, mode: TimelineScheduleMode) -> UnfoldFirstSequence<Date> {
-        let minute = (clock.time(ofMac: startDate).timeIntervalSince1970 / 60).rounded(.down) * 60
-        return sequence(first: clock.macTime(of: Date(timeIntervalSince1970: minute))) { $0.addingTimeInterval(60) }
+        minuteStarts(from: startDate, on: clock)
     }
 }
