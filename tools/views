@@ -51,7 +51,7 @@
 #                        the window where its frame is, in height and sideways. The list scrolls inside that height and the footer
 #                        stands at its end. In a room of 160 points or more, a slab that went past the Dock's top would say that the
 #                        content asks for more than it was told, because SwiftUI makes a window as high as its content at the
-#                        least. In less room the slab goes past it anyway, because the app allows it 160. The tool's window says
+#                        least. In less room it can go past it anyway, because the app allows it 160. The tool's window says
 #                        that it is on screen, though it is not, so it would grow downward, as AppKit has it for a window that is
 #                        there.
 #   --batteries-at <points>   the middle of the batteries is that far from the left of a screen 1440 points wide, and the picture
