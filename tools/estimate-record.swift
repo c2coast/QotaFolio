@@ -42,7 +42,7 @@ struct World {
         past.runs.removeAll { $0.endedAt > moment }
         let before = runs.filter { $0.endedAt <= moment }
         let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: before, record: past, ended: ended, at: moment)
-        return EstimateReadingText.text(KeptEstimate(estimate, loop: loop, runs: before), layout: takeoff, runs: runs, record: record, ended: ended, isOver: isOver, on: shown)
+        return EstimateReadingText.text(KeptEstimate(estimate, loop: loop, runs: before), layout: takeoff, runs: runs, record: record, ended: ended, overAt: isOver ? now : nil, on: shown)
     }
 
     private var shown: EstimateAccounts {

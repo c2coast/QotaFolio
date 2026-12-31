@@ -164,8 +164,10 @@ struct EstimateWorld {
                              requests: 5, context: (30_000, 40_000), tokens: Self.units(units), outcome: .answer, session: counts))
     }
 
-    /// What the agents of each line came to, so many minutes from now.
-    func account(_ kept: KeptEstimate, at minutes: Double) -> EstimateAccount { EstimateAccount(of: kept, runs: runs, rows: rows, at: Self.time(minutes)) }
+    /// What the agents of each line came to, so many minutes from now. `over`: when the session said that the work was over.
+    func account(_ kept: KeptEstimate, at minutes: Double, over: Double? = nil) -> EstimateAccount {
+        EstimateAccount(of: kept, runs: runs, rows: rows, overAt: over.map(Self.time), at: Self.time(minutes))
+    }
 
     // MARK: - An answer
 

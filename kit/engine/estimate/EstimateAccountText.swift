@@ -9,8 +9,8 @@ import Foundation
 enum EstimateAccountText {
     typealias Work = EstimateReading.Work
 
-    static func lines(_ work: EstimateWork, _ words: KeptWords, runs: [Run], on account: Account, _ accounts: EstimateAccounts, made: String) -> [String] {
-        let held = Held(held: HeldEstimate(work: work, turns: OwnTurns(work, runs)), words: words, share: accounts.share(account), name: account.name)
+    static func lines(_ work: EstimateWork, _ words: KeptWords, among pieces: WorkPieces, on account: Account, _ accounts: EstimateAccounts, made: String) -> [String] {
+        let held = Held(held: HeldEstimate(work: work, turns: OwnTurns(work, pieces)), words: words, share: accounts.share(account), name: account.name)
         var lines = [made + "at \(accounts.time(accounts.words.now, after: work.kept.at))" + (words.name.map { ": \($0)." } ?? "."), ""] + held.judged + [""] + EstimateTable.said(held.table)
         let running = Set((work.ofLine.joined() + work.inNoPart + work.nested + work.older).filter { $0.state == .runs }.map(\.agent)).count
         var notes = running == 0 ? [] : ["\(EstimateNumbers.many(running, "agent")) still \(running == 1 ? "runs, and is counted as far as it was" : "run, and are counted as far as they were") heard."]

@@ -9,11 +9,11 @@ public enum EstimateReadingText {
     /// - `layout`: the one that the estimate was made from, when the caller has it. Without it a part goes by its number.
     /// - `runs` and `record`: from thirty days before the estimate until now.
     /// - `ended`: this person's earlier estimates whose work has ended. Empty when none is kept.
-    /// - `isOver`: whether the caller says that the work has ended. Else the runs say it.
+    /// - `overAt`: when the caller said that the work was over. Nil when he did not, and then the runs say it.
     public static func text(
-        _ kept: KeptEstimate, layout: Takeoff?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], isOver: Bool, on accounts: EstimateAccounts
+        _ kept: KeptEstimate, layout: Takeoff?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], overAt: Date?, on accounts: EstimateAccounts
     ) -> String {
-        let now = accounts.words.now, work = EstimateWork(kept, runs: runs, rows: record.runs, isOver: isOver, at: now)
+        let now = accounts.words.now, pieces = WorkPieces(runs, record.runs, at: now), work = EstimateWork(kept, among: pieces, overAt: overAt)
         let made = "of \(accounts.moment(kept.at)), "
         if let none = accounts.none { return "QotaFolio's estimate \(made)as it stands at \(accounts.time(now, after: kept.at)). \(none)" }
 
@@ -24,7 +24,7 @@ public enum EstimateReadingText {
         }
         let words = KeptWords(kept, layout, on: accounts.share(account))
         let lines = work.hasEnded
-            ? EstimateAccountText.lines(work, words, runs: runs, on: account, accounts, made: "QotaFolio's account of the estimate \(made)")
+            ? EstimateAccountText.lines(work, words, among: pieces, on: account, accounts, made: "QotaFolio's account of the estimate \(made)")
             : reading(EstimateReading(work, Estimator(NamedFiles([:]), nil, runs, record, ended, at: now).learned), words, on: account, accounts, made: made)
         let another = words.isAnother ? ["The layout handed in is not the one that this estimate was made from, so its parts go by number."] : []
         return (lines + another + [accounts.whose].compactMap(\.self)).joined(separator: "\n")
@@ -200,11 +200,11 @@ extension KeptWords {
         }
     }
 
-    /// "2 Opus agents at high began from 14:10 on, after ten quiet minutes, and no part was short of them. They are taken as other work."
+    /// "2 Opus agents at high began from 14:10 on, after an hour in which nothing of it ran, and no part was short of them. They are taken as other work."
     func other(_ work: EstimateWork, _ accounts: EstimateAccounts) -> [String] {
         guard let first = work.other.first else { return [] }
         let isOne = work.other.count == 1
-        return ["\(Self.who(work.other)) began \(isOne ? "at" : "from") \(accounts.time(first.startedAt, after: accounts.words.now))\(isOne ? "" : " on"), after ten quiet minutes, and no part was short of"
+        return ["\(Self.who(work.other)) began \(isOne ? "at" : "from") \(accounts.time(first.startedAt, after: accounts.words.now))\(isOne ? "" : " on"), after an hour in which nothing of it ran, and no part was short of"
             + " \(isOne ? "it. It is" : "them. They are") taken as other work."]
     }
 }

@@ -3,11 +3,14 @@ import Foundation
 /// The runs that are the work of a kept estimate, each at the line it is of, and whether that work has ended.
 ///
 /// - **The tree.** Every agent that the estimate's loop launched from its moment on, and every one that such an agent launched.
-/// - **Where the work ends.** A launch within ten minutes of the last end so far is of the work, whether a line expects it or
-///   not, and the ten minutes do not run while an agent does. After a longer pause only a launch that a line is still short of
-///   is of it, and a number that was not known closes at what began. Until an agent of some line has begun nothing closes and
-///   the work has not ended, because a person may talk for a while before he says go: a launch that fits a line then has its
-///   place however late. A message to an agent of the work is of it, however late.
+/// - **Where the work ends.** A launch within an hour of the last end so far is of the work, whether a line expects it or not. An
+///   end is a launch's or that of what a message asked, so the hour does not run while an agent works. After a longer pause only a
+///   launch that a line is still short of is of it, and a number that was not known closes at what began. Until an agent of some
+///   line has begun nothing closes and the work has not ended, because a person may talk for a while before he says go: a launch
+///   that fits a line then has its place. A message to an agent of the work is of it after any pause but the longest: after three
+///   quiet days nothing is of the work any more, so that a night and a weekend do not end one and the next week does.
+/// - **The word that it is over.** What the loop launches after it is not of the work, nor is what is asked of the work's agents
+///   then, nor a turn of a pane that begins then.
 /// - **Which line.** In the order they started, each goes to a line of the same model, effort and kind, whose agents the same
 ///   one launches, and of the same type where the line has one. A line that has a type comes first, then one below its lowest
 ///   number, then the layout's order. A line never holds more than its highest number.
@@ -19,9 +22,12 @@ struct EstimateWork: Sendable {
     private(set) var inNoPart: [WorkPiece] = []
     /// What agents launched and no line has, and messages to agents that the loop had launched before the estimate.
     private(set) var nested: [WorkPiece] = [], older: [WorkPiece] = []
-    /// What the loop launched after a pause, when no line was short of it. It is other work.
+    /// What the loop launched after a pause and before the word, when no line was short of it. It is other work.
     private(set) var other: [WorkPiece] = []
+    /// Whether the loop said so, or the runs do.
     private(set) var hasEnded = false
+    /// Whether nothing that comes now is of it any more.
+    private(set) var isLongOver = false
     /// Since when nothing runs. Nil while something does.
     private(set) var quietSince: Date?
 
@@ -37,22 +43,31 @@ struct EstimateWork: Sendable {
     /// The agents of the work, and the line of each that has one.
     private var agents: Set<String> = [], lineOf: [String: Int] = [:]
 
-    /// - `runs` and `rows`: from thirty days before the estimate until `now`.
-    /// - `isOver`: whether the caller says that the work has ended.
-    init(_ kept: KeptEstimate, runs: [Run], rows: [AgentRun], isOver: Bool, at now: Date) {
+    /// How long after the last end so far a launch is of the work that no line is short of, and how long after it anything is.
+    static let pause: TimeInterval = 3600, longest: TimeInterval = 3 * 86_400
+
+    /// - `pieces`: from thirty days before the estimate until now.
+    /// - `overAt`: when the loop said that the work was over. Nil when it did not.
+    init(_ kept: KeptEstimate, among pieces: WorkPieces, overAt: Date?) {
         self.kept = kept
         ofLine = kept.lines.map { _ in [] }
         taken = kept.lines.map { _ in 0 }
         highest = kept.lines.map { $0.agents?.highest ?? 0 }
 
-        /// The last end of launch work so far. An agent that runs has none yet.
+        /// The last end so far. An agent that runs has none yet.
         var until = kept.at
-        func isPaused(_ moment: Date) -> Bool { moment.timeIntervalSince(until) > PastBody.quiet }
-        for piece in WorkPiece.all(runs, rows, at: now) where piece.startedAt >= kept.at {
+        func isPaused(_ moment: Date) -> Bool { moment.timeIntervalSince(until) > Self.pause }
+        func isLongOver(_ moment: Date) -> Bool { moment.timeIntervalSince(until) > Self.longest }
+        for piece in pieces.all where piece.startedAt >= kept.at {
+            // What starts later still is no nearer to an end.
+            if isLongOver(piece.startedAt) { break }
             let isLoops = piece.parent == kept.loop
+            if let overAt, piece.startedAt > overAt, isLoops || piece.isMessage || piece.kind == .pane { continue }
+            let piece = overAt.map { pieces.cut(piece, at: $0) } ?? piece
             if piece.isMessage {
                 if agents.contains(piece.agent) {
                     ask(piece)
+                    until = max(until, piece.isOverAt)
                 } else if isLoops, !isPaused(piece.startedAt), !other.contains(where: { $0.agent == piece.agent }) {
                     older.append(piece)
                 }
@@ -78,12 +93,14 @@ struct EstimateWork: Sendable {
             }
         }
 
+        let now = pieces.now
         if isPaused(now), hasBegun { close() }
         let work = ofLine.joined() + inNoPart + nested + older
         quietSince = work.contains { $0.state == .runs } ? nil : work.map(\.isOverAt).max() ?? kept.at
         // A session that does the work itself says so when it has ended, because its turns look like any others.
         let isDone = quietSince != nil && isPaused(now) && short.isEmpty && hasBegun
-        hasEnded = isOver || isDone
+        hasEnded = overAt != nil || isDone
+        self.isLongOver = quietSince != nil && isLongOver(now)
     }
 
     /// Whether an agent of some line has begun. One that no line has does not count: a look round is no start of the plan.

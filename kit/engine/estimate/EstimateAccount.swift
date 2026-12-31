@@ -57,9 +57,10 @@ public struct EstimateAccount: Sendable, Equatable {
     /// What the runs until `now` say of an estimate.
     ///
     /// - `runs` and `rows`: from thirty days before it was made.
-    public init(of kept: KeptEstimate, runs: [Run], rows: [AgentRun], at now: Date) {
-        let work = EstimateWork(kept, runs: runs, rows: rows, isOver: true, at: now)
-        self.init(work, OwnTurns(work, runs), at: now)
+    /// - `overAt`: when the loop said that the work was over. Nil when it did not.
+    public init(of kept: KeptEstimate, runs: [Run], rows: [AgentRun], overAt: Date?, at now: Date) {
+        let pieces = WorkPieces(runs, rows, at: now), work = EstimateWork(kept, among: pieces, overAt: overAt)
+        self.init(work, OwnTurns(work, pieces), at: now)
     }
 }
 

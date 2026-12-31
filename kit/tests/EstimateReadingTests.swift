@@ -10,14 +10,14 @@ struct EstimateReadingTests {
     typealias Work = EstimateWorkTests
 
     /// What the estimate says at a later moment. A minute before it, 6 of the week were used.
-    static func text(_ world: EstimateWorld, _ kept: KeptEstimate, _ layout: Takeoff?, at minutes: Double, isOver: Bool = false) -> String {
+    static func text(_ world: EstimateWorld, _ kept: KeptEstimate, _ layout: Takeoff?, at minutes: Double, over: Double? = nil) -> String {
         var world = world
         world.readings[0].append(SentReading(account: world.accounts[0].id, at: EstimateWorld.time(minutes - 1), limits: [.init(kind: .week, used: 6, resets: EstimateWorld.friday)]))
-        return EstimateReadingText.text(kept, layout: layout, runs: world.runs, record: world.record, ended: world.ended, isOver: isOver, on: world.shown(at: EstimateWorld.time(minutes)))
+        return EstimateReadingText.text(kept, layout: layout, runs: world.runs, record: world.record, ended: world.ended, overAt: over.map(EstimateWorld.time), on: world.shown(at: EstimateWorld.time(minutes)))
     }
 
-    static func said(_ world: EstimateWorld, _ layout: Takeoff, from before: EstimateWorld = .unlearned(), at minutes: Double, isOver: Bool = false) -> [String] {
-        text(world, before.kept(layout), layout, at: minutes, isOver: isOver).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+    static func said(_ world: EstimateWorld, _ layout: Takeoff, from before: EstimateWorld = .unlearned(), at minutes: Double, over: Double? = nil) -> [String] {
+        text(world, before.kept(layout), layout, at: minutes, over: over).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
     // MARK: - While it runs
@@ -84,8 +84,8 @@ struct EstimateReadingTests {
     }
 
     /// From 0 to 10 fixers, 5 at the middle: 4.018 units, 0.8 percent. Three began and took a unit each, so 3 to 10 are left open and 6.5 is their middle: 3 +
-    /// 3.5 × 0.99299 = 6.4755, 1.295. Ten minutes after the last end the number is three: 0.6.
-    @Test func `a number not known yet stays open until ten quiet minutes`() throws {
+    /// 3.5 × 0.99299 = 6.4755, 1.295. An hour after the last end, at 6, the number is three: 0.6.
+    @Test func `a number not known yet stays open until a quiet hour`() throws {
         var world = EstimateWorld.unlearned()
         for place in 0..<3 { world.launch("n\(place)", taking: 1, at: 1, minutes: 5) }
         let checker = EstimateWorld.line("checker", #""model": "opus", "effort": "xhigh", "count": {"counted": 1}"#)
@@ -95,7 +95,7 @@ struct EstimateReadingTests {
         #expect(open.contains("3 have ended and took about 0.2% each, where about 0.16% was said. Up to 7 that may still come are taken from those."))
         #expect(open.contains { $0.hasPrefix("The range of what has not ended is from 0.3 to 3.5 times its likely figure, which is meant as its middle. The range is wider where a number is not known yet.") })
         // The checker is still to come, so the work goes on after the pause.
-        let closed = Self.said(world, layout, at: 17)
+        let closed = Self.said(world, layout, at: 67)
         #expect(closed.contains("1. fixers, 0 to 10 Opus agents at high: 0.6%, where 0.8% was estimated."))
         #expect(closed.contains("Nothing has run since 14:08, and part 2 is still to come."))
         #expect(closed.contains("A part where no agent has ended stands as it was estimated."))
@@ -169,16 +169,16 @@ struct EstimateReadingTests {
         #expect(alike == ["1 and 2", "1 and 4"].map { "Parts \($0) are alike in model, effort and type, so which agent was of which is taken from the order they began." })
     }
 
-    /// 3 to 14 are 8.5 at the middle, 6.8306 units: 1.366 percent. Eleven minutes of talk change nothing of it, nor do they end a work of 0 to 4, 2 at the middle:
+    /// 3 to 14 are 8.5 at the middle, 6.8306 units: 1.366 percent. An hour and a minute of talk change nothing of it, nor do they end a work of 0 to 4, 2 at the middle:
     /// 1.6072, 0.321.
     @Test(arguments: [(3, 14, "1.4%"), (0, 4, "0.3%")])
     func `a talk before anything has begun leaves the estimate as it was`(low: Int, high: Int, said: String) throws {
-        let reading = try Self.said(.unlearned(), EstimateWorld.layout(Work.between("builders", low, high)), at: 11)
+        let reading = try Self.said(.unlearned(), EstimateWorld.layout(Work.between("builders", low, high)), at: 61)
         #expect(reading[0].hasSuffix("None of \(low) to \(high) agents has ended, and none runs."))
         #expect(reading.contains { $0.hasSuffix(". builders, \(low) to \(high) Opus agents at high: \(said), as estimated.") })
     }
 
-    /// Seven builders, of which one was stopped at 6, told to go on at 8, and ended at 10. At 12 it is one of the seven, and nothing is to come. At 17 the work has
+    /// Seven builders, of which one was stopped at 6, told to go on at 8, and ended at 10. At 12 it is one of the seven, and nothing is to come. At 71 the work has
     /// ended. Stopped again it has not gone on, and the seventh is still to come.
     @Test func `an agent that was stopped and told to go on has its place again`() throws {
         var world = EstimateWorld.unlearned()
@@ -189,9 +189,9 @@ struct EstimateReadingTests {
         let reading = Self.said(world, layout, at: 12)
         #expect(reading[0].hasSuffix("7 of 7 agents have ended, and none runs."))
         #expect(!reading.contains { $0.contains("to come") })
-        #expect(Self.said(world, layout, at: 17)[0].hasPrefix("QotaFolio's account"))
+        #expect(Self.said(world, layout, at: 71)[0].hasPrefix("QotaFolio's account"))
         world.runs[world.runs.endIndex - 1].outcome = .aborted
-        #expect(Self.said(world, layout, at: 17).contains { $0.hasSuffix("part 1 is still to come.") })
+        #expect(Self.said(world, layout, at: 71).contains { $0.hasSuffix("part 1 is still to come.") })
     }
 
     // MARK: - When it has ended
@@ -210,7 +210,7 @@ struct EstimateReadingTests {
     /// 0.05 = 8.45, 1.69, where 6.8948 were said: 1.379, from 0.437 to 4.77.
     @Test func `the worked account, whole`() throws {
         let layout = try EstimateWorld.layout(EstimateWorld.builders()), kept = EstimateWorld.unlearned().kept(layout)
-        #expect(Self.text(Self.ended(), kept, layout, at: 78) == """
+        #expect(Self.text(Self.ended(), kept, layout, at: 78, over: 78) == """
         QotaFolio's account of the estimate of Mon 28 Dec 14:02 (Europe/London), at 15:20: seven stories.
 
         On Personal's week it took 1.7%. The estimate was about 1.4% (0.4 to 5%), so it ended inside its range.
@@ -220,7 +220,7 @@ struct EstimateReadingTests {
           This session's own turns           0.3%         0.3%          19 requests, where about 16 were estimated
           In no part                         none         under 0.1%    1 Haiku agent at low, of type Explore
         """)
-        #expect(Self.text(Self.ended(), kept, nil, at: 78) == """
+        #expect(Self.text(Self.ended(), kept, nil, at: 78, over: 78) == """
         QotaFolio's account of the estimate of Mon 28 Dec 14:02 (Europe/London), at 15:20.
 
         On Personal's week it took 1.7%. The estimate was about 1.4% (0.4 to 5%), so it ended inside its range.
@@ -232,11 +232,11 @@ struct EstimateReadingTests {
         """)
     }
 
-    /// The last end is at 62. Until ten minutes later it is a reading, unless the caller says that the work has ended.
-    @Test func `the work has ended after ten quiet minutes, or when the caller says so`() throws {
+    /// The last end is at 61. Until an hour later it is a reading, unless the session said that the work was over.
+    @Test func `the work has ended after a quiet hour, or when the session says so`() throws {
         let layout = try EstimateWorld.layout(EstimateWorld.builders())
-        func isAccount(at minutes: Double, isOver: Bool = false) -> Bool { Self.said(Self.ended(), layout, at: minutes, isOver: isOver)[0].hasPrefix("QotaFolio's account") }
-        #expect(!isAccount(at: 70) && isAccount(at: 72) && isAccount(at: 70, isOver: true))
+        func isAccount(at minutes: Double, over: Double? = nil) -> Bool { Self.said(Self.ended(), layout, at: minutes, over: over)[0].hasPrefix("QotaFolio's account") }
+        #expect(!isAccount(at: 120) && isAccount(at: 122) && isAccount(at: 70, over: 70))
         // With an eighth builder laid out it does not end by itself.
         let eight = try EstimateWorld.layout(EstimateWorld.builders(8))
         #expect(!Self.said(Self.ended(), eight, at: 600)[0].hasPrefix("QotaFolio's account"))
@@ -248,7 +248,7 @@ struct EstimateReadingTests {
         var world = Self.ended()
         for place in 0..<7 { world.launch("n\(place)-2", taking: 1, at: 2, "claude-opus-5-6", "max", session: (12, 14)) }
         let scouts = EstimateWorld.line("scouts", #""model": "opus", "effort": "low", "count": {"counted": 2}"#)
-        let layout = try EstimateWorld.layout(EstimateWorld.builders(8), scouts), said = Self.said(world, layout, at: 78, isOver: true)
+        let layout = try EstimateWorld.layout(EstimateWorld.builders(8), scouts), said = Self.said(world, layout, at: 78, over: 78)
         #expect(said[2] == "On Personal's week it took 3%. The estimate was about 1.7% (0.5 to 6%), so it ended inside its range.")
         #expect(said.contains { $0.hasPrefix("builders, 8 Opus agents at high ") && $0.hasSuffix(" 7 of 8 ran") })
         #expect(said.contains { $0.hasPrefix("scouts, 2 Opus agents at low ") && $0.hasSuffix(" none of 2 ran") })
@@ -258,13 +258,13 @@ struct EstimateReadingTests {
     /// 2.54 to 27.7. The 8.45 that it took are 1.69 percent. They are 0.21 of what was said, and the low end is 0.317.
     @Test func `the account and the next estimate judge one work alike`() throws {
         let scouts = EstimateWorld.line("scouts", #""model": "opus", "effort": "high", "count": {"counted": 40}"#), layout = try EstimateWorld.layout(EstimateWorld.builders(), scouts)
-        #expect(Self.said(Self.ended(), layout, at: 78, isOver: true)[2] == "On Personal's week it took 1.7%. The estimate was about 8% (2.5 to 28%), so it ended below its range.")
+        #expect(Self.said(Self.ended(), layout, at: 78, over: 78)[2] == "On Personal's week it took 1.7%. The estimate was about 8% (2.5 to 28%), so it ended below its range.")
         let ended = try #require(Self.ended().account(EstimateWorld.unlearned().kept(layout), at: 78).ended)
         #expect(isNear(ended.said, 40.0308) && isNear(ended.took, 8.45) && ended.took / ended.said < ended.ends.lowerBound)
     }
 
     @Test func `an estimate that nobody was launched for is not judged`() throws {
-        let said = try Self.said(.unlearned(), EstimateWorld.layout(EstimateWorld.builders()), at: 78, isOver: true)
+        let said = try Self.said(.unlearned(), EstimateWorld.layout(EstimateWorld.builders()), at: 78, over: 78)
         #expect(said[2] == "No agent was launched for this estimate, so nothing of it can be held against what was taken.")
         #expect(said.contains { $0.hasPrefix("builders, 7 Opus agents at high ") && $0.hasSuffix(" none of 7 ran") })
     }
@@ -276,7 +276,7 @@ struct EstimateReadingTests {
         world.runs.append(EstimateWorld.run("loop too", "c", .main, .person, parent: nil, "claude-opus-9-1", "high", type: nil, at: 10, minutes: 5, requests: 2,
                                             context: (200_000, 220_000), tokens: EstimateWorld.units(1), outcome: .answer, session: nil))
         let layout = try EstimateWorld.layout(EstimateWorld.builders())
-        #expect(Self.said(world, layout, at: 78)[2] == "On Personal's week it took 1.4% without this session's own turns, which are not known. Without them the estimate was about 1.1% (0.4 to 4%), so it ended inside its range.")
+        #expect(Self.said(world, layout, at: 78, over: 78)[2] == "On Personal's week it took 1.4% without this session's own turns, which are not known. Without them the estimate was about 1.1% (0.4 to 4%), so it ended inside its range.")
         let ended = try #require(world.account(EstimateWorld.unlearned().kept(layout), at: 78).ended)
         #expect(isNear(ended.said, 5.6252) && isNear(ended.took, 7.05))
     }
@@ -286,12 +286,12 @@ struct EstimateReadingTests {
         let layout = try EstimateWorld.layout(EstimateWorld.builders())
         var world = Self.ended()
         for place in 0..<7 { world.launch("more\(place)", taking: 3, at: 2, session: (12, 14)) }
-        let above = Self.said(world, layout, at: 78)
+        let above = Self.said(world, layout, at: 78, over: 78)
         #expect(above[2] == "On Personal's week it took 6%. The estimate was about 1.4% (0.4 to 5%), so it ended above its range.")
         #expect(above.contains { $0.hasPrefix("In no part ") && $0.hasSuffix("7 Opus agents at high and 1 Haiku agent at low, of type Explore") })
         world = Self.ended()
         for place in 0..<7 { world.launch("more\(place)", taking: 1, at: 2, by: "n0") }
-        let beside = Self.said(world, layout, at: 78)
+        let beside = Self.said(world, layout, at: 78, over: 78)
         #expect(beside[2] == "On Personal's week it took 1.7%. The estimate was about 1.4% (0.4 to 5%), so it ended inside its range.")
         #expect(beside[3] == "Beside it, agents that these agents launched took 1.4%, which the estimate did not count.")
     }
@@ -301,37 +301,37 @@ struct EstimateReadingTests {
         var world = EstimateWorld.unlearned()
         world.launch("one", taking: 0.1, at: 1, minutes: 60, session: (10, 28))
         world.runs.append(Self.ended().runs.last!)
-        let said = try Self.said(world, EstimateWorld.layout(ComparisonTests.drawnHere, ComparisonTests.checker), at: 78)
+        let said = try Self.said(world, EstimateWorld.layout(ComparisonTests.drawnHere, ComparisonTests.checker), at: 78, over: 78)
         #expect(said[2] == #"On Personal's week it took 0.3% without "drawn here", which this session did itself among its other turns."#
             + " Without it the estimate was about 0.2% (0.1 to 0.7%), so it ended inside its range.")
         #expect(said.contains { $0.hasPrefix("drawn here, this session ") && $0.hasSuffix(" not told apart") })
     }
 
     /// A pane does not say the loop's count, so the session's part is on neither side. The pane's last turn ends at 61, it is
-    /// over at 121, and ten minutes later, at 131, the work has ended.
+    /// over at 121, and an hour later, at 181, the work has ended.
     @Test func `with a pane the session's own turns are not known`() throws {
         var before = EstimateWorld.unlearned()
         before.agents(5, taking: 12, kind: .pane)
         var world = before
         world.launch("lead", taking: 12, at: 1, minutes: 60, kind: .pane)
-        let layout = try EstimateWorld.layout(Work.line("lead", 1, #", "kind": "pane""#)), said = Self.said(world, layout, from: before, at: 132)
-        #expect(!Self.said(world, layout, from: before, at: 130)[0].hasPrefix("QotaFolio's account"))
+        let layout = try EstimateWorld.layout(Work.line("lead", 1, #", "kind": "pane""#)), said = Self.said(world, layout, from: before, at: 182)
+        #expect(!Self.said(world, layout, from: before, at: 180)[0].hasPrefix("QotaFolio's account"))
         #expect(said[2] == "On Personal's week it took 2.4% without this session's own turns, which are not known. Without them the estimate was about 2.4% (0.8 to 8%), so it ended inside its range.")
     }
 
-    /// An agent at 101 comes forty minutes after the last end, and no part is short of it.
+    /// An agent at 122 comes 61 minutes after the last end, and no part is short of it.
     @Test func `other work after a pause is named, and is in no figure`() throws {
         var world = Self.ended()
-        world.launch("other", taking: 9, at: 101)
-        world.launch("other too", taking: 9, at: 102)
-        let said = try Self.said(world, EstimateWorld.layout(EstimateWorld.builders()), at: 110)
+        world.launch("other", taking: 9, at: 122)
+        world.launch("other too", taking: 9, at: 123)
+        let said = try Self.said(world, EstimateWorld.layout(EstimateWorld.builders()), at: 130)
         #expect(said[2].hasPrefix("On Personal's week it took 1.7%."))
-        #expect(said.last == "2 Opus agents at high began from 15:43 on, after ten quiet minutes, and no part was short of them. They are taken as other work.")
+        #expect(said.last == "2 Opus agents at high began from 16:04 on, after an hour in which nothing of it ran, and no part was short of them. They are taken as other work.")
     }
 
     @Test func `neither text says a dollar`() throws {
         let layout = try EstimateWorld.layout(EstimateWorld.builders())
-        for said in [Self.said(Self.begun(), layout, at: 29), Self.said(Self.ended(), layout, at: 78)] {
+        for said in [Self.said(Self.begun(), layout, at: 29), Self.said(Self.ended(), layout, at: 78, over: 78)] {
             #expect(!said.contains { $0.contains("$") || $0.lowercased().contains("dollar") })
         }
     }

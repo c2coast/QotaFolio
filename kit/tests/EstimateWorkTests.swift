@@ -19,8 +19,8 @@ struct EstimateWorkTests {
         var description: String { "\(ended) took \(took)" }
     }
 
-    static func came(_ world: EstimateWorld, _ kept: KeptEstimate, at minutes: Double = 600) -> [Came] {
-        world.account(kept, at: minutes).lines.map { Came(ended: $0.ended, took: ($0.took * 1000).rounded() / 1000) }
+    static func came(_ world: EstimateWorld, _ kept: KeptEstimate, at minutes: Double = 600, over: Double? = nil) -> [Came] {
+        world.account(kept, at: minutes, over: over).lines.map { Came(ended: $0.ended, took: ($0.took * 1000).rounded() / 1000) }
     }
 
     // MARK: - What is kept
@@ -221,22 +221,58 @@ struct EstimateWorkTests {
 
     // MARK: - Where the work ends
 
-    /// Two builders end at 6. A repair five minutes later, at another effort, is of the work and ends at 16. At 56, forty minutes on, the third
-    /// builder comes, which the line is short of, and ends at 61. At 101 the line is full.
-    @Test func `after ten quiet minutes only what a line is short of is of the work`() throws {
-        var world = EstimateWorld.unlearned()
-        let kept = try world.kept(EstimateWorld.layout(Self.line("builders", 3)))
-        world.launch("one", taking: 1, at: 1)
-        world.launch("two", taking: 2, at: 1)
-        world.launch("repair", taking: 4, at: 11, "claude-opus-5-6", "max")
-        world.launch("three", taking: 8, at: 56)
-        world.launch("other", taking: 16, at: 101)
-        #expect(Self.came(world, kept) == [Came(ended: 3, took: 11)])
+    /// Two rows of the account: what ran in no part, and whether anything was taken as other work.
+    static func outside(_ world: EstimateWorld, _ layout: Takeoff, over: Double, at minutes: Double = 6000) -> (inNoPart: String?, isOther: Bool) {
+        let said = EstimateReadingTests.said(world, layout, at: minutes, over: over)
+        return (said.first { $0.hasPrefix("In no part ") }, said.contains { $0.contains("taken as other work") })
     }
 
-    /// From 0 to 4 fixers. The one that begins nine minutes after the last end has a place, and one that begins eleven minutes after it does not:
+    /// The first builder ends at 6. The lead writes to it until 22, and at 24 launches the second, which the line is short of, and a look round that no line
+    /// has. Both are of the work: the builders took 1 and 2, and the look is in no part.
+    @Test func `a round of messages holds the pause`() throws {
+        var world = EstimateWorld.unlearned()
+        let layout = try EstimateWorld.layout(Self.line("builders", 2)), kept = world.kept(layout)
+        world.launch("one", taking: 1, at: 1)
+        for start in [7.0, 13, 19] { world.ask("one", taking: 1, at: start, minutes: 3) }
+        world.launch("two", taking: 2, at: 24)
+        world.launch("look", taking: 4, at: 24, "claude-opus-5-6", "max")
+        #expect(Self.came(world, kept) == [Came(ended: 2, took: 3)])
+        let outside = Self.outside(world, layout, over: 40)
+        #expect(outside.inNoPart?.contains("1 Opus agent at max") == true && !outside.isOther)
+    }
+
+    /// The builder ends at 6, and at 50 it is written to for two minutes. From 52 the hour runs to 112. A repair at 111 is of the work, and one at 113 is not.
+    @Test(arguments: [(111.0, true), (113, false)])
+    func `the hour runs from the end of what a message asked`(at start: Double, isOfTheWork: Bool) throws {
+        var world = EstimateWorld.unlearned()
+        let layout = try EstimateWorld.layout(Self.line("builders", 1))
+        world.launch("one", taking: 1, at: 1)
+        world.ask("one", taking: 1, at: 50)
+        world.launch("repair", taking: 4, at: start, "claude-opus-5-6", "max")
+        let outside = Self.outside(world, layout, over: 5000)
+        #expect((outside.inNoPart?.contains("1 Opus agent at max") ?? false) == isOfTheWork && outside.isOther != isOfTheWork)
+    }
+
+    /// The first builder ends at 6. What comes 59 minutes later is of the work either way. After 61 minutes the second builder is, which the line is short of, and
+    /// the repair, which no line has, is other work.
+    @Test(arguments: [65.0, 67])
+    func `after an hour only what a line is short of is of the work`(at start: Double) throws {
+        var world = EstimateWorld.unlearned()
+        let layout = try EstimateWorld.layout(Self.line("builders", 2)), kept = world.kept(layout)
+        world.launch("one", taking: 1, at: 1)
+        world.launch("repair", taking: 4, at: start, "claude-opus-5-6", "max")
+        world.launch("two", taking: 2, at: start)
+        #expect(Self.came(world, kept) == [Came(ended: 2, took: 3)])
+        let outside = Self.outside(world, layout, over: 5000)
+        #expect((outside.inNoPart != nil) == (start == 65) && outside.isOther == (start == 67))
+        // The line is full, and an hour on a third is other work too.
+        world.launch("three", taking: 8, at: 140)
+        #expect(Self.came(world, kept) == [Came(ended: 2, took: 3)])
+    }
+
+    /// From 0 to 4 fixers. The one that begins 59 minutes after the last end has a place, and one that begins 61 minutes after it does not:
     /// the number has closed.
-    @Test(arguments: [(15.0, 2), (17, 1)])
+    @Test(arguments: [(65.0, 2), (67, 1)])
     func `a number that was not known closes with the pause`(at start: Double, ended: Int) throws {
         var world = EstimateWorld.unlearned()
         let kept = try world.kept(EstimateWorld.layout(Self.between("fixers", 0, 4)))
@@ -245,22 +281,22 @@ struct EstimateWorkTests {
         #expect(Self.came(world, kept).map(\.ended) == [ended])
     }
 
-    /// He reads the estimate, talks for twelve minutes and says go. Every agent has its place, up to the highest number. A look round in the first minute
+    /// He reads the estimate, talks for an hour and more and says go. Every agent has its place, up to the highest number. A look round in the first minute
     /// is no start of the plan. What fits no line by then is other work.
     @Test(arguments: [(3, 14, 14), (0, 4, 4)], [false, true])
     func `nothing closes before an agent of a line has begun`(count: (low: Int, high: Int, launched: Int), looksFirst: Bool) throws {
         var world = EstimateWorld.unlearned()
         let kept = try world.kept(EstimateWorld.layout(Self.between("builders", count.low, count.high)))
         if looksFirst { world.launch("look", taking: 64, at: 1, minutes: 1, "claude-haiku-5-5", "low") }
-        world.launch("other", taking: 32, at: 12.5, "claude-opus-5-6", "max")
-        for place in 0..<count.launched { world.launch("n\(place)", taking: 1, at: 13) }
+        world.launch("other", taking: 32, at: 72.5, "claude-opus-5-6", "max")
+        for place in 0..<count.launched { world.launch("n\(place)", taking: 1, at: 73) }
         #expect(Self.came(world, kept) == [Came(ended: count.launched, took: Double(count.launched))])
     }
 
-    /// A lead's pane has its last turn at 6 and is over at 66, and so is an agent that never said its end. A fixer at 70 is within ten minutes of that, and one at 77
+    /// A lead's pane has its last turn at 6 and is over at 66, and so is an agent that never said its end. A fixer at 125 is within an hour of that, and one at 127
     /// is not. It is so while the first may still run, and hours later.
-    @Test(arguments: [Run.Kind.pane, .subagent], [(70.0, 1), (77, 0)])
-    func `ten minutes run from when a piece is over, whenever it is asked`(kind: Run.Kind, fixer: (at: Double, ended: Int)) throws {
+    @Test(arguments: [Run.Kind.pane, .subagent], [(125.0, 1), (127, 0)])
+    func `the hour runs from when a piece is over, whenever it is asked`(kind: Run.Kind, fixer: (at: Double, ended: Int)) throws {
         var world = EstimateWorld.unlearned()
         let first = EstimateWorld.line("lead", #""model": "opus", "effort": "low", "count": {"counted": 1}"# + (kind == .pane ? #", "kind": "pane""# : ""))
         let kept = try world.kept(EstimateWorld.layout(first, Self.between("fixers", 0, 4)))
@@ -269,12 +305,63 @@ struct EstimateWorkTests {
         for minutes in [fixer.at + 5, 600] { #expect(Self.came(world, kept, at: minutes).last?.ended == fixer.ended) }
     }
 
-    /// The first runs from 1 to 41. What goes out at 35 is of the work, though nothing had begun for half an hour.
-    @Test func `the ten minutes do not run while an agent does`() throws {
+    /// The first runs from 1 to 91. What goes out at 85 is of the work, though nothing had begun for over an hour.
+    @Test func `the hour does not run while an agent does`() throws {
         var world = EstimateWorld.unlearned()
         let kept = try world.kept(EstimateWorld.layout(Self.between("fixers", 0, 4)))
-        world.launch("one", taking: 1, at: 1, minutes: 40)
-        world.launch("two", taking: 2, at: 35)
+        world.launch("one", taking: 1, at: 1, minutes: 90)
+        world.launch("two", taking: 2, at: 85)
         #expect(Self.came(world, kept) == [Came(ended: 2, took: 3)])
+    }
+
+    /// Three days are 4,320 minutes. The first builder ends at 6, so at 4,325 the second still comes to the line that is short of it, and what the first is
+    /// asked is of the work. At 4,327 neither is. It is so too when nothing had begun, from the estimate on.
+    @Test(arguments: [(4325.0, true), (4327, false)])
+    func `after three quiet days nothing is of the work`(at start: Double, isOfTheWork: Bool) throws {
+        var world = EstimateWorld.unlearned()
+        let back = EstimateWorld.line("sent back", #""model": "opus", "effort": "high", "count": {"stated": 1}, "again": "builders""#)
+        let kept = try world.kept(EstimateWorld.layout(Self.line("builders", 2), back)), before = world
+        world.launch("one", taking: 1, at: 1)
+        var asked = world
+        asked.ask("one", taking: 4, at: start)
+        world.launch("two", taking: 2, at: start)
+        #expect(Self.came(world, kept, at: 5000).map(\.ended) == [isOfTheWork ? 2 : 1, 0])
+        #expect(Self.came(asked, kept, at: 5000).map(\.ended) == [1, isOfTheWork ? 1 : 0])
+        var late = before
+        late.launch("one", taking: 1, at: start - 6)
+        #expect(Self.came(late, kept, at: 5000).map(\.ended) == [isOfTheWork ? 1 : 0, 0])
+    }
+
+    // MARK: - The word that it is over
+
+    /// The word comes at 30. What the session launches at 29 is of the work, and at 31 neither that nor a message is. An agent that one of the work launches is:
+    /// that one still runs.
+    @Test(arguments: [(29.0, [Came(ended: 2, took: 9), Came(ended: 1, took: 4)]), (31.0, [Came(ended: 1, took: 1), Came(ended: 0, took: 0)])] as [(Double, [Came])])
+    func `nothing that the session launches or asks after the word is of the work`(at start: Double, expected: [Came]) throws {
+        var world = EstimateWorld.unlearned()
+        let back = EstimateWorld.line("sent back", #""model": "opus", "effort": "high", "count": {"stated": 1}, "again": "builders""#)
+        let layout = try EstimateWorld.layout(Self.line("builders", 2), back), kept = world.kept(layout)
+        world.launch("one", taking: 1, at: 1, minutes: 5)
+        world.ask("one", taking: 4, at: start)
+        world.launch("two", taking: 8, at: start)
+        #expect(Self.came(world, kept, over: 30) == expected)
+        #expect(!Self.outside(world, layout, over: 30).isOther)
+        world.launch("three", taking: 16, at: 2, minutes: 60, "claude-opus-5-6", "max")
+        world.launch("helper", taking: 32, at: 40, by: "three")
+        #expect(EstimateReadingTests.said(world, layout, at: 100, over: 30).contains { $0.hasPrefix("Beside it, agents that these agents launched took 6%") })
+    }
+
+    /// A pane takes 5 at 1, 7 at 11 and 9 at 40. With the word at 30 it is 12, and it has ended with its turn at 11: nothing more of it can come. Without
+    /// the word it is one piece with all its turns, and is over an hour after the last.
+    @Test func `a pane's turns after the word are not of the work`() throws {
+        var world = EstimateWorld.unlearned()
+        let kept = try world.kept(EstimateWorld.layout(Self.line("lead", 1, #", "kind": "pane""#)))
+        world.launch("one", taking: 5, at: 1, kind: .pane)
+        world.ask("one", taking: 7, at: 11)
+        #expect(Self.came(world, kept, at: 31) == [Came(ended: 0, took: 0)])
+        #expect(Self.came(world, kept, at: 31, over: 30) == [Came(ended: 1, took: 12)])
+        world.ask("one", taking: 9, at: 40)
+        #expect(Self.came(world, kept, at: 45, over: 30) == [Came(ended: 1, took: 12)])
+        #expect(Self.came(world, kept, at: 103) == [Came(ended: 1, took: 21)])
     }
 }

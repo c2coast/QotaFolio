@@ -10,19 +10,19 @@ struct WorkPiece: Sendable, Equatable {
     let kind: Takeoff.Kind
     /// The loop that launched the agent.
     let parent: String?
-    let state: State
+    fileprivate(set) var state: State
     /// What it has taken so far, in the engine's unit of work.
-    let units: Double
+    fileprivate(set) var units: Double
     /// False when a turn of it was not heard from its start, or is of a model with no price: it took more than `units`.
-    let isHeardWhole: Bool
-    let turns: [Run]
+    fileprivate(set) var isHeardWhole: Bool
+    fileprivate(set) var turns: [Run]
 
     var startedAt: Date { turns[0].startedAt }
     /// The last moment heard of it.
     var endedAt: Date { turns.last!.endedAt }
     /// When it is over. A pane says no end, nor does an agent whose last turn has none, so it is taken to run for an hour after that
     /// turn, or until its agent is asked for more. The work is cut by this moment while the piece runs and after, so nothing moves out of the work with time.
-    let isOverAt: Date
+    fileprivate(set) var isOverAt: Date
 
     enum State: Sendable {
         /// Its last turn ended in an answer, or it is a pane that is over.
@@ -39,10 +39,8 @@ struct WorkPiece: Sendable, Equatable {
     var teaches: Bool { state == .ended && isHeardWhole }
 
     /// Every piece of every agent on record, in the order they started.
-    ///
-    /// - `rows`: they say what an agent took whose model has no price in the list.
-    static func all(_ runs: [Run], _ rows: [AgentRun], at now: Date) -> [WorkPiece] {
-        let prices = ModelPrices(runs, rows), known = Dictionary(rows.map { ($0.agent, $0.dollars) }) { first, _ in first }
+    fileprivate static func all(_ runs: [Run], _ rows: [AgentRun], _ prices: ModelPrices, at now: Date) -> [WorkPiece] {
+        let known = Dictionary(rows.map { ($0.agent, $0.dollars) }) { first, _ in first }
         return AgentTurns.all(runs).flatMap { agent in
             let asked = agent.messages.map { $0.first!.startedAt }
             return [WorkPiece(agent, agent.launch, isMessage: false, before: asked.first, or: known[agent.id], prices: prices, at: now)]
@@ -75,5 +73,37 @@ struct WorkPiece: Sendable, Equatable {
         case .aborted?, .refusal?, .error?: .stopped
         case .unknown?: .unheard
         }
+    }
+}
+
+/// The runs of a record, cut into pieces once for every estimate that is held against them.
+struct WorkPieces: Sendable {
+    let runs: [Run]
+    let prices: ModelPrices
+    /// In the order they started.
+    let all: [WorkPiece]
+    let now: Date
+
+    /// - `rows`: they say what an agent took whose model has no price in the list.
+    init(_ runs: [Run], _ rows: [AgentRun], at now: Date) {
+        (self.runs, self.now, prices) = (runs, now, ModelPrices(runs, rows))
+        all = WorkPiece.all(runs, rows, prices, at: now)
+    }
+
+    /// A piece as it is of a work that was said to be over at a moment. A pane is cut there: a turn that begins later is not of the work, and
+    /// a pane whose last turn before it has ended is over with that turn, because nothing more of it can come.
+    func cut(_ piece: WorkPiece, at overAt: Date) -> WorkPiece {
+        guard piece.kind == .pane else { return piece }
+        var piece = piece
+        piece.turns = piece.turns.filter { $0.startedAt <= overAt }
+        let units = piece.turns.map(prices.units), last = piece.turns.last!
+        (piece.units, piece.isHeardWhole) = (units.reduce(0) { $0 + ($1 ?? 0) }, piece.turns.allSatisfy(\.whole) && !units.contains { $0 == nil })
+        if last.outcome != nil {
+            (piece.isOverAt, piece.state) = (last.endedAt, .ended)
+        } else {
+            piece.isOverAt = last.endedAt.addingTimeInterval(PastAgents.paneIsOver)
+            piece.state = now < piece.isOverAt ? .runs : .unheard
+        }
+        return piece
     }
 }
