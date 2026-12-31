@@ -7,10 +7,8 @@ struct Projection {
     let parts: [Part]
     /// The groups with fewer than five agents like theirs on record.
     let leftOut: [FanOut.Group]
-    /// The points of its week that each part is likely to take, in the parts' order, on each account that has a price of
-    /// its own for every part. An account that lacks one has no entry: the other parts alone would say too little, and
-    /// another account's price says nothing of this one, whose plan may be many times larger or smaller.
-    let points: [AccountID: [Double]]
+    /// What the parts are likely to take, in their order, on each account that has a price of its own for every part.
+    let taken: [AccountID: PointsTaken]
     private let prices: [AccountID: PointPrices]
 
     struct Part {
@@ -35,22 +33,8 @@ struct Projection {
         }
         (self.parts, self.leftOut) = (parts, leftOut)
         prices = PointPrices.of(claude, in: record, families: families)
-        points = parts.isEmpty ? [:] : prices.compactMapValues { prices in
-            let points = parts.compactMap { part in
-                prices.price(of: part.group.family).map { Double(part.group.count) * part.agent.dollars / $0 }
-            }
-            return points.count == parts.count ? points : nil
-        }
-    }
-
-    /// The percent of a limit that the launch is likely to take on the account. None on an account that has no figure,
-    /// when no group that counts there has one, and for a session whose points have no known measure yet.
-    func takes(of limit: Limit.Kind, on account: AccountID) -> Double? {
-        guard let points = points[account] else { return nil }
-        if limit == .session { return prices[account]?.session.map { $0 * points.reduce(0, +) } }
-        guard limit.isModelWeek else { return points.reduce(0, +) }
-        let counted = zip(parts, points).filter { $0.0.group.family.isCounted(by: limit) }
-        return counted.isEmpty ? nil : counted.reduce(0) { $0 + $1.1 } / modelShareOfWeek
+        let work = parts.map { (family: $0.group.family, dollars: Double($0.group.count) * $0.agent.dollars) }
+        taken = parts.isEmpty ? [:] : prices.compactMapValues { PointsTaken(by: work, at: $0) }
     }
 
     /// The families of the parts that none of the accounts has a price for.
@@ -58,12 +42,5 @@ struct Projection {
         FanOut.Family.allCases.filter { family in
             parts.contains { $0.group.family == family } && accounts.allSatisfy { prices[$0]?.price(of: family) == nil }
         }
-    }
-}
-
-extension FanOut.Family {
-    /// Whether the limit is this model's own week.
-    func isCounted(by limit: Limit.Kind) -> Bool {
-        limit.isModelWeek && limit.name?.lowercased() == rawValue
     }
 }

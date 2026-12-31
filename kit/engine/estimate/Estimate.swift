@@ -1,0 +1,106 @@
+import Foundation
+
+/// What a laid-out body of work is likely to take, line by line, worked out from this person's own record before any of it
+/// runs. It holds work, by the family of the model that does it, in the engine's unit, and no account and no percent:
+/// `EstimateOnAccount` turns it into shares of an account's limits, and `EstimateText` says it.
+///
+/// The whole engine in one place reads: `takeoff/` is what goes in, `rates/` is what the person's record says of agents and
+/// sessions, `price/` is the arithmetic of a line, and `Estimator` puts the three together.
+public struct Estimate: Sendable {
+    public let at: Date
+    /// The layout, with the lines that the program added.
+    public let takeoff: Takeoff
+    /// One for each line, in the layout's order, the added ones last.
+    public let lines: [Sized]
+    let notCounted: NotCounted
+
+    public struct Sized: Sendable {
+        public let line: LineID
+        public let basis: Basis
+        /// The work of one agent, at the middle count.
+        public let one: [FanOut.Family: Double]?
+        /// The work of the line at the middle of each number not known yet. Nil when nothing sizes it.
+        public let likely: [FanOut.Family: Double]?
+        /// Nil with `likely`.
+        let spread: Spread?
+    }
+
+    /// How a line's work moves with the numbers not known yet: at the lowest of each, at the highest, and in each of the
+    /// draws. `drawn` is empty for a line that no such number moves.
+    struct Spread: Sendable {
+        let low: [FanOut.Family: Double], high: [FanOut.Family: Double]
+        let drawn: [FanOut.Family: [Double]]
+    }
+
+    /// What a line's figure stands on, or why it has none.
+    public enum Basis: Sendable {
+        case agents(OnAgents)
+        case session(OnJob)
+        case handling(OnHabits)
+        case later(rate: Double)
+        case none(Missing)
+    }
+
+    /// One agent from the ladder.
+    public struct OnAgents: Sendable {
+        let family: FanOut.Family, effort: FanOut.Effort
+        /// How many agents of the line have ended, when the figure stands on them.
+        public let ran: Int
+        let usual: UsualAgent?
+        /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs.
+        let given: OneAgent?
+        /// How many usual agents one is taken as at the middle count, and whether its briefs say so, at any count, and not the
+        /// layout's own size.
+        let times: Double, isFromBriefs: Bool
+        /// Whether any of what each reads could be measured.
+        let isReadingMeasured: Bool
+    }
+
+    /// The session's own work, as so many jobs of a usual agent on the context the session holds.
+    public struct OnJob: Sendable {
+        let usual: UsualAgent, isEveryModel: Bool
+        let session: CallingSession
+        let size: Takeoff.Size
+        /// What the session's context adds to one job.
+        let context: Double
+        let given: OneAgent
+        /// Whether any of what it reads could be measured.
+        let isReadingMeasured: Bool
+    }
+
+    /// What the session does while agents run.
+    public struct OnHabits: Sendable {
+        let handling: Handling
+        /// The model of the session.
+        let family: FanOut.Family
+        /// At the middle of each number not known yet.
+        public let requests: Double
+        let launched: [Double]
+        let saysBriefs: Bool, saysReports: Bool
+    }
+
+    /// Why a line has no figure.
+    public enum Missing: Sendable, Equatable {
+        /// Fewer than five past agents of the model, or panes, or messages to agents.
+        case tooFew(FanOut.Family, of: Kind, shortest: Double)
+        /// The layout does not say how large the session's own work is.
+        case noSize
+        /// The calling session is not known.
+        case noSession
+        /// Too few turns of sessions, and too few agents to take a session's job from.
+        case tooFewTurns
+        case tooFewAgents
+
+        public enum Kind: Sendable { case agents, panes, messages }
+    }
+
+    /// What the figures leave out, besides what the layout says itself.
+    struct NotCounted: Sendable {
+        /// Paths that nothing could measure, with why.
+        let unmeasured: [(path: String, why: NamedFiles.Unmeasured)]
+        /// The files under the layout's sources that no line names.
+        let unnamed: [String]
+        /// What past agents' own agents took, over what those agents took, when no line of the layout holds such agents.
+        let nested: Double?
+    }
+}

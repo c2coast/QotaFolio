@@ -1,0 +1,8 @@
+{
+ "name": "the workflow review-modules",
+ "lines": [
+  {"id": "reviewers", "does": "reviews one module through one lens", "agents": {"model": "sonnet", "effort": "high", "count": {"counted": 6}, "kind": "workflow", "reads": ["/work/modules"]}},
+  {"id": "verifiers", "does": "tries to refute one finding", "agents": {"model": "opus", "effort": "medium", "count": {"between": [3, 14], "why": "not known until the reviewers return, from 0.5 to 2.3 findings for each review"}, "kind": "workflow"}},
+  {"id": "sorter", "does": "sorts the findings that stand", "agents": {"model": "haiku", "effort": "low", "count": {"stated": 1}, "kind": "workflow", "after": "verifiers"}}
+ ]
+}

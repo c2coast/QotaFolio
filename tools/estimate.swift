@@ -1,0 +1,92 @@
+import Foundation
+import Kit
+import Store
+
+/// `tools/estimate`: a layout of a body of work, priced by Kit's engine and printed as Claude would read it. The record it is
+/// priced from is a made-up one, a JSON file that `tools/estimate-record.swift` reads, or the app's store, opened to read
+/// only. The shell script `tools/estimate` builds this, and its head says each argument.
+@main
+enum EstimateTool {
+    static let usage = """
+        usage: tools/estimate <layout.json> --record <record.json | history.sqlite>
+                              [--session "<model> <effort> <tokens of context>"] [--perf]
+
+        """
+
+    static func main() async throws {
+        var arguments = Array(CommandLine.arguments.dropFirst())
+        var layout: String?, record: String?, said: String?, isPerf = false
+        while !arguments.isEmpty {
+            let argument = arguments.removeFirst()
+            switch argument {
+            case "--record" where !arguments.isEmpty: record = arguments.removeFirst()
+            case "--session" where !arguments.isEmpty: said = arguments.removeFirst()
+            case "--perf": isPerf = true
+            case _ where !argument.hasPrefix("--") && layout == nil: layout = argument
+            default: fail(usage, status: 64)
+            }
+        }
+        guard let layout, let record else { fail(usage, status: 64) }
+        let json = try Data(contentsOf: URL(filePath: layout))
+        let takeoff: Takeoff
+        do {
+            takeoff = try Takeoff(json: json)
+        } catch {
+            fail("\(error)\n")
+        }
+        var world = record.hasSuffix(".sqlite") ? try await World(store: URL(filePath: record), naming: takeoff.paths) : try World(madeUp: URL(filePath: record))
+        if let said { world.session = session(said) }
+        if isPerf {
+            try perf(json, world)
+        } else {
+            print(world.answer(takeoff))
+        }
+    }
+
+    /// "claude-opus-5-6 high 200000".
+    private static func session(_ said: String) -> CallingSession {
+        let words = said.split(separator: " ").map(String.init)
+        guard words.count == 3, let effort = FanOut.Effort(rawValue: words[1]), let context = Int(words[2]),
+              let session = CallingSession(model: words[0], effort: effort, context: context) else {
+            fail("--session takes a model, an effort and the tokens of context, such as \"claude-opus-5-6 high 200000\"\n", status: 64)
+        }
+        return session
+    }
+
+    // MARK: - The time of an answer
+
+    /// Prices twenty lines against 3,000 runs, fifty times, from the layout's text to the answer's. The lines are the
+    /// layout's own and the runs the record's own, each repeated until there are enough.
+    private static func perf(_ json: Data, _ world: World) throws {
+        guard var layout = try JSONSerialization.jsonObject(with: json) as? [String: Any], let lines = layout["lines"] as? [[String: Any]] else { fail(usage, status: 64) }
+        layout["lines"] = (0..<20).map { place in
+            var line = lines[place % lines.count]
+            if place >= lines.count { line["id"] = "\(line["id"]!) (\(place / lines.count + 1))" }
+            return line
+        }
+        let twenty = try JSONSerialization.data(withJSONObject: layout)
+        var world = world
+        let runs = world.runs
+        guard !runs.isEmpty else { fail("--perf repeats the record's runs, and this record holds none\n") }
+        world.runs = (0..<3000).map { place in
+            var run = runs[place % runs.count]
+            let copy = place / runs.count
+            (run.turn, run.agent) = ("\(run.turn)-\(copy)", "\(run.agent)-\(copy)")
+            (run.startedAt, run.endedAt) = (run.startedAt.addingTimeInterval(-60 * Double(copy)), run.endedAt.addingTimeInterval(-60 * Double(copy)))
+            return run
+        }
+        let times = try (0..<50).map { _ in
+            try ContinuousClock().measure { _ = world.answer(try Takeoff(json: twenty)) }
+        }.sorted()
+        func milliseconds(_ time: Duration) -> String { String(format: "%.1f ms", time / .milliseconds(1)) }
+        print("20 lines against 3000 runs, 50 times: \(milliseconds(times[24])) at the middle, \(milliseconds(times[47])) at the 95th percentile, \(milliseconds(times[49])) at most.")
+        let isFast = times[47] < .milliseconds(200)
+        print("estimate: \(isFast ? "pass" : "fail"). The 95th percentile is held to 200 ms.")
+        exit(isFast ? 0 : 1)
+    }
+
+    static func fail(_ message: String, status: Int32 = 1) -> Never {
+        FileHandle.standardError.write(Data(message.utf8))
+        exit(status)
+    }
+}
