@@ -86,4 +86,17 @@ private let footer: KeyValuePairs = ["the footer's …": AXIdentifiers.footerMor
             try await bench.pressesBatteries()
         }
     },
+    // Under the row a removal is 327 points high and the form for a new account more, so on this screen each loses its top.
+    Scene(name: "open-panel-a-question-and-a-sign-in-higher-than-the-screens-room",
+          start: "macOS hides the batteries. The list has two accounts that wait for their first reading. The panel is away, and Settings was never opened.",
+          app: { try await Bench(accounts: ["Work", "Home"], usage: ["Work": Usage()], in: $0) }, before: { $0.batteriesAre.now = .hiddenByMenuBarSettings }) { bench in
+        try await bench.screenLeaves(300)
+        try await bench.happens("He opens QotaFolio a second time, which shows the panel.") { bench.controller.showUnanchored(from: bench.batteries) }
+        try bench.writeHeights(footer)
+        try await bench.asks(.remove(try bench.account("Work")), "Remove Account")
+        try bench.writeHeights(["Cancel": AXIdentifiers.removeCancel])
+        try await bench.presses("Cancel", AXIdentifiers.removeCancel, in: .panel)
+        try await bench.pressesAdd(in: .panel)
+        try bench.writeHeights(["Cancel": AXIdentifiers.authCancel, "Continue": AXIdentifiers.authContinue])
+    },
 ]

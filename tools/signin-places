@@ -60,6 +60,7 @@
 #   open-panel-on-a-screen-with-little-room                       how high the window, the slab and what it shows are, placed by the
 #                                                                 app's own function, and where the footer and a question's buttons
 #                                                                 are. It needs a display on this Mac
+#   open-panel-a-question-and-a-sign-in-higher-than-the-screens-room   where their buttons are then. It needs a display too
 #   open-panel-the-window-that-the-controller-makes               its level, its spaces, its shadow, its light or dark, its fade
 #
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
