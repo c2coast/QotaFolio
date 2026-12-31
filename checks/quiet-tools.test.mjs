@@ -5,8 +5,8 @@
 // stood there for more than an hour, and every test run behind it hung.
 //
 // So this rule reads each script and source file of tools/, the Makefile and the scripts of the verify skill, and refuses
-// what starts a program that way or brings up a question: a debugger, `open`, launchd, AppleScript, a profiler, a spawn
-// that disclaims, and a call that asks for Accessibility, the screen or Automation. A tool is started by its own script
+// what starts a program that way, brings up a question or changes his answer to one: a debugger, `open`, launchd,
+// AppleScript, a profiler, a spawn that disclaims, a call that asks for Accessibility, the screen or Automation, and tccutil. A tool is started by its own script
 // or by make, and answers for the terminal.
 //
 // What it cannot do: it holds what is committed. It cannot hold what an agent types, and that was the cause on
@@ -47,12 +47,13 @@ const AT_HIS_WORD = [
   },
   {
     path: `${SKILL}qfv-update`,
-    why: "`qfv update` starts its scratch copy of the app as Finder does, because Sparkle starts the new one so, and takes the lane's jobs out of launchd at its end",
+    why: "`qfv update` starts its scratch copy of the app as Finder does, because Sparkle starts the new one so, and at its end takes the lane's jobs out of launchd and resets what macOS recorded for the lane's own identifier",
     lines: [
       'run("/usr/bin/open", "-g", "--stdout", STDOUT, "--stderr", STDOUT, INSTALLED)',
       'run("/usr/bin/open", "-g", INSTALLED)',
       'jobs = [l.split()[-1] for l in run("/bin/launchctl", "list").stdout.splitlines() if BUNDLE_ID in l]',
       'run("/bin/launchctl", "remove", job)',
+      'run("/usr/bin/tccutil", "reset", service, BUNDLE_ID)',
     ],
   },
 ];
@@ -86,6 +87,7 @@ const REFUSED = [
     finds: [word(/\b(?:[Ii]nstruments|xctrace|xcprof|spindump|dtrace)\b/g), command("sample")],
     fix: "Time the work in the tool itself, as tools/replay --perf does.",
   },
+  { is: "tccutil, which changes what he has allowed in his privacy settings", finds: [word(/\btccutil\b/g)], fix: "A tool changes no setting of his Mac. Leave what macOS recorded as it is." },
   { is: "a spawn that disclaims the program, so that macOS asks him about it", finds: [word(/\b\w+_\w*disclaim\w*/g)], fix: "Start the program as a child that the terminal answers for." },
   {
     is: "a question of macOS's for Accessibility, the screen or the keyboard",
@@ -164,7 +166,7 @@ test("the rule tells a command from a word, a comment and a function of the same
     ["a.sh", 'lldb -b "$tool"'], ["a.sh", '"$tool" && open "$folder"'], ["Makefile", "\t@open .build/picture.png"], ["a.sh", "if open -a QotaFolio; then"],
     ["a.sh", "sample $pid 5"], ["a.sh", "xcrun xctrace record --launch -- $tool"], ["a.py", 'subprocess.run(["open", "-a", app])'], ["a.py", 'os.system(f"open {path}")'],
     ["a.mjs", 'spawnSync("open", [page])'], ["a.swift", 'process.executableURL = URL(filePath: "/usr/bin/open")'], ["a.swift", "NSWorkspace.shared\n  .openApplication(at: app, configuration: .init())"],
-    ["a.swift", 'dlsym(all, "responsibility_spawnattrs_setdisclaim")'], ["a.swift", "PaneAccess.ask()"], ["a.swift", "import ScreenCaptureKit"],
+    ["a.sh", "tccutil reset SystemPolicyDesktopFolder views-tool"], ["a.swift", 'dlsym(all, "responsibility_spawnattrs_setdisclaim")'], ["a.swift", "PaneAccess.ask()"], ["a.swift", "import ScreenCaptureKit"],
   ]) assert.equal(refuses(path, `${line}\n`), 1, `${path}: ${line}`);
   for (const [path, line] of [
     ["a.sh", "# open it in lldb"], ["a.sh", "ls  # then open the folder"], ["a.sh", 'echo "He has the panel open now"'], ["a.py", 'with open(path) as f:'], ["a.py", '"""Run\nosascript by hand.\n"""'],
