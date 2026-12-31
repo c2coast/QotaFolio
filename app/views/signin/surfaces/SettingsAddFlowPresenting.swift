@@ -8,13 +8,13 @@ import SwiftUI
     var windowIsOnScreen: Bool { get }
     var uninstallIsIdle: Bool { get }
 
-    /// Brings Settings' window in front of the person, for a sign-in that began in the panel or that the browser hands back.
-    /// The panel takes itself off the screen before it calls this.
+    /// Brings Settings' window in front of the person, for a sign-in that begins while Settings has it or that the browser
+    /// hands back. The panel takes itself off the screen before it calls this.
     func bringAddFlowSurfaceForward()
 }
 
 extension SignInPlace {
-    /// Who has the flow's sign-in now, beside a Settings, or with none when no window was ever wired.
+    /// Who has the flow's sign-in now, given Settings, or nil for Settings when no window was wired.
     @MainActor static func having(_ flow: any AddFlowPresenting, beside settings: (any SettingsAddFlowPresenting)?) -> SignInPlace? {
         having(flow.activeFlow, settingsAreOpen: settings?.windowIsOnScreen ?? false, uninstallIsIdle: settings?.uninstallIsIdle ?? true)
     }

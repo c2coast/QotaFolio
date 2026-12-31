@@ -3,8 +3,9 @@ import SwiftUI
 /// A countdown of a sign-in: its content, drawn again at each of its dates, for as long as the view is there. The device
 /// code's step and the failed step decide when one is there, by whether their surface is on screen.
 ///
-/// SwiftUI's own timeline runs it. A bench sets `countdown` in the environment, and is then told when a countdown starts and
-/// when it stops, and the content is drawn once, so that no second of the Mac's is in what the bench writes.
+/// SwiftUI's own timeline runs it. `tools/signin-places` sets `countdown` in the environment, and is then told when a
+/// countdown starts and when it stops, and the content is drawn with no ticks, so that no second of the Mac's is in what it
+/// writes.
 struct Countdown<Content: View>: View {
     /// Worked out each time that the timeline is made, because the steps' sequences count as they are read.
     private let dates: () -> UnfoldFirstSequence<Date>

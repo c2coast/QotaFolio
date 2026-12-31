@@ -1,6 +1,6 @@
 import Kit
 
-/// The accessibility identifiers of Settings' window, as `AXIdentifiers` is the panel's.
+/// More of Settings' identifiers. Some are in `AXIdentifiers`, and some are written where they are used.
 nonisolated enum SettingsAXIdentifiers {
     static let addFlow = "qotafolio.settings.accounts.addFlow"
     static let accountsFull = "qotafolio.settings.accounts.full"

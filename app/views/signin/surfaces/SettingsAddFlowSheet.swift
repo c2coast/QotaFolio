@@ -14,8 +14,8 @@ public struct SettingsAddFlowSheet: View {
     public var body: some View {
         AddFlowView(addFlow: addFlow)
             .frame(width: 460)
-            // A sheet is there for as long as it is on screen. The answer is the environment's own, and is said here because
-            // the sign-in's other surface, the panel, answers for itself too.
+            // A sheet that is drawn is on screen. It is said here so that each of the sign-in's two surfaces answers for
+            // itself.
             .environment(\.surfaceIsOnScreen, true)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Add account")

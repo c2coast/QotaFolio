@@ -1,4 +1,4 @@
-// The present, read from the Mac's clock, in every spelling: Date(), Date.now, and .now alone, where the type is left out.
+// The present, read from the Mac's clock, in three spellings: Date(), Date.now, and .now alone, where the type is left out.
 // `.now` after a value is a property of that value, and `.now()` is a call of the clock that the code was handed.
 export const present = /\bDate\s*\(\s*\)|\bDate\.now\b|(?<![\w)\]}?!]|[\w)\]}?!]\s*\n\s*)\.now\b(?!\s*\()/g;
 

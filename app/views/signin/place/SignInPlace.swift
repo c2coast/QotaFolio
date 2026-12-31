@@ -1,9 +1,8 @@
 /// Where a sign-in shows: in the panel under the batteries, or in the sheet on Settings. There is one sign-in at a time, and
 /// one of the two has it.
 ///
-/// The files of this folder are the rules of that place, as values. Each takes what a controller or a view knows at a
-/// moment and gives back what to do. `MenuBarPanelController`, `SettingsWindowPresenter` and the views ask them, and carry
-/// the answer out through the functions of `app/views/signin/mac/`.
+/// The files of this folder are the rules of a sign-in, as values: where it shows, and what follows from that. The panel's
+/// controller, the two surfaces' views and the runtime ask them and carry the answers out.
 nonisolated enum SignInPlace: Equatable, Sendable {
     case panel
     case settings
@@ -22,7 +21,7 @@ nonisolated enum SignInPlace: Equatable, Sendable {
     ///
     /// It is not the question above: Settings' content does not ask whether its window is open. It asks for the sheet before
     /// the window is known to be open, and a Settings that was opened once and closed asks for it too, while the panel has
-    /// the sign-in. That second one is a fault, kept until it is addressed on its own.
+    /// the sign-in. That second one is a fault. A test holds it.
     static func sheetIsAskedFor(_ step: AccountFlowPhase?, uninstallIsIdle: Bool) -> Bool {
         step != nil && uninstallIsIdle
     }

@@ -16,16 +16,12 @@
 # A change that moves code names nothing. A change that adds, drops or reorders a call on purpose names that call, in each
 # scenario that makes it, and nothing else.
 #
-# IT GOES WITH THE NEXT LANDING OF THIS PART, the one after version 1.27.0, in which a sign-in that ran out of time no longer
-# brings the panel or Settings forward. The difference of its files is that landing's proof: that one call is gone. Then
-# delete this script, tools/signin-places*.swift, the target signin-places-tool of project.yml, the line in
-# tools/tests/test-start.sh and the row in checks/proofs.json.
-#
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
 # presenter and all their views run here. A press is a press of the view's own button, as VoiceOver presses it. What stands
-# in is the Mac under them: the functions of app/views/signin/mac/, the voice, the browser, the servers, the Keychain, the
-# page the browser goes back to, and the clock of a sign-in's deadline. Nothing is read of the person's, no window is
-# ordered in, nothing is spoken, no monitor is installed and no request is sent.
+# in is the Mac under the controllers, which is the functions of app/views/signin/mac/, and the voice, the browser, the
+# servers, the Keychain, the page the browser goes back to and the clock of a sign-in's deadline. So do the polling,
+# Uninstall, account visibility, identity, the updater, the login item and the alerts. Nothing is read of the person's, no
+# window is ordered in, nothing is spoken, no monitor is installed and no request is sent.
 #
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
 #

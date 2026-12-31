@@ -1,11 +1,11 @@
 import AppKit
 
 /// What the panel does to the Mac when it shows, goes, comes back with a sign-in or watches for the way out: each a
-/// function that a bench replaces, so that the real controller runs with no panel on screen. `MenuBarPanelController` and
-/// `PanelDismissalMonitor` decide when each is called and in what order, and nothing here decides anything about a sign-in.
+/// function that `tools/signin-places` replaces, so that the real controller runs with no panel on screen.
+/// `MenuBarPanelController` and `PanelDismissalMonitor` decide when each is called and in what order, and nothing here
+/// decides anything about a sign-in.
 ///
-/// `live` is the app's, and `ProductionAppRuntime` hands it over. Each of its functions is the lines that stood in the
-/// controller or the monitor, moved here as they were.
+/// `live` is the app's, and `ProductionAppRuntime` hands it over.
 @MainActor public struct PanelMac {
     /// Whether the panel is on screen.
     var isShown: (MenuBarPanel) -> Bool

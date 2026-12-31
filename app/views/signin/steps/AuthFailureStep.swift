@@ -5,8 +5,8 @@ import SwiftUI
 /// title, its sentences and its button, and this draws it.
 ///
 /// It holds no state. `AddFlowView` draws every failure from one branch, so SwiftUI keeps one view from a failure to the
-/// next, and a value kept here would be the last failure's. The end of a rate limit comes inside the failure, and each draw
-/// works out the wait from it and the clock.
+/// next, and a value kept here would be the previous failure's. The end of a rate limit comes inside the failure, and each
+/// draw works out the wait from it and the clock.
 struct AuthFailureStep: View {
     let failure: AccountFlowFailure
     let provider: Provider

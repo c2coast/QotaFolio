@@ -46,8 +46,7 @@ nonisolated struct SignInMoves: Sendable {
     /// Whether a sign-in that waited for the person at the browser waits no more. A sign-in that he cancelled has no step,
     /// and he cancelled it in the place that he sees.
     ///
-    /// A sign-in that runs out of time counts too, though nobody is at the browser then. That is a fault, kept until it is
-    /// addressed on its own.
+    /// A sign-in that runs out of time counts too, though nobody is at the browser then. This is a fault. A test holds it.
     private static func browserHandsBack(from before: AccountFlowPhase?, to now: AccountFlowPhase?) -> Bool {
         switch (before, now) {
         case (.waitingInBrowser, .exchanging), (.waitingInBrowser, .storing), (.waitingInBrowser, .failed),

@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The sign-in's sheet on Settings' window, shown while its binding says so.
 ///
-/// SwiftUI orders a sheet onto the screen by itself, so there is no call of AppKit's to hand to a bench. The bench sets
-/// `signInSheet` in the environment, through `SettingsMac`, and is then told each change of the binding, and no sheet is
-/// attached to the window.
+/// SwiftUI orders a sheet onto the screen by itself, so there is no call of AppKit's to hand to `tools/signin-places`. The
+/// tool sets `signInSheet` in the environment, through `SettingsMac`, and is then told each change of the binding, and no
+/// sheet is attached to the window.
 struct SignInSheet: ViewModifier {
     let isPresented: Binding<Bool>
     let addFlow: any AddFlowPresenting

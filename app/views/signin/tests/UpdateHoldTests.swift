@@ -18,7 +18,7 @@ struct UpdateHoldTests {
 
     /// A fault, held as it is: on Settings the panel is closed, so once he turns to another app an update installs, and
     /// Settings goes with the name he was typing.
-    @Test("FAULT: naming an account holds nothing with the panel away, which is so on Settings")
+    @Test("FAULT: an update can close Settings under a name being typed")
     func namingOnSettings() {
         #expect(!UpdateHold.holds(panelIsOpen: false, step: .naming))
     }

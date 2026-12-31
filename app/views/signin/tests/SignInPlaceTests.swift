@@ -26,8 +26,8 @@ struct SignInPlaceTests {
     }
 
     /// A fault, held as it is: the panel draws the sign-in, and a Settings that was opened once and closed asks for its
-    /// sheet too, and takes the word "connected" at the end. The flow gives the word once, so the panel, which asks as well,
-    /// says nothing.
+    /// sheet too, and takes the word "connected" at the end. The flow gives the word once. The panel asks as well, and when
+    /// Settings has asked first it says nothing.
     @Test("FAULT: a closed Settings asks for the sheet of a sign-in the panel has, and takes the word at its end (`panel-add-after-settings-was-closed`)")
     func closedSettings() {
         #expect(SignInPlace.having(.storing, settingsAreOpen: false, uninstallIsIdle: true) == .panel)

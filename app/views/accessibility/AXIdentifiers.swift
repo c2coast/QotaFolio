@@ -2,7 +2,7 @@ import Kit
 
 /// The accessibility identifiers of the menu bar's item, the panel, a sign-in, Uninstall and an account. The verify skill's
 /// recipes and `tools/signin-places` press by them, so the spelling of one does not change. No person reads or hears one.
-/// Settings' own are `SettingsAXIdentifiers`.
+/// Some of Settings' identifiers are here, some are in `SettingsAXIdentifiers`, and some are written where they are used.
 nonisolated enum AXIdentifiers {
     static let statusItem = "qotafolio.statusItem"
     static let panel = "qotafolio.panel"

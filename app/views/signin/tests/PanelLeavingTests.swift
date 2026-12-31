@@ -24,7 +24,7 @@ struct PanelLeavingTests {
         #expect(Steps.all.allSatisfy { leaving(.outsideApplicationClick, $0, .settings) == goes })
     }
 
-    /// A form he put away this way greets him the next time he opens the panel. That is a known oddity too.
+    /// A form he put away this way greets him the next time he opens the panel. That is an oddity.
     @Test("The batteries put the panel away and clear a failed step it showed, and leave any other step as it is")
     func batteries() {
         #expect(leaving(.statusItemToggle, Steps.refused, .panel) == .goes(putAway: true, clearsFailure: true))

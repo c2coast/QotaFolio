@@ -62,7 +62,7 @@ struct SignInMovesTests {
         #expect(Steps.all.allSatisfy { move($0, nil, nil, open) == .nothing })
     }
 
-    /// The controller tells the rule of a step once the turn is over, so of the end between the two it hears nothing. Told of
+    /// The controller tells the rule of a step once the turn is over, so it never sees that the first sign-in ended. Told of
     /// each change, the rule would send Settings forward a second time.
     @Test("\"Add as a new account\" ends one sign-in and begins another in one turn, and nothing moves (`settings-add-as-a-new-account`)")
     func addsAsANewAccount() {

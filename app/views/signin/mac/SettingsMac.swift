@@ -1,12 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// What Settings does to the Mac when it opens or a sign-in brings it forward: each a function that a bench replaces, so
-/// that the real presenter runs with no window on screen. `SettingsWindowPresenter` decides when each is called and in what
-/// order.
+/// What Settings does to the Mac when it opens or a sign-in brings it forward: each a function that `tools/signin-places`
+/// replaces, so that the real presenter runs with no window on screen. `SettingsWindowPresenter` decides when each is called
+/// and in what order.
 ///
-/// `live` is the app's, and `ProductionAppRuntime` hands it over. Each of its functions is the line that stood in the
-/// presenter, moved here as it was.
+/// `live` is the app's, and `ProductionAppRuntime` hands it over.
 @MainActor public struct SettingsMac {
     /// Makes QotaFolio the active app.
     var activate: () -> Void

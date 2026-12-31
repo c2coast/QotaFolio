@@ -13,7 +13,8 @@ public nonisolated enum PanelDismissReason: Equatable, Sendable, CaseIterable {
     case takenByMacOS
 }
 
-/// What a way of leaving does to the panel and to the sign-in it shows. The sign-in goes on whichever way the panel goes.
+/// What a way of leaving does to the panel and to the sign-in it shows. No way of leaving cancels a sign-in that is under
+/// way.
 nonisolated enum PanelLeaving: Equatable, Sendable {
     case stays
     /// The panel stops watching and drops its question. It is then `putAway`, when it is on screen, and last the failed step
@@ -24,9 +25,9 @@ nonisolated enum PanelLeaving: Equatable, Sendable {
     /// person to, and the panel holds the code he types there. It holds for the form and for a failed step too, where no
     /// browser is.
     ///
-    /// Only the batteries clear a failed step, and only one that the panel showed: he put it away himself, with its sentence
-    /// before him. Escape clears one too and leaves the panel open, by the rule of `PanelEscape`, so none is left when
-    /// Escape closes the panel.
+    /// Of the ways of leaving, only the batteries clear a failed step, and only one that the panel showed: he put it away
+    /// himself, with its sentence before him. Escape clears one too and leaves the panel open, by the rule of `PanelEscape`,
+    /// so none is left when Escape closes the panel.
     static func by(_ reason: PanelDismissReason, place: SignInPlace?, step: AccountFlowPhase?, panelIsShown: Bool) -> PanelLeaving {
         switch reason {
         case .outsideApplicationClick where place == .panel:

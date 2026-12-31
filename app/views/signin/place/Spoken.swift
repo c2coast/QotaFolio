@@ -24,8 +24,8 @@ nonisolated struct SpokenArrival: Equatable, Sendable {
 nonisolated enum ConnectedWord {
     /// Whether Settings asks for the word: its sheet was asked for, and is no more. A Settings that was opened once and
     /// closed asks for the sheet as well (see `SignInPlace.sheetIsAskedFor`), so it asks for the word of a sign-in in the
-    /// panel. The panel asks too, and finds the word taken, because SwiftUI has drawn Settings first. That is a fault, kept
-    /// until it is addressed on its own.
+    /// panel. The panel asks too. When Settings has asked first, the panel finds the word taken and says nothing. SwiftUI
+    /// promises no order between the two. This is a fault. A test holds it.
     static func settingsAskForIt(sheetWasAskedFor: Bool, isAskedFor: Bool) -> Bool {
         sheetWasAskedFor && !isAskedFor
     }

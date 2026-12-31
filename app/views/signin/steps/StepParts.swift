@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The heading of a step that has no symbol beside it: the form, the wait and the code.
+/// The heading of a step that has no symbol beside it: the form, the progress step and the code.
 struct StepHeading: View {
     let words: String
 

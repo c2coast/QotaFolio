@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// How `AccessibilityAnnouncer` reaches the person's VoiceOver: each a function that a bench replaces, so that it reads what
-/// the app says and nobody hears it. The views decide when each is called and with which words.
+/// How `AccessibilityAnnouncer` reaches the person's VoiceOver: each a function that `tools/signin-places` replaces, so that
+/// it reads what the app says and nobody hears it. The views decide when each is called and with which words.
 @MainActor struct Voice {
     /// Says a sentence.
     var announce: (String) -> Void

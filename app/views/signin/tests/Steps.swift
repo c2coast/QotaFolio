@@ -1,7 +1,7 @@
 import Foundation
 @testable import QotaFolioKit
 
-/// The steps of a sign-in, for the tests of where it shows. A row of a table that says "any step" is run on each.
+/// The steps of a sign-in, for the tests of where it shows. A test of every step runs on each of `all`.
 enum Steps {
     private static let page = URL(string: "https://example.com/authorize")!
     static let browser = AccountFlowPhase.waitingInBrowser(authorizationURL: page)

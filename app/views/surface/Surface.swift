@@ -4,8 +4,8 @@ import SwiftUI
 // browser its pages open in, and whether it is on screen.
 
 extension EnvironmentValues {
-    /// The app's one clock, which every time a window of the app says is said by. The runtime sets
-    /// it on the panel and on the Settings window.
+    /// The app's one clock. Every time of day a window shows is worked out from it. The runtime sets it on the panel and on
+    /// the Settings window.
     @Entry public var appClock: AppClock = .mac
 
     /// Whether the surface that draws this view is on screen. A view that draws itself again each second or minute asks it
