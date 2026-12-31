@@ -161,6 +161,16 @@ struct EstimateWorkTests {
         #expect(Self.came(world, kept) == [Came(ended: 1, took: 2)])
     }
 
+    /// A lead of one type and three helpers of none: all four are of that type, so any of them can be the lead. Panes fit neither line.
+    @Test func `a line without a type is alike with one that has it`() throws {
+        var world = EstimateWorld.unlearned()
+        world.agents(1, type: "reviewer")
+        let kept = try world.kept(EstimateWorld.layout(Self.line("lead", 1, #", "type": "reviewer""#), Self.line("helpers", 3), Self.line("panes", 1, #", "kind": "pane""#)))
+        for place in 0..<4 { world.launch("n\(place)", taking: 1, at: 1, type: "reviewer") }
+        world.launch("pane", taking: 1, at: 1, kind: .pane)
+        #expect(world.account(kept, at: 600).lines.map(\.isToldApart) == [false, false, true])
+    }
+
     /// A pane is one piece with all its turns, 5 and 7, and has ended an hour after the last of them.
     @Test(arguments: [(72.0, 0, 0.0), (74, 1, 12)])
     func `a pane`(at minutes: Double, ended: Int, took: Double) throws {
@@ -205,6 +215,30 @@ struct EstimateWorkTests {
         world.launch("one", taking: 1, at: 1)
         world.launch("two", taking: 2, at: start)
         #expect(Self.came(world, kept).map(\.ended) == [ended])
+    }
+
+    /// He reads the estimate, talks for twelve minutes and says go. Every agent has its place, up to the highest number. A look round in the first minute
+    /// is no start of the plan. What fits no line by then is other work.
+    @Test(arguments: [(3, 14, 14), (0, 4, 4)], [false, true])
+    func `nothing closes before an agent of a line has begun`(count: (low: Int, high: Int, launched: Int), looksFirst: Bool) throws {
+        var world = EstimateWorld.unlearned()
+        let kept = try world.kept(EstimateWorld.layout(Self.between("builders", count.low, count.high)))
+        if looksFirst { world.launch("look", taking: 64, at: 1, minutes: 1, "claude-haiku-5-5", "low") }
+        world.launch("other", taking: 32, at: 12.5, "claude-opus-5-6", "max")
+        for place in 0..<count.launched { world.launch("n\(place)", taking: 1, at: 13) }
+        #expect(Self.came(world, kept) == [Came(ended: count.launched, took: Double(count.launched))])
+    }
+
+    /// A lead's pane has its last turn at 6 and is over at 66, and so is an agent that never said its end. A fixer at 70 is within ten minutes of that, and one at 77
+    /// is not. It is so while the first may still run, and hours later.
+    @Test(arguments: [Run.Kind.pane, .subagent], [(70.0, 1), (77, 0)])
+    func `ten minutes run from when a piece is over, whenever it is asked`(kind: Run.Kind, fixer: (at: Double, ended: Int)) throws {
+        var world = EstimateWorld.unlearned()
+        let first = EstimateWorld.line("lead", #""model": "opus", "effort": "low", "count": {"counted": 1}"# + (kind == .pane ? #", "kind": "pane""# : ""))
+        let kept = try world.kept(EstimateWorld.layout(first, Self.between("fixers", 0, 4)))
+        world.launch("lead", taking: 1, at: 1, "claude-opus-5-6", "low", kind: kind, outcome: kind == .pane ? .answer : nil)
+        world.launch("fixer", taking: 2, at: fixer.at)
+        for minutes in [fixer.at + 5, 600] { #expect(Self.came(world, kept, at: minutes).last?.ended == fixer.ended) }
     }
 
     /// The first runs from 1 to 41. What goes out at 35 is of the work, though nothing had begun for half an hour.

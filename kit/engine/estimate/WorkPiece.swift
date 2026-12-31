@@ -20,11 +20,14 @@ struct WorkPiece: Sendable, Equatable {
     var startedAt: Date { turns[0].startedAt }
     /// The last moment heard of it.
     var endedAt: Date { turns.last!.endedAt }
+    /// When it is over. A pane says no end, nor does an agent whose last turn has none, so it is taken to run for an hour after that
+    /// turn, or until its agent is asked for more. The work is cut by this moment while the piece runs and after, so nothing moves out of the work with time.
+    let isOverAt: Date
 
     enum State: Sendable {
-        /// Its last turn ended in an answer, or a pane was quiet for an hour.
+        /// Its last turn ended in an answer, or it is a pane that is over.
         case ended
-        /// It has not ended, and was heard of in the last hour.
+        /// It is not over.
         case runs
         /// It was stopped, refused, or failed.
         case stopped
@@ -41,13 +44,16 @@ struct WorkPiece: Sendable, Equatable {
     static func all(_ runs: [Run], _ rows: [AgentRun], at now: Date) -> [WorkPiece] {
         let prices = ModelPrices(runs, rows), known = Dictionary(rows.map { ($0.agent, $0.dollars) }) { first, _ in first }
         return AgentTurns.all(runs).flatMap { agent in
-            [WorkPiece(agent, agent.launch, isMessage: false, or: known[agent.id], prices: prices, at: now)]
-                + agent.messages.map { WorkPiece(agent, $0, isMessage: true, or: nil, prices: prices, at: now) }
+            let asked = agent.messages.map { $0.first!.startedAt }
+            return [WorkPiece(agent, agent.launch, isMessage: false, before: asked.first, or: known[agent.id], prices: prices, at: now)]
+                + zip(agent.messages, asked.dropFirst().map(Optional.some) + [nil]).map { WorkPiece(agent, $0, isMessage: true, before: $1, or: nil, prices: prices, at: now) }
         }.compactMap(\.self).sorted { ($0.startedAt, $0.turns[0].turn) < ($1.startedAt, $1.turns[0].turn) }
     }
 
     /// Nil for a launch that is not on record, and for a model of no family that has a price.
-    private init?(_ agent: AgentTurns, _ turns: ArraySlice<Run>, isMessage: Bool, or known: Double?, prices: ModelPrices, at now: Date) {
+    ///
+    /// - `next`: when the agent's next piece began, by which this one is over.
+    private init?(_ agent: AgentTurns, _ turns: ArraySlice<Run>, isMessage: Bool, before next: Date?, or known: Double?, prices: ModelPrices, at now: Date) {
         guard let first = turns.first, let last = turns.last, let family = prices.family(of: first.model) else { return nil }
         let priced = PastAgents.work(turns, prices: prices, or: known)
         (self.agent, self.isMessage, self.family, self.turns) = (agent.id, isMessage, family, Array(turns))
@@ -59,12 +65,12 @@ struct WorkPiece: Sendable, Equatable {
         }
         units = priced?.units ?? turns.reduce(0) { $0 + (prices.units(of: $1) ?? 0) }
         isHeardWhole = priced != nil && turns.allSatisfy(\.whole)
-        // Only the last thing an agent did can still go on.
-        let isLast = last.turn == (agent.messages.last ?? agent.launch).last?.turn
-        let isRecent = isLast && now.timeIntervalSince(last.endedAt) < PastAgents.paneIsOver
+        let saysNoEnd = agent.isPane || last.outcome == nil
+        isOverAt = saysNoEnd ? min(last.endedAt.addingTimeInterval(PastAgents.paneIsOver), next ?? .distantFuture) : last.endedAt
         state = switch last.outcome {
-        case nil: isRecent ? .runs : .unheard
-        case _? where agent.isPane: isRecent ? .runs : .ended
+        case _ where saysNoEnd && now < isOverAt: .runs
+        case nil: .unheard
+        case _? where agent.isPane: .ended
         case .answer?: .ended
         case .aborted?, .refusal?, .error?: .stopped
         case .unknown?: .unheard

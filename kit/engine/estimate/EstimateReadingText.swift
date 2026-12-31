@@ -51,7 +51,7 @@ public enum EstimateReadingText {
         let places = work.kept.lines.indices.filter { work.kept.lines[$0].agents.map { $0.again == nil } ?? false }
         guard !places.isEmpty else { return "None of its parts is work of agents, so nothing says yet how far it is." }
         let low = places.reduce(0) { $0 + work.ran($1) + work.toCome($1).lowerBound }, high = places.reduce(0) { $0 + work.ran($1) + work.toCome($1).upperBound }
-        let ended = places.reduce(0) { $0 + work.ofLine[$1].count { $0.state == .ended } }
+        let ended = places.reduce(0) { $0 + work.ended($1) }
         let running = Set((work.ofLine.joined() + work.inNoPart + work.nested + work.older).filter { $0.state == .runs }.map(\.agent)).count
         if high == 1 {
             let isRunning = places.contains { work.ofLine[$0].contains { $0.state == .runs } }

@@ -95,9 +95,6 @@ extension KeptEstimate {
         return !lines.contains { $0.agents?.again == place }
     }
 
-    /// The place of one of the two added lines.
-    func place(of who: Who) -> Int? { lines.firstIndex { $0.who == who } }
-
     /// What an agent of a line was multiplied by. The level is on no pane and on no message.
     func level(of agents: Agents) -> Double { agents.again == nil && agents.kind != .pane ? level : 1 }
 }
