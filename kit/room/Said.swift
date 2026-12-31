@@ -50,6 +50,10 @@ import Foundation
 /// spent. A cost that is not a number from 0 to a million, and a conversation that is not a string, read as not said and
 /// refuse nothing, because the record must never cost the Room a post.
 ///
+/// A row may carry `resumed`, true for an agent that this copy of the mod heard Claude Code resume. Claude Code gives such an
+/// agent a new start and its whole past cost, so its start says nothing of when it began to spend. Left out, or no
+/// boolean, it is not known.
+///
 /// A post may carry `work` beside `session` and `agents`: a list, with one entry for each turn that has had at least one
 /// request answered and has changed since the app last took it. `Run` says what a turn is and what each field means:
 ///
@@ -233,6 +237,8 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
     public var lines: [Line]?
     /// The dollars it has spent from its start, as Claude Code says them. A teammate in a pane of its own says none.
     public var cost: Double?
+    /// Claude Code resumed it, so `startedAt` is that moment, and `cost` holds what it spent before.
+    public var resumed: Bool?
 
     public enum Kind: String, Sendable, LenientWord { case main, subagent, teammate, pane, unknown }
 
@@ -304,7 +310,7 @@ public nonisolated struct AgentSaid: Decodable, Sendable, Equatable {
 
 extension AgentSaid {
     private enum Key: String, CodingKey {
-        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, text, lines, cost
+        case id, kind, parent, name, description, type, model, effort, context, status, doing, startedAt, endedAt, failure, text, lines, cost, resumed
     }
 
     public init(from decoder: any Decoder) throws {
@@ -316,7 +322,8 @@ extension AgentSaid {
             effort: try text(.effort), context: try c.decodeIfPresent(Context.self, forKey: .context),
             status: try c.decode(Status.self, forKey: .status), doing: try c.decodeIfPresent(Doing.self, forKey: .doing),
             startedAt: try c.time(.startedAt), endedAt: try c.timeIfPresent(.endedAt), failure: try text(.failure),
-            text: try c.countIfPresent(.text), lines: try c.decodeIfPresent([Line].self, forKey: .lines), cost: c.dollarsIfSaid(.cost))
+            text: try c.countIfPresent(.text), lines: try c.decodeIfPresent([Line].self, forKey: .lines), cost: c.dollarsIfSaid(.cost),
+            resumed: (try? c.decodeIfPresent(Bool.self, forKey: .resumed)) ?? nil)
     }
 }
 

@@ -3,7 +3,7 @@
 // says of a word it cannot read reaches Claude as any failure does. It runs on the harness of plugin.test.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TOOL } from "../plugin/mod/register.ts";
+import { TOOL } from "../plugin/mod/tools.ts";
 import { QOTA, hook, mac, begin, settle } from "./plugin-harness.mjs";
 
 const ran = async () => ({ exitCode: 0, stdout: "ok", stderr: "" });

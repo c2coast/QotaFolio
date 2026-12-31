@@ -68,7 +68,8 @@ the stand-in model (standin-model.py) on 127.0.0.1.
     for n in cards-3 cards-5 cards-8 cards-10 cards-20 families; do
       tools/standin cast $n --record recordings/room/$n --hub /tmp/qf-rec/hub.sock; done
 
-  The six casts are the Deck's, each made from the cast of its name.
+  The six casts are the Deck's, each made from the cast of its name. recordings/room/work/ is made from the cast work and
+  from recordings/room/limits/, as the cast's page of the README says.
   What each recording holds, and which rule of the Deck's meaning each case is for, is in tools/standin-casts/README.md.
 
   QF_COLS, QF_ROWS  The size of an interactive session's pseudo-terminal in columns and rows (160 by 50 by default).
@@ -253,7 +254,7 @@ def environment(logs, cfg, port, script, tty, limits):
 
 def settings(script):
     # "default" mode: a fresh interactive config starts in auto mode, whose safety check cannot reach the stand-in.
-    allow = ["Agent", "Bash", "Read", "Edit", "Write", "TaskStop", "SendMessage", "mcp__docs", "mcp__qotafolio__room", "mcp__qotafolio__usage"]
+    allow = ["Agent", "Bash", "Read", "Edit", "Write", "TaskStop", "SendMessage", "Workflow", "mcp__docs", "mcp__qotafolio__room", "mcp__qotafolio__usage"]
     value = {"permissions": {"allow": allow, "defaultMode": "default"}}
     if script == "team":
         value["teammateMode"] = "iterm2"

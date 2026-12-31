@@ -8,7 +8,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SENTENCE, TOOL, ROOM_TOOL, VERSION } from "../plugin/mod/register.ts";
+import { VERSION } from "../plugin/mod/register.ts";
+import { SENTENCE, TOOL, ROOM_TOOL } from "../plugin/mod/tools.ts";
 import { MISSING, DANGLING, LINK, QOTA, hooks, hook, mac, answer, settle, elapse, begin, spawn, refused, clock } from "./plugin-harness.mjs";
 
 // Every event the mod hooks is known to Claude Code 2.1.332, the oldest build in use: one hook on an event a
@@ -97,6 +98,27 @@ for (const [what, real] of [["a missing link", MISSING], ["a dangling link", DAN
     });
   });
 }
+
+// What Claude Code 2.1.334 says of a stat that fails, by the errno, and of one it refuses. Only a path with nothing at it
+// is an app that is not installed.
+test("a link that cannot be read says that the plugin could not look, and why, and not that QotaFolio is not installed", async () => {
+  const could = (why) => ({ result: `The plugin could not look for QotaFolio, so the usage cannot be read: ${why}. Wait a moment, then ask again.` });
+  const gone = { result: "QotaFolio is not installed, or it has not been opened since it was installed. Open QotaFolio once, then ask again." };
+  for (const [message, said] of [
+    [`qotafolio: $.fs.stat(${LINK}) failed: EACCES`, could("~/.local/bin/qota could not be read (EACCES)")],
+    [`qotafolio: $.fs.stat: ${LINK} refused: a network location is not reached from here`, could("~/.local/bin/qota could not be read (a network location is not reached from here)")],
+    [`qotafolio: $.fs.stat(${LINK}) failed: ENOTDIR`, gone],
+  ]) {
+    const state = mac({ run: async () => assert.fail("nothing runs") });
+    state.$.fs.stat = refused(message);
+    assert.deepEqual(await answer(state), said, message);
+  }
+  for (const [read, why] of [[async () => undefined, "HOME is not set"], [refused("qotafolio: $.env.get(HOME) failed: the session has ended"), "HOME could not be read (the session has ended)"]]) {
+    const state = mac({ run: async () => assert.fail("nothing runs") });
+    state.$.env.get = read;
+    assert.deepEqual(await answer(state), could(why));
+  }
+});
 
 for (const real of [LINK, "/opt/homebrew/bin/qota", "/Applications/Other.app/Contents/MacOS/other", "/Users/someone/QotaFolio.app/qota"]) {
   test(`a qota that is not in an app's bundle, ${real}, is not run, and the tool says it is not QotaFolio's`, async () => {

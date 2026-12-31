@@ -11,8 +11,9 @@
   The tracked plugin does not change, and the copy is made new for every recording.
   The server forwards each post to the app's real hub, tools/hub, and gives back its answer, so that the answers that
   want an agent's lines are the app's own.
-  When the session has ended, the recording is made fit to keep: the session's id becomes `session-1`, and the
-  working folder becomes /private/tmp/qf-room-mod/work, as in the recordings that exist. The recording is refused if
+  When the session has ended, the recording is made fit to keep: the session's id becomes `session-1`, each turn's
+  id `turn-1`, `turn-2` and on, in the order in which the posts first say them, and the
+  working folder becomes /private/tmp/qf-room-mod/work, as in the recordings that exist, with the session's own folder above it. The recording is refused if
   a path of this Mac is left in it.
 """
 import http.client, json, os, re, shutil, socket, socketserver, threading, time
@@ -28,12 +29,12 @@ def plugin_copy(src, dst):
     path = f"{dst}/mod/hub.ts"
     text = open(path).read()
     anchors = {
-        "export function hubOf($: any, room: Room, session: Promise<Session>): Hub {\n":
+        "export function hubOf($: any, room: Room, work: Work, session: Promise<Session>): Hub {\n":
             "  const took = room.take.bind(room)\n  room.take = e => (TEED.push(JSON.parse(JSON.stringify(e))), took(e))\n",
         "export function noteLimits($: any, hub: Hub, rateLimits: unknown): void {\n":
             "  TEED.push({ t: Date.now(), ev: 'measure', rateLimits: JSON.parse(JSON.stringify(rateLimits ?? null)) })\n",
-        "      body: bodyOf({ session: said, agents }),\n":
-            "      body: bodyOf({ session: said, agents, tee: TEED.splice(0), want: [...hub.want] } as any),\n",
+        "      body: bodyOf({ session: said, agents, ...(work.length > 0 && { work }) }),\n":
+            "      body: bodyOf({ session: said, agents, ...(work.length > 0 && { work }), tee: TEED.splice(0), want: [...hub.want] } as any),\n",
     }
     if any(text.count(anchor) != 1 for anchor in anchors):
         raise SystemExit("standin: hub.ts has changed: --record does not know where to put its tee. See tools/standin-record.py.")
@@ -119,14 +120,17 @@ def serve(folder, listen, hub):
 
 def fit_to_keep(folder, work):
     """Makes the recording of `folder` a recording to keep, or refuses it."""
-    ids = set()
+    ids, turns = set(), {}
     for name in ("events.jsonl", "posts.jsonl"):
         path = f"{folder}/{name}"
         text = open(path).read()
         if name == "posts.jsonl":
-            ids |= {json.loads(l)["body"]["session"]["id"] for l in text.splitlines()}
+            bodies = [json.loads(l)["body"] for l in text.splitlines()]
+            ids |= {body["session"]["id"] for body in bodies}
+            for turn in (turn["turn"] for body in bodies for turn in body.get("work", [])):
+                turns.setdefault(turn, f"turn-{len(turns) + 1}")
         for real in sorted({work, os.path.realpath(work), re.sub(r"^/private", "", os.path.realpath(work))}, key=len, reverse=True):
-            text = text.replace(real, FIXED_CWD)
+            text = text.replace(real, FIXED_CWD).replace(os.path.dirname(real), os.path.dirname(FIXED_CWD))
         # Claude Code's own folder for a session's output names the working folder with its dashes.
         text = re.sub(r"-private-tmp-qf-standin-[\w-]*?-work", "-private-tmp-qf-room-mod-work", text)
         open(path, "w").write(text)
@@ -135,6 +139,8 @@ def fit_to_keep(folder, work):
         text = open(path).read()
         for sid in ids:
             text = text.replace(sid, "session-1")
+        for turn, name in turns.items():
+            text = text.replace(turn, name)
         open(path, "w").write(text)
     if len(ids) != 1:
         raise SystemExit(f"standin: the recording holds {len(ids)} sessions, not one.")

@@ -6,6 +6,12 @@ Each file here is a cast: agents with their own scripts, in plain words (`tools/
 
 `rows-1`, `rows-3` and `rows-6` are not recordings either. They launch one agent, three and six, each for 16 to 30 s, so that `tools/screens` can draw the agent rows with one agent, three, and five with "↓ 1 more". `rows-shell` launches two: one starts a shell of 30 s in the background and ends its turn, so its row says "waiting on 1 shell" in place of a time, and the other works for 28 s.
 
+`work` is what each turn of a session took: two agents at once, a message to one of them, and a workflow of two. `qfv room` plays it for `room-work`. `recordings/room/work/posts.jsonl` holds it beside a session of an older plugin, the two posts of `recordings/room/limits/`, which say no work. To make it again, record the cast into a folder of its own, `/tmp/qf-rec/work`, then name its session `session-2`, of process 2000, and move its times back so that its first post falls between the two:
+
+    jq -c --slurpfile p /tmp/qf-rec/work/posts.jsonl '($p[0].at - 1796998192830) as $by | .pid = 2000
+      | walk(if . == "session-1" then "session-2" elif type == "number" and . > 1.7e12 then . - $by else . end)' /tmp/qf-rec/work/posts.jsonl \
+      | sort -m -t: -k2,2n - recordings/room/limits/posts.jsonl > recordings/room/work/posts.jsonl
+
 `room-resume` and `room-reload` are not recordings either. `qfv room` plays them on a real Claude Code, interactive (`.claude/skills/verify-qotafolio/features/room.md`). In `room-resume` an agent ends and, 42 s later, after Claude Code's list has forgotten it, the main loop resumes it by its id with `send_id`. In `room-reload` three agents work in the background while `qfv room` changes the plugin copy's code, so that Claude Code loads the plugin again when the main loop's turn ends.
 
 `deck-press` is not a recording either, and it launches no agent. `qfv room` plays it interactive to type `/deck` into a real session: the main loop's turn waits six seconds in Bash, so that the first `/deck` is typed while a turn runs.
