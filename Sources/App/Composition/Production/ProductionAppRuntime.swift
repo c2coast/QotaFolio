@@ -142,7 +142,7 @@ final class ProductionAppRuntime {
             makeIdentitySource: { ProviderSignIn.of($0).identity(signIns) }
         )
 
-        let visibility = PersistedAccountVisibilityController(catalog: catalog)
+        let visibility = PersistedAccountVisibilityController(catalog: catalog, defaults: .standard)
         let scheduler = AppCandidacyScheduler(clock: clock)
 
         // The panel's global shortcut: ⌃⌥Q until the person records another. What it fires is

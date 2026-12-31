@@ -3,10 +3,10 @@ import { rules } from "./walls-deck.mjs";
 import { window } from "./walls-views.mjs";
 
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, the presses that add, reconnect
-// and remove an account, what a person can do to an account wherever it is offered, the views of a sign-in (what a person
-// reads and hears of it, its steps, its two surfaces, the rules of where it shows and what is done to the Mac for it), and
-// the vault that keeps what a sign-in brings. walls.mjs takes these rows beside its own. Each provider's flow has its wall
-// in walls-providers.mjs.
+// and remove an account, what a person can do to an account wherever it is offered, which accounts he hid, the views of a
+// sign-in (what a person reads and hears of it, its steps, its two surfaces, the rules of where it shows and what is done
+// to the Mac for it), and the vault that keeps what a sign-in brings. walls.mjs takes these rows beside its own. Each
+// provider's flow has its wall in walls-providers.mjs.
 
 // What a breach of the rules of where a sign-in shows says, where the Deck's sentence would be wrong for them.
 const placeFixes = new Map([
@@ -34,6 +34,15 @@ export const signin = [
     calls: [
       ...pure("What a person can do to an account"),
       { call: "VoiceOver", pattern: /\bAccessibility\w*|\bVoice\b/g, fix: "Give the sentence back, and the place that was pressed says it, because one place speaks where another is silent." },
+    ],
+  },
+  {
+    folder: "app/accounts/hidden/",
+    imports: ["Foundation", "Kit", "Observation"],
+    importFix: "Which accounts are hidden while the app runs is held against the list it is handed, and kept in the defaults it is handed. The switch that hides one is the view's, and the rule that one stays visible is in app/accounts/actions/.",
+    calls: [
+      ...pure("Which accounts are hidden"),
+      { call: "a defaults domain", pattern: /\bUserDefaults\s*\(|\.standard\b/g, fix: "The hidden accounts are kept in the defaults that the code is handed. The app hands it its own." },
     ],
   },
   {
