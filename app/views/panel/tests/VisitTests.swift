@@ -24,7 +24,7 @@ import Testing
         accounts.isPanelVisible = true
         let drawn = Drawn(), lift = AccountListView.Lift(id: accounts.accounts[0].id, index: 0, translation: 100, gap: 2)
         let host = NSHostingView(rootView: PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: AccountPromptState(), cardDensity: density,
-                                                     ceiling: SlabCeiling(), openSettings: {}, quit: {}) { catalog, store, addFlow in
+                                                     ceiling: SlabCeiling(), openSettings: {}, quit: {}, pointer: { .zero }) { catalog, store, addFlow in
             AccountListView(accounts: catalog.accounts, store: store,
                             presses: AccountPresses(list: catalog, signIns: addFlow, visibility: accounts), scroll: CardScroll(), lift: lift)
                 .onChange(of: store.isPanelVisible) { _, isVisible in drawn.isVisible = isVisible }

@@ -1,4 +1,3 @@
-import AppKit
 import Kit
 import SwiftUI
 
@@ -21,6 +20,8 @@ public struct AccountListView: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var clock
+    /// Where the pointer is, which tells its return from a card that came under it (`KeyboardRing`).
+    @Environment(\.pointerOnScreen) private var pointer
     /// The panel's prompt, which a card's Rename and Remove set. The panel's content draws the question.
     @Environment(AccountPromptState.self) private var accountPrompt
     @Environment(CardDensityChoice.self) private var densityChoice
@@ -156,7 +157,7 @@ public struct AccountListView: View {
         }
         .onHover { inside in
             hovered = inside ? account.id : (hovered == account.id ? nil : hovered)
-            if inside { ring.pointerEnters(at: NSEvent.mouseLocation) }
+            if inside { ring.pointerEnters(at: pointer()) }
         }
         .focusable()
         .focusEffectDisabled()
@@ -167,10 +168,10 @@ public struct AccountListView: View {
             case .up: .up
             default: .sideways
             }
-            if let next = ring.press(arrow, at: index, of: accounts.count, pointer: NSEvent.mouseLocation) { focusedCard = accounts[next].id }
+            if let next = ring.press(arrow, at: index, of: accounts.count, pointer: pointer()) { focusedCard = accounts[next].id }
         }
         .onKeyPress(keys: [.return, .space], phases: .down) { press in
-            guard ring.pressReturnOrSpace(withControl: press.modifiers.contains(.control), pointer: NSEvent.mouseLocation) else { return .ignored }
+            guard ring.pressReturnOrSpace(withControl: press.modifiers.contains(.control), pointer: pointer()) else { return .ignored }
             toggle(account.id)
             return .handled
         }

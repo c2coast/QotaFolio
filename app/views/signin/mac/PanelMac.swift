@@ -1,7 +1,8 @@
 import AppKit
 
-/// What the panel does to the Mac when it shows, goes, comes back with a sign-in or watches for the way out: each a
-/// function that `tools/signin-places` replaces, so that the real controller runs with no panel on screen.
+/// What the panel does to the Mac when it shows, goes, comes back with a sign-in or watches for the way out, and what
+/// it asks of the pointer: each a function that `tools/signin-places` replaces, so that the real controller runs with no panel
+/// on screen.
 /// `MenuBarPanelController` and `PanelDismissalMonitor` decide when each is called and in what order, and nothing here
 /// decides anything about a sign-in.
 ///
@@ -31,6 +32,8 @@ import AppKit
     var watchElsewhere: (NSEvent.EventTypeMask, @escaping (NSEvent) -> Void) -> Any?
     /// Ends either watch.
     var stopWatching: (Any) -> Void
+    /// Where the pointer is on the screen, in points, with the origin at the bottom left of the primary screen. The panel's list asks it.
+    var pointer: () -> CGPoint
 
     public static var live: PanelMac {
         PanelMac(
@@ -44,7 +47,8 @@ import AppKit
             activate: { NSApplication.shared.activate() },
             watchHere: { NSEvent.addLocalMonitorForEvents(matching: $0, handler: $1) },
             watchElsewhere: { NSEvent.addGlobalMonitorForEvents(matching: $0, handler: $1) },
-            stopWatching: { NSEvent.removeMonitor($0) })
+            stopWatching: { NSEvent.removeMonitor($0) },
+            pointer: { NSEvent.mouseLocation })
     }
 }
 

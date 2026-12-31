@@ -215,7 +215,8 @@ import Synchronization
                 record.call("mac.stopWatching(\(here?.id == id ? "here" : "elsewhere"))")
                 if here?.id == id { here = nil }
                 if elsewhere?.id == id { elsewhere = nil }
-            })
+            },
+            pointer: { .zero })
     }
 
     private func shows(_ call: String) {

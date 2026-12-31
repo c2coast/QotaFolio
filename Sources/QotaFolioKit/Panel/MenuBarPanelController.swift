@@ -260,6 +260,7 @@ import SwiftUI
             ceiling: ceiling,
             openSettings: openSettingsAction,
             quit: quitAction,
+            pointer: mac.pointer,
             settingsAddFlowSurface: { [weak self] in
                 self?.settingsAddFlowSurface
             },

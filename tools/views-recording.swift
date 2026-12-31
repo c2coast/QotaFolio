@@ -105,7 +105,7 @@ import Synchronization
         if let question { prompt.ask(question) }
         if let refused { prompt.answered(refused) }
         return PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: prompt, cardDensity: cardDensity, ceiling: ceiling,
-                         openSettings: {}, quit: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
+                         openSettings: {}, quit: {}, pointer: { .zero }) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
             PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health, opened: opened,
                              menuBarPlacement: { batteries })
                 .environment(\.appClock, clock)
