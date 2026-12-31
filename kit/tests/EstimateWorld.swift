@@ -20,7 +20,6 @@ struct EstimateWorld {
     var runs: [Run] = []
     var files: [String: NamedFiles.Found] = [:]
     var session = CallingSession(model: "claude-opus-5-6", effort: .high, context: 200_000)
-    var ran: [LineID: [String]] = [:]
 
     /// The record of the page's worked case: ten Opus agents at high, all alike, whose session made four requests until each
     /// reported, eight turns of sessions, and one account.
@@ -132,6 +131,35 @@ struct EstimateWorld {
             first: context.0, last: context.1, tokens: tokens, answerChars: answerChars, parentAtStart: session?.0, parentAtEnd: session?.1, briefChars: briefChars)
     }
 
+    // MARK: - The work of an estimate
+
+    /// The estimate that the session `c` made now, as it is kept: from the runs that had ended.
+    func kept(_ takeoff: Takeoff) -> KeptEstimate { KeptEstimate(estimate(takeoff), loop: "c", runs: runs) }
+
+    /// An agent launched so many minutes from now, that took so many units, all of it written by the model.
+    mutating func launch(
+        _ id: String, taking units: Double, at start: Double, minutes: Double = 5, _ model: String = "claude-opus-5-6", _ effort: String = "high", type: String? = nil,
+        kind: Run.Kind = .subagent, by parent: String = "c", outcome: Run.Outcome? = .answer, isWhole: Bool = true, session counts: (Int, Int)? = nil
+    ) {
+        // A unit of Sonnet is 100,000 tokens written by the model, and one of Haiku two million.
+        let tokens = Int((units * (model.contains("sonnet") ? 100_000 : model.contains("haiku") ? 2_000_000 : 50_000)).rounded())
+        var run = Self.run(id, id, kind, .launch, parent: parent, model, effort, type: type, at: start, minutes: minutes, requests: 5, context: (20_000, 30_000),
+                           tokens: Run.Tokens(input: 0, written5m: 0, written1h: 0, read: 0, output: tokens), outcome: outcome, session: counts)
+        run.whole = isWhole
+        if kind == .workflow { run.workflow = "w" }
+        runs.append(run)
+    }
+
+    /// A later turn of an agent.
+    mutating func ask(_ agent: String, taking units: Double, at start: Double, minutes: Double = 2, opened: Run.Opened = .message, session counts: (Int, Int)? = nil) {
+        let launch = runs.first { $0.agent == agent }!
+        runs.append(Self.run("\(agent) at \(start)", agent, launch.kind, opened, parent: launch.parent, launch.model, launch.effort!, type: launch.type, at: start, minutes: minutes,
+                             requests: 5, context: (30_000, 40_000), tokens: Self.units(units), outcome: .answer, session: counts))
+    }
+
+    /// What the agents of each line came to, so many minutes from now.
+    func account(_ kept: KeptEstimate, at minutes: Double) -> EstimateAccount { EstimateAccount(of: kept, runs: runs, rows: rows, at: Self.time(minutes)) }
+
     // MARK: - An answer
 
     /// A layout with these lines.
@@ -152,7 +180,7 @@ struct EstimateWorld {
     var record: WorkRecord { WorkRecord(spend: spend.sorted { $0.at < $1.at }, runs: rows, readings: readings.map { $0.map(\.reading) }) }
 
     func estimate(_ takeoff: Takeoff) -> Estimate {
-        Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, ran: ran, at: Self.now)
+        Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, at: Self.now)
     }
 
     func comparison(_ first: Takeoff, _ changed: Takeoff) throws(Comparison.Unlike) -> Comparison {

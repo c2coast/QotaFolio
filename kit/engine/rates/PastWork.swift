@@ -30,6 +30,34 @@ struct PastWork: Sendable {
     }
 }
 
+/// An agent's turns on record, cut into the pieces of its work: its launch, which is every turn before the first that a message
+/// opened, so a turn that the notice of its own agent opened is in it, and then what each message asked. A pane is one piece,
+/// with all its turns. It says of any agent what its pieces are, whether it has ended or still runs.
+struct AgentTurns: Sendable {
+    let id: String
+    let first: Run
+    /// Empty when the record starts after the launch did.
+    let launch: ArraySlice<Run>
+    let messages: [ArraySlice<Run>]
+
+    var isPane: Bool { first.kind == .pane }
+
+    private init(_ id: String, _ turns: [Run]) {
+        (self.id, first) = (id, turns[0])
+        let asked = turns[0].kind == .pane ? [] : turns.indices.filter { turns[$0].opened == .message }
+        launch = turns[..<(asked.first ?? turns.endIndex)]
+        messages = zip(asked, asked.dropFirst() + [turns.endIndex]).map { turns[$0..<$1] }
+    }
+
+    /// Every agent of a record, and no main loop.
+    static func all(_ runs: [Run]) -> [AgentTurns] {
+        let kinds: [Run.Kind] = [.subagent, .workflow, .teammate, .pane]
+        return Dictionary(grouping: runs.filter { kinds.contains($0.kind) }, by: \.agent).map { id, turns in
+            AgentTurns(id, turns.sorted { ($0.startedAt, $0.turn) < ($1.startedAt, $1.turn) })
+        }
+    }
+}
+
 /// An agent that ended: its launch and what it was asked later.
 struct PastAgent: Sendable {
     let id: String
@@ -45,10 +73,9 @@ struct PastAgent: Sendable {
 
 /// Every agent on record that has ended with an answer: the evidence that a line of a layout is sized by.
 ///
-/// The table `run` says an agent's turns. An agent counts when its first turn was heard whole, was opened by its launch and
-/// ended in an answer. Its launch is every turn before the first that a message opened, so a turn that the notice of its own
-/// agent opened is in it. A pane is a process of its own and never ends in so many words: it counts, with all its turns,
-/// an hour after the last of them ended.
+/// The table `run` says an agent's turns, and `AgentTurns` which piece of its work each is of. An agent counts when its first
+/// turn was heard whole, was opened by its launch and ended in an answer. A pane is a process of its own and never ends in so
+/// many words: it counts, with all its turns, `paneIsOver` after the last of them ended.
 ///
 /// `agentRun`, the older table, gives an agent's dollars and time. It counts for an agent that `run` does not hold, because
 /// on the day the engine arrives `run` is empty and `agentRun` holds a month, and for the dollars of an agent whose model
@@ -58,14 +85,11 @@ struct PastAgents: Sendable {
     let agents: [PastAgent]
 
     init(_ runs: [Run], _ rows: [AgentRun], prices: ModelPrices, at now: Date) {
-        let kinds: [Run.Kind] = [.subagent, .workflow, .teammate, .pane]
-        let byAgent = Dictionary(grouping: runs.filter { kinds.contains($0.kind) }, by: \.agent)
+        let heard = AgentTurns.all(runs), ids = Set(heard.map(\.id))
         let loops = Set(runs.lazy.filter { $0.kind == .main || $0.kind == .pane }.map(\.agent))
         let row = Dictionary(rows.map { ($0.agent, $0) }) { first, _ in first }
-        var agents = byAgent.compactMap { id, turns in
-            Self.agent(id, turns.sorted { ($0.startedAt, $0.turn) < ($1.startedAt, $1.turn) }, row: row[id], loops: loops, prices: prices, at: now)
-        }
-        for row in rows where byAgent[row.agent] == nil {
+        var agents = heard.compactMap { Self.agent($0, row: row[$0.id], loops: loops, prices: prices, at: now) }
+        for row in rows where !ids.contains(row.agent) {
             guard let family = prices.family(of: row.model) else { continue }
             let launch = PastWork(model: row.model, family: family, effort: row.effort.flatMap(FanOut.Effort.init), type: nil,
                                   startedAt: row.startedAt, endedAt: row.endedAt, units: row.dollars, shape: nil)
@@ -74,22 +98,22 @@ struct PastAgents: Sendable {
         self.agents = agents.sorted { ($0.launch.endedAt, $0.id) < ($1.launch.endedAt, $1.id) }
     }
 
-    private static func agent(_ id: String, _ turns: [Run], row: AgentRun?, loops: Set<String>, prices: ModelPrices, at now: Date) -> PastAgent? {
-        let first = turns[0], last = turns.last!, isPane = first.kind == .pane
-        let counts = isPane
-            ? last.outcome != nil && now.timeIntervalSince(last.endedAt) >= 3600
+    /// How long after its last turn a pane is taken to have ended.
+    static let paneIsOver: TimeInterval = 3600
+
+    private static func agent(_ agent: AgentTurns, row: AgentRun?, loops: Set<String>, prices: ModelPrices, at now: Date) -> PastAgent? {
+        let first = agent.first
+        let counts = agent.isPane
+            ? agent.launch.last!.outcome != nil && now.timeIntervalSince(agent.launch.last!.endedAt) >= paneIsOver
             : first.opened == .launch && first.whole && first.outcome == .answer
-        guard counts else { return nil }
-        let messages = isPane ? [] : turns.indices.filter { turns[$0].opened == .message }
-        let launch = turns[..<(messages.first ?? turns.endIndex)]
-        guard let work = work(launch, prices: prices, or: row?.dollars) else { return nil }
-        let later = zip(messages, messages.dropFirst() + [turns.endIndex]).map { Self.work(turns[$0..<$1], prices: prices) }
-        return PastAgent(id: id, isPane: isPane, parent: first.parent, isNested: first.parent.map { $0 != first.conversation && !loops.contains($0) } ?? false,
+        guard counts, let work = work(agent.launch, prices: prices, or: row?.dollars) else { return nil }
+        let later = agent.messages.map { Self.work($0, prices: prices) }
+        return PastAgent(id: agent.id, isPane: agent.isPane, parent: first.parent, isNested: first.parent.map { $0 != first.conversation && !loops.contains($0) } ?? false,
                          launch: work, messages: later.contains { $0 == nil } ? nil : later.compactMap(\.self))
     }
 
     /// Turns that followed each other, as one piece of work. `known`: what it took, when the list cannot say.
-    private static func work(_ turns: ArraySlice<Run>, prices: ModelPrices, or known: Double? = nil) -> PastWork? {
+    static func work(_ turns: ArraySlice<Run>, prices: ModelPrices, or known: Double? = nil) -> PastWork? {
         let units = turns.map(prices.units)
         guard let first = turns.first, let last = turns.last, let family = prices.family(of: first.model),
               let sum = units.contains(where: { $0 == nil }) ? known : units.reduce(0, { $0 + $1! }) else { return nil }

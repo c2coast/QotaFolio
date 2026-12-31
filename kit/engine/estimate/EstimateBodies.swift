@@ -17,8 +17,8 @@ struct EstimateBodies {
         (learned, held) = (estimate.learned, estimate.held)
         let lines = zip(estimate.takeoff.lines, estimate.lines), agents = estimate.takeoff.lines.compactMap(\.agents)
         hasAgents = lines.contains { line, sized in
-            guard case .agents(let basis) = sized.basis else { return false }
-            return basis.ran == 0 && line.agents!.isLikePastBodies
+            guard case .agents = sized.basis else { return false }
+            return line.agents!.isLikePastBodies
         }
         hasOwnWork = estimate.lines.contains { if case .session = $0.basis { true } else { false } }
         namesOwnWork = estimate.takeoff.lines.contains { $0.own != nil }

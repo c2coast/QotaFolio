@@ -14,6 +14,8 @@ public struct Estimate: Sendable {
     /// One for each line, in the layout's order, the added ones last.
     public let lines: [Sized]
     let notCounted: NotCounted
+    /// The session that asked, when it is known.
+    let session: CallingSession?
     /// What past bodies of work say of the level and the range.
     let learned: Learned
     /// How many of the bodies that set the range were held by one made that way.
@@ -54,12 +56,12 @@ public struct Estimate: Sendable {
     /// One agent from the ladder.
     public struct OnAgents: Sendable {
         let family: FanOut.Family, effort: FanOut.Effort
-        /// How many agents of the line have ended, when the figure stands on them.
-        public let ran: Int
-        let usual: UsualAgent?
+        let usual: UsualAgent
         /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs. The level that
         /// past bodies of work set, and what is allowed for a size, are in each of its amounts.
-        let given: OneAgent?
+        let given: OneAgent
+        /// What it carries and reads adds to one agent, at the middle count.
+        let beside: Double
         /// How many usual agents one is taken as at the middle count, and whether its briefs say so, at any count, and not the
         /// layout's own size.
         let times: Double, isFromBriefs: Bool

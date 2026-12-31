@@ -69,8 +69,8 @@ struct EstimateParts {
         let isShared = basis.isFromBriefs && agents.count.lowest < agents.count.highest
         let shared = "There are \(agents.briefs.count) briefs for \(agents.count.said) \(noun)s"
         let price = one(units[family]!, family)
-        /// What is in the price of one besides its work, for a line that no agent has run of.
-        let given = basis.ran == 0 ? basis.given : nil, counting = given.flatMap { isShared ? nil : self.counting($0, family, each: isOne ? "it" : "each") } ?? ""
+        /// What is in the price of one besides its work.
+        let given = basis.given, counting = (isShared ? nil : self.counting(given, family, each: each)) ?? ""
         var said: [String] = [], isPriced = false
         switch agents.count {
         case .counted, .stated: break
@@ -79,15 +79,7 @@ struct EstimateParts {
             said.append("Their number is not known yet: \(low) to \(high), \(reason(why)).\(isShared ? "" : " Each one takes \(price)\(counting).")")
             isPriced = !isShared
         }
-        if basis.ran > 0 {
-            if isShared { said.append(shared + ".") }
-            let ended = "\(basis.ran) of them \(basis.ran == 1 ? "has" : "have") ended"
-            said.append("\(ended), and each is taken from \(basis.ran == 1 ? "that one" : "those")\(isPriced || isShared ? "" : ", " + price)"
-                + (basis.usual == nil ? "." : ", leaning a little on \(usual)."))
-            return said.joined(separator: " ")
-        }
-        guard let agent = basis.usual, let given else { return said.joined(separator: " ") }
-        let stands = stands(agent, line, family, basis.effort, noun: noun), usualPrice = one(agent.units, family), times = Numbers.tenths(basis.times)
+        let stands = stands(basis.usual, line, family, basis.effort, noun: noun), usualPrice = one(basis.usual.units, family), times = Numbers.tenths(basis.times)
         func comes(_ words: String) { if !isPriced { said.append(words + counting + ".") } }
         if let size = agents.size {
             said.append("The layout takes \(each) as \(times) of \(usual): \(reason(size.why)).")

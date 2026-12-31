@@ -3,7 +3,8 @@
 //
 // - A layout is read in kit/engine/takeoff/ alone. A second reader would take what the first refuses, or lose a field that
 //   it knows. So no other file of the new tree names the layout's own fields as JSON, or decodes a `Takeoff`.
-// - Ladder.swift alone chooses which evidence sizes a line. Elsewhere nobody names a rung or takes the mean of past agents.
+// - Ladder.swift alone chooses which evidence sizes a line. Elsewhere nobody takes the mean of past agents, or weighs what the
+//   agents of a line took against what was said of them.
 // - What Claude reads is percent of a person's limits. The engine's unit of work is a dollar at the list's price, which the
 //   person does not pay, so no string of the engine says one. kit/engine/price/ holds that unit, and it says no sentence
 //   at all.
@@ -28,11 +29,11 @@ const LADDER = "kit/engine/rates/Ladder.swift";
 const MEAN = "kit/engine/rates/UsualAgent.swift";
 const beside = swift.filter((p) => p !== LADDER && p !== MEAN);
 report(
-  "one place that chooses between the rungs, which",
+  "one place that chooses what sizes a line, which",
   beside.length,
   beside.flatMap((p) =>
-    find(p, swiftCode(read(p)), /\bRung\b|\bUsualAgent\s*\(/g, (m) =>
-      `${m[0] === "Rung" ? "names a rung" : "takes a usual agent by itself"}. ${LADDER} alone chooses what sizes a line. Ask it with Ladder.one or Ladder.job, and put a new kind of evidence there as a rung.`),
+    find(p, swiftCode(read(p)), /\bsaidBefore\b|\bUsualAgent\s*\(/g, (m) =>
+      `${m[0] === "saidBefore" ? "weighs what agents took against what was said" : "takes a usual agent by itself"}. ${LADDER} alone chooses what sizes a line. Ask it with Ladder.usual, Ladder.oneMore or Ladder.job, and put a new kind of evidence there.`),
   ),
 );
 

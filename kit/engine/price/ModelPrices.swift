@@ -17,6 +17,11 @@ struct ModelPrices {
         }
     }
 
+    /// The models of the two tables that say what agents and sessions did.
+    init(_ runs: [Run], _ rows: [AgentRun]) {
+        self.init((runs.map { ($0.endedAt, $0.model) } + rows.map { ($0.endedAt, $0.model) }).sorted { $0.0 < $1.0 }.map(\.1))
+    }
+
     func family(of id: String) -> FanOut.Family? { models[id]?.family }
 
     /// The price of a family's work: that of its latest model on record that has one, or else of its newest in the list.
