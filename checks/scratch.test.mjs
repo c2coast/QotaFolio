@@ -4,8 +4,8 @@
 //
 // So one place makes such a folder and removes it: checks/scratch.mjs for the checks, kit/tests/Scratch.swift for the
 // Swift tests and tools, tools/scratch.py for the scripts. This rule refuses every other way in a test, a check, a tool
-// and a script of the verify skill, and in a tool or a script a path under /tmp too. The words of a test may name one,
-// because a test's data does. It reads no path that is put together while a script runs.
+// and a script of the verify skill, and in a tool or a script a path under /tmp, /var/tmp or /var/folders too. The words of
+// a test may name one, because a test's data does. It reads no path that is put together while a script runs.
 //
 // It also sweeps, because every run of the checks runs it: a killed run's folder goes once its own date is more than a day
 // old, and a folder under a name of before once that is more than three hours old.
@@ -59,8 +59,8 @@ const ASK = [
   [/\.swift$/, `${FIX}Ask Scratch.place("<name>") of kit/tests/Scratch.swift, which removes it, and give the file to the target in project.yml if it has none.`],
   [/./, `${FIX}Ask tools/scratch.py, whose head says how a script of Python and one of the shell do, and which removes it.`],
 ];
-const MAKES = /\b(?:temporaryDirectory|NSTemporaryDirectory|itemReplacementDirectory|_CS_DARWIN_USER_TEMP_DIR|mk[ds]temps?(?:Sync)?|mktemp|tmpdir|tempfile|TMPDIR)\b/g;
-const NAMES = /(?<![\w.}])(?:\/private)?\/tmp\b(?!\.)/g;
+const MAKES = /\b(?:temporaryDirectory|NSTemporaryDirectory|itemReplacementDirectory|(?:_CS_)?DARWIN_USER_TEMP_DIR|mk[ds]temps?(?:Sync)?|mktemp|tmpdir|tempfile|TMPDIR)\b/g;
+const NAMES = /(?<![\w.}])(?:\/private)?\/(?:tmp|var\/(?:tmp|folders))\b(?!\.)/g;
 
 function found(path, text) {
   const code = uncommented(path, text), fix = ASK.find(([kind]) => kind.test(path))[1];
@@ -191,9 +191,11 @@ test("the rule finds each way to a temporary folder, and passes a comment and a 
     ["app/a/tests/A.swift", 'let folder = FileManager.default.temporaryDirectory.appending(path: "a")'], ["app/a/tests/A.swift", 'URL(filePath: NSTemporaryDirectory())'],
     ["checks/a.test.mjs", 'mkdtempSync(join(root, "a-"))'], ["checks/a.test.mjs", 'join(tmpdir(), "a")'], ["tools/screens", 'made = mkdtemp()'],
     ["tools/tests/test-start.sh", 'scratch="$(mktemp -d)"'], ["tools/screens", 'OUT = "/tmp/qf-out"'], ["tools/standin", 'os.makedirs(f"/private/tmp/{name}")'], ["tools/tests/test-start.sh", 'cp a "$TMPDIR/a"'],
+    ["tools/tests/test-start.sh", 'cd "$(getconf DARWIN_USER_TEMP_DIR)"'], ["tools/screens", 'OUT = "/var/tmp/qf-out"'], ["tools/standin", 'OUT = "/private/var/folders/ab/cd/T/out"'],
   ]) assert.equal(ways(path, line), 1, `${path}: ${line}`);
   for (const [path, line] of [
     ["app/a/tests/A.swift", '// not NSTemporaryDirectory()'], ["app/a/tests/A.swift", 'let cwd = "/tmp/hub-test"'], ["app/a/tests/A.swift", 'Scratch.place("a")'],
     ["tools/tests/test-start.sh", "# into /tmp/before"], ["tools/screens", 'open(f"{made}/tmp/a")'],
+    ["tools/screens", 'LOGS = "/var/log/system.log"'],
   ]) assert.equal(ways(path, line), 0, `${path}: ${line}`);
 });
