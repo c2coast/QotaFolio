@@ -3,7 +3,7 @@ import { window } from "./walls-views.mjs";
 
 // The walls of the parts of the panel, each in a folder of app/views/panel/: what the panel's content says, the list, a card,
 // the questions and the footer. walls.mjs takes these rows beside its own. What stands in them is what each part decides, as
-// values with no view, and the views that draw it, some of which are still in Sources/QotaFolioKit/Dropdown/.
+// values with no view, and the views that draw it, but for the list itself, which is still in Sources/QotaFolioKit/Dropdown/List/.
 
 const part = (folder, who, imports, importFix) => ({
   folder: `app/views/panel/${folder}/`,
@@ -21,6 +21,6 @@ export const panel = [
     "What a card shows comes from Kit's AccountNow and the face that the card has. Its views draw that in the design values and press what they are handed, and need nothing else."),
   part("question", "What the panel's questions decide", ["Foundation", "Kit", "SwiftUI"],
     "Whether a typed name can be saved comes from the letters in the field. The views ask the question in the cards' place and press what they are handed, and need nothing else."),
-  part("list", "What the panel's list decides", ["Foundation"],
-    "When the list scrolls, what the keys and the pointer do to the ring, how the cards part and when the clock ticks come from places, sizes and times that the list hands over. It is a value, which the view asks, and it needs nothing else."),
+  part("list", "What the panel's list decides", ["Foundation", "Kit", "SwiftUI"],
+    "When the list scrolls, what the keys and the pointer do to the ring, how the cards part and when the clock ticks come from places, sizes and times that the list hands over. Beside those values it keeps each account's standing between frames and runs the panel's clock on the app's clock, and needs nothing else."),
 ];

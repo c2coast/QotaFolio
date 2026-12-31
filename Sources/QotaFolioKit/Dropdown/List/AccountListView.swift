@@ -8,7 +8,7 @@ import SwiftUI
 ///
 /// It is made again when a question or a sign-in has stood in its place, so a card that was open before one is closed after it. It
 /// lives on while the panel is away, and its open card with it.
-public struct AccountListView: View {
+struct AccountListView: View {
     /// The accounts that the panel shows, which its content works out.
     private let accounts: [Account]
     private let store: any AccountsStoring
@@ -69,7 +69,7 @@ public struct AccountListView: View {
         _lift = State(initialValue: lift)
     }
 
-    public var body: some View {
+    var body: some View {
         PanelClock { rowsContent() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AXIdentifiers.accountList)
