@@ -17,4 +17,6 @@ export const panel = [
     "When the open panel speaks and in which words comes from the moment, the store's Refresh and the account's name."),
   part("footer", "What the footer says", ["Foundation", "Kit"],
     "What the footer offers comes from whether there is an account, and its time from the store's readings in Kit's time words."),
+  part("card", "What a card shows", ["Kit"],
+    "What a card shows comes from Kit's AccountNow and the face that the card has."),
 ];

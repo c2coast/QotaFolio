@@ -43,12 +43,15 @@ struct AccountCard: View {
     @Environment(\.openQotaFolioSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// What this face shows of the account's standing.
+    private var parts: CardParts { CardParts(now, on: face) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.cardSpacing) {
             HStack(alignment: .top, spacing: 8) {
                 summary
                 // Beside the summary and not in it, because VoiceOver reads the summary as one element.
-                if face == .line, let step = now.step {
+                if case .button(let step)? = parts.end {
                     button(for: step, reach: PanelMetrics.lineHeight + 2 * face.verticalPadding)
                         .transition(trade)
                 }
@@ -62,12 +65,10 @@ struct AccountCard: View {
                     .accessibilityIdentifier(AXIdentifiers.accountReconnectRefusal(account.id))
                     .transition(dissolve)
             }
-            // Kit says no money of an account that was never read. That account has no plan and no week either,
-            // so its card opens to nothing more.
-            if face == .opened, let spend = now.spend {
+            if let opened = parts.opened {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let week = now.reading?.week { OpenedWeek(week: week, words: words) }
-                    PlanLine(plan: now.plan, spend: spend)
+                    if let week = opened.week { OpenedWeek(week: week, words: words) }
+                    PlanLine(plan: opened.plan, spend: opened.spend)
                 }
                 .padding(.top, 4)
                 // The opened part is laid out where it will rest and fades in under the rows while the card
@@ -94,7 +95,7 @@ struct AccountCard: View {
         .gesture(liftGesture)
         .onTapGesture { toggleExpanded() }
         .overlay(alignment: .topTrailing) {
-            if face != .line {
+            if parts.hasMenu {
                 MoreActionsMenu(account: account, items: items, press: press, isRaised: isHovered)
                     .padding(.top, face.verticalPadding + (PanelMetrics.headerHeight - PanelMetrics.hitTarget) / 2)
                     .padding(.trailing, PanelMetrics.cardPadding - (PanelMetrics.hitTarget - PanelMetrics.glyphWell) / 2)
@@ -133,15 +134,13 @@ struct AccountCard: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.cardSpacing) {
             header
-            if face != .line, let reading = now.reading {
-                // Why nothing newer came stands with "As of", above the numbers it speaks of. Under
-                // the last row it would read as that one limit's verdict.
-                if now.step == nil, !now.sentences.isEmpty {
-                    stateText
+            if let rows = parts.rows {
+                if let sentence = parts.aboveRows {
+                    stateText(sentence)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .transition(dissolve)
                 }
-                LimitRows(rows: reading.rows)
+                LimitRows(rows: rows)
                     .transition(dissolve)
             }
         }
@@ -149,19 +148,10 @@ struct AccountCard: View {
         .accessibilityLabel(now.label)
         .accessibilityValue(now.spoken)
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint(hint)
+        .accessibilityHint(face.hint)
         .accessibilityAction { toggleExpanded() }
-        .accessibilityActions { if face == .line { spokenActions } }
+        .accessibilityActions { if !parts.hasMenu { spokenActions } }
         .accessibilityIdentifier(AXIdentifiers.accountSummary(account.id))
-    }
-
-    /// What a press does, and where the person finds what else he can do: a line has no menu.
-    private var hint: String {
-        switch face {
-        case .line: "Opens the account's history. This card's own actions can move it."
-        case .rows: "Opens the account's history. The actions menu can move it."
-        case .opened: "Closes the account's history. The actions menu can move it."
-        }
     }
 
     /// The `…` menu's items as VoiceOver's actions on a line, those the person can take now.
@@ -182,7 +172,7 @@ struct AccountCard: View {
             ProviderMark(provider: account.provider)
                 .frame(width: face.markSize, height: face.markSize)
                 .frame(width: PanelMetrics.markSize)
-                .opacity(now.reading?.usedUp == nil ? 1 : 0.7)
+                .opacity(parts.markIsPaler ? 0.7 : 1)
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(account.name)
                     .font(Tokens.Typography.title.font)
@@ -190,15 +180,15 @@ struct AccountCard: View {
                     .truncationMode(.middle)
                     .contentTransition(.opacity)
                     .help(account.name)
-                    .layoutPriority(face == .line ? 0 : 1)
+                    .layoutPriority(face.nameGivesWay ? 0 : 1)
                 if face == .line {
-                    if let note = now.lineNote {
+                    if let note = parts.note {
                         self.note(note)
                             .padding(.leading, 8)
                             .layoutPriority(1)
                             .transition(trade)
                     }
-                } else if let plan = now.plan {
+                } else if let plan = parts.plan {
                     PlanBesideName(plan: plan)
                         .transition(trade)
                 }
@@ -221,7 +211,7 @@ struct AccountCard: View {
     /// time, or the instant its last-known numbers were true at. Room is left for the `…` that floats beside it.
     @ViewBuilder private var headerNote: some View {
         HStack(spacing: 10) {
-            if let note = now.note { self.note(note) }
+            if let note = parts.note { self.note(note) }
             Color.clear.frame(width: PanelMetrics.glyphWell, height: 1)
         }
     }
@@ -230,29 +220,27 @@ struct AccountCard: View {
     /// colour. It has that weight on every face, because a warning that paled as its card opened would read as a change
     /// in the account.
     private func note(_ note: AccountNow.Note) -> some View {
-        let warning = if case .warning = note { true } else { false }
-        return Text(note.words)
-            .font((warning ? Tokens.Typography.warning : Tokens.Typography.note).font)
-            .foregroundStyle(warning ? .primary : .secondary)
+        Text(note.words)
+            .font((note.warns ? Tokens.Typography.warning : Tokens.Typography.note).font)
+            .foregroundStyle(note.warns ? .primary : .secondary)
             .lineLimit(1)
             .contentTransition(.numericText())
     }
 
-    /// At a line's trailing edge, the bar and percent of the line's limit, or why there is none: a spinner while the
-    /// account waits for its first reading, else the standing's first sentence. An account with a step has its
-    /// button there, beside the summary.
+    /// What a line has at its trailing edge, but for a button, which is there beside the summary.
     @ViewBuilder private var lineState: some View {
-        if now.step == nil {
-            if let row = now.lineRow {
-                LineGauge(row: row, word: now.lineWord)
-            } else if now.standing == .waiting {
-                spinner
-            } else if let sentence = now.sentences.first {
-                Text(sentence)
-                    .font(Tokens.Typography.caption.font)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+        switch parts.end {
+        case .gauge(let row, let word)?:
+            LineGauge(row: row, word: word)
+        case .spinner?:
+            spinner
+        case .sentence(let sentence)?:
+            Text(sentence)
+                .font(Tokens.Typography.caption.font)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        case .button?, nil:
+            EmptyView()
         }
     }
 
@@ -273,21 +261,23 @@ struct AccountCard: View {
 
     // MARK: The state's own line and affordance
 
-    /// The standing's sentences beside the one thing a person can do about it. With no step they stand
-    /// above the last reading, in the summary, or here alone when there is none. A wait turns a spinner.
+    /// The standing's sentences where they stand under the header or the rows.
     @ViewBuilder private var stateLine: some View {
-        if let step = now.step {
+        switch parts.under {
+        case .button(let step, let sentence)?:
             HStack(spacing: 8) {
-                stateText
+                stateText(sentence)
                 Spacer(minLength: 8)
                 button(for: step, reach: PanelMetrics.hitTarget)
             }
-        } else if now.reading == nil {
+        case .sentence(let sentence, let spins)?:
             HStack(spacing: 8) {
-                if now.standing == .waiting { spinner }
-                stateText
+                if spins { spinner }
+                stateText(sentence)
                 Spacer(minLength: 0)
             }
+        case nil:
+            EmptyView()
         }
     }
 
@@ -313,8 +303,8 @@ struct AccountCard: View {
 
     /// The standing's words, hidden from VoiceOver because the card's sentence already says them. A
     /// sentence that needs two lines gets them, at any text size.
-    private var stateText: some View {
-        Text(now.sentences.joined(separator: " "))
+    private func stateText(_ sentence: String) -> some View {
+        Text(sentence)
             .font(Tokens.Typography.body.font)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
