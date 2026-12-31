@@ -38,6 +38,11 @@ public enum Claude {
     /// Beside a whole number below 99 the tenths raise nothing. On a real record the two are never more than a point
     /// apart, but the endpoint is undocumented, and if the tenths ever came on another scale, every limit would read as
     /// used up. Tenths with no `percent` are no amount.
+    ///
+    /// What a real record does not say is whether a week at 99 and 100.0 is closed: on one it stood so for 146 minutes
+    /// with nothing else in the answers moving, and then the whole number said 100. Either the whole number lags, or the
+    /// tenths are rounded and the provider holds 99 until the last request closes the limit; the rule is right in both,
+    /// because with tenths of 100.0 at most a twentieth of a percent is left, where the whole number says a whole one is.
     private static func limit(_ row: [String: Any]) -> SentReading.Limit? {
         guard let percent = Wire.number(row["percent"]), percent >= 0, let kind = kind(row) else { return nil }
         let isUsedUp = percent >= 99 && (Wire.number(row["percent_precise"]) ?? 0) >= 100
