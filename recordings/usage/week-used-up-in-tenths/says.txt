@@ -1,0 +1,26 @@
+# What the card says on Thu 26 Nov 2026 at 14:05 in London, once the launch's poll is answered: a week
+# that is used up, in an answer whose whole percent has not got there. London keeps UTC in November.
+# Worked by hand:
+#
+# The answer gives each limit whole and in tenths. The week is 99 whole and 100.0 in tenths, so it is
+# used up, and the card says 100%. It resets Fri 13:00, and nothing of the account can be used before
+# then: the header says "Back at Fri 13:00", the value says it first, and the week's row says "spent" in
+# the place of a forecast.
+#
+# Fable is 81 whole and 80.7 in tenths, and the session 22 and 21.4. Each keeps the whole percent. Fable
+# has 19 left, which nothing can use until the week resets, so its row waits on the week. A session's
+# row has no verdict.
+#
+# The battery is empty, and its words say that the week is spent and when it is back. They leave out the
+# session, whose 78 left cannot be used either.
+#
+# The head of `app/stage/tests/Says.swift` says what each line is.
+
+Personal, Anthropic
+  Spent, back at Fri 13:00.
+  Weekly, 100% used, resets Fri 13:00, spent.
+  Fable, 81% used, resets Fri 13:00, waits on the week.
+  Session, 22% used, resets Thu 16:45.
+  note: Back at Fri 13:00
+  hover: week spent, back Fri 13:00
+  aloud: week spent, back Fri 13:00

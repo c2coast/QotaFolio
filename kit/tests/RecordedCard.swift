@@ -211,5 +211,15 @@ struct RecordedCard {
                 answer: [limit(session, 40, at(26, 17, 0, newYork)), limit(.week, 72, at(28, 9, 0, newYork))],
                 zone: newYork),
         ],
+        "week-used-up-in-tenths": [
+            // The answer's week is 99 whole and 100.0 in tenths, which is a week that is used up.
+            RecordedCard(
+                account: .made("Personal", .anthropic),
+                history: [
+                    History(.week, [(at(20, 13), 0), (at(26, 14), 98)], resets: at(27, 13)),
+                    History(fable, [(at(20, 13), 0), (at(26, 14), 80)], resets: at(27, 13)),
+                ],
+                answer: [limit(session, 22, at(26, 16, 45)), limit(.week, 100, at(27, 13)), limit(fable, 81, at(27, 13))]),
+        ],
     ]
 }

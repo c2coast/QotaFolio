@@ -1,0 +1,19 @@
+{
+  "moment": "2026-11-26 14:05",
+  "zone": "Europe/London",
+  "accounts": [
+    {
+      "name": "Personal",
+      "provider": "anthropic",
+      "signIn": { "access": "personal.access", "refresh": "personal.refresh", "received": "2026-11-26 09:00", "expires": "2026-11-26 22:00" },
+      "history": {
+        "every": 30,
+        "limits": {
+          "week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 98]] },
+          "Fable week": { "resets": ["2026-11-27 13:00"], "used": [["2026-11-20 13:00", 0], ["2026-11-26 14:00", 80]] }
+        }
+      },
+      "answers": { "anthropic.usage": [{ "status": 200, "file": "answers/personal-usage.json" }] }
+    }
+  ]
+}
