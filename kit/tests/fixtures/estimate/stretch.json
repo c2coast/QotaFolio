@@ -1,0 +1,8 @@
+{
+ "name": "the Recorder's tests moved to the new harness",
+ "source": ["/work/recorder/tests"],
+ "lines": [
+  {"id": "the move", "does": "moves 37 test files itself", "session": {"size": {"assumed": 5, "why": "37 files, where a usual agent works through about seven"}, "brief": {"text": "Move the Recorder's tests to the new harness."}, "reads": ["/work/recorder/tests"]}},
+  {"id": "helpers", "does": "writes the fixtures of one half", "agents": {"model": "sonnet", "effort": "medium", "count": {"stated": 2}, "arrive": "together"}}
+ ]
+}
