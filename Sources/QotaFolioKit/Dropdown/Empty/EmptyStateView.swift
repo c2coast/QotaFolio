@@ -30,8 +30,7 @@ public struct EmptyStateView: View {
         PanelFooterView(
             store: store,
             presses: presses,
-            hasAccount: false,
-            showsAddButton: false
+            hasAccount: false
         )
     }
 

@@ -6,13 +6,12 @@ import Graph
 /// updated, then the button that switches the cards between regular and compact, then `+`, then the
 /// `…` menu that holds Refresh Now, Compact Cards, Settings… and Quit — the way Apple's own menu-bar
 /// panels keep one entry at the bottom. The button is the menu's Compact Cards in view, and both are there
-/// only when there is an account. No sentence about the accounts lives here; the cards say everything there
-/// is to say about them.
+/// only when there is an account, as `+` is. `FooterWords` says what is offered and in which words. No sentence
+/// about the accounts lives here; the cards say everything there is to say about them.
 public struct PanelFooterView: View {
     private let store: any AccountsStoring
     private let presses: AccountPresses
     private let hasAccount: Bool
-    private let showsAddButton: Bool
 
     @Environment(\.openQotaFolioSettings) private var openSettings
     @Environment(\.locale) private var locale
@@ -22,39 +21,36 @@ public struct PanelFooterView: View {
     public init(
         store: any AccountsStoring,
         presses: AccountPresses,
-        hasAccount: Bool,
-        showsAddButton: Bool = true
+        hasAccount: Bool
     ) {
         self.store = store
         self.presses = presses
         self.hasAccount = hasAccount
-        self.showsAddButton = showsAddButton
     }
 
     public var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            if let updated = lastUpdated {
-                let clock = TimeWords(locale: locale, timeZone: timeZone, now: appClock.now()).day(updated)
-                Text(verbatim: "Updated \(clock)")
+            if let updated = FooterWords.updated(store.readings, in: TimeWords(locale: locale, timeZone: timeZone, now: appClock.now())) {
+                Text(verbatim: updated.drawn)
                     .font(Tokens.Typography.captionFigures.font)
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
                     .lineLimit(1)
-                    .accessibilityLabel(Text(verbatim: "Readings updated at \(clock)"))
+                    .accessibilityLabel(Text(verbatim: updated.aloud))
             }
 
             Spacer(minLength: 4)
 
-            if hasAccount {
+            if words.offersCompactCards {
                 CompactCardsToggle()
                     .toggleStyle(CompactCardsButtonStyle())
                     .padding(.vertical, -6)
                     .accessibilityIdentifier(AXIdentifiers.footerCompactCardsButton)
             }
 
-            if showsAddButton {
+            if words.offersAdd {
                 let adding = presses.adding
-                PanelChromeButton(symbol: "plus", label: AccountActionWords.add, help: adding.fullListReason ?? "Add an account (⌘N)") {
+                PanelChromeButton(symbol: "plus", label: AccountActionWords.add, help: FooterWords.add(fullListReason: adding.fullListReason)) {
                     presses.add()
                 }
                 .keyboardShortcut("n", modifiers: .command)
@@ -75,14 +71,14 @@ public struct PanelFooterView: View {
 
     private var moreMenu: some View {
         Menu {
-            Button(refreshLabel) {
+            Button(FooterWords.refresh(isRunning: store.isRefreshing)) {
                 store.requestRefreshAll()
             }
             .keyboardShortcut("r", modifiers: .command)
             .disabled(!store.canRefresh(hasAccount: hasAccount))
             .accessibilityIdentifier(AXIdentifiers.footerRefresh)
 
-            if hasAccount {
+            if words.offersCompactCards {
                 CompactCardsToggle()
                     .accessibilityIdentifier(AXIdentifiers.footerCompactCards)
             }
@@ -111,23 +107,12 @@ public struct PanelFooterView: View {
         .frame(width: PanelMetrics.hitTarget, height: PanelMetrics.hitTarget)
         .contentShape(Rectangle())
         .padding(.vertical, -6)
-        .help(hasAccount ? "Refresh, Compact Cards, Settings, Quit" : "Refresh, Settings, Quit")
-        .accessibilityLabel(hasAccount ? "More: Refresh, Compact Cards, Settings, Quit" : "More: Refresh, Settings, Quit")
+        .help(words.menu)
+        .accessibilityLabel(words.menuAloud)
         .accessibilityIdentifier(AXIdentifiers.footerMore)
     }
 
-    /// The newest reading across the accounts, or nil before the first.
-    private var lastUpdated: Date? {
-        store.readings.values.compactMap(\.last?.at).max()
-    }
-
-    /// The item describes the work, not the affordance.
-    private var refreshLabel: String {
-        if store.isRefreshing {
-            return "Refreshing…"
-        }
-        return "Refresh Now"
-    }
+    private var words: FooterWords { FooterWords(hasAccount: hasAccount) }
 }
 
 /// One of the panel's own actions: a 13 pt symbol in a 28 pt well inside a 40 pt hit target, a

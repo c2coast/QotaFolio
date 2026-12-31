@@ -75,7 +75,7 @@ import Testing
     private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 }
 
-/// A list of accounts that work and were never read, and nothing that happens to them.
+/// A list of accounts that work and were never read. Nothing happens to them but what a test sets.
 @MainActor @Observable final class HeldAccounts: AccountCataloging, AccountsStoring, AddFlowPresenting, AccountVisibilityControlling {
     let accounts: [Account]
     init(_ count: Int) {
@@ -84,7 +84,8 @@ import Testing
         }
     }
 
-    let pendingReservationCount = 0
+    /// The adds under way. A test sets it.
+    var pendingReservationCount = 0
     let loadState = CatalogLoadState.loaded
     let recoveryAdvisory: CatalogRecoveryAdvisory? = nil
     func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) {}
@@ -102,7 +103,8 @@ import Testing
     var hasAccount: Bool { !accounts.isEmpty }
     /// Whether the panel is open. A test sets it where the store does as the panel comes and goes.
     var isPanelVisible = false
-    let manualRefresh: ManualRefreshActivity? = nil
+    /// The Refresh that runs or has just ended. A test sets it.
+    var manualRefresh: ManualRefreshActivity?
     let readings: AccountReadings = [:]
     let askings: AccountAskings = [:]
     func start() {}
@@ -117,7 +119,8 @@ import Testing
     func isVisible(_ accountID: AccountID) -> Bool { true }
     func setVisible(_ visible: Bool, for accountID: AccountID) {}
 
-    let activeFlow: AccountFlowPhase? = nil
+    /// The step of the sign-in that is open. A test sets it.
+    var activeFlow: AccountFlowPhase?
     let activeFlowProvider: Provider? = nil
     let pendingConnectedAnnouncement: AccountID? = nil
     let addFlowRefusal: AddFlowRefusal? = nil

@@ -15,4 +15,6 @@ const part = (folder, who, imports, importFix) => ({
 export const panel = [
   part("content", "What the panel's content says", ["Kit"],
     "When the open panel speaks and in which words comes from the moment, the store's Refresh and the account's name."),
+  part("footer", "What the footer says", ["Foundation", "Kit"],
+    "What the footer offers comes from whether there is an account, and its time from the store's readings in Kit's time words."),
 ];
