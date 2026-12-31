@@ -110,9 +110,9 @@ public final class UsageRecord {
         onPublish?(readings, askings)
     }
 
-    /// Keeps what a post of the Room spent, outside the chain and off the main actor: the hub's host calls it in a task
-    /// of its own for each post, and the Recorder only adds, so two posts kept in either order leave the same rows. A
-    /// write that fails, as after `close()`, is logged and costs that post's dollars alone.
+    /// Keeps what a post of the Room spent and the runs it says, outside the chain and off the main actor: the hub's host
+    /// calls it in a task of its own for each post, and two posts kept in either order leave the same rows. A write that
+    /// fails, as after `close()`, is logged and costs that post's dollars and runs alone.
     public nonisolated func keep(_ spent: Spent) async {
         do {
             try await recorder.add(spent)
