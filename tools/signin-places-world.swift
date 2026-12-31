@@ -218,10 +218,11 @@ final class ReturnPage: AnthropicCallbackListening {
 /// lets them go, as on a slow network, so the steps that start and finish are there to be seen.
 final class Servers: HTTPTransport {
     /// What the next asking after a code is told.
-    enum Asked { case notYet, approved, approvedUnreadably, inTrouble, outOfReach }
+    enum Asked { case notYet, approved, approvedUnreadably, someoneElsesPage, inTrouble, outOfReach }
     private struct State {
         var codesAreHeld = true
         var code = Asked.notYet
+        var askings = 0
         var exchangeIsHeld = true
         var startRefusal: (status: Int, retryAfter: String?)?
         var asked = 0
@@ -232,6 +233,8 @@ final class Servers: HTTPTransport {
     init(codeExpires: Date) { expires = codeExpires.ISO8601Format() }
 
     func tells(_ code: Asked) { state.withLock { $0.code = code } }
+    /// How often it was asked after a code.
+    var askings: Int { state.withLock { $0.askings } }
     /// Holds each answer again, for a second sign-in of one scenario.
     func holdAgain() { state.withLock { ($0.codesAreHeld, $0.code, $0.exchangeIsHeld) = (true, .notYet, true) } }
     func letCodesGo() { state.withLock { $0.codesAreHeld = false } }
@@ -256,10 +259,11 @@ final class Servers: HTTPTransport {
             let code = nth == 1 ? "ABCD-EFGH" : "JKLM-NPQR"
             return answer(200, #"{"device_auth_id":"device-\#(nth)","user_code":"\#(code)","interval":"5","expires_at":"\#(expires)"}"#)
         case "/api/accounts/deviceauth/token":
-            return switch state.withLock({ $0.code }) {
+            return switch state.withLock({ $0.askings += 1; return $0.code }) {
             case .notYet: answer(403)
             case .approved: answer(200, #"{"authorization_code":"code","code_challenge":"challenge","code_verifier":"verifier"}"#)
             case .approvedUnreadably: answer(200)
+            case .someoneElsesPage: answer(200, "<html>Sign in to this network</html>")
             case .inTrouble: answer(500)
             case .outOfReach: throw HTTPTransportError.transport(underlying: URLError(.notConnectedToInternet))
             }

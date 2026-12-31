@@ -22,7 +22,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
     nonisolated enum PollStep: Sendable {
         case pending
         case slowDown
-        /// He typed the code and approved. Nil when the answer that says so holds no grant that can be read.
+        /// He typed the code and approved. Nil when the answer is ChatGPT's and holds no grant that can be read.
         case authorized(OpenAIDevicePollDTO?)
     }
 
@@ -169,6 +169,9 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
         }
     }
 
+    /// Asks whether the person has typed the code. What says nothing of him is "not yet": a network that is down, which it is
+    /// for a moment after the Mac wakes, and a server in trouble. He may have the page open on his phone, so the asking goes
+    /// on, and the code's own deadline ends it.
     func poll(_ start: Start) async throws -> PollStep {
         let request: URLRequest
         do {
@@ -197,8 +200,19 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
             let http = response.1
             switch http.statusCode {
             case 200:
+                // An answer that is no JSON object is not ChatGPT's: a proxy's own page, for one. It says nothing of him.
+                guard let dto = try? JSONDecoder().decode(OpenAIDevicePollDTO.self, from: body) else {
+                    emit(
+                        operation: .deviceAuthPoll,
+                        outcome: .permanent,
+                        host: OpenAIWire.devicePoll.host,
+                        path: OpenAIWire.devicePoll.path,
+                        started: started,
+                        response: response
+                    )
+                    throw OAuthLoginError.startFailed(.transport)
+                }
                 guard
-                    let dto = try? JSONDecoder().decode(OpenAIDevicePollDTO.self, from: body),
                     let authorizationCode = dto.authorizationCode,
                     !authorizationCode.isEmpty,
                     let codeChallenge = dto.codeChallenge,
@@ -227,7 +241,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 )
                 return .authorized(dto)
 
-            case 403, 404:
+            case 403, 404, 500...599:
                 emit(
                     operation: .deviceAuthPoll,
                     outcome: .transient,
@@ -264,7 +278,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
             throw error
         } catch let error as OAuthLoginError {
             throw error
-        } catch let error as HTTPTransportError {
+        } catch is HTTPTransportError {
             try Task.checkCancellation()
             emit(
                 operation: .deviceAuthPoll,
@@ -273,10 +287,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                 path: OpenAIWire.devicePoll.path,
                 started: started
             )
-            if case .responseTooLarge = error {
-                return .pending
-            }
-            throw OAuthLoginError.startFailed(.transport)
+            return .pending
         } catch {
             try Task.checkCancellation()
             emit(

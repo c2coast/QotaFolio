@@ -97,7 +97,10 @@ public nonisolated struct OpenAIOAuthAcquirer: OAuthTokenAcquirer {
 
             switch iteration {
             case .deadline:
-                throw OAuthLoginError.deadlineExpired
+                guard case .authorized(let payload) = try await asksOnceMore(client, start) else {
+                    throw OAuthLoginError.deadlineExpired
+                }
+                return try await finish(payload, with: client, report: report)
 
             case .operation(let completed):
                 switch completed.step {
@@ -109,13 +112,30 @@ public nonisolated struct OpenAIOAuthAcquirer: OAuthTokenAcquirer {
                     nextPollStart = completed.completedAt.advanced(by: pollInterval)
 
                 case .authorized(let payload):
-                    await report(.exchanging)
-                    try Task.checkCancellation()
-                    guard let payload else { throw OAuthLoginError.startFailed(.transport) }
-                    return try await client.exchange(payload)
+                    return try await finish(payload, with: client, report: report)
                 }
             }
         }
+    }
+
+    /// The time is up. He may have approved since the last asking, so ChatGPT is asked once more, and not for long: the step
+    /// says already that the code has expired. An asking that fails now says no more than that.
+    private func asksOnceMore(_ client: OpenAIDeviceCodeClient, _ start: OpenAIDeviceCodeClient.Start) async throws -> OpenAIDeviceCodeClient.PollStep? {
+        let answer = try? await raceAgainstDeadline(deadline: clock.now.advanced(by: OpenAIWire.lastAsking)) {
+            try await client.poll(start)
+        }
+        try Task.checkCancellation()
+        guard case .operation(let step) = answer else { return nil }
+        return step
+    }
+
+    /// He approved. The step says so before anything can fail.
+    private func finish(_ payload: OpenAIDevicePollDTO?, with client: OpenAIDeviceCodeClient,
+                        report: @MainActor @Sendable (AccountFlowPhase) -> Void) async throws -> OAuthTokenSet {
+        await report(.exchanging)
+        try Task.checkCancellation()
+        guard let payload else { throw OAuthLoginError.startFailed(.transport) }
+        return try await client.exchange(payload)
     }
 
     private func raceAgainstDeadline<Value: Sendable>(

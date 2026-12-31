@@ -294,11 +294,13 @@ extension Bench {
         }
     }
 
-    /// The next asking after the code ends the sign-in.
-    func codeEnds(_ answer: Servers.Asked, _ words: String) async throws {
-        try await happens(words, until: "failed") {
+    /// The time passes, and the next asking after the code gets this answer.
+    func codeIsAskedAfter(_ answer: Servers.Asked, _ words: String, after time: Duration = .seconds(5), until step: String? = nil) async throws {
+        try await happens(words, until: step) {
+            let askings = servers.askings
             servers.tells(answer)
-            clock.advance(by: .seconds(5))
+            clock.advance(by: time)
+            try await waits { servers.askings > askings }
         }
     }
 

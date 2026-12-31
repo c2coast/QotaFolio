@@ -219,15 +219,27 @@ extension Bench {
             try await $0.comesBack(to: expects)
         },
         Scene(name: "\(place)-network-goes-with-a-code", start: waitsForCode, before: { try await begins($0, true) }) {
-            try await $0.codeEnds(.outOfReach, "The network goes away, nobody typed the code, and the next asking reaches nobody.")
+            try await $0.codeIsAskedAfter(.outOfReach, "The network goes away for a moment, and the next asking reaches nobody.")
+            try await $0.approvesCode()
+        },
+        Scene(name: "\(place)-code-approved-while-the-mac-slept", start: waitsForCode, before: { try await begins($0, true) }) {
+            try await $0.codeIsAskedAfter(.outOfReach, "The Mac sleeps for five minutes. He types the code on his phone and approves. The Mac wakes, and the first asking comes before its Wi-Fi.", after: .seconds(300))
+            try await $0.codeIsAskedAfter(.approved, "The Wi-Fi is there, and the next asking is told that he approved.", until: "exchanging")
+        },
+        Scene(name: "\(place)-code-approved-in-the-last-seconds", start: waitsForCode, before: { try await begins($0, true) }) {
+            try await $0.codeIsAskedAfter(.approved, "He types the code on ChatGPT's page and approves, and the time is up before the next asking.", after: .seconds(900), until: "exchanging")
+        },
+        Scene(name: "\(place)-code-asked-after-behind-someone-elses-page", start: waitsForCode, before: { try await begins($0, true) }) {
+            try await $0.codeIsAskedAfter(.someoneElsesPage, "The next asking is answered by a proxy with a page of its own. Nothing says that he typed the code.", until: "failed")
             try await $0.comesBack(to: expects)
         },
         Scene(name: "\(place)-provider-in-trouble-with-a-code", start: waitsForCode, before: { try await begins($0, true) }) {
-            try await $0.codeEnds(.inTrouble, "ChatGPT's server is in trouble, nobody typed the code, and the next asking is answered with 500.")
+            try await $0.codeIsAskedAfter(.inTrouble, "ChatGPT's server is in trouble, nobody typed the code, and the next asking is answered with 500.")
+            try await $0.passes(.seconds(900), codeTime, until: "failed")
             try await $0.comesBack(to: expects)
         },
         Scene(name: "\(place)-approved-code-in-an-answer-nobody-can-read", start: waitsForCode, before: { try await begins($0, true) }) {
-            try await $0.codeEnds(.approvedUnreadably, "He types the code on ChatGPT's page and approves, and the next asking is told so in an answer that QotaFolio cannot read.")
+            try await $0.codeIsAskedAfter(.approvedUnreadably, "He types the code on ChatGPT's page and approves, and the next asking is told so in an answer that QotaFolio cannot read.", until: "failed")
         },
         Scene(name: "\(place)-code-refused-for-a-while", start: "The list is empty. " + shown + " ChatGPT is chosen, and Continue was pressed.", before: { bench in
             try await begins(bench, true)
