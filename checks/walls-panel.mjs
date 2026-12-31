@@ -19,8 +19,8 @@ export const panel = [
     "What the footer offers comes from whether there is an account, and its time from the store's readings in Kit's time words. Its view draws that in the design values, and needs nothing else."),
   part("card", "What a card shows", ["Kit"],
     "What a card shows comes from Kit's AccountNow and the face that the card has. It is a value, which the view asks, and it needs nothing else."),
-  part("question", "What the panel's questions decide", ["Foundation"],
-    "Whether a typed name can be saved comes from the letters in the field. It is a value, which the view asks, and it needs nothing else."),
+  part("question", "What the panel's questions decide", ["Foundation", "Kit", "SwiftUI"],
+    "Whether a typed name can be saved comes from the letters in the field. The views ask the question in the cards' place and press what they are handed, and need nothing else."),
   part("list", "What the panel's list decides", ["Foundation"],
     "When the list scrolls, what the keys and the pointer do to the ring, how the cards part and when the clock ticks come from places, sizes and times that the list hands over. It is a value, which the view asks, and it needs nothing else."),
 ];
