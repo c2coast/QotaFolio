@@ -28,11 +28,10 @@ const SCRIPT = "tools/scratch.py";
 const STAYS = [
   {
     path: "tools/standin",
-    why: "it is a cache of builds, each downloaded once and checked at each use, or the folder that the session is told to use and what the tool removes from it",
+    why: "it is a cache of builds, each downloaded once and checked at each use, or the folder that the session is told to use",
     lines: [
       'BUILDS = "/tmp/qf-standin-builds"',
       '"TMPDIR": "/tmp", "TERM": "xterm-256color", "CLAUDE_CONFIG_DIR": cfg,',
-      'shutil.rmtree(f"/tmp/claude-{os.getuid()}/" + re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(work)), ignore_errors=True)',
     ],
   },
   { path: "tools/screens", why: "it is a cache: the emulator is installed once and used by each run", lines: ['PYLIB = "/tmp/qf-screens-pylib"'] },

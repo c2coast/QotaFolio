@@ -44,13 +44,13 @@ After each step, two reads of the pane, and the check that the Deck lies on the 
 The deciding logic is `judge`, in qfv-deck-judge.py: a pure function of the samples, the report lines, the times of the steps
 and the reads of the panes. `--selftest` (qfv-deck-selftest.py) runs it on worlds written by hand and touches nothing of the
 Mac. The run closes only the window it opened, by its id, ends the shells it opened in it, quits the lane's app as `qfv stop`
-does, and stops what it started, by pid, also when it is interrupted.
+does, stops what it started, by pid, and removes the folder of the session's logs, also when it is interrupted.
 
 Window ids: the id of an iTerm2 window in AppleScript is an integer, and iTerm2's own scripting dictionary says it is there to be
 used with `screencapture -l`, so it is the window server's number. This script checks that against the window list, and when
 the id is not in the list it takes the one new iTerm2 window as the window and says so.
 """
-import importlib.util, json, os, re, shlex, signal, subprocess, sys, threading, time
+import importlib.util, json, os, re, shlex, shutil, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
@@ -231,7 +231,7 @@ def main(root, app_path, run, evidence_root, lane, tools, skill, recording):
             raise SystemExit("deck: fail: the app may not read iTerm2's panes, so its Deck could not lie on them. The terminal that runs this needs Accessibility, and the app is its child")
 
         script = f"{evidence}/session.sh"
-        command = (f"{shlex.quote(root)}/tools/standin cast deck-place --tty --seconds 420 --plugin {shlex.quote(root)}/plugin "
+        command = (f"{shlex.quote(root)}/tools/standin cast deck-place --keep --tty --seconds 420 --plugin {shlex.quote(root)}/plugin "
                    f"--qota {shlex.quote(qota)}")
         open(script, "w").write("#!/bin/bash\n" f"echo $$ >{shlex.quote(evidence)}/session.pid\n" f"tty >{shlex.quote(evidence)}/session.tty\n"
                                 f"cd {shlex.quote(root)}\n" f"exec {command} >{shlex.quote(evidence)}/standin.txt 2>&1\n")
@@ -470,15 +470,37 @@ def bigger_text(osa, script_id):
     return True, f"View > Make Text Bigger, {BIGGER} times, on the session of the run's window"
 
 
-def stop_all(started, evidence, skill, lane):
-    """Ends the session it ran by pid, ends the shells it opened in its window, closes the window by its id, stops the sampler,
-    quits the lane's app, and brings back the app that was in front when the run started."""
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
+def session_of(evidence):
+    """The pid of the session's tools/standin while it runs, or None."""
     try:
         pid = int(open(f"{evidence}/session.pid").read())
-        if "standin" in subprocess.run(["/bin/ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout:
-            os.kill(pid, signal.SIGTERM)
     except (OSError, ValueError):
+        return None
+    return pid if "standin" in subprocess.run(["/bin/ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout else None
+
+
+def remove_logs(evidence):
+    """Removes the folder of the session's logs, which --keep leaves to this script, once the session has stopped. It gets
+    ten seconds for that."""
+    try:
+        logs = re.search(r"^logs (\S+)$", open(f"{evidence}/standin.txt").read(), re.M)
+    except OSError:
+        return  # no session was started
+    end = time.time() + 10
+    while session_of(evidence) and time.time() < end:
+        time.sleep(0.1)
+    if logs:
+        shutil.rmtree(logs[1], ignore_errors=True)
+
+
+def stop_all(started, evidence, skill, lane):
+    """Ends the session it ran by pid, ends the shells it opened in its window, closes the window by its id, stops the sampler,
+    quits the lane's app, brings back the app that was in front when the run started, and removes the session's logs."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        if pid := session_of(evidence):
+            os.kill(pid, signal.SIGTERM)
+    except OSError:
         pass
     if started["window"] is not None:
         window, tty = started["window"], started["tty"] or ""
@@ -509,6 +531,7 @@ def stop_all(started, evidence, skill, lane):
                            capture_output=True, text=True, timeout=15)
         except subprocess.SubprocessError:
             pass
+    remove_logs(evidence)
 
 
 if __name__ == "__main__":
