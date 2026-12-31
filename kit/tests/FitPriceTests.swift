@@ -95,6 +95,28 @@ struct FitPriceTests {
         #expect(try Self.takes(world) == Self.atThirty)
     }
 
+    /// 2 points for $60, then 30 cents that move no tenth. Hours later a chat takes 4 points and ends the piece that holds
+    /// them. The price is $60 over the 2. With the chat's piece it would be $60.30 over 6 points, $10 a point.
+    @Test func `a chat hours after a session's last cents takes no part`() throws {
+        let world = Self.world([.init(-400, 10), .init(-350, 11), .init(-300, 13), .init(-250, 13), .init(-200, 13), .init(-150, 13),
+                                .init(-100, 13), .init(-50, 17), .init(-10, 17)],
+                               [(-410, 1), (-330, 60), (-280, 0.3)])
+        #expect(try Self.takes(world) == Self.atThirty)
+    }
+
+    /// Opus's work is 3 points for $90 and 2 for $60. Then a Fable lead works on, a point of the week, 2 percent of its own
+    /// limit, for each $14. Under it a job of $12 on Opus runs before -200. The lead's rise at -150 ends the piece that holds
+    /// the job, and the job's 0.4 of a point shows in the next. Opus's price is $150 over 5 points. With the job's dollars and
+    /// not its points it would be $162 over 5, and 100 agents would take 9 points.
+    @Test func `a small job whose rise shows in the next piece takes no part, with its dollars and its points`() throws {
+        var world = Self.world([.init(-400, 10, fable: 20), .init(-350, 11, fable: 22), .init(-300, 14, fable: 22), .init(-250, 16, fable: 22),
+                                .init(-200, 16, fable: 22), .init(-150, 17, fable: 24), .init(-100, 18.4, fable: 26)],
+                               [(-410, 1), (-330, 90), (-280, 60), (-230, 12)])
+        world.spend(14, at: -180, on: FitWorld.friday, "claude-fable-5-2")
+        world.spend(14, at: -130, on: FitWorld.friday, "claude-fable-5-2")
+        #expect(try Self.takes(world) == Self.atThirty)
+    }
+
     /// Back from the newest: 3 points for $90, 6 of chat, and 2 for $60. The five that have work are the 3 and the 2, and
     /// the 4 points for $4 before them are past. With the chat it would be $90 over 9 points, $10 a point.
     @Test func `the five points reach back past chat to older work`() throws {

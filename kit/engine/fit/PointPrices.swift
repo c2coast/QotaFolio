@@ -11,11 +11,13 @@ import Foundation
 /// constant and not learned account by account, because on that record learning it said the next stretch of work no
 /// better, and a mix of models with paid credits in it bends what is learned.
 ///
-/// A price stands on the pieces in which some of its work was done, and leaves out a piece whose dollars of it come to
-/// zero. The meter also counts use that leaves no work on this Mac, chat above all, and a piece in which Claude Code did
-/// nothing says nothing of what its work takes. For Fable's price that work is Fable's, and for the other every other
-/// model's. Where chat and work share a piece, the chat still makes a point look cheap. The session's points for a point
-/// of the week need no work, so they are over every piece.
+/// A price stands on the pieces in which some of its work was done where the meter rose, between their last two polls. It
+/// leaves out a piece whose dollars of that work come to zero there, with all its points and dollars. The meter also
+/// counts use that leaves no work on this Mac, chat above all, and a rise with none of the work beside it is not known to
+/// be the work's. Work earlier in the piece is no sign that it is: a session's last cents can move no meter, and a chat
+/// hours later ends their piece. For Fable's price that work is Fable's, and for the other every other model's. Where chat
+/// and work share a rise, the chat still makes a point look cheap. The session's points for a point of the week need no
+/// work, so they are over every piece.
 ///
 /// The prices follow a change of plan, or of how the provider counts, by themselves, because they are of the latest work.
 struct PointPrices {
@@ -45,13 +47,15 @@ struct PointPrices {
         ) -> Double? {
             let work = spend.filter { counts($0.family) }
             return Meters.perPoint(pieces, amount: { piece in
-                let (from, to) = (meters.t[piece.lowerBound], meters.t[piece.upperBound])
-                let dollars = work.reduce(0) {
-                    guard $1.at > from, $1.at <= to else { return $0 }
-                    return $0 + $1.dollars * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
+                func dollars(after poll: Int) -> Double {
+                    let (from, to) = (meters.t[poll], meters.t[piece.upperBound])
+                    return work.reduce(0) {
+                        guard $1.at > from, $1.at <= to else { return $0 }
+                        return $0 + $1.dollars * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
+                    }
                 }
                 // Spend that a later minute takes back leaves a trace of a Double and not zero, as `RoomSpent` says of a post.
-                return abs(dollars) < 1e-9 ? nil : dollars
+                return abs(dollars(after: piece.upperBound - 1)) < 1e-9 ? nil : dollars(after: piece.lowerBound)
             }, points: points)
         }
         func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }
@@ -81,7 +85,7 @@ struct PointPrices {
 }
 
 extension PointPrices {
-    /// The prices of each Claude account. `claude` holds the hidden ones too.
+    /// The prices of each Claude account. `claude` holds the hidden ones too, because one can share a week's reset.
     ///
     /// A row of spend says the week its session ran on. The account is the one whose readings held that week's reset,
     /// and a reset that two of them held names neither. A row from after its own week's reset is left out: its session
