@@ -2,8 +2,8 @@ import Foundation
 
 /// The past work of one model in the order it ended: all of it, a cell for each effort, and one for each type at an effort.
 ///
-/// What a cell held at any moment is found by halving. So the rung `kind` answers for a moment in the past by the very
-/// arithmetic that it answers for now, and a past body of work can be said again from what had ended before it began.
+/// What a cell held at any moment is found by halving. So the usual agent is said of a moment in the past by the very
+/// arithmetic that says it now, and a past body of work can be said again from what had ended before it began.
 struct Cells: Sendable {
     private let all: [PastWork]
     private var atEffort: [FanOut.Effort?: [PastWork]] = [:]

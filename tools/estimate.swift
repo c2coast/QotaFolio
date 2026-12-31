@@ -9,7 +9,9 @@ import Store
 enum EstimateTool {
     static let usage = """
         usage: tools/estimate <layout.json> --record <record.json | history.sqlite>
-                              [--session "<model> <effort> <tokens of context>"] [--perf]
+                              [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--perf]
+               tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account]
+                              [--session "<model> <effort> <tokens of context>"]
                tools/estimate --score <record.json | history.sqlite>
 
         """
@@ -21,32 +23,70 @@ enum EstimateTool {
             print(try await World.score(of: URL(filePath: arguments[1])).text)
             return
         }
-        var layout: String?, record: String?, said: String?, isPerf = false
+        var layout: String?, beside: String?, record: String?, said: String?, isPerf = false
+        var since: String?, loop: String?, isOver = false
         while !arguments.isEmpty {
             let argument = arguments.removeFirst()
             switch argument {
             case "--record" where !arguments.isEmpty: record = arguments.removeFirst()
+            case "--beside" where !arguments.isEmpty: beside = arguments.removeFirst()
             case "--session" where !arguments.isEmpty: said = arguments.removeFirst()
+            case "--since" where !arguments.isEmpty: since = arguments.removeFirst()
+            case "--of" where !arguments.isEmpty: loop = arguments.removeFirst()
+            case "--account": isOver = true
             case "--perf": isPerf = true
             case _ where !argument.hasPrefix("--") && layout == nil: layout = argument
             default: fail(usage, status: 64)
             }
         }
-        guard let layout, let record else { fail(usage, status: 64) }
-        let json = try Data(contentsOf: URL(filePath: layout))
-        let takeoff: Takeoff
-        do {
-            takeoff = try Takeoff(json: json)
-        } catch {
-            fail("\(error)\n")
-        }
-        var world = record.hasSuffix(".sqlite") ? try await World(store: URL(filePath: record), naming: takeoff.paths) : try World(madeUp: URL(filePath: record))
+        // An estimate is asked for again by its moment and its loop, and not beside another layout.
+        guard let layout, let record, (since == nil) == (loop == nil), since != nil ? beside == nil && !isPerf : !isOver else { fail(usage, status: 64) }
+        let moment = since.map(moment)
+        let first = try Layout(layout), changed = try beside.map(Layout.init)
+        let paths = first.takeoff.paths + (changed?.takeoff.paths ?? [])
+        var world = record.hasSuffix(".sqlite") ? try await World(store: URL(filePath: record), naming: Set(paths), since: moment)
+            : try World(madeUp: URL(filePath: record), isAskedAgain: moment != nil)
         if let said { world.session = session(said) }
         if isPerf {
-            try perf(json, world)
+            try perf(first, changed, world)
+        } else if let moment, let loop {
+            print(world.answer(first.takeoff, since: moment, of: loop, isOver: isOver))
         } else {
-            print(world.answer(takeoff))
+            print(changed.map { world.answer(first.takeoff, beside: $0.takeoff) } ?? world.answer(first.takeoff))
         }
+    }
+
+    /// A layout with the text it was read from. One that Kit refuses ends the tool with the reason.
+    private struct Layout {
+        let json: Data, takeoff: Takeoff
+
+        init(_ path: String) throws { try self.init(json: Data(contentsOf: URL(filePath: path))) }
+
+        init(json: Data) throws {
+            self.json = json
+            do {
+                takeoff = try Takeoff(json: json)
+            } catch {
+                fail("\(error)\n")
+            }
+        }
+
+        /// The same with twenty lines, its own repeated until there are enough.
+        func twenty() throws -> Layout {
+            guard var layout = try JSONSerialization.jsonObject(with: json) as? [String: Any], let lines = layout["lines"] as? [[String: Any]] else { fail(usage, status: 64) }
+            layout["lines"] = (0..<20).map { place in
+                var line = lines[place % lines.count]
+                if place >= lines.count { line["id"] = "\(line["id"]!) (\(place / lines.count + 1))" }
+                return line
+            }
+            return try Layout(json: JSONSerialization.data(withJSONObject: layout))
+        }
+    }
+
+    /// "2026-12-28T14:02:00Z".
+    private static func moment(_ said: String) -> Date {
+        guard let moment = try? Date(said, strategy: .iso8601) else { fail("--since takes a moment such as 2026-12-28T14:02:00Z\n", status: 64) }
+        return moment
     }
 
     /// "claude-opus-5-6 high 200000".
@@ -61,17 +101,11 @@ enum EstimateTool {
 
     // MARK: - The time of an answer
 
-    /// Prices twenty lines against 3,000 runs, fifty times, from the layout's text to the answer's. The lines are the
-    /// layout's own and the runs the record's own, each repeated until there are enough. Each copy of the runs is of other
-    /// sessions, so its bodies of work are bodies of their own.
-    private static func perf(_ json: Data, _ world: World) throws {
-        guard var layout = try JSONSerialization.jsonObject(with: json) as? [String: Any], let lines = layout["lines"] as? [[String: Any]] else { fail(usage, status: 64) }
-        layout["lines"] = (0..<20).map { place in
-            var line = lines[place % lines.count]
-            if place >= lines.count { line["id"] = "\(line["id"]!) (\(place / lines.count + 1))" }
-            return line
-        }
-        let twenty = try JSONSerialization.data(withJSONObject: layout)
+    /// Prices twenty lines against 3,000 runs, fifty times, from the layout's text to the answer's. The runs are the record's own,
+    /// repeated until there are enough. Each copy of them is of other sessions, so its bodies of work are bodies of their own.
+    /// With a second layout it does the same with the two beside each other, and holds that under twice the time of the one.
+    private static func perf(_ first: Layout, _ changed: Layout?, _ world: World) throws {
+        let first = try first.twenty(), changed = try changed?.twenty()
         var world = world
         let runs = world.runs
         guard !runs.isEmpty else { fail("--perf repeats the record's runs, and this record holds none\n") }
@@ -83,16 +117,25 @@ enum EstimateTool {
             (run.startedAt, run.endedAt) = (run.startedAt.addingTimeInterval(-60 * Double(copy)), run.endedAt.addingTimeInterval(-60 * Double(copy)))
             return run
         }.sorted { ($0.endedAt, $0.turn) < ($1.endedAt, $1.turn) }
-        let answer = world.answer(try Takeoff(json: twenty))
-        let times = try (0..<50).map { _ in
-            try ContinuousClock().measure { _ = world.answer(try Takeoff(json: twenty)) }
-        }.sorted()
+
         func milliseconds(_ time: Duration) -> String { String(format: "%.1f ms", time / .milliseconds(1)) }
-        print("20 lines against 3000 runs, 50 times: \(milliseconds(times[24])) at the middle, \(milliseconds(times[47])) at the 95th percentile, \(milliseconds(times[49])) at most.")
+        /// The middle and the 95th percentile of fifty.
+        func time(_ what: String, _ answer: () throws -> String) rethrows -> (middle: Duration, high: Duration) {
+            let times = try (0..<50).map { _ in try ContinuousClock().measure { _ = try answer() } }.sorted()
+            print("\(what) of 20 lines against 3000 runs, 50 times: \(milliseconds(times[24])) at the middle, \(milliseconds(times[47])) at the 95th percentile, \(milliseconds(times[49])) at most.")
+            return (times[24], times[47])
+        }
+        func estimate() throws -> String { world.answer(try Takeoff(json: first.json)) }
+        let one = try time("One layout", estimate)
         // The bodies of work that the runs hold, in the answer's own words.
-        for line in answer.split(separator: "\n") where line.contains("bodies of work") { print("It says: \(line)") }
-        let isFast = times[47] < .milliseconds(200)
-        print("estimate: \(isFast ? "pass" : "fail"). The 95th percentile is held to 200 ms.")
+        for line in try estimate().split(separator: "\n") where line.contains("bodies of work") { print("It says: \(line)") }
+        var isFast = one.high < .milliseconds(200)
+        if let changed {
+            let both = try time("Two layouts", { world.answer(try Takeoff(json: first.json), beside: try Takeoff(json: changed.json)) })
+            print("Two take \(String(format: "%.2f", both.middle / one.middle)) times what one does, at the middle.")
+            isFast = isFast && both.middle < one.middle * 2
+        }
+        print("estimate: \(isFast ? "pass" : "fail"). The 95th percentile of one is held to 200 ms\(changed == nil ? "" : ", and two to under twice the time of one").")
         exit(isFast ? 0 : 1)
     }
 

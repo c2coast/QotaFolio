@@ -8,72 +8,48 @@ import Foundation
 /// in its place, with the reason, and never left out in silence. An account's heading, its troubles, what is left and
 /// whether the work fits are in the words of `UsageText` and `FitText`.
 public enum EstimateText {
-    /// - `accounts`: the ones the person sees, in the panel's order. `hidden` ones are not listed.
-    /// - `readings`: each account's, for what is left now. `record` says what a point of each has lately taken.
-    public static func text(
-        _ estimate: Estimate, _ accounts: [Account], hidden: [Account], readings: [[SentReading]], askings: [Asking],
-        record: WorkRecord, words: TimeWords, sessionWeek: SessionWeek?
-    ) -> String {
-        let made = "QotaFolio's estimate at \(words.date(words.now)) (\(words.calendar.timeZone.identifier)): \(Takeoff.printed(estimate.takeoff.name)),"
+    public static func text(_ estimate: Estimate, on accounts: EstimateAccounts) -> String {
+        let made = "QotaFolio's estimate at \(accounts.moment(accounts.words.now)): \(Takeoff.printed(estimate.takeoff.name)),"
             + " laid out in \(EstimateNumbers.many(estimate.lines.count, "part"))."
-        let shown = accounts.filter { $0.provider == .anthropic }
-        guard !shown.isEmpty else {
-            return made + " No Claude account to show: none has been added, or every one is hidden in QotaFolio's Settings."
-        }
-        let newest = readings.compactMap { $0.last { $0.at <= words.now } }
-        let theirs = sessionWeek.flatMap { SessionAccounts.account(on: $0, among: accounts + hidden, newest: newest.map(\.reading)) }
-        let listed = shown.filter { $0 == theirs } + shown.filter { $0 != theirs }
-        let prices = PointPrices.of((accounts + hidden).filter { $0.provider == .anthropic }, in: record, families: ModelFamilies(record))
-        let on = Dictionary(uniqueKeysWithValues: listed.map { ($0.id, EstimateOnAccount(estimate, at: prices[$0.id])) })
+        if let none = accounts.none { return made + " " + none }
+        let on = accounts.listed.map { (account: $0, estimate: accounts.on($0, estimate)) }
         // The parts are shown, and numbered, on the first account that has a figure.
-        let first = listed.first { !on[$0.id]!.figured.isEmpty }
-        let parts = first.map { EstimateParts(on[$0.id]!, name: $0.name) }
+        let parts = on.first { !$0.estimate.figured.isEmpty }.map { EstimateParts($0.estimate, name: $0.account.name) }
 
         var lines = [made + " Each percent is a share of that limit.", ""]
-        for account in listed {
-            let last = newest.first { $0.account == account.id }
-            let own = readings.first { $0.first?.account == account.id } ?? []
-            let now = AccountNow(account, readings: own, asked: askings.first { $0.account == account.id }, words: words)
-            lines.append(UsageText.heading(account, last, words: words, isSessions: account == theirs))
-            lines += (rows(on[account.id]!, last?.reading, parts, words) + UsageText.troubles(now) + (parts.map { unknown(on[account.id]!, $0) } ?? []))
-                .map { "  " + $0 }
+        for (account, estimate) in on {
+            lines.append(accounts.heading(account))
+            lines += (rows(estimate, accounts, account, parts) + accounts.troubles(account) + (parts.map { unknown(estimate, $0) } ?? [])).map { "  " + $0 }
             lines.append("")
         }
         if let parts {
             lines += parts.said + [""] + ending(estimate, parts)
         } else {
-            lines.append(notKnown(estimate, listed.map { on[$0.id]! }))
+            lines.append(notKnown(on.map(\.estimate)))
         }
-        if theirs == nil {
-            lines.append("Which account this session runs on is not known.")
-        } else if hidden.contains(where: { $0 == theirs }) {
-            lines.append("This session runs on an account that is hidden in QotaFolio's Settings.")
-        }
-        return lines.joined(separator: "\n")
+        return (lines + [accounts.whose].compactMap(\.self)).joined(separator: "\n")
     }
 
     // MARK: - An account
 
     /// A row for the week, for the own week of each model that has work in the estimate, and for the session's limit.
-    private static func rows(_ on: EstimateOnAccount, _ newest: Reading?, _ parts: EstimateParts?, _ words: TimeWords) -> [String] {
-        let families = Set(on.estimate.lines.flatMap { ($0.likely ?? [:]).keys })
-        let limits = AccountNow.order(newest?.limits ?? []).filter { limit in
-            limit.kind == .week || limit.kind == .session || families.contains { $0.isCounted(by: limit.kind) }
-        }
+    private static func rows(_ on: EstimateOnAccount, _ accounts: EstimateAccounts, _ account: Account, _ parts: EstimateParts?) -> [String] {
         let figured = Set(on.figured), missing = on.estimate.lines.indices.filter { !figured.contains($0) }
         let without = figured.isEmpty ? "" : parts.map { $0.without(missing) } ?? ""
-        let rows = limits.map { row($0.kind, on.whole(of: $0.kind), read: $0, without: without, isUnmeasured: !figured.isEmpty, words) }
-        return limits.contains { $0.kind == .week } ? rows : [row(.week, on.whole(of: .week), read: nil, without: without, isUnmeasured: false, words)] + rows
+        return accounts.limits(account, of: on.estimate.families).map { kind, read in
+            row(kind, on.whole(of: kind), read: read, without: without, isUnmeasured: !figured.isEmpty, accounts.words)
+        }
     }
 
     /// "Weekly, takes about 1.4% (0.7 to 2.8%). 95% is left until Fri 13:00, so it fits." With no figure it says what is left
     /// alone. `isUnmeasured`: the work has a figure, and what it is of this limit is not known yet.
-    private static func row(
-        _ kind: Limit.Kind, _ whole: (likely: Double, range: ClosedRange<Double>)?, read limit: Limit?, without: String, isUnmeasured: Bool, _ words: TimeWords
+    /// `work`: what takes it, when that is not all of the work.
+    static func row(
+        _ kind: Limit.Kind, _ whole: (likely: Double, range: ClosedRange<Double>)?, read limit: Limit?, without: String, isUnmeasured: Bool, _ words: TimeWords, work: String = ""
     ) -> String {
         guard let limit else {
             guard let whole else { return "\(kind.title), what is left has not been read." }
-            return "\(kind.title), \(takes(whole))\(without). What is left has not been read."
+            return "\(kind.title), \(work)\(takes(whole))\(without). What is left has not been read."
         }
         let left = LimitLeft(limit, words)
         guard let whole else {
@@ -82,33 +58,36 @@ public enum EstimateText {
         let verdict = left.verdict(likely: whole.likely, higher: whole.range.upperBound)
         // A part with no figure can be the largest, so only what is counted can be said to fit.
         let what = without.isEmpty || verdict.hasPrefix("does not") ? "it" : "what is counted"
-        return "\(kind.title), \(takes(whole))\(without). \(left.said), so \(what) \(verdict)."
+        return "\(kind.title), \(work)\(takes(whole))\(without). \(left.said), so \(what) \(verdict)."
     }
 
     private static func takes(_ whole: (likely: Double, range: ClosedRange<Double>)) -> String {
-        let likely = EstimateNumbers.percent(whole.likely), range = EstimateNumbers.range(whole.range)
-        return "takes " + (EstimateNumbers.isUnderTenth(whole.likely) ? "" : "about ") + likely + (range == likely ? "" : " (\(range))")
+        "takes " + EstimateNumbers.about(whole.likely, whole.range)
     }
 
     /// Why parts have no figure on this account, for those that have their work: too little of a model to say what a point takes.
     private static func unknown(_ on: EstimateOnAccount, _ parts: EstimateParts) -> [String] {
         let lines = on.estimate.lines.indices.filter { !on.unpriced($0).isEmpty }
         guard !lines.isEmpty else { return [] }
-        let families = FanOut.Family.allCases.filter { family in lines.contains { on.unpriced($0).contains(family) } }.map(\.name)
-        return ["What \(on.figured.isEmpty ? "this work" : parts.called(lines)) takes here is not known yet: too little \(FitText.list(families)) work is on"
-            + " record on this account, and the figure comes as Claude Code does more of it here."]
+        return [unknown(on.figured.isEmpty ? "this work" : parts.called(lines), FanOut.Family.allCases.filter { family in lines.contains { on.unpriced($0).contains(family) } })]
+    }
+
+    /// `families`: the models of the work that have no price on the account.
+    static func unknown(_ work: String, _ families: [FanOut.Family]) -> String {
+        "What \(work) takes here is not known yet: too little \(FitText.list(families.map(\.name))) work is on"
+            + " record on this account, and the figure comes as Claude Code does more of it here."
     }
 
     /// That no account listed has a figure, with what is missing, each said once.
-    private static func notKnown(_ estimate: Estimate, _ accounts: [EstimateOnAccount]) -> String {
+    static func notKnown(_ accounts: [EstimateOnAccount], _ work: String = "this work takes") -> String {
         var missing: [String] = []
-        for case .none(let why) in estimate.lines.map(\.basis) where !missing.contains(why.said) { missing.append(why.said) }
+        for case .none(let why) in accounts.flatMap(\.estimate.lines).map(\.basis) where !missing.contains(why.said) { missing.append(why.said) }
         // A line has no figure anywhere here, so each lacks a model's price on every account.
         let families = FanOut.Family.allCases.filter { family in
             !accounts.isEmpty && accounts.allSatisfy { on in on.estimate.lines.indices.contains { on.unpriced($0).contains(family) } }
         }
         if !families.isEmpty { missing.append("no account above has enough \(FitText.list(families.map(\.name))) work on record") }
-        return "What this work takes is not known yet: \(FitText.list(missing)), and the record fills as Claude Code works."
+        return "What \(work) is not known yet: \(FitText.list(missing)), and the record fills as Claude Code works."
     }
 
     // MARK: - What it stands on
@@ -119,7 +98,14 @@ public enum EstimateText {
                 "A usual agent is the mean of your latest at that model and effort, whatever work they were given."
                     + (estimate.takeoff.isHeadCount ? " Nothing of the work was read." : "")]
             + EstimateBodies(estimate).said
-            + ["Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "")]
+            + [rate(isSonnet: isSonnet)]
+    }
+
+    static func rate(isSonnet: Bool) -> String { "Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "") }
+
+    /// So many of a list by name, and then how many more there are.
+    static func some(_ items: [String]) -> String {
+        FitText.list(items.prefix(mostFiles) + (items.count > mostFiles ? ["\(items.count - mostFiles) more"] : []))
     }
 
     /// The most files of one kind that are said by name.
@@ -132,9 +118,7 @@ public enum EstimateText {
         items += not.unmeasured.prefix(mostFiles).map { "\(Takeoff.printed($0.path)) (\($0.why.rawValue))" }
         if not.unmeasured.count > mostFiles { items.append("\(not.unmeasured.count - mostFiles) more that could not be measured") }
         if !not.unnamed.isEmpty {
-            let more = not.unnamed.count - mostFiles
-            let named = not.unnamed.prefix(mostFiles).map { Takeoff.printed($0) } + (more > 0 ? ["\(more) more"] : [])
-            items.append("\(EstimateNumbers.many(not.unnamed.count, "file")) of the source that no part names (\(FitText.list(named)))")
+            items.append("\(EstimateNumbers.many(not.unnamed.count, "file")) of the source that no part names (\(some(not.unnamed.map { Takeoff.printed($0) })))")
         }
         if let nested = not.nested, nested >= 0.05 {
             items.append("agents that these agents launch themselves, which came to \(Whole.points(100 * nested))% of your past agents' own work")
@@ -142,6 +126,9 @@ public enum EstimateText {
         items.append("any use of the account outside this work")
         return "Not counted: " + (items.count == 1 ? items[0] : items.dropLast().joined(separator: ", ") + ", and " + items.last!) + "."
     }
+
+    /// One of the text's own sentences after words that lead it in.
+    static func opened(_ words: String) -> String { words.prefix(1).lowercased() + words.dropFirst() }
 
     /// A sentence of the layout inside one of the text's: no full stop, and no capital that only opened it.
     static func inSentence(_ words: String) -> String {

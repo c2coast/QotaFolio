@@ -19,8 +19,11 @@ struct SessionHabits: Sendable {
     static let mostAgents = 4.0
 
     init(_ runs: [Run], _ past: PastAgents) {
-        let stretches = Self.stretches(runs), alone = stretches.filter(\.isAlone)
-        requests = alone.count < Ladder.fewest ? nil : alone.map { Double($0.most - $0.fewest + 1) / min(Double($0.agents), Self.mostAgents) }.middle
+        let loops = Set(runs.lazy.filter { $0.kind == .main || $0.kind == .pane }.map(\.agent))
+        let stretches = Self.stretches(runs.filter { run in
+            (run.kind == .subagent || run.kind == .teammate) && run.opened == .launch && run.saysParent && run.parent.map { $0 == run.conversation || loops.contains($0) } ?? false
+        }), alone = stretches.filter(\.isAlone)
+        requests = alone.count < Ladder.fewest ? nil : alone.map { Double($0.requests) / min(Double($0.agents), Self.mostAgents) }.middle
         isTogether = stretches.count >= Ladder.fewest && 2 * (stretches.count - alone.count) > stretches.count
 
         let turns = runs.filter { $0.kind == .main && $0.requests > 0 }
@@ -39,16 +42,23 @@ struct SessionHabits: Sendable {
     private struct Stretch {
         let loop: String, isAlone: Bool
         var fewest: Int, most: Int, until: Date, agents: Int
+
+        /// The requests that the loop made meanwhile, with the one that read the last report.
+        var requests: Int { most - fewest + 1 }
     }
 
-    /// The stretches of every session and pane. A workflow's agents wake nobody, so they are in none. Two copies of the mod
-    /// each count a loop's requests from 0, so agents share a stretch when they overlap in the counts and in time.
-    private static func stretches(_ runs: [Run]) -> [Stretch] {
-        let loops = Set(runs.lazy.filter { $0.kind == .main || $0.kind == .pane }.map(\.agent))
-        let launches = runs.filter { run in
-            (run.kind == .subagent || run.kind == .teammate) && run.opened == .launch && run.parentAtStart != nil && run.parentAtEnd != nil
-                && run.parent.map { $0 == run.conversation || loops.contains($0) } ?? false
-        }
+    /// The requests that one loop made while these turns of its agents ran, and how many stretches they were. Nil when one of them
+    /// does not say the loop's count. `turns`: of launches, and of messages to those agents.
+    static func requests(around turns: [Run]) -> (made: Int, stretches: Int)? {
+        guard turns.allSatisfy(\.saysParent) else { return nil }
+        let stretches = stretches(turns)
+        return (stretches.reduce(0) { $0 + $1.requests }, stretches.count)
+    }
+
+    /// The stretches of these turns of agents, each of which says its loop's count. A workflow's agents wake nobody, so they are in
+    /// none. Two copies of the mod each count a loop's requests from 0, so agents share a stretch when they overlap in the counts
+    /// and in time.
+    private static func stretches(_ launches: [Run]) -> [Stretch] {
         var byLoop: [String: [Stretch]] = [:]
         for run in launches.sorted(by: { ($0.startedAt, $0.turn) < ($1.startedAt, $1.turn) }) {
             let loop = run.parent!, start = run.parentAtStart!, end = max(start, run.parentAtEnd!)
@@ -67,4 +77,9 @@ struct SessionHabits: Sendable {
         }
         return byLoop.keys.sorted().flatMap { byLoop[$0]! }
     }
+}
+
+private extension Run {
+    /// Whether it says its loop's requests at its start and at its end.
+    var saysParent: Bool { parent != nil && parentAtStart != nil && parentAtEnd != nil }
 }

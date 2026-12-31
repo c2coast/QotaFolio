@@ -14,16 +14,41 @@ struct World {
 
     func answer(_ takeoff: Takeoff) -> String {
         let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, at: now)
-        return EstimateText.text(estimate, accounts, hidden: hidden, readings: readings, askings: askings, record: record,
-                                 words: TimeWords(timeZone: zone, now: now), sessionWeek: sessionWeek)
+        return EstimateText.text(estimate, on: shown)
+    }
+
+    /// Two layouts of one work, the first and as changed. When only one of them says sizes, the one paragraph that says so.
+    func answer(_ takeoff: Takeoff, beside changed: Takeoff) -> String {
+        do {
+            return ComparisonText.text(try Comparison(of: takeoff, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, at: now), on: shown)
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    /// The estimate that a session made at a moment, asked for again now: as it stands while its work runs, or beside what the work took
+    /// when that has ended. It is made again from what had ended before that moment, because nothing keeps an estimate yet.
+    func answer(_ takeoff: Takeoff, since moment: Date, of loop: String, isOver: Bool) -> String {
+        var past = record
+        past.runs.removeAll { $0.endedAt > moment }
+        let before = runs.filter { $0.endedAt <= moment }
+        let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: before, record: past, at: moment)
+        return EstimateReadingText.text(KeptEstimate(estimate, loop: loop, runs: before), layout: takeoff, runs: runs, record: record, isOver: isOver, on: shown)
+    }
+
+    private var shown: EstimateAccounts {
+        EstimateAccounts(accounts, hidden: hidden, readings: readings, askings: askings, record: record,
+                         words: TimeWords(timeZone: zone, now: now), sessionWeek: sessionWeek)
     }
 
     // MARK: - The app's store
 
     /// The store as `qota usage` reads it, now, and the files a layout names as they lie on the disk. None is opened. It
     /// lists the accounts that the person hid too, because which those are is in the app's preferences and not in the store.
-    init(store: URL, naming paths: [String]) async throws {
-        let recorder = try Recorder(readingOnly: store), since = now.addingTimeInterval(-WorkRecord.window)
+    ///
+    /// - `moment`: when an estimate was made that is asked for again. The record then goes back to thirty days before it.
+    init(store: URL, naming paths: Set<String>, since moment: Date?) async throws {
+        let recorder = try Self.opened(store), since = min(now, moment ?? now).addingTimeInterval(-WorkRecord.window)
         guard case .held(let accounts) = try await recorder.accounts() else { EstimateTool.fail("\(store.path) holds no accounts\n") }
         self.accounts = accounts
         readings = try await recorder.recentReadings()
@@ -41,10 +66,18 @@ struct World {
             let world = try World(madeUp: record)
             return EstimateScore(runs: world.runs, agentRuns: world.record.runs)
         }
-        let recorder = try Recorder(readingOnly: record)
+        let recorder = try opened(record)
         let runs = try await recorder.runs(since: .distantPast), agentRuns = try await recorder.work(since: .distantPast).runs
         try recorder.close()
         return EstimateScore(runs: runs, agentRuns: agentRuns)
+    }
+
+    private static func opened(_ store: URL) throws -> Recorder {
+        do {
+            return try Recorder(readingOnly: store)
+        } catch {
+            EstimateTool.fail("\(store.path) did not open: \(error). The app's own store opens whether the app runs or not. A copy of its main file needs the -wal and -shm files beside it.\n")
+        }
     }
 
     private static func measured(_ path: String) -> NamedFiles.Found {
@@ -69,7 +102,10 @@ struct World {
     /// Every time in the file is in minutes before its `now`. An entry of `runs` with `agents` stands for so many alike, of
     /// which `atOnce` are out at the same time, each wave `apart` minutes after the one before. They are of the conversation `c`
     /// unless the entry names another.
-    init(madeUp file: URL) throws {
+    ///
+    /// `begun` is what came after: a moment, what each account reads then, and the runs since. It is read when an estimate is asked
+    /// for again, and no answer without that knows of it.
+    init(madeUp file: URL, isAskedAgain: Bool = false) throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let said = try decoder.decode(MadeUp.self, from: Data(contentsOf: file))
@@ -81,12 +117,7 @@ struct World {
             let account = Account(id: AccountID(one.name), provider: .anthropic, name: one.name, order: order, status: .connected, identity: nil)
             if one.hidden ?? false { hidden.append(account) } else { accounts.append(account) }
             if one.isSessions ?? false { sessionWeek = .resets(ResetTime(one.resets)) }
-            readings.append(one.readings.map { read in
-                var limits = [SentReading.Limit(kind: .week, used: read.week, resets: one.resets)]
-                if let fable = read.fable { limits.append(.init(kind: .modelWeek("Fable"), used: fable, resets: one.resets)) }
-                if let session = read.session { limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session, resets: one.sessionResets)) }
-                return SentReading(account: account.id, at: ago(read.ago), limits: limits)
-            })
+            readings.append(one.readings.map { one.read($0, at: now) })
             record.spend += one.spend.map { SpentMinute(at: ago($0.ago), week: ResetTime(one.resets), model: $0.model, dollars: $0.units) }
         }
         record.spend.sort { $0.at < $1.at }
@@ -99,6 +130,17 @@ struct World {
             }
         }.sorted { $0.endedAt < $1.endedAt }
         files = said.files.mapValues { $0 }
+        if isAskedAgain, let begun = said.begun { go(on: begun, said.accounts) }
+    }
+
+    /// Moves on to the moment that `begun` says.
+    private mutating func go(on begun: MadeUp.Begun, _ accounts: [MadeUp.Person]) {
+        now = begun.now
+        for (place, one) in accounts.enumerated() {
+            if let read = begun.readings[one.name] { readings[place].append(one.read(read, at: now)) }
+        }
+        record.readings = readings.map { $0.map(\.reading) }
+        runs = (runs + begun.runs.enumerated().flatMap { $1.runs("begun-\($0)", now: now) }).sorted { ($0.endedAt, $0.turn) < ($1.endedAt, $1.turn) }
     }
 
     private struct MadeUp: Decodable {
@@ -107,13 +149,22 @@ struct World {
         let accounts: [Person]
         let files: [String: NamedFiles.Found]
         let runs: [Runs], agentRuns: [Rows]
+        let begun: Begun?
 
+        struct Begun: Decodable { let now: Date, readings: [String: Person.Read], runs: [Runs] }
         struct Session: Decodable { let model: String, effort: String, context: Int }
         struct Person: Decodable {
             let name: String, hidden: Bool?, isSessions: Bool?, resets: Date, sessionResets: Date?
             let readings: [Read], spend: [Spend]
             struct Read: Decodable { let ago: Double, week: Double, fable: Double?, session: Double? }
             struct Spend: Decodable { let ago: Double, model: String, units: Double }
+
+            func read(_ read: Read, at now: Date) -> SentReading {
+                var limits = [SentReading.Limit(kind: .week, used: read.week, resets: resets)]
+                if let fable = read.fable { limits.append(.init(kind: .modelWeek("Fable"), used: fable, resets: resets)) }
+                if let session = read.session { limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session, resets: sessionResets)) }
+                return SentReading(account: AccountID(name), at: now.addingTimeInterval(-60 * read.ago), limits: limits)
+            }
         }
         struct Rows: Decodable { let agents: Int, model: String, effort: String?, ago: Double, minutes: Double, units: Double }
     }
@@ -127,9 +178,11 @@ struct World {
         /// Read afresh, written for five minutes, written for an hour, read from the cache, and output.
         let tokens: [Int]
         let answerChars: Int?, briefChars: Int?, parentAtStart: Int?, parentAtEnd: Int?
+        /// How the turn ended, an answer when nothing is said. `running` for one that has not.
+        let outcome: String?
         /// One message to so many of the agents after they had reported.
         let asked: Asked?
-        struct Asked: Decodable { let agents: Int, requests: Int, last: Int, tokens: [Int] }
+        struct Asked: Decodable { let agents: Int, requests: Int, last: Int, tokens: [Int], parentAtStart: Int?, parentAtEnd: Int? }
 
         func runs(_ name: String, now: Date) -> [Run] {
             let conversation = conversation ?? "c"
@@ -139,9 +192,9 @@ struct World {
                     Run(turn: "\(name)-\(k)-\(turn)", agent: isMain ? conversation : "\(name)-\(k)", conversation: conversation, parent: isMain ? nil : parent ?? conversation,
                         kind: Run.Kind(rawValue: kind)!, type: type, workflow: kind == "workflow" ? name : nil, background: background, opened: opened, whole: true,
                         model: model, effort: effort, startedAt: start.addingTimeInterval(60 * after), endedAt: start.addingTimeInterval(60 * (after + minutes)),
-                        outcome: .answer, requests: requests, first: first, last: last,
+                        outcome: outcome == "running" ? nil : outcome.flatMap(Run.Outcome.init) ?? .answer, requests: requests, first: first, last: last,
                         tokens: Run.Tokens(input: tokens[0], written5m: tokens[1], written1h: tokens[2], read: tokens[3], output: tokens[4]), answerChars: answerChars,
-                        parentAtStart: turn == 0 ? parentAtStart : nil, parentAtEnd: turn == 0 ? parentAtEnd : nil, briefChars: turn == 0 ? briefChars : nil)
+                        parentAtStart: turn == 0 ? parentAtStart : asked?.parentAtStart, parentAtEnd: turn == 0 ? parentAtEnd : asked?.parentAtEnd, briefChars: turn == 0 ? briefChars : nil)
                 }
                 let launch = run(0, Run.Opened(rawValue: opened)!, requests, first, last, tokens, after: 0)
                 guard let asked, k < asked.agents else { return [launch] }

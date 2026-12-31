@@ -14,6 +14,8 @@ struct OneAgent: Sendable {
     let carries: Double?, reads: Double?
 
     var whole: Double { work + (carries ?? 0) + (reads ?? 0) }
+    /// What it is given beside its brief, as far as it is known.
+    var beside: Double { (carries ?? 0) + (reads ?? 0) }
 
     /// The most tokens of either that count: a context holds no more.
     static let mostTokens = 200_000.0

@@ -7,6 +7,10 @@ import Foundation
 /// The whole engine in one place reads: `takeoff/` is what goes in, `rates/` is what the person's record says of agents and
 /// sessions, and how far its past bodies of work fell from that, `price/` is the arithmetic of a line, and `Estimator` puts
 /// the three together. `EstimateScore` says how near all of it comes on a record.
+///
+/// An estimate is asked for again in three ways. `Comparison` sets a second layout of the same work beside the first. What is kept of
+/// one is a `KeptEstimate`, `EstimateWork` finds the runs that are its work, and `EstimateReading` says it anew while they run.
+/// When they have ended it lies beside what they took, and `EstimateAccount` is what is learned from that.
 public struct Estimate: Sendable {
     public let at: Date
     /// The layout, with the lines that the program added.
@@ -14,12 +18,17 @@ public struct Estimate: Sendable {
     /// One for each line, in the layout's order, the added ones last.
     public let lines: [Sized]
     let notCounted: NotCounted
+    /// The session that asked, when it is known.
+    let session: CallingSession?
     /// What past bodies of work say of the level and the range.
     let learned: Learned
     /// How many of the bodies that set the range were held by one made that way.
     let held: Int
     /// How many times the likely figure each of the draws takes.
     let misses: [Double]
+
+    /// The models that do any of it.
+    var families: Set<FanOut.Family> { Set(lines.flatMap { ($0.likely ?? [:]).keys }) }
 
     public struct Sized: Sendable {
         public let line: LineID
@@ -51,12 +60,12 @@ public struct Estimate: Sendable {
     /// One agent from the ladder.
     public struct OnAgents: Sendable {
         let family: FanOut.Family, effort: FanOut.Effort
-        /// How many agents of the line have ended, when the figure stands on them.
-        public let ran: Int
-        let usual: UsualAgent?
+        let usual: UsualAgent
         /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs. The level that
         /// past bodies of work set, and what is allowed for a size, are in each of its amounts.
-        let given: OneAgent?
+        let given: OneAgent
+        /// What it carries and reads adds to one agent, at the middle count.
+        let beside: Double
         /// How many usual agents one is taken as at the middle count, and whether its briefs say so, at any count, and not the
         /// layout's own size.
         let times: Double, isFromBriefs: Bool

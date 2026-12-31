@@ -1,8 +1,8 @@
 import Foundation
 
 /// How far this person's past bodies of work fell from what the engine would have said of them. A body's miss is what its
-/// agents took over what the rung `kind` says of them from only the agents that had ended before its first one started. A
-/// body with an agent that the rung could not size then has none.
+/// agents took over what the usual agents say of them from only the agents that had ended before its first one started. A
+/// body with an agent that nothing could size then has none.
 struct PastMisses: Sendable {
     /// How many agents a body or a layout has. Small bodies are mostly short lookups and miss by more, so each kind has a
     /// range of its own.

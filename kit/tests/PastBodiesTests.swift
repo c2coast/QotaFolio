@@ -68,18 +68,6 @@ struct PastBodiesTests {
         #expect(isNear(try estimate.units(.later), 3.2144 * 1.0045 / 23.036))
     }
 
-    /// Before any has ended, one of size 3 is 3 × 0.8036 × 0.5 × 0.8 = 0.96432. After one that took 3 units it is nine parts of that and
-    /// one of what was said: 2.796432. What an agent took is levelled by nothing.
-    @Test func `after one agent of the line has ended the level is on what was said before`() throws {
-        var world = Self.half
-        world.runs.append(EstimateWorld.run("ended", "ended", .subagent, .launch, parent: "c", "claude-opus-5-6", "xhigh", type: nil, at: -40, minutes: 6, requests: 20,
-                                            context: (20_000, 77_000), tokens: EstimateWorld.units(3), outcome: .answer, session: nil))
-        let layout = try EstimateWorld.layout(EstimateWorld.builders(7, #", "size": {"assumed": 3, "why": "three scenes each"}"#))
-        #expect(isNear(try world.estimate(layout).one("builders"), 0.96432))
-        world.ran = ["builders": ["ended"]]
-        #expect(isNear(try world.estimate(layout).one("builders"), 2.796432))
-    }
-
     /// Three agents of 1 unit where the usual one is 1 miss by nothing, and the level is 1. An agent of 100 units moves the usual one to
     /// 110/11 = 10 when it ended a minute before the body began. The body then took a tenth, and of eleven values the middle one is
     /// 2^−0.1. When it ended a minute after, it is none of the body's past.

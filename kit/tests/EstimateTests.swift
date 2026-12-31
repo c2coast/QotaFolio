@@ -135,6 +135,25 @@ struct EstimateTests {
         #expect(!estimate.lines.contains { $0.line == .later })
     }
 
+    /// At an eighth, eight builders are asked 0.8036 later, and three checkers, 3 × 0.8036 = 2.4108, are asked 0.30135. What goes back
+    /// to the checkers is a line of its own, of two messages at 0.2009. So the builders keep their 0.8036, the checkers lose their
+    /// 0.30135, and the messages bring none.
+    @Test func `what is sent back to one line leaves the others what they are asked later`() throws {
+        var world = EstimateWorld()
+        for asked in 0..<10 {
+            world.agents(1)
+            if asked < 5 { world.turn(.message, taking: 0.2009) }
+        }
+        world.account("Personal")
+        let checkers = EstimateWorld.line("checkers", #""model": "opus", "effort": "high", "count": {"counted": 3}"#)
+        let back = EstimateWorld.line("sent back", #""model": "opus", "effort": "high", "count": {"stated": 2}, "again": "checkers""#)
+        #expect(isNear(try world.estimate(EstimateWorld.layout(EstimateWorld.builders(8), checkers)).units(.later), 1.10495))
+        let layout = try EstimateWorld.layout(EstimateWorld.builders(8), checkers, back), estimate = world.estimate(layout)
+        #expect(isNear(try estimate.units(.later), 0.8036))
+        #expect(isNear(try estimate.units("sent back"), 0.4018))
+        #expect(world.said(layout).contains { $0.hasSuffix("What goes back to checkers is a part of its own, and not in this one.") })
+    }
+
     /// On a Haiku that holds 150,000 tokens every request costs five times as much: 0.01 a million read, so 0.0015, 0.2 for an hour's
     /// write of 2,000, 0.0004, and 0.5 for 500 said, 0.00025. That is 0.00215, and 0.01075 at five times.
     @Test func `a session on Haiku above a hundred thousand tokens`() throws {
