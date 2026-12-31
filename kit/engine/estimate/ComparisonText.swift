@@ -210,7 +210,7 @@ public enum ComparisonText {
             if a > 0, b > 0 {
                 let apart = EstimateNumbers.factor(max(a, b) / min(a, b))
                 stands.append("Without what is the same in both, the two " + (apart == "1" ? "come to about the same." : "stand \(apart) times apart."))
-                if on.canTurn { stands.append("Their ranges overlap at that distance, so the order can come out the other way round.") }
+                if on.canTurn { stands.append("At that distance the order can still come out the other way round.") }
             } else {
                 stands.append((b > 0 ? "The first has nothing that the work as changed does not have" : "As changed has nothing that the first does not have")
                     + ", and \(on.canTurn ? "is likely to have " : "")less of it.")
@@ -282,7 +282,7 @@ public enum ComparisonText {
             }
             if !unmeasured.isEmpty { said.append("In no figure: \(EstimateText.some(unmeasured)).") }
             let isSonnet = Side.allCases.contains { comparison[$0].families.contains(.sonnet) }
-            return said + EstimateBodies(comparison.first).said(beside: EstimateBodies(comparison.changed)) + (isSonnet ? [FitText.sonnetRate] : [])
+            return said + EstimateRange(comparison.first).beside(EstimateRange(comparison.changed)).said + (isSonnet ? [FitText.sonnetRate] : [])
         }
     }
 }

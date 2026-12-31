@@ -52,7 +52,7 @@ struct ComparisonOnAccount {
         }
     }
 
-    /// The range of what only this side has, by the draws of its own estimate. What the other has of the same work is taken from every
+    /// The range of what only this side has, as far as usual agents miss, by the draws of its own numbers not known yet. What the other has of the same work is taken from every
     /// draw, so an end is under nothing where a number not known yet can come out below the other's.
     private func range(_ side: Side) -> ClosedRange<Double> {
         let lines = comparison.pairs.filter { !comparison.isSame($0) }.flatMap { pair -> [(likely: [FanOut.Family: Double], drawn: [FanOut.Family: [Double]])] in
@@ -62,7 +62,7 @@ struct ComparisonOnAccount {
             let common = own < other ? likely : self[side.other].estimate.lines[there].likely ?? [:]
             return [line, (common.mapValues { -$0 }, [:])]
         }
-        return self[side].share.whole(lines, times: self[side].estimate.misses, of: .week)?.range ?? 0...0
+        return self[side].share.whole(lines, times: comparison.missesOfAgents, of: .week)?.range ?? 0...0
     }
 
     /// Whether the ranges of what each side has alone overlap. While they do, the order can come out the other way round. Where neither

@@ -5,7 +5,7 @@ import Foundation
 /// `EstimateOnAccount` turns it into shares of an account's limits, and `EstimateText` says it.
 ///
 /// The whole engine in one place reads: `takeoff/` is what goes in, `rates/` is what the person's record says of agents and
-/// sessions, and how far its past bodies of work fell from that, `price/` is the arithmetic of a line, and `Estimator` puts
+/// sessions, and how far its past bodies of work and its past estimates fell from what was said of them, `price/` is the arithmetic of a line, and `Estimator` puts
 /// the three together. `EstimateScore` says how near all of it comes on a record.
 ///
 /// An estimate is asked for again in three ways. `Comparison` sets a second layout of the same work beside the first. What is kept of
@@ -20,10 +20,8 @@ public struct Estimate: Sendable {
     let notCounted: NotCounted
     /// The session that asked, when it is known.
     let session: CallingSession?
-    /// What past bodies of work say of the level and the range.
+    /// What past bodies of work and past estimates say of the level and the range.
     let learned: Learned
-    /// How many of the bodies that set the range were held by one made that way.
-    let held: Int
     /// How many times the likely figure each of the draws takes.
     let misses: [Double]
 

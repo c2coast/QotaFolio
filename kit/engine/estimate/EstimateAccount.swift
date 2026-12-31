@@ -9,6 +9,9 @@ import Foundation
 public struct EstimateAccount: Sendable, Equatable {
     /// The lines of agents and of messages, in the layout's order.
     public let lines: [Line]
+    /// What the whole says to the next estimates. Nil when it teaches nothing: when the loop launched no agent for it, when an agent of it still
+    /// runs or it was quiet for less than ten minutes, because that is a part of its work, and when nothing was said of what can be held here.
+    public let ended: EndedEstimate?
 
     public struct Line: Sendable, Equatable {
         /// The line's place in the kept estimate.
@@ -32,7 +35,8 @@ public struct EstimateAccount: Sendable, Equatable {
         }
     }
 
-    init(_ work: EstimateWork) {
+    private init(_ work: EstimateWork, _ turns: OwnTurns?, at now: Date) {
+        ended = Self.ended(work, turns, at: now)
         let alike = Set(work.alike.joined())
         lines = work.kept.lines.enumerated().compactMap { place, line in
             guard let agents = line.agents else { return nil }
@@ -42,10 +46,31 @@ public struct EstimateAccount: Sendable, Equatable {
         }
     }
 
+    /// A line that never ran stays in what was said, and what the loop launched past the lines is in what it took: both are the layout's own
+    /// miss. In neither are a line with no figure, what the session did itself, and its own turns when they are not known.
+    private static func ended(_ work: EstimateWork, _ turns: OwnTurns?, at now: Date) -> EndedEstimate? {
+        let launched = (work.ofLine.joined() + work.inNoPart).contains { !$0.isMessage && $0.parent == work.kept.loop }
+        guard launched, let since = work.quietSince, now.timeIntervalSince(since) >= PastBody.quiet else { return nil }
+        func units(_ work: EstimateReading.Work) -> Double { work.values.reduce(0, +) }
+        var said = 0.0, took = units(EstimateWork.took(work.inNoPart))
+        for (place, line) in work.kept.lines.enumerated() {
+            guard let likely = line.likely, line.who != .ownWork else { continue }
+            if line.who == .ownTurns {
+                guard let turns else { continue }
+                took += units(turns.work)
+            } else {
+                took += units(EstimateWork.took(work.ofLine[place]))
+            }
+            said += units(likely)
+        }
+        return EndedEstimate(endedAt: since, said: said, took: took, ends: work.kept.ends)
+    }
+
     /// What the runs until `now` say of an estimate.
     ///
     /// - `runs` and `rows`: from thirty days before it was made.
     public init(of kept: KeptEstimate, runs: [Run], rows: [AgentRun], at now: Date) {
-        self.init(EstimateWork(kept, runs: runs, rows: rows, isOver: true, at: now))
+        let work = EstimateWork(kept, runs: runs, rows: rows, isOver: true, at: now)
+        self.init(work, OwnTurns(work, runs), at: now)
     }
 }

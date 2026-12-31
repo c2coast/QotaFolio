@@ -9,6 +9,9 @@ public struct Comparison: Sendable {
     let first: Estimate, changed: Estimate
     /// The first's lines in its order, then those that only the changed one has.
     let pairs: [Pair]
+    /// How many times the likely figure each draw takes when usual agents alone miss. What no plan knew of a work falls on both layouts
+    /// of it, so it says nothing of their order.
+    let missesOfAgents: [Double]
     private let estimator: Estimator
 
     enum Side: CaseIterable {
@@ -26,11 +29,13 @@ public struct Comparison: Sendable {
     ///
     /// - `files`: what the caller measured at the paths of both.
     /// - `runs` and `record`: of the thirty days before `now`.
+    /// - `ended`: this person's earlier estimates whose work has ended. Empty when none is kept.
     public init(
-        of first: Takeoff, beside changed: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, at now: Date
+        of first: Takeoff, beside changed: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], at now: Date
     ) throws(Unlike) {
         if let unlike = Unlike(first, changed) { throw unlike }
-        estimator = Estimator(files, session, runs, record, at: now)
+        estimator = Estimator(files, session, runs, record, ended, at: now)
+        missesOfAgents = Draws.misses(estimator.learned.ofAgents)
         (self.first, self.changed) = (estimator.estimate(first), estimator.estimate(changed))
         pairs = Self.pairs(self.first.takeoff, self.changed.takeoff)
     }

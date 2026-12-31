@@ -211,10 +211,10 @@ struct EstimateTests {
 
     // MARK: - The range
 
-    /// The whole is 6.8948 units, 1.379 percent of a week where a point costs 5. Half of it is 0.69 and twice 2.76.
-    @Test func `one layout is priced the same twice, from half to twice`() throws {
+    /// The whole is 6.8948 units, 1.379 percent of a week where a point costs 5. From 0.317 to 3.46 times are 0.437 and 4.77.
+    @Test func `one layout is priced the same twice`() throws {
         let world = EstimateWorld.worked(), layout = try EstimateWorld.layout(EstimateWorld.builders())
         #expect(world.text(layout) == world.text(layout))
-        #expect(world.said(layout)[3].hasPrefix("Weekly, takes about 1.4% (0.7 to 2.8%)."))
+        #expect(world.said(layout)[3].hasPrefix("Weekly, takes about 1.4% (0.4 to 5%)."))
     }
 }

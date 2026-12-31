@@ -30,8 +30,8 @@ struct ComparisonTests {
     static let whether = "Whether both layouts do the same work, and how large each part is, is their own word. No past work tests that."
 
     /// Drawn here is 6 × 20 requests × 0.066 × 0.8 = 6.336 units, 1.267 percent. Six builders are 3.8573, 0.771, and the checker 0.6429, 0.129. The
-    /// session's own turns are 0.3282 for one agent, 0.066 percent, and 1.2696 for seven, 0.254. The wholes are 7.3071 and 5.7698: 1.461 percent, from 0.731 to
-    /// 2.923, and 1.154, from 0.577 to 2.308, and the one is 0.79 of the other. What differs is 6.336 against 3.8573 + 0.9414 =
+    /// session's own turns are 0.3282 for one agent, 0.066 percent, and 1.2696 for seven, 0.254. The wholes are 7.3071 and 5.7698: 1.461 percent, from 0.463 to
+    /// 5.06, and 1.154, from 0.366 to 3.99, and the one is 0.79 of the other. What differs is 6.336 against 3.8573 + 0.9414 =
     /// 4.7987, 1.32 times. At size 4.6 the first is 4.6 × 1.056 + 0.9711 = 5.8287, still the dearer by 0.0589, and at 4.5 it is 5.7231,
     /// cheaper by 0.0467. A request leaves 1,500 tokens in the context: 0.8 × 6 × 20 × 1,500 = 144,000.
     @Test func `the worked case, whole`() throws {
@@ -39,12 +39,12 @@ struct ComparisonTests {
         #expect(try Self.text([Self.drawnHere, Self.checker], [builders, Self.checker]) == """
         QotaFolio's comparison at Mon 28 Dec 14:02 (Europe/London): seven stories, as first laid out and as changed. Each percent is a share of Personal's week.
 
-                                             first                 as changed
-          drawn here, this session           1.3%                  none
-          builders, 6 Opus agents at high    none                  0.8%
-          checker, 1 Opus agent at high      0.1%                  0.1%                  the same
-          This session's own turns           0.1%                  0.3%
-          The whole                          1.5% (0.7 to 2.9%)    1.2% (0.6 to 2.3%)
+                                             first               as changed
+          drawn here, this session           1.3%                none
+          builders, 6 Opus agents at high    none                0.8%
+          checker, 1 Opus agent at high      0.1%                0.1%                the same
+          This session's own turns           0.1%                0.3%
+          The whole                          1.5% (0.5 to 5%)    1.2% (0.4 to 4%)
 
         Weekly, 95% is left until Fri 13:00, so either fits.
 
@@ -53,12 +53,11 @@ struct ComparisonTests {
           Only as changed: builders, 6 Opus agents at high, each draws one story.
           This session makes about 4 requests while agents run in the first, and about 16 as changed.
 
-        As changed comes to about 0.8 of the first. Without what is the same in both, the two stand 1.3 times apart. Their ranges overlap at that distance, so the order can come out the other way round.
+        As changed comes to about 0.8 of the first. Without what is the same in both, the two stand 1.3 times apart. At that distance the order can still come out the other way round.
         The order turns round once "drawn here" is 4.5 of your usual agent or less, where the layout says 6.
         \(Self.ownRequests) What that work leaves in this session's context, about 144 thousand tokens, is re-read by every later request here, and no figure has it.
         \(Self.whether)
-        In the first, the range is from half to twice the likely figure. That width is fixed, because no past body of work of yours of one or two agents can be held against earlier work yet.
-        As changed, the range is from half to twice the likely figure. That width is fixed, because no past body of work of yours of three agents or more can be held against earlier work yet. For work that a session does itself, a range like this is not tested.
+        The range is from 0.3 to 3.5 times the likely figure, which is meant as its middle. Much of that width is what a layout leaves out or guesses: agents that no part has, a number not known, a part that never runs. That is a fixed start, because none of your estimates can be held against its work yet. The rest of the width is how far usual agents miss, taken as half to twice, because no past body of work of yours of three agents or more can be held against earlier work yet. For work that a session does itself, a range like this is not tested.
         How large an agent is, is the layout's own judgement. Such judgements ran high where they were tested, and the figure allows for that.
         """)
     }
@@ -85,7 +84,7 @@ struct ComparisonTests {
     @Test func `agents on both sides`() throws {
         let said = try Self.said([Self.agents("builders", "draws one story", 7, EstimateWorld.size(1))], [Self.agents("pairs", "draws two stories", 3, EstimateWorld.size(2))])
         #expect(said.contains("As changed comes to about 0.8 of the first. Without what is the same in both, the two stand 1.3 times apart."
-            + " Their ranges overlap at that distance, so the order can come out the other way round."))
+            + " At that distance the order can still come out the other way round."))
         #expect(said.contains(#"The order turns round once "builders" is 0.7 of your usual agent or less, where the layout says 1."#))
     }
 
@@ -197,7 +196,7 @@ struct ComparisonTests {
     @Test(arguments: [[agents("builders", "builds", 20), between("fixers", 0, 10)], [between("builders", 20, 30)]])
     func `what is the same in both does not narrow the range of what differs`(first: [String]) throws {
         let said = try Self.said(first, [Self.agents("builders", "builds", 20), Self.agents("reviewer", "reviews", 1)])
-        #expect(said.contains { $0.hasSuffix("Without what is the same in both, the two stand 5.1 times apart. Their ranges overlap at that distance, so the order can come out the other way round.") })
+        #expect(said.contains { $0.hasSuffix("Without what is the same in both, the two stand 5.1 times apart. At that distance the order can still come out the other way round.") })
     }
 
     /// From 0 to 10 are 5 at the middle. Four are fewer than that and five as many, and yet none to three may come. Against 6 the 0 to 2
@@ -267,7 +266,7 @@ struct ComparisonTests {
         let itself = #"{"id": "drawn here", "does": "draws a story", "session": {}}"#
         let said = try Self.said([itself, Self.agents("builders", "draws one story", 3)], [Self.agents("builders", "draws one story", 6)])
         #expect(said.contains { $0.hasPrefix("drawn here, this session ") && $0.contains(" not known ") && $0.hasSuffix(" none") })
-        #expect(said.contains { $0.hasPrefix("The whole ") && $0.contains(#"0.7% (0.3 to 1.3%) without "drawn here""#) && $0.hasSuffix("1.2% (0.6 to 2.4%)") })
+        #expect(said.contains { $0.hasPrefix("The whole ") && $0.contains(#"0.7% (0.2 to 2.3%) without "drawn here""#) && $0.hasSuffix("1.2% (0.4 to 4%)") })
         #expect(said.contains(#"Which takes less is not said, because "drawn here" has no figure: the layout does not say how large this session's own work is."#))
         #expect(said.contains("Weekly, 95% is left until Fri 13:00, so what is counted of either fits."))
         #expect(!said.contains { $0.hasPrefix("As changed comes") })

@@ -59,11 +59,11 @@ public struct EstimateScore {
             guard let usual = ladder.said(of: work.agents, endedIn: since..<now), let projection = projection(work.agents, since..<now),
                   work.took > 0, usual > 0, projection > 0 else { return nil }
             let known = bodies.prefix { now.timeIntervalSince($0.endedAt) >= PastBody.quiet }
-            let learned = PastMisses(known, ladder, since: since).learned(for: Double(work.agents.count), at: now)
+            let learned = PastMisses(known, ladder, since: since).learned(with: [], at: now)
             return Past(
                 took: work.took, isNested: work.isNested, mix: work.agents.map { "\(ModelName($0.model).short) \($0.effort?.rawValue ?? "")" }.sorted(),
                 said: [.projection: Said(likely: projection, range: 1 / Projection.higher...Projection.higher), .usual: Said(likely: usual, range: 0.5...2),
-                       .engine: Said(likely: usual * learned.level, range: learned.range)])
+                       .engine: Said(likely: usual * learned.level, range: learned.ofAgents.ends)])
         }
 
         /// What the text of `FitText` stands on, from the same past agents that the engine has.
@@ -104,7 +104,7 @@ public struct EstimateScore {
 
         \(Way.projection.rawValue): the mean of the latest agents of the model at the effort, with three times that as the top and a third of it as the bottom.
         \(Way.usual.rawValue): what the engine says with nothing learned from past bodies of work, from half to twice.
-        \(Way.engine.rawValue): the same at the level, and with the range, that past bodies of work set.
+        \(Way.engine.rawValue): the same at the level, and with the range, that past bodies of work set. An estimate's own range is wider, by what a layout leaves out or guesses, which no past work says.
         """
 
     private struct Column: Sendable {

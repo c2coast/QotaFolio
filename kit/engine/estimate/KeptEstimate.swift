@@ -105,7 +105,7 @@ private extension Estimate {
         let figured = lines.filter { $0.likely != nil }
         func sum(_ work: [FanOut.Family: Double]) -> Double { work.values.reduce(0, +) }
         let likely = figured.reduce(0) { $0 + sum($1.likely!) }
-        guard likely > 0 else { return learned.range }
+        guard likely > 0 else { return learned.ofLayout.ends }
         var draws = Array(repeating: 0.0, count: Draws.count)
         for line in figured {
             guard let drawn = line.spread?.drawn, !drawn.isEmpty else {
