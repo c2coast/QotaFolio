@@ -63,10 +63,14 @@ nonisolated extension Recorder {
         var new: [(loop: String, said: KeptEstimate)] = []
     }
 
-    /// The estimates with their loop, oldest first.
+    /// The rows that are open or that go after thirty days, a few dozen at most, in the words of the index `estimateUnsettled`. A read says it beside its own condition, because SQLite takes a
+    /// partial index only where the read says the index's condition word for word. Else it reads the whole table, and says nothing.
+    private static let unsettled = "(loop IS NOT NULL OR took IS NULL)"
+
+    /// The estimates with their loop, oldest first. The plus keeps SQLite from reading the whole table in the order of its numbers to save the sorting of a few rows.
     static func openEstimates(_ db: Database) throws -> [EstimateRow] {
         guard try db.tableExists("estimate") else { return [] }
-        return try Row.fetchAll(db, sql: "SELECT * FROM estimate WHERE loop IS NOT NULL ORDER BY number").compactMap(estimate)
+        return try Row.fetchAll(db, sql: "SELECT * FROM estimate WHERE loop IS NOT NULL AND \(unsettled) ORDER BY +number").compactMap(estimate)
     }
 
     /// The latest that the next ones learn from, up to so many. They are looked for from the newest back, so the table is not read whole.
@@ -114,7 +118,7 @@ nonisolated extension Recorder {
     /// Inside the write that keeps a post's runs, and deletes those of thirty days before: each estimate that was made longer ago is settled with what it took when
     /// that was last worked out, and deleted when it has none. So nobody has to ask for an estimate for the last ones to go.
     static func settleEstimates(at now: Date, _ db: Database) throws {
-        let old = try Row.fetchAll(db, sql: "SELECT * FROM estimate WHERE at < ? AND (loop IS NOT NULL OR took IS NULL)", arguments: [now.timeIntervalSince1970 - EstimateRow.kept])
+        let old = try Row.fetchAll(db, sql: "SELECT * FROM estimate WHERE at < ? AND \(unsettled)", arguments: [now.timeIntervalSince1970 - EstimateRow.kept])
         for row in old.compactMap(estimate) {
             if row.took == nil {
                 try db.execute(sql: "DELETE FROM estimate WHERE number = ?", arguments: [row.number])

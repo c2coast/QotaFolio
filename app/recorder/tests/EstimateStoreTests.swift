@@ -128,6 +128,27 @@ struct EstimateStoreTests {
         #expect(try await recorder.db.read { try Recorder.estimate(5, $0) } == .some(nil))
     }
 
+    /// SQLite takes a partial index only where a read says the index's condition in its own words, and else reads the whole table without a word. A settled row is there for good.
+    @Test("The two reads of unsettled rows find them by their index and never read the whole table")
+    func plans() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store)
+        let run = try await recorder.db.write { db in
+            var run: [String] = []
+            db.trace { event in
+                if case .statement(let statement) = event { run.append(statement.expandedSQL) }
+            }
+            defer { db.trace(options: [], nil) }
+            _ = try Recorder.openEstimates(db)
+            try Recorder.settleEstimates(at: t, db)
+            return run.filter { $0.hasPrefix("SELECT * FROM estimate ") }
+        }
+        #expect(run.count == 2)
+        for sql in run {
+            let plan = try await recorder.db.read { try Row.fetchAll($0, sql: "EXPLAIN QUERY PLAN \(sql)").map { $0["detail"] as String } }
+            #expect(plan.first?.contains("USING INDEX estimateUnsettled") == true, "\(sql)\n\(plan.joined(separator: "\n"))")
+        }
+    }
+
     // MARK: - A request, from the store to the store
 
     static let layout = #"{"layout": {"name": "one job", "lines": [{"id": "builder", "does": "builds it", "agents": {"model": "opus", "effort": "high", "count": {"counted": 1}}}]}}"#
@@ -199,7 +220,7 @@ struct EstimateStoreTests {
         #expect(try await recorder.db.read { try Recorder.schema.appliedMigrations($0) } == ["1", "2", "3", "4", "5", "6", "7"])
         #expect(try await recorder.db.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == version)
         var after = try await recorder.db.read(RunStoreTests.contents)
-        #expect(after.removeValue(forKey: "estimate") != nil && after.removeValue(forKey: "sqlite_sequence") != nil)
+        #expect(after.removeValue(forKey: "estimate") != nil && after.removeValue(forKey: "estimateUnsettled") != nil && after.removeValue(forKey: "sqlite_sequence") != nil)
         #expect(after == before && before.count > 12)
         #expect(try await recorder.db.read { try $0.columns(in: "estimate").map { "\($0.name) \($0.type)\($0.isNotNull ? " NOT NULL" : "")" } }
             == ["number INTEGER", "at REAL NOT NULL", "loop TEXT", "said TEXT NOT NULL", "overAt REAL", "took TEXT"])
@@ -208,7 +229,7 @@ struct EstimateStoreTests {
         try recorder.close()
     }
 
-    /// A table of that name stands already, so the migration's one statement fails.
+    /// A table of that name stands already, so the migration's first statement fails.
     @Test("A seventh migration that fails leaves the store as it was")
     func fails() async throws {
         let (file, _) = try await sixth()

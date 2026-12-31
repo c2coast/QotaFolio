@@ -384,15 +384,15 @@ public nonisolated final class Recorder: Sendable {
                 CREATE INDEX runByEnd ON run (endedAt);
                 """)
         }
-        // An estimate of work and what the work took, which Kit's `EstimateRow` says column by column, and Estimates.swift writes. It names
-        // no account and holds no word of the work. With AUTOINCREMENT a number that a Claude holds never comes to mean another estimate.
+        // An estimate of work and what it took, as Kit's `EstimateRow` says column by column. It names no account and holds no word of the work. With AUTOINCREMENT a
+        // number that a Claude holds never comes to mean another estimate. By the index a post's write finds the few unsettled rows without reading the whole table.
         migrator.registerMigration("7") { db in
             try db.execute(sql: """
                 CREATE TABLE estimate (
                   number INTEGER PRIMARY KEY AUTOINCREMENT,
-                  at REAL NOT NULL, loop TEXT, said TEXT NOT NULL,
-                  overAt REAL, took TEXT
+                  at REAL NOT NULL, loop TEXT, said TEXT NOT NULL, overAt REAL, took TEXT
                 ) STRICT;
+                CREATE INDEX estimateUnsettled ON estimate (at) WHERE loop IS NOT NULL OR took IS NULL;
                 """)
         }
         return migrator
