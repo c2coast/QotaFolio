@@ -1,5 +1,6 @@
 import { present, pure } from "./pure.mjs";
 import { rules } from "./walls-deck.mjs";
+import { window } from "./walls-views.mjs";
 
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, what a person reads when one
 // fails, the presses that add, reconnect and remove an account, and the vault that keeps what a sign-in brings. walls.mjs
@@ -8,7 +9,7 @@ export const signin = [
   {
     folder: "app/accounts/lifecycle/",
     imports: ["Foundation", "Kit", "Observation"],
-    importFix: "Adding, reconnecting and removing an account is done through what the runtime hands in: the list, the polling, the vault, the browser, a clock and each provider's sign-in. The views in Sources/QotaFolioKit/AddAccount/ draw its steps, and app/recorder/ keeps the list.",
+    importFix: "Adding, reconnecting and removing an account is done through what the runtime hands in: the list, the polling, the vault, the browser, a clock and each provider's sign-in. The views in app/views/signin/steps/ draw its steps, and app/recorder/ keeps the list.",
     calls: [
       ...pure("Adding, reconnecting and removing an account"),
       { call: "the Keychain", pattern: /\bKeychainTokenStore\b|\bCredentialItemStore\b|\bitemStore\b/g, fix: "The vault keeps the sign-ins. Ask it for performStore, or for deleteTokens." },
@@ -39,9 +40,25 @@ export const signin = [
   },
   {
     folder: "app/views/signin/",
-    imports: ["Foundation"],
-    importFix: "What a person reads of a failed sign-in is words and a wait, worked out from the failure and the moment. The step that shows them is the old tree's.",
-    calls: pure("What a person reads of a failed sign-in"),
+    imports: ["Foundation", "Kit"],
+    importFix: "What a person reads and hears of a sign-in is words and a wait, worked out from the step, Kit's provider and the moment. The views that show and say them are in app/views/signin/steps/.",
+    calls: pure("What a person reads and hears of a sign-in"),
+  },
+  {
+    folder: "app/views/signin/steps/",
+    imports: ["AppKit", "Kit", "SwiftUI"],
+    importFix: "The steps of a sign-in draw what the flow says, in Kit's design values, and hand each press back to it. AppKit is for the clipboard, which takes the code. They need nothing else.",
+    calls: [
+      { call: "the Mac's clock", pattern: present, fix: "A step reads the time from the app's clock, `appClock` in the environment, which a stage moves." },
+      ...pure("A step of a sign-in").filter(({ call }) => call !== "Date()"),
+      window,
+    ],
+  },
+  {
+    folder: "app/views/signin/surfaces/",
+    imports: ["Observation", "SwiftUI"],
+    importFix: "A sign-in's two surfaces are the panel and the sheet on Settings: what each has to know of the other to say who has the sign-in, and the sheet's view. The steps they show are in app/views/signin/steps/.",
+    calls: [...pure("A surface of a sign-in"), window],
   },
   {
     folder: "app/views/signin/place/",
