@@ -34,7 +34,7 @@ public enum FitText {
         let projection = Projection(of: launch, for: (accounts + hidden).filter { $0.provider == .anthropic }, from: record)
 
         // The listed accounts that have a figure.
-        let known = listed.filter { projection.points[$0.id] != nil }
+        let known = listed.filter { projection.taken[$0.id] != nil }
 
         var lines = [made + " Each percent is a share of that limit.", ""]
         for account in listed {
@@ -68,9 +68,9 @@ public enum FitText {
         let limits = AccountNow.order(newest?.limits ?? []).filter { limit in
             limit.kind == .week || limit.kind == .session || launch.groups.contains { $0.family.isCounted(by: limit.kind) }
         }
-        let week = projection.takes(of: .week, on: account)
+        let week = projection.taken[account]?.percent(of: .week)
         let rows = limits.map { limit in
-            let takes = projection.takes(of: limit.kind, on: account)
+            let takes = projection.taken[account]?.percent(of: limit.kind)
             return row(limit.kind, takes: takes, read: limit, words, isUnmeasured: limit.kind == .session && takes == nil && week != nil)
         }
         return limits.contains { $0.kind == .week } ? rows : [row(.week, takes: week, read: nil, words)] + rows
@@ -133,7 +133,7 @@ public enum FitText {
     /// Each group's share of the launch on the first account that has a figure, when there are several groups. Another
     /// account's prices give other shares.
     private static func shares(_ projection: Projection, on account: Account) -> [String] {
-        guard projection.parts.count > 1, let points = projection.points[account.id] else { return [] }
+        guard projection.parts.count > 1, let points = projection.taken[account.id]?.points else { return [] }
         let whole = points.reduce(0, +)
         let said = zip(projection.parts, points).enumerated().map { i, part in
             agents(part.0.group) + (i > 0 ? " " : part.0.group.count == 1 ? " is " : " are ") + percent(100 * part.1 / whole)
