@@ -30,7 +30,8 @@ import Synchronization
     let coordinator: AccountLifecycleCoordinator
     let store: ToldStore
     let uninstall = SetUninstall()
-    let visibility = SetVisibility()
+    /// The app's own, with the bench's preferences, so that a scenario can hide only what a person can.
+    let visibility: PersistedAccountVisibilityController
     /// Where macOS put the batteries, as the status item would say it.
     let batteriesAre = SetPlacement()
     /// The person's choice of light or dark, on Settings.
@@ -81,15 +82,18 @@ import Synchronization
         appearance = AppearancePreferences(defaults: defaults)
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
+        var hiddenIDs: Set<AccountID> = []
         for (order, name) in accounts.enumerated() {
             let id = try catalog.reserveAddSlot(name: name, provider: .anthropic)
             try catalog.finalizeAdd(id, revision: CredentialRevision(rawValue: UUID()))
             catalog.recordProviderIdentity(.init(accountKey: "acct-\(order)", organizationKey: nil), inDoubt: false, for: id)
             if ended.contains(name) { catalog.markNeedsReauthentication(id, failedRevision: nil) }
-            if hidden.contains(name) { visibility.hidden.insert(id) }
+            if hidden.contains(name) { hiddenIDs.insert(id) }
         }
         await catalog.drainPendingCommits()
         self.catalog = catalog
+        HiddenAccounts.store(hiddenIDs, in: defaults)
+        visibility = PersistedAccountVisibilityController(catalog: catalog, defaults: defaults)
         let store = ToldStore(on: record, catalog)
         self.store = store
         for account in catalog.accounts { if let held = usage[account.name] { store.holds(held, of: account.id) } }
@@ -301,12 +305,4 @@ private final class Pages: Sendable {
     func confirmRemoval() {}
     func showApplicationInFinder() {}
     func quitAfterRemoval() {}
-}
-
-@MainActor @Observable final class SetVisibility: AccountVisibilityControlling {
-    var hidden: Set<AccountID> = []
-    func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
-    func setVisible(_ visible: Bool, for accountID: AccountID) {
-        if visible { hidden.remove(accountID) } else { hidden.insert(accountID) }
-    }
 }

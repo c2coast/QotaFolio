@@ -15,7 +15,7 @@ extension Bench {
     }
 
     private func writeList() {
-        let names = catalog.accounts.map { $0.name + (visibility.hidden.contains($0.id) ? " (hidden)" : "") }
+        let names = catalog.accounts.map { $0.name + (visibility.isVisible($0.id) ? "" : " (hidden)") }
         let question = switch controller.accountPrompt.prompt {
         case .rename: "rename"
         case .remove: "remove"
@@ -71,6 +71,18 @@ extension Bench {
             }
             guard switches[row].isEnabled else { return record.stands("it is dimmed") }
             switches[row].performClick(nil)
+        }
+    }
+
+    /// Presses Remove in the panel's question, and writes what the panel then draws in that same turn of the main loop. In the next
+    /// one the app shows a hidden account, when the removal left no other.
+    fileprivate func removesAndLooksAtOnce() async throws {
+        try await did("presses Remove") {
+            guard let remove = try elements(.panel).first(where: { identifier($0) == AXIdentifiers.removeConfirm }) else { throw NotDone("no Remove") }
+            guard remove.accessibilityPerformPress?() == true else { throw NotDone("Remove did not take the press") }
+            panel!.contentView!.layoutSubtreeIfNeeded()
+            record.stands("the panel, before the app's next turn:")
+            try writeElements(of: .panel)
         }
     }
 
@@ -143,6 +155,17 @@ private let quit = " Once the first window is open, the app is quitting."
         try await $0.voiceOverDoes("Remove Account", on: "Office")
         try await $0.presses("Remove", AXIdentifiers.removeConfirm, in: .panel)
         try await $0.voiceOverDoes("Reconnect…", on: "Work")
+    },
+    Scene(name: "accounts-the-only-one-shown-removed-in-the-panel", start: "The accounts Work and Home are connected. " + away,
+          app: { try await Bench(accounts: ["Work", "Home"], in: $0) }) {
+        try await $0.opensSettings()
+        try await $0.flipsTheSwitch(of: "Home")
+        try await $0.closesSettings()
+        try await $0.pressesBatteries()
+        try await $0.looks(at: .panel)
+        try await $0.chooses("Remove Account", inMenu: 0, of: .panel)
+        try await $0.removesAndLooksAtOnce()
+        try await $0.looks(at: .panel)
     },
     Scene(name: "accounts-reconnected-and-removed-in-the-panel-while-the-app-quits", start: connected + away + quit, app: four) {
         try await $0.pressesBatteries()
