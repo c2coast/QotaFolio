@@ -135,7 +135,7 @@ test("the rule finds each way to a temporary folder, and passes a comment and a 
   const ways = (path, line) => found(path, `${line}\n`).length;
   for (const [path, line] of [
     ["app/a/tests/A.swift", 'let folder = FileManager.default.temporaryDirectory.appending(path: "a")'], ["app/a/tests/A.swift", 'URL(filePath: NSTemporaryDirectory())'],
-    ["checks/a.test.mjs", 'mkdtempSync(join(root, "a-"))'], ["checks/a.test.mjs", 'join(tmpdir(), "a")'], ["tools/screens", 'made = tempfile.mkdtemp()'.replace("tempfile.", "")],
+    ["checks/a.test.mjs", 'mkdtempSync(join(root, "a-"))'], ["checks/a.test.mjs", 'join(tmpdir(), "a")'], ["tools/screens", 'made = mkdtemp()'],
     ["tools/tests/test-start.sh", 'scratch="$(mktemp -d)"'], ["tools/screens", 'OUT = "/tmp/qf-out"'], ["tools/standin", 'os.makedirs(f"/private/tmp/{name}")'], ["tools/tests/test-start.sh", 'cp a "$TMPDIR/a"'],
   ]) assert.equal(ways(path, line), 1, `${path}: ${line}`);
   for (const [path, line] of [
