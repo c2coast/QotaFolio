@@ -2,6 +2,7 @@ import { present, pure } from "./pure.mjs";
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
 import { install } from "./walls-install.mjs";
+import { panel } from "./walls-panel.mjs";
 import { providers, signins } from "./walls-providers.mjs";
 import { settings } from "./walls-settings.mjs";
 import { signin } from "./walls-signin.mjs";
@@ -42,6 +43,7 @@ export const walls = [
   ...deck,
   ...health,
   ...install,
+  ...panel,
   ...settings,
   ...signin,
   ...updates,
