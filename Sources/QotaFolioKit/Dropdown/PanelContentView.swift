@@ -112,14 +112,6 @@ public struct PanelContentView: View {
     private var accountListContent: some View {
         ScrollingCards(scroll: scroll) {
             VStack(spacing: 0) {
-                if let advisory = catalog.recoveryAdvisory {
-                    CatalogRecoveryAdvisoryRow(
-                        advisory: advisory,
-                        loadState: catalog.loadState
-                    )
-                    .padding(.bottom, PanelMetrics.cardGap)
-                }
-
                 AccountListView(
                     catalog: catalog,
                     store: store,
