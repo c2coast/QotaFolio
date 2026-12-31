@@ -29,7 +29,9 @@ enum PictureSet: String, CaseIterable {
             case .panel:
                 let placement = form.batteriesAreHidden ? MenuBarPlacement.hiddenByMenuBarSettings : .placed
                 try await picture(form.name) {
-                    try await paintPanel(launched, launched.panel(NoAccounts(), opened: opened, batteries: placement), form: form, dark: dark, to: $0)
+                    let ceiling = SlabCeiling()
+                    let content = launched.panel(NoAccounts(), opened: opened, batteries: placement, ceiling: ceiling)
+                    return try await paintPanel(launched, content, form: form, ceiling: ceiling, dark: dark, to: $0)
                 }
                 // A question takes the cards' place, so it looks the same whatever form they have, and is drawn once, in its five
                 // states. Where macOS hides the batteries the row that says so stands above it, which no picture shows: the record of

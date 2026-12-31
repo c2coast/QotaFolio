@@ -98,7 +98,9 @@ public struct PanelContentView: View {
         case .catalogUnavailable:
             CatalogUnreadableView(advisory: catalog.recoveryAdvisory)
         case .addFlow:
+            // At its own height, so that a slab too low for a step keeps its end, where the step's buttons are.
             AddFlowView(addFlow: addFlow)
+                .fixedSize(horizontal: false, vertical: true)
         case .loading:
             loadingState
         case .noAccounts:
@@ -152,7 +154,6 @@ public struct PanelContentView: View {
             )
         }
         .scrollEdgeEffectStyle(.hard, for: .bottom)
-        .frame(maxHeight: PanelLayout.preferredMaxHeight)
     }
 
     /// The panel while it waits for an answer about one account.

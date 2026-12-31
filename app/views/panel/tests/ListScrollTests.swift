@@ -16,6 +16,14 @@ struct ListScrollTests {
         #expect(Self.offset(ListScroll(offset: 0, contentHeight: 973, footerHeight: 44), 539...891) == 243)
     }
 
+    /// The same list and card on a screen that leaves the slab 551 points: 507 show above the footer, and 903 - 507 = 396.
+    /// Under a row of 81 points the list has 470, of which 426 show, and 903 - 426 = 477.
+    @Test("On a short screen the card scrolls further, until its bottom shows above the footer there", arguments: [(551, 396), (470, 477.0)])
+    func onAShortScreen(maxHeight: Double, offset: Double) {
+        let list = ListScroll(offset: 0, contentHeight: 973, footerHeight: 44)
+        #expect(list.offset(showing: 539...891, margin: 12, maxHeight: maxHeight) == offset)
+    }
+
     @Test("A card that shows whole scrolls nothing, wherever the list stands", arguments: [0, 100, 188.0])
     func alreadyShown(offset: Double) {
         #expect(Self.offset(ListScroll(offset: offset, contentHeight: 973, footerHeight: 44), 200...552) == offset)

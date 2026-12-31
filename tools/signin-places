@@ -57,6 +57,9 @@
 #   open-panel-the-batteries-hidden-by-macos                      the row that says so, above the cards, a question and a form
 #   open-panel-which-click-and-key-is-a-way-out                   in the panel, in what hangs from it, on the batteries, in
 #                                                                 another window of QotaFolio
+#   open-panel-on-a-screen-with-little-room                       how high the window, the slab and what it shows are, placed by the
+#                                                                 app's own function, and where the footer and a question's buttons
+#                                                                 are. It needs a display on this Mac
 #   open-panel-the-window-that-the-controller-makes               its level, its spaces, its shadow, its light or dark, its fade
 #
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
@@ -81,12 +84,13 @@
 # Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
 # VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as
 # whether it lets the app come forward, and with a sheet that a closed Settings asks for; a sheet's own Escape, which
-# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none, and with it
-# where macOS put the batteries, which a scenario says, and the batteries' own menu, whose Refresh Now a scenario asks of the
-# store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the screen the
-# panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at; "Quit QotaFolio", in the
-# footer's menu and on the screen of a list that cannot be read, which is written down and never pressed, because it ends this
-# process; and the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
+# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none, and with
+# it where macOS put the batteries, which a scenario says, and the batteries' own menu, whose Refresh Now a scenario asks of
+# the store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the
+# screen the panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at, and how high
+# it is, but in the scenario of a screen with little room; "Quit QotaFolio", in the footer's menu and on the screen of a
+# list that cannot be read, which is written down and never pressed, because it ends this process; and the rest of the quit,
+# which ProductionAppRuntime does after it has closed account changes and hidden the panel.
 # Two things need a real click, and no tool holds them: the tap that opens a card, and the area round Retry and "Open
 # Settings…" that takes a click, which is taller than the button.
 #

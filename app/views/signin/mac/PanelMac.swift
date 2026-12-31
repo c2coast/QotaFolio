@@ -9,8 +9,9 @@ import AppKit
 @MainActor public struct PanelMac {
     /// Whether the panel is on screen.
     var isShown: (MenuBarPanel) -> Bool
-    /// Puts the panel's window under the status button, or under the middle of the menu bar when there is no button.
-    var place: (MenuBarPanel, NSStatusBarButton?) -> Void
+    /// Puts the panel's window under the status button, or under the middle of the menu bar when there is no button, and tells
+    /// the panel's content how high the slab may be there.
+    var place: (MenuBarPanel, NSStatusBarButton?, SlabCeiling) -> Void
     /// Lights the batteries for as long as the panel is open.
     var light: (NSStatusBarButton?, Bool) -> Void
     /// Hands the keyboard back to the batteries as the panel goes.
@@ -57,7 +58,10 @@ import AppKit
 /// one frame and glides the rest, while a closing one glides the whole way. Same curve, two
 /// different motions. So the window is set once, when
 /// the panel is shown, and stands still while the glass does the moving.
-@MainActor private func layoutPanel(_ panel: MenuBarPanel, relativeTo button: NSStatusBarButton?) {
+///
+/// The content hears of the same height, through `ceiling`, before the window is set, so the layout that setting it brings
+/// is already the one for this showing.
+@MainActor private func layoutPanel(_ panel: MenuBarPanel, relativeTo button: NSStatusBarButton?, under ceiling: SlabCeiling) {
     let screen = button?.window?.screen ?? NSScreen.main ?? NSScreen.screens[0]
     let visibleFrame = screen.visibleFrame
 
@@ -79,7 +83,7 @@ import AppKit
     let shadow = PanelLayout.shadowRoom
     let slabTop = buttonRect.minY - PanelLayout.anchorGap
     let slabRoom = slabTop - (visibleFrame.minY + 8)
-    let slabHeight = max(160, min(PanelLayout.preferredMaxHeight, slabRoom))
+    let slabHeight = ceiling.fit(room: slabRoom)
     let size = NSSize(width: PanelLayout.windowWidth, height: slabHeight + shadow.top + shadow.bottom)
 
     // The slab sits `anchorGap` under the item and centred on it, kept clear of the screen's

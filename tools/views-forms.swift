@@ -96,7 +96,7 @@ struct PanelForm {
     /// window that says it is on screen, and the bottom of one that does not, and the panel's window grows about when it comes up. If
     /// it grows downward, as here, a person loses the footer. If the real one grows a moment before macOS counts it as on
     /// screen, it grows upward, and he has the footer and loses the top of the panel.
-    func show(_ window: UnseenPanel) {
+    func show(_ window: UnseenPanel, under ceiling: SlabCeiling) {
         let asked = class_getInstanceMethod(NSScreen.self, #selector(getter: NSScreen.visibleFrame))!
         let answer: @convention(block) (AnyObject) -> NSRect = { [visible] _ in visible }
         let macs = method_setImplementation(asked, imp_implementationWithBlock(answer))
@@ -107,7 +107,7 @@ struct PanelForm {
         bar.isReleasedWhenClosed = false
         bar.contentView = button
         let panel = MenuBarPanel()
-        PanelMac.live.place(panel, batteries == nil ? nil : button)
+        PanelMac.live.place(panel, batteries == nil ? nil : button, ceiling)
         window.setFrame(panel.frame, display: true)
         window.isSaidToBeVisible = true
     }
@@ -168,13 +168,14 @@ enum StripForm: CaseIterable {
 }
 
 /// The panel over the wallpaper, under the menu bar's batteries, with `typed` in place of the text of its field.
-@MainActor func paintPanel(_ launched: Launched, _ content: some View, form: PanelForm = PanelForm(), typed: String? = nil, dark: Bool, to file: URL) async throws -> Bool {
+@MainActor func paintPanel(_ launched: Launched, _ content: some View, form: PanelForm = PanelForm(), ceiling: SlabCeiling = SlabCeiling(),
+                           typed: String? = nil, dark: Bool, to file: URL) async throws -> Bool {
     let hosting = NSHostingController(rootView: content)
     let panel = UnseenPanel(content: hosting)
     panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     let shadow = PanelLayout.shadowRoom, host = hosting.view, screen = form.screen
     if let screen {
-        screen.show(panel)
+        screen.show(panel, under: ceiling)
     } else {
         panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: PanelLayout.preferredMaxHeight + shadow.top + shadow.bottom))
     }

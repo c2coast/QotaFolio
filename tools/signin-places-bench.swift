@@ -53,6 +53,9 @@ import Synchronization
     /// Whether an element is written with the whole of its value and with what describes the value, and a menu's item with its
     /// checkmark. The `open-panel-` scenarios ask for it. The others keep the first 160 characters and neither.
     var writesAll = false
+    /// The room that the slab has on the screen, where a scenario needs the app's own function to place the window, or nil for a
+    /// window that is high enough for anything.
+    var room: Double?
     private var updateWaits = false
     /// The batteries' button, in a window of its own that no screen shows and that is wider than the button, so that a click can
     /// be in the window and beside the button.
@@ -159,9 +162,13 @@ import Synchronization
     private func panelMac() -> PanelMac {
         PanelMac(
             isShown: { [weak self] _ in self?.panelIsShown ?? false },
-            place: { [weak self] panel, button in
+            place: { [weak self] panel, button, ceiling in
                 self?.panel = panel
-                panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: 900))
+                if let room = self?.room {
+                    HeldScreen.whileRoomIs(room, under: button) { PanelMac.live.place(panel, button, ceiling) }
+                } else {
+                    panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: 900))
+                }
                 self?.record.call("panel.place(under \(button == nil ? "the middle of the menu bar" : "the batteries"))")
             },
             light: { [record] in if $0 != nil { record.call("batteries.light(\($1))") } },

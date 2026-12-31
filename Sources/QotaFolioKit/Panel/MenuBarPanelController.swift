@@ -99,6 +99,9 @@ import SwiftUI
     /// even with the app inactive, because it is a non-activating panel.
     public var takesKeyboardFocus = true
 
+    /// How high the slab may be at this showing, which placing the window sets and the content keeps to.
+    private let ceiling = SlabCeiling()
+
     /// The question the panel is asking, for as long as the panel is on screen. See
     /// `AccountPromptState`.
     let accountPrompt = AccountPromptState()
@@ -215,7 +218,7 @@ import SwiftUI
             panel.contentViewController = makeHostingController()
         }
 
-        mac.place(panel, anchoredToTheButton ? button : nil)
+        mac.place(panel, anchoredToTheButton ? button : nil, ceiling)
         armDismissalMonitor(statusButton: button)
         mac.light(button, true)
         orderFront()
@@ -246,6 +249,7 @@ import SwiftUI
             accountPrompt: accountPrompt,
             heardStep: heardStep,
             cardDensity: cardDensity,
+            ceiling: ceiling,
             openSettings: openSettingsAction,
             settingsAddFlowSurface: { [weak self] in
                 self?.settingsAddFlowSurface

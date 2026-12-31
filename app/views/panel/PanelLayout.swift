@@ -4,6 +4,11 @@ import Kit
 public nonisolated enum PanelLayout {
     public static let width: Double = Tokens.Panel.width
     public static let preferredMaxHeight: Double = Tokens.Panel.maxHeight
+    /// The slab is never allowed less than this, however little room the screen has.
+    static let lowestMaxHeight = 160.0
+    /// How high the slab may be where it has this much room, from its top under the batteries to the end of the screen: all of
+    /// the room, up to the panel's own ceiling. `SlabCeiling` holds the answer for the window and the content alike.
+    static func slabHeight(room: Double) -> Double { max(lowestMaxHeight, min(preferredMaxHeight, room)) }
     /// The glass slab's corner.
     static let cornerRadius: Double = Tokens.Panel.radius
     /// The room the window keeps around the slab, for the glass's own shadow to fall into.

@@ -99,11 +99,11 @@ import Synchronization
     /// The panel's whole content, as `MenuBarPanelController` hosts it, with one of its cards open or none, or with a
     /// question about an account in the cards' place, which can have been refused.
     func panel(_ addFlow: any AddFlowPresenting, opened: AccountID? = nil, asking question: AccountPrompt? = nil, refused: String? = nil,
-               batteries: MenuBarPlacement = .placed) -> some View {
+               batteries: MenuBarPlacement = .placed, ceiling: SlabCeiling = SlabCeiling()) -> some View {
         let prompt = AccountPromptState()
         if let question { prompt.ask(question) }
         if let refused { prompt.answered(refused) }
-        return PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: prompt, cardDensity: cardDensity,
+        return PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: prompt, cardDensity: cardDensity, ceiling: ceiling,
                          openSettings: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
             PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health, opened: opened,
                              menuBarPlacement: { batteries })
