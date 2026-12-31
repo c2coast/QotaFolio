@@ -100,10 +100,10 @@ struct RefusedNamesTests {
     }
 }
 
-/// A loaded list with the accounts it is given, which the real catalog's door would not let in. The sweep changes
-/// nothing of it but the advisory.
+/// A loaded list with the accounts it is given, among them one that the real catalog's door would not let in. It takes no
+/// change but the advisory, and says nothing, as the real one does when it declines.
 @MainActor
-private final class LoadedList: AccountCataloging {
+final class LoadedList: AccountCataloging {
     let accounts: [Account]
     let pendingReservationCount = 0
     let loadState = CatalogLoadState.loaded
