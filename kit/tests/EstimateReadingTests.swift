@@ -242,17 +242,43 @@ struct EstimateReadingTests {
         #expect(!Self.said(Self.ended(), eight, at: 600)[0].hasPrefix("QotaFolio's account"))
     }
 
-    /// Eight builders are 6.4288 units. Two scouts that never ran are left out of the estimate: with ten agents the session's part is 0.04 + 0.2 + 1.056 + 0.048 = 1.344, and
-    /// 7.7728 are 1.555 percent, from 0.493 to 5.38.
+    /// Eight builders are 6.4288 units. Two scouts that never ran stay in the estimate, 2 × 0.8036 / 3.24 = 0.496: with ten agents the session's part is 0.04 + 0.2 + 1.056 + 0.048 = 1.344, and
+    /// 8.2688 are 1.654 percent, from 0.524 to 5.72.
     @Test func `parts that did not run, and one that ran short`() throws {
         var world = Self.ended()
         for place in 0..<7 { world.launch("n\(place)-2", taking: 1, at: 2, "claude-opus-5-6", "max", session: (12, 14)) }
         let scouts = EstimateWorld.line("scouts", #""model": "opus", "effort": "low", "count": {"counted": 2}"#)
         let layout = try EstimateWorld.layout(EstimateWorld.builders(8), scouts), said = Self.said(world, layout, at: 78, isOver: true)
-        #expect(said[2] == #"On Personal's week it took 3%. Without "scouts", which did not run, the estimate was about 1.6% (0.5 to 5%), so it ended inside its range."#)
+        #expect(said[2] == "On Personal's week it took 3%. The estimate was about 1.7% (0.5 to 6%), so it ended inside its range.")
         #expect(said.contains { $0.hasPrefix("builders, 8 Opus agents at high ") && $0.hasSuffix(" 7 of 8 ran") })
         #expect(said.contains { $0.hasPrefix("scouts, 2 Opus agents at low ") && $0.hasSuffix(" none of 2 ran") })
-        #expect(Self.text(world, EstimateWorld.unlearned().kept(layout), nil, at: 78, isOver: true).contains(" Without part 3, which did not run, the estimate was "))
+    }
+
+    /// Forty scouts that never ran are 32.144 units beside the builders' 5.6252, and for 47 agents the session's part is 0.04 + 0.94 + 1.056 + 0.2256 = 2.2616: 40.0308, 8.006 percent, from
+    /// 2.54 to 27.7. The 8.45 that it took are 1.69 percent. They are 0.21 of what was said, and the low end is 0.317.
+    @Test func `the account and the next estimate judge one work alike`() throws {
+        let scouts = EstimateWorld.line("scouts", #""model": "opus", "effort": "high", "count": {"counted": 40}"#), layout = try EstimateWorld.layout(EstimateWorld.builders(), scouts)
+        #expect(Self.said(Self.ended(), layout, at: 78, isOver: true)[2] == "On Personal's week it took 1.7%. The estimate was about 8% (2.5 to 28%), so it ended below its range.")
+        let ended = try #require(Self.ended().account(EstimateWorld.unlearned().kept(layout), at: 78).ended)
+        #expect(isNear(ended.said, 40.0308) && isNear(ended.took, 8.45) && ended.took / ended.said < ended.ends.lowerBound)
+    }
+
+    @Test func `an estimate that nobody was launched for is not judged`() throws {
+        let said = try Self.said(.unlearned(), EstimateWorld.layout(EstimateWorld.builders()), at: 78, isOver: true)
+        #expect(said[2] == "No agent was launched for this estimate, so nothing of it can be held against what was taken.")
+        #expect(said.contains { $0.hasPrefix("builders, 7 Opus agents at high ") && $0.hasSuffix(" none of 7 ran") })
+    }
+
+    /// The list has no price of Opus 9.1, on which one turn of the session's ran, so what its turns took is not known. Without them 7.05 units are 1.41 percent, where 5.6252 were
+    /// said: 1.125, from 0.357 to 3.89.
+    @Test func `with a turn on a model that has no price the session's own turns are not known`() throws {
+        var world = Self.ended()
+        world.runs.append(EstimateWorld.run("loop too", "c", .main, .person, parent: nil, "claude-opus-9-1", "high", type: nil, at: 10, minutes: 5, requests: 2,
+                                            context: (200_000, 220_000), tokens: EstimateWorld.units(1), outcome: .answer, session: nil))
+        let layout = try EstimateWorld.layout(EstimateWorld.builders())
+        #expect(Self.said(world, layout, at: 78)[2] == "On Personal's week it took 1.4% without this session's own turns, which are not known. Without them the estimate was about 1.1% (0.4 to 4%), so it ended inside its range.")
+        let ended = try #require(world.account(EstimateWorld.unlearned().kept(layout), at: 78).ended)
+        #expect(isNear(ended.said, 5.6252) && isNear(ended.took, 7.05))
     }
 
     /// What the loop launched past the plan is judged with the parts: 8.45 units and 21 more, 29.45, are 5.89 percent, over 4.77. What an agent launched is not.

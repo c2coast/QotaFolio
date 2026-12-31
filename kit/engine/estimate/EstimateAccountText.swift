@@ -4,12 +4,13 @@ import Foundation
 ///
 /// What the loop launched and no part has is judged with the parts, because leaving it out of the layout is the estimate's own
 /// error, and the range was learned from works that hold every agent their session launched. What agents launched themselves is
-/// named beside. A part that did not run, or that nothing can say, is taken out of both sides.
+/// named beside. A part that never ran is an error of the layout too, so what was said of it stays, and its row says that none ran. A part
+/// that nothing can say is taken out of both sides. `HeldEstimate` says which is which, for this text as for the next estimates.
 enum EstimateAccountText {
     typealias Work = EstimateReading.Work
 
     static func lines(_ work: EstimateWork, _ words: KeptWords, runs: [Run], on account: Account, _ accounts: EstimateAccounts, made: String) -> [String] {
-        let held = Held(work: work, words: words, turns: OwnTurns(work, runs), share: accounts.share(account), name: account.name)
+        let held = Held(held: HeldEstimate(work: work, turns: OwnTurns(work, runs)), words: words, share: accounts.share(account), name: account.name)
         var lines = [made + "at \(accounts.time(accounts.words.now, after: work.kept.at))" + (words.name.map { ": \($0)." } ?? "."), ""] + held.judged + [""] + EstimateTable.said(held.table)
         let running = Set((work.ofLine.joined() + work.inNoPart + work.nested + work.older).filter { $0.state == .runs }.map(\.agent)).count
         var notes = running == 0 ? [] : ["\(EstimateNumbers.many(running, "agent")) still \(running == 1 ? "runs, and is counted as far as it was" : "run, and are counted as far as they were") heard."]
@@ -21,59 +22,45 @@ enum EstimateAccountText {
 
     /// The table of one account and the sentences over it.
     private struct Held {
-        let work: EstimateWork, words: KeptWords, turns: OwnTurns?
+        let held: HeldEstimate, words: KeptWords
         let share: ShareOfAccount
         let name: String
 
+        private var work: EstimateWork { held.work }
+
         private func ofWeek(_ work: Work) -> Double? { work.isEmpty ? 0 : share.percent(work, of: .week) }
 
-        /// Why a part is on neither side of the judgement.
-        private enum Out: CaseIterable { case didNotRun, noFigure, notApart, notKnown }
-
-        private func out(_ place: Int) -> Out? {
-            let line = work.kept.lines[place]
-            switch line.who {
-            case .ownWork: return .notApart
-            case .ownTurns where turns == nil: return .notKnown
-            case .agents(let agents) where agents.lowest > 0 && work.ofLine[place].isEmpty: return .didNotRun
-            case .agents, .ownTurns, .askedLater: return estimated(place) == nil || took(place) == nil ? .noFigure : nil
-            }
+        /// Why a part is on neither side of the judgement. One whose work has no price on this account has no figure here.
+        private func out(_ place: Int) -> HeldEstimate.Out? {
+            if case .failure(let why) = held.part(place) { return why }
+            return estimated(place) == nil || took(place) == nil ? .noFigure : nil
         }
 
         private func estimated(_ place: Int) -> Double? { work.kept.lines[place].likely.flatMap(ofWeek) }
 
-        private func took(_ place: Int) -> Double? {
-            switch work.kept.lines[place].who {
-            case .ownWork: nil
-            case .ownTurns: turns.flatMap { ofWeek($0.work) }
-            case .agents, .askedLater: ofWeek(EstimateWork.took(work.ofLine[place]))
-            }
-        }
+        private func took(_ place: Int) -> Double? { held.took(place).flatMap(ofWeek) }
 
         // MARK: - The judgement
 
         var judged: [String] {
-            let places = words.order.filter { out($0) == nil }, unplanned = ofWeek(EstimateWork.took(work.inNoPart))
-            let left = words.order.filter { out($0) != nil }
-            guard !places.isEmpty else { return ["Nothing of this estimate can be held against what was taken, without \(reasons(left))."] + beside }
+            let places = words.order.filter { out($0) == nil }, unplanned = ofWeek(held.unplanned)
+            let without = words.order.filter { out($0) != nil }
+            guard !places.isEmpty else { return ["Nothing of this estimate can be held against what was taken, without \(reasons(without))."] + beside }
+            guard held.hasLaunched else { return ["No agent was launched for this estimate, so nothing of it can be held against what was taken."] + beside }
             let took = places.reduce(0) { $0 + self.took($1)! } + (unplanned ?? 0), estimated = places.reduce(0) { $0 + self.estimated($1)! }
             let range = estimated * work.kept.ends.lowerBound...estimated * work.kept.ends.upperBound
             let ended = took < range.lowerBound - 1e-9 ? "below its range" : took > range.upperBound + 1e-9 ? "above its range" : "inside its range"
-            // A part that did not run took nothing, so it is taken from the estimate alone. The others are in neither figure.
-            let idle = left.filter { out($0) == .didNotRun }, without = left.filter { !idle.contains($0) }
-            let less = (without.isEmpty ? [] : [without.count == 1 && work.kept.lines[without[0]].who != .ownTurns ? "it" : "them"]) + (idle.isEmpty ? [] : [reasons(idle)])
+            let less = without.isEmpty ? "The" : "Without \(without.count == 1 && work.kept.lines[without[0]].who != .ownTurns ? "it" : "them") the"
             return ["On \(name)'s week it took \(EstimateNumbers.percent(took))\(without.isEmpty ? "" : " without \(reasons(without))"). "
-                + (less.isEmpty ? "The" : "Without \(less.joined(separator: " and without "))\(idle.isEmpty ? "" : ",") the")
-                + " estimate was \(EstimateNumbers.about(estimated, range)), so it ended \(ended)."
+                + "\(less) estimate was \(EstimateNumbers.about(estimated, range)), so it ended \(ended)."
                 + (unplanned == nil ? " What ran in no part is not in that, because too little work of its model is on record on this account." : "")] + beside
         }
 
         private func reasons(_ places: [Int]) -> String {
-            Out.allCases.compactMap { reason in
+            HeldEstimate.Out.allCases.compactMap { reason in
                 let these = places.filter { out($0) == reason }
                 guard !these.isEmpty else { return nil }
                 let why = switch reason {
-                case .didNotRun: "did not run"
                 case .noFigure: these.count == 1 ? "has no figure" : "have no figure"
                 case .notApart: "this session did itself among its other turns"
                 case .notKnown: "are not known"
@@ -101,7 +88,7 @@ enum EstimateAccountText {
                              cell(line, place), note(line, place)])
             }
             let who = words.unplanned(work, isBeside: false)
-            if !who.isEmpty { rows.append(["In no part", "none", ofWeek(EstimateWork.took(work.inNoPart)).map(EstimateNumbers.percent) ?? "not known", who]) }
+            if !who.isEmpty { rows.append(["In no part", "none", ofWeek(held.unplanned).map(EstimateNumbers.percent) ?? "not known", who]) }
             return rows
         }
 
@@ -116,7 +103,7 @@ enum EstimateAccountText {
             switch line.who {
             case .ownWork: return ""
             case .ownTurns:
-                guard let turns else { return "" }
+                guard let turns = held.turns else { return "" }
                 return EstimateNumbers.many(turns.requests, "request") + (line.requests.map { ", where about \(Whole.points($0)) \(Whole.points($0) == 1 ? "was" : "were") estimated" } ?? "")
             case .askedLater: return work.ofLine[place].isEmpty ? "" : KeptWords.messages(work.ofLine[place].count)
             case .agents(let agents):
