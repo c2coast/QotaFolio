@@ -18,9 +18,10 @@ enum Scratch {
     /// No vowel and no digit, so that no word and no date is a run's name.
     static let letters = "BCDFGHJKLMNPQRSTVWXZ"
 
-    /// Whether this whole name is one that this place or one of the other two gives.
+    /// Whether this whole name is one that this place or one of the other two gives. The first look is for speed: the Mac's
+    /// temporary folder holds tens of thousands of names, and a test's build matches a pattern slowly.
     static func isRun(_ name: String) -> Bool {
-        name.wholeMatch(of: #/qf-run\.(?:[a-z]+\.)?[BCDFGHJKLMNPQRSTVWXZ]{8}/#) != nil
+        name.hasPrefix("qf-run.") && name.wholeMatch(of: #/qf-run\.(?:[a-z]+\.)?[BCDFGHJKLMNPQRSTVWXZ]{8}/#) != nil
     }
 
     /// This process's folder.
