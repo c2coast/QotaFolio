@@ -59,6 +59,24 @@ struct SpentLimitBackTests {
         #expect(SpentLimitBack.newest(in: nearly + readings[1...]).isEmpty)
     }
 
+    /// A week read at 100 on Tue 25 Nov 10:00 and resetting Wed 21:00, and the next reading that carries it. The
+    /// expected value of each is worked out from what gives points back: a banked reset gives many, and a reset
+    /// brings a new week.
+    @Test("From 100 with the same reset, a fall of a point is not back and a larger one is banked; at a reset any fall is back", arguments: [
+        ("a point, the same reset", 99, Record.moment(25, 10, 5), Record.moment(26, 21, 0), nil),
+        ("more than a point, the same reset", 98.9, Record.moment(25, 10, 5), Record.moment(26, 21, 0), .banked),
+        ("a point, a new reset time", 99, Record.moment(25, 10, 5), Record.moment(33, 21, 0), .reset),
+        ("a point, the reset's time come", 99, Record.moment(26, 21, 0), Record.moment(26, 21, 0), .reset),
+    ] as [(String, Double, Date, Date, SpentLimitBack.How?)])
+    func fall(_ fall: String, to used: Double, at: Date, resets: Date, how: SpentLimitBack.How?) {
+        let until = ResetTime(Record.moment(26, 21, 0))
+        func reading(_ at: Date, _ used: Double, _ resets: ResetTime) -> Reading {
+            Reading(account: AccountID("S"), at: at, limits: [Limit(kind: .week, used: Percent(used)!, resets: resets)])
+        }
+        let back = SpentLimitBack.newest(in: [reading(Record.moment(25, 10, 0), 100, until), reading(at, used, ResetTime(resets))])
+        #expect(back == (how.map { [SpentLimitBack(account: AccountID("S"), limit: .week, spentUntil: until, how: $0)] } ?? []))
+    }
+
     /// Two of the record's events in words, said at the reading that found them, worked by hand: B's
     /// week back at its reset of Fri 14 Nov 13:00, said that afternoon, and A's week back by the
     /// banked reset before its reset of Wed 19 Nov 21:00, said on that Tuesday.

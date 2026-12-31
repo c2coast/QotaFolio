@@ -4,6 +4,12 @@ extension SpentLimitBack {
     /// trace samples each limit on its own spacing, so the reading just before the newest may not
     /// carry the limit at all. A limit that was not spent is never back, and a limit the newest
     /// reading does not carry is found when a reading carries it again.
+    ///
+    /// At a reset, by its time having come or by another reset time, any fall from 100 is back. With the
+    /// same reset only a fall of more than a point is, and it is a banked reset, which gives back many.
+    /// A fall of a point or less is no sign of points given back: a limit can read 100 on the tenths of
+    /// an answer alone, and 99 when the next answer's tenths say 99.9 or are left out, while it is still
+    /// closed. The forecast ignores a fall that small too, in `findFalls`.
     public static func newest(in readings: some BidirectionalCollection<Reading>) -> [SpentLimitBack] {
         guard let newest = readings.last else { return [] }
         let earlier = readings.dropLast()
@@ -12,6 +18,7 @@ extension SpentLimitBack {
                   let spent = earlier.last(where: { $0.limit(now.kind) != nil })?.limit(now.kind),
                   spent.used.value >= 100, let until = spent.resets else { return nil }
             let reset = newest.at >= until.instant || now.resets != until
+            guard reset || spent.used.value - now.used.value > 1 else { return nil }
             return SpentLimitBack(account: newest.account, limit: now.kind, spentUntil: until, how: reset ? .reset : .banked)
         }
     }
