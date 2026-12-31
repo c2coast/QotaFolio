@@ -1,58 +1,52 @@
 import Foundation
 
-/// What one point of an account's week takes, a point being one percent of the week. There are three prices in dollars,
-/// because a dollar of one model does not take what a dollar of another does: that of the model with a limit of its own,
-/// Fable, that of Opus and that of Sonnet. Haiku counts with Opus, because its work is too small to weigh, and so does
-/// Fable on an account with no limit of Fable's own. And there are the points of the five-hour session that go with one
-/// point of the week.
+/// What one point of an account's week has lately taken, a point being one percent of the week. There are three prices in
+/// dollars, because a dollar of one model does not take what a dollar of another does: that of the model with a limit of
+/// its own, Fable, that of Opus, and that of Sonnet, which is Opus's over `sonnetOverOpus`. Haiku counts with Opus, and
+/// so does Fable on an account with no limit of Fable's own. And there are the points of the five-hour session that go
+/// with one point of the week.
 ///
-/// An account whose record cannot tell Opus's price from Sonnet's has one of them assumed from the other.
-/// The prices follow a change of plan, or of how the provider counts, by themselves, as `PriceWindow` says.
+/// `sonnetOverOpus` was measured on two accounts of one person's record. A dollar of Sonnet counted 1.35 of Opus (1.29 to
+/// 1.44) on the 5.5 models and 1.47 (1.33 to 1.57) on the 5.6 models, and a figure met outside, 1.37, agrees. It is a
+/// constant and not learned account by account, because on that record learning it said the next stretch of work no
+/// better, and a mix of models with paid credits in it bends what is learned.
+///
+/// The prices follow a change of plan, or of how the provider counts, by themselves, because they are of the latest work.
 struct PointPrices {
     /// The family with a limit of its own, `fable`.
     let ownLimit: String?
-    /// The work that the prices stand on: of the family with its own limit, and of every other model.
-    let own: PriceWindow, others: PriceWindow
+    /// Dollars for one point: of the family with its own limit, and of Opus, from the work of every other model.
+    let own: Double?, opus: Double?
     /// The session's points for one point of the week.
     let session: Double?
 
-    /// Where a family's price comes from: the window, and the column of it that the family's work counts in.
-    func place(of family: FanOut.Family) -> (window: PriceWindow, column: PriceWindow.Column) {
-        family.rawValue == ownLimit ? (own, .main) : (others, family == .sonnet ? .sonnet : .main)
-    }
+    /// How many dollars of Opus take what a dollar of Sonnet takes.
+    static let sonnetOverOpus = 1.4
 
     /// The price that a family's work has on this account.
     func price(of family: FanOut.Family) -> Double? {
-        let (window, column) = place(of: family)
-        return window.price?.dollars(column)
+        if family.rawValue == ownLimit { return own }
+        return family == .sonnet ? opus.map { $0 / Self.sonnetOverOpus } : opus
     }
 
-    /// - `spend`: the account's own, oldest first.
+    /// - `spend`: the account's own.
     /// - `start`: when the record of spend began. Readings before it have points and no dollars.
     init(readings: [Reading], spend: [Spend], since start: Date?) {
         let limited = Meters(readings).modelKind?.name?.lowercased()
         let meters = Meters(start.map { start in readings.filter { $0.at >= start } } ?? [])
-        func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }
-        /// The pieces of a meter, each with its points and the dollars of the families that count there.
-        func window(over meter: Meters.Meter, points: (ClosedRange<Int>) -> Double) -> PriceWindow {
-            var rows = spend[...]
-            return PriceWindow(meters.pieces(of: meter).map { piece in
-                let (from, to) = (meters.t[piece.lowerBound], meters.t[piece.upperBound])
-                var part = PriceWindow.Stretch(start: from, points: points(piece))
-                rows = rows.drop { $0.at <= from }
-                for row in rows.prefix(while: { $0.at <= to }) where (row.family == limited) == (meter == .model) {
-                    if meter == .week, row.family == FanOut.Family.sonnet.rawValue {
-                        part.sonnet += row.dollars
-                    } else {
-                        part.main += row.dollars
-                    }
-                }
-                return part
-            })
+        func dollars(_ piece: ClosedRange<Int>, of counts: (String) -> Bool, sonnet: Double = 1) -> Double {
+            let (from, to) = (meters.t[piece.lowerBound], meters.t[piece.upperBound])
+            return spend.reduce(0) {
+                guard $1.at > from, $1.at <= to, counts($1.family) else { return $0 }
+                return $0 + $1.dollars * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
+            }
         }
+        func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }
         ownLimit = limited
-        own = window(over: .model, points: modelPoints)
-        others = window(over: .week) { meters.rise(of: .week, over: $0) - modelPoints($0) }
+        own = Meters.perPoint(meters.pieces(of: .model), amount: { dollars($0) { $0 == limited } }, points: modelPoints)
+        opus = Meters.perPoint(meters.pieces(of: .week), amount: { dollars($0, of: { $0 != limited }, sonnet: Self.sonnetOverOpus) }) {
+            meters.rise(of: .week, over: $0) - modelPoints($0)
+        }
 
         // The session needs no spend, so its readings may reach back before the record began.
         let weeks = Meters(readings.filter { $0.limit(.session) != nil })
