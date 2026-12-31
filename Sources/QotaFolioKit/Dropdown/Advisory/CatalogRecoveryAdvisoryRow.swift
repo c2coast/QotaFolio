@@ -29,7 +29,7 @@ public struct CatalogRecoveryAdvisoryRow: View {
             .padding(10)
             .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(presentation.accessibilityValue)
+            .accessibilityLabel(presentation.message)
             .accessibilityIdentifier(AXIdentifiers.catalogRecoveryAdvisory)
         }
     }
