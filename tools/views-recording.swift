@@ -140,7 +140,6 @@ struct HeldPollClock: PollClock {
     init(hidden: Set<AccountID>) { self.hidden = hidden }
     func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
     func setVisible(_ visible: Bool, for accountID: AccountID) {}
-    func visibilityBinding(for accountID: AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
 }
 
 /// The menu bar's item with no item: the strip's controller draws into it, and nothing reaches the menu bar.

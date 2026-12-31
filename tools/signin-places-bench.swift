@@ -2,6 +2,7 @@ import AppKit
 import Kit
 import Observation
 import OSLog
+import Store
 @testable import QotaFolioKit
 import SwiftUI
 import Synchronization
@@ -22,6 +23,10 @@ import Synchronization
     var page: ReturnPage { pages.newest }
 
     let catalog: AccountCatalog
+    /// The list's file, or nil when the scenario begins with a list that cannot be read.
+    let recorder: Recorder?
+    /// Whether a card is one line.
+    let density: CardDensityChoice
     let coordinator: AccountLifecycleCoordinator
     let store: ToldStore
     let uninstall = SetUninstall()
@@ -55,7 +60,9 @@ import Synchronization
         servers = Servers(codeExpires: moment.addingTimeInterval(900))
         let opened = await UsageRecord.opened(store: folder.appending(path: "history.sqlite"), legacy: .recorded(folder.appending(path: "none")),
                                               now: { moment }, log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
-        let catalog = AccountCatalog(recorder: readable ? opened?.recorder : nil)
+        recorder = readable ? opened?.recorder : nil
+        density = CardDensityChoice(defaults: defaults)
+        let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
         for (order, name) in accounts.enumerated() {
             let id = try catalog.reserveAddSlot(name: name, provider: .anthropic)
@@ -102,7 +109,7 @@ import Synchronization
         health.closeFirstSteps()
         controllerFlow = flow(of: "the panel's controller")
         controller = MenuBarPanelController(
-            catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: CardDensityChoice(defaults: defaults), mac: panelMac(),
+            catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(),
             onPanelShown: {}, openSettings: { [weak self] in self?.presenter.present() },
             content: { [visibility, keyboard, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
                 AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health)
@@ -262,6 +269,7 @@ private final class Pages: Sendable {
 @MainActor @Observable final class SetVisibility: AccountVisibilityControlling {
     var hidden: Set<AccountID> = []
     func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
-    func setVisible(_ visible: Bool, for accountID: AccountID) {}
-    func visibilityBinding(for accountID: AccountID) -> Binding<Bool> { .constant(isVisible(accountID)) }
+    func setVisible(_ visible: Bool, for accountID: AccountID) {
+        if visible { hidden.remove(accountID) } else { hidden.insert(accountID) }
+    }
 }

@@ -6,14 +6,10 @@ import SwiftUI
 /// every keystroke, and grow and shrink the glass around them. The slot is therefore always
 /// present and always the same height; only its text changes.
 ///
-/// Three things can want the slot, and they are ranked by what the user most needs to know:
-///
-/// 1. the last press was refused, and this is why;
-/// 2. the confirming button is dimmed, and this is why;
-/// 3. the field's contents are not yet usable.
+/// Two things can want the slot, and the first outranks the second: why the last press was refused, and why the field's
+/// contents are not yet usable.
 struct AccountPromptCaption: View {
     let refusalReason: String?
-    let blockedReason: String?
     let validationReason: String?
 
     var body: some View {
@@ -32,13 +28,11 @@ struct AccountPromptCaption: View {
     }
 
     private var text: String? {
-        refusalReason ?? blockedReason ?? validationReason
+        refusalReason ?? validationReason
     }
 
     private var symbolName: String {
-        if refusalReason != nil { return "exclamationmark.triangle.fill" }
-        if blockedReason != nil { return "lock.fill" }
-        return "pencil"
+        refusalReason != nil ? "exclamationmark.triangle.fill" : "pencil"
     }
 
     private var foreground: HierarchicalShapeStyle {

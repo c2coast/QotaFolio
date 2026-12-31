@@ -3,19 +3,19 @@ import SwiftUI
 public struct EmptyStateView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
-    private let addFlow: any AddFlowPresenting
+    private let presses: AccountPresses
     /// The first steps, under the ask for an account, which is the first of them.
     private let health: HealthBoard
 
     public init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
-        addFlow: any AddFlowPresenting,
+        presses: AccountPresses,
         health: HealthBoard
     ) {
         self.catalog = catalog
         self.store = store
-        self.addFlow = addFlow
+        self.presses = presses
         self.health = health
     }
 
@@ -48,7 +48,7 @@ public struct EmptyStateView: View {
             }
 
             Button {
-                addFlow.beginAddFlow()
+                presses.add()
             } label: {
                 Label("Add your first account…", systemImage: "plus.circle.fill")
                     .frame(maxWidth: .infinity, minHeight: PanelMetrics.hitTarget)
@@ -66,9 +66,8 @@ public struct EmptyStateView: View {
             .padding([.horizontal, .bottom], PanelMetrics.panelPadding)
 
         PanelFooterView(
-            catalog: catalog,
             store: store,
-            addFlow: addFlow,
+            presses: presses,
             hasAccount: false,
             showsAddButton: false
         )

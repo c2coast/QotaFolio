@@ -8,12 +8,6 @@ import SwiftUI
 /// character arrives. The name says prompt because the panel opens no second window.
 public struct RenamePrompt: View {
     public let account: Account
-    /// Why Save is dimmed, when the rename is refused for a reason outside this prompt.
-    ///
-    /// The prompt can be open when an uninstall attempt closes persistent writes. Dismissing it
-    /// would look like the rename was applied, and leaving Save live would let the user press a
-    /// button whose write is refused in silence, so the prompt stays, says why, and dims Save.
-    public let blockedReason: String?
     /// Why the last Save did nothing. The prompt stays open on a refusal: it is the one surface
     /// that can still say why, and closing it would report a rename that never happened.
     public let refusalReason: String?
@@ -25,13 +19,11 @@ public struct RenamePrompt: View {
 
     public init(
         account: Account,
-        blockedReason: String?,
         refusalReason: String?,
         save: @escaping (String) -> Void,
         cancel: @escaping () -> Void
     ) {
         self.account = account
-        self.blockedReason = blockedReason
         self.refusalReason = refusalReason
         self.save = save
         self.cancel = cancel
@@ -40,7 +32,7 @@ public struct RenamePrompt: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Rename account")
+            Text(AccountActionWords.Panel.rename)
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
 
@@ -51,7 +43,6 @@ public struct RenamePrompt: View {
 
             AccountPromptCaption(
                 refusalReason: refusalReason,
-                blockedReason: blockedReason,
                 validationReason: trimmedName.isEmpty
                     ? "Enter an account name."
                     : nil
@@ -68,14 +59,12 @@ public struct RenamePrompt: View {
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .frame(minHeight: PanelMetrics.hitTarget)
-                    .disabled(trimmedName.isEmpty || blockedReason != nil)
-                    // A refused press outranks a closed admission here, the way it does on the card's
-                    // Reconnect: both can be true at once, and the refusal is the newer fact and the
-                    // one the user just asked for. The sentence sits on the element VoiceOver is
-                    // still focused on after the press, so the answer announced at the press can be
-                    // heard again without going looking for the caption.
-                    .help(refusalReason ?? blockedReason ?? "")
-                    .accessibilityHint(refusalReason ?? blockedReason ?? "")
+                    .disabled(trimmedName.isEmpty)
+                    // The sentence sits on the element VoiceOver is still focused on after the press,
+                    // so the answer announced at the press can be heard again without going looking
+                    // for the caption.
+                    .help(refusalReason ?? "")
+                    .accessibilityHint(refusalReason ?? "")
                     .accessibilityIdentifier(AXIdentifiers.renameSave)
             }
         }
