@@ -39,7 +39,7 @@ enum Polls {
     @MainActor
     static func desk(_ servers: Servers, accounts: [AccountID] = [claude, codex], dark: Bool = false,
                      lease: any ProcessActivityLeasing = Unleased()) async throws -> Desk {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "collector-\(UUID().uuidString)")
+        let folder = Scratch.place("collector")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: "history.sqlite")
         let record = try await UsageRecord.open(Recorder(file: file), now: { servers.clock.wallNow() },

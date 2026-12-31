@@ -89,7 +89,7 @@ struct HealthHostTests {
 
     @Test("qota doctor's ask reaches the host on the main actor, through the app's hub, and the answer is the host's text", .timeLimit(.minutes(1)))
     func throughTheHub() async throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphealth-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("apphealth")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")

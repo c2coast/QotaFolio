@@ -63,7 +63,7 @@ def posts_of(folder):
 
 def swap(sock):
     say("--- the swap: the bundle is replaced as an update replaces it, while a session runs through the link")
-    folder = tempfile.mkdtemp(prefix="qfs-", dir="/tmp")
+    folder = scratch("swap")
     proxy = swap_hub = None
     try:
         app, old = f"{copy}/QotaFolio.app", version_of(f"{copy}/QotaFolio.app")

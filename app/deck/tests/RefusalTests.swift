@@ -37,7 +37,7 @@ struct RefusalTests {
 
     @Test("A file outside the folder is not served, by a path that steps out or by a link that points out")
     func outside() async throws {
-        let place = URL(filePath: NSTemporaryDirectory()).appending(path: "deck-host-\(UUID().uuidString.prefix(8))")
+        let place = Scratch.place("deck-host")
         let folder = place.appending(path: "page")
         try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: place) }

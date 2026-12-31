@@ -116,6 +116,11 @@
       "paths": ["tools/release/", "docs/release/"],
       "proof": "`make check` runs the lane's refusals, its tag and its publishing calls on a scratch tree. `docs/release/README.md` says how a release is made and what proves the rest of the lane. Before a version goes to the public feed, run `qfv update --dry`, which shows nothing.",
       "recipes": ["update.md"]
+    },
+    {
+      "changed": "The place that makes a temporary folder and removes it",
+      "paths": ["kit/tests/Scratch.swift", "tools/scratch.py", "checks/scratch.mjs", "checks/scratch-names.json"],
+      "proof": "List the folders of runs, `find \"$TMPDIR\" /tmp/ -maxdepth 1 -name 'qf-run.*'`, run `make test` and `tools/standin six`, and list them again. It is good when nothing new stands there after a run that ended. A run that is still at work has its folder there, and a `tools/standin` that failed says that its own stays. The tests hold what a sweep takes and leaves."
     }
   ]
 }

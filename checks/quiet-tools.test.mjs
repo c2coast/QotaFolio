@@ -16,11 +16,9 @@
 // A command is refused where a comment is not. A question that macOS answers without showing it, such as
 // AXIsProcessTrusted() or CGPreflightScreenCaptureAccess(), is not refused.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { appFiles, lineAt, read, report } from "./tree.mjs";
-
-const SKILL = ".claude/skills/verify-qotafolio/bin/";
+import { SKILL, breachesOver, language, toolSources, uncommented } from "./scripts.mjs";
+import { report } from "./tree.mjs";
 
 // The lines of the repository that hold one of these on purpose, whole. Each row says which verb of qfv reaches its lines,
 // and each such verb is one that the verify skill's SKILL.md marks as needing the owner's word. No verb that runs with
@@ -98,68 +96,21 @@ const REFUSED = [
   },
 ];
 
-// The language of a file, by its name or its first line: what begins a comment in it, what begins a string, and which
-// strings hold more than one line.
-function language(path, text) {
-  const first = text.slice(0, text.indexOf("\n"));
-  if (/\.py$/.test(path) || /^#!.*python/.test(first)) return { comment: "#", strings: ['"""', "'''", '"', "'"], prose: true };
-  if (/\.swift$/.test(path) || /^#!.*swift/.test(first)) return { comment: "//", strings: ['"""', '"'] };
-  if (/\.(?:[cm]?js|ts|[chm])$/.test(path)) return { comment: "//", strings: ["`", '"', "'"] };
-  return { comment: "#", strings: ['"', "'"], shell: true };
-}
-
-// The text with its comments turned to spaces, and a long string of Python's that stands as a statement too, which is prose.
-// The other strings stay, because the name of a command is one. A short string ends with its line at the latest.
-function uncommented(path, text) {
-  const { comment, strings, prose } = language(path, text);
-  let out = "", i = 0;
-  const past = (mark, from) => (text.indexOf(mark, from) < 0 ? text.length : text.indexOf(mark, from) + mark.length);
-  const take = (end, blank) => {
-    out += blank ? text.slice(i, end).replace(/[^\n]/g, " ") : text.slice(i, end);
-    i = end;
-  };
-  while (i < text.length) {
-    const mark = strings.find((mark) => text.startsWith(mark, i));
-    if (text.startsWith(comment, i) && (comment === "//" || i === 0 || /[\s;]/.test(text[i - 1]))) take(past("\n", i), true);
-    else if (comment === "//" && text.startsWith("/*", i)) take(past("*/", i + 2), true);
-    else if (mark) {
-      const isLong = mark.length === 3 || mark === "`", stands = prose && isLong && /(?:^|\n)[ \t]*[rRbBuU]?$/.test(text.slice(Math.max(0, i - 200), i));
-      let end = i + mark.length;
-      while (end < text.length && !text.startsWith(mark, end) && (isLong || text[end] !== "\n")) end += text[end] === "\\" ? 2 : 1;
-      take(text.startsWith(mark, end) ? end + mark.length : end, stands);
-    } else take(i + 1, false);
-  }
-  return out;
-}
-
 // What the rule finds in a file: the index of each, and the word itself.
 function found(path, text) {
   const code = uncommented(path, text), kind = language(path, text).shell ? "shell" : "anywhere";
   return REFUSED.flatMap(({ is, finds, fix }) =>
     finds.flatMap((find) => [...code.matchAll(find[kind])].map((m) => {
       const index = m.index + m[0].search(/[\w/]/);
-      return { index, says: `${m[0].trim().replace(/\s+/g, " ")}: ${is}. ${fix}` };
+      return { index, says: `holds ${m[0].trim().replace(/\s+/g, " ")}: ${is}. ${fix}` };
     })),
   );
 }
 
-const skill = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", SKILL], { cwd: new URL("../", import.meta.url) })
-  .toString().split("\0").filter(Boolean);
-const sources = [...appFiles.filter((p) => p === "Makefile" || (p.startsWith("tools/") && !p.endsWith(".md"))), ...skill];
-const lineOf = (text, index) => text.split("\n")[lineAt(text, index) - 1].trim();
 report(
   "tools that show him nothing and ask him nothing",
-  sources.length,
-  sources.flatMap((path) => {
-    const text = read(path), excused = AT_HIS_WORD.filter((row) => row.path === path).flatMap((row) => row.lines);
-    return found(path, text)
-      .filter(({ index }) => !excused.includes(lineOf(text, index)))
-      .map(({ index, says }) => `${path}:${lineAt(text, index)} holds ${says}`);
-  }).concat(AT_HIS_WORD.flatMap(({ path, why, lines }) => {
-    const held = sources.includes(path) ? found(path, read(path)).map(({ index }) => lineOf(read(path), index)) : [];
-    return lines.filter((line) => !held.includes(line))
-      .map((line) => `checks/quiet-tools.test.mjs:1 excuses a line that ${path} does not hold any more: ${line.slice(0, 80)}. It was there because ${why}. Take it out of AT_HIS_WORD, or write it as it is now.`);
-  })),
+  toolSources.length,
+  breachesOver(toolSources, found, AT_HIS_WORD, "checks/quiet-tools.test.mjs", "AT_HIS_WORD"),
 );
 
 test("the rule tells a command from a word, a comment and a function of the same name", () => {

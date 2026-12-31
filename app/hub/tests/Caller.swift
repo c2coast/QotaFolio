@@ -69,7 +69,7 @@ func withHub(
     health: (@Sendable ([SessionWeek]) async -> String)? = nil, deck: (@Sendable (DeckWord, ProcessStamp) async -> String)? = nil,
     _ body: (Hub, URL) async throws -> Void
 ) async throws {
-    let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "hub-\(UUID().uuidString.prefix(8))")
+    let folder = Scratch.place("hub")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let socket = folder.appending(path: "h.sock")
     let start = ContinuousClock.now

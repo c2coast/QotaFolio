@@ -89,7 +89,7 @@ struct SessionWorkTests {
     /// joined to the store as `AppContainer` joins it. `body` posts through `post`, which returns the answer's
     /// status once the hub has handed the post's week to the main actor and the join has run.
     static func joined(_ body: (Desk, Answering, (String) async -> Int?) async throws -> Void) async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "work-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("work")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let servers = Answering()

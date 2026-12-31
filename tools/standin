@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
-"""Runs one Claude Code session against a stand-in model, and leaves its logs in a folder under /tmp.
+"""Runs one Claude Code session against a stand-in model, and says how it ended.
 
-  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--build <version>] [--interactive [--focus] | --tty]
+  tools/standin <room|six|team|roomtool|usagetool|cast <name>> [--keep] [--build <version>] [--interactive [--focus] | --tty]
                 [--plugin <folder> --qota <path> | --app <QotaFolio.app>] [--seconds <n>] [--limits <epoch>] [--record <folder> --hub <socket>]
 
 Nothing here spends a plan or shows a window. The session runs in a scratch HOME and config folder, with
@@ -21,6 +21,11 @@ the stand-in model (standin-model.py) on 127.0.0.1.
          changes at the /clear, and the second pane names the new one as its lead. It needs --interactive. Each pane
          is a background process: the stand-in it2 (standin-it2) comes first on the PATH, so no pane opens on a screen.
 
+  --keep         Leaves the folder of the run's logs when the run has passed too, for a person or a script that reads it
+                 once the session has ended and then removes it. Without it the folder goes when the run passes. A run
+                 that fails or is stopped leaves it either way, and says so in a line of its own. The next run of the
+                 checks, or of a script that asks tools/scratch.py for a folder, removes one whose own date is more than
+                 a day old.
   --build        The pinned build by default, tested.claudeCodeMechanics in ~/.claude/config/provider-lanes.json.
                  A version is downloaded into /tmp/qf-standin-builds/<version>/, checked against Anthropic's
                  manifest, and never put into ~/.local/share/claude/versions/.
@@ -80,13 +85,14 @@ the stand-in model (standin-model.py) on 127.0.0.1.
                     The session ends only after the last.
   tools/screens uses these four to make the screens that the Deck's rules read, and qfv room types /deck with QF_KEYS.
 
-It prints the folder of its logs: dump/ holds every request and finals.log what the model said at each end,
+It prints the folder of its logs first. The folder is gone when the run has passed, and stays with --keep and after a run that
+failed or was stopped. In it, dump/ holds every request and finals.log what the model said at each end,
 it2.log the calls the stand-in it2 got, tty.raw an interactive screen with tty.times, when each read of it came, stdout.json a headless answer.
 It exits 0 only when the session ended as its script says: every final answer came, and a headless
 claude exited 0. It stops everything it started, by pid, also when it is interrupted.
 """
 import collections, fcntl, hashlib, json, os, pty, re, select, shutil, signal, socket, struct
-import base64, plistlib, runpy, subprocess, sys, tempfile, termios, time
+import base64, plistlib, runpy, subprocess, sys, termios, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 RELEASES = "https://downloads.claude.ai/claude-code-releases"
@@ -405,7 +411,7 @@ def run_tty(command, env, work, logs, script, seconds):
 def main():
     argv = sys.argv[1:]
     options = {"--build": None, "--plugin": None, "--qota": None, "--app": None, "--seconds": "90", "--limits": None, "--record": None, "--hub": None}
-    interactive = focus = tty = False
+    interactive = focus = tty = keep = False
     script = cast_name = None
     while argv:
         arg = argv.pop(0)
@@ -415,6 +421,8 @@ def main():
             focus = True
         elif arg == "--tty":
             tty = True
+        elif arg == "--keep":
+            keep = True
         elif arg in options and argv:
             options[arg] = argv.pop(0)
         elif arg in ENDS and script is None:
@@ -422,7 +430,7 @@ def main():
             if arg == "cast":
                 cast_name = argv.pop(0) if argv else die("name a cast: tools/standin cast <name>.")
         else:
-            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--build v] [--interactive [--focus] | --tty] [--plugin dir --qota path | --app QotaFolio.app] [--seconds n] [--limits epoch] [--record folder --hub socket]")
+            die(__doc__.split("\n\n")[0].strip() + "\n" + "usage: tools/standin <room|six|team|roomtool|usagetool|cast name> [--keep] [--build v] [--interactive [--focus] | --tty] [--plugin dir --qota path | --app QotaFolio.app] [--seconds n] [--limits epoch] [--record folder --hub socket]")
     if options["--limits"] and not options["--limits"].isdigit():
         die("--limits takes the week's reset in epoch seconds.")
     if script is None:
@@ -459,7 +467,8 @@ def main():
         if options[key] and not os.path.exists(options[key]):
             die(f"{options[key]} does not exist.")
 
-    logs = tempfile.mkdtemp(prefix=f"qf-standin-{script}-{version}-", dir="/tmp")
+    logs = runpy.run_path(f"{HERE}/scratch.py")["folder"]("standin", keep=True)
+    print(f"logs {logs}", flush=True)
     work = f"{logs}/work"
     # Through the app, the config folder is the home's own .claude, where Claude Code reads its skills folder.
     cfg = f"{logs}/home/.claude" if options["--app"] else f"{logs}/cfg"
@@ -500,8 +509,7 @@ def main():
 
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGINT, interrupted)
-    print(f"logs {logs}", flush=True)
-    ok = False
+    ok = passed = False
     try:
         if options["--app"]:
             connect(options["--app"], f"{logs}/home", logs)
@@ -538,6 +546,7 @@ def main():
             stop_app()
             rec["fit_to_keep"](options["--record"], work)
             print(f"recorded in {options['--record']}")
+        passed = ok
     except KeyboardInterrupt:
         print("interrupted")
     finally:
@@ -550,6 +559,10 @@ def main():
                     except ValueError:
                         pass
         stop_all(panes)
+        if not passed:
+            print(f"the run did not pass, so its logs stay in {logs}")
+        elif not keep:
+            shutil.rmtree(logs, ignore_errors=True)
     sys.exit(0 if ok else 1)
 
 

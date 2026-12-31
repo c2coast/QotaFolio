@@ -110,7 +110,7 @@ tool="$root/.build/DerivedData/Build/Products/Debug/signin-places-tool"
 
 newer() {
   find "$root/kit" "$root/app" "$root/providers" "$root/Sources" "$root/Assets" "$root"/tools/signin-places*.swift \
-    "$root/project.yml" "$root/project-providers.yml" \
+    "$root/kit/tests/Scratch.swift" "$root/project.yml" "$root/project-providers.yml" \
     \( \( -name tests -type d \) -o -name .DS_Store \) -prune -o -newer "$tool" -print | head -1
 }
 

@@ -21,7 +21,7 @@ struct HealthBoardTests {
 
     /// A preferences file of the test's own, in the temporary folder, which it removes at its end.
     struct Domain {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "health-board-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let folder = Scratch.place("health-board-tests")
         var defaults: UserDefaults { UserDefaults(suiteName: folder.appending(path: "preferences").path)! }
         func remove() { try? FileManager.default.removeItem(at: folder) }
     }

@@ -114,7 +114,7 @@ import Synchronization
 
     /// The batteries, as the menu bar's item draws them.
     func strip(dark: Bool, form: StripForm = .week) -> NSImage {
-        let shows = StripPreferences(defaults: UserDefaults(suiteName: Scratch.folder.appending(path: UUID().uuidString).path)!)
+        let shows = StripPreferences(defaults: UserDefaults(suiteName: Scratch.run.appending(path: UUID().uuidString).path)!)
         shows.shows = form == .session ? .session : .week
         let item = HeldItem(dark ? .darkAqua : .aqua)
         let controller = StatusItemController(catalog: catalog, store: store, visibility: visibility,

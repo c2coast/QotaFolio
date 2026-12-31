@@ -26,7 +26,7 @@ struct KeptSignInsTests {
     /// sign-in that landed and was not recorded, so it is connected again.
     @Test("The sweep keeps the sign-in of every account of the store, and knows a refused one from a later one")
     func theSweep() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "kept-sign-ins-\(UUID().uuidString)")
+        let folder = Scratch.place("kept-sign-ins")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))

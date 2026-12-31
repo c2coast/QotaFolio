@@ -114,7 +114,7 @@ struct DeckTests {
     @Test("When the page's process ends and the page does not load again, the Deck leaves the screen")
     func pageEndsForGood() async throws {
         let world = World()
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "deck-page-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("deck-page")
         try FileManager.default.copyItem(at: Proof.page, to: folder)
         defer { try? FileManager.default.removeItem(at: folder) }
         let deck = WindowDeck(window: World.window, page: folder, preferences: world.preferences, mac: world.mac)

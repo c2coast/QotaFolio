@@ -66,7 +66,7 @@ struct HubSpentTests {
 
     @Test("The app's hub passes what a post spent on to its host")
     func appHubPasses() async throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphub-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("apphub")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")

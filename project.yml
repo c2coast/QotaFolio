@@ -653,6 +653,7 @@ targets:
     platform: macOS
     sources:
       - app/hub/tests
+      - kit/tests/Scratch.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Hub, link: false }
@@ -709,6 +710,7 @@ targets:
     sources:
       - path: app/deck/tests
         excludes: ["page/**"]
+      - kit/tests/Scratch.swift
     dependencies:
       - { target: DeckHost }
     settings:
@@ -871,6 +873,7 @@ targets:
     platform: macOS
     sources:
       - app/deck/window/panel/tests
+      - kit/tests/Scratch.swift
     dependencies:
       - { target: DeckPanel }
       - { target: DeckHost }
@@ -981,6 +984,8 @@ targets:
       - app/providers/tests
       # What one reading says otherwise than another, which tools/capture compiles too and the app does not.
       - app/providers/Differences.swift
+      # The one place where a test makes a temporary folder.
+      - kit/tests/Scratch.swift
       - app/views/menubar/tests
       - app/views/panel/tests
       - app/views/health/tests
@@ -1112,6 +1117,7 @@ targets:
       - tools/views-paint.swift
       - tools/views-recording.swift
       - tools/views-sets.swift
+      - kit/tests/Scratch.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }
@@ -1146,6 +1152,7 @@ targets:
       - tools/signin-places-store.swift
       - tools/signin-places-ways.swift
       - tools/signin-places-world.swift
+      - kit/tests/Scratch.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }

@@ -73,7 +73,7 @@ struct ClaudeCodeLinkTests {
     let app: URL
 
     init() throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "ClaudeCodeLinkTests-\(UUID().uuidString)")
+        let root = Scratch.place("ClaudeCodeLinkTests")
         home = root.appending(path: "home")
         app = root.appending(path: "Applications/QotaFolio.app")
         try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)

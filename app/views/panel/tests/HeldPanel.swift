@@ -15,7 +15,7 @@ import Testing
     let accounts: HeldAccounts
     private let hiddenBatteries: Bool
     /// The preferences of this panel, in a folder of its own.
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "held-panel-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let folder = Scratch.place("held-panel")
     private let health: HealthBoard
     private var host: NSHostingView<AnyView>!
 

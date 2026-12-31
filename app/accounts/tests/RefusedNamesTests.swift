@@ -59,7 +59,7 @@ struct RefusedNamesTests {
 
     @Test("A launch on a store that holds such an id ends, with the list unreadable and every sign-in kept")
     func theLaunch() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "refused-names-\(UUID().uuidString)")
+        let folder = Scratch.place("refused-names")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))

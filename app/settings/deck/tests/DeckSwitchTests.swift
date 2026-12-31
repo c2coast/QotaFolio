@@ -8,7 +8,7 @@ import Testing
 /// ones a test names.
 @MainActor
 final class DeckSwitchTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "deck-switch-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let folder = Scratch.place("deck-switch-tests")
 
     deinit {
         try? FileManager.default.removeItem(at: folder)

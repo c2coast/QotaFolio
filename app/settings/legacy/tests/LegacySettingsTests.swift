@@ -22,7 +22,7 @@ struct LegacySettingsTests {
     ]
 
     init() {
-        folder = FileManager.default.temporaryDirectory.appending(path: "carry-\(UUID().uuidString)")
+        folder = Scratch.place("carry")
         file = folder.appending(path: "Library/Containers/net.example.app/Data/Library/Preferences/net.example.app.plist")
     }
 

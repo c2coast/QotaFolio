@@ -28,7 +28,7 @@ final class World {
     let preferences: UserDefaults
     /// The test's own folder. A suite named by a path is the file at that path, so the preferences never reach
     /// ~/Library/Preferences, where a suite named by a word stays as an empty file after the test.
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "deck-panel-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let folder = Scratch.place("deck-panel-tests")
 
     init() {
         preferences = UserDefaults(suiteName: folder.appending(path: "preferences").path)!

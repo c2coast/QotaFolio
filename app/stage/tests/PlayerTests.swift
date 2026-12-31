@@ -73,7 +73,7 @@ enum Script {
     static let moment = Date(timeIntervalSinceReferenceDate: 817_412_700)
     static let zone = TimeZone(identifier: "America/New_York")!
     /// A folder of 1.0.0's files that is not there: a Mac 1.0.0 never ran on.
-    static let noFiles = FileManager.default.temporaryDirectory.appending(path: "no-legacy-files", directoryHint: .isDirectory)
+    static let noFiles = Scratch.place("no-legacy-files")
 
     static func reply(_ text: String) -> Player.Answer {
         .reply(status: 200, headers: [:], body: Data(text.utf8))

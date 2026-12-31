@@ -44,7 +44,7 @@ final class SignInBench {
         @MainActor init(items: InMemoryItemStore, isLane: Bool) throws {
             self.isLane = isLane
             alerts = Shown()
-            folder = FileManager.default.temporaryDirectory.appending(path: "sign-in-\(UUID().uuidString)")
+            folder = Scratch.place("sign-in")
             self.items = items
             keychain = HeldWrites(items)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -90,7 +90,7 @@ enum Recordings {
     }
 
     static func written(_ json: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "recording-\(UUID().uuidString)")
+        let folder = Scratch.place("recording")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(json.utf8).write(to: folder.appending(path: "recording.json"))
         return folder

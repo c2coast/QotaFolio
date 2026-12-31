@@ -17,7 +17,7 @@ import { MISSING, DANGLING, LINK, QOTA, hooks, hook, mac, answer, settle, elapse
 // `claude plugin validate`, run with that build, is the authority: it refuses session.state, session.load
 // and ui.key there. The public types file at the tag v2.1.332 names events the binary refuses.
 // It takes state.set with the engine's focus as its matcher. A session of 2.1.332 holds no value there and raises
-// no change of it, so the mod posts no focus on that build, as `tools/standin six --interactive --focus` shows.
+// no change of it, so the mod posts no focus on that build, as `qfv room --build 2.1.332` shows.
 const KNOWN_ON_OLDEST = new Set(["session.start", "session.end", "agent.spawn", "agent.report", "turn.start", "turn.step",
   "turn.complete", "tool.call", "tool.describe", "session.measure", "session.receive", "session.compact", "state.set", "command.run"]);
 
