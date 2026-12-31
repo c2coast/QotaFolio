@@ -126,14 +126,18 @@ public enum EstimateText {
                 "Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "")]
     }
 
+    /// The most files of one kind that are said by name.
+    private static let mostFiles = 8
+
     /// What the layout says it leaves out, then what the program could not count.
     private static func notCounted(_ estimate: Estimate) -> String {
         let not = estimate.notCounted
         var items = estimate.takeoff.leftOut.map { inSentence(Takeoff.printed($0)) }
-        items += not.unmeasured.map { "\(Takeoff.printed($0.path)) (\($0.why.rawValue))" }
+        items += not.unmeasured.prefix(mostFiles).map { "\(Takeoff.printed($0.path)) (\($0.why.rawValue))" }
+        if not.unmeasured.count > mostFiles { items.append("\(not.unmeasured.count - mostFiles) more that could not be measured") }
         if !not.unnamed.isEmpty {
-            let more = not.unnamed.count - 8
-            let named = not.unnamed.prefix(8).map { Takeoff.printed($0) } + (more > 0 ? ["\(more) more"] : [])
+            let more = not.unnamed.count - mostFiles
+            let named = not.unnamed.prefix(mostFiles).map { Takeoff.printed($0) } + (more > 0 ? ["\(more) more"] : [])
             items.append("\(EstimateNumbers.many(not.unnamed.count, "file")) of the source that no part names (\(FitText.list(named)))")
         }
         if let nested = not.nested, nested >= 0.05 {

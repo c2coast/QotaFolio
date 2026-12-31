@@ -142,6 +142,32 @@ struct EstimateTextTests {
                 + " the mean of the latest 12, leaning to the 2 of them of type reviewer, with 20 requests in about 6 minutes on a brief of 4,000 characters."))
     }
 
+    /// Ten jobs at any count, each a usual agent: 8.036 units, and a workflow's session part is 0.106. That is 8.142, 1.628 percent
+    /// of the week, with 0.814 and 3.257 at half and twice. The number of agents moves nothing.
+    @Test func `more briefs than agents, whose number is not known yet`() throws {
+        let briefs = Array(repeating: #"{"text": "Draw."}"#, count: 10).joined(separator: ", ")
+        let said = try EstimateWorld.worked().said(EstimateWorld.layout(EstimateWorld.line("builders",
+            #""model": "opus", "effort": "high", "kind": "workflow", "count": {"between": [2, 10], "why": "How they are shared out."}, "briefs": [\#(briefs)]"#)))
+        #expect(said[3] == "Weekly, takes about 1.6% (0.8 to 3%). 95% is left until Fri 13:00, so it fits.")
+        #expect(said.contains("Their number is not known yet: 2 to 10, how they are shared out. There are 10 briefs for 2 to 10 agents, and where the briefs"
+            + " are more, each brief is taken as your usual Opus agent at high. That usual agent takes about 0.16%: the mean of the latest 10, with 20 requests"
+            + " in about 6 minutes on a brief of 4,000 characters."))
+        #expect(said.contains("What moves the range most: how far builders run past the usual agent."))
+    }
+
+    /// A film and a file that is not there have no tokens known, so nothing says how they stand to a usual agent's 57,000. A
+    /// text of 400 bytes is a hundred tokens, and within.
+    @Test(arguments: [(["/w/film.mov", "/w/gone.md"], false), (["/w/film.mov", "/w/note.md"], true)])
+    func `what is read is within the usual only when some of it was measured`(reads: [String], isSaid: Bool) throws {
+        var world = EstimateWorld.worked()
+        world.files = ["/w/film.mov": .file(bytes: 9_000_000), "/w/gone.md": .missing, "/w/note.md": .file(bytes: 400)]
+        let named = #""reads": ["\#(reads.joined(separator: #"", ""#))"]"#
+        let itself = #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": 1, "why": "one story"}, \#(named)}}"#
+        let text = try world.text(EstimateWorld.layout(EstimateWorld.builders(7, ", " + named), itself))
+        #expect(text.contains("What each reads is within what your usual agent reads.") == isSaid)
+        #expect(text.contains("What it reads is within what your usual agent reads.") == isSaid)
+    }
+
     /// Low is two steps under high, which has ten: 0.8036 / 3.24 = 0.248 units, 0.05 percent.
     @Test func `an effort with few agents names the one it leans on`() throws {
         var world = EstimateWorld.worked()
@@ -212,6 +238,40 @@ struct EstimateTextTests {
             + " What each is given beside its brief is not in the figure: how many requests such agents make is not on record."))
     }
 
+    /// The older table says no requests. Forty agents of it at high took 1 unit in 10 minutes. The newer one has five at low, and
+    /// then nine or ten at high, of 20 requests and 0.8036 units: (40 + 9 × 0.8036) / 49 = 0.964 and (40 + 8.036) / 50 = 0.961,
+    /// both 0.19 percent. Ten can speak for the effort, and nine cannot.
+    @Test(arguments: [(9, "49, which ran about 10 minutes."), (10, "50, with 20 requests in about 10 minutes on a brief of 4,000 characters.")])
+    func `the requests of a usual agent are those of agents at its effort`(count: Int, ends: String) throws {
+        var world = EstimateWorld()
+        for place in 0..<40 { world.rows.append(LadderTests.row("b\(place)", 1)) }
+        world.agents(5, "claude-opus-5-6", "low", requests: 2)
+        world.agents(count)
+        world.account("Personal")
+        #expect(try world.said(EstimateWorld.layout(EstimateWorld.builders())).contains(
+            "Each is taken as your usual Opus agent at high, about 0.19%: the mean of the latest \(ends)"))
+    }
+
+    /// Fifty Fable agents are on record, in the older table, so what is missing is their requests and not the agents.
+    @Test func `a job of every model says that the requests of the session's own are missing`() throws {
+        var world = EstimateWorld()
+        world.agents(10)
+        for place in 0..<50 {
+            world.rows.append(AgentRun(agent: "f\(place)", model: "claude-fable-5-2", effort: "high", startedAt: EstimateWorld.time(-500), endedAt: EstimateWorld.time(-490), dollars: 1))
+        }
+        world.account("Personal", model: "claude-fable-5-2")
+        world.session = CallingSession(model: "claude-fable-5-2", effort: .high, context: 200_000)
+        let itself = #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": 1, "why": "one story"}}}"#
+        #expect(try world.text(EstimateWorld.layout(itself)).contains(
+            "That agent is of every model, at Fable's rate, because fewer than five Fable agents of yours have their requests on record."))
+    }
+
+    /// Four requests for each agent, so three agents are 12.
+    @Test func `the session's habit is said for whole agents`() throws {
+        let layout = try EstimateWorld.layout(EstimateWorld.line("checkers", #""model": "opus", "effort": "high", "count": {"between": [2, 3], "why": "How many findings there are."}"#))
+        #expect(EstimateWorld.worked().said(layout).contains { $0.hasPrefix("When agents report one at a time, your sessions make about 12 requests in that time for three agents.") })
+    }
+
     @Test func `too few launches on record, and the four requests that stand in`() throws {
         var world = EstimateWorld()
         world.agents(10, session: nil)
@@ -231,6 +291,26 @@ struct EstimateTextTests {
         let layout = try EstimateWorld.layout(EstimateWorld.builders(7, #", "briefs": [{"path": "/w/0.md"}]"#), more: #""source": ["/w/"], "#)
         #expect(world.said(layout).contains("Not counted: 9 files of the source that no part names"
             + " (/w/1.md, /w/2.md, /w/3.md, /w/4.md, /w/5.md, /w/6.md, /w/7.md, /w/8.md and 1 more), and any use of the account outside this work."))
+    }
+
+    /// A part that names a folder names what is under it, at any depth, and not a file whose name only starts like the folder's.
+    @Test(arguments: ["/w/design", "/w/design/"])
+    func `a folder that a part names holds its files`(folder: String) throws {
+        var world = EstimateWorld.worked()
+        world.files["/w"] = .folder(["/w/design/a.md": 400, "/w/design/deep/b.md": 400, "/w/design.md": 400])
+        world.files[folder] = .folder(["/w/design/a.md": 400, "/w/design/deep/b.md": 400])
+        let layout = try EstimateWorld.layout(EstimateWorld.builders(7, #", "reads": ["\#(folder)"]"#), more: #""source": ["/w"], "#)
+        #expect(world.said(layout).contains("Not counted: 1 file of the source that no part names (/w/design.md), and any use of the account outside this work."))
+    }
+
+    /// A brief that is not there and a thousand fonts: the brief and seven fonts are named, and 1,001 less 8 are not.
+    @Test func `files that nothing can measure are said up to eight`() throws {
+        var world = EstimateWorld.worked()
+        world.files["/w/fonts"] = .folder(Dictionary(uniqueKeysWithValues: (1000..<2000).map { ("/w/fonts/\($0).ttf", 400) }))
+        let layout = try EstimateWorld.layout(EstimateWorld.builders(7, #", "briefs": [{"path": "/w/gone.md"}], "carries": ["/w/fonts"]"#))
+        #expect(world.said(layout).contains("Not counted: /w/gone.md (not there), /w/fonts/1000.ttf (not text), /w/fonts/1001.ttf (not text), /w/fonts/1002.ttf (not text),"
+            + " /w/fonts/1003.ttf (not text), /w/fonts/1004.ttf (not text), /w/fonts/1005.ttf (not text), /w/fonts/1006.ttf (not text),"
+            + " 993 more that could not be measured, and any use of the account outside this work."))
     }
 
     /// Ten agents of sessions took 8.036 units, and one that one of them launched took 0.8036: a tenth.

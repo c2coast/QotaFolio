@@ -8,7 +8,10 @@ struct UsualAgent: Sendable {
     /// Its requests, the context it starts with and how far that grows. Nil when fewer than five say it.
     let shape: (requests: Double, first: Double, growth: Double)?
     let stands: Stands
-    /// The middle of those at the effort: how long they ran, and the length of their briefs. Nil when none says it.
+    /// Whether `shape` can be said of the agents at the effort, and does not come from others: ten of them say theirs, or all do.
+    let isShapeTheirs: Bool
+    /// The middle of those at the effort: how long they ran, and the length of their briefs, by the same measure as
+    /// `isShapeTheirs`. Nil when none says it.
     let minutes: Double?, briefChars: Double?
 
     /// What a usual agent stands on.
@@ -44,7 +47,10 @@ struct UsualAgent: Sendable {
         shape = mean(\.requests).flatMap { requests in mean(\.first).flatMap { first in mean(\.growth).map { (requests, first, $0) } } }
         let own = alike.filter { $0.effort == effort }.suffix(Self.most)
         minutes = own.map(\.minutes).middle
-        briefChars = own.compactMap { $0.shape?.briefChars.map(Double.init) }.middle
+        func isTheirs(_ saying: Int) -> Bool { saying >= Self.enough || saying == own.count }
+        isShapeTheirs = isTheirs(own.count { $0.shape != nil })
+        let briefs = own.compactMap { $0.shape?.briefChars.map(Double.init) }
+        briefChars = isTheirs(briefs.count) ? briefs.middle : nil
     }
 
     /// The mean at an effort, and of a type at it. Ten agents at the effort stand alone. Fewer lean on the nearest effort

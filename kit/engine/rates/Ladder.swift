@@ -26,20 +26,27 @@ struct Ladder {
         var shortest = 0.0
         /// The ids of the line's agents that have ended.
         var ran: [String] = []
-        /// One agent of the line, worked out from a usual one: its size and what it is given beside.
-        let whole: (UsualAgent) -> Double
 
         /// Which past work is like it: an agent's launch, a pane, or a message to an agent that had reported.
         enum Work: Sendable { case launch, pane, message }
     }
 
-    /// One agent of a line, in the engine's unit of work.
+    /// What one agent of a line stands on.
     struct One {
-        let units: Double
-        /// How many agents of the line it stands on. Zero on the rung `kind`.
-        let ran: Int
-        /// The usual agent it was worked out from, or that it still leans on. Nil when too few are on record.
+        /// How many agents of the line, and what they took together. Zero on the rung `kind`.
+        let ran: Int, took: Double
+        /// The usual agent it is worked out from, or that it still leans on. Nil when too few are on record, and then `ran`
+        /// is above zero.
         let usual: UsualAgent?
+
+        /// One agent, in the engine's unit of work.
+        ///
+        /// - `whole`: one agent of the line worked out from a usual one: its size and what it is given beside.
+        func units(_ whole: (UsualAgent) -> Double) -> Double {
+            guard let usual else { return took / Double(ran) }
+            // What they took holds all that each was given, so nothing is added to it.
+            return ran == 0 ? whole(usual) : (took + Ladder.saidBefore * whole(usual)) / (Double(ran) + Ladder.saidBefore)
+        }
     }
 
     /// One agent, on the first rung that exists. Nil when none does.
@@ -55,7 +62,7 @@ struct Ladder {
     func job(for session: CallingSession, at price: ListPrice) -> (usual: UsualAgent, isEveryModel: Bool)? {
         let shaped = past.launches.filter { $0.shape != nil }
         if shaped.count(where: { $0.family == session.family }) >= Self.fewest,
-           let one = answer(.kind, Asked(family: session.family, effort: session.effort, type: nil, of: .launch, whole: \.units)), let usual = one.usual {
+           let one = answer(.kind, Asked(family: session.family, effort: session.effort, type: nil, of: .launch)), let usual = one.usual {
             return (usual, false)
         }
         return UsualAgent(shaped, effort: session.effort, type: nil, units: { work in
@@ -66,13 +73,10 @@ struct Ladder {
     private func answer(_ rung: Rung, _ asked: Asked) -> One? {
         switch rung {
         case .ran:
-            // What they took holds all that each was given, so nothing is added to it.
             let ids = Set(asked.ran)
             let took = past.agents.filter { ids.contains($0.id) }.map(\.launch.units)
             guard !took.isEmpty else { return nil }
-            let sum = took.reduce(0, +), beneath = answer(.kind, asked)
-            let units = beneath.map { (sum + Self.saidBefore * $0.units) / (Double(took.count) + Self.saidBefore) } ?? sum / Double(took.count)
-            return One(units: units, ran: took.count, usual: beneath?.usual)
+            return One(ran: took.count, took: took.reduce(0, +), usual: answer(.kind, asked)?.usual)
         case .kind:
             let alike = switch asked.of {
             case .launch: past.launches
@@ -80,7 +84,7 @@ struct Ladder {
             case .message: past.messages
             }
             return UsualAgent(alike.filter { $0.family == asked.family && $0.minutes >= asked.shortest }, effort: asked.effort, type: asked.type)
-                .map { One(units: asked.whole($0), ran: 0, usual: $0) }
+                .map { One(ran: 0, took: 0, usual: $0) }
         }
     }
 }

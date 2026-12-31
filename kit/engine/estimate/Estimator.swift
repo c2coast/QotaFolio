@@ -17,9 +17,7 @@ extension Estimate {
         all.lines.removeAll { line in !sized.contains { $0.line == line.id } }
         (at, self.takeoff, lines) = (now, all, sized)
         notCounted = NotCounted(
-            unmeasured: estimator.unmeasured(all), unnamed: files.files(under: all.source).filter { file in
-                !all.lines.contains { $0.paths.contains { file == $0 || file.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") } }
-            },
+            unmeasured: estimator.unmeasured(all), unnamed: files.files(under: all.source, besides: all.lines.flatMap(\.paths)),
             nested: all.lines.contains { $0.agents?.to != nil } || all.lines.allSatisfy { $0.agents == nil } ? nil : estimator.past.nestedShare)
     }
 }
@@ -54,7 +52,8 @@ private struct Estimator {
 
     /// How a line's work follows from how many agents each line holds.
     private enum Work {
-        case each(Family, Double)
+        /// One agent, by how many there are: the briefs of a line are shared out among its agents.
+        case each(Family, (Double) -> Double)
         case fixed(Family, Double)
         case handling(Family, Handling)
         case later(Double)
@@ -79,13 +78,13 @@ private struct Estimator {
 
         func units(_ place: Int, _ counts: [Double]) -> [Family: Double]? {
             switch work[place] {
-            case .each(let family, let one)?: return [family: counts[place] * one]
+            case .each(let family, let one)?: return [family: counts[place] * one(counts[place])]
             case .fixed(let family, let units)?: return [family: units]
             case .handling(let family, let handling)?: return [family: handling.units(counts)]
             case .later(let rate)?:
                 var sum: [Family: Double] = [:]
                 for place in asked {
-                    if case .each(let family, let one)? = work[place] { sum[family, default: 0] += rate * counts[place] * one }
+                    if case .each(let family, let one)? = work[place] { sum[family, default: 0] += rate * counts[place] * one(counts[place]) }
                 }
                 return sum.isEmpty ? nil : sum
             case nil: return nil
@@ -112,7 +111,7 @@ private struct Estimator {
                 }
                 spread = Estimate.Spread(low: low, high: high, drawn: drawn)
             }
-            let one: [Family: Double]? = if case .each(let family, let one)? = work[place] { [family: one] } else { nil }
+            let one: [Family: Double]? = if case .each(let family, let one)? = work[place] { [family: one(middle[place])] } else { nil }
             return Estimate.Sized(line: line.id, basis: bases[place], one: one, likely: likely, spread: spread)
         }
     }
@@ -120,21 +119,23 @@ private struct Estimator {
     private func size(_ id: LineID, _ agents: Takeoff.Agents) -> (Estimate.Basis, Work?) {
         guard let family = agents.model ?? session?.family, let effort = agents.effort ?? session?.effort else { return (.none(.noSession), nil) }
         let price = prices.price(of: family), isPane = agents.kind == .pane
-        let count = agents.count.middle
-        let isFromBriefs = agents.size == nil && count > 0 && Double(agents.briefs.count) > count
-        let times = agents.size?.times ?? (isFromBriefs ? Double(agents.briefs.count) / count : 1)
-        let carried = files.tokens(of: agents.carries).tokens, read = files.tokens(of: agents.reads).tokens
-        func given(_ usual: UsualAgent) -> OneAgent {
-            OneAgent(usual, times: times, carried: carried, read: read, at: price, isHour: isPane ? panesWriteHour : agentsWriteHour)
+        let briefs = Double(agents.briefs.count), highest = Double(agents.count.highest)
+        func times(_ count: Double) -> Double { agents.size?.times ?? (count > 0 ? max(1, briefs / count) : 1) }
+        let carried = files.tokens(of: agents.carries).tokens, read = files.tokens(of: agents.reads)
+        func given(_ usual: UsualAgent, _ count: Double) -> OneAgent {
+            OneAgent(usual, times: times(count), carried: carried, read: read.tokens, at: price, isHour: isPane ? panesWriteHour : agentsWriteHour)
         }
         let shortest = Double(agents.minutes ?? 0) / 2
         let of: Ladder.Asked.Work = agents.again != nil ? .message : isPane ? .pane : .launch
-        let asked = Ladder.Asked(family: family, effort: effort, type: agents.type, of: of, shortest: shortest, ran: ran[id] ?? []) { given($0).whole }
+        let asked = Ladder.Asked(family: family, effort: effort, type: agents.type, of: of, shortest: shortest, ran: ran[id] ?? [])
         guard let one = ladder.one(asked) else {
             return (.none(.tooFew(family, of: of == .message ? .messages : isPane ? .panes : .agents, shortest: shortest)), nil)
         }
-        return (.agents(Estimate.OnAgents(family: family, effort: effort, ran: one.ran, usual: one.usual, given: one.usual.map(given),
-                                          times: times, isFromBriefs: isFromBriefs)), .each(family, one.units))
+        return (.agents(Estimate.OnAgents(family: family, effort: effort, ran: one.ran, usual: one.usual, given: one.usual.map { given($0, highest) },
+                                          times: times(agents.count.middle),
+                                          isFromBriefs: agents.size == nil && highest > 0 && briefs > Double(max(1, agents.count.lowest)),
+                                          isReadingMeasured: read.isAnyMeasured)),
+                .each(family) { count in one.units { given($0, count).whole } })
     }
 
     private func size(_ own: Takeoff.OwnWork) -> (Estimate.Basis, Work?) {
@@ -142,10 +143,12 @@ private struct Estimator {
         guard let session else { return (.none(.noSession), nil) }
         let price = prices.price(of: session), requestPrice = prices.requestPrice(of: session), context = Double(session.context)
         guard let (usual, isEveryModel) = ladder.job(for: session, at: price) else { return (.none(.tooFewAgents), nil) }
-        let given = OneAgent(usual, times: size.times, inContext: context, read: files.tokens(of: own.reads).tokens, at: price,
+        let read = files.tokens(of: own.reads)
+        let given = OneAgent(usual, times: size.times, inContext: context, read: read.tokens, at: price,
                              requestsAt: requestPrice, isHour: agentsWriteHour)
         return (.session(Estimate.OnJob(usual: usual, isEveryModel: isEveryModel, session: session, size: size,
-                                        context: OneAgent.context(usual, context, at: requestPrice), given: given)), .fixed(session.family, given.whole))
+                                        context: OneAgent.context(usual, context, at: requestPrice), given: given,
+                                        isReadingMeasured: read.isAnyMeasured)), .fixed(session.family, given.whole))
     }
 
     /// The first added line. The agents that report to the session go out in the launches that `after` makes. A line that
@@ -177,7 +180,7 @@ private struct Estimator {
 
     // MARK: - What no figure holds
 
-    /// The paths that lines carry and read and nothing can measure, and those of any use that are not there.
+    /// The paths of any use that are not there, and then the files that lines carry and read and nothing can measure.
     func unmeasured(_ takeoff: Takeoff) -> [(path: String, why: NamedFiles.Unmeasured)] {
         let counted = takeoff.lines.flatMap { line in
             switch line.work {
@@ -187,6 +190,6 @@ private struct Estimator {
             }
         }
         let missing = takeoff.paths.filter { files.isMissing($0) && !counted.contains($0) }
-        return files.tokens(of: counted).unmeasured + missing.map { ($0, .missing) }
+        return missing.map { ($0, .missing) } + files.tokens(of: counted).unmeasured
     }
 }

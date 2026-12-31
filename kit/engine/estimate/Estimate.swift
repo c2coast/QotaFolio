@@ -17,7 +17,7 @@ public struct Estimate: Sendable {
     public struct Sized: Sendable {
         public let line: LineID
         public let basis: Basis
-        /// The work of one agent.
+        /// The work of one agent, at the middle count.
         public let one: [FanOut.Family: Double]?
         /// The work of the line at the middle of each number not known yet. Nil when nothing sizes it.
         public let likely: [FanOut.Family: Double]?
@@ -47,9 +47,13 @@ public struct Estimate: Sendable {
         /// How many agents of the line have ended, when the figure stands on them.
         public let ran: Int
         let usual: UsualAgent?
+        /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs.
         let given: OneAgent?
-        /// How many usual agents one is taken as, and whether its briefs say so and not the layout's own size.
+        /// How many usual agents one is taken as at the middle count, and whether its briefs say so, at any count, and not the
+        /// layout's own size.
         let times: Double, isFromBriefs: Bool
+        /// Whether any of what each reads could be measured.
+        let isReadingMeasured: Bool
     }
 
     /// The session's own work, as so many jobs of a usual agent on the context the session holds.
@@ -60,6 +64,8 @@ public struct Estimate: Sendable {
         /// What the session's context adds to one job.
         let context: Double
         let given: OneAgent
+        /// Whether any of what it reads could be measured.
+        let isReadingMeasured: Bool
     }
 
     /// What the session does while agents run.

@@ -16,8 +16,8 @@ public struct NamedFiles: Sendable {
     /// Why a path is in no figure.
     enum Unmeasured: String { case missing = "not there", noText = "not text" }
 
-    /// The tokens of these paths, each counted once, and those that could not be measured.
-    func tokens(of paths: [String]) -> (tokens: Double, unmeasured: [(path: String, why: Unmeasured)]) {
+    /// The tokens of these paths, each counted once, those that could not be measured, and whether any file could.
+    func tokens(of paths: [String]) -> (tokens: Double, unmeasured: [(path: String, why: Unmeasured)], isAnyMeasured: Bool) {
         var bytes: [String: Int] = [:], unmeasured: [(path: String, why: Unmeasured)] = []
         for path in Set(paths).sorted() {
             switch found[path] {
@@ -26,17 +26,31 @@ public struct NamedFiles: Sendable {
             case .missing, nil: unmeasured.append((path, .missing))
             }
         }
-        var tokens = 0.0
+        var tokens = 0.0, isAnyMeasured = false
         for (path, size) in bytes.sorted(by: { $0.key < $1.key }) {
-            if let one = Self.tokens(path, bytes: size) { tokens += one } else { unmeasured.append((path, .noText)) }
+            guard let one = Self.tokens(path, bytes: size) else { unmeasured.append((path, .noText)); continue }
+            (tokens, isAnyMeasured) = (tokens + one, true)
         }
-        return (tokens, unmeasured)
+        return (tokens, unmeasured, isAnyMeasured)
     }
 
     func isMissing(_ path: String) -> Bool { found[path] == nil || found[path] == .missing }
 
+    /// The files under `sources` that none of the `named` paths is, or holds as a folder, sorted.
+    func files(under sources: [String], besides named: [String]) -> [String] {
+        let named = Set(named.map { $0.hasSuffix("/") ? $0.dropLast() : $0[...] })
+        return files(under: sources).filter { file in
+            var path = file[...]
+            while !named.contains(path) {
+                guard let slash = path.lastIndex(of: "/") else { return true }
+                path = path[..<slash]
+            }
+            return false
+        }
+    }
+
     /// The files under these paths, sorted.
-    func files(under paths: [String]) -> [String] {
+    private func files(under paths: [String]) -> [String] {
         Set(paths.flatMap { path in
             switch found[path] {
             case .file: [path]
