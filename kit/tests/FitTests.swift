@@ -136,23 +136,30 @@ struct FitTests {
         """)
     }
 
-    /// Home has one reading, so it takes Work's $30: 6 agents of $3 are 0.6 of a point, and 1.8 at three times that.
-    @Test func `the session's account comes first, and one with no record takes the price of the other`() throws {
+    /// Home's week rose 2 points on $120 of Opus, $60 a point, and its Fable limit never rose. So 100 Opus agents alone take 5
+    /// points there, and with Fable agents beside them the launch has no figure. Work's figures and shares are those above.
+    @Test func `the session's account comes first, and one that lacks a price has no figure and says why`() throws {
         var world = FitWorld.work()
-        world.add("Home", resets: FitWorld.saturday, [.init(-5, 99, fable: 40)])
-        #expect(try world.text("6 opus high", week: FitWorld.week(FitWorld.saturday)) == """
-        QotaFolio's projection at Wed 3 Dec 12:00 (Europe/London) for 6 Opus agents at high. Each percent is a share of that limit.
+        world.add("Home", resets: FitWorld.saturday, [.init(-200, 10, fable: 0), .init(-150, 11, fable: 0), .init(-100, 13, fable: 0), .init(-5, 13, fable: 0)])
+        world.spend(120, at: -120, on: FitWorld.saturday)
+        #expect(try world.text("100 opus high 10 fable high", week: FitWorld.week(FitWorld.saturday)) == """
+        QotaFolio's projection at Wed 3 Dec 12:00 (Europe/London) for 100 Opus agents at high and 10 Fable agents at high. Each percent is a share of that limit.
 
         Home (Claude), this session's account, read 5 min ago
-          Weekly, takes under 1%, rarely more than 2%. 1% is left until Sat 09:00, so it likely fits.
-          Little work is on record on this account yet, so its figures use the highest rate among the others.
+          Weekly, 87% is left until Sat 09:00.
+          Fable, 100% is left until Sat 09:00.
+          What this launch takes here is not known yet: too little Fable work is on record on this account, and the figure comes as Claude Code does more of it here.
 
         Work (Claude), read 10 min ago
-          Weekly, takes under 1%, rarely more than 2%. 81% is left until Fri 13:00, so it fits.
+          Weekly, takes about 15%, rarely more than 45%. 81% is left until Fri 13:00, so it fits.
+          Fable, takes about 10%, rarely more than 30%. 74% is left until Fri 13:00, so it fits.
 
-        The figures come from this person's own record of work: the average of the latest 50 Opus agents at high (about 8 min each), at the rate each account has lately counted such work. Where chat or other use outside Claude Code on this Mac is mixed closely with the work, the figures run high. The higher figure is three times the likely one. This session's own turns come on top.
+        Of what the launch takes of Work's week, 100 Opus agents at high are 67% and 10 Fable agents at high 33%.
+
+        The figures come from this person's own record of work: the averages of the latest 50 Opus agents at high (about 8 min each) and the latest 14 Fable agents at high (about 7 min each), at the rate each account has lately counted such work. Where chat or other use outside Claude Code on this Mac is mixed closely with the work, the figures run high. The higher figure is three times the likely one. This session's own turns come on top.
         \(Self.closing)
         """)
+        #expect(try world.rows("Home", "100 opus high") == ["Weekly, takes about 5%, rarely more than 15%. 87% is left until Sat 09:00, so it fits."])
     }
 
     @Test func `with no record at all, each row says what is left, and one sentence that nothing is known yet`() throws {

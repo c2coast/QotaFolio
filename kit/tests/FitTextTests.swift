@@ -52,13 +52,13 @@ struct FitTextTests {
             == ["Weekly, takes about 110%, rarely more than 330%. 81% is left until Fri 13:00, so it does not fit."])
     }
 
-    @Test func `an account never read says the figures and that what is left is not read, and only Claude's are listed`() throws {
+    @Test func `an account never read says that neither what is left nor what the launch takes is known, and only Claude's are listed`() throws {
         var world = FitWorld.work()
         world.add("New", resets: FitWorld.sunday, [])
         world.add("Chat", resets: FitWorld.sunday, provider: .openai, [.init(-5, 10)])
         #expect(try world.rows("New", "10 opus high") == [
-            "Weekly, takes about 1%, rarely more than 3%. What is left has not been read.",
-            "Little work is on record on this account yet, so its figures use the highest rate among the others.",
+            "Weekly, what is left has not been read.",
+            "What this launch takes here is not known yet: too little Opus work is on record on this account, and the figure comes as Claude Code does more of it here.",
         ])
         #expect(try !world.text("10 opus high").contains("Chat"))
     }
@@ -104,7 +104,6 @@ struct FitTextTests {
             == "2 Haiku agents at low are not in these figures: fewer than five Haiku agents that ran 10 minutes or more are on record.")
     }
 
-    /// Fable's limit rose once, so no piece of it is whole, and Fable's agents have dollars and no price.
     /// The record holds 50 Opus agents of eight minutes, and no Haiku. Two groups that miss the same thing say it once.
     @Test func `when no group has a figure, the sentence names what is missing and not the whole record`() throws {
         #expect(try FitWorld.work().ending("1 haiku low 6 haiku high").first
@@ -113,7 +112,9 @@ struct FitTextTests {
             == "What this launch takes is not known yet: fewer than five Opus agents that ran 30 minutes or more are on record, and the record fills as Claude Code works.")
     }
 
-    @Test func `a group whose model has no price on any account is left out, and its limit's row says what is left`() throws {
+    /// Opus has a price, $60 over 2 points. Fable's limit rose once, so no piece of it is whole, and Fable's agents have
+    /// dollars and no price. The Opus agents alone would say too little of the launch.
+    @Test func `when no account has a price for every group, the launch is not known yet, and each row says what is left`() throws {
         var world = FitWorld()
         world.add("Work", resets: FitWorld.friday, [.init(-200, 10, fable: 20), .init(-150, 11, fable: 21), .init(-100, 13, fable: 21), .init(-50, 13, fable: 21)])
         world.spend(1, at: -210, on: FitWorld.friday)
@@ -121,25 +122,33 @@ struct FitTextTests {
         world.ran(5, "claude-opus-5-5", "high", minutes: 8, dollars: 3)
         world.ran(5, "claude-fable-5-2", "high", minutes: 8, dollars: 7)
         #expect(try world.rows("Work", "10 opus high 3 fable high") == [
-            "Weekly, takes about 1%, rarely more than 3%. 87% is left until Fri 13:00, so it fits.",
+            "Weekly, 87% is left until Fri 13:00.",
             "Fable, 79% is left until Fri 13:00.",
         ])
-        #expect(try world.ending("10 opus high 3 fable high")[0]
-            == "3 Fable agents at high are not in these figures: too little Fable work is on record to say what it takes of an account.")
+        let ending = [
+            "What this launch takes is not known yet: no account above has enough Fable work on record, and the record fills as Claude Code works.",
+            "Which account this session runs on is not known.",
+        ]
+        #expect(try world.ending("10 opus high 3 fable high") == ending)
+        // An account that nothing ran on lacks both prices, and Opus still has one.
+        world.add("Idle", resets: FitWorld.sunday, [.init(-5, 0, fable: 0)])
+        #expect(try world.ending("10 opus high 3 fable high") == ending)
     }
 
-    /// Home's week rose by other models alone, so it has their price and takes Fable's from Work.
-    @Test func `an account that lacks one of its prices says which figures are another's`() throws {
-        var world = FitWorld.work()
-        world.add("Home", resets: FitWorld.saturday, [.init(-200, 10, fable: 0), .init(-150, 11, fable: 0), .init(-100, 13, fable: 0), .init(-50, 13, fable: 0)])
-        world.spend(120, at: -120, on: FitWorld.saturday)
-        // $60 a point: 100 Opus agents are 5 points. 10 Fable agents at Work's $14 are 5 more.
-        #expect(try world.rows("Home", "100 opus high 10 fable high") == [
-            "Weekly, takes about 10%, rarely more than 30%. 87% is left until Sat 09:00, so it fits.",
-            "Fable, takes about 10%, rarely more than 30%. 100% is left until Sat 09:00, so it fits.",
-            "Little Fable work is on record on this account yet, so the figures for Fable use the highest rate among the others.",
-        ])
-        #expect(try world.rows("Home", "100 opus high").count == 1)
+    /// Work has a price of Opus alone, as above. On Side, $60 of Fable over 4 points of Fable's own limit, which are 2 of
+    /// the week, are a price of Fable alone: the week rose by nothing else.
+    @Test func `when each model has a price on another account, the sentence says that no one account has them all`() throws {
+        var world = FitWorld()
+        world.add("Work", resets: FitWorld.friday, [.init(-200, 10, fable: 20), .init(-150, 11, fable: 21), .init(-100, 13, fable: 21), .init(-50, 13, fable: 21)])
+        world.spend(1, at: -210, on: FitWorld.friday)
+        world.spend(60, at: -130, on: FitWorld.friday)
+        world.add("Side", resets: FitWorld.saturday, [.init(-200, 10, fable: 20), .init(-150, 11, fable: 22), .init(-100, 13, fable: 26), .init(-50, 13, fable: 26)])
+        world.spend(60, at: -130, on: FitWorld.saturday, "claude-fable-5-2")
+        world.ran(5, "claude-opus-5-5", "high", minutes: 8, dollars: 3)
+        world.ran(5, "claude-fable-5-2", "high", minutes: 8, dollars: 7)
+        #expect(try world.ending("10 opus high 3 fable high").first
+            == "What this launch takes is not known yet: no one account above has enough work of every model in it on record, and the record fills as Claude Code works.")
+        #expect(try world.rows("Side", "3 fable high").count == 2)
     }
 
     // MARK: - What the figures stand on

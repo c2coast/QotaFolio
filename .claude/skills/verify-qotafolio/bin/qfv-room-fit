@@ -5,13 +5,13 @@ prove(store); it reads qfv room's own globals.
 The rows, for a moment T0, the whole minute in which it runs. Each account is read every half hour, twenty-one times, the
 last time two minutes before T0. Reading k is the (k+1)th.
 
-  Alpha  its week reads 10 + k percent and resets in 3 days, and Fable reads 5 + k. Between two readings its sessions spend
-         $5 on Fable and $10 on Opus. So a point of the week is $5 / 0.5 = $10 of Fable, and $10 / (1 - 0.5) = $20 of Opus.
-  Beta   its week reads 40 + k/2, whole, and resets in 4 days, and Fable reads 0. Its five-hour session reads 4k, resets
-         after reading 10, and then reads 4(k - 10). It spends $5 on Opus between two readings. So a point is $10 of Opus,
-         and takes 8 points of the session. It has no price of Fable, and takes Alpha's $10, the only one.
-  Gamma  its week reads 97 throughout and resets in 5 days, and Fable reads 0. It spends nothing, so it has no price: it
-         takes the dearest of the others, the fewest dollars for a point, which is Beta's $10 of Opus and Alpha's $10 of Fable.
+  Alpha  its week reads 10 + k percent and resets in 3 days, and Fable reads 5 + k. Its five-hour session reads 6k, resets
+         after reading 10, and then reads 6(k - 10). Between two readings its sessions spend $5 on Fable and $10 on Opus. So
+         a point of the week is $5 / 0.5 = $10 of Fable, and $10 / (1 - 0.5) = $20 of Opus, and takes 6 points of the session.
+  Beta   its week reads 40 + k/2, whole, and resets in 4 days, and Fable reads 0. It spends $5 on Opus between two readings.
+         So a point is $10 of Opus. It has no price of Fable, so the launch has no figure there.
+  Gamma  its week reads 97 throughout and resets in 5 days, and Fable reads 0. It spends nothing, so it has no price, and the
+         launch no figure.
 
   The agents that ran: six of Opus at high, of ten minutes, for $4, $4, $5, $5, $6 and $6; after them thirty of Opus at
   high, of five minutes, for $1 each; and five of Fable at xhigh, of twelve minutes, for $8 each.
@@ -19,10 +19,11 @@ last time two minutes before T0. Reading k is the (k+1)th.
 The launch is eight Opus agents at high, twenty minutes each, and one Fable agent at xhigh. The runs of at least ten
 minutes are the six, $5 on average, so the launch is $40 of Opus and $8 of Fable:
 
-  Beta   40/10 + 8/10 = 4.8 of the week, 14.4 at three times that, and 50 is left. Fable 1.6, 4.8, and 100 left. The session
-         8 x 4.8 = 38.4, 115.2, and 60 left: the likely figure fits, and the higher does not. Of the launch, 4/4.8 is Opus: Beta is the account the shares are of.
-  Alpha  40/20 + 8/10 = 2.8, 8.4, and 70 left. Fable 1.6, 4.8, and 75 left.
-  Gamma  40/10 + 8/10 = 4.8, 14.4, and 3 left: it does not fit. Fable 1.6, 4.8, and 100 left.
+  Alpha  40/20 + 8/10 = 2.8 of the week, 8.4 at three times that, and 70 is left. Fable 0.8 / 0.5 = 1.6, 4.8, and 75 left.
+         The session 6 x 2.8 = 16.8, 50.4, and 40 left: the likely figure fits, and the higher does not. Of the launch, 2/2.8
+         is Opus. The shares are Alpha's, the one account with a figure.
+  Beta   50 of the week is left, and 100 of Fable.
+  Gamma  3 and 100.
 
 The session's limits are Beta's, so Beta comes first.
 """
@@ -49,8 +50,8 @@ def choose(store, t0):
             at = first + 1800 * k
             week, fable = {"Alpha": (10 + k, 5 + k), "Beta": (40 + k // 2, 0), "Gamma": (97, 0)}[name]
             limits = [(None, "week", week, weeks[name]), ("Fable", "week", fable, weeks[name])]
-            if name == "Beta":
-                limits.append((None, "session", *((4 * k, first + 10 * 1800 + 600) if k <= 10 else (4 * (k - 10), t0 + 3 * 3600))))
+            if name == "Alpha":
+                limits.append((None, "session", *((6 * k, first + 10 * 1800 + 600) if k <= 10 else (6 * (k - 10), t0 + 3 * 3600))))
             reading = db.execute("INSERT INTO reading (account, at, recordedAt, source, content) VALUES (?, ?, ?, 'poll', ?)",
                                  (ids[name], at, at, f"{name}-{k}")).lastrowid
             db.executemany("INSERT INTO readingLimit (reading, position, model, period, used, resets) VALUES (?, ?, ?, ?, ?, ?)",
@@ -73,21 +74,21 @@ def expected(when, now, zone):
     return f"""QotaFolio's projection at {now} ({zone}) for 8 Opus agents at high, 20 minutes each, and 1 Fable agent at xhigh. Each percent is a share of that limit.
 
 Beta (Claude), this session's account, read AGE
-  Weekly, takes about 5%, rarely more than 14%. 50% is left until {when['Beta Weekly']}, so it fits.
-  Fable, takes about 2%, rarely more than 5%. 100% is left until {when['Beta Weekly']}, so it fits.
-  Session, takes about 38%, rarely more than 115%. 60% is left until {when['Beta Session']}, so it likely fits.
-  Little Fable work is on record on this account yet, so the figures for Fable use the highest rate among the others.
+  Weekly, 50% is left until {when['Beta Weekly']}.
+  Fable, 100% is left until {when['Beta Weekly']}.
+  What this launch takes here is not known yet: too little Fable work is on record on this account, and the figure comes as Claude Code does more of it here.
 
 Alpha (Claude), read AGE
   Weekly, takes about 3%, rarely more than 8%. 70% is left until {when['Alpha Weekly']}, so it fits.
   Fable, takes about 2%, rarely more than 5%. 75% is left until {when['Alpha Weekly']}, so it fits.
+  Session, takes about 17%, rarely more than 50%. 40% is left until {when['Alpha Session']}, so it likely fits.
 
 Gamma (Claude), read AGE
-  Weekly, takes about 5%, rarely more than 14%. 3% is left until {when['Gamma Weekly']}, so it does not fit before then.
-  Fable, takes about 2%, rarely more than 5%. 100% is left until {when['Gamma Weekly']}, so it fits.
-  Little work is on record on this account yet, so its figures use the highest rate among the others.
+  Weekly, 3% is left until {when['Gamma Weekly']}.
+  Fable, 100% is left until {when['Gamma Weekly']}.
+  What this launch takes here is not known yet: too little Fable and Opus work is on record on this account, and the figure comes as Claude Code does more of it here.
 
-Of what the launch takes of Beta's week, 8 Opus agents at high are 83% and 1 Fable agent at xhigh 17%.
+Of what the launch takes of Alpha's week, 8 Opus agents at high are 71% and 1 Fable agent at xhigh 29%.
 
 The figures come from this person's own record of work: the averages of the latest 6 Opus agents at high that ran 10 minutes or more and the latest 5 Fable agents at xhigh (about 12 min each), at the rate each account has lately counted such work. Where chat or other use outside Claude Code on this Mac is mixed closely with the work, the figures run high. The higher figure is three times the likely one. This session's own turns come on top. A Session row is the provider's short limit of a few hours, and an account without one reports no such limit.
 This is a projection to plan with, and not a rule. The shares show where a better-fitting model, effort or brief would do the same work on less, and a second call with that launch compares the two.

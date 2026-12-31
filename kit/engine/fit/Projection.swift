@@ -3,24 +3,19 @@ import Foundation
 /// What a launch of agents is likely to take of each Claude account's limits, worked out from the person's own record
 /// of work: the dollars of an agent like those of the launch, over what one point of the account has lately taken.
 struct Projection {
-    /// The groups that have a figure, in the launch's order.
+    /// The groups that have the dollars of an agent, in the launch's order.
     let parts: [Part]
-    /// The groups that have none yet, and why.
-    let leftOut: [(group: FanOut.Group, why: Missing)]
+    /// The groups with fewer than five agents like theirs on record.
+    let leftOut: [FanOut.Group]
+    /// The points of its week that each part is likely to take, in the parts' order, on each account that has a price of
+    /// its own for every part. An account that lacks one has no entry: the other parts alone would say too little, and
+    /// another account's price says nothing of this one, whose plan may be many times larger or smaller.
+    let points: [AccountID: [Double]]
     private let prices: [AccountID: PointPrices]
-    /// The dearest price of each family among the accounts, the fewest dollars for a point.
-    private let dearest: [FanOut.Family: Double]
 
     struct Part {
         let group: FanOut.Group
         let agent: AgentAverage
-    }
-
-    enum Missing {
-        /// Fewer than five agents like the group's are on record.
-        case agents
-        /// No account has a price for the family.
-        case price
     }
 
     /// The higher figure over the likely one, chosen on one person's record, where few launches took more. It is a wide
@@ -30,46 +25,39 @@ struct Projection {
     /// `claude` is every Claude account, the hidden ones too.
     init(of launch: FanOut, for claude: [Account], from record: WorkRecord) {
         let families = ModelFamilies(record)
-        let prices = PointPrices.of(claude, in: record, families: families)
-        var dearest: [FanOut.Family: Double] = [:], parts: [Part] = [], leftOut: [(FanOut.Group, Missing)] = []
+        var parts: [Part] = [], leftOut: [FanOut.Group] = []
         for group in launch.groups {
-            dearest[group.family] = prices.values.compactMap { $0.price(of: group.family) }.min()
             if let agent = AgentAverage(of: group, in: record.runs, families: families) {
-                if dearest[group.family] == nil { leftOut.append((group, .price)) } else { parts.append(Part(group: group, agent: agent)) }
+                parts.append(Part(group: group, agent: agent))
             } else {
-                leftOut.append((group, .agents))
+                leftOut.append(group)
             }
         }
-        (self.prices, self.dearest, self.parts, self.leftOut) = (prices, dearest, parts, leftOut)
+        (self.parts, self.leftOut) = (parts, leftOut)
+        prices = PointPrices.of(claude, in: record, families: families)
+        points = parts.isEmpty ? [:] : prices.compactMapValues { prices in
+            let points = parts.compactMap { part in
+                prices.price(of: part.group.family).map { Double(part.group.count) * part.agent.dollars / $0 }
+            }
+            return points.count == parts.count ? points : nil
+        }
     }
 
-    /// The points of the account's week that a part is likely to take.
-    func points(_ part: Part, on account: AccountID) -> Double {
-        let price = prices[account]?.price(of: part.group.family) ?? dearest[part.group.family]!
-        return Double(part.group.count) * part.agent.dollars / price
-    }
-
-    /// The percent of a limit that the launch is likely to take on the account. None when no group that counts there
-    /// has a figure, and for a session whose points have no known measure yet.
+    /// The percent of a limit that the launch is likely to take on the account. None on an account that has no figure,
+    /// when no group that counts there has one, and for a session whose points have no known measure yet.
     func takes(of limit: Limit.Kind, on account: AccountID) -> Double? {
-        func sum(_ parts: [Part]) -> Double? {
-            parts.isEmpty ? nil : parts.reduce(0) { $0 + points($1, on: account) }
-        }
-        if limit == .session {
-            return prices[account]?.session.flatMap { session in sum(parts).map { $0 * session } }
-        }
-        guard limit.isModelWeek else { return sum(parts) }
-        return sum(parts.filter { $0.group.family.isCounted(by: limit) }).map { $0 / modelShareOfWeek }
+        guard let points = points[account] else { return nil }
+        if limit == .session { return prices[account]?.session.map { $0 * points.reduce(0, +) } }
+        guard limit.isModelWeek else { return points.reduce(0, +) }
+        let counted = zip(parts, points).filter { $0.0.group.family.isCounted(by: limit) }
+        return counted.isEmpty ? nil : counted.reduce(0) { $0 + $1.1 } / modelShareOfWeek
     }
 
-    /// The parts whose price is another account's, because this one has none.
-    func borrowed(on account: AccountID) -> [Part] {
-        parts.filter { prices[account]?.price(of: $0.group.family) == nil }
-    }
-
-    /// Whether the account has a price of its own for any model.
-    func hasPrice(_ account: AccountID) -> Bool {
-        prices[account].map { $0.own != nil || $0.opus != nil } ?? false
+    /// The families of the parts that none of the accounts has a price for.
+    func unpriced(on accounts: [AccountID]) -> [FanOut.Family] {
+        FanOut.Family.allCases.filter { family in
+            parts.contains { $0.group.family == family } && accounts.allSatisfy { prices[$0]?.price(of: family) == nil }
+        }
     }
 }
 

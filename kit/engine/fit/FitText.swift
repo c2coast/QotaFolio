@@ -16,7 +16,8 @@ public enum FitText {
         + " The shares show where a better-fitting model, effort or brief would do the same work on less,"
         + " and a second call with that launch compares the two."
 
-    /// - `accounts`: the ones the person sees, in the panel's order. `hidden` ones are not listed, and their work counts.
+    /// - `accounts`: the ones the person sees, in the panel's order. `hidden` ones are not listed, and the agents that ran
+    ///   on them count in what an agent costs.
     /// - `readings`: each account's, for what is left now. The record's own are for what a percent has lately taken.
     public static func text(
         _ launch: FanOut, _ accounts: [Account], hidden: [Account], readings: [[SentReading]], askings: [Asking],
@@ -32,6 +33,9 @@ public enum FitText {
         let listed = shown.filter { $0 == theirs } + shown.filter { $0 != theirs }
         let projection = Projection(of: launch, for: (accounts + hidden).filter { $0.provider == .anthropic }, from: record)
 
+        // The listed accounts that have a figure.
+        let known = listed.filter { projection.points[$0.id] != nil }
+
         var lines = [made + " Each percent is a share of that limit.", ""]
         for account in listed {
             let last = newest.first { $0.account == account.id }
@@ -39,21 +43,21 @@ public enum FitText {
             let now = AccountNow(account, readings: own, asked: askings.first { $0.account == account.id }, words: words)
             lines.append(UsageText.heading(account, last, words: words, isSessions: account == theirs))
             lines += (rows(launch, projection, account.id, last?.reading, words) + UsageText.troubles(now)
-                      + borrowed(projection, on: account.id)).map { "  " + $0 }
+                      + (known.isEmpty ? [] : unknown(projection, on: account.id))).map { "  " + $0 }
             lines.append("")
         }
-        if projection.parts.isEmpty {
-            lines.append(notKnown(projection.leftOut))
-        } else {
-            lines += shares(projection, on: listed[0]) + projection.leftOut.map(leftOut)
+        if let first = known.first {
+            lines += shares(projection, on: first) + projection.leftOut.map(leftOut)
                 + [source(projection.parts, besideSession: listed.contains { showsSession($0, newest) })]
+        } else {
+            lines.append(notKnown(projection, on: listed.map(\.id)))
         }
         if theirs == nil {
             lines.append("Which account this session runs on is not known.")
         } else if hidden.contains(where: { $0 == theirs }) {
             lines.append("This session runs on an account that is hidden in QotaFolio's Settings.")
         }
-        if !projection.parts.isEmpty { lines.append(howToUse) }
+        if !known.isEmpty { lines.append(howToUse) }
         return lines.joined(separator: "\n")
     }
 
@@ -105,15 +109,12 @@ public enum FitText {
         return "takes \(isUnderOne(likely) ? "" : "about ")\(percent(likely)), rarely more than \(percent(higher))"
     }
 
-    /// That the account's figures, or some of them, stand on another account's price.
-    private static func borrowed(_ projection: Projection, on account: AccountID) -> [String] {
-        let borrowed = Set(projection.borrowed(on: account).map(\.group.family))
-        guard !borrowed.isEmpty else { return [] }
-        guard projection.hasPrice(account) else {
-            return ["Little work is on record on this account yet, so its figures use the highest rate among the others."]
-        }
-        let families = list(FanOut.Family.allCases.filter(borrowed.contains).map(\.name))
-        return ["Little \(families) work is on record on this account yet, so the figures for \(families) use the highest rate among the others."]
+    /// Why an account beside one that has a figure has none: too little work on it to say what a point of its week takes.
+    private static func unknown(_ projection: Projection, on account: AccountID) -> [String] {
+        let families = projection.unpriced(on: [account]).map(\.name)
+        guard !families.isEmpty else { return [] }
+        return ["What this launch takes here is not known yet: too little \(list(families)) work is on record on this account,"
+            + " and the figure comes as Claude Code does more of it here."]
     }
 
     // MARK: - The launch
@@ -129,10 +130,10 @@ public enum FitText {
         "\(group.count) \(group.family.name) \(group.count == 1 ? "agent" : "agents") at \(group.effort.rawValue)"
     }
 
-    /// Each group's share of the launch on one account, when there are several. Another account's prices give other shares.
+    /// Each group's share of the launch on the first account that has a figure, when there are several groups. Another
+    /// account's prices give other shares.
     private static func shares(_ projection: Projection, on account: Account) -> [String] {
-        guard projection.parts.count > 1 else { return [] }
-        let points = projection.parts.map { projection.points($0, on: account.id) }
+        guard projection.parts.count > 1, let points = projection.points[account.id] else { return [] }
         let whole = points.reduce(0, +)
         let said = zip(projection.parts, points).enumerated().map { i, part in
             agents(part.0.group) + (i > 0 ? " " : part.0.group.count == 1 ? " is " : " are ") + percent(100 * part.1 / whole)
@@ -141,22 +142,26 @@ public enum FitText {
     }
 
     /// "1 Haiku agent at low is not in these figures: fewer than five Haiku agents are on record."
-    private static func leftOut(_ group: FanOut.Group, _ missing: Projection.Missing) -> String {
-        "\(agents(group)) \(group.count == 1 ? "is" : "are") not in these figures: \(why(group, missing))."
+    private static func leftOut(_ group: FanOut.Group) -> String {
+        "\(agents(group)) \(group.count == 1 ? "is" : "are") not in these figures: \(tooFew(group))."
     }
 
-    /// That no group has a figure, with what is missing, each said once.
-    private static func notKnown(_ leftOut: [(group: FanOut.Group, why: Projection.Missing)]) -> String {
+    /// That no account listed has a figure, with what is missing, each said once.
+    private static func notKnown(_ projection: Projection, on accounts: [AccountID]) -> String {
         var missing: [String] = []
-        for one in leftOut.map({ why($0.group, $0.why) }) where !missing.contains(one) { missing.append(one) }
+        for one in projection.leftOut.map(tooFew) where !missing.contains(one) { missing.append(one) }
+        // Each model can have a price on some account, and no one account a price for them all.
+        let families = projection.unpriced(on: accounts).map(\.name)
+        if !families.isEmpty {
+            missing.append("no account above has enough \(list(families)) work on record")
+        } else if !projection.parts.isEmpty {
+            missing.append("no one account above has enough work of every model in it on record")
+        }
         return "What this launch takes is not known yet: \(list(missing)), and the record fills as Claude Code works."
     }
 
-    private static func why(_ group: FanOut.Group, _ missing: Projection.Missing) -> String {
-        switch missing {
-        case .agents: "fewer than five \(group.family.name) agents\(longEnough(group)) are on record"
-        case .price: "too little \(group.family.name) work is on record to say what it takes of an account"
-        }
+    private static func tooFew(_ group: FanOut.Group) -> String {
+        "fewer than five \(group.family.name) agents\(longEnough(group)) are on record"
     }
 
     /// Where the figures come from, so that a reader can judge them. Beside a Session row it says what that limit is,
