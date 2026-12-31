@@ -4,10 +4,11 @@
 // that list. Every call is spelled `$.noun.call(...)`, as Claude Code's loader requires, and every request carries a
 // timeout, so a paused app never holds a turn or the session's exit.
 
+import { LATEST, listedOf } from './list.ts'
 import { notInstalled, runQota, type Words } from './qota.ts'
 import type { Room } from './room.ts'
-import { costOf, spentOf } from './spent.ts'
-import type { Listed, Statement } from './statement.ts'
+import { spentOf } from './spent.ts'
+import type { Statement } from './statement.ts'
 
 export const POST_MS = 300 // a post's wait: a paused app holds every exit for its timeout
 export const ASK_MS = 3000 // a question's wait
@@ -73,8 +74,6 @@ function inTheApp(resetsAt: string): boolean {
   return ms >= 0 && ms <= LATEST
 }
 
-const LATEST = 4_102_444_800_000 // 1 January 2100, the latest time the app reads
-
 /** Holds the session's limits and posts them when they change. An answer that carries none, such as an
  * error's, keeps the last ones. */
 export function noteLimits($: any, hub: Hub, rateLimits: unknown): void {
@@ -103,40 +102,6 @@ export function noteFocus($: any, hub: Hub, said: unknown): void {
   hub.changed = true
   kick($, hub)
 }
-
-/** What the mod reads of Claude Code's list: each entry that has an id. Its numbers are kept only when the app reads
- * them, a time from 1970 to the year 2100 and a count from 0 to a thousand million, because the app refuses a row
- * for one it cannot. An entry with no start of its own started at `t`, when the list was read. */
-export function listedOf(list: unknown, t: number): Listed[] {
-  if (!Array.isArray(list)) return []
-  return list.filter(a => typeof a?.id === 'string').map(a => ({
-    id: a.id,
-    kind: kindOf(a.teammateId, a.id),
-    parent: typeof a.parentId === 'string' ? a.parentId : 'main',
-    name: text(a.name),
-    description: text(a.description),
-    type: text(a.type),
-    status: String(a.status ?? ''),
-    model: text(a.lastRequest?.model) ?? text(a.model),
-    effort: word(a.lastRequest?.effort) ?? word(a.effort),
-    tokens: count(a.tokenCount) || null, // 0 until a request has come back: not measured yet
-    window: count(a.contextWindowSize),
-    startedAt: time(a.startTime) ?? t,
-    lastAt: time(a.lastRequest?.at),
-    ...cost(a.cost?.usd),
-  }))
-}
-
-/** A teammate has an address in its team, and one in a pane of its own has it as its id. */
-export const kindOf = (teammateId: unknown, id: string): Listed['kind'] => (!teammateId ? 'subagent' : teammateId === id ? 'pane' : 'teammate')
-const cost = (v: unknown): { cost?: number } => {
-  const usd = costOf(v)
-  return usd === null ? {} : { cost: usd }
-}
-const text = (v: unknown): string | null => (typeof v === 'string' ? v : null)
-export const word = (v: unknown): string | null => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null)
-const count = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000_000 ? (v as number) : null)
-const time = (v: unknown): number | null => (typeof v === 'number' && v >= 0 && v <= LATEST ? Math.floor(v) : null)
 
 /** This session's way to the app: its Room, the socket's path as `qota socket` printed it or the sentence that says
  * why there is none, what the session says of itself, and the one post in flight. Claude Code's loader follows `$`
@@ -203,7 +168,6 @@ export function kick($: any, hub: Hub, urgent = false, asked = false): void {
   }
   for (const timer of [hub.timer, hub.tick]) timer?.cancel()
   hub.timer = hub.tick = null
-  hub.urgent = false
   hub.flight = post($, hub).then(
     () => {
       hub.flight = null
@@ -266,7 +230,7 @@ async function post($: any, hub: Hub): Promise<void> {
   holdLimits(hub, rateLimits)
   const now = Date.now()
   hub.earliest = now + GAP_MS
-  hub.changed = false
+  hub.changed = hub.urgent = false // this post says all that came until now, an end that came while it was made too
   if (list) hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
   const agents = hub.room.statements(hub.want)
   const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }), ...spent }
@@ -280,8 +244,10 @@ async function post($: any, hub: Hub): Promise<void> {
       timeoutMs: POST_MS,
     })
   } catch {
-    // No app at the socket, or one that did not answer in time: the Room is posted again a second later.
+    // No app at the socket, or one that did not answer in time: the Room is posted again a second later, also when an
+    // end came meanwhile.
     hub.changed = true
+    hub.urgent = false
     hub.want = new Set()
     hub.earliest = Date.now() + AFTER_FAILURE_MS
     return

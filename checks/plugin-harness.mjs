@@ -1,7 +1,8 @@
 // The harness of the plugin's rules: the mod loaded with a hand-made `on` and `$`, and the Mac as the mod sees it.
 // Every plugin*.test.mjs runs on it.
 import assert from "node:assert/strict";
-import { register, TOOL } from "../plugin/mod/register.ts";
+import { register } from "../plugin/mod/register.ts";
+import { TOOL } from "../plugin/mod/tools.ts";
 
 export const MOD = "plugin/mod/register.ts";
 export const HOME = "/Users/someone";
