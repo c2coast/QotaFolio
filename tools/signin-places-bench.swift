@@ -121,8 +121,7 @@ import Synchronization
     }
 
     private(set) var settingsFlow: HeardFlow!
-    /// The panel's controller takes Escape and every other way out through one flow. The files name Escape's calls apart,
-    /// as the runtime's, which is where they came from when the files were first written.
+    /// The panel's controller takes Escape and every other way out through one flow. The files name Escape's calls apart.
     private(set) var controllerFlow: HeardFlow!
 
     /// The coordinator as one part of the app reaches it.

@@ -170,7 +170,7 @@ extension Bench {
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                        characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
             let controllers = controllerFlow.who
-            controllerFlow.who = "the runtime's Escape"
+            controllerFlow.who = "the panel's Escape"
             let passed = here.map { $0.handler(key) } ?? key
             controllerFlow.who = controllers
             guard let left = passed else { return record.stands("the panel's monitor took the key") }
