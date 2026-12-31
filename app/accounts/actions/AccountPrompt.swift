@@ -11,7 +11,7 @@ public nonisolated enum AccountPrompt: Equatable, Sendable {
     case rename(AccountID)
     case remove(AccountID)
 
-    public var accountID: AccountID {
+    var accountID: AccountID {
         switch self {
         case .rename(let id), .remove(let id): id
         }
@@ -25,7 +25,7 @@ public nonisolated enum AccountPrompt: Equatable, Sendable {
 /// disagree, and a disagreement here draws a prompt inside a scrolling list with a footer under it.
 /// A prompt whose account has left the list resolves to nil, so a row removed underneath it takes
 /// its prompt with it rather than leaving a question about an account that is gone.
-public nonisolated func promptedAccount(_ prompt: AccountPrompt?, in accounts: [Account]) -> Account? {
+nonisolated func promptedAccount(_ prompt: AccountPrompt?, in accounts: [Account]) -> Account? {
     guard let prompt else { return nil }
     return accounts.first { $0.id == prompt.accountID }
 }
@@ -42,10 +42,10 @@ public nonisolated func promptedAccount(_ prompt: AccountPrompt?, in accounts: [
 /// it whenever the panel leaves the screen, which is the same instant the user stops being able to
 /// answer the question.
 @MainActor @Observable public final class AccountPromptState {
-    public private(set) var prompt: AccountPrompt?
+    private(set) var prompt: AccountPrompt?
 
     /// Why the question's button did nothing, or nil while nothing has been refused.
-    public private(set) var refusalReason: String?
+    private(set) var refusalReason: String?
 
     /// The account whose Reconnect did nothing, and why. The account travels with the sentence, because many cards can be on
     /// screen and only one of them was pressed.
@@ -63,24 +63,24 @@ public nonisolated func promptedAccount(_ prompt: AccountPrompt?, in accounts: [
     /// A refused question stays open and says why. It is the only surface left that can, and closing it would report a change
     /// that never reached the device. Any other answer closes it, a name that was the same too. A refusal with no question on
     /// screen has nobody to tell, so it is dropped rather than kept for a later, unrelated question.
-    public func answered(_ refusal: String?) {
+    func answered(_ refusal: String?) {
         guard let refusal else { return clear() }
         guard prompt != nil else { return }
         refusalReason = refusal
     }
 
     /// Takes the answer to a card's Reconnect: why it did not start, or nil, which drops an earlier refusal.
-    public func reconnectAnswered(_ refusal: String?, for accountID: AccountID) {
+    func reconnectAnswered(_ refusal: String?, for accountID: AccountID) {
         reconnectRefusal = refusal.map { (accountID, $0) }
     }
 
     /// The sentence one account's card prints, or nil when that card has nothing to answer for.
-    public func reconnectRefusalReason(for accountID: AccountID) -> String? {
+    func reconnectRefusalReason(for accountID: AccountID) -> String? {
         guard let reconnectRefusal, reconnectRefusal.account == accountID else { return nil }
         return reconnectRefusal.reason
     }
 
-    public func clear() {
+    func clear() {
         prompt = nil
         refusalReason = nil
         reconnectRefusal = nil

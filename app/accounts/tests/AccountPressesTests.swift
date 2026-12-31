@@ -35,7 +35,7 @@ struct AccountPressesTests {
         try await SignInBench(holding: (0..<count).map { account(AccountID(UUID().uuidString), "Account \($0)", order: $0) })
     }
 
-    static func presses(_ bench: SignInBench, hidden: Hidden = Hidden()) -> AccountPresses {
+    static func presses(_ bench: SignInBench, hidden: any AccountVisibilityControlling = Hidden()) -> AccountPresses {
         AccountPresses(list: bench.catalog, signIns: bench.coordinator, visibility: hidden)
     }
 
@@ -216,21 +216,19 @@ struct AccountPressesTests {
 
     static let onlyVisible = "This is the only visible account. Show another account first, then hide this one."
 
-    @Test("Accounts are hidden until one is left, which stays and says why")
+    @Test("Each account may be hidden until one is left, which says why it may not, until another is shown")
     func hide() async throws {
         let bench = try await Self.three()
         let hidden = Hidden()
         let presses = Self.presses(bench, hidden: hidden)
-        #expect(presses.setShown(false, Self.work) == nil && presses.setShown(false, Self.spare) == nil)
+        for id in [Self.work, Self.spare] {
+            #expect(presses.hidingRefusal(of: id) == nil)
+            presses.setShown(false, id)
+        }
         #expect(hidden.ids == [Self.work, Self.spare])
         #expect(presses.hidingRefusal(of: Self.home) == Self.onlyVisible)
-        #expect(presses.setShown(false, Self.home) == Self.onlyVisible)
-        #expect(hidden.ids == [Self.work, Self.spare])
-        // Showing one is never refused, and then the other may go.
-        #expect(presses.setShown(true, Self.work) == nil)
-        #expect(presses.hidingRefusal(of: Self.home) == nil)
-        #expect(presses.setShown(false, Self.home) == nil)
-        #expect(hidden.ids == [Self.home, Self.spare])
+        presses.setShown(true, Self.work)
+        #expect(hidden.ids == [Self.spare] && presses.hidingRefusal(of: Self.home) == nil)
         await bench.quit()
     }
 
@@ -238,7 +236,7 @@ struct AccountPressesTests {
     func hiddenAlready() async throws {
         let bench = try await Self.three()
         let presses = Self.presses(bench, hidden: Hidden([Self.work, Self.spare]))
-        #expect(presses.hidingRefusal(of: Self.work) == nil && presses.setShown(false, Self.work) == nil)
+        #expect(presses.hidingRefusal(of: Self.work) == nil)
         #expect(presses.hidingRefusal(of: Self.home) == Self.onlyVisible)
         await bench.quit()
     }

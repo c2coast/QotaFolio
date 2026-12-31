@@ -159,7 +159,7 @@ public struct SettingsAccountsSection: View {
             Toggle("Show", isOn: Binding(
                 get: { visibility.isVisible(account.id) },
                 // The switch that would be refused is dimmed, and its tip and its hint are the reason.
-                set: { _ = presses.setShown($0, account.id) }
+                set: { presses.setShown($0, account.id) }
             ))
                 .toggleStyle(.switch)
                 .labelsHidden()

@@ -33,8 +33,7 @@ public final class PersistedAccountVisibilityController: AccountVisibilityContro
     }
 
     /// Shows the account or hides it. The last visible account stays, and an account that is not in the list is nothing to
-    /// hide. `AccountPresses.setShown` asks the rule first and gives back its sentence. The rule is held again here, where the
-    /// write happens.
+    /// hide. Settings asks the same rule as it draws, and dims the switch with the rule's sentence.
     public func setVisible(_ visible: Bool, for accountID: AccountID) {
         reconcileWithCatalog()
 

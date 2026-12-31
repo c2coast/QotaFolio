@@ -63,7 +63,7 @@ import Kit
         guard !name.isEmpty, name != asked ?? self.name(of: id) else { return .nothingToDo }
         list.rename(id, to: name)
         guard self.name(of: id) == name else {
-            return .refused(accountRenameRefusalReason(list.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied))
+            return .refused(AccountActionWords.notRenamed(listIsUnreadable: list.loadState == .unreadable))
         }
         return .renamed(to: name)
     }
@@ -89,14 +89,12 @@ import Kit
     /// account is dimmed and has its reason before anybody presses it.
     func hidingRefusal(of id: AccountID) -> String? {
         let visible = Set(list.accounts.map(\.id).filter { visibility.isVisible($0) })
-        return accountVisibilityRefusal(hiding: id, visibleAccountIDs: visible).map(accountVisibilityRefusalReason)
+        return accountVisibilityRefusal(hiding: id, visibleAccountIDs: visible)
     }
 
-    /// Shows the account or hides it. Gives back why it is still shown, or nil.
-    func setShown(_ isShown: Bool, _ id: AccountID) -> String? {
-        if !isShown, let refusal = hidingRefusal(of: id) { return refusal }
+    /// Shows the account or hides it. The store keeps the last visible account shown.
+    func setShown(_ isShown: Bool, _ id: AccountID) {
         visibility.setVisible(isShown, for: id)
-        return nil
     }
 
     // MARK: - Add

@@ -17,6 +17,14 @@ nonisolated enum AccountActionWords {
     /// What VoiceOver says once an account has its new name. Settings says it, and the panel does not.
     static func renamed(to name: String) -> String { "Renamed to \(name)" }
 
+    /// Why the name is unchanged: the list cannot be read, so it cannot be written either, or it was asked and the account still
+    /// has its old name.
+    static func notRenamed(listIsUnreadable: Bool) -> String {
+        listIsUnreadable
+            ? "QotaFolio cannot read your account list right now. The name was not changed."
+            : "QotaFolio could not change this name. The account still uses its old name."
+    }
+
     /// What VoiceOver says once an account has moved, among the accounts of the place that was pressed.
     static func moved(_ name: String, _ move: AccountMove) -> String {
         "Moved \(name) to position \(move.position.formatted()) of \(move.count.formatted())"
@@ -47,32 +55,11 @@ nonisolated enum AccountActionWords {
     }
 }
 
-/// Why a rename did not reach the device.
-///
-/// The list answers nothing to a rename, so whoever renames reads the name back. A list that turned unreadable while the
-/// question was open leaves the name as it was, and without the look back the app would say that the rename happened.
-nonisolated enum AccountRenameRefusal: Equatable, Sendable {
-    /// The account list could not be read, so it could not be written either.
-    case accountListUnreadable
-    /// The list was asked and the account still carries its old name.
-    case renameWasNotApplied
-}
-
-/// Why the name on the device is unchanged, in the words a user reads and VoiceOver speaks.
-nonisolated func accountRenameRefusalReason(_ refusal: AccountRenameRefusal) -> String {
-    switch refusal {
-    case .accountListUnreadable:
-        "QotaFolio cannot read your account list right now. The name was not changed."
-    case .renameWasNotApplied:
-        "QotaFolio could not change this name. The account still uses its old name."
-    }
-}
-
 /// Why the account is still in the list, in the words a user reads and VoiceOver speaks.
 ///
 /// One sentence per guard `AccountLifecycleCoordinator.removeAccount` returns on. Adding a guard
 /// there adds a case here, and adding a case here is what makes the compiler ask for a sentence.
-public nonisolated func accountRemovalRefusalReason(_ refusal: AccountRemovalRefusal) -> String {
+nonisolated func accountRemovalRefusalReason(_ refusal: AccountRemovalRefusal) -> String {
     switch refusal {
     case .accountChangesAreClosed:
         "This account was not removed. QotaFolio is finishing quitting, and nothing is being deleted."
@@ -92,7 +79,7 @@ public nonisolated func accountRemovalRefusalReason(_ refusal: AccountRemovalRef
 /// are missing, and it is the one clause here that can never stop being true. The cause follows,
 /// in the tense it is true in: an admission stays closed for as long as the operation that closed
 /// it runs, while a sign-in that was in progress can be over by the time this is read.
-public nonisolated func accountReconnectRefusalReason(_ refusal: AccountReconnectRefusal) -> String {
+nonisolated func accountReconnectRefusalReason(_ refusal: AccountReconnectRefusal) -> String {
     switch refusal {
     case .accountChangesAreClosed:
         "Reconnecting did not start. QotaFolio is finishing quitting, and nothing is being deleted."

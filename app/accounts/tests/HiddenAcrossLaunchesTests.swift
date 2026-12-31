@@ -53,9 +53,10 @@ struct HiddenAcrossLaunchesTests {
     func oneStays() async throws {
         let bench = try await Presses.three()
         let controller = Self.controller(bench)
-        for id in [Self.work, Self.spare, Self.home, Presses.stranger] { controller.setVisible(false, for: id) }
+        let presses = Presses.presses(bench, hidden: controller)
+        for id in [Self.work, Self.spare, Self.home, Presses.stranger] { presses.setShown(false, id) }
         #expect(Self.shown(controller) == [Self.home] && controller.isVisible(Presses.stranger))
-        #expect(Self.kept(bench) == [Self.work, Self.spare])
+        #expect(Self.kept(bench) == [Self.work, Self.spare] && presses.hidingRefusal(of: Self.home) == Presses.onlyVisible)
         await bench.quit()
     }
 
