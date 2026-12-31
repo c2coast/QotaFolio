@@ -83,24 +83,11 @@ public enum FitText {
             guard let likely else { return "\(kind.title), what is left has not been read." }
             return "\(kind.title), \(takes(likely)). What is left has not been read."
         }
-        let reset = limit.resets.map { words.now >= $0.instant } ?? false
-        let used = reset ? 0 : limit.used.value
-        let left = "\(Whole.left(used))% is left" + (limit.resets.map { (reset ? " since it reset " : " until ") + words.day($0.instant) } ?? "")
+        let left = LimitLeft(limit, words)
         guard let likely else {
-            return "\(kind.title), \(left)" + (isUnmeasured ? ", and what the launch takes of it is not known yet." : ".")
+            return "\(kind.title), \(left.said)" + (isUnmeasured ? ", and what the launch takes of it is not known yet." : ".")
         }
-
-        let fits = if used + likely * Projection.higher <= 100 {
-            "fits"
-        } else if used + likely <= 100 {
-            "likely fits"
-        } else if limit.resets == nil || reset || likely > 100 {
-            // A launch that takes more than the whole limit does not fit after the reset either.
-            "does not fit"
-        } else {
-            "does not fit before then"
-        }
-        return "\(kind.title), \(takes(likely)). \(left), so it \(fits)."
+        return "\(kind.title), \(takes(likely)). \(left.said), so it \(left.verdict(likely: likely, higher: likely * Projection.higher))."
     }
 
     private static func takes(_ likely: Double) -> String {
@@ -120,7 +107,7 @@ public enum FitText {
     // MARK: - The launch
 
     /// "6 Opus agents at high, 60 minutes each", or several groups as a list.
-    private static func said(_ launch: FanOut) -> String {
+    static func said(_ launch: FanOut) -> String {
         list(launch.groups.map { group in
             agents(group) + (group.minutes.map { ", " + minutes(Double($0)) + (group.count == 1 ? "" : " each") } ?? "")
         })
@@ -176,13 +163,15 @@ public enum FitText {
         }
         return "The figures come from this person's own record of work: the \(stands.count == 1 ? "average" : "averages") of \(list(stands)),"
             + " at the rate each account has lately counted such work."
-            + (parts.contains { $0.group.family == .sonnet } ? " Where Sonnet and Opus share a limit they share one rate,"
-                + " with Sonnet's work counted at a fixed ratio to Opus's that is not learned from this record." : "")
+            + (parts.contains { $0.group.family == .sonnet } ? " " + sonnetRate : "")
             + " Where chat or other use outside Claude Code on this Mac is mixed closely with the work, the figures run high."
             + " The higher figure is three times the likely one."
             + " This session's own turns come on top."
             + (besideSession ? " A Session row is the provider's short limit of a few hours, and an account without one reports no such limit." : "")
     }
+
+    static let sonnetRate = "Where Sonnet and Opus share a limit they share one rate, with Sonnet's work counted at a fixed ratio to Opus's"
+        + " that is not learned from this record."
 
     private static func showsSession(_ account: Account, _ newest: [SentReading]) -> Bool {
         newest.first { $0.account == account.id }?.reading.limit(.session) != nil
@@ -200,7 +189,7 @@ public enum FitText {
     private static func percent(_ value: Double) -> String { isUnderOne(value) ? "under 1%" : "\(Whole.points(value))%" }
 
     /// "60 minutes", "1 minute", "2.5 minutes".
-    private static func minutes(_ value: Double) -> String {
+    static func minutes(_ value: Double) -> String {
         let number = value == value.rounded() ? "\(Int(value))" : "\(value)"
         return "\(number) \(value == 1 ? "minute" : "minutes")"
     }
@@ -210,14 +199,14 @@ public enum FitText {
     }
 
     /// "a", "a and b", "a, b and c". A comma stands before the "and" too when an item before it holds one.
-    private static func list(_ items: [String]) -> String {
+    static func list(_ items: [String]) -> String {
         guard let last = items.last, items.count > 1 else { return items.joined() }
         let first = items.dropLast()
         return first.joined(separator: ", ") + (first.contains { $0.contains(",") } ? ", and " : " and ") + last
     }
 }
 
-private extension FanOut.Family {
+extension FanOut.Family {
     /// "Opus".
     var name: String { rawValue.capitalized }
 }
