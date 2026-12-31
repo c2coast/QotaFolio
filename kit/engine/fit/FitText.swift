@@ -39,8 +39,7 @@ public enum FitText {
             let now = AccountNow(account, readings: own, asked: askings.first { $0.account == account.id }, words: words)
             lines.append(UsageText.heading(account, last, words: words, isSessions: account == theirs))
             lines += (rows(launch, projection, account.id, last?.reading, words) + UsageText.troubles(now)
-                      + borrowed(projection, on: account.id) + assumed(projection, on: account.id)
-                      + newRate(projection, on: account.id, words)).map { "  " + $0 }
+                      + borrowed(projection, on: account.id)).map { "  " + $0 }
             lines.append("")
         }
         if projection.parts.isEmpty {
@@ -117,24 +116,6 @@ public enum FitText {
         return ["Little \(families) work is on record on this account yet, so the figures for \(families) use the highest rate among the others."]
     }
 
-    /// That the figures of a model stand on a price assumed from the account's price of other work. There may be plenty of
-    /// the model's work, always in one proportion to the other's or from before a step. Families named together share a rate.
-    private static func assumed(_ projection: Projection, on account: AccountID) -> [String] {
-        let assumed = Set(projection.assumed(on: account).map(\.group.family))
-        guard !assumed.isEmpty else { return [] }
-        let families = list(FanOut.Family.allCases.filter(assumed.contains).map(\.name))
-        let other = (assumed.contains(.sonnet) ? FanOut.Family.opus : .sonnet).name
-        return ["This account's record cannot yet tell \(families)'s rate from \(other)'s,"
-            + " so the figures for \(families) use a rate assumed from the account's rate for \(other)."]
-    }
-
-    /// That the account's figures stand on little work, because it has only lately begun to count at the rate they use.
-    private static func newRate(_ projection: Projection, on account: AccountID, _ words: TimeWords) -> [String] {
-        projection.newRate(on: account).map {
-            ["This account has counted work at a new rate since \(words.day($0)), and its figures use that rate."]
-        } ?? []
-    }
-
     // MARK: - The launch
 
     /// "6 Opus agents at high, 60 minutes each", or several groups as a list.
@@ -190,6 +171,8 @@ public enum FitText {
         }
         return "The figures come from this person's own record of work: the \(stands.count == 1 ? "average" : "averages") of \(list(stands)),"
             + " at the rate each account has lately counted such work."
+            + (parts.contains { $0.group.family == .sonnet } ? " Sonnet's rate is assumed from Opus's by one fixed ratio,"
+                + " and not learned from this record." : "")
             + " Where an account is also used outside Claude Code on this Mac, such as in chat, the figures run high."
             + " The higher figure is three times the likely one."
             + " This session's own turns come on top."
