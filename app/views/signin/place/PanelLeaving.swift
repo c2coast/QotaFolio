@@ -26,12 +26,14 @@ nonisolated enum PanelLeaving: Equatable, Sendable {
     /// browser is.
     ///
     /// Of the ways of leaving, only the batteries clear a failed step, and only one that the panel showed and that he has
-    /// `heard`: its sentence was said, and the panel had the keyboard with the step on it. A sign-in that failed with nobody
-    /// back from the browser is not brought forward, and it is not spoken into the app he is in. So an open panel can hold a
-    /// failed step that a person who uses VoiceOver knows nothing of, and he comes back to it by the batteries. That press
-    /// closes the panel and the step waits, and the next one shows it and says it.
-    /// Escape clears one too and leaves the panel open, by the rule of `PanelEscape`,
-    /// so none is left when Escape closes the panel.
+    /// `heard`: its sentence was said, which it is once the panel has the keyboard. A sign-in can fail while he is in another
+    /// app, and it is not spoken into that app. So an open panel can hold a failed step that a person who uses VoiceOver knows
+    /// nothing of, and he comes back to it by the batteries. That press closes the panel and the step waits, and the next one
+    /// shows it and says it. The same holds for one who only saw it, because nothing tells QotaFolio that he looked: he meets
+    /// the step once more.
+    ///
+    /// Escape clears one too and leaves the panel open, by the rule of `PanelEscape`, so none is left when Escape closes the
+    /// panel.
     static func by(_ reason: PanelDismissReason, place: SignInPlace?, step: AccountFlowPhase?, heard: AccountFlowPhase?, panelIsShown: Bool) -> PanelLeaving {
         switch reason {
         case .outsideApplicationClick where place == .panel:

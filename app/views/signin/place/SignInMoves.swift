@@ -21,10 +21,11 @@ nonisolated struct PanelNow: Equatable, Sendable {
 ///
 /// - A sign-in begins, and Settings has it. The person pressed Add Account in the panel and meets the form on Settings, so
 ///   the panel leaves, and that is what tells him where it went.
-/// - A person comes back from the browser. The page has just told him to return to QotaFolio, whether he approved or refused,
-///   and the app has no icon in the Dock to return to. So the place that has the sign-in comes forward. No other change may
-///   take the keyboard from what he is doing: a sign-in that ends with nobody back, such as one that runs out of time, waits
-///   where it is until he looks.
+/// - A person comes back from the browser. The page has just told him to return to QotaFolio, and the app has no icon in the
+///   Dock to return to. So the place that has the sign-in comes forward. Claude's page sends him back whether he approved or
+///   refused. ChatGPT's is known to say only that he approved: no answer to a refusal has been recorded, and a 403 or a 404
+///   is read as "not typed yet". No other change may take the keyboard from what he is doing: a sign-in that ends with nobody
+///   back, such as one that runs out of time, waits where it is until he looks.
 ///
 /// It is told of a step after the turn in which it came, and not of each change: "Add as a new account" ends one sign-in
 /// and begins another in one turn, and nothing moves for it.

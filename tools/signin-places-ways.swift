@@ -3,7 +3,9 @@ import Kit
 @testable import QotaFolioKit
 
 // The scenarios of tools/signin-places that ask one thing of every step: each way that a person or macOS leaves the panel
-// or the sheet, and the quit. And the few that stand alone: Uninstall's, the stage's switch, and a panel with no batteries.
+// or the sheet, and the quit. Beside them are a panel that is away when the browser's part ends, and the batteries pressed at
+// a failed step that he has heard or has not. And the few that stand alone: Uninstall's, the stage's switch, and a panel with
+// no batteries.
 
 /// A step of a sign-in, brought about in a place.
 enum Step: String, CaseIterable {
@@ -72,7 +74,7 @@ enum Way: String, CaseIterable {
     }
 }
 
-/// The browser handing back to a panel that is away, for both ends of the browser's part and for the time running out.
+/// A panel that is away when the browser hands back, at both ends of the browser's part, or when the time runs out.
 @MainActor let handbacksToAPanelAway: [Scene] = [Way.batteries, .system].flatMap { way in
     let start = "The list is empty, and Settings was never opened. A sign-in from the panel waits for the browser, and the panel was put away by \(way == .system ? "macOS" : "the batteries")."
     let before: @MainActor (Bench) async throws -> Void = {

@@ -2,7 +2,8 @@
 import Testing
 
 /// What each way of leaving does to the panel, and what Escape does in it, as version 1.26.0 did it, but for the
-/// batteries at a failed step that he has not heard. See `SignInPlaceTests` for where the other expected values are from.
+/// batteries at a failed step that he has not heard. Those expected values are worked out by hand from where the person is.
+/// See `SignInPlaceTests` for where the others are from.
 @Suite("How the panel is left")
 struct PanelLeavingTests {
     private let goes = PanelLeaving.goes(putAway: true, clearsFailure: false)

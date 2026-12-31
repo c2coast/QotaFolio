@@ -11,7 +11,8 @@ struct AddFlowView: View {
 
     @State private var name = ""
     @State private var selectedProvider: Provider = Provider.all[0]
-    /// What this view has said of the sign-in. The triggers below can all fire for one arrival, and it is said once.
+    /// What this view has said of the sign-in. The triggers below can all fire for one arrival, and it is said once: a failure
+    /// when this surface has the keyboard, and any other step as it arrives.
     @State private var spoken = SpokenArrival()
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen
     /// Whether this surface's window has the keyboard. SwiftUI calls the key window's views active, and the panel can be the
@@ -35,7 +36,7 @@ struct AddFlowView: View {
         // Three triggers, one announcement. A step arrives while this surface is on screen, or this surface comes on screen
         // holding a step it has not spoken: a browser that hands back opens a panel that was away, and the failure it hands
         // back is the sentence a person can least afford to miss. Or he comes back to a surface that stood open behind his
-        // work, where a sign-in ended with nobody at the browser. `spoken` lets only the first of them speak.
+        // work, where a sign-in failed. `spoken` says which of them speaks.
         .onChange(of: addFlow.activeFlow, initial: true) { _, _ in
             announceArrivalIfNeeded()
         }
@@ -47,9 +48,9 @@ struct AddFlowView: View {
         }
     }
 
-    /// Says where the person now is, once for each arrival. Every step's sentence is said here and none by the step itself:
-    /// a step's `onAppear` would miss a second failure, which the same view draws, and would repeat one he has heard when the
-    /// view appears again.
+    /// Says where the person now is, once for each arrival. A failure waits until he is here to hear it (`SpokenArrival`).
+    /// Every step's sentence is said here and none by the step itself: a step's `onAppear` would miss a second failure, which
+    /// the same view draws, and would repeat one he has heard when the view appears again.
     ///
     /// The focus of VoiceOver is not moved, because every place to move it to is worse than the one he is on:
     ///

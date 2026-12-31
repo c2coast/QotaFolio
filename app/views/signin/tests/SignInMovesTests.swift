@@ -2,8 +2,8 @@
 import Testing
 
 /// What moves when the step of a sign-in changes, as version 1.26.0 did it, but for a sign-in that ends with nobody back from
-/// the browser: that one came forward too, until 1.30.0. What is expected there is worked out from where he is. See
-/// `SignInPlaceTests` for where the other expected values are from.
+/// the browser: that one came forward too, until 1.30.0. Those expected values are worked out by hand from where the person
+/// is. See `SignInPlaceTests` for where the others are from.
 @Suite("What moves when the step of a sign-in changes")
 struct SignInMovesTests {
     private let open = PanelNow(isShown: true, canOpen: true, takesKeyboard: true)
@@ -66,13 +66,14 @@ struct SignInMovesTests {
         #expect(staysWhereItIs(Steps.browser, .failed(.signIn(.listenerUnavailable))))
     }
 
-    @Test("When ChatGPT cannot be asked about a code any more, nobody typed it, and the sign-in waits where it is (`panel-network-goes-with-a-code`, `panel-provider-in-trouble-with-a-code`)")
+    /// The step before the failure is the code's, so nothing has said that he approved.
+    @Test("When an asking about his code gets an answer that says nothing of him, the sign-in fails and waits where it is (`panel-code-asked-after-behind-someone-elses-page`)")
     func outOfReach() {
         #expect(staysWhereItIs(Steps.code, Steps.outOfReach))
     }
 
-    /// The failure is the one of a ChatGPT that cannot be reached, and the step before it says that he approved.
-    @Test("A code that he approved comes forward once, also when the answer cannot be read (`panel-approved-code-in-an-answer-nobody-can-read`)")
+    /// The failure is the same as in the test above. The finishing step before it says that he approved.
+    @Test("When he approved a code and the answer cannot be read, the panel comes forward once (`panel-approved-code-in-an-answer-nobody-can-read`)")
     func approvedUnreadably() {
         var moves = SignInMoves(from: Steps.code)
         #expect(moves.see(.exchanging, in: .panel, panel: away) == .toPanel(opens: true, activates: true))
