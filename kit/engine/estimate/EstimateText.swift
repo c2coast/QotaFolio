@@ -14,7 +14,7 @@ public enum EstimateText {
         if let none = accounts.none { return made + " " + none }
         let on = accounts.listed.map { (account: $0, estimate: accounts.on($0, estimate)) }
         // The parts are shown, and numbered, on the first account that has a figure.
-        let parts = on.first { !$0.estimate.figured.isEmpty }.map { EstimateParts($0.estimate, name: $0.account.name) }
+        let shown = on.first { !$0.estimate.figured.isEmpty }, parts = shown.map { EstimateParts($0.estimate, name: $0.account.name) }
 
         var lines = [made + " Each percent is a share of that limit.", ""]
         for (account, estimate) in on {
@@ -27,7 +27,19 @@ public enum EstimateText {
         } else {
             lines.append(notKnown(on.map(\.estimate)))
         }
-        return (lines + [accounts.whose].compactMap(\.self)).joined(separator: "\n")
+        return (lines + [accounts.whose, shown.flatMap { narrows($0.estimate, accounts, $0.account) }].compactMap(\.self)).joined(separator: "\n")
+    }
+
+    /// When the estimate gets better, where that is worth waiting for: the top of the range passes a third of what is left of a week. The
+    /// session's limit does not count, because the line would then stand under nearly every answer. Some line has two agents or more: a
+    /// reading sizes the rest of a line from its own agents that ended, and never from another line's.
+    private static func narrows(_ on: EstimateOnAccount, _ accounts: EstimateAccounts, _ account: Account) -> String? {
+        let hasOthers = on.estimate.takeoff.lines.compactMap(\.agents).contains { $0.again == nil && $0.count.highest > 1 }
+        let isWide = accounts.limits(account, of: on.estimate.families).contains { kind, read in
+            guard kind != .session, let read, let whole = on.whole(of: kind) else { return false }
+            return LimitLeft(read, accounts.words).isPastAThird(whole.range.upperBound)
+        }
+        return hasOthers && isWide ? "Asked for again as its agents end, this estimate sizes the rest from what they took, and the range narrows." : nil
     }
 
     // MARK: - An account
@@ -97,7 +109,7 @@ public enum EstimateText {
         return [parts.movers, notCounted(estimate), parts.standsOn,
                 "A usual agent is the mean of your latest at that model and effort, whatever work they were given."
                     + (estimate.takeoff.isHeadCount ? " Nothing of the work was read." : "")]
-            + EstimateBodies(estimate).said
+            + EstimateRange(estimate).said
             + [rate(isSonnet: isSonnet)]
     }
 
@@ -151,7 +163,7 @@ extension Estimate.Missing {
         case .noSize: "the layout does not say how large this session's own work is"
         case .noSession: "which session asks is not known"
         case .tooFewTurns: "fewer than five turns of your sessions are on record"
-        case .tooFewAgents: "fewer than five agents are on record that say how a job goes"
+        case .tooFewAgents: "fewer than five agents have their requests on record"
         }
     }
 }

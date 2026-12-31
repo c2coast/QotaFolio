@@ -3,6 +3,8 @@ import Foundation
 /// One piece of an agent's work that has ended, as the ladder compares it: a launch until its report, a pane's whole life,
 /// or what one later message asked.
 struct PastWork: Sendable {
+    /// Claude Code's id of the agent that did it.
+    let agent: String
     /// The model as Claude Code names it.
     let model: String
     let family: FanOut.Family
@@ -18,8 +20,8 @@ struct PastWork: Sendable {
 
     struct Shape: Sendable {
         let requests: Double
-        /// The tokens of context at its first request, and how many more there were at its last.
-        let first: Double, growth: Double
+        /// How many tokens of context more there were at its last request than at its first.
+        let growth: Double
         let turns: [Run]
         let briefChars: Int?, answerChars: Int?
 
@@ -91,7 +93,7 @@ struct PastAgents: Sendable {
         var agents = heard.compactMap { Self.agent($0, row: row[$0.id], loops: loops, prices: prices, at: now) }
         for row in rows where !ids.contains(row.agent) {
             guard let family = prices.family(of: row.model) else { continue }
-            let launch = PastWork(model: row.model, family: family, effort: row.effort.flatMap(FanOut.Effort.init), type: nil,
+            let launch = PastWork(agent: row.agent, model: row.model, family: family, effort: row.effort.flatMap(FanOut.Effort.init), type: nil,
                                   startedAt: row.startedAt, endedAt: row.endedAt, units: row.dollars, shape: nil)
             agents.append(PastAgent(id: row.agent, isPane: false, parent: nil, isNested: false, launch: launch, messages: nil))
         }
@@ -118,9 +120,9 @@ struct PastAgents: Sendable {
         guard let first = turns.first, let last = turns.last, let family = prices.family(of: first.model),
               let sum = units.contains(where: { $0 == nil }) ? known : units.reduce(0, { $0 + $1! }) else { return nil }
         return PastWork(
-            model: first.model, family: family, effort: first.effort.flatMap(FanOut.Effort.init), type: first.type,
+            agent: first.agent, model: first.model, family: family, effort: first.effort.flatMap(FanOut.Effort.init), type: first.type,
             startedAt: first.startedAt, endedAt: last.endedAt, units: sum,
-            shape: PastWork.Shape(requests: Double(turns.reduce(0) { $0 + $1.requests }), first: Double(first.first), growth: Double(last.last - first.first),
+            shape: PastWork.Shape(requests: Double(turns.reduce(0) { $0 + $1.requests }), growth: Double(last.last - first.first),
                                   turns: Array(turns), briefChars: first.briefChars, answerChars: turns.compactMap(\.answerChars).last))
     }
 }

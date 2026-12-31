@@ -68,9 +68,11 @@ enum EstimateNumbers {
 
     /// "4,000": to the hundred from a thousand on.
     static func characters(_ value: Double) -> String {
-        let whole = value < 1000 ? Whole.points(value) : Whole.points(value / 100) * 100
-        return whole.formatted(.number.locale(Locale(identifier: "en_US")))
+        whole(value < 1000 ? Whole.points(value) : Whole.points(value / 100) * 100)
     }
+
+    /// "6,569".
+    static func whole(_ count: Int) -> String { count.formatted(.number.locale(Locale(identifier: "en_US"))) }
 
     /// "about 6 minutes", "about a minute", "under a minute".
     static func minutes(_ value: Double) -> String {

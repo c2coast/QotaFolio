@@ -10,20 +10,29 @@ struct World {
     var accounts: [Account] = [], hidden: [Account] = []
     var readings: [[SentReading]] = [], askings: [Asking] = []
     var record = WorkRecord(spend: [], runs: [], readings: []), runs: [Run] = []
+    /// The estimates whose work has ended. The app's store holds none yet.
+    var ended: [EndedEstimate] = []
     var files: [String: NamedFiles.Found] = [:]
 
     func answer(_ takeoff: Takeoff) -> String {
-        let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, at: now)
+        let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, ended: ended, at: now)
         return EstimateText.text(estimate, on: shown)
     }
 
     /// Two layouts of one work, the first and as changed. When only one of them says sizes, the one paragraph that says so.
     func answer(_ takeoff: Takeoff, beside changed: Takeoff) -> String {
         do {
-            return ComparisonText.text(try Comparison(of: takeoff, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, at: now), on: shown)
+            return ComparisonText.text(try Comparison(of: takeoff, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, ended: ended, at: now), on: shown)
         } catch {
             return "\(error)"
         }
+    }
+
+    /// What the lines without a size are measured against, or nil when there is none and the layout is to be priced.
+    ///
+    /// - `first`: the layout that this one is a change of.
+    func yardsticks(_ takeoff: Takeoff, beside first: Takeoff?) -> String? {
+        Yardsticks(of: takeoff, beside: first, files: NamedFiles(files), session: session, runs: runs, record: record, at: now).map(YardstickText.text)
     }
 
     /// The estimate that a session made at a moment, asked for again now: as it stands while its work runs, or beside what the work took
@@ -32,8 +41,8 @@ struct World {
         var past = record
         past.runs.removeAll { $0.endedAt > moment }
         let before = runs.filter { $0.endedAt <= moment }
-        let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: before, record: past, at: moment)
-        return EstimateReadingText.text(KeptEstimate(estimate, loop: loop, runs: before), layout: takeoff, runs: runs, record: record, isOver: isOver, on: shown)
+        let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: before, record: past, ended: ended, at: moment)
+        return EstimateReadingText.text(KeptEstimate(estimate, loop: loop, runs: before), layout: takeoff, runs: runs, record: record, ended: ended, isOver: isOver, on: shown)
     }
 
     private var shown: EstimateAccounts {
@@ -103,6 +112,9 @@ struct World {
     /// which `atOnce` are out at the same time, each wave `apart` minutes after the one before. They are of the conversation `c`
     /// unless the entry names another.
     ///
+    /// `ended`, which a record can leave out, is the estimates whose work has ended, oldest first: the units that each said and took, and the two
+    /// ends of the range that it printed, in times what it said.
+    ///
     /// `begun` is what came after: a moment, what each account reads then, and the runs since. It is read when an estimate is asked
     /// for again, and no answer without that knows of it.
     init(madeUp file: URL, isAskedAgain: Bool = false) throws {
@@ -130,6 +142,10 @@ struct World {
             }
         }.sorted { $0.endedAt < $1.endedAt }
         files = said.files.mapValues { $0 }
+        let estimates = said.ended ?? []
+        ended = estimates.enumerated().compactMap { place, one in
+            EndedEstimate(endedAt: ago(Double(estimates.count - place)), said: one.said, took: one.took, ends: one.low...one.high)
+        }
         if isAskedAgain, let begun = said.begun { go(on: begun, said.accounts) }
     }
 
@@ -149,8 +165,10 @@ struct World {
         let accounts: [Person]
         let files: [String: NamedFiles.Found]
         let runs: [Runs], agentRuns: [Rows]
+        let ended: [Ended]?
         let begun: Begun?
 
+        struct Ended: Decodable { let said: Double, took: Double, low: Double, high: Double }
         struct Begun: Decodable { let now: Date, readings: [String: Person.Read], runs: [Runs] }
         struct Session: Decodable { let model: String, effort: String, context: Int }
         struct Person: Decodable {

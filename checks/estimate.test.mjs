@@ -33,7 +33,7 @@ report(
   beside.length,
   beside.flatMap((p) =>
     find(p, swiftCode(read(p)), /\bsaidBefore\b|\bUsualAgent\s*\(/g, (m) =>
-      `${m[0] === "saidBefore" ? "weighs what agents took against what was said" : "takes a usual agent by itself"}. ${LADDER} alone chooses what sizes a line. Ask it with Ladder.usual, Ladder.oneMore or Ladder.job, and put a new kind of evidence there.`),
+      `${m[0] === "saidBefore" ? "weighs what agents took against what was said" : "takes a usual agent by itself"}. ${LADDER} alone chooses what sizes a line. Ask it with Ladder.usual, Ladder.oneMore or Ladder.requests, and put a new kind of evidence there.`),
   ),
 );
 

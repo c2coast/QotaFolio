@@ -210,7 +210,7 @@ public enum ComparisonText {
             if a > 0, b > 0 {
                 let apart = EstimateNumbers.factor(max(a, b) / min(a, b))
                 stands.append("Without what is the same in both, the two " + (apart == "1" ? "come to about the same." : "stand \(apart) times apart."))
-                if on.canTurn { stands.append("Their ranges overlap at that distance, so the order can come out the other way round.") }
+                if on.canTurn { stands.append("At that distance the order can still come out the other way round.") }
             } else {
                 stands.append((b > 0 ? "The first has nothing that the work as changed does not have" : "As changed has nothing that the first does not have")
                     + ", and \(on.canTurn ? "is likely to have " : "")less of it.")
@@ -220,7 +220,7 @@ public enum ComparisonText {
         }
 
         private var unproven: [String] {
-            var said = [on.turn.map(turn)].compactMap(\.self)
+            var said = [on.turn.map(turn), ownWork].compactMap(\.self)
             for side in [Side.changed, .first] {
                 let fewer = on.fewer(side)
                 if !fewer.isEmpty {
@@ -229,6 +229,9 @@ public enum ComparisonText {
                 }
             }
             if let noSizes { said.append(noSizes) }
+            for pair in comparison.pairs where comparison.isOfAnotherUsual(pair) {
+                said.append("\(called(pair)) says the size it had, \(EstimateNumbers.tenths(comparison.line(pair, .changed)!.size!)), against another usual agent than in the first.")
+            }
             if on.isOnOtherModels { said.append("Your usual agent of each was given other work, so these figures do not say what the same work takes on another model or effort.") }
             return said + ["Whether both layouts do the same work, and how large each part is, is their own word. No past work tests that."]
         }
@@ -246,6 +249,23 @@ public enum ComparisonText {
             let usual = agents?.again != nil ? "usual later message" : agents?.kind == .pane ? "usual pane" : "usual agent"
             return "The order turns round once \(part)\(which) is \(EstimateNumbers.tenths(turn.size)) of your \(usual) or \(turn.isOrLess ? "less" : "more"),"
                 + " where the layout says \(EstimateNumbers.tenths(turn.said))."
+        }
+
+        /// What a figure of the session's own work rests on, where a reader weighs it against agents. An agent's context is gone when it
+        /// ends, and this session's is not.
+        private var ownWork: String? {
+            guard let own = on.ownWork else { return nil }
+            let left = own.compactMap { one -> String? in
+                let leaves = one.work.compactMap(\.leaves)
+                guard leaves.count == one.work.count else { return nil }
+                let tokens = leaves.reduce(0, +), most = OneAgent.mostTokens
+                return (tokens > most ? "over \(EstimateNumbers.tokens(most))" : "\(tokens < 1000 ? "" : "about ")\(EstimateNumbers.tokens(tokens))") + (own.count > 1 ? " \(side(one.side))" : "")
+            }
+            let usual = own[0].work[0].usual, requests = usual.said(like: own[0].work[0].session)
+            // Where the number is that of another effort, the agents are not called those of the session's own.
+            let agents = requests.areLeaning ? "usual agents" : usual.isEveryModel ? "usual agents of every model at its own effort" : "usual agents of its own model and effort"
+            return "This session is taken to make as many requests as your \(agents), and no past work tests that." + (requests.areLeaning ? " \(requests.words)." : "")
+                + (left.count == own.count ? " What that work leaves in this session's context, \(FitText.list(left)), is re-read by every later request here, and no figure has it." : "")
         }
 
         /// That a usual agent stands for each part that differs, when none of them says how large its work is.
@@ -267,7 +287,7 @@ public enum ComparisonText {
             }
             if !unmeasured.isEmpty { said.append("In no figure: \(EstimateText.some(unmeasured)).") }
             let isSonnet = Side.allCases.contains { comparison[$0].families.contains(.sonnet) }
-            return said + EstimateBodies(comparison.first).said(beside: EstimateBodies(comparison.changed)) + (isSonnet ? [FitText.sonnetRate] : [])
+            return said + EstimateRange(comparison.first).beside(EstimateRange(comparison.changed)).said + (isSonnet ? [FitText.sonnetRate] : [])
         }
     }
 }

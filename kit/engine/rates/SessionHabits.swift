@@ -1,15 +1,17 @@
 import Foundation
 
-/// What this person's sessions do while agents run: how many requests they make, whether reports come back alone, and what
-/// one request writes. A launch is as much of the session's own work as of its agents'.
+/// What this person's sessions do: how many requests they make while agents run, whether reports come back alone, and what one
+/// request writes. A launch is as much of the session's own work as of its agents'.
 struct SessionHabits: Sendable {
     /// Requests for each agent of a launch whose reports arrive alone, up to four agents. Nil when under five such launches
     /// are on record, and `assumed` stands in.
     let requests: Double?
     /// Whether most launches on record got their reports back together, as one.
     let isTogether: Bool
-    /// The tokens one request of a session writes to the cache, and says. Nil under five turns.
-    let request: (written: Double, output: Double, isHour: Bool)?
+    /// Every turn of a main loop. Nil under five.
+    let everyTurn: Turns?
+    /// Those of each model and effort that has ten.
+    private let turns: [Kind: Turns]
     /// The tokens of a brief, and of a report. Nil when none on record says its length.
     let brief: Double?, report: Double?
 
@@ -17,8 +19,33 @@ struct SessionHabits: Sendable {
     static let assumed = 4.0
     /// The agents after which more bring no more requests: the session is awake anyway.
     static let mostAgents = 4.0
+    /// The fewest turns of a model and effort that speak for it. Measured on one record: from its latest five, what a stretch of
+    /// work took was said worse than from every turn, and from ten better.
+    static let fewestTurns = 10
 
-    init(_ runs: [Run], _ past: PastAgents) {
+    private struct Kind: Hashable { let family: FanOut.Family, effort: FanOut.Effort }
+
+    /// What one request does, over some turns of main loops.
+    struct Turns: Sendable {
+        /// The tokens that it writes to the cache, and says.
+        let written: Double, output: Double, isHour: Bool
+        /// How many tokens of it stay in the context: the middle, over the turns of two requests or more whose context no compaction
+        /// cut. It is far less than `written`, because a cache that went cold is written again. Nil when there is no such turn.
+        let grows: Double?
+
+        /// `turns`: each with a request or more.
+        init(_ turns: some Collection<Run>) {
+            func sum(_ value: (Run) -> Int) -> Double { Double(turns.reduce(0) { $0 + value($1) }) }
+            let made = sum(\.requests), hour = sum(\.tokens.written1h), minutes = sum(\.tokens.written5m)
+            (written, output, isHour) = ((hour + minutes) / made, sum(\.tokens.output) / made, hour > minutes)
+            grows = turns.filter { $0.requests > 1 && $0.last >= $0.first }.map { Double($0.last - $0.first) / Double($0.requests - 1) }.middle
+        }
+    }
+
+    /// The turns that say what a request of such a session does: its own model's at its effort, or every one while those are few.
+    func turns(like session: CallingSession) -> Turns? { turns[Kind(family: session.family, effort: session.effort)] ?? everyTurn }
+
+    init(_ runs: [Run], _ past: PastAgents, _ prices: ModelPrices) {
         let loops = Set(runs.lazy.filter { $0.kind == .main || $0.kind == .pane }.map(\.agent))
         let stretches = Self.stretches(runs.filter { run in
             (run.kind == .subagent || run.kind == .teammate) && run.opened == .launch && run.saysParent && run.parent.map { $0 == run.conversation || loops.contains($0) } ?? false
@@ -26,10 +53,13 @@ struct SessionHabits: Sendable {
         requests = alone.count < Ladder.fewest ? nil : alone.map { Double($0.requests) / min(Double($0.agents), Self.mostAgents) }.middle
         isTogether = stretches.count >= Ladder.fewest && 2 * (stretches.count - alone.count) > stretches.count
 
-        let turns = runs.filter { $0.kind == .main && $0.requests > 0 }
-        func sum(_ value: (Run) -> Int) -> Double { Double(turns.reduce(0) { $0 + value($1) }) }
-        let made = sum(\.requests), hour = sum(\.tokens.written1h), minutes = sum(\.tokens.written5m)
-        request = turns.count < Ladder.fewest ? nil : ((hour + minutes) / made, sum(\.tokens.output) / made, hour > minutes)
+        let main = runs.filter { $0.kind == .main && $0.requests > 0 }
+        everyTurn = main.count < Ladder.fewest ? nil : Turns(main)
+        turns = Dictionary(grouping: main) { run in
+            prices.family(of: run.model).flatMap { family in run.effort.flatMap(FanOut.Effort.init).map { Kind(family: family, effort: $0) } }
+        }.reduce(into: [:]) { cells, cell in
+            if let kind = cell.key, cell.value.count >= Self.fewestTurns { cells[kind] = Turns(cell.value) }
+        }
 
         // A text's characters over four are its tokens.
         let shapes = past.launches.compactMap(\.shape)

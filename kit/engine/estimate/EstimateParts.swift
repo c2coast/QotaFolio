@@ -43,7 +43,7 @@ struct EstimateParts {
             return ("not known. Too little \(FitText.list(on.unpriced(place).map(\.name))) work is on record on this account.", "")
         }
         let detail = switch sized.basis {
-        case .agents(let basis): said(line, line.agents!, basis, one: sized.one!)
+        case .agents(let basis): said(line.agents!, basis, one: sized.one!)
         case .session(let basis): said(basis)
         case .handling(let basis): said(basis)
         case .later(let rate): said(later: rate)
@@ -61,7 +61,7 @@ struct EstimateParts {
     /// What one agent of the line comes to stands first, with everything in it, because a reader multiplies it. Beside it stands
     /// what the usual agent takes, as the record has it. Where the layout gives a size that second figure is left out: the two
     /// would show what the engine allows for a size, which `Learned.sizeCorrection` keeps to itself.
-    private func said(_ line: Takeoff.Line, _ agents: Takeoff.Agents, _ basis: Estimate.OnAgents, one units: [FanOut.Family: Double]) -> String {
+    private func said(_ agents: Takeoff.Agents, _ basis: Estimate.OnAgents, one units: [FanOut.Family: Double]) -> String {
         let family = basis.family, isOne = agents.count.highest == 1, each = isOne ? "it" : "each", Each = isOne ? "It" : "Each"
         let isMessage = agents.again != nil, noun = isMessage ? "message" : agents.kind == .pane ? "pane" : "agent"
         let kind = "usual \(isMessage ? "later message to \(family == .opus ? "an" : "a") \(family.name) agent" : "\(family.name) \(noun)") at \(basis.effort.rawValue)", usual = "your " + kind
@@ -79,7 +79,7 @@ struct EstimateParts {
             said.append("Their number is not known yet: \(low) to \(high), \(reason(why)).\(isShared ? "" : " Each one takes \(price)\(counting).")")
             isPriced = !isShared
         }
-        let stands = stands(basis.usual, line, family, basis.effort, noun: noun), usualPrice = one(basis.usual.units, family), times = Numbers.tenths(basis.times)
+        let stands = UsualAgentWords(basis.usual, family, basis.effort, type: agents.type, minutes: agents.minutes, noun: noun, oneStretch: basis.oneStretch), usualPrice = one(basis.usual.units, family), times = Numbers.tenths(basis.times)
         func comes(_ words: String) { if !isPriced { said.append(words + counting + ".") } }
         if let size = agents.size {
             said.append("The layout takes \(each) as \(times) of \(usual): \(reason(size.why)).")
@@ -132,57 +132,14 @@ struct EstimateParts {
         return said
     }
 
-    /// What a usual agent stands on: a mean of so many, or for an effort with few on record a sentence that says what the figure
-    /// leans on.
-    private struct Stands {
-        let isMean: Bool, words: String
-
-        /// "about 0.16%: the mean of the latest 10.", "about 0.05%. You have run none at low, so ..."
-        func after(_ figure: String) -> String { figure + (isMean ? ": " : ". ") + words }
-
-        /// "That usual agent is the mean of the latest 10.", with no figure.
-        func alone(_ noun: String) -> String { isMean ? "That usual \(noun) is \(words)" : words }
-    }
-
-    private func stands(_ usual: UsualAgent, _ line: Takeoff.Line?, _ family: FanOut.Family?, _ effort: FanOut.Effort, noun: String) -> Stands {
-        let on = usual.stands, type = line?.agents?.type.map { Takeoff.printed($0, most: 40) }
-        var ofType = ""
-        if let of = on.ofType, let type {
-            // The figure leans on the type, so it is not the plain mean of them all, and the sentence says so.
-            ofType = of.count == 0 ? ", none of them of type \(type)" : ", leaning to \(of.isAmongOwn ? "the \(of.count) of them" : "your latest \(of.count)") of type \(type)"
-        }
-        let long = line?.agents?.minutes.map { " that ran \(FitText.minutes(Double($0) / 2)) or more" } ?? ""
-        // With ten at no effort and every one at this effort, what it leans on is themselves.
-        let isAll = on.leansOn == .everyEffort(count: on.own)
-        if let lean = on.leansOn, !isAll {
-            let run = "You have \(noun == "message" ? "sent" : "run") \(on.own == 0 ? "none" : "\(on.own)") at \(effort.rawValue)\(long)\(on.own == 0 ? "" : ofType), so this leans on your "
-            func latest(_ count: Int) -> String { count == UsualAgent.most ? "latest \(count)" : "\(count)" }
-            switch lean {
-            case .effort(let near, let count, let steps):
-                return Stands(isMean: false, words: "\(run)\(latest(count)) at \(near.rawValue), moved by \(steps == 1 ? "a usual step" : "\(steps) usual steps") between efforts.")
-            case .everyEffort(let count):
-                return Stands(isMean: false, words: "\(run)\(latest(count)) \(noun == "message" ? "such " : family.map { $0.name + " " } ?? "")\(noun)s at every effort.")
-            }
-        }
-        let minutes = usual.minutes.map(Numbers.minutes) ?? ""
-        let brief = usual.briefChars.map { " on a brief of \(Numbers.characters($0)) characters" } ?? ""
-        let shape = (usual.isShapeTheirs ? usual.shape : nil).map { ", with \(Numbers.many(Whole.points($0.requests), "request")) in \(minutes)\(brief)" } ?? ", which ran \(minutes)"
-        return Stands(isMean: true, words: "the mean of the \(isAll ? "\(on.own) on record" : "latest \(on.own)")\(long)\(ofType)\(shape).")
-    }
-
-    private func said(_ basis: Estimate.OnJob) -> String {
-        let family = basis.session.family, usual = "your usual \(basis.isEveryModel ? "" : family.name + " ")agent at \(basis.session.effort.rawValue)"
-        var said = ["The layout takes it as \(Numbers.tenths(basis.size.times)) of \(usual): \(reason(basis.size.why))."]
-        if basis.isEveryModel { said.append("That agent is of every model, at \(family.name)'s rate, because fewer than five \(family.name) agents of yours have their requests on record.") }
-        said.append(stands(basis.usual, nil, basis.isEveryModel ? nil : family, basis.session.effort, noun: "agent").alone("agent"))
-        if basis.context > 0, let first = basis.usual.shape?.first {
-            said.append("This session holds \(Numbers.tokens(Double(basis.session.context))) of context now, \(basis.usual.isShapeTheirs ? "where such an agent starts with \(Numbers.tokens(first))" : "more than such an agent starts with"), and"
-                + " re-reading the difference adds \(one(basis.context, family)) for each such agent's work.")
-        }
-        if basis.given.reads! > 0 {
-            said.append("What it reads past what your usual agent reads adds \(one(basis.given.reads!, family)).")
+    private func said(_ basis: Estimate.OnRequests) -> String {
+        let session = basis.session, requests = basis.usual.said(like: session)
+        var said = ["The layout takes it as \(Numbers.tenths(basis.size.times)) of your usual \(session.family.name) agent at \(session.effort.rawValue): \(reason(basis.size.why)).",
+                    requests.words + (requests.areLeaning ? ". This session" : ", and this session") + " is taken to make as many for the same work, each re-reading its context, which is \(Numbers.tokens(Double(session.context))) now."]
+        if basis.reads > 0 {
+            said.append("What it reads past what so many requests bring in anyway adds \(one(basis.reads, session.family)).")
         } else if basis.isReadingMeasured {
-            said.append("What it reads is within what your usual agent reads.")
+            said.append("What it reads is within what so many requests bring in anyway.")
         }
         return said.joined(separator: " ")
     }
@@ -207,7 +164,9 @@ struct EstimateParts {
         if handling.launches.count > 1 {
             said.append("The layout has \(handling.launches.count) launches, so it is about \(Numbers.many(Whole.points(basis.requests), "request")) here.")
         }
-        said.append("Each re-reads the context, which is \(Numbers.tokens(handling.context)) now, and takes \(one(handling.request, basis.family)).")
+        // Beside work of the session's own, which says its size and its requests, the price of one would show what is allowed for a size.
+        let isBesideOwnWork = on.estimate.lines.contains { if case .session = $0.basis { true } else { false } }
+        said.append("Each re-reads the context, which is \(Numbers.tokens(handling.request.context)) now\(isBesideOwnWork ? "" : ", and takes \(one(handling.request.units, basis.family))").")
         if !basis.saysBriefs { said.append("How long your briefs are is not on record, so writing them is not in the figure.") }
         if !basis.saysReports { said.append("How long reports are is not on record, so only the requests that read them are in the figure.") }
         return said.joined(separator: " ")

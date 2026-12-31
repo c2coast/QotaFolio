@@ -2,7 +2,7 @@
 # What share of a person's limits a laid-out body of work is likely to take, as Kit's engine says it, printed as Claude
 # would read it.
 #
-#   tools/estimate <layout.json> --record <record.json | history.sqlite> [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--perf]
+#   tools/estimate <layout.json> --record <record.json | history.sqlite> [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--yardsticks | --perf]
 #   tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account] [--session "..."]
 #   tools/estimate --score <record.json | history.sqlite>
 #
@@ -10,7 +10,12 @@
 #
 # --beside prices a second layout of the same work with the first, from the record read once, and prints the two part by part:
 # how far apart they are, which size would turn their order round, and what no record tells. A line that keeps its place in
-# the work keeps its id. When only one of the two says sizes, the answer is the paragraph that says so.
+# the work keeps its id, and one that is as it was and says no size has that of the first. When only one of the two says sizes, the
+# answer is the paragraph that says so.
+#
+# --yardsticks is for a layout without sizes. In place of the estimate it says what each line is measured against, from the record: the
+# usual agent of its model, effort and type, how far past ones fell from it, and the latest of them. With --beside those are of the
+# changed layout, and of the lines alone that have no size and are not as they were. When no line lacks a size, the layout is priced.
 #
 # --since and --of ask again for the estimate that a loop made at a moment, such as 2026-12-28T14:02:00Z. A loop is a
 # conversation's id, or a pane's agent's. The estimate is made again from what had ended before that moment, and what the loop
@@ -20,7 +25,8 @@
 #
 # A record of JSON is made up, and holds everything else an answer is worked out from: the moment, the session that asks,
 # the accounts with their readings and their spend, the runs, and the sizes of the files its layouts name.
-# kit/tests/fixtures/estimate/ holds one, record.json, three layouts for it, and stretch-split.json, which is stretch.json as changed. World.init(madeUp:) of
+# kit/tests/fixtures/estimate/ holds one, record.json, three layouts for it, and two as changed: stretch-split.json is stretch.json, and tickets-changed.json is
+# tickets.json with sizes still to be written. World.init(madeUp:) of
 # tools/estimate-record.swift says its form. Its `begun` is what came after its moment, and
 # --since reads it: the session f, which began the tickets at 2026-12-28T14:02:00Z.
 #

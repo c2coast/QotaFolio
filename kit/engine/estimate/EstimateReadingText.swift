@@ -8,8 +8,11 @@ import Foundation
 public enum EstimateReadingText {
     /// - `layout`: the one that the estimate was made from, when the caller has it. Without it a part goes by its number.
     /// - `runs` and `record`: from thirty days before the estimate until now.
+    /// - `ended`: this person's earlier estimates whose work has ended. Empty when none is kept.
     /// - `isOver`: whether the caller says that the work has ended. Else the runs say it.
-    public static func text(_ kept: KeptEstimate, layout: Takeoff?, runs: [Run], record: WorkRecord, isOver: Bool, on accounts: EstimateAccounts) -> String {
+    public static func text(
+        _ kept: KeptEstimate, layout: Takeoff?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], isOver: Bool, on accounts: EstimateAccounts
+    ) -> String {
         let now = accounts.words.now, work = EstimateWork(kept, runs: runs, rows: record.runs, isOver: isOver, at: now)
         let made = "of \(accounts.moment(kept.at)), "
         if let none = accounts.none { return "QotaFolio's estimate \(made)as it stands at \(accounts.time(now, after: kept.at)). \(none)" }
@@ -22,7 +25,7 @@ public enum EstimateReadingText {
         let words = KeptWords(kept, layout, on: accounts.share(account))
         let lines = work.hasEnded
             ? EstimateAccountText.lines(work, words, runs: runs, on: account, accounts, made: "QotaFolio's account of the estimate \(made)")
-            : reading(EstimateReading(work, past: Estimator(NamedFiles([:]), nil, runs, record, at: now).pastMisses, at: now), words, on: account, accounts, made: made)
+            : reading(EstimateReading(work, Estimator(NamedFiles([:]), nil, runs, record, ended, at: now).learned), words, on: account, accounts, made: made)
         let another = words.isAnother ? ["The layout handed in is not the one that this estimate was made from, so its parts go by number."] : []
         return (lines + another + [accounts.whose].compactMap(\.self)).joined(separator: "\n")
     }
@@ -43,7 +46,7 @@ public enum EstimateReadingText {
             lines.append("")
         }
         let said = ReadingParts(on: on.first { $0.account == shown }!.on, words: words, accounts: accounts, name: shown.name)
-        return lines + said.lines + [""] + said.notes + EstimateBodies(reading).said + [EstimateText.rate(isSonnet: families.contains(.sonnet))]
+        return lines + said.lines + [""] + said.notes + EstimateRange(reading).said + [EstimateText.rate(isSonnet: families.contains(.sonnet))]
     }
 
     /// "3 of 7 agents have ended, and 1 runs."

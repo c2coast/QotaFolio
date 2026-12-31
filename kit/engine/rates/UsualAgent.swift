@@ -5,9 +5,11 @@ import Foundation
 struct UsualAgent: Sendable {
     /// What it takes, in the engine's unit of work.
     let units: Double
-    /// Its requests, the context it starts with and how far that grows. Nil when fewer than five say it.
-    let shape: (requests: Double, first: Double, growth: Double)?
+    /// Its requests, and how far its context grows. Nil when fewer than five say it.
+    let shape: (requests: Double, growth: Double)?
     let stands: Stands
+    /// What `shape` stands on, which are those alone that say it.
+    let shapeStands: Stands?
     /// Whether `shape` can be said of the agents at the effort, and does not come from others: ten of them say theirs, or all do.
     let isShapeTheirs: Bool
     /// The middle of those at the effort: how long they ran, and the length of their briefs, by the same measure as
@@ -40,8 +42,10 @@ struct UsualAgent: Sendable {
     init?(_ past: Evidence, effort: FanOut.Effort, type: String?, units: (PastWork) -> Double = \.units) {
         guard let size = Self.mean(past.all, effort, type, step: Self.effortStep, units) else { return nil }
         (self.units, stands) = size
-        func mean(_ value: (PastWork.Shape) -> Double) -> Double? { Self.mean(past.shaped, effort, type, step: 1) { value($0.shape!) }?.mean }
-        shape = mean(\.requests).flatMap { requests in mean(\.first).flatMap { first in mean(\.growth).map { (requests, first, $0) } } }
+        func mean(_ value: (PastWork.Shape) -> Double) -> (mean: Double, stands: Stands)? { Self.mean(past.shaped, effort, type, step: 1) { value($0.shape!) } }
+        let requests = mean(\.requests)
+        shape = requests.flatMap { requests in mean(\.growth).map { (requests.mean, $0.mean) } }
+        shapeStands = requests?.stands
         let own = past.all.ended(at: effort, Cells.always).suffix(Self.most)
         minutes = own.map(\.minutes).middle
         func isTheirs(_ saying: Int) -> Bool { saying >= Self.enough || saying == own.count }
