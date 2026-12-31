@@ -125,10 +125,30 @@ struct FitTextTests {
             "Weekly, 87% is left until Fri 13:00.",
             "Fable, 79% is left until Fri 13:00.",
         ])
-        #expect(try world.ending("10 opus high 3 fable high") == [
+        let ending = [
             "What this launch takes is not known yet: no account above has enough Fable work on record, and the record fills as Claude Code works.",
             "Which account this session runs on is not known.",
-        ])
+        ]
+        #expect(try world.ending("10 opus high 3 fable high") == ending)
+        // An account that nothing ran on lacks both prices, and Opus still has one.
+        world.add("Idle", resets: FitWorld.sunday, [.init(-5, 0, fable: 0)])
+        #expect(try world.ending("10 opus high 3 fable high") == ending)
+    }
+
+    /// Work has a price of Opus alone, as above. On Side, $60 of Fable over 4 points of Fable's own limit, which are 2 of
+    /// the week, are a price of Fable alone: the week rose by nothing else.
+    @Test func `when each model has a price on another account, the sentence says that no one account has them all`() throws {
+        var world = FitWorld()
+        world.add("Work", resets: FitWorld.friday, [.init(-200, 10, fable: 20), .init(-150, 11, fable: 21), .init(-100, 13, fable: 21), .init(-50, 13, fable: 21)])
+        world.spend(1, at: -210, on: FitWorld.friday)
+        world.spend(60, at: -130, on: FitWorld.friday)
+        world.add("Side", resets: FitWorld.saturday, [.init(-200, 10, fable: 20), .init(-150, 11, fable: 22), .init(-100, 13, fable: 26), .init(-50, 13, fable: 26)])
+        world.spend(60, at: -130, on: FitWorld.saturday, "claude-fable-5-2")
+        world.ran(5, "claude-opus-5-5", "high", minutes: 8, dollars: 3)
+        world.ran(5, "claude-fable-5-2", "high", minutes: 8, dollars: 7)
+        #expect(try world.ending("10 opus high 3 fable high").first
+            == "What this launch takes is not known yet: no one account above has enough work of every model in it on record, and the record fills as Claude Code works.")
+        #expect(try world.rows("Side", "3 fable high").count == 2)
     }
 
     // MARK: - What the figures stand on

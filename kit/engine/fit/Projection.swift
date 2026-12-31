@@ -53,10 +53,10 @@ struct Projection {
         return counted.isEmpty ? nil : counted.reduce(0) { $0 + $1.1 } / modelShareOfWeek
     }
 
-    /// The families of the parts that one of the accounts has no price for.
+    /// The families of the parts that none of the accounts has a price for.
     func unpriced(on accounts: [AccountID]) -> [FanOut.Family] {
         FanOut.Family.allCases.filter { family in
-            parts.contains { $0.group.family == family } && accounts.contains { prices[$0]?.price(of: family) == nil }
+            parts.contains { $0.group.family == family } && accounts.allSatisfy { prices[$0]?.price(of: family) == nil }
         }
     }
 }

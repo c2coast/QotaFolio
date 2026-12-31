@@ -150,8 +150,13 @@ public enum FitText {
     private static func notKnown(_ projection: Projection, on accounts: [AccountID]) -> String {
         var missing: [String] = []
         for one in projection.leftOut.map(tooFew) where !missing.contains(one) { missing.append(one) }
+        // Each model can have a price on some account, and no one account a price for them all.
         let families = projection.unpriced(on: accounts).map(\.name)
-        if !families.isEmpty { missing.append("no account above has enough \(list(families)) work on record") }
+        if !families.isEmpty {
+            missing.append("no account above has enough \(list(families)) work on record")
+        } else if !projection.parts.isEmpty {
+            missing.append("no one account above has enough work of every model in it on record")
+        }
         return "What this launch takes is not known yet: \(list(missing)), and the record fills as Claude Code works."
     }
 
