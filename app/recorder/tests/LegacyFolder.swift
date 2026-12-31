@@ -9,7 +9,7 @@ struct LegacyFolder {
     var store: URL { root.appending(path: "history.sqlite") }
 
     init() throws {
-        root = FileManager.default.temporaryDirectory.appending(path: "recorder-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        root = Scratch.place("recorder-tests")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 

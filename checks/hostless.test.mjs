@@ -64,15 +64,15 @@ const REFUSED = [
   {
     // By its name, or by the short form where a parameter or a type says the rest.
     pattern: /\b(UserDefaults\.standard\b|UserDefaults(?:\.init)?\(\s*\)|(?:UserDefaults[?!]?\s*=|defaults:|preferences:)\s*\.(?:standard\b|init\(\s*\)))/g,
-    fix: "A test writes no preferences of the test process. Hand the code a UserDefaults whose suite is a path in FileManager.default.temporaryDirectory.",
+    fix: "A test writes no preferences of the test process. Hand the code a UserDefaults whose suite is a path in Scratch.place, of kit/tests/Scratch.swift.",
   },
 ];
 
 // A suite named by a word is a file in ~/Library/Preferences, and it stays there, empty, after
 // removePersistentDomain: DeckPanelTests left one at each run, 2,078 of them by 11 December. A suite named by a
-// path is that file, so a test names one in the temporary folder: the suite's argument is a URL's `.path`, in a file
-// that names the temporary folder. Each call is read, so a file that keeps a store in the temporary folder still
-// cannot name a suite by a word.
+// path is that file, so a test names one in its scratch folder: the suite's argument is a URL's `.path`, in a file
+// that asks for such a folder. Each call is read, so a file that keeps a store in its scratch folder still cannot name
+// a suite by a word.
 const SUITE = /\bUserDefaults\(\s*suiteName:/g;
 
 // The argument of the call whose `suiteName:` ends at `from`, up to its closing parenthesis.
@@ -85,7 +85,7 @@ function argument(code, from) {
   return "";
 }
 
-const SUITE_FIX = "A suite named by a word is a file in ~/Library/Preferences that outlives the test. Name the suite by a path in FileManager.default.temporaryDirectory, and remove the folder when the test ends.";
+const SUITE_FIX = "A suite named by a word is a file in ~/Library/Preferences that outlives the test. Name the suite by a path in Scratch.place, of kit/tests/Scratch.swift, which goes when the run ends.";
 
 const sources = files.filter((p) => TEST_SOURCE.test(p));
 report(
@@ -93,10 +93,10 @@ report(
   sources.length,
   sources.flatMap((p) => {
     const code = swiftCode(read(p));
-    const temporary = code.includes("temporaryDirectory");
+    const temporary = code.includes("Scratch.place(");
     const suites = [...code.matchAll(SUITE)]
       .filter((m) => !(temporary && /\.path$/.test(argument(code, m.index + m[0].length))))
-      .map((m) => `${p}:${lineAt(code, m.index)} names a suite of UserDefaults outside the temporary folder. ${SUITE_FIX}`);
+      .map((m) => `${p}:${lineAt(code, m.index)} names a suite of UserDefaults outside its scratch folder. ${SUITE_FIX}`);
     return REFUSED.flatMap(({ pattern, fix }) =>
       [...code.matchAll(pattern)].map((m) => `${p}:${lineAt(code, m.index)} uses ${m[1]}. ${fix}`),
     ).concat(suites);

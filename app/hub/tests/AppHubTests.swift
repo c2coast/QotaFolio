@@ -10,7 +10,7 @@ import Testing
 struct AppHubTests {
     @Test("It answers on its socket from its start, and its stop removes the socket's file")
     func startAndStop() async throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphub-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("apphub")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
@@ -32,7 +32,7 @@ struct AppHubTests {
 
     @Test("The host is told of each post on the main actor, with the seat's week")
     func hostIsTold() async throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphub-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("apphub")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
@@ -50,7 +50,7 @@ struct AppHubTests {
     /// The ask blocks its thread, so it runs off the main actor, which the host's closure needs.
     @Test("A word typed after /deck reaches the host on the main actor, and the host's sentence comes back")
     func deck() async throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphub-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("apphub")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")
@@ -71,7 +71,7 @@ struct AppHubTests {
     /// process, so each session here is a child `nc`, as in the hub's test of a seat that ends.
     @Test("A reader that reads late gets the newest decks, with every change in them, and then each change after", .timeLimit(.minutes(1)))
     func newestDecks() async throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "apphub-\(UUID().uuidString.prefix(8))")
+        let folder = Scratch.place("apphub")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let socket = folder.appending(path: "h.sock")

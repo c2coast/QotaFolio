@@ -128,7 +128,7 @@ struct DeckHostTests {
 
     @Test("A folder with no entry, and an entry module with no show, fail their load and say why")
     func loadFails() async throws {
-        let place = URL(filePath: NSTemporaryDirectory()).appending(path: "deck-host-\(UUID().uuidString.prefix(8))")
+        let place = Scratch.place("deck-host")
         try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: place) }
         let empty = DeckHost(folder: place, size: CGSize(width: 320, height: 260))

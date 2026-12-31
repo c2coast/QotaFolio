@@ -14,7 +14,7 @@ import Testing
 @MainActor
 @Suite("The lists that name an account")
 final class KeptListsTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "kept-lists-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let folder = Scratch.place("kept-lists-tests")
     private let defaults: UserDefaults
 
     /// The accounts Work and Home of a store that holds their ids in upper case.

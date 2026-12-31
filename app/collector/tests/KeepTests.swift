@@ -13,7 +13,7 @@ import Testing
 struct KeepTests {
     @Test("A post's dollars go into the store, and a post after the store closed is logged and kept nowhere")
     @MainActor func keeps() async throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "keep-\(UUID().uuidString)/history.sqlite")
+        let file = Scratch.place("keep").appending(path: "history.sqlite")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         let record = try await UsageRecord.open(Recorder(file: file), now: { Date(timeIntervalSince1970: 1_764_000_000) },

@@ -113,8 +113,7 @@ struct AppIdentityTests {
 
     /// A folder of its own for each test, so no bundle that Foundation keeps from another run is read.
     private static func folder(_ name: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "app-identity-\(UUID().uuidString)/\(name)", directoryHint: .isDirectory)
+        let folder = Scratch.place("app-identity").appending(path: name, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
         return folder
     }

@@ -15,7 +15,7 @@ struct UninstallPlacesTests {
     let asked = StandInCalls()
 
     init() throws {
-        root = FileManager.default.temporaryDirectory.appending(path: "UninstallPlacesTests-\(UUID().uuidString)")
+        root = Scratch.place("UninstallPlacesTests")
         home = root.appending(path: "home")
         app = root.appending(path: "Applications/QotaFolio.app")
         trashFolder = root.appending(path: "Trash")

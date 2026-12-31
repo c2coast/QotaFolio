@@ -8,7 +8,7 @@ import Testing
 /// `AppContainer` wires them, on a home folder and an app of the test's own. The words are written by hand.
 @MainActor
 struct ConnectTests {
-    let root = FileManager.default.temporaryDirectory.appending(path: "ConnectTests-\(UUID().uuidString)")
+    let root = Scratch.place("ConnectTests")
     var home: URL { root.appending(path: "home") }
     var app: URL { root.appending(path: "Applications/QotaFolio.app") }
     var link: URL { home.appending(path: ".claude/skills/qotafolio") }

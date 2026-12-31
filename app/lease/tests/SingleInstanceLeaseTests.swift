@@ -10,7 +10,7 @@ struct SingleInstanceLeaseTests {
     let file: URL
 
     init() {
-        home = FileManager.default.temporaryDirectory.appending(path: "lease-\(UUID().uuidString)")
+        home = Scratch.place("lease")
         file = home.appending(path: "Library/Application Support/net.example.app/single-instance.lock")
     }
 

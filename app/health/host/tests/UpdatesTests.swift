@@ -29,7 +29,7 @@ struct UpdatesTests {
         }
     }
 
-    let folder = FileManager.default.temporaryDirectory.appending(path: "UpdatesTests-\(UUID().uuidString)")
+    let folder = Scratch.place("UpdatesTests")
 
     /// The board as the app makes it: the host reads `updating()`, and the line's button sets `isAutomatic`.
     func board(_ updater: HandUpdater?) -> HealthBoard {

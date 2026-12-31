@@ -41,7 +41,7 @@ struct ReconnectTests {
         let store: AccountsStore
 
         convenience init(status: Account.Status, signIn: CredentialRevision) async throws {
-            let folder = FileManager.default.temporaryDirectory.appending(path: "reconnect-\(UUID().uuidString)")
+            let folder = Scratch.place("reconnect")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let recorder = try Recorder(file: folder.appending(path: "history.sqlite"))
             try await recorder.setAccounts([Account(

@@ -6,7 +6,7 @@ import Testing
 /// leaves a file in ~/Library/Preferences. The folder goes when the test ends.
 @MainActor
 final class CardDensityTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "card-density-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let folder = Scratch.place("card-density-tests")
 
     deinit {
         try? FileManager.default.removeItem(at: folder)

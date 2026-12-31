@@ -10,7 +10,7 @@ struct CommandLinkTests {
     let release = AppIdentity(bundleID: AppIdentity.productionBundleID)
 
     init() throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "CommandLinkTests-\(UUID().uuidString)")
+        let root = Scratch.place("CommandLinkTests")
         home = root.appending(path: "home")
         app = root.appending(path: "Applications/QotaFolio.app")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)

@@ -5,7 +5,7 @@ import Testing
 /// The page's folder in a bundle made in a temporary folder.
 struct DeckPageTests {
     private func bundle(page files: [String]?) throws -> Bundle {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("deck-page-\(UUID().uuidString).bundle")
+        let root = Scratch.place("deck-page").appendingPathExtension("bundle")
         let resources = root.appendingPathComponent("Contents/Resources")
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
         try Data("<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>test.deck</string></dict></plist>".utf8)

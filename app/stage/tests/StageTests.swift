@@ -74,7 +74,7 @@ struct StageTests {
 /// A store's path in a folder of its own.
 enum Stores {
     static func new() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "stage-\(UUID().uuidString)")
+        let folder = Scratch.place("stage")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appending(path: "history.sqlite")
     }
