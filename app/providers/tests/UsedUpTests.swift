@@ -20,7 +20,9 @@ struct UsedUpTests {
         try read(Data(#"{"limits": [\#(rows.joined(separator: ", "))]}"#.utf8)).limits
     }
 
-    @Test("The week is used up when its tenths say 100 or more, and is its whole percent otherwise", arguments: [
+    /// The last three are tenths that do not belong to the whole percent beside them, as on another scale: 3400 is 34
+    /// percent in hundredths.
+    @Test("The week is used up when its tenths say 100 or more beside a whole 99 or more, and is its whole percent otherwise", arguments: [
         (#""percent": 99, "percent_precise": 100.0"#, 100),
         (#""percent": 99, "percent_precise": 99.9"#, 99),
         (#""percent": 34, "percent_precise": 33.6"#, 34),
@@ -28,6 +30,9 @@ struct UsedUpTests {
         (#""percent": 99"#, 99),
         (#""percent": 99, "percent_precise": null"#, 99),
         (#""percent": 99, "percent_precise": "full""#, 99),
+        (#""percent": 98, "percent_precise": 100.0"#, 98),
+        (#""percent": 34, "percent_precise": 100.0"#, 34),
+        (#""percent": 34, "percent_precise": 3400"#, 34),
     ] as [(String, Double)])
     func week(figures: String, used: Double) throws {
         #expect(try Self.limits(#"{"kind": "weekly_all", \#(figures)}"#).map(\.used) == [used])

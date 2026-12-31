@@ -30,13 +30,17 @@ public enum Claude {
         return SentReading(account: account, at: moment, limits: limits, extraUsage: extraUsage(top["extra_usage"]))
     }
 
-    /// The amount is `percent`, a whole number, and at least 100 when `percent_precise`, the same amount in
-    /// tenths, is 100 or more: that limit is used up, and the whole number beside it can still stand at 99. The
-    /// tenths are read for nothing else here. They mostly lie a little below the whole number, so taking them would
-    /// move nearly every reading. Tenths with no `percent` are no amount.
+    /// The amount is `percent`, a whole number. Where that is 99 or more and `percent_precise`, the same amount in
+    /// tenths, is 100 or more, the limit is used up and the amount is at least 100, because the whole number can stand
+    /// at 99 while the tenths say 100.0. The tenths are read for nothing else here. They mostly lie a little below the
+    /// whole number, so taking them would move nearly every reading.
+    ///
+    /// Beside a whole number below 99 the tenths raise nothing. On a real record the two are never more than a point
+    /// apart, but the endpoint is undocumented, and if the tenths ever came on another scale, every limit would read as
+    /// used up. Tenths with no `percent` are no amount.
     private static func limit(_ row: [String: Any]) -> SentReading.Limit? {
         guard let percent = Wire.number(row["percent"]), percent >= 0, let kind = kind(row) else { return nil }
-        let isUsedUp = Wire.number(row["percent_precise"]).map { $0 >= 100 } ?? false
+        let isUsedUp = percent >= 99 && (Wire.number(row["percent_precise"]) ?? 0) >= 100
         return SentReading.Limit(kind: kind, used: isUsedUp ? max(percent, 100) : percent, resets: Wire.date(row["resets_at"]),
                                  severity: Wire.text(row["severity"]).flatMap(SentReading.Severity.init(rawValue:)))
     }
