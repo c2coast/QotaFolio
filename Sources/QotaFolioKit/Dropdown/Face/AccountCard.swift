@@ -107,11 +107,8 @@ struct AccountCard: View {
     }
 
     /// How a part of one face comes and goes: a dissolve, in place.
-    ///
-    /// It carries its own curve only where the card's own motion has none: under Reduce Motion the panel takes
-    /// its new height in one frame, and this fade is then the whole of the change a person is shown.
     private var dissolve: AnyTransition {
-        reduceMotion ? .opacity.animation(PanelMotion.dissolve) : .opacity
+        PanelMotion.ownFade(reduceMotion: reduceMotion).map { .opacity.animation($0) } ?? .opacity
     }
 
     /// How a part comes and goes whose spot belongs to another part on another face: the one that goes is gone before the

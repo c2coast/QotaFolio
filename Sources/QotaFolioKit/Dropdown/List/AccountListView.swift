@@ -154,12 +154,12 @@ public struct AccountListView: View {
         // slight scale and a shadow in two layers. Under Reduce Motion nothing travels on its
         // own: the parting and the lift are instant, and only the pointer moves the card.
         .offset(y: isLifted ? 0 : partingOffset(at: index))
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: lift?.gap)
+        .animation(PanelMotion.part(reduceMotion: reduceMotion), value: lift?.gap)
         .offset(y: isLifted ? (lift?.translation ?? 0) : 0)
-        .scaleEffect(isLifted && !reduceMotion ? 1.02 : 1)
+        .scaleEffect(PanelMotion.liftedScale(isLifted: isLifted, reduceMotion: reduceMotion))
         .shadow(color: .black.opacity(isLifted ? 0.10 : 0), radius: 1, y: 1)
         .shadow(color: .black.opacity(isLifted ? 0.18 : 0), radius: 14, y: 8)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: isLifted)
+        .animation(PanelMotion.lift(reduceMotion: reduceMotion), value: isLifted)
         .zIndex(isLifted ? 1 : 0)
         .overlay {
             // The keyboard's ring: outside the card, in the accent.
@@ -293,7 +293,7 @@ public struct AccountListView: View {
     private func drop(_ account: Account, at index: Int, of accounts: [Account], after translation: CGFloat) {
         guard let lift, lift.id == account.id else { return }
         let move = presses.move(account.id, .toGap(lift.gap), among: accounts.map(\.id))
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+        withAnimation(PanelMotion.drop(reduceMotion: reduceMotion)) {
             self.lift = nil
             if let move { write(move, of: account) }
         }
@@ -311,7 +311,7 @@ public struct AccountListView: View {
     }
 
     private func write(_ move: AccountMove, of account: Account) {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { presses.write(move) }
+        withAnimation(PanelMotion.move(reduceMotion: reduceMotion)) { presses.write(move) }
         AccessibilityAnnouncer.announce(AccountActionWords.moved(account.name, move))
     }
 }

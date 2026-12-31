@@ -183,9 +183,9 @@ private struct PanelChromeButtonBody: View {
             )
             .frame(width: PanelMetrics.hitTarget, height: PanelMetrics.hitTarget)
             .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .scaleEffect(PanelMotion.pressedScale(isPressed: configuration.isPressed, reduceMotion: reduceMotion))
             .animation(PanelMotion.hover, value: hovered)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .animation(PanelMotion.press, value: configuration.isPressed)
             .onHover { hovered = $0 }
     }
 }
