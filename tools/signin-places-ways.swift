@@ -4,8 +4,8 @@ import Kit
 
 // The scenarios of tools/signin-places that ask one thing of every step: each way that a person or macOS leaves the panel
 // or the sheet, and the quit. Beside them are a panel that is away when the browser's part ends, and the batteries pressed at
-// a failed step that he has heard or has not. And the few that stand alone: Uninstall's, the stage's switch, and a panel with
-// no batteries.
+// a failed step that he has heard or has not, in the panel and on Settings. And the few that stand alone: Uninstall's, the
+// stage's switch, and a panel with no batteries.
 
 /// A step of a sign-in, brought about in a place.
 enum Step: String, CaseIterable {
@@ -130,6 +130,29 @@ enum Way: String, CaseIterable {
             try await $0.clicksInAnotherApp()
             try await $0.grantComes(of: "acct-0", until: "failed")
             for _ in 0..<4 { try await $0.pressesBatteries() }
+        },
+    ]
+}()
+
+/// He opens the panel while a failed step waits on Settings' sheet: one that came while he was in another app, and one that he
+/// has heard there.
+@MainActor let openingsOverAFailureOnSettings: [Scene] = {
+    let start = "The list is empty. A sign-in on Settings' sheet waits for the browser, and the panel was never opened."
+    let before: @MainActor (Bench) async throws -> Void = {
+        try await $0.opensSettings()
+        try await Step.browser.comes(to: $0, in: .sheet)
+    }
+    let time = "Ten minutes pass, and nobody is at the browser."
+    return [
+        Scene(name: "panel-opened-with-an-unheard-failure-on-settings", start: start, before: before) {
+            try await $0.passes(.seconds(600), time, until: "failed")
+            for _ in 0..<2 { try await $0.pressesBatteries() }
+        },
+        Scene(name: "panel-opened-with-a-heard-failure-on-settings", start: start, before: before) {
+            try await $0.passes(.seconds(600), time, until: "failed")
+            try await $0.comesBack(to: .sheet)
+            try await $0.clicksInAnotherApp()
+            for _ in 0..<2 { try await $0.pressesBatteries() }
         },
     ]
 }()

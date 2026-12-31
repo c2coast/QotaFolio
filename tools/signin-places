@@ -1,5 +1,5 @@
 #!/bin/bash
-# What the app calls when a sign-in shows, gives way and comes forward, written down for each of about 140 scenarios, with
+# What the app calls when a sign-in shows, gives way and comes forward, written down for each of about 150 scenarios, with
 # no window on screen.
 #
 #   tools/signin-places <folder> [<part of a scenario's name>]
