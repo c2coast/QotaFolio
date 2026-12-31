@@ -1,5 +1,6 @@
 // The scripts and sources of tools/, the Makefile and the scripts of the verify skill, as the rules about them read them:
-// which files they are, what of a file is no comment, and the lines that a rule lets stand.
+// which files they are, what of a file is no comment, and the lines that a rule lets stand. The rule about temporary folders,
+// scratch.test.mjs, reads the Swift tests and the checks with it too.
 import { execFileSync } from "node:child_process";
 import { appFiles, lineAt, read } from "./tree.mjs";
 

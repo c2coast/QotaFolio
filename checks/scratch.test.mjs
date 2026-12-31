@@ -1,6 +1,7 @@
-// A run of the tests, of the checks or of a tool leaves nothing of its own in the Mac's temporary folder. On 31 December
-// 2026 the disk ran full for ten minutes, and the owner's app lost sixteen records: each test and each check had made a
-// folder of its own there, most had left it, and three lines of work made 12 GB of them in a day.
+// A run of the tests, of the checks or of a tool removes its scratch folder when it ends. A run that is killed leaves it, and
+// so does a run of tools/standin that fails, whose logs a person then reads: the sweep below takes those later. On 31
+// December 2026 the disk ran full for ten minutes, and the owner's app lost sixteen records: each test and each check had
+// made a folder of its own in the Mac's temporary folder, most had left it, and three lines of work made 12 GB of them in a day.
 //
 // So one place makes such a folder and removes it: checks/scratch.mjs for the checks, kit/tests/Scratch.swift for the
 // Swift tests and tools, tools/scratch.py for the scripts. This rule refuses every other way in a test, a check, a tool
@@ -24,7 +25,7 @@ const PLACES = ["checks/scratch.mjs", "kit/tests/Scratch.swift", "tools/scratch.
 const RULE = "checks/scratch.test.mjs";
 const SCRIPT = "tools/scratch.py";
 
-// The lines that stay, whole. None of them makes a folder that nobody removes.
+// The lines that stay, whole. None of them makes a new folder at each run.
 const STAYS = [
   {
     path: "tools/standin",
@@ -38,12 +39,12 @@ const STAYS = [
   { path: "tools/standin-record.py", why: "it is a word in a recording, and no folder is made there", lines: ['FIXED_CWD = "/private/tmp/qf-room-mod/work"'] },
   {
     path: "tools/views.swift",
-    why: "it is where the pictures go when the caller names no folder: one folder, which he reads after the run and the next run writes over",
+    why: "it is where the pictures go when the caller names no folder: one folder, which the caller reads after the run and the next run writes over",
     lines: ['let folder = URL(filePath: arguments.dropFirst(sets == nil ? 0 : 2).first ?? NSTemporaryDirectory() + "qf-views")'],
   },
   {
     path: "tools/forecast-draw.swift",
-    why: "it is where a picture goes when the caller names no file: one folder, which he reads after the run and the next run writes over",
+    why: "it is where a picture goes when the caller names no file: one folder, which the caller reads after the run and the next run writes over",
     lines: ['?? FileManager.default.temporaryDirectory.appending(path: "forecast").appending(path: "\\(name).png")'],
   },
   {
@@ -53,19 +54,20 @@ const STAYS = [
   },
 ];
 
-const FIX = "It stays there when the run ends, and a day of them filled the Mac's disk. ";
+const WHY = "A folder made that way can outlive the run, and in one day such folders filled the Mac's disk.";
 const ASK = [
-  [/\.mjs$/, `${FIX}Ask scratch("<name>") of checks/scratch.mjs, which removes it.`],
-  [/\.swift$/, `${FIX}Ask Scratch.place("<name>") of kit/tests/Scratch.swift, which removes it, and give the file to the target in project.yml if it has none.`],
-  [/./, `${FIX}Ask tools/scratch.py, whose head says how a script of Python and one of the shell do, and which removes it.`],
+  [/\.mjs$/, 'Ask scratch("<name>") of checks/scratch.mjs, which makes the folder and removes it.'],
+  [/\.swift$/, 'Ask Scratch.place("<name>") of kit/tests/Scratch.swift for a path and make the folder there. List that file in the target\'s sources in project.yml if it is not there.'],
+  [/./, "Ask tools/scratch.py for the folder. Its head shows the call from Python and from the shell, and a shell script also removes the folder in a trap."],
 ];
+const STAY = "A line that makes no new folder at each run goes in STAYS of checks/scratch.test.mjs, with why.";
 const MAKES = /\b(?:temporaryDirectory|NSTemporaryDirectory|itemReplacementDirectory|(?:_CS_)?DARWIN_USER_TEMP_DIR|mk[ds]temps?(?:Sync)?|mktemp|tmpdir|tempfile|TMPDIR)\b/g;
 const NAMES = /(?<![\w.}])(?:\/private)?\/(?:tmp|var\/(?:tmp|folders))\b(?!\.)/g;
 
 function found(path, text) {
-  const code = uncommented(path, text), fix = ASK.find(([kind]) => kind.test(path))[1];
+  const code = uncommented(path, text), ask = ASK.find(([kind]) => kind.test(path))[1];
   return [MAKES, ...(toolSources.includes(path) ? [NAMES] : [])].flatMap((ways) =>
-    [...code.matchAll(ways)].map((m) => ({ index: m.index, says: `holds ${m[0]}, a way to the Mac's temporary folder past the one place. ${fix}` })),
+    [...code.matchAll(ways)].map((m) => ({ index: m.index, says: `holds ${m[0]}, which makes or names a temporary folder past the one place. ${WHY} ${ask} ${STAY}` })),
   );
 }
 
@@ -73,10 +75,11 @@ const sources = [...files.filter((p) => /(^|\/)tests\/.*\.swift$/.test(p) || /^c
   .filter((p) => !PLACES.includes(p) && p !== RULE);
 report("one place that makes a temporary folder and removes it", sources.length, breachesOver(sources, found, STAYS, RULE, "STAYS"));
 
-// The leavings of before: what the tests, the checks and the tools left under names of their own until 31 December 2026,
-// 12 GB of them, by those names whole. They go after three hours and not after a day, because a worktree that has not taken
-// this in still makes them by the thousand, and a day's worth of those is the 12 GB again. BEFORE, its hours, its sweep and
-// its test can go on 14 January 2027, when no worktree is that old.
+// The leavings of before: folders that the tests, the checks and the tools left under names of their own until 31 December
+// 2026, 12 GB of them. These are the old names that had leavings and that no other program would use, and a folder goes only
+// by its whole name. They go after three hours and not after a day, because a worktree that has not taken this in still
+// makes them by the thousand, and a day's worth of those is the 12 GB again. BEFORE, its hours, its sweep and its test can
+// go on 14 January 2027: by then, we expect, every worktree has taken this in.
 const ID = "[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}";
 const BEFORE = [
   [tmpdir(), new RegExp(

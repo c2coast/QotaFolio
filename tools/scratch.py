@@ -1,7 +1,9 @@
 """The one place where a script of tools/ or of the verify skill makes a temporary folder, and what removes it.
 
   From Python:  folder = runpy.run_path(f"{ROOT}/tools/scratch.py")["folder"]; made = folder("<word>")
-  From a shell: scratch="$(/usr/bin/python3 -I tools/scratch.py <word>)" and trap 'rm -rf "$scratch"' EXIT
+  From a shell, in the repository's root, as tools/tests/test-start.sh does:
+                scratch="$(/usr/bin/python3 -I tools/scratch.py <word>)" || exit 1
+                trap 'rm -rf "$scratch"' EXIT
 
 The folder is /tmp/qf-run.<word>.<eight letters>, the word in lower-case letters, and it goes when the script ends. With
 keep=True, and from a shell, it is the caller's to remove. Each call first removes those of earlier runs whose own date is

@@ -11,8 +11,8 @@ import Foundation
 /// `tools/scratch.py`: the names begin alike and one pattern knows them all, the day is the same, and the scripts'
 /// folders lie under `/tmp`. `checks/scratch-names.json` holds the three to the same names and the same day.
 ///
-/// Why: until 31 December 2026 each test made a folder of its own and most left it there, 12 GB in a day, until the Mac's
-/// disk was full.
+/// Why: until 31 December 2026 each test made a folder of its own and most left it there. With those of the checks and the
+/// tools that was 12 GB in a day, until the Mac's disk was full.
 enum Scratch {
     static let hours = 24.0
     /// No vowel and no digit, so that no word and no date is a run's name.
@@ -36,8 +36,8 @@ enum Scratch {
     }()
 
     /// A path of the caller's own, where nothing is yet: the caller makes the folder or the file. The name is for a person
-    /// who looks into the run's folder. It is short, because a socket's whole path holds at most 103 bytes and the run's
-    /// folder takes 65 of them.
+    /// who looks into the run's folder. Give a short one: a socket's whole path holds at most 103 bytes, and the run's folder
+    /// takes 65 of them.
     static func place(_ name: String) -> URL {
         run.appending(path: "\(name)-\(UUID().uuidString.prefix(8))", directoryHint: .notDirectory)
     }
@@ -55,8 +55,9 @@ enum Scratch {
         }
     }
 
-    /// Lets a person or a script that stops a tool end it as its own end does, so that its folder goes then too. A test
-    /// does not call it: its runner answers for the signals.
+    /// A tool calls this once as it starts. From then on a signal that asks it to stop, from a person or a script, ends it
+    /// through `exit`, so its folder goes as it does at the tool's own end. A test does not call it: its runner answers for
+    /// the signals.
     static func goesWhenStopped() {
         stops.forEach { $0.resume() }
     }
