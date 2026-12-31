@@ -1,15 +1,13 @@
 import Foundation
 
-/// The pieces of an account's readings that its work is measured over, and what a point takes over the latest of them.
+/// The stretches of an account's readings that a price is taken over, and the price.
 ///
 /// A meter moves in steps, of a tenth of a percent or of a whole one. So a rise carries the work since the rise before it,
 /// and work since the last rise shows in no rise yet. A stretch that began or ended between two rises would count work
 /// without its points, or points without their work. A piece therefore runs from one rise of a meter to the next.
 extension Meters {
-    /// How many points of the week the session's measure goes back over.
-    static let pointsBack = 5.0
-    /// The fewest points of the week that a price or the session's measure stands on.
-    static let fewestPoints = 2.0
+    /// How many points of the week a price goes back over, and the fewest it stands on.
+    static let pointsBack = 5.0, fewestPoints = 2.0
     /// The least that pieces hold when they hold anything, a cent or a hundredth of a point. Sums that cancel leave less.
     static let leastAmount = 0.01
 

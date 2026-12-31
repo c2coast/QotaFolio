@@ -162,6 +162,15 @@ struct FitTextTests {
         #expect(try world.ending("2 opus max")[0] == Self.source("average of the latest 5 Opus agents at max (under 1 min each)"))
     }
 
+    /// The other tests of the source name no Sonnet, and hold its whole text without the sentence.
+    @Test func `a launch that names Sonnet says how its rate is taken`() throws {
+        var world = FitWorld.work()
+        world.ran(5, "claude-sonnet-5-5", "high", minutes: 8, dollars: 3)
+        #expect(try world.ending("1 opus high 1 sonnet high")[0].contains(" counted such work."
+            + " Where Sonnet and Opus share a limit they share one rate, with Sonnet's work counted at a fixed ratio to Opus's"
+            + " that is not learned from this record. Where an account "))
+    }
+
     /// The sentence stands only where a listed account shows a Session row. A hidden account's session shows none.
     @Test func `beside a Session row, the source says what that limit is`() throws {
         let says = "A Session row is the provider's short limit of a few hours, and an account without one reports no such limit."

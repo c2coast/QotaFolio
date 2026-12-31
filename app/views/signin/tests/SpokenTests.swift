@@ -2,7 +2,7 @@
 import Testing
 
 /// What is said of an arrival and of an account that is connected, and when it is not said, as version 1.26.0 did it, but for a
-/// sign-in that ends with nobody back from the browser, whose failure waits for him since 1.29.0. See `SignInPlaceTests` for
+/// sign-in that ends with nobody back from the browser, whose failure waits for him since 1.30.0. See `SignInPlaceTests` for
 /// where the other expected values are from. The sentences of the steps are `ArrivalWordsTests`'.
 @Suite("What a sign-in says once")
 struct SpokenTests {
