@@ -7,7 +7,8 @@ import Testing
 /// worked by hand. A card whose account has no battery has no words of one there, and `CardsTests` holds
 /// which those are.
 ///
-/// `RecordedCard` holds the numbers of each account, copied by hand from its `recording.json` and answers.
+/// `RecordedCard` holds the numbers of each account, copied by hand from its `recording.json` and answers, or worked out
+/// by hand where the entry says so.
 @Suite("The recordings' cards")
 struct RecordedCardsTests {
     static let recordings = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

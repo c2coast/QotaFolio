@@ -30,9 +30,29 @@ public enum Claude {
         return SentReading(account: account, at: moment, limits: limits, extraUsage: extraUsage(top["extra_usage"]))
     }
 
+    /// The amount is `percent`, a whole number. Where that is 99 or more and `percent_precise`, the same amount in
+    /// tenths, is 100 or more, the limit is used up and the amount is at least 100, because the whole number can stand
+    /// at 99 while the tenths say 100.0. The tenths are read for nothing else here. They mostly lie a little below the
+    /// whole number, so taking them would move nearly every reading.
+    ///
+    /// Below 99 the tenths raise nothing. On a real record the two are never more than a point apart, so this loses
+    /// nothing. But the endpoint is undocumented: without that floor, tenths sent on a larger scale, such as 3400 for
+    /// 34, would read almost any limit as used up. Tenths with no `percent` are no amount. The Recorder's overlay of the
+    /// tenths, `SentReading.with` in `app/recorder/Work.swift`, has a guard of its own: it takes a limit's tenths only
+    /// within 1 of the reading's percent. A reading raised to 100 here moves what that is measured from. Beside a whole
+    /// 99, tenths above 100.0 and up to 101.0 would be dropped against the 99 and are taken against the 100, and above
+    /// 101.0 they are dropped against either. On a real record the largest tenths is 100.0, so nothing moves.
+    ///
+    /// A real record does not show whether a week at 99 with tenths of 100.0 is closed. One stood so for 146 minutes
+    /// with nothing else in the answers changing, and then `percent` said 100. On that record `percent` says 99 beside
+    /// tenths of 99.1 to 99.9 in 575 rows and 100 in one, so the provider seems to hold the whole number at 99 until
+    /// the limit closes. The rule calls such a week used up either way: tenths of 100.0 leave at most a tenth of a
+    /// percent, so if the provider still holds the limit open the card says spent slightly early, where 99 said that a
+    /// whole percent was left.
     private static func limit(_ row: [String: Any]) -> SentReading.Limit? {
-        guard let used = Wire.number(row["percent"]), used >= 0, let kind = kind(row) else { return nil }
-        return SentReading.Limit(kind: kind, used: used, resets: Wire.date(row["resets_at"]),
+        guard let percent = Wire.number(row["percent"]), percent >= 0, let kind = kind(row) else { return nil }
+        let isUsedUp = percent >= 99 && (Wire.number(row["percent_precise"]) ?? 0) >= 100
+        return SentReading.Limit(kind: kind, used: isUsedUp ? max(percent, 100) : percent, resets: Wire.date(row["resets_at"]),
                                  severity: Wire.text(row["severity"]).flatMap(SentReading.Severity.init(rawValue:)))
     }
 
