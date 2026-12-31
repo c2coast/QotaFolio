@@ -20,9 +20,12 @@ extension Bench {
         write(try footersMenu())
     }
 
-    /// Presses a card, which opens or closes it.
+    /// Presses a card, which opens or closes it, and waits until its motion is over, which takes three tenths of a second and
+    /// the end of a spring on the Mac's own clock. While it runs, SwiftUI draws the footer again at each step. A footer that was
+    /// made anew meanwhile then had the name of its menu in one run and "More" alone in the next.
     fileprivate func pressesCard(_ name: String) async throws {
         try await presses("the card of \(name)", AXIdentifiers.accountSummary(try account(name)), in: .panel)
+        try await Task.sleep(for: .milliseconds(700))
         try writePanel()
     }
 
