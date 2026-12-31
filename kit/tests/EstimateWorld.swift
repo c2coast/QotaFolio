@@ -19,7 +19,7 @@ struct EstimateWorld {
     var rows: [AgentRun] = []
     var runs: [Run] = []
     var files: [String: NamedFiles.Found] = [:]
-    var session = CallingSession(model: "claude-opus-5-6", effort: .high, context: 200_000)
+    var session: CallingSession? = CallingSession(model: "claude-opus-5-6", effort: .high, context: 200_000)
 
     /// The record of the page's worked case: ten Opus agents at high, all alike, whose session made four requests until each
     /// reported, eight turns of sessions, and one account.

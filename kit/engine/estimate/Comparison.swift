@@ -54,11 +54,17 @@ public struct Comparison: Sendable {
         return first.isSameWork(as: changed)
     }
 
-    /// The same work, and as much of it. An added line is the same when its figure is.
+    /// The same work, and as much of it. An added line is the same when it has a figure in both and the two are equal: one that nothing
+    /// sizes can differ, because it follows from the others.
     func isSame(_ pair: Pair) -> Bool {
         guard isSameWork(pair), let first = line(pair, .first), let changed = line(pair, .changed) else { return false }
-        return first.work == .added ? self.first.lines[pair.first!].likely == self.changed.lines[pair.changed!].likely : first.isSameCount(as: changed)
+        guard first.work == .added else { return first.isSameCount(as: changed) }
+        guard let one = self.first.lines[pair.first!].likely, let other = self.changed.lines[pair.changed!].likely else { return false }
+        return Set(one.keys).union(other.keys).allSatisfy { !Self.isLess(one[$0] ?? 0, other[$0] ?? 0) && !Self.isLess(other[$0] ?? 0, one[$0] ?? 0) }
     }
+
+    /// Whether one amount is under another by more than the order that they were summed in makes of it.
+    static func isLess(_ one: Double, _ other: Double) -> Bool { other - one > 1e-9 }
 
     /// The model and the effort that work in a line, those of the session in one of its own. None in an added line.
     func model(_ line: Takeoff.Line) -> Model? {

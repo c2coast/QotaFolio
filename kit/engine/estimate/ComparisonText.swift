@@ -192,24 +192,31 @@ public enum ComparisonText {
             let unordered = on.unordered
             guard unordered.isEmpty else {
                 let why = unordered.flatMap { pair in Side.allCases.compactMap { reason(pair, $0) } }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-                return ["Which takes less is not said, because \(called(unordered)) \(unordered.count == 1 ? "has" : "have") no figure: \(FitText.list(why))."]
+                return ["Which takes less is not said, because \(called(unordered)) \(unordered.count == 1 && unordered[0].id != .handling ? "has" : "have") no figure: \(FitText.list(why))."]
             }
             let (a, b) = (on.alone(.first), on.alone(.changed))
-            guard a > 0 || b > 0 else { return ["Nothing in the two layouts differs in what it takes."] + unproven }
-            let counted = on.missing(.first).isEmpty ? "As changed comes to " : "What is counted as changed comes to "
-            let whole = on.whole(.changed) / on.whole(.first)
-            // Two that print alike still have an order, which the sentences after this one speak of.
-            var stands = counted + EstimateNumbers.times(whole, what: "the first") + (EstimateNumbers.factor(whole) == "1" ? whole < 1 ? ", a little less." : ", a little more." : ".")
-            if b == 0 {
-                stands += " As changed has nothing that the first does not have, and less of it."
-            } else if a == 0 {
-                stands += " The first has nothing that the work as changed does not have, and less of it."
-            } else {
-                let apart = EstimateNumbers.factor(max(a, b) / min(a, b))
-                stands += " Without what is the same in both, the two " + (apart == "1" ? "come to about the same." : "stand \(apart) times apart.")
-                if on.canTurn { stands += " Their ranges overlap at that distance, so the order can come out the other way round." }
+            guard a > 0 || b > 0 else {
+                return [on.canTurn ? "The two layouts are likely to take the same. A number is not known yet, so either can come out the dearer." : "Nothing in the two layouts differs in what it takes."] + unproven
             }
-            return [stands] + unproven
+            let (first, changed) = (on.whole(.first), on.whole(.changed))
+            var stands: [String] = []
+            // A first that takes nothing has no part or multiple of it.
+            if first > 0 {
+                let counted = on.missing(.first).isEmpty ? "As changed comes to " : "What is counted as changed comes to "
+                // Two that print alike still have an order, which the sentences after this one speak of.
+                let nearly = EstimateNumbers.factor(changed / first) != "1" ? "" : Comparison.isLess(changed, first) ? ", a little less" : Comparison.isLess(first, changed) ? ", a little more" : ""
+                stands.append(counted + EstimateNumbers.times(changed / first, what: "the first") + nearly + ".")
+            }
+            if a > 0, b > 0 {
+                let apart = EstimateNumbers.factor(max(a, b) / min(a, b))
+                stands.append("Without what is the same in both, the two " + (apart == "1" ? "come to about the same." : "stand \(apart) times apart."))
+                if on.canTurn { stands.append("Their ranges overlap at that distance, so the order can come out the other way round.") }
+            } else {
+                stands.append((b > 0 ? "The first has nothing that the work as changed does not have" : "As changed has nothing that the first does not have")
+                    + ", and \(on.canTurn ? "is likely to have " : "")less of it.")
+                if on.canTurn { stands.append("A number is not known yet, so the order can come out the other way round.") }
+            }
+            return [stands.joined(separator: " ")] + unproven
         }
 
         private var unproven: [String] {

@@ -125,6 +125,74 @@ struct ComparisonTests {
         #expect(said.contains("builders: 7 Opus agents at high of size 1 in the first, 7 Opus agents at high of size 1.4 as changed."))
     }
 
+    // MARK: - When nothing is on one side, or nothing is apart
+
+    /// The first has no figure, or none of its builders, so it takes nothing: 3 × 0.8036 + 0.9058 = 3.3166 units are no multiple of that.
+    @Test(arguments: [#"{"id": "drawn here", "does": "draws a story", "session": {}}"#, agents("builders", "draws one story", 0)])
+    func `a first that takes nothing`(line: String) throws {
+        let three = Self.agents("builders", "draws one story", 3)
+        let said = try Self.said([line], line.contains("session") ? [line, three] : [three])
+        #expect(said.contains("The first has nothing that the work as changed does not have, and less of it."))
+        #expect(!said.contains { $0.contains(" comes to ") })
+    }
+
+    /// One agent of size 6 is 4.8 usual agents and six of size 0.9 are 4.32. By the worked case the session's own turns add 0.3282 to the one and 1.2448
+    /// to the six, 4.1855 units against 4.7164, so without them the order is not known.
+    @Test func `with no session the order is not said`() throws {
+        var world = EstimateWorld.unlearned()
+        world.session = nil
+        let said = try Self.said([Self.agents("one", "draws six stories", 1, EstimateWorld.size(6))], [Self.agents("six", "draws one story", 6, EstimateWorld.size(0.9))], in: world)
+        #expect(said.contains("Which takes less is not said, because this session's own turns have no figure: which session asks is not known."))
+        #expect(said.contains { $0.hasPrefix("This session's own turns ") && $0.hasSuffix(" not known") })
+        #expect(!said.contains { $0.hasPrefix("As changed comes") || $0.hasPrefix("The order turns") })
+    }
+
+    /// An eighth of what agents take is asked of them later. The same three lines in another order are the same work, though a sum of theirs ends in another last digit.
+    /// Under other ids they are other work that takes as much.
+    @Test func `the order of the lines is no difference`() throws {
+        var world = EstimateWorld()
+        for asked in 0..<10 {
+            world.agents(1)
+            if asked < 5 { world.turn(.message, taking: 0.2009) }
+        }
+        world.turns(8)
+        world.account("Personal")
+        func lines(_ more: String = "") -> [String] { [0.4, 1.1, 2.3].map { Self.agents("size \($0)\(more)", "draws", 1, EstimateWorld.size($0)) } }
+        let same = try Self.said(lines(), lines().reversed(), in: world)
+        #expect(same.contains("Nothing in the two layouts differs in what it takes."))
+        #expect(same.contains { $0.hasPrefix("What agents are asked later ") && $0.hasSuffix(" the same") })
+        let renamed = try Self.said(lines(), lines(" again").reversed(), in: world)
+        #expect(renamed.contains { $0.hasPrefix("As changed comes to about as much as the first. Without what is the same in both, the two come to about the same.") })
+        #expect(!renamed.contains { $0.hasPrefix("The order turns") })
+    }
+
+    // MARK: - A number that is not known yet
+
+    static func between(_ id: String, _ low: Int, _ high: Int) -> String {
+        #"{"id": "\#(id)", "does": "fixes", "agents": {"model": "opus", "effort": "high", "count": {"between": [\#(low), \#(high)], "why": "not known"}}}"#
+    }
+
+    /// Five more agents at the middle are 4.018 units, and the session's turns for 25 are 0.1 over those for 21: 4.12 against the reviewer's 0.8036, 5.1 times.
+    /// The reviewer runs up to 1.6. With none or one more agent, which 2 draws in 11 have, the first has 0.8 units or less alone, so a tenth of the
+    /// draws are under that. The twenty in both say nothing of it, whether the open number has a line of its own or is theirs.
+    @Test(arguments: [[agents("builders", "builds", 20), between("fixers", 0, 10)], [between("builders", 20, 30)]])
+    func `what is the same in both does not narrow the range of what differs`(first: [String]) throws {
+        let said = try Self.said(first, [Self.agents("builders", "builds", 20), Self.agents("reviewer", "reviews", 1)])
+        #expect(said.contains { $0.hasSuffix("Without what is the same in both, the two stand 5.1 times apart. Their ranges overlap at that distance, so the order can come out the other way round.") })
+    }
+
+    /// From 0 to 10 are 5 at the middle. Four are fewer than that and five as many, and yet none to three may come. Against 6 the 0 to 2
+    /// are 1: five more with 1.2448 − 0.3282 of the session's are 4.93 units, 2.47 at a half, and one more than 1 is 1.09 with the session's, 2.18 at twice.
+    @Test func `an open number against a known one of the same agents`() throws {
+        let open = [Self.between("fixers", 0, 10)]
+        func known(_ count: Int) -> [String] { [Self.agents("fixers", "fixes", count)] }
+        #expect(try Self.said(open, known(4)).contains { $0.hasSuffix(" As changed has nothing that the first does not have, and is likely to have less of it."
+            + " A number is not known yet, so the order can come out the other way round.") })
+        #expect(try Self.said(open, known(5)).contains("The two layouts are likely to take the same. A number is not known yet, so either can come out the dearer."))
+        #expect(try Self.said([Self.between("fixers", 0, 2)], known(6)).contains { $0.hasSuffix(" The first has nothing that the work as changed does not have, and less of it.") })
+        #expect(try Self.said(open, open).contains("Nothing in the two layouts differs in what it takes."))
+    }
+
     // MARK: - Another model
 
     /// Sonnet's list price is half of Opus's for every kind of token, and a unit of it takes 1.4 times what one of Opus takes: 0.7.

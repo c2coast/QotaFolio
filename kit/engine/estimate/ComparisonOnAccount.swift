@@ -47,19 +47,30 @@ struct ComparisonOnAccount {
     /// What only this side has: of a part with the same work in both what is over the other's, and of any other all of it.
     func alone(_ side: Side) -> Double {
         comparison.pairs.reduce(0) { sum, pair in
-            let own = share(pair, side).value
-            return sum + (comparison.isSameWork(pair) ? own - min(own, share(pair, side.other).value) : own)
+            let own = share(pair, side).value, over = comparison.isSameWork(pair) ? own - share(pair, side.other).value : own
+            return Comparison.isLess(0, over) ? sum + over : sum
         }
     }
 
-    /// Whether the ranges of what each side has alone overlap, each by the ends of its own estimate. While they do, the order can
-    /// come out the other way round.
-    var canTurn: Bool {
-        func range(_ side: Side) -> ClosedRange<Double> {
-            guard let whole = self[side].whole(of: .week), whole.likely > 0 else { return 0...0 }
-            return alone(side) * whole.range.lowerBound / whole.likely...alone(side) * whole.range.upperBound / whole.likely
+    /// The range of what only this side has, by the draws of its own estimate. What the other has of the same work is taken from every
+    /// draw, so an end is under nothing where a number not known yet can come out below the other's.
+    private func range(_ side: Side) -> ClosedRange<Double> {
+        let lines = comparison.pairs.filter { !comparison.isSame($0) }.flatMap { pair -> [(likely: [FanOut.Family: Double], drawn: [FanOut.Family: [Double]])] in
+            guard let place = pair[side], case .percent(let own) = share(pair, side), let likely = self[side].estimate.lines[place].likely else { return [] }
+            let line = (likely, self[side].estimate.lines[place].spread?.drawn ?? [:])
+            guard comparison.isSameWork(pair), let there = pair[side.other], case .percent(let other) = share(pair, side.other) else { return [line] }
+            let common = own < other ? likely : self[side.other].estimate.lines[there].likely ?? [:]
+            return [line, (common.mapValues { -$0 }, [:])]
         }
-        return range(.first).overlaps(range(.changed))
+        return self[side].share.whole(lines, times: self[side].estimate.misses, of: .week)?.range ?? 0...0
+    }
+
+    /// Whether the ranges of what each side has alone overlap. While they do, the order can come out the other way round. Where neither
+    /// side is likely to have anything alone, whether a number not known yet can still set the two apart.
+    var canTurn: Bool {
+        let (first, changed) = (range(.first), range(.changed))
+        guard alone(.first) > 0 || alone(.changed) > 0 else { return [first, changed].contains { Comparison.isLess($0.lowerBound, $0.upperBound) } }
+        return first.overlaps(changed)
     }
 
     /// The size of one part at which the order is the other way round.
@@ -86,11 +97,11 @@ struct ComparisonOnAccount {
         let side: Side = isFirst ? .first : .changed
         guard let place = pair[side], let said = comparison.line(pair, side)?.size else { return nil }
 
-        let other = whole(side.other), isOrLess = whole(side) > other
-        guard whole(side) != other else { return nil }
+        let own = whole(side), other = whole(side.other), isOrLess = Comparison.isLess(other, own)
+        guard isOrLess || Comparison.isLess(own, other) else { return nil }
         func turns(_ tenths: Int) -> Bool {
             let whole = comparison.likely(side, place, ofSize: Double(tenths) / 10).reduce(0) { $0 + ($1.flatMap(self[side].ofWeek) ?? 0) }
-            return isOrLess ? whole < other : whole > other
+            return isOrLess ? Comparison.isLess(whole, other) : Comparison.isLess(other, whole)
         }
         // Between one that turns it and one that does not, halved until they are neighbours.
         var no = Int((said * 10).rounded()), yes = isOrLess ? 1 : 100
@@ -116,7 +127,7 @@ struct ComparisonOnAccount {
     var isOnOtherModels: Bool {
         func models(_ side: Side) -> Set<Comparison.Model> {
             Set(comparison.pairs.filter { pair in
-                comparison.isSameWork(pair) ? share(pair, side).value > share(pair, side.other).value : pair[side] != nil
+                comparison.isSameWork(pair) ? Comparison.isLess(share(pair, side.other).value, share(pair, side).value) : pair[side] != nil
             }.compactMap { comparison.line($0, side).flatMap(comparison.model) })
         }
         let (first, changed) = (models(.first), models(.changed))
