@@ -1,5 +1,7 @@
 import Foundation
 
+/// The grey note about sign-ins that are in the Keychain while the account list is missing or cannot be read.
+/// `CatalogRecoveryAdvisoryRow` draws it. Beside a list that is read there is none, also when the Keychain did not answer.
 public nonisolated struct CatalogAdvisoryPresentation: Equatable, Sendable {
     public let message: String
     public let accessibilityValue: String

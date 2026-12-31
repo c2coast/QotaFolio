@@ -29,7 +29,8 @@ public struct PanelContentView: View {
     @Environment(AccountPromptState.self) private var accountPrompt
     /// The scrolling of the cards, which one of them asks to show it when it opens.
     @State private var scroll = CardScroll()
-    @State private var lastManualRefreshAnnouncementID: UInt64?
+    /// The Refresh whose end was said last.
+    @State private var refreshSaidLast: UInt64?
 
     public init(
         catalog: any AccountCataloging,
@@ -63,35 +64,19 @@ public struct PanelContentView: View {
             guard store.isPanelVisible, !health.firstStepsAreOver else { return }
             await health.watch()
         }
-        .onAppear {
-            consumeConnectedAnnouncementIfNeeded()
-            announceManualRefreshIfNeeded()
-        }
-        .onChange(of: store.isPanelVisible) { wasVisible, isVisible in
-            guard !wasVisible, isVisible else { return }
-            consumeConnectedAnnouncementIfNeeded()
-        }
-        .onChange(of: addFlow.pendingConnectedAnnouncement) { _, announcement in
-            guard announcement != nil, store.isPanelVisible else { return }
-            consumeConnectedAnnouncementIfNeeded()
-        }
-        .onChange(of: store.manualRefresh) { _, _ in
-            announceManualRefreshIfNeeded()
-        }
-        .onChange(of: addFlow.activeFlow) { previous, current in
-            guard store.isPanelVisible,
-                  previous != nil,
-                  current == nil
-            else { return }
-            AccessibilityAnnouncer.layoutChanged()
-        }
+        .onAppear { speak(at: .made) }
+        .onChange(of: store.isPanelVisible) { _, isVisible in speak(at: isVisible ? .shown : .hidden) }
+        .onChange(of: addFlow.pendingConnectedAnnouncement) { _, word in speak(at: .connectedWord(waits: word != nil)) }
+        .onChange(of: store.manualRefresh) { _, _ in speak(at: .refresh) }
+        .onChange(of: addFlow.activeFlow) { previous, current in speak(at: .step(was: previous != nil, isThere: current != nil)) }
     }
 
     @ViewBuilder private var content: some View {
+        let asked = promptedAccount(accountPrompt.prompt, in: presentedAccounts)
         switch panelBody(
             loadState: catalog.loadState,
             signInPlace: signInPlace,
-            hasAccountPrompt: promptedAccount(accountPrompt.prompt, in: presentedAccounts) != nil,
+            hasAccountPrompt: asked != nil,
             accountCount: catalog.accounts.count,
             visibleAccountCount: presentedAccounts.count
         ) {
@@ -102,7 +87,8 @@ public struct PanelContentView: View {
             AddFlowView(addFlow: addFlow)
                 .fixedSize(horizontal: false, vertical: true)
         case .loading:
-            loadingState
+            // Nobody meets it: the app reads the list before it makes the panel.
+            EmptyView()
         case .noAccounts:
             EmptyStateView(
                 catalog: catalog,
@@ -111,8 +97,14 @@ public struct PanelContentView: View {
                 health: health
             )
         case .accountPrompt:
-            accountPromptContent
+            // It takes the cards' place and the footer's, so no second question and no sign-in can begin in the panel behind it.
+            if let prompt = accountPrompt.prompt, let asked {
+                AccountQuestion(prompt: prompt, account: asked, presses: presses)
+                    .padding(20)
+            }
         case .noVisibleAccounts:
+            // In the app it lasts for a turn of the main loop, after a removal that leaves only hidden accounts:
+            // `PersistedAccountVisibilityController` then shows the first.
             noVisibleAccountsContent
         case .accounts:
             accountListContent
@@ -158,21 +150,6 @@ public struct PanelContentView: View {
         .frame(maxHeight: PanelLayout.preferredMaxHeight)
     }
 
-    /// The panel while it waits for an answer about one account.
-    ///
-    /// Everything else goes: no scrolling list behind the question, and no footer, so there is no
-    /// way to start a second change while this one is unanswered. The list draws the prompt, and
-    /// its buttons press `AccountPresses`.
-    private var accountPromptContent: some View {
-        AccountListView(
-            catalog: catalog,
-            store: store,
-            visibility: visibility,
-            presses: presses
-        )
-        .padding(20)
-    }
-
     private var noVisibleAccountsContent: some View {
         VStack(spacing: 0) {
             VStack(spacing: 16) {
@@ -207,18 +184,6 @@ public struct PanelContentView: View {
         }
     }
 
-    private var loadingState: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.small)
-            Text("Loading accounts…")
-                .font(.body)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 220)
-        .accessibilityElement(children: .combine)
-    }
-
     private var presses: AccountPresses {
         AccountPresses(list: catalog, signIns: addFlow, visibility: visibility)
     }
@@ -227,23 +192,26 @@ public struct PanelContentView: View {
         projectedVisibleAccounts(catalog.accounts, using: visibility)
     }
 
-    private func consumeConnectedAnnouncementIfNeeded() {
-        guard store.isPanelVisible,
-              let accountID = addFlow.consumeConnectedAnnouncement()
-        else { return }
-        let name = catalog.accounts.first { $0.id == accountID }?.name
-        guard let sentence = ConnectedWord.sentence(of: name, isHidden: !visibility.isVisible(accountID), in: .panel) else { return }
-        AccessibilityAnnouncer.layoutChanged()
-        AccessibilityAnnouncer.announce(sentence)
+    /// Something happened that the panel may speak of. `PanelVoice` says whether it does, and what it says.
+    private func speak(at moment: PanelVoice.Moment) {
+        let isVisible = store.isPanelVisible
+        if PanelVoice.asksForConnectedWord(at: moment, isVisible: isVisible), let id = addFlow.consumeConnectedAnnouncement() {
+            let name = catalog.accounts.first { $0.id == id }?.name
+            say(PanelVoice.connected(name, isHidden: !visibility.isVisible(id)))
+        }
+        if let end = PanelVoice.end(of: store.manualRefresh, at: moment, isVisible: isVisible, saidLast: refreshSaidLast, shown: presentedAccounts.map(\.id)) {
+            refreshSaidLast = end.id
+            say([end.saying])
+        }
+        say(PanelVoice.stepWent(at: moment, isVisible: isVisible))
     }
 
-    private func announceManualRefreshIfNeeded() {
-        guard store.isPanelVisible,
-              case .some(.completed(let id, let read)) = store.manualRefresh,
-              lastManualRefreshAnnouncementID != id
-        else { return }
-        lastManualRefreshAnnouncementID = id
-
-        AccessibilityAnnouncer.announce(RefreshSentence.after(shown: presentedAccounts.map(\.id), read: read))
+    private func say(_ sayings: [PanelVoice.Saying]) {
+        for saying in sayings {
+            switch saying {
+            case .layoutChanged: AccessibilityAnnouncer.layoutChanged()
+            case .sentence(let sentence): AccessibilityAnnouncer.announce(sentence)
+            }
+        }
     }
 }

@@ -1,11 +1,7 @@
 import Kit
 import SwiftUI
 
-/// Renaming an account, inline in the panel's own window.
-///
-/// A SwiftUI `.sheet` is its own `NSWindow`, so the panel's dismissal monitor reads every
-/// keystroke in the field as a click outside the panel and tears the panel down before the
-/// character arrives. The name says prompt because the panel opens no second window.
+/// The question that asks for an account's new name, in the panel's own window. `AccountPrompt` says why it stands there.
 public struct RenamePrompt: View {
     public let account: Account
     /// Why the last Save did nothing. The prompt stays open on a refusal: it is the one surface
@@ -14,7 +10,7 @@ public struct RenamePrompt: View {
     public let save: (String) -> Void
     public let cancel: () -> Void
 
-    @State private var name: String
+    @State private var typed: String
     @FocusState private var nameFocused: Bool
 
     public init(
@@ -27,7 +23,7 @@ public struct RenamePrompt: View {
         self.refusalReason = refusalReason
         self.save = save
         self.cancel = cancel
-        self._name = State(initialValue: account.name)
+        self._typed = State(initialValue: account.name)
     }
 
     public var body: some View {
@@ -36,17 +32,12 @@ public struct RenamePrompt: View {
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
 
-            TextField(SignInWords.accountName, text: $name)
+            TextField(SignInWords.accountName, text: $typed)
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
                 .accessibilityIdentifier(AXIdentifiers.renameField)
 
-            AccountPromptCaption(
-                refusalReason: refusalReason,
-                validationReason: trimmedName.isEmpty
-                    ? "Enter an account name."
-                    : nil
-            )
+            SentenceSlot(holds: SlotSentence(refusal: refusalReason, lacks: name.lacks), identifier: AXIdentifiers.accountPromptCaption)
 
             HStack {
                 Spacer()
@@ -55,11 +46,11 @@ public struct RenamePrompt: View {
                     .frame(minHeight: PanelMetrics.hitTarget)
                     .accessibilityIdentifier(AXIdentifiers.renameCancel)
 
-                Button("Save", action: { save(trimmedName) })
+                Button("Save", action: { save(name.trimmed) })
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .frame(minHeight: PanelMetrics.hitTarget)
-                    .disabled(trimmedName.isEmpty)
+                    .disabled(!name.canBeSaved)
                     // The sentence sits on the element VoiceOver is still focused on after the press,
                     // so the answer announced at the press can be heard again without going looking
                     // for the caption.
@@ -72,7 +63,5 @@ public struct RenamePrompt: View {
         .onAppear { nameFocused = true }
     }
 
-    private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private var name: TypedName { TypedName(typed) }
 }

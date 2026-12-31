@@ -15,6 +15,7 @@ public struct CatalogUnreadableView: View {
     public let advisory: CatalogRecoveryAdvisory?
 
     @Environment(\.openQotaFolioSettings) private var openSettings
+    @Environment(\.quitQotaFolio) private var quit
 
     public init(advisory: CatalogRecoveryAdvisory?) {
         self.advisory = advisory
@@ -53,7 +54,7 @@ public struct CatalogUnreadableView: View {
                     Spacer()
 
                     Button {
-                        requestQotaFolioTermination()
+                        quit()
                     } label: {
                         Label("Quit QotaFolio", systemImage: "power")
                     }

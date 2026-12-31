@@ -5,26 +5,23 @@ import SwiftUI
 /// The accounts as cards, in the user's order, on the panel's glass.
 ///
 /// The list owns what is shared between cards: which one is hovered, which one is open, which
-/// one has the keyboard, the carry that reorders them, and the prompt that replaces them while
-/// a rename or a removal waits for an answer. It runs the panel's one clock.
+/// one has the keyboard, and the carry that reorders them. It runs the panel's one clock.
+///
+/// It is made again when a question or a sign-in has stood in its place, so a card that was open before one is closed after it. It
+/// lives on while the panel is away, and its open card with it.
 public struct AccountListView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
     private let visibility: any AccountVisibilityControlling
     private let presses: AccountPresses
-    /// The list's scrolling, asked to show a card as it opens. None where the prompt stands in the list's place.
-    private let scroll: CardScroll?
+    /// The list's scrolling, asked to show a card as it opens.
+    private let scroll: CardScroll
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var clock
-    /// The panel's prompt, not this view's.
-    ///
-    /// `MenuBarPanelController` owns it and clears it whenever the panel leaves the screen. Held
-    /// as `@State` here it would outlive the panel's visit — the hosting controller is built once
-    /// and never torn down — and the next visit would open on a destructive question the user
-    /// never asked.
+    /// The panel's prompt, which a card's Rename and Remove set. The panel's content draws the question.
     @Environment(AccountPromptState.self) private var accountPrompt
     @Environment(CardDensityChoice.self) private var densityChoice
     @Environment(SlabCeiling.self) private var ceiling
@@ -47,39 +44,22 @@ public struct AccountListView: View {
         var gap: Int
     }
 
-    /// Where a card rests in the list, and what it rests as. The list scrolls to show a card when it opens and when the
-    /// density changes around it while it is open, on the card's own motion, and at once when an arrow key brings the
-    /// keyboard to it and when the cards are laid out for the first time or for a new visit of the panel. A card that closes
-    /// while the list is on its way to show it sends the list back. A poll that moves a card scrolls nothing.
-    private struct Resting: Equatable {
-        let opened: Bool
-        let hasKeyboard: Bool
-        let density: CardDensity
-        let top: Double
-        let bottom: Double
-    }
-
-    /// Whether the keyboard has spoken since the panel opened or the pointer last moved.
-    ///
-    /// Focus lands on the first card when the panel opens, and the Mac's own rule is to draw
-    /// nothing for it until the keyboard is used. So the ring is drawn here, not by the system:
-    /// the first arrow key shows it where focus already is, the next ones move it, and the
-    /// pointer's return hides it again.
-    @State private var keyboardFocusVisible = false
-    /// Where the pointer lay when the keyboard last spoke. A list that scrolls or grows under a pointer lying still
-    /// brings another card beneath it, and that is not the pointer's return.
-    @State private var pointerAtKey: CGPoint?
+    /// The ring round the card that has the keyboard.
+    @State private var ring = KeyboardRing()
     /// Each account's `AccountNow`, built at the present once per minute of the panel's clock and once
     /// per change of the account, its readings or its newest asking, so a hover or a carry runs no Engine.
     @State private var nows = AccountNows()
 
+    /// `opened` is the card that is open when the list is first drawn, and `lift` the one that is in the air then. The app gives no
+    /// `lift`. `VisitTests` does, because no pointer reaches a list that is laid out without a window.
     init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         visibility: any AccountVisibilityControlling,
         presses: AccountPresses,
-        scroll: CardScroll? = nil,
-        opened: AccountID? = nil
+        scroll: CardScroll,
+        opened: AccountID? = nil,
+        lift: Lift? = nil
     ) {
         self.catalog = catalog
         self.store = store
@@ -87,23 +67,13 @@ public struct AccountListView: View {
         self.presses = presses
         self.scroll = scroll
         _expanded = State(initialValue: opened)
+        _lift = State(initialValue: lift)
     }
 
     public var body: some View {
-        Group {
-            if let account = promptedAccount(accountPrompt.prompt, in: presentedAccounts) {
-                // The prompt replaces the rows rather than floating over them. While it is on
-                // screen no other control of the panel is reachable, so no second question and no
-                // add flow can start behind the one waiting for an answer.
-                promptContent(account)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AXIdentifiers.accountPrompt)
-            } else {
-                PanelClock { rowsContent() }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AXIdentifiers.accountList)
-            }
-        }
+        PanelClock { rowsContent() }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AXIdentifiers.accountList)
     }
 
     private func rowsContent() -> some View {
@@ -117,21 +87,18 @@ public struct AccountListView: View {
                     // The frame a card will rest at comes here once, with the change that moved it, and not on each frame
                     // of its motion. The first time, `before` is `now`: the cards are made again at each visit of the panel,
                     // and one of them can be open from the start.
-                    .onGeometryChange(for: Resting.self) { [
-                        opened = expanded == account.id, hasKeyboard = keyboardFocusVisible && focusedCard == account.id, density
-                    ] proxy in
+                    .onGeometryChange(for: RestingCard.self) { [isOpen = expanded == account.id, hasRing = hasRing(account.id), density] proxy in
                         let frame = proxy.frame(in: .panelList)
-                        return Resting(opened: opened, hasKeyboard: hasKeyboard, density: density, top: frame.minY, bottom: frame.maxY)
+                        return RestingCard(isOpen: isOpen, hasRing: hasRing, density: density, top: frame.minY, bottom: frame.maxY)
                     } action: { before, now in
                         let motion = PanelMotion.card(reduceMotion: reduceMotion)
-                        if now.opened, before == now {
-                            show(now, animation: nil)
-                        } else if now.opened, !before.opened || before.density != now.density {
-                            show(now, animation: motion)
-                        } else if before.opened, !now.opened, expanded == nil {
-                            scroll?.turnBack(slab: ceiling.height, animation: motion)
-                        } else if now.hasKeyboard, !before.hasKeyboard {
-                            show(now, animation: nil)
+                        switch now.scrolling(from: before, noCardIsOpen: expanded == nil) {
+                        case .show(let inOneStep)?:
+                            scroll.show(now.top...now.bottom, margin: PanelMetrics.panelPadding, slab: ceiling.height, animation: inOneStep ? nil : motion)
+                        case .turnBack?:
+                            scroll.turnBack(slab: ceiling.height, animation: motion)
+                        case nil:
+                            break
                         }
                     }
             }
@@ -139,7 +106,7 @@ public struct AccountListView: View {
         .onChange(of: store.isPanelVisible) { _, visible in
             // Each visit starts the same way: focus on the first card, ring hidden, nothing carried.
             if !visible {
-                keyboardFocusVisible = false
+                ring.hide()
                 focusedCard = nil
                 lift = nil
             }
@@ -147,10 +114,6 @@ public struct AccountListView: View {
         .onChange(of: accounts.map(\.id)) { _, ids in
             if let expanded, !ids.contains(expanded) { self.expanded = nil }
         }
-    }
-
-    private func show(_ card: Resting, animation: Animation?) {
-        scroll?.show(card.top...card.bottom, margin: PanelMetrics.panelPadding, slab: ceiling.height, animation: animation)
     }
 
     /// One account's card, said at the present. The time is read here, beside the store's readings and
@@ -176,60 +139,47 @@ public struct AccountListView: View {
         // aside with a spring, retargeting whenever the landing changes; the lift itself is a
         // slight scale and a shadow in two layers. Under Reduce Motion nothing travels on its
         // own: the parting and the lift are instant, and only the pointer moves the card.
-        .offset(y: isLifted ? 0 : partingOffset(index: index))
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: lift?.gap)
+        .offset(y: isLifted ? 0 : partingOffset(at: index))
+        .animation(PanelMotion.part(reduceMotion: reduceMotion), value: lift?.gap)
         .offset(y: isLifted ? (lift?.translation ?? 0) : 0)
-        .scaleEffect(isLifted && !reduceMotion ? 1.02 : 1)
+        .scaleEffect(PanelMotion.liftedScale(isLifted: isLifted, reduceMotion: reduceMotion))
         .shadow(color: .black.opacity(isLifted ? 0.10 : 0), radius: 1, y: 1)
         .shadow(color: .black.opacity(isLifted ? 0.18 : 0), radius: 14, y: 8)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: isLifted)
+        .animation(PanelMotion.lift(reduceMotion: reduceMotion), value: isLifted)
         .zIndex(isLifted ? 1 : 0)
         .overlay {
-            // The keyboard's ring: outside the card, in the accent, only while the keyboard has
-            // the panel. Drawn here because the system draws none for arrow-key moves unless
-            // Full Keyboard Access is on, and a typist must see where Return will land.
+            // The keyboard's ring: outside the card, in the accent.
             RoundedRectangle(cornerRadius: PanelMetrics.cardRadius + density.ring.distance, style: .continuous)
                 .inset(by: -density.ring.distance)
                 .stroke(
-                    Color.accentColor.opacity(keyboardFocusVisible && focusedCard == account.id ? 0.9 : 0),
+                    Color.accentColor.opacity(hasRing(account.id) ? 0.9 : 0),
                     lineWidth: density.ring.width
                 )
                 .accessibilityHidden(true)
         }
         .onHover { inside in
             hovered = inside ? account.id : (hovered == account.id ? nil : hovered)
-            if inside, NSEvent.mouseLocation != pointerAtKey { keyboardFocusVisible = false }
+            if inside { ring.pointerEnters(at: NSEvent.mouseLocation) }
         }
         .focusable()
         .focusEffectDisabled()
         .focused($focusedCard, equals: account.id)
         .onMoveCommand { direction in
-            // The first arrow shows the ring where focus already is; the next ones move it.
-            let wasVisible = keyboardFocusVisible
-            showKeyboardFocus()
-            guard wasVisible else { return }
-            switch direction {
-            case .down:
-                if index + 1 < accounts.count { focusedCard = accounts[index + 1].id }
-            case .up:
-                if index > 0 { focusedCard = accounts[index - 1].id }
-            default:
-                break
+            let arrow: KeyboardRing.Arrow = switch direction {
+            case .down: .down
+            case .up: .up
+            default: .sideways
             }
+            if let next = ring.press(arrow, at: index, of: accounts.count, pointer: NSEvent.mouseLocation) { focusedCard = accounts[next].id }
         }
         .onKeyPress(keys: [.return, .space], phases: .down) { press in
-            // Control-Return is macOS's own key for the menu a right-click opens.
-            guard !press.modifiers.contains(.control) else { return .ignored }
-            showKeyboardFocus()
+            guard ring.pressReturnOrSpace(withControl: press.modifiers.contains(.control), pointer: NSEvent.mouseLocation) else { return .ignored }
             toggle(account.id)
             return .handled
         }
     }
 
-    private func showKeyboardFocus() {
-        keyboardFocusVisible = true
-        pointerAtKey = NSEvent.mouseLocation
-    }
+    private func hasRing(_ id: AccountID) -> Bool { ring.isShown && focusedCard == id }
 
     /// Does what one of the card's items says. The panel asks before a rename and a removal, in the cards' place.
     private func press(_ action: AccountItem.Action, on account: Account, of accounts: [Account]) {
@@ -271,39 +221,6 @@ public struct AccountListView: View {
         AccessibilityAnnouncer.layoutChanged()
     }
 
-    /// The question the panel is asking, drawn in the panel's own window.
-    @ViewBuilder private func promptContent(_ account: Account) -> some View {
-        switch accountPrompt.prompt {
-        case .rename?:
-            RenamePrompt(
-                account: account,
-                refusalReason: accountPrompt.refusalReason,
-                save: { answer(presses.rename(account.id, to: $0).refusal) },
-                cancel: { accountPrompt.clear() }
-            )
-            .id(account.id)
-        case .remove?:
-            RemoveConfirmation(
-                account: account,
-                refusalReason: accountPrompt.refusalReason,
-                remove: { answer(presses.remove(account.id)) },
-                cancel: { accountPrompt.clear() }
-            )
-        case nil:
-            EmptyView()
-        }
-    }
-
-    /// Hands the question the answer to its button, and says it: the reason that now stands under it, or that the question is
-    /// gone and the cards are back. A rename that is done is not said.
-    ///
-    /// The keyboard is not moved. The pressed button is still on screen and still what the person wants next, and it has the
-    /// reason as its hint. The caption is no control, so a keyboard sent there would be at a dead end.
-    private func answer(_ refusal: String?) {
-        accountPrompt.answered(refusal)
-        if let refusal { AccessibilityAnnouncer.announce(refusal) } else { AccessibilityAnnouncer.layoutChanged() }
-    }
-
     private var density: CardDensity { densityChoice.density }
 
     private var presentedAccounts: [Account] {
@@ -314,7 +231,7 @@ public struct AccountListView: View {
 
     /// The pointer has moved the card: remember how far, and work out where it would land.
     private func carry(_ account: Account, at index: Int, of accounts: [Account], by translation: CGFloat) {
-        let heights = accounts.map { rowHeights[$0.id] ?? 0 }
+        let heights = accounts.map { rowHeights[$0.id] }
         let gap = liftedGap(
             from: index,
             translation: Double(translation),
@@ -329,22 +246,16 @@ public struct AccountListView: View {
     private func drop(_ account: Account, at index: Int, of accounts: [Account], after translation: CGFloat) {
         guard let lift, lift.id == account.id else { return }
         let move = presses.move(account.id, .toGap(lift.gap), among: accounts.map(\.id))
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+        withAnimation(PanelMotion.drop(reduceMotion: reduceMotion)) {
             self.lift = nil
             if let move { write(move, of: account) }
         }
     }
 
-    /// How far a resting card steps aside for the carried one: the carried card's height plus
-    /// the gap, up or down, when it sits between the carried card's own slot and the one it
-    /// would take.
-    private func partingOffset(index: Int) -> CGFloat {
-        guard let lift, let carried = rowHeights[lift.id] else { return 0 }
-        let target = lift.gap > lift.index ? lift.gap - 1 : lift.gap
-        let step = carried + density.cardGap
-        if target > lift.index, index > lift.index, index <= target { return -step }
-        if target < lift.index, index >= target, index < lift.index { return step }
-        return 0
+    /// How far a resting card steps aside for the carried one, when one is carried.
+    private func partingOffset(at index: Int) -> CGFloat {
+        guard let lift else { return 0 }
+        return parting(at: index, from: lift.index, toGap: lift.gap, height: rowHeights[lift.id], cardGap: density.cardGap)
     }
 
     private func move(_ account: Account, _ way: AccountWay, among accounts: [Account]) {
@@ -353,7 +264,7 @@ public struct AccountListView: View {
     }
 
     private func write(_ move: AccountMove, of account: Account) {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { presses.write(move) }
+        withAnimation(PanelMotion.move(reduceMotion: reduceMotion)) { presses.write(move) }
         AccessibilityAnnouncer.announce(AccountActionWords.moved(account.name, move))
     }
 }
