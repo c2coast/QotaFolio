@@ -14,6 +14,17 @@ enum EstimateNumbers {
         return (isUnderTenth(low) ? "under 0.1" : bare(low)) + " to " + percent(high)
     }
 
+    /// "1.4% (0.7 to 2.8%)". A range that says no more than the figure is left out.
+    static func whole(_ likely: Double, _ range: ClosedRange<Double>) -> String {
+        percent(likely) + (self.range(range) == percent(likely) ? "" : " (\(self.range(range)))")
+    }
+
+    /// The same inside a sentence: "about 1.4% (0.7 to 2.8%)", "under 0.1%".
+    static func about(_ likely: Double, _ range: ClosedRange<Double>) -> String { (isUnderTenth(likely) ? "" : "about ") + whole(likely, range) }
+
+    /// "about 1.4%", "under 0.1%".
+    static func about(_ percent: Double) -> String { (isUnderTenth(percent) ? "" : "about ") + self.percent(percent) }
+
     private static func bare(_ value: Double) -> String {
         value < 2.95 ? tenths(value) : "\(Whole.points(value))"
     }
@@ -35,6 +46,16 @@ enum EstimateNumbers {
     static func tenths(_ value: Double) -> String {
         let tenths = Whole.points(value * 10)
         return tenths % 10 == 0 ? "\(tenths / 10)" : "\(tenths / 10).\(tenths % 10)"
+    }
+
+    /// How many times one amount is of another: "1.5", "6.2", "14".
+    static func factor(_ value: Double) -> String { value < 9.95 ? tenths(value) : "\(Whole.points(value))" }
+
+    /// "about 0.7 of the first", "about 1.4 times the first", "about as much as the first".
+    static func times(_ value: Double, what: String) -> String {
+        guard value >= 0.05 else { return "under 0.1 of " + what }
+        let said = factor(value)
+        return "about " + (said == "1" ? "as much as " : value < 1 ? said + " of " : said + " times ") + what
     }
 
     /// "0.85", "1.40".

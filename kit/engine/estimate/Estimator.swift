@@ -10,23 +10,13 @@ extension Estimate {
     public init(
         of takeoff: Takeoff, files: NamedFiles, session: CallingSession?, runs: [Run], record: WorkRecord, ran: [LineID: [String]] = [:], at now: Date
     ) {
-        let estimator = Estimator(files, session, runs, record, ran, agents: takeoff.agentsOfBodies, at: now)
-        var all = takeoff.withAddedLines(asksLater: (estimator.laterRate ?? 0) > 0)
-        let sized = estimator.sized(all)
-        // Nothing is asked later of agents that nothing sizes.
-        all.lines.removeAll { line in !sized.contains { $0.line == line.id } }
-        (at, self.takeoff, lines) = (now, all, sized)
-        learned = estimator.learned
-        held = learned.rangeStandsOn.map { estimator.pastMisses.held($0.size, at: now) } ?? 0
-        misses = Draws.misses(learned)
-        notCounted = NotCounted(
-            unmeasured: estimator.unmeasured(all), unnamed: files.files(under: all.source, besides: all.lines.flatMap(\.paths)),
-            nested: all.lines.contains { $0.agents?.to != nil } || all.lines.allSatisfy { $0.agents == nil } ? nil : estimator.past.nestedShare)
+        self = Estimator(files, session, runs, record, ran, at: now).estimate(takeoff)
     }
 }
 
-/// What prices the lines: the record read once, and the arithmetic of `price/` on what it says.
-private struct Estimator {
+/// What prices layouts: one record read once, and the arithmetic of `price/` on what it says. Two layouts of one work are
+/// priced by the same one, and so is a layout again with another size in it, which takes no draws.
+struct Estimator: Sendable {
     typealias Family = FanOut.Family
 
     let files: NamedFiles, session: CallingSession?
@@ -35,26 +25,46 @@ private struct Estimator {
     /// Whether past agents, and panes, wrote more to the hour's cache than to the five minutes'.
     let agentsWriteHour: Bool, panesWriteHour: Bool
     let laterRate: Double?
-    let pastMisses: PastMisses, learned: Learned
+    let pastMisses: PastMisses
+    /// What an agent that has not run yet is multiplied by, in every layout.
+    let level: Double
+    let now: Date
 
-    /// `agents`: how many the layout has that a past body of work would count.
-    init(
-        _ files: NamedFiles, _ session: CallingSession?, _ runs: [Run], _ record: WorkRecord, _ ran: [LineID: [String]], agents: Double, at now: Date
-    ) {
-        (self.files, self.session, self.ran) = (files, session, ran)
+    init(_ files: NamedFiles, _ session: CallingSession?, _ runs: [Run], _ record: WorkRecord, _ ran: [LineID: [String]] = [:], at now: Date) {
+        (self.files, self.session, self.ran, self.now) = (files, session, ran, now)
         let used = runs.map { ($0.endedAt, $0.model) } + record.runs.map { ($0.endedAt, $0.model) }
         prices = ModelPrices(used.sorted { $0.0 < $1.0 }.map(\.1))
         past = PastAgents(runs, record.runs, prices: prices, at: now)
         habits = SessionHabits(runs, past)
         ladder = Ladder(past)
         pastMisses = PastMisses(PastBody.bodies(of: past), ladder)
-        learned = pastMisses.learned(for: agents, at: now)
+        level = pastMisses.learned(for: 0, at: now).level
         func writeHour(_ work: [PastWork]) -> Bool {
             work.reduce(0) { $1.shape!.turns.reduce($0) { $0 + $1.tokens.written1h - $1.tokens.written5m } } > 0
         }
         agentsWriteHour = writeHour(past.launches.filter { $0.shape != nil })
         panesWriteHour = writeHour(past.panes)
         laterRate = past.laterRate
+    }
+
+    func estimate(_ takeoff: Takeoff) -> Estimate {
+        var all = takeoff.withAddedLines(asksLater: (laterRate ?? 0) > 0)
+        let sized = sized(all)
+        // Nothing is asked later of agents that nothing sizes.
+        all.lines.removeAll { line in !sized.contains { $0.line == line.id } }
+        let learned = pastMisses.learned(for: takeoff.agentsOfBodies, at: now)
+        return Estimate(
+            at: now, takeoff: all, lines: sized,
+            notCounted: Estimate.NotCounted(
+                unmeasured: unmeasured(all), unnamed: files.files(under: all.source, besides: all.lines.flatMap(\.paths)),
+                nested: all.lines.contains { $0.agents?.to != nil } || all.lines.allSatisfy { $0.agents == nil } ? nil : past.nestedShare),
+            learned: learned, held: learned.rangeStandsOn.map { pastMisses.held($0.size, at: now) } ?? 0, misses: Draws.misses(learned))
+    }
+
+    /// What each line of a layout is likely to take, in its order, and nothing of its range. `takeoff` has its added lines.
+    func likely(_ takeoff: Takeoff) -> [[Family: Double]?] {
+        let lines = lines(takeoff)
+        return takeoff.lines.indices.map { lines.units($0, lines.middle) }
     }
 
     // MARK: - The lines
@@ -68,23 +78,15 @@ private struct Estimator {
         case later(Double)
     }
 
-    func sized(_ takeoff: Takeoff) -> [Estimate.Sized] {
-        let counts = takeoff.lines.map { $0.agents?.count }
-        let middle = counts.map { $0?.middle ?? 0 }
-        var bases: [Estimate.Basis] = [], work: [Work?] = []
-        for line in takeoff.lines {
-            let (basis, one): (Estimate.Basis, Work?) = switch line.work {
-            case .agents(let agents): size(line.id, agents)
-            case .session(let own): size(own)
-            case .added where line.id == .handling: handling(takeoff, middle)
-            case .added: laterRate.map { (.later(rate: $0), .later($0)) }!
-            }
-            bases.append(basis)
-            work.append(one)
-        }
-        // The lines whose agents are asked again later.
-        let asked = takeoff.lines.indices.filter { takeoff.isAskedLater(takeoff.lines[$0]) }
+    /// The lines of a layout, each with what it stands on.
+    private struct Lines {
+        let bases: [Estimate.Basis], work: [Work?]
+        /// The places of the lines whose agents are asked again later.
+        let asked: [Int]
+        /// How many agents each line holds, at the middle of each number not known yet.
+        let middle: [Double]
 
+        /// What a line takes when the lines hold so many agents. Nil when nothing sizes it.
         func units(_ place: Int, _ counts: [Double]) -> [Family: Double]? {
             switch work[place] {
             case .each(let family, let one)?: return [family: counts[place] * one(counts[place])]
@@ -99,7 +101,26 @@ private struct Estimator {
             case nil: return nil
             }
         }
+    }
 
+    private func lines(_ takeoff: Takeoff) -> Lines {
+        let middle = takeoff.lines.map { $0.agents?.count.middle ?? 0 }
+        var bases: [Estimate.Basis] = [], work: [Work?] = []
+        for line in takeoff.lines {
+            let (basis, one): (Estimate.Basis, Work?) = switch line.work {
+            case .agents(let agents): size(line.id, agents)
+            case .session(let own): size(own)
+            case .added where line.id == .handling: handling(takeoff, middle)
+            case .added: laterRate.map { (.later(rate: $0), .later($0)) }!
+            }
+            bases.append(basis)
+            work.append(one)
+        }
+        return Lines(bases: bases, work: work, asked: takeoff.lines.indices.filter { takeoff.isAskedLater(takeoff.lines[$0]) }, middle: middle)
+    }
+
+    private func sized(_ takeoff: Takeoff) -> [Estimate.Sized] {
+        let lines = lines(takeoff), middle = lines.middle, counts = takeoff.lines.map { $0.agents?.count }
         let (low, high) = (counts.map { Double($0?.lowest ?? 0) }, counts.map { Double($0?.highest ?? 0) })
         let open = counts.indices.filter { low[$0] < high[$0] }
         let drawn = open.map { Draws.counts(from: Int(low[$0]), to: Int(high[$0]), of: takeoff.lines[$0].id) }
@@ -109,47 +130,44 @@ private struct Estimator {
         }
 
         return takeoff.lines.indices.compactMap { place in
-            let line = takeoff.lines[place], likely = units(place, middle)
+            let line = takeoff.lines[place], likely = lines.units(place, middle)
             if line.id == .later, likely == nil { return nil }
             var spread: Estimate.Spread?
             if likely != nil {
-                let (low, high) = (units(place, low)!, units(place, high)!)
+                let (low, high) = (lines.units(place, low)!, lines.units(place, high)!)
                 var drawn: [Family: [Double]] = [:]
                 if low != high {
-                    for family in low.keys { drawn[family] = draws.map { units(place, $0)![family]! } }
+                    for family in low.keys { drawn[family] = draws.map { lines.units(place, $0)![family]! } }
                 }
                 spread = Estimate.Spread(low: low, high: high, drawn: drawn)
             }
-            let one: [Family: Double]? = if case .each(let family, let one)? = work[place] { [family: one(middle[place])] } else { nil }
-            return Estimate.Sized(line: line.id, basis: bases[place], one: one, likely: likely, spread: spread)
+            let one: [Family: Double]? = if case .each(let family, let one)? = lines.work[place] { [family: one(middle[place])] } else { nil }
+            return Estimate.Sized(line: line.id, basis: lines.bases[place], one: one, likely: likely, spread: spread)
         }
     }
 
     /// What one agent of a line is multiplied by, with all that it is given, before any agent of the line has ended. `isLevelled`:
     /// whether past bodies of work say anything of such a line.
     private func correction(isLevelled: Bool, size: Takeoff.Size?) -> Double {
-        (isLevelled ? learned.level : 1) * (size == nil ? 1 : Learned.sizeCorrection)
+        (isLevelled ? level : 1) * (size == nil ? 1 : Learned.sizeCorrection)
     }
 
     private func size(_ id: LineID, _ agents: Takeoff.Agents) -> (Estimate.Basis, Work?) {
         guard let family = agents.model ?? session?.family, let effort = agents.effort ?? session?.effort else { return (.none(.noSession), nil) }
         let price = prices.price(of: family), isPane = agents.kind == .pane
-        let briefs = Double(agents.briefs.count), highest = Double(agents.count.highest)
-        func times(_ count: Double) -> Double { agents.size?.times ?? (count > 0 ? max(1, briefs / count) : 1) }
+        let highest = Double(agents.count.highest)
         let carried = files.tokens(of: agents.carries).tokens, read = files.tokens(of: agents.reads)
         let correction = correction(isLevelled: agents.isLikePastBodies, size: agents.size)
         func given(_ usual: UsualAgent, _ count: Double) -> OneAgent {
-            OneAgent(usual, times: times(count), carried: carried, read: read.tokens, at: price, isHour: isPane ? panesWriteHour : agentsWriteHour) * correction
+            OneAgent(usual, times: agents.times(count), carried: carried, read: read.tokens, at: price, isHour: isPane ? panesWriteHour : agentsWriteHour) * correction
         }
-        let shortest = Double(agents.minutes ?? 0) / 2
-        let of: Ladder.Asked.Work = agents.again != nil ? .message : isPane ? .pane : .launch
-        let asked = Ladder.Asked(family: family, effort: effort, type: agents.type, of: of, shortest: shortest, ran: ran[id] ?? [])
+        let asked = agents.asked(family, effort, ran: ran[id] ?? [])
         guard let one = ladder.one(asked) else {
-            return (.none(.tooFew(family, of: of == .message ? .messages : isPane ? .panes : .agents, shortest: shortest)), nil)
+            return (.none(.tooFew(family, of: asked.of == .message ? .messages : isPane ? .panes : .agents, shortest: asked.shortest)), nil)
         }
         return (.agents(Estimate.OnAgents(family: family, effort: effort, ran: one.ran, usual: one.usual, given: one.usual.map { given($0, highest) },
-                                          times: times(agents.count.middle),
-                                          isFromBriefs: agents.size == nil && highest > 0 && briefs > Double(max(1, agents.count.lowest)),
+                                          times: agents.times(agents.count.middle),
+                                          isFromBriefs: agents.isFromBriefs,
                                           isReadingMeasured: read.isAnyMeasured)),
                 .each(family) { count in one.units { given($0, count).whole } })
     }
@@ -166,6 +184,12 @@ private struct Estimator {
         return (.session(Estimate.OnJob(usual: usual, isEveryModel: isEveryModel, session: session, size: size,
                                         context: OneAgent.context(usual, context, at: requestPrice) * correction, given: given,
                                         isReadingMeasured: read.isAnyMeasured)), .fixed(session.family, given.whole))
+    }
+
+    /// What the usual agent that a line stands on took, and what its tokens would take on another model.
+    func sameTokens(_ line: Takeoff.Line, as model: Comparison.Model, on family: Family) -> (here: Double, there: Double)? {
+        let asked = line.agents?.asked(model.family, model.effort) ?? Ladder.Asked(family: model.family, effort: model.effort, type: nil, of: .launch)
+        return ladder.sameTokens(asked, on: family, at: prices.price(of: family))
     }
 
     /// The first added line. The agents that report to the session go out in the launches that `after` makes. A line that
@@ -227,6 +251,17 @@ extension Takeoff.Agents {
     /// messages. Whether a body would count them too is another question, which `agentsOfBodies` answers: agents that agents
     /// launch are levelled as a session's are, and not counted.
     var isLikePastBodies: Bool { again == nil && kind != .pane }
+
+    /// What the ladder is asked for one of them, on the model and at the effort that the line has or takes from its session.
+    func asked(_ family: FanOut.Family, _ effort: FanOut.Effort, ran: [String] = []) -> Ladder.Asked {
+        Ladder.Asked(family: family, effort: effort, type: type, of: again != nil ? .message : kind == .pane ? .pane : .launch, shortest: Double(minutes ?? 0) / 2, ran: ran)
+    }
+
+    /// How many usual agents one is taken as, when the line holds so many: its size, or its share of the briefs.
+    func times(_ count: Double) -> Double { size?.times ?? (count > 0 ? max(1, Double(briefs.count) / count) : 1) }
+
+    /// Whether the briefs say it, at any count.
+    var isFromBriefs: Bool { size == nil && count.highest > 0 && briefs.count > max(1, count.lowest) }
 }
 
 private extension OneAgent {

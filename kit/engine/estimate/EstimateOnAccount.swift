@@ -22,6 +22,9 @@ struct EstimateOnAccount {
     /// Work as percent of the account's week. Nil for work of a model with no price here.
     func ofWeek(_ work: [FanOut.Family: Double]) -> Double? { percent(work, of: .week) }
 
+    /// A line's likely work as percent of the week. Nil for one with no figure here.
+    func ofWeek(_ place: Int) -> Double? { estimate.lines[place].likely.flatMap(ofWeek) }
+
     /// What the whole is likely to take of a limit, with its range. Nil when no line has a figure here, when no work with one
     /// counts there, and for a session's limit whose points have no known measure yet.
     func whole(of limit: Limit.Kind) -> (likely: Double, range: ClosedRange<Double>)? {

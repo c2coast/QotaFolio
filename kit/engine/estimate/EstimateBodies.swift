@@ -8,10 +8,10 @@ import Foundation
 struct EstimateBodies {
     private let learned: Learned, held: Int
     /// Whether agents that have not run yet, and work of the session's own, are in the figure at the level.
-    private let hasAgents: Bool, hasOwnWork: Bool
+    private var hasAgents: Bool, hasOwnWork: Bool
     /// Whether the layout has work of the session's own at all, also with no figure.
-    private let namesOwnWork: Bool
-    private let hasPanes: Bool, hasSizes: Bool, isOpen: Bool
+    private var namesOwnWork: Bool
+    private var hasPanes: Bool, hasSizes: Bool, isOpen: Bool
 
     init(_ estimate: Estimate) {
         (learned, held) = (estimate.learned, estimate.held)
@@ -30,6 +30,23 @@ struct EstimateBodies {
     /// Lines of the answer: the range, then the level, then the sizes.
     var said: [String] {
         [[range, untested].compactMap(\.self).joined(separator: " "), likely, level, sizes].compactMap(\.self)
+    }
+
+    /// The same lines once for two layouts priced from one record. The record gives both one level. The range can stand on bodies
+    /// of two sizes, and is then said of each.
+    func said(beside changed: EstimateBodies) -> [String] {
+        // The one that leans on bodies of three agents or more, whose sentence can name what the level leans on too.
+        var both = changed.learned.rangeStandsOn?.size == .several ? changed : self
+        both.hasAgents = hasAgents || changed.hasAgents
+        both.hasOwnWork = hasOwnWork || changed.hasOwnWork
+        both.namesOwnWork = namesOwnWork || changed.namesOwnWork
+        both.hasPanes = hasPanes || changed.hasPanes
+        both.hasSizes = hasSizes || changed.hasSizes
+        guard range != changed.range else { return both.said }
+        // What a body is, is said at the end of the second.
+        let first = changed.range.hasSuffix(Self.whatABodyIs) ? range.replacing(" " + Self.whatABodyIs, with: "") : range
+        func opened(_ words: String) -> String { words.prefix(1).lowercased() + words.dropFirst() }
+        return ["In the first, " + opened(first), (["As changed, " + opened(changed.range), both.untested].compactMap(\.self)).joined(separator: " "), both.likely, both.level, both.sizes].compactMap(\.self)
     }
 
     private static let whatABodyIs = "A body of work is what one session launched until ten quiet minutes."

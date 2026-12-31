@@ -14,15 +14,28 @@ struct World {
 
     func answer(_ takeoff: Takeoff) -> String {
         let estimate = Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, at: now)
-        return EstimateText.text(estimate, accounts, hidden: hidden, readings: readings, askings: askings, record: record,
-                                 words: TimeWords(timeZone: zone, now: now), sessionWeek: sessionWeek)
+        return EstimateText.text(estimate, on: shown)
+    }
+
+    /// Two layouts of one work, the first and as changed. When only one of them says sizes, the one paragraph that says so.
+    func answer(_ takeoff: Takeoff, beside changed: Takeoff) -> String {
+        do {
+            return ComparisonText.text(try Comparison(of: takeoff, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, at: now), on: shown)
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    private var shown: EstimateAccounts {
+        EstimateAccounts(accounts, hidden: hidden, readings: readings, askings: askings, record: record,
+                         words: TimeWords(timeZone: zone, now: now), sessionWeek: sessionWeek)
     }
 
     // MARK: - The app's store
 
     /// The store as `qota usage` reads it, now, and the files a layout names as they lie on the disk. None is opened. It
     /// lists the accounts that the person hid too, because which those are is in the app's preferences and not in the store.
-    init(store: URL, naming paths: [String]) async throws {
+    init(store: URL, naming paths: Set<String>) async throws {
         let recorder = try Recorder(readingOnly: store), since = now.addingTimeInterval(-WorkRecord.window)
         guard case .held(let accounts) = try await recorder.accounts() else { EstimateTool.fail("\(store.path) holds no accounts\n") }
         self.accounts = accounts

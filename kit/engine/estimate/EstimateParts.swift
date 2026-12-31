@@ -29,7 +29,7 @@ struct EstimateParts {
     var said: [String] {
         ["Where it goes, on \(name)'s week:"] + order.enumerated().flatMap { number, place in
             let (figure, detail) = said(place)
-            return ["  \(number + 1). \(headline(on.estimate.takeoff.lines[place])): \(figure)"] + (detail.isEmpty ? [] : ["     " + detail])
+            return ["  \(number + 1). \(on.estimate.takeoff.lines[place].headline): \(figure)"] + (detail.isEmpty ? [] : ["     " + detail])
         }
     }
 
@@ -54,28 +54,6 @@ struct EstimateParts {
 
     private static func opening(_ words: String) -> String { words.prefix(1).uppercased() + words.dropFirst() }
 
-    // MARK: - Who does what
-
-    private func headline(_ line: Takeoff.Line) -> String {
-        switch line.work {
-        case .agents(let agents):
-            let who = who(agents) + (agents.minutes.map { ", " + FitText.minutes(Double($0)) + (agents.count.highest == 1 ? "" : " each") } ?? "")
-            guard let does = line.does else { return who }
-            return "\(line.id.said), \(who), \(agents.count.highest == 1 ? "" : "each ")\(EstimateText.inSentence(Takeoff.printed(does)))"
-        case .session: return "\(line.id.said), this session, \(EstimateText.inSentence(Takeoff.printed(line.does ?? "")))"
-        case .added: return line.id == .handling ? "This session's own turns, from the launch to the last report" : "What these agents are asked after their first report"
-        }
-    }
-
-    /// "7 Opus agents at high", "3 to 14 Sonnet agents at low", "0 to 2 messages to builders".
-    private func who(_ agents: Takeoff.Agents) -> String {
-        let (low, high) = (agents.count.lowest, agents.count.highest), count = low == high ? "\(low)" : "\(low) to \(high)", s = high == 1 ? "" : "s"
-        if let again = agents.again { return "\(count) message\(s) to \(again.said)" }
-        let noun = (agents.kind == .pane ? "pane" : "agent") + s
-        let named = agents.model.map { "\($0.name) \(noun)" } ?? "\(noun) on this session's model"
-        return "\(count) \(named) at \(agents.effort?.rawValue ?? "this session's effort")"
-    }
-
     // MARK: - What a figure stands on
 
     private func one(_ units: Double, _ family: FanOut.Family) -> String { Numbers.one(on.ofWeek([family: units]) ?? 0) }
@@ -89,7 +67,7 @@ struct EstimateParts {
         let kind = "usual \(isMessage ? "later message to \(family == .opus ? "an" : "a") \(family.name) agent" : "\(family.name) \(noun)") at \(basis.effort.rawValue)", usual = "your " + kind
         /// More briefs than agents at some count not known yet, so what each takes goes with their number and has no one figure.
         let isShared = basis.isFromBriefs && agents.count.lowest < agents.count.highest
-        let shared = "There are \(agents.briefs.count) briefs for \(count(agents.count)) \(noun)s"
+        let shared = "There are \(agents.briefs.count) briefs for \(agents.count.said) \(noun)s"
         let price = one(units[family]!, family)
         /// What is in the price of one besides its work, for a line that no agent has run of.
         let given = basis.ran == 0 ? basis.given : nil, counting = given.flatMap { isShared ? nil : self.counting($0, family, each: isOne ? "it" : "each") } ?? ""
@@ -133,8 +111,6 @@ struct EstimateParts {
         said += beside(given, each: each, isShared: isShared, isReadingMeasured: basis.isReadingMeasured)
         return said.joined(separator: " ")
     }
-
-    private func count(_ count: Takeoff.Quantity) -> String { count.lowest == count.highest ? "\(count.lowest)" : "\(count.lowest) to \(count.highest)" }
 
     /// A reason of the layout's as the end of a sentence.
     private func reason(_ why: String) -> String { EstimateText.inSentence(Takeoff.printed(why)) }
@@ -264,7 +240,7 @@ struct EstimateParts {
                 let spread = on.estimate.lines[place].spread!
                 // Briefs that outnumber the agents are as many jobs at any count, and then their number hardly moves the line.
                 let isByCount = (on.ofWeek(spread.high) ?? 0) > 1.05 * (on.ofWeek(spread.low) ?? 0)
-                let called = line.does == nil ? "the " + who(agents) : line.id.said
+                let called = line.does == nil ? "the " + agents.who : line.id.said
                 if isByCount {
                     return agents.again.map { "how many messages go back to \($0.said)" } ?? "how many \(called) there are"
                 }

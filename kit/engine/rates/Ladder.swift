@@ -73,9 +73,17 @@ struct Ladder: Sendable {
            let one = answer(.kind, Asked(family: session.family, effort: session.effort, type: nil, of: .launch)), let usual = one.usual {
             return (usual, false)
         }
-        return UsualAgent(Evidence(shaped), effort: session.effort, type: nil, units: { work in
-            work.shape!.turns.reduce(0) { $0 + price.dollars(for: $1.tokens) * (session.family == .haiku ? ListPrice.tallHaikuRise($1) : 1) }
-        }).map { ($0, true) }
+        return UsualAgent(Evidence(shaped), effort: session.effort, type: nil, units: { $0.shape!.units(on: session.family, at: price) }).map { ($0, true) }
+    }
+
+    /// What the usual agent of these took, and what the same tokens would take on another model at its price. It stands on those
+    /// that say their tokens, and is nil when fewer than five do.
+    func sameTokens(_ asked: Asked, on family: FanOut.Family, at price: ListPrice) -> (here: Double, there: Double)? {
+        guard let shaped = evidence[asked.of]?[asked.family]?.shaped else { return nil }
+        let alike = Evidence(shaped.ended(Cells.always).filter { $0.minutes >= asked.shortest })
+        guard let here = UsualAgent(alike, effort: asked.effort, type: asked.type),
+              let there = UsualAgent(alike, effort: asked.effort, type: asked.type, units: { $0.shape!.units(on: family, at: price) }) else { return nil }
+        return (here.units, there.units)
     }
 
     /// What the rung `kind` would have said of past agents together, from only the launches that ended within `time`. Nil when

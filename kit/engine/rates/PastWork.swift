@@ -22,6 +22,11 @@ struct PastWork: Sendable {
         let first: Double, growth: Double
         let turns: [Run]
         let briefChars: Int?, answerChars: Int?
+
+        /// What its tokens take at the price of a model, with Haiku's dearer requests counted as such.
+        func units(on family: FanOut.Family, at price: ListPrice) -> Double {
+            turns.reduce(0) { $0 + price.dollars(for: $1.tokens) * (family == .haiku ? ListPrice.tallHaikuRise($1) : 1) }
+        }
     }
 }
 

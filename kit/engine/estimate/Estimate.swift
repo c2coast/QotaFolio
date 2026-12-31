@@ -21,6 +21,9 @@ public struct Estimate: Sendable {
     /// How many times the likely figure each of the draws takes.
     let misses: [Double]
 
+    /// The models that do any of it.
+    var families: Set<FanOut.Family> { Set(lines.flatMap { ($0.likely ?? [:]).keys }) }
+
     public struct Sized: Sendable {
         public let line: LineID
         public let basis: Basis

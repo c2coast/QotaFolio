@@ -35,6 +35,16 @@ struct EstimateWorld {
         return world
     }
 
+    /// The same with its ten agents out at once. They are then one body of work with nothing before it to be said from, so no past
+    /// body sets a level or a range: every range is from half to twice. The four requests for each agent are the assumed ones.
+    static func unlearned() -> EstimateWorld {
+        var world = worked()
+        for place in world.runs.indices where world.runs[place].kind == .subagent {
+            (world.runs[place].startedAt, world.runs[place].endedAt) = (time(-30_000), time(-29_994))
+        }
+        return world
+    }
+
     /// An account whose week reads 5, or what is `used`, and resets on Friday, where a point has lately cost 5 units of a model: the week rose a
     /// point from -350 to -300 and another to -250, with 5 units spent in each. The rise at -350 opens the first piece.
     mutating func account(_ name: String, model: String? = "claude-opus-5-6", resets: Date = friday, used: Double = 5) {
@@ -134,6 +144,9 @@ struct EstimateWorld {
         #"{"id": "builders", "does": "builds one story from its ticket", "agents": {"model": "opus", "effort": "high", "count": {"counted": \#(count)}\#(more)}}"#
     }
 
+    /// A line's `size` field.
+    static func size(_ times: Double) -> String { #", "size": {"assumed": \#(times), "why": "one story is usual"}"# }
+
     static func line(_ id: String, _ agents: String) -> String { #"{"id": "\#(id)", "does": "checks one build", "agents": {\#(agents)}}"# }
 
     var record: WorkRecord { WorkRecord(spend: spend.sorted { $0.at < $1.at }, runs: rows, readings: readings.map { $0.map(\.reading) }) }
@@ -142,9 +155,18 @@ struct EstimateWorld {
         Estimate(of: takeoff, files: NamedFiles(files), session: session, runs: runs, record: record, ran: ran, at: Self.now)
     }
 
+    func comparison(_ first: Takeoff, _ changed: Takeoff) throws(Comparison.Unlike) -> Comparison {
+        try Comparison(of: first, beside: changed, files: NamedFiles(files), session: session, runs: runs, record: record, at: Self.now)
+    }
+
     func text(_ takeoff: Takeoff) -> String {
-        EstimateText.text(estimate(takeoff), accounts, hidden: [], readings: readings, askings: [], record: record,
-                          words: TimeWords(timeZone: TimeZone(identifier: "Europe/London")!, now: Self.now), sessionWeek: .resets(ResetTime(Self.friday)))
+        EstimateText.text(estimate(takeoff), on: shown())
+    }
+
+    /// The accounts, as they stand at a moment, for a session on Personal or on none that is known.
+    func shown(at now: Date = now, isSessionKnown: Bool = true) -> EstimateAccounts {
+        EstimateAccounts(accounts, hidden: [], readings: readings, askings: [], record: record,
+                         words: TimeWords(timeZone: TimeZone(identifier: "Europe/London")!, now: now), sessionWeek: isSessionKnown ? .resets(ResetTime(Self.friday)) : nil)
     }
 
     /// The lines of the answer, without what leads them in.

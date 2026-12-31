@@ -2,14 +2,18 @@
 # What share of a person's limits a laid-out body of work is likely to take, as Kit's engine says it, printed as Claude
 # would read it.
 #
-#   tools/estimate <layout.json> --record <record.json | history.sqlite> [--session "<model> <effort> <tokens of context>"] [--perf]
+#   tools/estimate <layout.json> --record <record.json | history.sqlite> [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--perf]
 #   tools/estimate --score <record.json | history.sqlite>
 #
 # The layout is the JSON that kit/engine/takeoff/ reads. One it refuses is said in a sentence, with exit status 1.
 #
+# --beside prices a second layout of the same work with the first, from the record read once, and prints the two part by part:
+# how far apart they are, which size would turn their order round, and what no record tells. A line that keeps its place in
+# the work keeps its id. When only one of the two says sizes, the answer is the paragraph that says so.
+#
 # A record of JSON is made up, and holds everything else an answer is worked out from: the moment, the session that asks,
 # the accounts with their readings and their spend, the runs, and the sizes of the files its layouts name.
-# kit/tests/fixtures/estimate/ holds one, record.json, and three layouts for it. World.init(madeUp:) of
+# kit/tests/fixtures/estimate/ holds one, record.json, three layouts for it, and stretch-split.json, which is stretch.json as changed. World.init(madeUp:) of
 # tools/estimate-record.swift says its form.
 #
 # A .sqlite file is the Recorder's store, such as the installed app's, opened to read only. The moment is then now, and the
@@ -24,7 +28,9 @@
 # Its own text says what each column is. It gives no verdict, because what is good depends on the record.
 #
 # --perf prices twenty lines against 3,000 runs fifty times, the layout's lines and the record's runs repeated until there
-# are enough, and prints what the answer says of the bodies of work in them. Its last line is estimate: pass when the 95th percentile is under 200 ms, or estimate: fail.
+# are enough, and prints what the answer says of the bodies of work in them. With --beside it then does the same with both
+# layouts, and prints how many times the time of one that takes. Its last line is estimate: pass when the 95th percentile of
+# one is under 200 ms and two take under twice the time of one, or estimate: fail.
 #
 # The tool is the project's target estimate, which the app scheme builds too. This script builds it through the scheme of
 # the same name, in Release, as the app ships, so the time is the time the app pays, into .build/DerivedData beside make
