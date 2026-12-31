@@ -180,7 +180,7 @@ struct Slab<Content: View>: View {
 /// A first launch whose person presses Connect Claude Code, through the app's own connection and host in a scratch
 /// home, as `AppContainer` wires them. `writable` false makes `~/.claude/skills` a folder he cannot write in.
 @MainActor func pressConnect(name: String, writable: Bool, defaults: UserDefaults, into folder: URL) async throws {
-    let scratch = Scratch.folder.appending(path: name)
+    let scratch = Scratch.run.appending(path: name)
     let home = scratch.appending(path: "home"), app = scratch.appending(path: "Applications/QotaFolio.app")
     let skills = home.appending(path: ".claude/skills")
     try FileManager.default.createDirectory(at: skills, withIntermediateDirectories: true)
@@ -268,7 +268,7 @@ struct Slab<Content: View>: View {
 
 @MainActor func run(into folder: URL) async throws {
     // Preferences named by a path are kept at that path, and by a word in ~/Library/Preferences, where they stay.
-    func fresh() -> UserDefaults { UserDefaults(suiteName: Scratch.folder.appending(path: UUID().uuidString).path)! }
+    func fresh() -> UserDefaults { UserDefaults(suiteName: Scratch.run.appending(path: UUID().uuidString).path)! }
     for moment in moments {
         let board = HealthBoard(defaults: fresh(), actions: nothing, read: { Health.lines(moment.facts) })
         await board.refresh()
@@ -329,27 +329,6 @@ struct Usage: Error, CustomStringConvertible {
     var description: String { says }
 }
 
-/// The run's scratch folder. It goes when the run ends, and when a person or a script stops it.
-enum Scratch {
-    static let folder = FileManager.default.temporaryDirectory.appending(path: "qf-views-\(UUID().uuidString)")
-    private static let stops = [SIGINT, SIGTERM, SIGHUP].map { stop in
-        signal(stop, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: stop, queue: .global())
-        source.setEventHandler { leave(128 + stop) }
-        return source
-    }
-
-    static func make() throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        stops.forEach { $0.resume() }
-    }
-
-    static func leave(_ status: Int32) -> Never {
-        try? FileManager.default.removeItem(at: folder)
-        exit(status)
-    }
-}
-
 @main
 enum ViewsTool {
     static func main() {
@@ -362,20 +341,20 @@ enum ViewsTool {
         let sets = arguments.first == "all" ? PictureSet.allCases : arguments.first.flatMap(PictureSet.init).map { [$0] }
         let folder = URL(filePath: arguments.dropFirst(sets == nil ? 0 : 2).first ?? NSTemporaryDirectory() + "qf-views")
         HeldMac.hold()
+        Scratch.goesWhenStopped()
         MainActor.assumeIsolated { _ = NSApplication.shared.setActivationPolicy(.prohibited) }
         Task { @MainActor [arguments] in
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try Scratch.make()
                 if let sets, arguments.count > 1 {
                     try await draw(sets, recording: URL(filePath: arguments[1]), form: form, into: folder)
                 } else {
                     try await run(into: folder)
                 }
-                Scratch.leave(0)
+                exit(0)
             } catch {
                 FileHandle.standardError.write(Data("views: \(error)\n".utf8))
-                Scratch.leave(1)
+                exit(1)
             }
         }
         RunLoop.main.run()

@@ -132,7 +132,7 @@ def fit_to_keep(folder, work):
         for real in sorted({work, os.path.realpath(work), re.sub(r"^/private", "", os.path.realpath(work))}, key=len, reverse=True):
             text = text.replace(real, FIXED_CWD).replace(os.path.dirname(real), os.path.dirname(FIXED_CWD))
         # Claude Code's own folder for a session's output names the working folder with its dashes.
-        text = re.sub(r"-private-tmp-qf-standin-[\w-]*?-work", "-private-tmp-qf-room-mod-work", text)
+        text = re.sub(r"-private-tmp-qf-run-standin-[\w-]*?-work", "-private-tmp-qf-room-mod-work", text)
         open(path, "w").write(text)
     for name in ("events.jsonl", "posts.jsonl"):
         path = f"{folder}/{name}"
@@ -144,6 +144,6 @@ def fit_to_keep(folder, work):
         open(path, "w").write(text)
     if len(ids) != 1:
         raise SystemExit(f"standin: the recording holds {len(ids)} sessions, not one.")
-    left = [m for name in ("events.jsonl", "posts.jsonl") for m in re.findall(r"/(?:Users|home|private/var|var/folders)/[\w./-]*|qf-standin-[\w.-]*", open(f"{folder}/{name}").read())]
+    left = [m for name in ("events.jsonl", "posts.jsonl") for m in re.findall(r"/(?:Users|home|private/var|var/folders)/[\w./-]*|qf-run[.-][\w.-]*", open(f"{folder}/{name}").read())]
     if left:
         raise SystemExit(f"standin: the recording still holds {left[0]}.")

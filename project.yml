@@ -1117,6 +1117,7 @@ targets:
       - tools/views-paint.swift
       - tools/views-recording.swift
       - tools/views-sets.swift
+      - kit/tests/Scratch.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }
@@ -1151,6 +1152,7 @@ targets:
       - tools/signin-places-store.swift
       - tools/signin-places-ways.swift
       - tools/signin-places-world.swift
+      - kit/tests/Scratch.swift
     dependencies:
       - { target: QotaFolioKit }
       - { target: Kit, link: false }

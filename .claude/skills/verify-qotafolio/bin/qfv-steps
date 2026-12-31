@@ -555,28 +555,28 @@ def selftest():
     expect("summary connected, nothing waiting", [("s", summary(rows("face", True, False, "27.2", "connected")) == "Nothing waits for you.", "")], True)
 
     # The link a press of Connect makes.
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        home, app = f"{tmp}/home", f"{tmp}/Run.app"
-        os.makedirs(f"{home}/.claude/skills")
-        os.makedirs(f"{app}/Contents/Resources/Plugin")
-        os.makedirs(f"{tmp}/Other.app/Contents/Resources/Plugin")
-        link = f"{home}/.claude/skills/qotafolio"
-        expect("no link yet", judge_link(home, app), False)
-        os.symlink(f"{app}/Contents/Resources/Plugin", link)
-        expect("the right link", judge_link(home, app), True)
-        os.remove(link)
-        os.symlink(f"{tmp}/Other.app/Contents/Resources/Plugin", link)
-        expect("a link into another app", judge_link(home, app), False)
-        os.remove(link)
-        os.symlink(f"{app}/Contents/Resources", link)
-        expect("a link to another folder", judge_link(home, app), False)
-        os.remove(link)
-        os.symlink(f"{app}/Contents/Resources/Missing", link)
-        expect("a link to nothing", judge_link(home, app), False)
-        os.remove(link)
-        os.makedirs(link)
-        expect("a folder and no link", judge_link(home, app), False)
+    import runpy
+    tmp = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/../../../../tools/scratch.py")["folder"]("steps")
+    home, app = f"{tmp}/home", f"{tmp}/Run.app"
+    os.makedirs(f"{home}/.claude/skills")
+    os.makedirs(f"{app}/Contents/Resources/Plugin")
+    os.makedirs(f"{tmp}/Other.app/Contents/Resources/Plugin")
+    link = f"{home}/.claude/skills/qotafolio"
+    expect("no link yet", judge_link(home, app), False)
+    os.symlink(f"{app}/Contents/Resources/Plugin", link)
+    expect("the right link", judge_link(home, app), True)
+    os.remove(link)
+    os.symlink(f"{tmp}/Other.app/Contents/Resources/Plugin", link)
+    expect("a link into another app", judge_link(home, app), False)
+    os.remove(link)
+    os.symlink(f"{app}/Contents/Resources", link)
+    expect("a link to another folder", judge_link(home, app), False)
+    os.remove(link)
+    os.symlink(f"{app}/Contents/Resources/Missing", link)
+    expect("a link to nothing", judge_link(home, app), False)
+    os.remove(link)
+    os.makedirs(link)
+    expect("a folder and no link", judge_link(home, app), False)
     expect("the app of an executable", [("a", app_of("/x/My Apps/QotaFolio.app/Contents/MacOS/QotaFolio") == "/x/My Apps/QotaFolio.app" and app_of("/usr/bin/python3") is None, "")], True)
     expect("macOS 27.2 pane", [("p", pane_names("27.2.1") == "Device Control and Data Access", "")], True)
     expect("macOS 27.3 pane", [("p", pane_names("27.3") == "System & App Protection Override or Accessibility", "")], True)

@@ -385,8 +385,8 @@ cmd_update() {  # QotaFolio updates itself under the real Sparkle, on scratch co
   local arg flags=()
   for arg in "$@"; do case "$arg" in --dry) flags+=(--dry);; *) echo "update: fail: usage: qfv update [--dry]"; return 64;; esac; done
   [ -z "$(our_pid)" ] || { echo "update: fail: a $LANE instance runs; run QFV_LANE=$LANE qfv clean first"; return 3; }
-  ! pgrep -f '/qfu-[^/]*/Applications/QotaFolio.app/Contents/MacOS/QotaFolio' >/dev/null \
-    || { echo "update: fail: a copy of an earlier qfv update still runs from /tmp/qfu-*; quit it first"; return 3; }
+  ! pgrep -f '/qf-run\.update\.[^/]*/Applications/QotaFolio.app/Contents/MacOS/QotaFolio' >/dev/null \
+    || { echo "update: fail: a copy of an earlier qfv update still runs from its scratch folder, qf-run.update.*; quit it first"; return 3; }
   compile_ax
   compile_windows >/dev/null || { echo "update: fail: qfv-windows did not compile; see $TOOLS/qfv-windows.compile.log"; return 1; }
   if [ ${#flags[@]} -eq 0 ] && [ "$("$WINDOWS" lock | field locked)" != false ]; then flags+=(--locked); fi

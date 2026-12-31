@@ -22,7 +22,7 @@ files, and say by hand-worked counts which row and which column each file holds.
 The emulator is pyte 0.8.2. The first run installs it into /tmp/qf-screens-pylib. A screen with a status line
 runs a command that prints two lines. The classic renderer is Claude Code's own, set by CLAUDE_CODE_NO_FLICKER=0.
 """
-import json, os, re, subprocess, sys, tempfile
+import json, os, re, runpy, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 OUT = os.path.join(HERE, "..", "app", "deck", "window", "tests", "fixtures")
@@ -128,19 +128,15 @@ def whole(lines, cols):
 def play(args, cols, rows, extra, status, keys, build):
     """Runs the stand-in and gives the folder of its logs."""
     env = dict(os.environ, QF_COLS=str(cols), QF_ROWS=str(rows), QF_EXTRA_ENV=extra, QF_KEYS=json.dumps(keys), DISABLE_AUTOUPDATER="1")
-    script = None
     if status:
-        script = tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False)
-        script.write(STATUS_LINE)
-        script.close()
-        os.chmod(script.name, 0o755)
-        env["QF_STATUSLINE"] = script.name
-    command = [os.path.join(HERE, "standin")] + args + ["--interactive", "--seconds", "150"]
+        script = runpy.run_path(os.path.join(HERE, "scratch.py"))["folder"]("screens") + "/status.sh"
+        open(script, "w").write(STATUS_LINE)
+        os.chmod(script, 0o755)
+        env["QF_STATUSLINE"] = script
+    command = [os.path.join(HERE, "standin")] + args + ["--keep", "--interactive", "--seconds", "150"]
     if build:
         command += ["--build", build]
     done = subprocess.run(command, env=env, capture_output=True, text=True)
-    if script:
-        os.unlink(script.name)
     logs = next((line.split()[1] for line in done.stdout.splitlines() if line.startswith("logs ")), None)
     if done.returncode != 0 or not logs:
         sys.exit(f"the stand-in failed ({done.returncode}):\n{done.stdout}{done.stderr}")
@@ -200,6 +196,7 @@ def main():
         lines, count = best_screen(logs, cols, rows, keys)
         if count != most:
             sys.exit(f"{name}: {count} agent rows at most, and the table says {most}. The logs are in {logs}.")
+        shutil.rmtree(logs, ignore_errors=True)
         path = os.path.join(os.path.realpath(OUT), f"{name}.txt")
         open(path, "w").write("\n".join(lines) + "\n")
         print(f"{name}: {count} agent rows, {cols}x{rows}, {path}")

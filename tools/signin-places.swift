@@ -9,7 +9,7 @@ import Foundation
             exit(64)
         }
         let folder = URL(filePath: CommandLine.arguments[1]), part = CommandLine.arguments.dropFirst(2).first ?? ""
-        let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-signin-places-\(UUID().uuidString)")
+        Scratch.goesWhenStopped()
         // This process alone has the region of a person in the United Kingdom, whatever the Mac's is, and the panel says its times by
         // it.
         UserDefaults.standard.setVolatileDomain(["AppleLocale": "en_GB"], forName: UserDefaults.argumentDomain)
@@ -21,8 +21,7 @@ import Foundation
         }
         Task { @MainActor in
             let failed = await write(wholeSignIns + handbacks + handbacksToAPanelAway + batteriesAtAFailedStep + openingsOverAFailureOnSettings + waysOutOfThePanel + waysOutOfTheSheet + quits + theRest + accountActions + inThePanel + onAShortScreen,
-                                     with: part, into: folder, scratch: scratch)
-            try? FileManager.default.removeItem(at: scratch)
+                                     with: part, into: folder, scratch: Scratch.run)
             exit(failed == 0 ? 0 : 1)
         }
         RunLoop.main.run()

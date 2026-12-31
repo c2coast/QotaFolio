@@ -58,12 +58,13 @@ does neither. The last line starts with
 `update: pass`, `update: fail`, or `update: not tried` when the gate could not run: on a locked screen, or with no
 room in the menu bar for N's status item. Every check that ran must still hold. The exit status is 0, 1 or 3.
 """
-import glob, hashlib, http.server, json, os, plistlib, re, runpy, select, shutil, signal, subprocess, sys, tempfile, threading, time
+import glob, hashlib, http.server, json, os, plistlib, re, runpy, select, shutil, signal, subprocess, sys, threading, time
 
 SELFTEST = sys.argv[1:] == ["--selftest"]
-ROOT, LANE_APP, EVIDENCE_ROOT, LANE, TOOLS = sys.argv[1:6] if not SELFTEST else ("", "", tempfile.mkdtemp(prefix="qfu-selftest-"), "update", "")
-DRY, LOCKED = "--dry" in sys.argv[6:], "--locked" in sys.argv[6:]
 SKILL_BIN = os.path.dirname(os.path.realpath(__file__))
+scratch_folder = runpy.run_path(f"{SKILL_BIN}/../../../../tools/scratch.py")["folder"]
+ROOT, LANE_APP, EVIDENCE_ROOT, LANE, TOOLS = sys.argv[1:6] if not SELFTEST else ("", "", scratch_folder("selftest"), "update", "")
+DRY, LOCKED = "--dry" in sys.argv[6:], "--locked" in sys.argv[6:]
 BUNDLE_ID = f"net.c2coast.QotaFolio.dev.{LANE}"
 HOME = os.path.expanduser("~")
 SUPPORT = f"{HOME}/Library/Application Support/{BUNDLE_ID}"
@@ -75,7 +76,7 @@ LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/Launc
 WITHIN_LAUNCH, POST_WITHIN, GATE_HOLD, GATE_AFTER, FEED_HOLD = 120, 15, 30, 10, 55
 UPDATES_LINE = "ok         Updates: QotaFolio looks for a new version every hour and installs it by itself."
 
-scratch = os.path.realpath(tempfile.mkdtemp(prefix="qfu-", dir="/tmp"))
+scratch = os.path.realpath(scratch_folder("update"))
 INSTALLED = f"{scratch}/Applications/QotaFolio.app"
 # The copies read their recording from the scratch folder. Opened through LaunchServices, an app answers for itself to
 # macOS's privacy rules, and a worktree on the Desktop would make it ask the person for the Desktop.
@@ -335,7 +336,7 @@ def end(pid):
 
 def session(app):
     """tools/standin's cast room-reload through the link that the copy's connect errand makes, interactive."""
-    proc = subprocess.Popen([f"{ROOT}/tools/standin", "cast", "room-reload", "--interactive", "--app", app],
+    proc = subprocess.Popen([f"{ROOT}/tools/standin", "cast", "room-reload", "--keep", "--interactive", "--app", app],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
     started.append(proc)
     first = proc.stdout.readline()
@@ -531,7 +532,7 @@ def lsregistered():
     dump = run(LSREGISTER, "-dump").stdout
     # The scratch copies, and the copies of Updater.app that Sparkle's launcher makes in the lane's cache.
     return sorted({m for m in re.findall(r"^path:\s+(.*?)(?: \(0x[0-9a-f]+\))?$", dump, re.M)
-                   if m.startswith(scratch) or "/qfu-" in m or f"/Caches/{BUNDLE_ID}/" in m})
+                   if m.startswith(scratch) or "/qf-run.update." in m or f"/Caches/{BUNDLE_ID}/" in m})
 
 
 def main():

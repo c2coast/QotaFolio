@@ -74,7 +74,7 @@ Every answer goes to <evidence root>/<time>-<lane>-room-<build>[-link]/answers.j
 qota's usage-*.txt and each session's index of requests and output beside it. It stops what it started, by pid, removes
 each stand-in's folder under /tmp, and removes the lane's support folder when it made it.
 """
-import json, os, re, runpy, select, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
+import json, os, re, runpy, select, shutil, signal, subprocess, sys, threading, time, uuid
 
 ROOT, QOTA, EVIDENCE_ROOT, LANE = sys.argv[1:5]
 _rest = sys.argv[5:]
@@ -84,6 +84,7 @@ BUILD = _rest[1] if len(_rest) == 2 and _rest[0] == "--build" else None
 if _rest and BUILD is None:
     sys.exit("usage: qfv room [--build <version>] [--link]")
 LANE_APP = QOTA.split("/Contents/MacOS/")[0]
+scratch = runpy.run_path(f"{ROOT}/tools/scratch.py")["folder"]
 
 NO_SESSION = "room: no Claude Code session is in the Room."
 NOT_RUNNING = "QotaFolio is not running. Open it, and the room fills as agents report."
@@ -288,7 +289,7 @@ def session(script, interactive, limits=None, label=None, focus=False, change_wh
     mode = "interactive" if interactive else "headless"
     name = f"{script.split()[-1]}-{label or mode}"
     plugin = ["--app", f"{copy}/QotaFolio.app"] if LINK else ["--plugin", f"{ROOT}/plugin", "--qota", QOTA]
-    command = [f"{ROOT}/tools/standin", *script.split(), *plugin]
+    command = [f"{ROOT}/tools/standin", *script.split(), "--keep", *plugin]
     command += (["--interactive"] if interactive else []) + (["--focus"] if focus else []) + (["--build", BUILD] if BUILD else [])
     command += ["--limits", str(limits)] if limits else []
     debug = f"{evidence}/{name}-{'link-' if LINK else ''}debug.txt" if change_when and not SAYS_RELOAD else None
@@ -630,7 +631,7 @@ def seed_store(store):
         return int(value + shift) if key in ("lastRecordedAt", "openedAt", "closedAt", "currentOpenedAt", "currentResetsAt",
                                              "lastObservedAt", "sampleTimes") else value
 
-    folder = tempfile.mkdtemp(prefix="qf-room-store-", dir="/tmp")
+    folder = scratch("store")
     try:
         catalog, history, weeks = [], [], {}
         for order, (name, source) in enumerate(STORE.items()):
@@ -780,7 +781,7 @@ def main():
         os.makedirs(folder)
         made_support = folder
     if LINK:
-        copy = tempfile.mkdtemp(prefix="qfl-", dir="/tmp")
+        copy = scratch("link")
         subprocess.run(["/usr/bin/ditto", LANE_APP, f"{copy}/QotaFolio.app"], check=True)
         say(f"    the copy of the lane's bundle: {copy}/QotaFolio.app")
     hub = start_hub(sock)

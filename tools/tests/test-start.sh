@@ -24,13 +24,13 @@
 # The landing check finds this file because it is named test-*.sh in a folder tests, so a rename or a move drops it.
 #
 # It reads the repository's own data, shows nothing on screen and asks macOS for no permission. The tools' answers go
-# into a scratch folder, and their builds write .build and the project file. It prints a line for each start, and exits 1
-# when one does not answer, when the program that it deletes is not there, or when a tool has no line here. It needs no
-# line that clears the loader's DYLD_ variables: macOS takes them away from a script that /bin/bash runs, so a caller's
-# library path reaches no tool.
+# into a scratch folder of tools/scratch.py, which goes when this script ends, and their builds write .build and the
+# project file. It prints a line for each start, and exits 1 when one does not answer, when the program that it deletes
+# is not there, or when a tool has no line here. It needs no line that clears the loader's DYLD_ variables: macOS takes
+# them away from a script that /bin/bash runs, so a caller's library path reaches no tool.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
-scratch="$(mktemp -d /tmp/qf-start.XXXXXX)" || exit 1
+scratch="$(/usr/bin/python3 -I tools/scratch.py start)" || exit 1
 trap 'rm -rf "$scratch"' EXIT
 started=" " failed=0 again=""
 
