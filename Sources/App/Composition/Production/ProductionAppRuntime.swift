@@ -142,7 +142,7 @@ final class ProductionAppRuntime {
             makeIdentitySource: { ProviderSignIn.of($0).identity(signIns) }
         )
 
-        let visibility = PersistedAccountVisibilityController(catalog: catalog)
+        let visibility = PersistedAccountVisibilityController(catalog: catalog, defaults: .standard)
         let scheduler = AppCandidacyScheduler(clock: clock)
 
         // The panel's global shortcut: ⌃⌥Q until the person records another. What it fires is
@@ -182,7 +182,8 @@ final class ProductionAppRuntime {
         #endif
         let settingsRoute = ProductionSettingsRoute()
         let health = HealthBoard(defaults: .standard, actions: .app(
-            addFlow: accountLifecycle, catalog: catalog, deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser,
+            presses: AccountPresses(list: catalog, signIns: accountLifecycle, visibility: visibility),
+            deck: deckSwitch, launchAtLogin: launchAtLogin, browser: browser,
             updateAutomatically: { updater?.isAutomatic = true }
         ))
         let statusMenu = ProductionStatusMenuController(

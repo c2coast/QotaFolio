@@ -64,17 +64,16 @@ extension Bench {
         throw NotDone("\(place.rawValue) is not there")
     }
 
-    /// The elements of a place as VoiceOver would read them, from the top. SwiftUI's own type for one keeps to no protocol.
-    private func elements(_ place: Place) throws -> [AnyObject] {
-        func all(_ element: AnyObject) -> [AnyObject] {
-            let children: [Any]? = element.accessibilityChildren?() ?? nil
-            return [element] + (children ?? []).flatMap { all($0 as AnyObject) }
-        }
-        return all(try window(place).contentView!)
+    /// The elements as VoiceOver would read them, from the top. SwiftUI's own type for one keeps to no protocol.
+    func elements(under element: AnyObject) -> [AnyObject] {
+        let children: [Any]? = element.accessibilityChildren?() ?? nil
+        return [element] + (children ?? []).flatMap { elements(under: $0 as AnyObject) }
     }
 
-    private func identifier(_ element: AnyObject) -> String { (element.accessibilityIdentifier?() ?? nil) ?? "" }
-    private func label(_ element: AnyObject) -> String { (element.accessibilityLabel?() ?? nil) ?? "" }
+    func elements(_ place: Place) throws -> [AnyObject] { elements(under: try window(place).contentView!) }
+
+    func identifier(_ element: AnyObject) -> String { (element.accessibilityIdentifier?() ?? nil) ?? "" }
+    func label(_ element: AnyObject) -> String { (element.accessibilityLabel?() ?? nil) ?? "" }
 
     /// What a place draws, by the heading of its step or by what else is there.
     private func drawn(in place: Place) throws -> String {
@@ -97,9 +96,10 @@ extension Bench {
         guard element.accessibilityPerformPress?() == true else { throw NotDone("\(id) in \(place.rawValue) did not take the press") }
     }
 
-    private func field(in place: Place) throws -> NSTextField? {
-        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
-        return all(try window(place).contentView!).lazy.compactMap { $0 as? NSTextField }.first { $0.isEditable }
+    func views(under view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+
+    func field(in place: Place) throws -> NSTextField? {
+        views(under: try window(place).contentView!).lazy.compactMap { $0 as? NSTextField }.first { $0.isEditable }
     }
 
     // MARK: - The person, in the panel and on Settings

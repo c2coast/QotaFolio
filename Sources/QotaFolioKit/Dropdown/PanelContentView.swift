@@ -105,7 +105,7 @@ public struct PanelContentView: View {
             EmptyStateView(
                 catalog: catalog,
                 store: store,
-                addFlow: addFlow,
+                presses: presses,
                 health: health
             )
         case .accountPrompt:
@@ -133,8 +133,8 @@ public struct PanelContentView: View {
                 AccountListView(
                     catalog: catalog,
                     store: store,
-                    addFlow: addFlow,
                     visibility: visibility,
+                    presses: presses,
                     scroll: scroll,
                     opened: opened
                 )
@@ -146,9 +146,8 @@ public struct PanelContentView: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             PanelFooterView(
-                catalog: catalog,
                 store: store,
-                addFlow: addFlow,
+                presses: presses,
                 hasAccount: true
             )
         }
@@ -159,15 +158,14 @@ public struct PanelContentView: View {
     /// The panel while it waits for an answer about one account.
     ///
     /// Everything else goes: no scrolling list behind the question, and no footer, so there is no
-    /// way to start a second change while this one is unanswered. The list itself draws the
-    /// prompt, because the list is where every durable account write of the panel is routed
-    /// through its permit, and the write belongs next to the permit that admits it.
+    /// way to start a second change while this one is unanswered. The list draws the prompt, and
+    /// its buttons press `AccountPresses`.
     private var accountPromptContent: some View {
         AccountListView(
             catalog: catalog,
             store: store,
-            addFlow: addFlow,
-            visibility: visibility
+            visibility: visibility,
+            presses: presses
         )
         .padding(20)
     }
@@ -199,9 +197,8 @@ public struct PanelContentView: View {
             .padding(24)
 
             PanelFooterView(
-                catalog: catalog,
                 store: store,
-                addFlow: addFlow,
+                presses: presses,
                 hasAccount: true
             )
         }
@@ -217,6 +214,10 @@ public struct PanelContentView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 220)
         .accessibilityElement(children: .combine)
+    }
+
+    private var presses: AccountPresses {
+        AccountPresses(list: catalog, signIns: addFlow, visibility: visibility)
     }
 
     private var presentedAccounts: [Account] {

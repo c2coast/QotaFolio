@@ -10,8 +10,8 @@ import SwiftUI
 public struct AccountListView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
-    private let addFlow: any AddFlowPresenting
     private let visibility: any AccountVisibilityControlling
+    private let presses: AccountPresses
     /// The list's scrolling, asked to show a card as it opens. None where the prompt stands in the list's place.
     private let scroll: CardScroll?
 
@@ -75,15 +75,15 @@ public struct AccountListView: View {
     init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
-        addFlow: any AddFlowPresenting,
         visibility: any AccountVisibilityControlling,
+        presses: AccountPresses,
         scroll: CardScroll? = nil,
         opened: AccountID? = nil
     ) {
         self.catalog = catalog
         self.store = store
-        self.addFlow = addFlow
         self.visibility = visibility
+        self.presses = presses
         self.scroll = scroll
         _expanded = State(initialValue: opened)
     }
@@ -165,7 +165,8 @@ public struct AccountListView: View {
             face: CardFace(density, isOpened: expanded == account.id),
             isHovered: hovered == account.id,
             toggleExpanded: { toggle(account.id) },
-            actions: actions(account, at: index, of: accounts),
+            items: presses.items(at: index, of: accounts.count),
+            press: { press($0, on: account, of: accounts) },
             chrome: chrome,
             liftChanged: { translation in carry(account, at: index, of: accounts, by: translation) },
             liftEnded: { translation in drop(account, at: index, of: accounts, after: translation) }
@@ -229,29 +230,26 @@ public struct AccountListView: View {
         pointerAtKey = NSEvent.mouseLocation
     }
 
-    private func actions(_ account: Account, at index: Int, of accounts: [Account]) -> AccountActions {
-        AccountActions(
-            account: account,
-            canMoveUp: index > 0,
-            canMoveDown: index < accounts.count - 1,
-            mutationBlocked: catalog.loadState == .unreadable,
-            flowBlocked: addFlow.activeFlow != nil,
-            rename: { accountPrompt.ask(.rename(account.id)) },
-            reconnect: { reconnect(account.id) },
-            moveToTop: { move(account: account, toGap: 0, in: accounts) },
-            moveUp: { move(account: account, toGap: index - 1, in: accounts) },
-            moveDown: { move(account: account, toGap: index + 2, in: accounts) },
-            remove: { accountPrompt.ask(.remove(account.id)) }
-        )
+    /// Does what one of the card's items says. The panel asks before a rename and a removal, in the cards' place.
+    private func press(_ action: AccountItem.Action, on account: Account, of accounts: [Account]) {
+        switch action {
+        case .rename: accountPrompt.ask(.rename(account.id))
+        case .reconnect: reconnect(account.id)
+        case .moveToTop: move(account, .toTop, among: accounts)
+        case .moveUp: move(account, .up, among: accounts)
+        case .moveDown: move(account, .down, among: accounts)
+        case .remove: accountPrompt.ask(.remove(account.id))
+        }
     }
 
     /// Starts the sign-in again. A sentence that says why it did not start makes the card taller, on the card's motion. A
     /// sign-in that starts takes the panel, which is no motion of a card's.
     private func reconnect(_ id: AccountID) {
-        let refusal = addFlow.beginReauth(id)
+        let refusal = presses.reconnect(id)
         withAnimation(refusal == nil ? nil : PanelMotion.card(reduceMotion: reduceMotion)) {
-            recordReconnectAnswer(refusal, for: id, in: accountPrompt)
+            accountPrompt.reconnectAnswered(refusal, for: id)
         }
+        if let refusal { AccessibilityAnnouncer.announce(refusal) }
     }
 
     /// Opens one card's instrument, or closes it. One card at a time: the panel is a glance
@@ -273,23 +271,13 @@ public struct AccountListView: View {
     }
 
     /// The question the panel is asking, drawn in the panel's own window.
-    ///
-    /// Both answers stay open when they are refused. The prompt is the only surface left that can
-    /// say why, and closing it would report a change that never reached the device.
     @ViewBuilder private func promptContent(_ account: Account) -> some View {
         switch accountPrompt.prompt {
         case .rename?:
             RenamePrompt(
                 account: account,
-                blockedReason: nil,
                 refusalReason: accountPrompt.refusalReason,
-                // The answer goes through `recordPromptAnswer`, which both records it and says it.
-                save: { name in
-                    recordPromptAnswer(
-                        renameAccount(account, to: name).map(AccountPromptRefusal.rename),
-                        in: accountPrompt
-                    )
-                },
+                save: { answer(presses.rename(account.id, to: $0).refusal) },
                 cancel: { accountPrompt.clear() }
             )
             .id(account.id)
@@ -297,12 +285,7 @@ public struct AccountListView: View {
             RemoveConfirmation(
                 account: account,
                 refusalReason: accountPrompt.refusalReason,
-                remove: {
-                    recordPromptAnswer(
-                        addFlow.removeAccount(account.id).map(AccountPromptRefusal.removal),
-                        in: accountPrompt
-                    )
-                },
+                remove: { answer(presses.remove(account.id)) },
                 cancel: { accountPrompt.clear() }
             )
         case nil:
@@ -310,27 +293,20 @@ public struct AccountListView: View {
         }
     }
 
+    /// Hands the question the answer to its button, and says it: the reason that now stands under it, or that the question is
+    /// gone and the cards are back. A rename that is done is not said.
+    ///
+    /// The keyboard is not moved. The pressed button is still on screen and still what the person wants next, and it has the
+    /// reason as its hint. The caption is no control, so a keyboard sent there would be at a dead end.
+    private func answer(_ refusal: String?) {
+        accountPrompt.answered(refusal)
+        if let refusal { AccessibilityAnnouncer.announce(refusal) } else { AccessibilityAnnouncer.layoutChanged() }
+    }
+
     private var density: CardDensity { densityChoice.density }
 
     private var presentedAccounts: [Account] {
         projectedVisibleAccounts(catalog.accounts, using: visibility)
-    }
-
-    /// Renames one account, then asks the catalog what its answer was.
-    ///
-    /// Reading the name back is the whole point: the catalog can decline the write because it
-    /// could not read itself, and a panel that assumed success would close the prompt and
-    /// announce a rename that did not happen. Not `@discardableResult`: a caller that drops this
-    /// answer does not compile.
-    func renameAccount(_ account: Account, to name: String) -> AccountRenameRefusal? {
-        catalog.rename(account.id, to: name)
-
-        let requested = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard catalog.accounts.contains(where: { $0.id == account.id && $0.name == requested })
-        else {
-            return catalog.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied
-        }
-        return nil
     }
 
     // MARK: The carry
@@ -351,13 +327,10 @@ public struct AccountListView: View {
     /// its own, springs back — and the catalog's order becomes the panel's, so the strip follows.
     private func drop(_ account: Account, at index: Int, of accounts: [Account], after translation: CGFloat) {
         guard let lift, lift.id == account.id else { return }
-        let current = accounts.map(\.id)
-        let reordered = reorderedIDs(current, moving: account.id, toGap: lift.gap)
+        let move = presses.move(account.id, .toGap(lift.gap), among: accounts.map(\.id))
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
             self.lift = nil
-            if reordered != current {
-                commitVisibleReorder(reordered, movedAccount: account)
-            }
+            if let move { write(move, of: account) }
         }
     }
 
@@ -373,39 +346,13 @@ public struct AccountListView: View {
         return 0
     }
 
-    private func move(account: Account, toGap gap: Int, in accounts: [Account]) {
-        let current = accounts.map(\.id)
-        let reordered = reorderedIDs(current, moving: account.id, toGap: gap)
-        guard reordered != current else { return }
-        _ = commitVisibleReorder(reordered, movedAccount: account)
+    private func move(_ account: Account, _ way: AccountWay, among accounts: [Account]) {
+        guard let move = presses.move(account.id, way, among: accounts.map(\.id)) else { return }
+        write(move, of: account)
     }
 
-    @discardableResult
-    func commitVisibleReorder(
-        _ orderedVisibleIDs: [AccountID],
-        movedAccount: Account
-    ) -> Bool {
-        let fullOrder = catalogOrder(replacingVisibleSlotsWith: orderedVisibleIDs)
-        if reduceMotion {
-            catalog.reorder(fullOrder)
-        } else {
-            withAnimation(.smooth(duration: 0.3)) { catalog.reorder(fullOrder) }
-        }
-
-        guard let position = orderedVisibleIDs.firstIndex(of: movedAccount.id) else { return true }
-        AccessibilityAnnouncer.announce(
-            "Moved \(movedAccount.name) to position \((position + 1).formatted()) of \(orderedVisibleIDs.count.formatted())"
-        )
-        return true
-    }
-
-    private func catalogOrder(
-        replacingVisibleSlotsWith orderedVisibleIDs: [AccountID]
-    ) -> [AccountID] {
-        var reorderedVisible = orderedVisibleIDs.makeIterator()
-        return catalog.accounts.map { account in
-            guard visibility.isVisible(account.id) else { return account.id }
-            return reorderedVisible.next() ?? account.id
-        }
+    private func write(_ move: AccountMove, of account: Account) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { presses.write(move) }
+        AccessibilityAnnouncer.announce(AccountActionWords.moved(account.name, move))
     }
 }

@@ -27,8 +27,10 @@ struct AccountCard: View {
     let face: CardFace
     let isHovered: Bool
     let toggleExpanded: @MainActor () -> Void
-    /// What the person can do to the account, built by the list because the list owns reorder and the prompt.
-    let actions: AccountActions
+    /// What the person can do to the account now, and the press that does it, which is the list's because the list owns the
+    /// order and the prompt.
+    let items: AccountItems
+    let press: @MainActor (AccountItem.Action) -> Void
     /// The list's namespace for the card chrome, so the surface stays pinned while the card
     /// grows.
     let chrome: Namespace.ID
@@ -93,13 +95,13 @@ struct AccountCard: View {
         .onTapGesture { toggleExpanded() }
         .overlay(alignment: .topTrailing) {
             if face != .line {
-                MoreActionsMenu(actions: actions, isRaised: isHovered)
+                MoreActionsMenu(account: account, items: items, press: press, isRaised: isHovered)
                     .padding(.top, face.verticalPadding + (PanelMetrics.headerHeight - PanelMetrics.hitTarget) / 2)
                     .padding(.trailing, PanelMetrics.cardPadding - (PanelMetrics.hitTarget - PanelMetrics.glyphWell) / 2)
                     .transition(trade)
             }
         }
-        .contextMenu { AccountActionItems(actions: actions) }
+        .contextMenu { CardMenuItems(account: account.id, items: items, press: press) }
         .accessibilityElement(children: .contain)
     }
 
@@ -162,18 +164,10 @@ struct AccountCard: View {
         }
     }
 
-    /// The `…` menu's items as VoiceOver's actions on a line, those the person can take now. They are written last
-    /// to first, because macOS hands VoiceOver the last one first, and Remove Account must not lead.
-    @ViewBuilder private var spokenActions: some View {
-        if !actions.mutationBlocked {
-            Button("Remove Account", role: .destructive, action: actions.remove)
-            if actions.canMoveDown { Button("Move Down", action: actions.moveDown) }
-            if actions.canMoveUp {
-                Button("Move Up", action: actions.moveUp)
-                Button("Move to Top", action: actions.moveToTop)
-            }
-            if !actions.flowBlocked { Button("Reconnect…", action: actions.reconnect) }
-            Button("Rename…", action: actions.rename)
+    /// The `…` menu's items as VoiceOver's actions on a line, those the person can take now.
+    private var spokenActions: some View {
+        ForEach(items.spoken) { item in
+            Button(item.title, role: item.isDestructive ? .destructive : nil) { press(item.action) }
         }
     }
 
@@ -303,8 +297,8 @@ struct AccountCard: View {
         case .signIn:
             // The grant has lapsed: the level cannot be read until the person signs in again. The
             // button is the state's own affordance, not advice.
-            StepButton(title: "Sign In…", account: account.name, reach: reach, action: actions.reconnect)
-                .disabled(actions.flowBlocked)
+            StepButton(title: "Sign In…", account: account.name, reach: reach) { press(.reconnect) }
+                .disabled(items.signInIsOpen)
                 .help(reconnectRefusalReason ?? "")
                 .accessibilityHint(reconnectRefusalReason ?? "")
                 .accessibilityIdentifier(AXIdentifiers.accountReauthenticate(account.id))
