@@ -133,3 +133,51 @@ export const spawn = (state, agentId) =>
     return { agentId, model: "claude-haiku-5-5" };
   });
 export const refused = (message) => () => Promise.reject(Object.assign(new Error(message), { name: "HooksError" }));
+
+let copies = 0;
+/** One more copy of the mod, with a memory of its own, as Claude Code loads the plugin again: the hooks of its events. */
+export async function load() {
+  const { register } = await import(`../plugin/mod/register.ts?copy=${++copies}`);
+  const own = new Map();
+  register((event, matcher, hook) => (own.set(event, hook ?? matcher), { catch() {} }));
+  return own;
+}
+
+/** What a request cost, as its stop says it: input, cache writes for five minutes and for an hour, cache reads, output. */
+export const cost = (input, minutes, hour, read, output, more = {}) => ({
+  input_tokens: input, output_tokens: output, cache_read_input_tokens: read, cache_creation_input_tokens: minutes + hour,
+  ephemeral_5m_input_tokens: minutes, ephemeral_1h_input_tokens: hour, model: "claude-opus-5-6", ...more,
+});
+
+/** A Claude Code session on `state`, whose events reach the copies of the mod in `mods`, each as Claude Code raises it. */
+export const claude = (state, ...mods) => {
+  const raise = async (event, e, next = async (e) => e) => {
+    const [mod] = mods; // the newest copy hears what is raised from now on
+    return mod.get(event)(state.$, e, next);
+  };
+  const of = (agent) => (agent === "main" ? {} : { agentId: agent });
+  return {
+    raise,
+    load: (mod) => void mods.unshift(mod),
+    begin: async () => (await raise("session.start", { cwd: "/work" }), settle()),
+    start: (turnId, text, agent = "main") => raise("turn.start", { turnId, text, ...of(agent) }),
+    /** One request: `during` happens while it streams, and it is answered with `usage`, or not at all when that is null. */
+    step: async (turnId, index, usage, { agent = "main", model = "claude-opus-5-6", effort = "high", during = async () => {} } = {}) => {
+      const [mod] = mods;
+      const stream = mod.get("turn.step")(state.$, { turnId, index, model, effort, ...of(agent) }, async function* () {
+        await during();
+        yield { kind: "text", index: 0, text: "Working. " };
+        yield { kind: "stop", stopReason: "end_turn", usage };
+      });
+      for await (const _ of stream);
+    },
+    end: (turnId, answer, { agent = "main", reason = "answer" } = {}) => raise("turn.complete", { turnId, answer, reason, ...of(agent) }),
+    /** A launch, or with `resume` a wake: `before` is what comes before it returns to the mod. */
+    spawn: (id, prompt, { before = async () => {}, listed = true, answer = {}, ...e } = {}) =>
+      raise("agent.spawn", { tool_use_id: "toolu_1", prompt, subagentType: "general-purpose", background: false, ...e }, async () => {
+        if (listed && !state.list.some((a) => a.id === id)) state.list.push(entry(id));
+        await before();
+        return { agentId: id, model: "claude-opus-5-6", ...answer };
+      }),
+  };
+};

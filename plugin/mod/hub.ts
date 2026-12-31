@@ -1,14 +1,15 @@
-// The app's hub, over its Unix socket: the posts that tell it the whole Room of this session, protocol 2, and the two
-// things a session asks it, the `room` tool's question and what a person typed after `/deck`. Before each post the mod
-// reads Claude Code's own list of agents and hands it to the Room, so each post names the main loop and every agent in
-// that list. Every call is spelled `$.noun.call(...)`, as Claude Code's loader requires, and every request carries a
-// timeout, so a paused app never holds a turn or the session's exit.
+// The app's hub, over its Unix socket: the posts that tell it the whole Room of this session, protocol 2, with the turns
+// that changed since the app took them (work.ts), and the two things a session asks it, the `room` tool's question and what
+// a person typed after `/deck`. Before each post the mod reads Claude Code's own list of agents and hands it to the Room, so
+// each post names the main loop and every agent in that list. Every call is spelled `$.noun.call(...)`, as Claude Code's
+// loader requires, and every request carries a timeout, so a paused app never holds a turn or the session's exit.
 
 import { LATEST, listedOf } from './list.ts'
 import { notInstalled, runQota, type Words } from './qota.ts'
 import type { Room } from './room.ts'
 import { spentOf } from './spent.ts'
-import type { Statement } from './statement.ts'
+import type { Statement, TurnSaid } from './statement.ts'
+import { NOTHING, quietly, type Work } from './work.ts'
 
 export const POST_MS = 300 // a post's wait: a paused app holds every exit for its timeout
 export const ASK_MS = 3000 // a question's wait
@@ -21,6 +22,9 @@ export const TICK_MS = 1000
 // again once this long has passed since it last asked. An app that answers 410 is asked again the same way. The room
 // tool and `/deck` ask at each call.
 export const ASK_AGAIN_MS = 30_000
+// An app that answers a post's `work` as if it held none is older than the field: posts carry none for this long, and then
+// one tries again. The turns wait, and the session's last post always carries them.
+const WORK_AGAIN_MS = 30_000
 
 const TOO_LATE = `QotaFolio did not answer within ${ASK_MS / 1000} seconds.`
 /** The words of a question, with the sentence for an app too old to know it and the one for an app that answers late. */
@@ -108,6 +112,7 @@ export function noteFocus($: any, hub: Hub, said: unknown): void {
  * into plain functions only, so the hub is a record and these are functions. */
 export type Hub = {
   readonly room: Room
+  readonly work: Work // the process's record of turns, which outlives this hub
   readonly session: Promise<Session>
   socket: Promise<Socket> // the last asking of `qota socket`; a path is kept, and a refusal is asked again
   askedAt: number // when `qota socket` was last asked, or the app last answered 410
@@ -119,16 +124,17 @@ export type Hub = {
   earliest: number // the time the next post may start
   urgent: boolean // an end, or lines the app wants, waits: the next post goes at once
   changed: boolean // something happened since the last post was made
+  workFrom: number // the time from which posts carry `work`
   want: ReadonlySet<string> // the agents whose lines the app's last answer asked for
   off: boolean // this hub posts no more: its session ended, a newer copy of the mod posts, or a post met a fault
   limits: Limit[] | null // the account's limits, once an answer carried them
   focus: Focus | null // the pane's focus, while Claude Code says it
 }
 
-export function hubOf($: any, room: Room, session: Promise<Session>): Hub {
+export function hubOf($: any, room: Room, work: Work, session: Promise<Session>): Hub {
   const hub: Hub = {
-    room, session, socket: Promise.resolve({ refused: '' }), askedAt: 0, noSocket: false, outdated: false,
-    flight: null, timer: null, tick: null, earliest: 0, urgent: false, changed: true, want: new Set(), off: false,
+    room, work, session, socket: Promise.resolve({ refused: '' }), askedAt: 0, noSocket: false, outdated: false,
+    flight: null, timer: null, tick: null, earliest: 0, urgent: false, changed: true, workFrom: 0, want: new Set(), off: false,
     limits: null, focus: null,
   }
   askSocket($, hub, ROOM) // the socket's first asking, at the session's start
@@ -198,7 +204,7 @@ export async function last($: any, hub: Hub): Promise<void> {
   if (hub.off) return
   for (const timer of [hub.timer, hub.tick]) timer?.cancel()
   hub.timer = hub.tick = null
-  const flight = post($, hub)
+  const flight = post($, hub, true)
   hub.flight = flight.then(
     () => {
       hub.flight = null
@@ -212,9 +218,10 @@ export async function last($: any, hub: Hub): Promise<void> {
   await flight
 }
 
-/** One post: Claude Code's list, then the whole Room, then the app's answer, which says the lines it lacks. An answered
- * post is told to the Room, which then lets go of an agent the list let go once a post has said its end. */
-async function post($: any, hub: Hub): Promise<void> {
+/** One post: Claude Code's list, then the whole Room and the turns that changed, then the app's answer, which says the lines
+ * it lacks and whether it took the turns. An answered post is told to the Room, which then lets go of an agent the list let
+ * go once a post has said its end. `final` is the session's last. */
+async function post($: any, hub: Hub, final = false): Promise<void> {
   const socket = await reach($, hub, ASK_AGAIN_MS, ROOM)
   if ('refused' in socket) return
   const session = await hub.session
@@ -231,8 +238,13 @@ async function post($: any, hub: Hub): Promise<void> {
   const now = Date.now()
   hub.earliest = now + GAP_MS
   hub.changed = hub.urgent = false // this post says all that came until now, an end that came while it was made too
-  if (list) hub.room.take({ t: asked, ev: 'roster', agents: listedOf(list, now) })
+  const listed = list && listedOf(list, now)
+  if (listed) hub.room.take({ t: asked, ev: 'roster', agents: listed })
   const agents = hub.room.statements(hub.want)
+  if (listed) quietly(() => hub.work.take({ t: asked, ev: 'list', agents: listed }), false)
+  for (const row of agents) if (quietly(() => hub.work.resumed(row.id), false)) row.resumed = true
+  const owed = final || now >= hub.workFrom ? quietly(() => hub.work.owed(), NOTHING) : NOTHING
+  const work = owed.turns.map(o => o.said)
   const said = { ...session, ...(hub.limits && { limits: hub.limits }), ...(hub.focus && { focus: hub.focus }), ...spent }
   let answer: { status: number; text: string }
   try {
@@ -240,7 +252,7 @@ async function post($: any, hub: Hub): Promise<void> {
       method: 'POST',
       socketPath: socket.path,
       headers: { 'content-type': 'application/json' },
-      body: bodyOf({ session: said, agents }),
+      body: bodyOf({ session: said, agents, ...(work.length > 0 && { work }) }),
       timeoutMs: POST_MS,
     })
   } catch {
@@ -262,6 +274,10 @@ async function post($: any, hub: Hub): Promise<void> {
   }
   hub.outdated = false
   const read = answerOf(answer)
+  if (read.work) {
+    quietly(() => hub.work.took(owed.turns), undefined)
+    if (owed.more) hub.changed = true
+  } else if (work.length > 0 && answer.status === 200) hub.workFrom = Date.now() + WORK_AGAIN_MS
   if (read.older) {
     hub.off = true // a newer copy of the mod posts this session now
     return
@@ -281,23 +297,23 @@ async function post($: any, hub: Hub): Promise<void> {
   }
 }
 
-/** What the app's answer to a post says: the agents whose lines it lacks, and whether a newer copy of the mod has the
- * seat. An answer that is not 200, or does not read, says neither. */
-function answerOf(answer: { status: number; text: string }): { want: string[]; older: boolean } {
-  if (answer.status !== 200) return { want: [], older: false }
+/** What the app's answer to a post says: the agents whose lines it lacks, whether a newer copy of the mod has the seat, and
+ * whether it took the post's `work`. An answer that is not 200, or does not read, says none of it. */
+function answerOf(answer: { status: number; text: string }): { want: string[]; older: boolean; work: boolean } {
+  if (answer.status !== 200) return { want: [], older: false, work: false }
   try {
-    const said = JSON.parse(answer.text) as { want?: unknown; older?: unknown }
+    const said = JSON.parse(answer.text) as { want?: unknown; older?: unknown; work?: unknown }
     const want = Array.isArray(said?.want) ? said.want.filter((id): id is string => typeof id === 'string') : []
-    return { want, older: said?.older === true }
+    return { want, older: said?.older === true, work: said?.work === true }
   } catch {
-    return { want: [], older: false }
+    return { want: [], older: false, work: false }
   }
 }
 
 /** The post's body, the one place it is made. Every string in it is made well formed first, each half of a pair of
  * units becoming U+FFFD, because the app's decoder refuses a row for one half emoji, and the text can come from Claude
  * Code already broken. Claude Code 2.1.332 and 2.1.334 both have toWellFormed. */
-function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus; cost?: number; conversation?: string }; agents: Statement[] }): string {
+function bodyOf(post: { session: Session & { limits?: Limit[]; focus?: Focus; cost?: number; conversation?: string }; agents: Statement[]; work?: TurnSaid[] }): string {
   return JSON.stringify(post, (_, value) => (typeof value === 'string' ? value.toWellFormed() : value))
 }
 

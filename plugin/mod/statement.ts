@@ -1,7 +1,8 @@
 // What the mod says of an agent, as the contract with the app has it, and what it reads to say it. A post carries one
 // Statement for the main loop and one for each agent in Claude Code's own list of agents: the whole Room, protocol 2,
 // whose contract is the head of kit/room/Said.swift. The Room in room.ts makes them from Events, which register.ts and
-// hub.ts make from what Claude Code hands the mod's hooks and from its list.
+// hub.ts make from what Claude Code hands the mod's hooks and from its list. A post also carries a TurnSaid for each turn
+// that changed, which work.ts makes.
 
 export type Phase = 'calling' | 'thinking' | 'writing' | 'composing' | 'tool' | 'waiting' | 'compacting' | 'idle' | 'ended'
 export type Status = 'running' | 'waiting' | 'idle' | 'finished' | 'failed' | 'stopped'
@@ -42,7 +43,40 @@ export type Statement = {
   failure: string | null
   text: number
   cost?: number // dollars: the list entry's cost, there only when the entry says one
+  resumed?: true // this copy of the mod heard Claude Code resume the agent: its start is that moment, and its cost is older
   lines?: Line[]
+}
+
+/** What a post says in `work` of one turn of a loop, whole each time: its totals so far, and what names it. A field that
+ * may be missing is not known, or does not apply. work.ts makes it, and kit/engine/rates/Run.swift says what each means. */
+export type TurnSaid = {
+  turn: string
+  agent: string // `main` for the main loop, as in `parent`
+  conversation: string
+  parent?: string
+  kind: Kind | 'workflow'
+  type?: string
+  workflow?: string
+  background?: boolean
+  opened?: 'launch' | 'message' | 'report' | 'person'
+  whole: boolean
+  model: string
+  effort?: string
+  startedAt: number
+  endedAt: number
+  outcome?: string // Claude Code's own word: answer, aborted, refusal or error
+  requests: number
+  first: number
+  last: number
+  input: number
+  written5m: number
+  written1h: number
+  read: number
+  output: number
+  answerChars?: number
+  parentAtStart?: number
+  parentAtEnd?: number
+  briefChars?: number
 }
 
 /** What the mod reads of one entry of Claude Code's list, `$.agent.list()`: who the agent is and in what state.
@@ -65,7 +99,16 @@ export type Listed = {
   cost?: number // dollars, as the entry says them; left out when it has none or the app cannot read it
 }
 
-export type Usage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; model?: string }
+/** What a request cost, as its stop says it. The two parts of the cache writes come together or not at all. */
+export type Usage = {
+  input_tokens?: number
+  output_tokens?: number
+  cache_read_input_tokens?: number
+  cache_creation_input_tokens?: number
+  ephemeral_5m_input_tokens?: number
+  ephemeral_1h_input_tokens?: number
+  model?: string
+}
 
 /** A chunk of a model's response, as `turn.step` streams it. */
 export type Chunk =

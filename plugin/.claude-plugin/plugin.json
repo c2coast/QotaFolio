@@ -1,6 +1,6 @@
 {
   "name": "qotafolio",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Gives Claude two tools read from the QotaFolio app: usage, how much each of your AI accounts has left and what share of each Claude account's week a launch of agents takes, and room, every agent of the session and what it is doing. Gives you the command /deck, which turns QotaFolio's Deck, the cards of a session's agents over iTerm2, off or on for that session.",
   "author": { "name": "c2coast" }
 }

@@ -14,15 +14,19 @@
 // caption and its lines. The posts go to the app's socket (hub.ts), with the session's limits and whether its terminal
 // pane has the focus. It puts no `tool.call` hook on a tool of Claude Code's: a tool's start and caption come from the
 // stream, and its end is the agent's next step. Only the two tools and `/deck` wait for the app, and it writes no file.
+//
+// The same hooks feed the record of what each turn took (work.ts), which goes in the same posts.
 
 import { ask, hubOf, kick, last, noteFocus, noteLimits, press, retire, type Hub, type Session } from './hub.ts'
 import { kindOf, listedOf, word } from './list.ts'
 import { launchWords, runQota } from './qota.ts'
 import { Room } from './room.ts'
+import { costOf } from './spent.ts'
 import type { Chunk, Event } from './statement.ts'
 import { DESCRIPTION, ROOM_DESCRIPTION, ROOM_TOOL, SENTENCE, TOOL, USAGE_INPUT } from './tools.ts'
+import { Work, quietly, type Heard } from './work.ts'
 
-export const VERSION = '1.5.0' // the plugin's version, as .claude-plugin/plugin.json says it
+export const VERSION = '1.6.0' // the plugin's version, as .claude-plugin/plugin.json says it
 
 /** The usage tool's text: what `qota usage` printed, or the one sentence that says why there is none. `agents` is
  * the call's input, a launch as Claude sent it. */
@@ -50,6 +54,9 @@ const FOCUS = { plugin: 'engine', key: 'focus' } as const
 /** The focus as the engine last said it, and how many changes of it the mod has heard, so that a session's start
  * keeps what it reads only when no change came while it read. It outlives a cleared session: the pane is the same. */
 const pane: { focus: unknown; heard: number } = { focus: undefined, heard: 0 }
+
+/** What each turn of this process took. It outlives a session that starts again, because a turn says its conversation. */
+const work = new Work()
 
 /** Whether `/deck` in this session is the plugin's. Claude Code refuses the name to a plugin when the person has a
  * command or a skill of his own called `deck`, and still hands his `/deck` to the plugin's hook. */
@@ -85,6 +92,17 @@ function take($: any, e: Event): string[] {
   }
 }
 
+/** Takes what a hook heard into the record of turns, in a guard of its own, so that a fault there reaches neither the
+ * session nor the Room. A turn whose record begins is asked its conversation, and no hook waits for the answer. */
+function hear($: any, e: Heard): void {
+  if ('turn' in e && typeof e.turn !== 'string') return
+  try {
+    if (!work.take(e) || !('turn' in e)) return
+    const { turn } = e
+    $.session.id().then((id: string) => work.take({ ev: 'conversation', turn, id })).catch(() => {})
+  } catch {}
+}
+
 /** Starts the Room for a session: the socket's path from the app, and what the session says of itself. The
  * Room of the session before it, in this process, posts no more. */
 function start($: any, cwd: string): void {
@@ -105,11 +123,12 @@ function start($: any, cwd: string): void {
     if (pane.heard === heard) pane.focus = focus?.value
     room.home = home ?? ''
     const window = usage?.context?.window
+    hear($, { ev: 'cost', dollars: costOf(usage?.cost?.usd) })
     if (typeof window === 'number') take($, { t: Date.now(), ev: 'window', agent: 'main', window })
     early = usage?.rateLimits
     return { id, name: null, cwd, claudeCode: version.version, plugin: VERSION, loaded: LOADED }
   })()
-  const started = (hub = hubOf($, room, session))
+  const started = (hub = hubOf($, room, work, session))
   // Before the first post is made, so that it carries them.
   session.then(() => {
     noteLimits($, started, early)
@@ -123,7 +142,10 @@ function start($: any, cwd: string): void {
 async function listedAtReport($: any): Promise<void> {
   const asked = Date.now()
   const list = await $.agent.list().catch(() => null)
-  if (Array.isArray(list)) take($, { t: asked, ev: 'roster', agents: listedOf(list, Date.now()) })
+  if (!Array.isArray(list)) return
+  const agents = listedOf(list, Date.now())
+  hear($, { t: asked, ev: 'list', agents })
+  take($, { t: asked, ev: 'roster', agents })
 }
 
 /** The results of an agent's calls that just ended, from its transcript, folded into their lines. */
@@ -235,8 +257,13 @@ export function register(on: any) {
     return { ...described, description: before + SENTENCE }
   })
 
-  // An agent's place in the Room, beside its parent. Its brief passes as it was written.
+  // An agent's place in the Room, beside its parent. Its brief passes as it was written. Before the spawn comes back, a new
+  // agent's turn has begun, and Claude Code's list can hold a resumed one with its whole past cost: so the record of turns
+  // reads the parent's count, and marks a resume, first.
   on('agent.spawn', async ($: any, e: any, next: any) => {
+    const parent: string = e.parentAgentId ?? 'main'
+    const begun = quietly(() => work.begun(parent), null)
+    if (typeof e.resume?.agentId === 'string') hear($, { ev: 'resume', agent: e.resume.agentId })
     const started = await next(e)
     const id = started?.agentId
     if (typeof id !== 'string') return started
@@ -244,11 +271,18 @@ export function register(on: any) {
     if (e.resume?.agentId) take($, { t, ev: 'resume', agent: e.resume.agentId, text: String(e.prompt ?? '') })
     else {
       const kind = kindOf(started.teammateId, id)
+      const flow = e.workflow
+      hear($, {
+        ev: 'launch', agent: id, kind: flow ? 'workflow' : kind, parent, type: e.subagentType ?? null, workflow: flow?.runId || null,
+        background: flow ? null : (e.background ?? null), begun,
+        // A launch that no tool call made is a command that runs as a fork: its text is what a person typed.
+        briefChars: e.tool_use_id ? String(e.prompt ?? '').length : null,
+      })
       take($, {
         t,
         ev: 'spawn',
         agent: id,
-        parent: e.parentAgentId ?? 'main',
+        parent,
         kind,
         name: e.name ?? null,
         description: e.description ?? null,
@@ -263,6 +297,7 @@ export function register(on: any) {
   // envelope: to a lead after session.receive told it, which the Room takes once, and to a pane as its brief.
   on('turn.start', async ($: any, e: any, next: any) => {
     const text = String(e.text ?? '')
+    hear($, { t: Date.now(), ev: 'start', turn: e.turnId, agent: e.agentId ?? 'main', text })
     const mate = /<teammate-message\b[^>]*\bteammate_id="([^"]+)"[^>]*>([\s\S]*?)<\/teammate-message>/.exec(text)
     if (e.agentId !== undefined) return next(e)
     if (mate) take($, { t: Date.now(), ev: 'receive', agent: 'main', from: mate[1]!, text: mate[2]!.trim() })
@@ -276,12 +311,15 @@ export function register(on: any) {
   // lists it before this plugin.
   on('turn.step', async function* ($: any, e: any, next: any) {
     const agent: string = e.agentId ?? 'main'
-    const ended = take($, { t: Date.now(), ev: 'step', agent, model: String(e.model ?? ''), effort: word(e.effort) })
+    const model = String(e.model ?? ''), effort = word(e.effort)
+    hear($, { t: Date.now(), ev: 'step', turn: e.turnId, agent, index: e.index })
+    const ended = take($, { t: Date.now(), ev: 'step', agent, model, effort })
     if (ended.length > 0) results($, agent, ended).catch(() => {})
     const stream = next(e)
     let item = await stream.next()
     while (!item.done) {
       const chunk = chunkOf(item.value)
+      if (chunk?.kind === 'stop' && chunk.usage) hear($, { t: Date.now(), ev: 'answer', turn: e.turnId, model, effort, usage: chunk.usage })
       if (chunk) take($, { t: Date.now(), ev: 'chunk', agent, chunk })
       yield item.value
       item = await stream.next()
@@ -291,6 +329,7 @@ export function register(on: any) {
 
   on('turn.complete', async ($: any, e: any, next: any) => {
     const agent: string = e.agentId ?? 'main'
+    hear($, { t: Date.now(), ev: 'end', turn: e.turnId, reason: word(e.reason), answerChars: String(e.answer ?? '').length })
     const ended = take($, { t: Date.now(), ev: 'complete', agent })
     if (ended.length > 0) results($, agent, ended).catch(() => {})
     return next(e)
