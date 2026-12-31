@@ -135,3 +135,19 @@ import Testing
     func reopenAuthorizationBrowser() {}
     func removeAccount(_ id: AccountID) -> AccountRemovalRefusal? { nil }
 }
+
+/// Lays the view out again and again until what is read of it is what a test waits for and has stopped changing, and gives back
+/// what it read last. After ten seconds it gives up, and the test says what stands there. A change of the state is drawn on a later
+/// turn of the main loop, and on a curve, and how long that takes is the Mac's business.
+@MainActor func settled<Reading: Equatable>(_ host: NSView, _ read: (NSView) -> Reading, when isThere: (Reading) -> Bool) async throws -> Reading {
+    let deadline = ContinuousClock.now + .seconds(10)
+    var last = read(host)
+    while ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(50))
+        host.layoutSubtreeIfNeeded()
+        let now = read(host)
+        if now == last, isThere(now) { return now }
+        last = now
+    }
+    return last
+}

@@ -22,34 +22,35 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let accounts = HeldAccounts(4), density = CardDensityChoice(defaults: UserDefaults(suiteName: folder.appending(path: "preferences").path)!)
         accounts.isPanelVisible = true
-        let lift = AccountListView.Lift(id: accounts.accounts[0].id, index: 0, translation: 100, gap: 2)
+        let drawn = Drawn(), lift = AccountListView.Lift(id: accounts.accounts[0].id, index: 0, translation: 100, gap: 2)
         let host = NSHostingView(rootView: PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: AccountPromptState(), cardDensity: density,
                                                      ceiling: SlabCeiling(), openSettings: {}, quit: {}) { catalog, store, addFlow in
             AccountListView(catalog: catalog, store: store, visibility: accounts,
                             presses: AccountPresses(list: catalog, signIns: addFlow, visibility: accounts), lift: lift)
+                .onChange(of: store.isPanelVisible) { _, isVisible in drawn.isVisible = isVisible }
         })
         host.frame = CGRect(x: 0, y: 0, width: 472, height: 768)
 
-        try await Self.settles(host)
-        let first = Self.menus(host)
-        try #require(first.count == 4)
-        #expect(Self.near(first[0] - first[1], 100) && Self.near(first[2] - first[1], 146) && Self.near(first[3] - first[2], 73))
-
-        accounts.isPanelVisible = false
-        try await Self.settles(host)
-        accounts.isPanelVisible = true
-        try await Self.settles(host)
-        let next = Self.menus(host)
-        #expect(Self.near(next[0], first[1]) && Self.near(next[1] - next[0], 73) && Self.near(next[2], first[2]) && Self.near(next[3], first[3]))
-    }
-
-    /// The state changes on a later turn of the main loop, and the cards then go home on a spring of 0.3 seconds at the most.
-    static func settles(_ host: NSView) async throws {
-        for _ in 0..<5 {
-            try await Task.sleep(for: .milliseconds(100))
-            host.layoutSubtreeIfNeeded()
+        let inTheAir = { (places: [Double]) in
+            places.count == 4 && Self.near(places[0] - places[1], 100) && Self.near(places[2] - places[1], 146) && Self.near(places[3] - places[2], 73)
         }
+        let first = try await settled(host, Self.menus, when: inTheAir)
+        try #require(inTheAir(first), "The `…` of the four cards are at \(first).")
+
+        // A panel that is away may still draw the card in the air. The next visit is what counts, and it begins when the list was
+        // drawn for a panel that is away. The cards go home on a spring of 0.3 seconds at the most.
+        let atHome = { (places: [Double]) in
+            places.count == 4 && Self.near(places[0], first[1]) && Self.near(places[1] - places[0], 73) && Self.near(places[2], first[2]) && Self.near(places[3], first[3])
+        }
+        accounts.isPanelVisible = false
+        try #require(try await settled(host, { _ in drawn.isVisible }, when: { !$0 }) == false, "The list was not drawn for a panel that is away.")
+        accounts.isPanelVisible = true
+        let next = try await settled(host, Self.menus, when: atHome)
+        #expect(atHome(next), "The `…` of the four cards are at \(next).")
     }
+
+    /// Whether the panel was visible when the list was last drawn.
+    final class Drawn { var isVisible = true }
 
     static func near(_ one: Double, _ other: Double) -> Bool { abs(one - other) < 3 }
 
