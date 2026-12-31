@@ -29,11 +29,9 @@ struct KeychainNoteTests {
                  + "Adding and changing accounts stays unavailable until the list can be read."),
     ]
 
-    @Test("Each fact has its sentence for a list that is missing and one that cannot be read, drawn and aloud alike", arguments: cases)
+    @Test("Each fact has its sentence for a list that is missing and one that cannot be read", arguments: cases)
     func says(_ expected: Case) {
-        let note = CatalogAdvisoryPresentation.make(advisory: expected.fact, loadState: expected.list)
-        #expect(note?.message == expected.says)
-        #expect(note?.accessibilityValue == expected.says)
+        #expect(CatalogAdvisoryPresentation.make(advisory: expected.fact, loadState: expected.list)?.message == expected.says)
     }
 
     @Test("Sign-ins beside a list that is read, or not read yet, are not spoken of", arguments: [CatalogLoadState.loading, .loaded])

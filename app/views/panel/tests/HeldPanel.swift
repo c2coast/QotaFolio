@@ -32,7 +32,7 @@ import Testing
         await health.refresh()
         host = NSHostingView(rootView: AnyView(
             PanelRoot(catalog: accounts, store: accounts, addFlow: accounts, accountPrompt: question, cardDensity: density,
-                      ceiling: ceiling, openSettings: {}, quit: {}) { [accounts, health] catalog, store, addFlow in
+                      ceiling: ceiling, openSettings: {}, quit: {}, pointer: { .zero }) { [accounts, health] catalog, store, addFlow in
                 PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: accounts, health: health, opened: accounts.opened,
                                  menuBarPlacement: { hiddenBatteries ? .hiddenByMenuBarSettings : .placed })
             }))

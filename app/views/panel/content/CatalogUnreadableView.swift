@@ -11,17 +11,17 @@ import SwiftUI
 /// The app reads the store and runs the migration again at its next launch, so the one way back it
 /// offers is to quit and open it again. Uninstall, in Settings, deletes the saved sign-ins, so
 /// the copy offers it only after a reopen did not help.
-public struct CatalogUnreadableView: View {
-    public let advisory: CatalogRecoveryAdvisory?
+struct CatalogUnreadableView: View {
+    let advisory: CatalogRecoveryAdvisory?
 
     @Environment(\.openQotaFolioSettings) private var openSettings
     @Environment(\.quitQotaFolio) private var quit
 
-    public init(advisory: CatalogRecoveryAdvisory?) {
+    init(advisory: CatalogRecoveryAdvisory?) {
         self.advisory = advisory
     }
 
-    public var body: some View {
+    var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 Label {

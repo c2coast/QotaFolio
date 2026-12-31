@@ -2,18 +2,18 @@ import Kit
 import SwiftUI
 
 /// The question that asks for an account's new name, in the panel's own window. `AccountPrompt` says why it stands there.
-public struct RenamePrompt: View {
-    public let account: Account
+struct RenamePrompt: View {
+    let account: Account
     /// Why the last Save did nothing. The prompt stays open on a refusal: it is the one surface
     /// that can still say why, and closing it would report a rename that never happened.
-    public let refusalReason: String?
-    public let save: (String) -> Void
-    public let cancel: () -> Void
+    let refusalReason: String?
+    let save: (String) -> Void
+    let cancel: () -> Void
 
     @State private var typed: String
     @FocusState private var nameFocused: Bool
 
-    public init(
+    init(
         account: Account,
         refusalReason: String?,
         save: @escaping (String) -> Void,
@@ -26,7 +26,7 @@ public struct RenamePrompt: View {
         self._typed = State(initialValue: account.name)
     }
 
-    public var body: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(AccountActionWords.Panel.rename)
                 .font(.title3.weight(.semibold))

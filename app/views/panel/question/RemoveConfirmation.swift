@@ -2,15 +2,15 @@ import Kit
 import SwiftUI
 
 /// The question that asks before an account is removed, in the panel's own window. `AccountPrompt` says why it stands there.
-public struct RemoveConfirmation: View {
-    public let account: Account
+struct RemoveConfirmation: View {
+    let account: Account
     /// Why the last Remove did nothing. The prompt stays open on a refusal: closing it would
     /// report a removal that never happened.
-    public let refusalReason: String?
-    public let remove: () -> Void
-    public let cancel: () -> Void
+    let refusalReason: String?
+    let remove: () -> Void
+    let cancel: () -> Void
 
-    public init(
+    init(
         account: Account,
         refusalReason: String?,
         remove: @escaping () -> Void,
@@ -22,7 +22,7 @@ public struct RemoveConfirmation: View {
         self.cancel = cancel
     }
 
-    public var body: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(AccountActionWords.removalQuestion(account))
                 .font(.title3.weight(.semibold))

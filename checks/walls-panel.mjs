@@ -3,24 +3,27 @@ import { window } from "./walls-views.mjs";
 
 // The walls of the parts of the panel, each in a folder of app/views/panel/: what the panel's content says, the list, a card,
 // the questions and the footer. walls.mjs takes these rows beside its own. What stands in them is what each part decides, as
-// values with no view, and the views of Sources/QotaFolioKit/Dropdown/ ask it. So no row has SwiftUI, until a view moves in.
+// values with no view, and the views that draw it.
+
+// Each folder holds values and the views that draw them, and the two come by the time in different ways.
+const clock = (who) => `${who} reads no clock of the Mac. A value takes now as a parameter, and a view reads the app's clock, \`appClock\` in the environment, where it reads the store.`;
 
 const part = (folder, who, imports, importFix) => ({
   folder: `app/views/panel/${folder}/`,
   imports,
-  importFix: `${importFix} It is a value, which the view asks, and it needs nothing else.`,
-  calls: [...pure(who), window],
+  importFix,
+  calls: [...pure(who).map((rule) => (rule.call === "Date()" ? { ...rule, fix: clock(who) } : rule)), window],
 });
 
 export const panel = [
-  part("content", "What the panel's content says", ["Foundation", "Kit"],
-    "When the open panel speaks and in which words comes from the moment, the store's Refresh and the account's name, and the note about the Keychain's sign-ins from the catalog's fact and the list's state."),
-  part("footer", "What the footer says", ["Foundation", "Kit"],
-    "What the footer offers comes from whether there is an account, and its time from the store's readings in Kit's time words."),
-  part("card", "What a card shows", ["Kit"],
-    "What a card shows comes from Kit's AccountNow and the face that the card has."),
-  part("question", "What the panel's questions decide", ["Foundation"],
-    "Whether a typed name can be saved comes from the letters in the field."),
-  part("list", "What the panel's list decides", ["Foundation"],
-    "When the list scrolls, what the keys and the pointer do to the ring, how the cards part and when the clock ticks come from places, sizes and times that the list hands over."),
+  part("content", "What the panel's content says", ["Foundation", "Graph", "Kit", "SwiftUI"],
+    "When the open panel speaks and in which words comes from the moment, the store's Refresh and the account's name, and the note about the Keychain's sign-ins from the catalog's fact and the list's state. Its views draw, on what they are handed, the body that the catalog's state calls for, with the row about hidden batteries above it and the Keychain's note inside it, and need nothing else."),
+  part("footer", "What the footer says", ["Foundation", "Graph", "Kit", "SwiftUI"],
+    "What the footer offers comes from whether there is an account, and its time from the store's readings in Kit's time words. Its view draws that in the design values, and needs nothing else."),
+  part("card", "What a card shows", ["Graph", "Kit", "SwiftUI"],
+    "What a card shows comes from Kit's AccountNow and the face that the card has. Its views draw that in the design values and press what they are handed, and need nothing else."),
+  part("question", "What the panel's questions decide", ["Foundation", "Kit", "SwiftUI"],
+    "Whether a typed name can be saved comes from the letters in the field. The views ask the question in the cards' place and press what they are handed, and need nothing else."),
+  part("list", "What the panel's list decides", ["Foundation", "Kit", "SwiftUI"],
+    "When the list scrolls, what the keys and the pointer do to the ring, how the cards part and when the clock ticks come from places, sizes and times that the list hands over. Beside those values stand the list's view, which draws the cards, what keeps each account's standing between frames and what runs the panel's clock on the app's clock. They need nothing else."),
 ];

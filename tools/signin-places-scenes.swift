@@ -57,12 +57,13 @@ extension Bench {
         try await $0.grantComes(of: "acct-0")
         try await $0.signInIsSaved()
     },
-    Scene(name: "panel-reconnect-of-an-account-hidden-meanwhile", start: ended + " Nothing in the app hides an account while the panel has a sign-in: the scenario does, to show that the word is taken and not said.", app: work) { bench in
+    Scene(name: "panel-reconnect-of-an-account-hidden-meanwhile", start: "The sign-in of the account Work has ended, and Home is connected. The panel is away, and Settings was never opened. Nothing in the app hides an account while the panel has a sign-in: the scenario does, to show that the word is taken and not said.",
+          app: { try await Bench(accounts: ["Work", "Home"], ended: ["Work"], in: $0) }) { bench in
         try await bench.pressesBatteries()
         try await bench.pressesSignIn("Work")
         try await bench.pageOpens()
         try await bench.approvesInBrowser()
-        try await bench.happens("The account Work is hidden.") { bench.visibility.hidden = [try bench.account("Work")] }
+        try await bench.happens("The account Work is hidden.") { bench.visibility.setVisible(false, for: try bench.account("Work")) }
         try await bench.grantComes(of: "acct-0")
         try await bench.signInIsSaved()
     },

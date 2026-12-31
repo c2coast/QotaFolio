@@ -1,15 +1,18 @@
 import SwiftUI
 
-public struct CatalogRecoveryAdvisoryRow: View {
-    public let advisory: CatalogRecoveryAdvisory
-    public let loadState: CatalogLoadState
+/// The grey note about sign-ins in the Keychain, in the words of `CatalogAdvisoryPresentation`. The panel puts it in the ask
+/// for a first account and on the screen of a list that cannot be read, when the catalog has an advisory. Beside a list that
+/// is read, or not read yet, it has no words and draws nothing.
+struct CatalogRecoveryAdvisoryRow: View {
+    let advisory: CatalogRecoveryAdvisory
+    let loadState: CatalogLoadState
 
-    public init(advisory: CatalogRecoveryAdvisory, loadState: CatalogLoadState) {
+    init(advisory: CatalogRecoveryAdvisory, loadState: CatalogLoadState) {
         self.advisory = advisory
         self.loadState = loadState
     }
 
-    public var body: some View {
+    var body: some View {
         if let presentation = CatalogAdvisoryPresentation.make(
             advisory: advisory,
             loadState: loadState
@@ -29,7 +32,7 @@ public struct CatalogRecoveryAdvisoryRow: View {
             .padding(10)
             .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(presentation.accessibilityValue)
+            .accessibilityLabel(presentation.message)
             .accessibilityIdentifier(AXIdentifiers.catalogRecoveryAdvisory)
         }
     }

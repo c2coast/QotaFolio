@@ -1,29 +1,5 @@
 import SwiftUI
 
-public typealias OpenSettings = @MainActor () -> Void
-/// Quits QotaFolio. The app hands in its own, `requestApplicationTermination`, because the framework quits nothing.
-public typealias QuitApp = @MainActor () -> Void
-
-private struct OpenQotaFolioSettingsKey: EnvironmentKey {
-    static let defaultValue: OpenSettings = {}
-}
-
-private struct QuitQotaFolioKey: EnvironmentKey {
-    static let defaultValue: QuitApp = {}
-}
-
-public extension EnvironmentValues {
-    var openQotaFolioSettings: OpenSettings {
-        get { self[OpenQotaFolioSettingsKey.self] }
-        set { self[OpenQotaFolioSettingsKey.self] = newValue }
-    }
-
-    var quitQotaFolio: QuitApp {
-        get { self[QuitQotaFolioKey.self] }
-        set { self[QuitQotaFolioKey.self] = newValue }
-    }
-}
-
 public struct PanelRoot<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     private let catalog: any AccountCataloging
@@ -35,6 +11,8 @@ public struct PanelRoot<Content: View>: View {
     private let ceiling: SlabCeiling
     private let openSettingsAction: OpenSettings
     private let quitAction: QuitApp
+    /// Where the pointer is, which the list asks.
+    private let pointer: @MainActor () -> CGPoint
     /// The flow's other surface, looked up on every render rather than captured once.
     ///
     /// A closure, because this root is a struct built before the composition root has a Settings
@@ -57,6 +35,7 @@ public struct PanelRoot<Content: View>: View {
         ceiling: SlabCeiling,
         openSettings: @escaping OpenSettings,
         quit: @escaping QuitApp,
+        pointer: @escaping @MainActor () -> CGPoint,
         settingsAddFlowSurface: @escaping @MainActor () -> (any SettingsAddFlowPresenting)? = { nil },
         @ViewBuilder content: @escaping @MainActor (
             any AccountCataloging,
@@ -73,6 +52,7 @@ public struct PanelRoot<Content: View>: View {
         self.ceiling = ceiling
         self.openSettingsAction = openSettings
         self.quitAction = quit
+        self.pointer = pointer
         self.settingsAddFlowSurface = settingsAddFlowSurface
         self.content = content
     }
@@ -100,6 +80,7 @@ public struct PanelRoot<Content: View>: View {
             .environment(\.heardStep, heardStep)
             .environment(\.openQotaFolioSettings, openSettingsAction)
             .environment(\.quitQotaFolio, quitAction)
+            .environment(\.pointerOnScreen, pointer)
             // The panel's own prompt, handed to the whole subtree from the object that owns the
             // panel's lifetime. Nothing below has to carry it, and nothing below outlives it.
             .environment(accountPrompt)

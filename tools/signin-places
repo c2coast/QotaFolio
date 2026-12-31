@@ -29,6 +29,7 @@
 #   accounts-moved-renamed-and-removed-from-a-cards-menu          the panel, its cards' menus and a right-click on each card
 #   accounts-moved-renamed-and-removed-by-voiceover-on-a-line     the same with Compact Cards on, by VoiceOver's actions
 #   accounts-moved-hidden-and-reconnected-from-a-row              Settings' rows: the arrows, the menu and the Show switch
+#   accounts-the-only-one-shown-removed-in-the-panel              what the panel draws until the app shows the hidden one again
 #   accounts-reconnected-and-removed-in-the-panel-while-the-app-quits
 #   accounts-reconnected-and-added-on-settings-while-the-app-quits
 #   accounts-renamed-in-the-panel-as-the-list-breaks              a list that can no longer be written
@@ -68,16 +69,16 @@
 #                                                                 when a button is past the slab's end
 #   open-panel-the-window-that-the-controller-makes               its level, its spaces, its shadow, its light or dark, its fade
 #
-# The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
-# presenter and all their views run here. A press is a press of the view's own button, as VoiceOver presses it. What stands
-# in is the Mac under the controllers, which is the functions of app/views/signin/mac/, and the voice, the browser, the
-# servers, the Keychain, the page the browser goes back to, the clock of a sign-in's deadline and which window has the
-# keyboard. So do the polling, which hands out a scenario's readings and ends a Refresh when the scenario says, Uninstall,
-# account visibility, identity, the updater, the login item, the alerts, the region and the time zone that a time is said in,
-# and, where the panel's window is written, what macOS says of Reduce Motion. In the two scenarios of a screen with little room
-# the screen's room stands in too: the scenario says how much there is, and the app's own function places the window in it. In
-# every other one the window is 900 points high and no function of the app's places it. Nothing is read of the person's, no window is
-# ordered in, nothing is spoken, no monitor is installed and no request is sent.
+# The real coordinator, account list, list of hidden accounts, vault, sign-in flows of both providers, panel's controller,
+# its monitor, Settings' presenter and all their views run here. A press is a press of the view's own button, as VoiceOver
+# presses it. What stands in is the Mac under the controllers, which is the functions of app/views/signin/mac/, and the
+# voice, the browser, the servers, the Keychain, the page the browser goes back to, the clock of a sign-in's deadline and
+# which window has the keyboard. So do the polling, which hands out a scenario's readings and ends a Refresh when the
+# scenario says, Uninstall, identity, the updater, the login item, the alerts, the region and the time zone that a time is
+# said in, and, where the panel's window is written, what macOS says of Reduce Motion. In the two scenarios of a screen
+# with little room the screen's room stands in too: the scenario says how much there is, and the app's own function places
+# the window in it. In every other one the window is 900 points high and no function of the app's places it. Nothing is
+# read of the person's, no window is ordered in, nothing is spoken, no monitor is installed and no request is sent.
 #
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
 #
@@ -87,7 +88,8 @@
 #   - What a place's views do once SwiftUI draws them, one place after the other. SwiftUI keeps no order between two
 #     windows, nor between a window and a controller that hear of one change, so the file says none.
 #   - Whether an update waits, when that changed.
-#   - Lines that start with =, which are no calls but how things stand once the app is at rest.
+#   - Lines that start with =, which are no calls but how things stand once the app is at rest, and in
+#     accounts-the-only-one-shown-removed-in-the-panel also before the app's next turn, where the line above says so.
 #
 # Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
 # VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as

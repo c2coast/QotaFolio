@@ -1,4 +1,3 @@
-import AppKit
 import Kit
 import SwiftUI
 
@@ -9,10 +8,10 @@ import SwiftUI
 ///
 /// It is made again when a question or a sign-in has stood in its place, so a card that was open before one is closed after it. It
 /// lives on while the panel is away, and its open card with it.
-public struct AccountListView: View {
-    private let catalog: any AccountCataloging
+struct AccountListView: View {
+    /// The accounts that the panel shows, which its content works out.
+    private let accounts: [Account]
     private let store: any AccountsStoring
-    private let visibility: any AccountVisibilityControlling
     private let presses: AccountPresses
     /// The list's scrolling, asked to show a card as it opens.
     private let scroll: CardScroll
@@ -21,6 +20,8 @@ public struct AccountListView: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Environment(\.appClock) private var clock
+    /// Where the pointer is, which tells its return from a card that came under it (`KeyboardRing`).
+    @Environment(\.pointerOnScreen) private var pointer
     /// The panel's prompt, which a card's Rename and Remove set. The panel's content draws the question.
     @Environment(AccountPromptState.self) private var accountPrompt
     @Environment(CardDensityChoice.self) private var densityChoice
@@ -53,32 +54,29 @@ public struct AccountListView: View {
     /// `opened` is the card that is open when the list is first drawn, and `lift` the one that is in the air then. The app gives no
     /// `lift`. `VisitTests` does, because no pointer reaches a list that is laid out without a window.
     init(
-        catalog: any AccountCataloging,
+        accounts: [Account],
         store: any AccountsStoring,
-        visibility: any AccountVisibilityControlling,
         presses: AccountPresses,
         scroll: CardScroll,
         opened: AccountID? = nil,
         lift: Lift? = nil
     ) {
-        self.catalog = catalog
+        self.accounts = accounts
         self.store = store
-        self.visibility = visibility
         self.presses = presses
         self.scroll = scroll
         _expanded = State(initialValue: opened)
         _lift = State(initialValue: lift)
     }
 
-    public var body: some View {
+    var body: some View {
         PanelClock { rowsContent() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AXIdentifiers.accountList)
     }
 
     private func rowsContent() -> some View {
-        let accounts = presentedAccounts
-        return VStack(spacing: density.cardGap) {
+        VStack(spacing: density.cardGap) {
             ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
                 card(account: account, index: index, of: accounts)
                     .onGeometryChange(for: Double.self) { proxy in
@@ -159,7 +157,7 @@ public struct AccountListView: View {
         }
         .onHover { inside in
             hovered = inside ? account.id : (hovered == account.id ? nil : hovered)
-            if inside { ring.pointerEnters(at: NSEvent.mouseLocation) }
+            if inside { ring.pointerEnters(at: pointer()) }
         }
         .focusable()
         .focusEffectDisabled()
@@ -170,10 +168,10 @@ public struct AccountListView: View {
             case .up: .up
             default: .sideways
             }
-            if let next = ring.press(arrow, at: index, of: accounts.count, pointer: NSEvent.mouseLocation) { focusedCard = accounts[next].id }
+            if let next = ring.press(arrow, at: index, of: accounts.count, pointer: pointer()) { focusedCard = accounts[next].id }
         }
         .onKeyPress(keys: [.return, .space], phases: .down) { press in
-            guard ring.pressReturnOrSpace(withControl: press.modifiers.contains(.control), pointer: NSEvent.mouseLocation) else { return .ignored }
+            guard ring.pressReturnOrSpace(withControl: press.modifiers.contains(.control), pointer: pointer()) else { return .ignored }
             toggle(account.id)
             return .handled
         }
@@ -222,10 +220,6 @@ public struct AccountListView: View {
     }
 
     private var density: CardDensity { densityChoice.density }
-
-    private var presentedAccounts: [Account] {
-        projectedVisibleAccounts(catalog.accounts, using: visibility)
-    }
 
     // MARK: The carry
 

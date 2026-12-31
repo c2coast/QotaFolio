@@ -193,8 +193,8 @@ private let five = "It is Thursday, five past two in London. Work was read at 13
         try await bench.presses("Cancel", AXIdentifiers.removeCancel, in: .panel)
         try bench.writePanel()
         try await bench.pressesCard("Work")
-        try await bench.happens("The account Work is hidden.") { bench.visibility.hidden.insert(try bench.account("Work")) }
-        try await bench.happens("The account Work is shown again.") { bench.visibility.hidden.remove(try bench.account("Work")) }
+        try await bench.happens("The account Work is hidden.") { bench.visibility.setVisible(false, for: try bench.account("Work")) }
+        try await bench.happens("The account Work is shown again.") { bench.visibility.setVisible(true, for: try bench.account("Work")) }
         try bench.writePanel()
     },
     Scene(name: "open-panel-retry-and-open-settings-pressed-on-a-card", start: five, app: numbers) {

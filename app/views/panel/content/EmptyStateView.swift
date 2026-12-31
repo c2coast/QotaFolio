@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// What the panel shows when there is no account: the ask for a first one, with the Health list's first steps under it while
+/// they are not over, and the footer beneath. The note about the Keychain's sign-ins stands in the ask when the list is
+/// missing and the catalog has an advisory; for a loaded list the note has no words.
 public struct EmptyStateView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring
@@ -71,7 +74,6 @@ public struct EmptyStateView: View {
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut("n", modifiers: .command)
-            .disabled(catalog.loadState == .unreadable)
             .accessibilityIdentifier(AXIdentifiers.footerAddAccount)
         }
         // Alone, the empty state stands tall; with first steps under it, the steps hold the room.

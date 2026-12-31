@@ -37,27 +37,26 @@ struct SignInPlaceTests {
         #expect(ConnectedWord.settingsAskForIt(sheetWasAskedFor: during, isAskedFor: after))
     }
 
-    private func drawn(_ list: CatalogLoadState, _ place: SignInPlace?, question: Bool = false, accounts: Int = 0, visible: Int = 0) -> PanelBody {
-        panelBody(loadState: list, signInPlace: place, hasAccountPrompt: question, accountCount: accounts, visibleAccountCount: visible)
+    private func drawn(_ list: CatalogLoadState, _ place: SignInPlace?, question: Bool = false, accounts: Int = 0) -> PanelBody {
+        panelBody(loadState: list, signInPlace: place, hasAccountPrompt: question, accountCount: accounts)
     }
 
     @Test("A sign-in that the panel has is drawn over everything, a list that cannot be read too",
           arguments: [CatalogLoadState.loading, .missing, .loaded, .unreadable])
     func panelDrawsTheSignIn(_ list: CatalogLoadState) {
         #expect(drawn(list, .panel) == .addFlow)
-        #expect(drawn(list, .panel, question: true, accounts: 2, visible: 2) == .addFlow)
+        #expect(drawn(list, .panel, question: true, accounts: 2) == .addFlow)
     }
 
-    @Test("With no sign-in of its own the panel draws the list's state, then no account, a question, no visible account, and the cards",
+    @Test("With no sign-in of its own the panel draws the list's state, then no account, a question, and the cards",
           arguments: [nil, .settings] as [SignInPlace?])
     func panelDrawsTheList(_ place: SignInPlace?) {
-        #expect(drawn(.unreadable, place, question: true, accounts: 2, visible: 2) == .catalogUnavailable)
-        #expect(drawn(.loading, place, question: true, accounts: 2, visible: 2) == .loading)
+        #expect(drawn(.unreadable, place, question: true, accounts: 2) == .catalogUnavailable)
+        #expect(drawn(.loading, place, question: true, accounts: 2) == .loading)
         for list in [CatalogLoadState.missing, .loaded] {
             #expect(drawn(list, place, question: true) == .noAccounts)
             #expect(drawn(list, place, question: true, accounts: 2) == .accountPrompt)
-            #expect(drawn(list, place, accounts: 2) == .noVisibleAccounts)
-            #expect(drawn(list, place, accounts: 2, visible: 1) == .accounts)
+            #expect(drawn(list, place, accounts: 2) == .accounts)
         }
     }
 }
