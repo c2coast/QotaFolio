@@ -47,13 +47,11 @@
 #                        panel-room-551-light.png. The picture is the screen's whole height, and the dark band at its foot
 #                        is the Dock's 70 points, which the panel lies over. Where the Dock hides, the screen ends at the
 #                        band's top. A MacBook set to larger text, 1024 by 665 with that Dock, leaves 551. The app's own
-#                        function places the window, and the picture has it where its frame is, in height and sideways.
-#                        A window that is too low for its cards then grows, because SwiftUI makes it as high as they are:
-#                        that is certain. That it grows downward was read in AppKit's code, and not seen on a screen: AppKit
-#                        keeps the top of a window that is on screen. So the tool's window says that it is on screen, though
-#                        it is not. Where it grows downward, a person loses the footer, as in the picture. If the real window
-#                        grows a moment before macOS counts it as on screen, it grows upward: the footer then shows, and the top
-#                        of the panel is off the screen.
+#                        function places the window and tells the panel's content how high the slab may be, and the picture has
+#                        the window where its frame is, in height and sideways. The list scrolls inside that height and the footer
+#                        stands at its end. A slab that went past the Dock's top would say that the content asks for more than it
+#                        was told, because SwiftUI makes a window as high as its content at the least. The tool's window says that
+#                        it is on screen, though it is not, so it would grow downward, as AppKit has it for a window that is there.
 #   --batteries-at <points>   the middle of the batteries is that far from the left of a screen 1440 points wide, and the picture
 #                        is the part of the screen round them: panel-batteries-at-1340-light.png. At 1340 the panel cannot be
 #                        centred under them, and nor can it at 100: it keeps 8 points from the screen's side.

@@ -23,8 +23,7 @@ struct PanelForm {
 
     static let flags = "--compact, --open, --room, --batteries-at, --batteries-hidden and --broken-setup"
 
-    /// The screen that the picture shows from its top to its end. Without one the picture ends a little below the slab. The row
-    /// about hidden batteries can make the slab higher than its window, so there the window's place counts too.
+    /// The screen that the picture shows from its top to its end. Without one the picture ends a little below the slab.
     @MainActor var screen: ScreenWithADock? {
         guard room != nil || batteriesAt != nil || batteriesAreHidden else { return nil }
         return ScreenWithADock(room: room ?? ScreenWithADock.usualRoom, batteries: batteriesAreHidden ? nil : batteriesAt ?? ScreenWithADock.usualBatteries)
@@ -89,13 +88,11 @@ struct PanelForm {
     }
 
     /// Puts the window where the app puts the panel, by the app's own function, under the batteries or, where macOS shows
-    /// none, under the middle of the menu bar, and then has it say that it is on screen, though it is not.
+    /// none, under the middle of the menu bar. The same function tells the content, through `ceiling`, how high the slab may be.
     ///
-    /// SwiftUI makes the window as high as its content at the least, once the window is up. That a window too low for its content
-    /// grows is certain. That it grows downward was read in AppKit's code and was not seen on a screen: AppKit keeps the top of a
-    /// window that says it is on screen, and the bottom of one that does not, and the panel's window grows about when it comes up. If
-    /// it grows downward, as here, a person loses the footer. If the real one grows a moment before macOS counts it as on
-    /// screen, it grows upward, and he has the footer and loses the top of the panel.
+    /// Then the window says that it is on screen, though it is not. SwiftUI makes a window as high as its content at the least.
+    /// The content asks for no more than it was told, so nothing grows. Were it to ask for more again, the picture would show
+    /// the window past the Dock: AppKit keeps the top of a window that says it is on screen, and lets it grow downward.
     func show(_ window: UnseenPanel, under ceiling: SlabCeiling) {
         let asked = class_getInstanceMethod(NSScreen.self, #selector(getter: NSScreen.visibleFrame))!
         let answer: @convention(block) (AnyObject) -> NSRect = { [visible] _ in visible }
