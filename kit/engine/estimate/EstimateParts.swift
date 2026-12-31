@@ -17,8 +17,6 @@ struct EstimateParts {
         order = on.estimate.lines.indices.sorted { (percents[$1] ?? -1, $0) < (percents[$0] ?? -1, $1) }
     }
 
-    var hasOwnWork: Bool { on.estimate.takeoff.lines.contains { if case .session = $0.work { true } else { false } } }
-
     /// "part 3", "parts 3 and 4".
     func called(_ places: [Int]) -> String {
         let numbers = places.map { order.firstIndex(of: $0)! + 1 }.sorted().map(String.init)
@@ -82,47 +80,57 @@ struct EstimateParts {
 
     private func one(_ units: Double, _ family: FanOut.Family) -> String { Numbers.one(on.ofWeek([family: units]) ?? 0) }
 
+    /// What one agent of the line comes to stands first, with everything in it, because a reader multiplies it. Beside it stands
+    /// what the usual agent takes, as the record has it. Where the layout gives a size that second figure is left out: the two
+    /// would show what the engine allows for a size, which `Learned.sizeCorrection` keeps to itself.
     private func said(_ line: Takeoff.Line, _ agents: Takeoff.Agents, _ basis: Estimate.OnAgents, one units: [FanOut.Family: Double]) -> String {
         let family = basis.family, isOne = agents.count.highest == 1, each = isOne ? "it" : "each", Each = isOne ? "It" : "Each"
         let isMessage = agents.again != nil, noun = isMessage ? "message" : agents.kind == .pane ? "pane" : "agent"
-        let usual = "your usual \(isMessage ? "later message to \(family == .opus ? "an" : "a") \(family.name) agent" : "\(family.name) \(noun)") at \(basis.effort.rawValue)"
+        let kind = "usual \(isMessage ? "later message to \(family == .opus ? "an" : "a") \(family.name) agent" : "\(family.name) \(noun)") at \(basis.effort.rawValue)", usual = "your " + kind
         /// More briefs than agents at some count not known yet, so what each takes goes with their number and has no one figure.
         let isShared = basis.isFromBriefs && agents.count.lowest < agents.count.highest
         let shared = "There are \(agents.briefs.count) briefs for \(count(agents.count)) \(noun)s"
+        let price = one(units[family]!, family)
+        /// What is in the price of one besides its work, for a line that no agent has run of.
+        let given = basis.ran == 0 ? basis.given : nil, counting = given.flatMap { isShared ? nil : self.counting($0, family, each: isOne ? "it" : "each") } ?? ""
         var said: [String] = [], isPriced = false
         switch agents.count {
         case .counted, .stated: break
         case .assumed(let count, let why): said.append("Their number is an assumption: \(count), \(reason(why)).")
         case .between(let low, let high, let why):
-            said.append("Their number is not known yet: \(low) to \(high), \(reason(why)).\(isShared ? "" : " Each one takes \(one(units[family]!, family)).")")
+            said.append("Their number is not known yet: \(low) to \(high), \(reason(why)).\(isShared ? "" : " Each one takes \(price)\(counting).")")
             isPriced = !isShared
         }
         if basis.ran > 0 {
             if isShared { said.append(shared + ".") }
             let ended = "\(basis.ran) of them \(basis.ran == 1 ? "has" : "have") ended"
-            said.append("\(ended), and each is taken from \(basis.ran == 1 ? "that one" : "those")\(isPriced || isShared ? "" : ", " + one(units[family]!, family))"
+            said.append("\(ended), and each is taken from \(basis.ran == 1 ? "that one" : "those")\(isPriced || isShared ? "" : ", " + price)"
                 + (basis.usual == nil ? "." : ", leaning a little on \(usual)."))
             return said.joined(separator: " ")
         }
-        guard let agent = basis.usual, let given = basis.given else { return said.joined(separator: " ") }
-        let stands = stands(agent, line, family, basis.effort, noun: noun)
-        if basis.isFromBriefs || agents.size != nil {
-            let times = Numbers.tenths(basis.times)
-            if let size = agents.size {
-                said.append("The layout takes \(each) as \(times) of \(usual): \(reason(size.why)).")
-            } else if isShared {
-                said.append("\(shared), and where the briefs are more, each brief is taken as \(usual).")
-            } else if basis.times == basis.times.rounded() {
-                said.append("\(Each) has \(times) briefs, so it is taken as \(times) of \(usual).")
-            } else {
-                said.append("\(shared), so each is taken as \(times) of \(usual).")
-            }
-            said.append("That usual \(noun) takes \(one(agent.units, family))\(stands)")
+        guard let agent = basis.usual, let given else { return said.joined(separator: " ") }
+        let stands = stands(agent, line, family, basis.effort, noun: noun), usualPrice = one(agent.units, family), times = Numbers.tenths(basis.times)
+        func comes(_ words: String) { if !isPriced { said.append(words + counting + ".") } }
+        if let size = agents.size {
+            said.append("The layout takes \(each) as \(times) of \(usual): \(reason(size.why)).")
+            comes("That comes to \(price)\(isOne ? "" : " each")")
+            said.append(stands.alone(noun))
+        } else if isShared {
+            // One brief is one job, whatever the number of agents.
+            let brief = one(given.work / max(1, Double(agents.briefs.count) / Double(agents.count.highest)), family), isUsual = brief == usualPrice
+            said.append("\(shared), and where the briefs are more, each brief is taken as \(usual).\(isUsual ? "" : " Each brief comes to \(brief).")")
+            said.append("That usual \(noun) takes \(stands.after(usualPrice))")
+        } else if basis.isFromBriefs {
+            said.append(basis.times == basis.times.rounded() ? "\(Each) has \(times) briefs, so it is taken as \(times) of \(usual)." : "\(shared), so each is taken as \(times) of \(usual).")
+            comes("That comes to \(price)\(isOne ? "" : " each")")
+            said.append("That usual \(noun) takes \(stands.after(usualPrice))")
+        } else if price == usualPrice, counting.isEmpty {
+            said.append("\(Each) is taken as \(isPriced ? stands.after(usual) : usual + ", " + stands.after(price))")
         } else {
-            let isWhole = given.whole == given.work
-            said.append("\(Each) is taken as \(usual)\(isPriced && isWhole ? "" : ", " + one(agent.units, family))\(stands)")
+            comes("\(Each) comes to \(price)")
+            said.append("Your \(kind) takes \(stands.after(usualPrice))")
         }
-        said += beside(given, family, each: each, isShared: isShared, isReadingMeasured: basis.isReadingMeasured)
+        said += beside(given, each: each, isShared: isShared, isReadingMeasured: basis.isReadingMeasured)
         return said.joined(separator: " ")
     }
 
@@ -131,27 +139,44 @@ struct EstimateParts {
     /// A reason of the layout's as the end of a sentence.
     private func reason(_ why: String) -> String { EstimateText.inSentence(Takeoff.printed(why)) }
 
-    /// What an agent is given beside its brief, and what that adds, with no figure when it goes with the agents' number.
-    private func beside(_ given: OneAgent, _ family: FanOut.Family, each: String, isShared: Bool, isReadingMeasured: Bool) -> [String] {
+    /// Less than a twentieth of the agent is in its figure and changes no reader's mind.
+    private func isWorthSaying(_ units: Double?, of given: OneAgent) -> Bool { units.map { $0 > 0 && $0 * 20 >= given.whole } ?? false }
+
+    /// ", counting about 0.02% for what each carries from its start", or nothing. An agent whose requests are not on record has
+    /// neither in its figure.
+    private func counting(_ given: OneAgent, _ family: FanOut.Family, each: String) -> String? {
+        guard given.carries != nil, given.reads != nil else { return nil }
+        var parts: [String] = []
+        if isWorthSaying(given.carries, of: given) { parts.append("\(one(given.carries!, family)) for what \(each) carries from its start") }
+        if isWorthSaying(given.reads, of: given) { parts.append("\(one(given.reads!, family)) for what \(each) reads past what your usual agent reads") }
+        return parts.isEmpty ? nil : ", counting " + FitText.list(parts)
+    }
+
+    /// What an agent is given beside its brief, when the price of one does not say it.
+    private func beside(_ given: OneAgent, each: String, isShared: Bool, isReadingMeasured: Bool) -> [String] {
         var said: [String] = []
         if given.carries == nil || given.reads == nil {
             return ["What \(each) is given beside its brief is not in the figure: how many requests such agents make is not on record."]
         }
-        /// Less than a twentieth of the agent is in its figure and changes no reader's mind.
-        func isWorthSaying(_ units: Double) -> Bool { units * 20 >= given.whole }
-        func adds(_ units: Double) -> String { isShared ? "is in the figure" : "adds " + one(units, family) }
-        if isWorthSaying(given.carries!), given.carries! > 0 { said.append("What \(each) carries from its start \(adds(given.carries!)).") }
-        if isWorthSaying(given.reads!), given.reads! > 0 {
-            said.append("What \(each) reads past what your usual agent reads \(adds(given.reads!)).")
-        } else if isReadingMeasured, given.reads == 0 {
-            said.append("What \(each) reads is within what your usual agent reads.")
-        }
+        if isShared, isWorthSaying(given.carries, of: given) { said.append("What \(each) carries from its start is in the figure.") }
+        if isShared, isWorthSaying(given.reads, of: given) { said.append("What \(each) reads past what your usual agent reads is in the figure.") }
+        if isReadingMeasured, given.reads == 0 { said.append("What \(each) reads is within what your usual agent reads.") }
         return said
     }
 
-    /// ": the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters.", or for an effort
-    /// with few on record a sentence that says what the figure leans on.
-    private func stands(_ usual: UsualAgent, _ line: Takeoff.Line?, _ family: FanOut.Family?, _ effort: FanOut.Effort, noun: String) -> String {
+    /// What a usual agent stands on: a mean of so many, or for an effort with few on record a sentence that says what the figure
+    /// leans on.
+    private struct Stands {
+        let isMean: Bool, words: String
+
+        /// "about 0.16%: the mean of the latest 10.", "about 0.05%. You have run none at low, so ..."
+        func after(_ figure: String) -> String { figure + (isMean ? ": " : ". ") + words }
+
+        /// "That usual agent is the mean of the latest 10.", with no figure.
+        func alone(_ noun: String) -> String { isMean ? "That usual \(noun) is \(words)" : words }
+    }
+
+    private func stands(_ usual: UsualAgent, _ line: Takeoff.Line?, _ family: FanOut.Family?, _ effort: FanOut.Effort, noun: String) -> Stands {
         let on = usual.stands, type = line?.agents?.type.map { Takeoff.printed($0, most: 40) }
         var ofType = ""
         if let of = on.ofType, let type {
@@ -166,22 +191,22 @@ struct EstimateParts {
             func latest(_ count: Int) -> String { count == UsualAgent.most ? "latest \(count)" : "\(count)" }
             switch lean {
             case .effort(let near, let count, let steps):
-                return ". \(run)\(latest(count)) at \(near.rawValue), moved by \(steps == 1 ? "a usual step" : "\(steps) usual steps") between efforts."
+                return Stands(isMean: false, words: "\(run)\(latest(count)) at \(near.rawValue), moved by \(steps == 1 ? "a usual step" : "\(steps) usual steps") between efforts.")
             case .everyEffort(let count):
-                return ". \(run)\(latest(count)) \(noun == "message" ? "such " : family.map { $0.name + " " } ?? "")\(noun)s at every effort."
+                return Stands(isMean: false, words: "\(run)\(latest(count)) \(noun == "message" ? "such " : family.map { $0.name + " " } ?? "")\(noun)s at every effort.")
             }
         }
         let minutes = usual.minutes.map(Numbers.minutes) ?? ""
         let brief = usual.briefChars.map { " on a brief of \(Numbers.characters($0)) characters" } ?? ""
         let shape = (usual.isShapeTheirs ? usual.shape : nil).map { ", with \(Numbers.many(Whole.points($0.requests), "request")) in \(minutes)\(brief)" } ?? ", which ran \(minutes)"
-        return ": the mean of the \(isAll ? "\(on.own) on record" : "latest \(on.own)")\(long)\(ofType)\(shape)."
+        return Stands(isMean: true, words: "the mean of the \(isAll ? "\(on.own) on record" : "latest \(on.own)")\(long)\(ofType)\(shape).")
     }
 
     private func said(_ basis: Estimate.OnJob) -> String {
         let family = basis.session.family, usual = "your usual \(basis.isEveryModel ? "" : family.name + " ")agent at \(basis.session.effort.rawValue)"
         var said = ["The layout takes it as \(Numbers.tenths(basis.size.times)) of \(usual): \(reason(basis.size.why))."]
         if basis.isEveryModel { said.append("That agent is of every model, at \(family.name)'s rate, because fewer than five \(family.name) agents of yours have their requests on record.") }
-        said.append("That usual agent takes \(one(basis.usual.units, family))\(stands(basis.usual, nil, basis.isEveryModel ? nil : family, basis.session.effort, noun: "agent"))")
+        said.append(stands(basis.usual, nil, basis.isEveryModel ? nil : family, basis.session.effort, noun: "agent").alone("agent"))
         if basis.context > 0, let first = basis.usual.shape?.first {
             said.append("This session holds \(Numbers.tokens(Double(basis.session.context))) of context now, \(basis.usual.isShapeTheirs ? "where such an agent starts with \(Numbers.tokens(first))" : "more than such an agent starts with"), and"
                 + " re-reading the difference adds \(one(basis.context, family)) for each such agent's work.")

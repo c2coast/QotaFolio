@@ -35,6 +35,18 @@ struct World {
         files = Dictionary(uniqueKeysWithValues: paths.map { ($0, Self.measured($0)) })
     }
 
+    /// How near the engine comes on a record: every run it holds, whatever its age. A store needs no account for it.
+    static func score(of record: URL) async throws -> EstimateScore {
+        guard record.pathExtension == "sqlite" else {
+            let world = try World(madeUp: record)
+            return EstimateScore(runs: world.runs, agentRuns: world.record.runs)
+        }
+        let recorder = try Recorder(readingOnly: record)
+        let runs = try await recorder.runs(since: .distantPast), agentRuns = try await recorder.work(since: .distantPast).runs
+        try recorder.close()
+        return EstimateScore(runs: runs, agentRuns: agentRuns)
+    }
+
     private static func measured(_ path: String) -> NamedFiles.Found {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
         func size(_ file: URL) -> Int? {
@@ -55,7 +67,8 @@ struct World {
     // MARK: - A record made up in JSON
 
     /// Every time in the file is in minutes before its `now`. An entry of `runs` with `agents` stands for so many alike, of
-    /// which `atOnce` are out at the same time, each wave `apart` minutes after the one before.
+    /// which `atOnce` are out at the same time, each wave `apart` minutes after the one before. They are of the conversation `c`
+    /// unless the entry names another.
     init(madeUp file: URL) throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -108,8 +121,8 @@ struct World {
     /// Turns alike, as the table `run` holds them.
     private struct Runs: Decodable {
         let agents: Int, atOnce: Int?, apart: Double?
-        let kind: String, opened: String, type: String?, parent: String?, background: Bool?
-        let model: String, effort: String, ago: Double, minutes: Double
+        let kind: String, opened: String, type: String?, conversation: String?, parent: String?, background: Bool?
+        let model: String, effort: String?, ago: Double, minutes: Double
         let requests: Int, first: Int, last: Int
         /// Read afresh, written for five minutes, written for an hour, read from the cache, and output.
         let tokens: [Int]
@@ -119,10 +132,11 @@ struct World {
         struct Asked: Decodable { let agents: Int, requests: Int, last: Int, tokens: [Int] }
 
         func runs(_ name: String, now: Date) -> [Run] {
-            (0..<agents).flatMap { k in
+            let conversation = conversation ?? "c"
+            return (0..<agents).flatMap { k in
                 let start = now.addingTimeInterval(60 * (Double(k / (atOnce ?? 1)) * (apart ?? 60) - ago)), isMain = kind == "main"
                 func run(_ turn: Int, _ opened: Run.Opened, _ requests: Int, _ first: Int, _ last: Int, _ tokens: [Int], after: Double) -> Run {
-                    Run(turn: "\(name)-\(k)-\(turn)", agent: isMain ? "c" : "\(name)-\(k)", conversation: "c", parent: isMain ? nil : parent ?? "c",
+                    Run(turn: "\(name)-\(k)-\(turn)", agent: isMain ? conversation : "\(name)-\(k)", conversation: conversation, parent: isMain ? nil : parent ?? conversation,
                         kind: Run.Kind(rawValue: kind)!, type: type, workflow: kind == "workflow" ? name : nil, background: background, opened: opened, whole: true,
                         model: model, effort: effort, startedAt: start.addingTimeInterval(60 * after), endedAt: start.addingTimeInterval(60 * (after + minutes)),
                         outcome: .answer, requests: requests, first: first, last: last,

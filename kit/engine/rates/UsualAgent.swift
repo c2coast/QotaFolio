@@ -37,15 +37,12 @@ struct UsualAgent: Sendable {
     static let effortStep = 1.8
 
     /// Nil when fewer than five of these are on record.
-    ///
-    /// - `alike`: past work of the model, in the order it ended.
-    init?(_ alike: [PastWork], effort: FanOut.Effort, type: String?, units: (PastWork) -> Double = \.units) {
-        guard let size = Self.mean(alike, effort, type, step: Self.effortStep, units) else { return nil }
+    init?(_ past: Evidence, effort: FanOut.Effort, type: String?, units: (PastWork) -> Double = \.units) {
+        guard let size = Self.mean(past.all, effort, type, step: Self.effortStep, units) else { return nil }
         (self.units, stands) = size
-        let shaped = alike.filter { $0.shape != nil }
-        func mean(_ value: (PastWork.Shape) -> Double) -> Double? { Self.mean(shaped, effort, type, step: 1) { value($0.shape!) }?.mean }
+        func mean(_ value: (PastWork.Shape) -> Double) -> Double? { Self.mean(past.shaped, effort, type, step: 1) { value($0.shape!) }?.mean }
         shape = mean(\.requests).flatMap { requests in mean(\.first).flatMap { first in mean(\.growth).map { (requests, first, $0) } } }
-        let own = alike.filter { $0.effort == effort }.suffix(Self.most)
+        let own = past.all.ended(at: effort, Cells.always).suffix(Self.most)
         minutes = own.map(\.minutes).middle
         func isTheirs(_ saying: Int) -> Bool { saying >= Self.enough || saying == own.count }
         isShapeTheirs = isTheirs(own.count { $0.shape != nil })
@@ -53,34 +50,47 @@ struct UsualAgent: Sendable {
         briefChars = isTheirs(briefs.count) ? briefs.middle : nil
     }
 
+    /// What one agent like this past one would have been said to take, from only those that ended within `time`: `units`, as of
+    /// a moment. Nil when they were fewer than five.
+    static func units(like work: PastWork, in cells: Cells, ended time: Range<Date>) -> Double? {
+        mean(cells, work.effort, work.type, step: effortStep, ended: time, \.units)?.mean
+    }
+
     /// The mean at an effort, and of a type at it. Ten agents at the effort stand alone. Fewer lean on the nearest effort
     /// that has ten, moved by `step` for each effort between, as ten more agents would weigh. A type leans the same way on
-    /// all agents at the effort.
+    /// all agents at the effort. Past agents whose effort is not on record are a cell of their own, which is near to none.
     private static func mean(
-        _ alike: [PastWork], _ effort: FanOut.Effort, _ type: String?, step: Double, _ value: (PastWork) -> Double
+        _ cells: Cells, _ effort: FanOut.Effort?, _ type: String?, step: Double, ended time: Range<Date> = Cells.always, _ value: (PastWork) -> Double
     ) -> (mean: Double, stands: Stands)? {
-        guard alike.count >= Ladder.fewest else { return nil }
+        let all = cells.ended(time)
+        guard all.count >= Ladder.fewest else { return nil }
         func sum(_ some: ArraySlice<PastWork>) -> Double { some.reduce(0) { $0 + value($1) } }
         func leaning(_ some: ArraySlice<PastWork>, on beside: Double) -> Double {
             (sum(some) + Double(enough) * beside) / Double(some.count + enough)
         }
-        let efforts = FanOut.Effort.allCases, place = efforts.firstIndex(of: effort)!
-        let at = efforts.map { effort in alike.filter { $0.effort == effort }.suffix(most) }
-        let own = at[place]
+        let own = cells.ended(at: effort, time).suffix(most)
+
+        /// The nearest effort that has ten, and how many steps up from it this one is.
+        func nearest() -> (effort: FanOut.Effort, agents: ArraySlice<PastWork>, up: Int)? {
+            let efforts = FanOut.Effort.allCases
+            guard let place = effort.flatMap(efforts.firstIndex) else { return nil }
+            return efforts.indices.map { (efforts[$0], cells.ended(at: efforts[$0], time).suffix(most), place - $0) }
+                .filter { $0.1.count >= enough }.min { (abs($0.2), -$0.2) < (abs($1.2), -$1.2) }
+        }
 
         var size: Double, lean: Stands.Lean?
         if own.count >= enough {
             size = sum(own) / Double(own.count)
-        } else if let near = efforts.indices.filter({ at[$0].count >= enough }).min(by: { (abs($0 - place), $0) < (abs($1 - place), $1) }) {
-            size = leaning(own, on: sum(at[near]) / Double(at[near].count) * pow(step, Double(place - near)))
-            lean = .effort(efforts[near], count: at[near].count, steps: abs(place - near))
+        } else if let near = nearest() {
+            size = leaning(own, on: sum(near.agents) / Double(near.agents.count) * pow(step, Double(near.up)))
+            lean = .effort(near.effort, count: near.agents.count, steps: abs(near.up))
         } else {
-            let all = alike.suffix(most)
-            size = leaning(own, on: sum(all) / Double(all.count))
-            lean = .everyEffort(count: all.count)
+            let latest = all.suffix(most)
+            size = leaning(own, on: sum(latest) / Double(latest.count))
+            lean = .everyEffort(count: latest.count)
         }
         guard let type else { return (size, Stands(own: own.count, leansOn: lean, ofType: nil)) }
-        let ofType = alike.filter { $0.effort == effort && $0.type == type }.suffix(most)
+        let ofType = cells.ended(of: type, at: effort, time).suffix(most)
         size = leaning(ofType, on: size)
         return (size, Stands(own: own.count, leansOn: lean, ofType: (ofType.count, own.count { $0.type == type } == ofType.count)))
     }

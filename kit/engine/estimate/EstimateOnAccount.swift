@@ -40,17 +40,18 @@ struct EstimateOnAccount {
                 for draw in units.indices { draws[draw] += units[draw] * one }
             }
         }
-        for draw in draws.indices { draws[draw] = (draws[draw] + fixed) * Draws.misses[draw] }
+        for draw in draws.indices { draws[draw] = (draws[draw] + fixed) * estimate.misses[draw] }
         return (lines.reduce(0) { $0 + percent($1.likely!) }, Draws.range(draws))
     }
 
-    /// What moves the range most, by percent of the week: a line's swing is twice what it takes at the highest of each
-    /// number not known yet, less half of what it takes at the lowest. The largest, and the second when it is at least half
-    /// as large.
+    /// What moves the range most, by percent of the week: a line's swing is what it takes at the highest of each number not
+    /// known yet, times the top of the range, less what it takes at the lowest, times the bottom. The largest, and the second
+    /// when it is at least half as large.
     var movers: [Int] {
+        let range = estimate.learned.range
         let swings = figured.map { place in
             let spread = estimate.lines[place].spread!
-            return (place, swing: (ofWeek(spread.high) ?? 0) * Draws.halfToTwice - (ofWeek(spread.low) ?? 0) / Draws.halfToTwice)
+            return (place, swing: (ofWeek(spread.high) ?? 0) * range.upperBound - (ofWeek(spread.low) ?? 0) * range.lowerBound)
         }.sorted { ($1.swing, $0.0) < ($0.swing, $1.0) }
         return swings.prefix(2).filter { $0.swing * 2 >= swings[0].swing }.map(\.0)
     }

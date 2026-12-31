@@ -3,6 +3,7 @@
 # would read it.
 #
 #   tools/estimate <layout.json> --record <record.json | history.sqlite> [--session "<model> <effort> <tokens of context>"] [--perf]
+#   tools/estimate --score <record.json | history.sqlite>
 #
 # The layout is the JSON that kit/engine/takeoff/ reads. One it refuses is said in a sentence, with exit status 1.
 #
@@ -17,8 +18,13 @@
 # the answer says that they are not known. The store does not say which accounts the person hid, so all are listed. With a
 # record of JSON, --session replaces its session.
 #
+# --score takes no layout. It says how near the engine comes on a record: every launch of agents and every body of work that
+# the record holds, each said again from the thirty days before it, and held against what it took. It reads every run there
+# is, whatever its age, needs no account in the store, and opens it to read only. It prints totals, and no name of anything.
+# Its own text says what each column is. It gives no verdict, because what is good depends on the record.
+#
 # --perf prices twenty lines against 3,000 runs fifty times, the layout's lines and the record's runs repeated until there
-# are enough. Its last line is estimate: pass when the 95th percentile is under 200 ms, or estimate: fail.
+# are enough, and prints what the answer says of the bodies of work in them. Its last line is estimate: pass when the 95th percentile is under 200 ms, or estimate: fail.
 #
 # The tool is the project's target estimate, which the app scheme builds too. This script builds it through the scheme of
 # the same name, in Release, as the app ships, so the time is the time the app pays, into .build/DerivedData beside make

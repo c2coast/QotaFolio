@@ -37,6 +37,9 @@ enum EstimateNumbers {
         return tenths % 10 == 0 ? "\(tenths / 10)" : "\(tenths / 10).\(tenths % 10)"
     }
 
+    /// "0.85", "1.40".
+    static func hundredths(_ value: Double) -> String { String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), value) }
+
     /// "200 thousand tokens".
     static func tokens(_ value: Double) -> String {
         value < 1000 ? "under a thousand tokens" : "\(Whole.points(value / 1000)) thousand tokens"

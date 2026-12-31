@@ -5,7 +5,8 @@ import Foundation
 /// `EstimateOnAccount` turns it into shares of an account's limits, and `EstimateText` says it.
 ///
 /// The whole engine in one place reads: `takeoff/` is what goes in, `rates/` is what the person's record says of agents and
-/// sessions, `price/` is the arithmetic of a line, and `Estimator` puts the three together.
+/// sessions, and how far its past bodies of work fell from that, `price/` is the arithmetic of a line, and `Estimator` puts
+/// the three together. `EstimateScore` says how near all of it comes on a record.
 public struct Estimate: Sendable {
     public let at: Date
     /// The layout, with the lines that the program added.
@@ -13,11 +14,17 @@ public struct Estimate: Sendable {
     /// One for each line, in the layout's order, the added ones last.
     public let lines: [Sized]
     let notCounted: NotCounted
+    /// What past bodies of work say of the level and the range.
+    let learned: Learned
+    /// How many of the bodies that set the range were held by one made that way.
+    let held: Int
+    /// How many times the likely figure each of the draws takes.
+    let misses: [Double]
 
     public struct Sized: Sendable {
         public let line: LineID
         public let basis: Basis
-        /// The work of one agent, at the middle count.
+        /// The work of one agent, at the middle count, with everything in it.
         public let one: [FanOut.Family: Double]?
         /// The work of the line at the middle of each number not known yet. Nil when nothing sizes it.
         public let likely: [FanOut.Family: Double]?
@@ -47,7 +54,8 @@ public struct Estimate: Sendable {
         /// How many agents of the line have ended, when the figure stands on them.
         public let ran: Int
         let usual: UsualAgent?
-        /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs.
+        /// One agent worked out from the usual one, at the highest count. Fewer agents may each have more briefs. The level that
+        /// past bodies of work set, and what is allowed for a size, are in each of its amounts.
         let given: OneAgent?
         /// How many usual agents one is taken as at the middle count, and whether its briefs say so, at any count, and not the
         /// layout's own size.
@@ -61,7 +69,7 @@ public struct Estimate: Sendable {
         let usual: UsualAgent, isEveryModel: Bool
         let session: CallingSession
         let size: Takeoff.Size
-        /// What the session's context adds to one job.
+        /// What the session's context adds to one job. The level and what is allowed for the size are in it, as in `given`.
         let context: Double
         let given: OneAgent
         /// Whether any of what it reads could be measured.

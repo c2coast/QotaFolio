@@ -8,7 +8,7 @@ import Testing
 struct EstimateTextTests {
     static let closing = """
         A usual agent is the mean of your latest at that model and effort, whatever work they were given.
-        The range is from half to twice the likely figure. That width is fixed, and not learned from your own estimates yet.
+        The range is from half to twice the likely figure. That width is fixed, because no past body of work of yours of three agents or more can be held against earlier work yet.
         Percents are at the rate each account has lately counted such work.
         """
 
@@ -117,20 +117,31 @@ struct EstimateTextTests {
         Not counted: any use of the account outside this work.
         Of this estimate, 91% stands on your usual agents and 9% on how your sessions work.
         A usual agent is the mean of your latest at that model and effort, whatever work they were given. Nothing of the work was read.
-        The range is from half to twice the likely figure. That width is fixed, and not learned from your own estimates yet.
+        The range is from half to twice the likely figure. That width is fixed, because no past body of work of yours of three agents or more can be held against earlier work yet.
         Percents are at the rate each account has lately counted such work.
         """)
     }
 
     // MARK: - A part
 
-    /// 1.4 of 0.8036 is 1.12504 units, and three are 3.37512. The session's part, for three agents that report alone, is 0.04 + 0.06 +
-    /// 12 × 0.066 + 0.0138 = 0.9058: 21.2 in a hundred of the whole.
+    /// 1.4 of 0.8036, counted at 0.8, is 0.900032 units, 0.18 percent, and three are 2.700096. The session's part, for three agents that
+    /// report alone, is 0.04 + 0.06 + 12 × 0.066 + 0.0138 = 0.9058: 25.1 in a hundred of the whole. What a usual agent takes is left
+    /// out: beside 0.18 it would show what is allowed for a size.
     @Test func `a size the layout gives, with the usual agent it is of`() throws {
         let said = try EstimateWorld.worked().said(EstimateWorld.layout(EstimateWorld.builders(3, #", "size": {"assumed": 1.4, "why": "Each story has five scenes."}"#)))
         #expect(said.contains("The layout takes each as 1.4 of your usual Opus agent at high: each story has five scenes."
-            + " That usual agent takes about 0.16%: the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters."))
-        #expect(said.contains("Of this estimate, 79% stands on what the layout assumes or does not know yet and 21% on how your sessions work."))
+            + " That comes to about 0.18% each. That usual agent is the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters."))
+        #expect(said.contains("Of this estimate, 75% stands on what the layout assumes or does not know yet and 25% on how your sessions work."))
+        #expect(said.contains("How large an agent is, is the layout's own judgement. Such judgements ran high where they were tested, and the figure allows for that."))
+    }
+
+    /// 10,000 tokens to carry are 0.05 written and 19 × 0.002 read again: 0.088 units, 0.018 percent. With them one agent is 0.8916, 0.18.
+    @Test func `the price of one has all in it, and says what of it is not the usual agent's`() throws {
+        var world = EstimateWorld.worked()
+        world.files["/w/shared.md"] = .file(bytes: 40_000)
+        #expect(try world.said(EstimateWorld.layout(EstimateWorld.builders(7, #", "carries": ["/w/shared.md"]"#))).contains(
+            "Each comes to about 0.18%, counting about 0.018% for what each carries from its start."
+                + " Your usual Opus agent at high takes about 0.16%: the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters."))
     }
 
     @Test func `more briefs than agents, and a type with its count`() throws {
@@ -138,7 +149,7 @@ struct EstimateTextTests {
         world.agents(2, type: "reviewer")
         let two = #", "type": "reviewer", "briefs": [{"text": "a"}, {"text": "b"}, {"text": "c"}, {"text": "d"}]"#
         #expect(try world.said(EstimateWorld.layout(EstimateWorld.builders(2, two))).contains(
-            "Each has 2 briefs, so it is taken as 2 of your usual Opus agent at high. That usual agent takes about 0.16%:"
+            "Each has 2 briefs, so it is taken as 2 of your usual Opus agent at high. That comes to about 0.32% each. That usual agent takes about 0.16%:"
                 + " the mean of the latest 12, leaning to the 2 of them of type reviewer, with 20 requests in about 6 minutes on a brief of 4,000 characters."))
     }
 
@@ -200,18 +211,18 @@ struct EstimateTextTests {
         #expect(said.contains("1. checkers, 0 to 20 Opus agents at high, each checks one build: 1.6%."))
         #expect(said.contains { $0.hasPrefix("Their number is not known yet: 0 to 20, how many findings there are. Each one takes about 0.16%.") })
         #expect(said.contains("What moves the range most: how many checkers there are."))
-        #expect(said.contains("The range is from half to twice the likely figure, and wider where a number is not known yet. That width is fixed, and not learned from your own estimates yet."))
+        #expect(said.contains("The range is from half to twice the likely figure, and wider where a number is not known yet. That width is fixed, because no past body of work of yours of three agents or more can be held against earlier work yet."))
     }
 
-    /// The first case of the page's two ways, 9.1416 units: 1.8 percent. The context adds 0.72 for each job, 0.144 percent.
+    /// The first case of the page's two ways, 7.31328 units: 1.5 percent. The context adds 0.72 × 0.8 for each job, 0.115 percent.
     @Test func `the session's own work, and the same with no word on its size`() throws {
         let itself = { (size: String) in #"{"id": "stories", "does": "draws six stories", "session": {\#(size)}}"# }
         let said = try EstimateWorld.worked().said(EstimateWorld.layout(itself(#""size": {"assumed": 6, "why": "six stories, each like a builder's"}"#)))
-        #expect(said.contains("1. stories, this session, draws six stories: 1.8%."))
+        #expect(said.contains("1. stories, this session, draws six stories: 1.5%."))
         #expect(said.contains("The layout takes it as 6 of your usual Opus agent at high: six stories, each like a builder's."
-            + " That usual agent takes about 0.16%: the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters."
+            + " That usual agent is the mean of the latest 10, with 20 requests in about 6 minutes on a brief of 4,000 characters."
             + " This session holds 200 thousand tokens of context now, where such an agent starts with 20 thousand tokens,"
-            + " and re-reading the difference adds about 0.14% for each such agent's work."))
+            + " and re-reading the difference adds about 0.12% for each such agent's work."))
         #expect(said.contains { $0.hasSuffix("For work that a session does itself, a range like this is not tested.") })
         #expect(try EstimateWorld.worked().said(EstimateWorld.layout(EstimateWorld.builders(), itself("")))
             .contains("3. stories, this session, draws six stories: not known: the layout does not say how large it is."))

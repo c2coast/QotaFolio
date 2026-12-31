@@ -35,13 +35,13 @@ struct EstimateWorld {
         return world
     }
 
-    /// An account whose week reads 5 and resets on Friday, where a point has lately cost 5 units of a model: the week rose a
+    /// An account whose week reads 5, or what is `used`, and resets on Friday, where a point has lately cost 5 units of a model: the week rose a
     /// point from -350 to -300 and another to -250, with 5 units spent in each. The rise at -350 opens the first piece.
-    mutating func account(_ name: String, model: String? = "claude-opus-5-6", resets: Date = friday) {
+    mutating func account(_ name: String, model: String? = "claude-opus-5-6", resets: Date = friday, used: Double = 5) {
         let account = Account(id: AccountID(name), provider: .anthropic, name: name, order: accounts.count, status: .connected, identity: nil)
         accounts.append(account)
         let polls = [(-400.0, 2.0), (-350, 3), (-300, 4), (-250, 5), (-200, 5), (-150, 5), (-100, 5), (-50, 5), (-1, 5)]
-        readings.append(polls.map { SentReading(account: account.id, at: Self.time($0), limits: [.init(kind: .week, used: $1, resets: resets)]) })
+        readings.append(polls.map { SentReading(account: account.id, at: Self.time($0), limits: [.init(kind: .week, used: $1 + used - 5, resets: resets)]) })
         guard let model else { return }
         for minute in [-410.0, -320, -270] { spend.append(SpentMinute(at: Self.time(minute), week: ResetTime(resets), model: model, dollars: 5)) }
     }
@@ -73,6 +73,33 @@ struct EstimateWorld {
                              tokens: Self.units(units), outcome: .answer, session: nil))
     }
 
+    /// Ten agents of Sonnet at high that took a unit each, long before any body, in the older table, which does not say who
+    /// launched them. So Sonnet has a usual agent of 1 unit, and these are in no body of work.
+    mutating func usualSonnet() {
+        for place in 0..<10 { rows.append(Self.sonnet("s\(place)", 1, endedAt: -40_000)) }
+    }
+
+    static func sonnet(_ agent: String, _ units: Double, endedAt end: Double) -> AgentRun {
+        AgentRun(agent: agent, model: "claude-sonnet-5-6", effort: "high", startedAt: time(end - 5), endedAt: time(end), dollars: units)
+    }
+
+    /// A body of work: agents of Sonnet at high that the session `lead` launches at the same moment, each for ten minutes and so
+    /// many units, all of it written by the model. They are of the lead's own conversation, or of another when an agent leads.
+    mutating func body(_ lead: String, at start: Double, taking units: [Double], in conversation: String? = nil) {
+        for one in units {
+            let id = "\(lead)-\(runs.count)"
+            runs.append(Self.run(id, id, .subagent, .launch, parent: lead, in: conversation ?? lead, "claude-sonnet-5-6", "high", type: nil, at: start, minutes: 10, requests: 5,
+                                 context: (20_000, 30_000), tokens: Run.Tokens(input: 0, written5m: 0, written1h: 0, read: 0, output: Int((one * 100_000).rounded())),
+                                 outcome: .answer, session: nil))
+        }
+    }
+
+    /// Ten sessions that each had three agents of Sonnet out at once, which took half of the usual unit.
+    mutating func tenBodiesAtHalf() {
+        usualSonnet()
+        for lead in 0..<10 { body("l\(lead)", at: -20_000, taking: [0.5, 0.5, 0.5]) }
+    }
+
     /// Turns of sessions, of four requests, each of which writes 2,000 tokens to the hour's cache and says 500.
     mutating func turns(_ count: Int) {
         for place in 0..<count {
@@ -86,11 +113,11 @@ struct EstimateWorld {
     static func units(_ units: Double) -> Run.Tokens { Run.Tokens(input: 0, written5m: 0, written1h: 0, read: 0, output: Int((units * 50_000).rounded())) }
 
     static func run(
-        _ turn: String, _ agent: String, _ kind: Run.Kind, _ opened: Run.Opened, parent: String?, _ model: String, _ effort: String, type: String?, at start: Double,
+        _ turn: String, _ agent: String, _ kind: Run.Kind, _ opened: Run.Opened, parent: String?, in conversation: String = "c", _ model: String, _ effort: String, type: String?, at start: Double,
         minutes: Double, requests: Int, context: (Int, Int), tokens: Run.Tokens, outcome: Run.Outcome?, session: (Int, Int)?, background: Bool? = nil,
         briefChars: Int? = nil, answerChars: Int? = nil
     ) -> Run {
-        Run(turn: turn, agent: agent, conversation: "c", parent: parent, kind: kind, type: type, workflow: nil, background: background, opened: opened, whole: true,
+        Run(turn: turn, agent: agent, conversation: conversation, parent: parent, kind: kind, type: type, workflow: nil, background: background, opened: opened, whole: true,
             model: model, effort: effort, startedAt: time(start), endedAt: time(start + minutes), outcome: outcome, requests: requests,
             first: context.0, last: context.1, tokens: tokens, answerChars: answerChars, parentAtStart: session?.0, parentAtEnd: session?.1, briefChars: briefChars)
     }
