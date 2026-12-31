@@ -51,12 +51,14 @@ import Synchronization
     let batteries = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 40, height: 22))
     let bar = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 22), styleMask: .borderless, backing: .buffered, defer: false)
 
-    /// The app launched on a list of these accounts, each connected but those whose sign-in ended.
-    init(accounts: [String] = [], ended: Set<String> = [], hidden: Set<String> = [], keyboard: Bool = true, readable: Bool = true, in scratch: URL) async throws {
+    /// The app launched on a list of these accounts, each connected but those whose sign-in ended. With `usage`, what the
+    /// store holds of them by their names, it is `Afternoon.now` on the app's clock, in London.
+    init(accounts: [String] = [], ended: Set<String> = [], hidden: Set<String> = [], usage: [String: Usage] = [:], keyboard: Bool = true,
+         readable: Bool = true, in scratch: URL) async throws {
         let folder = scratch.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let defaults = UserDefaults(suiteName: folder.appending(path: "defaults").path)!
-        let moment = Date()
+        let moment = usage.isEmpty ? Date() : Afternoon.now
         servers = Servers(codeExpires: moment.addingTimeInterval(900))
         let opened = await UsageRecord.opened(store: folder.appending(path: "history.sqlite"), legacy: .recorded(folder.appending(path: "none")),
                                               now: { moment }, log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
@@ -75,6 +77,7 @@ import Synchronization
         self.catalog = catalog
         let store = ToldStore(on: record, catalog)
         self.store = store
+        for account in catalog.accounts { if let held = usage[account.name] { store.holds(held, of: account.id) } }
         let browser = HeardBrowser(record: record, keyboard: self.keyboard)
         let vault = QotaFolioTokenVault(itemStore: keychain, transport: servers, now: { moment }, sink: catalog, log: nil, revokers: [:])
         let alertPreferences = AlertPreferences(defaults: defaults), appClock = AppClock(saying: moment, at: Date())
@@ -114,6 +117,7 @@ import Synchronization
             content: { [visibility, keyboard, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
                 AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health)
                     .environment(\.appClock, clock)
+                    .environment(\.timeZone, Afternoon.zone)
                     .opening(through: browser)
                     .environment(\.countdown, self?.countdown(in: .panel))
                     .modifier(KeyWindow(place: .panel, keyboard: keyboard)))

@@ -1128,6 +1128,7 @@ targets:
       - tools/signin-places-hand.swift
       - tools/signin-places-reading.swift
       - tools/signin-places-scenes.swift
+      - tools/signin-places-store.swift
       - tools/signin-places-ways.swift
       - tools/signin-places-world.swift
     dependencies:

@@ -10,6 +10,9 @@ import Foundation
         }
         let folder = URL(filePath: CommandLine.arguments[1]), part = CommandLine.arguments.dropFirst(2).first ?? ""
         let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-signin-places-\(UUID().uuidString)")
+        // The panel says its times as a person in London reads them, for this process alone. Set on the views in place of here, the
+        // region gives the menus' items another title.
+        UserDefaults.standard.setVolatileDomain(["AppleLocale": "en_GB"], forName: UserDefaults.argumentDomain)
         MainActor.assumeIsolated {
             _ = NSApplication.shared.setActivationPolicy(.prohibited)
             // The bench presses a button as VoiceOver does, in this process, and SwiftUI gives a view its elements only once
