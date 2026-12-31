@@ -33,18 +33,7 @@ struct NameProviderStep: View {
 
             PreConnectDisclosure()
 
-            // The slot is always here, whether or not it has anything to say: a caption that
-            // appeared out of nothing would move the button under it and grow the glass around it,
-            // for a sentence the person has already read.
-            Label(refusalReason ?? " ", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption)
-                .lineLimit(2, reservesSpace: true)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .opacity(refusalReason == nil ? 0 : 1)
-                .accessibilityHidden(refusalReason == nil)
-                .accessibilityIdentifier(AXIdentifiers.authError)
+            SentenceSlot(holds: SlotSentence(refusal: refusalReason), identifier: AXIdentifiers.authError)
 
             HStack {
                 CancelButton(cancel: cancel)

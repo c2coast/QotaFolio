@@ -12,6 +12,6 @@ nonisolated struct TypedName: Hashable, Sendable {
 
     var canBeSaved: Bool { !trimmed.isEmpty }
 
-    /// What the field lacks. `AccountPromptCaption` shows it, unless it has a refusal to show.
+    /// What the field lacks. `SlotSentence` says when it shows.
     var lacks: String? { canBeSaved ? nil : "Enter an account name." }
 }

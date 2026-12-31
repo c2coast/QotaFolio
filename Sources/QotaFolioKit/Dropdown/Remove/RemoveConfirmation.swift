@@ -37,10 +37,7 @@ public struct RemoveConfirmation: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            AccountPromptCaption(
-                refusalReason: refusalReason,
-                validationReason: nil
-            )
+            SentenceSlot(holds: SlotSentence(refusal: refusalReason), identifier: AXIdentifiers.accountPromptCaption)
 
             HStack {
                 Spacer()

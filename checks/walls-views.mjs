@@ -1,8 +1,8 @@
 import { pure } from "./pure.mjs";
 
 // The walls of what every view of the app leans on, whichever surface draws it: the marks, the identifiers and the voice, and
-// what a surface hands the views in it. walls.mjs takes these rows beside its own. The panel's sizes are the panel's, in
-// app/views/panel/.
+// what a surface hands the views in it, with the slot for a sentence that the panel's questions and a sign-in's form share.
+// walls.mjs takes these rows beside its own. The panel's sizes are the panel's, in app/views/panel/.
 
 // What a view may not reach. The walls of a sign-in's views, in walls-signin.mjs, refuse the same.
 export const window = {
@@ -27,7 +27,7 @@ export const views = [
   {
     folder: "app/views/surface/",
     imports: ["SwiftUI"],
-    importFix: "What a surface hands its views goes through SwiftUI's environment: the app's clock, the app's browser and whether the surface is on screen. It needs nothing else.",
+    importFix: "What a surface hands its views goes through SwiftUI's environment: the app's clock, the app's browser and whether the surface is on screen. The slot for a sentence is handed its words. Neither needs anything else.",
     calls: [...pure("What a surface hands its views"), window],
   },
 ];

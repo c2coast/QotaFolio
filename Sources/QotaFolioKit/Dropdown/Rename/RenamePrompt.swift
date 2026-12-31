@@ -41,10 +41,7 @@ public struct RenamePrompt: View {
                 .focused($nameFocused)
                 .accessibilityIdentifier(AXIdentifiers.renameField)
 
-            AccountPromptCaption(
-                refusalReason: refusalReason,
-                validationReason: name.lacks
-            )
+            SentenceSlot(holds: SlotSentence(refusal: refusalReason, lacks: name.lacks), identifier: AXIdentifiers.accountPromptCaption)
 
             HStack {
                 Spacer()
