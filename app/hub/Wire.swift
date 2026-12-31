@@ -65,7 +65,7 @@ nonisolated struct Wire {
 }
 
 /// What a request asks, by its method and path. The first segment of the path is the protocol's version. The app
-/// reads a post in version 2, as the head of Kit's `Said.swift` says, and `room`, `health` and `deck` in version 1.
+/// reads a post in version 2, as the head of Kit's `Said.swift` says, and `room`, `health`, `deck` and `estimate` in version 1.
 nonisolated enum Question: Equatable {
     /// `POST /v2/session`: a session's post, still to be decoded.
     case session(Data)
@@ -76,6 +76,8 @@ nonisolated enum Question: Equatable {
     /// `POST /v1/deck`, with `say=on`, `say=off`, or no `say`: what a person typed after `/deck` in the session that
     /// asks. Nil when it is none of these.
     case deck(DeckWord?)
+    /// `POST /v1/estimate`: what a laid-out body of work is likely to take, or how a kept estimate stands. Kit's `EstimateAsk` reads the body.
+    case estimate(Data)
     /// A question this app no longer reads, or reads in no version it knows: `POST /v1/session`, the post of
     /// protocol 1, or a path in a version that is neither 1 nor 2.
     case gone
@@ -91,6 +93,7 @@ nonisolated enum Question: Equatable {
         case ("GET", "v1", "room"): self = .room(agent: value("agent"), width: value("width").flatMap { Int($0) }.map { max(1, $0) })
         case ("GET", "v1", "health"): self = .health
         case ("POST", "v1", "deck"): self = .deck(DeckWord(value("say")))
+        case ("POST", "v1", "estimate"): self = .estimate(request.body)
         case ("POST", "v1", "session"): self = .gone
         case (_, let version?, _) where !["v1", "v2"].contains(version) && version.wholeMatch(of: /v[0-9]+/) != nil: self = .gone
         default: self = .unknown
@@ -105,6 +108,14 @@ nonisolated struct Response: Equatable {
     var json = false
 
     static func text(_ body: String, status: Int = 200) -> Response { Response(status: status, body: body) }
+
+    static func estimate(_ answer: EstimateAnswer) -> Response {
+        switch answer {
+        case .said(let text): .text(text)
+        case .refused(let why): .text(why, status: 400)
+        case .failed(let why): .text(why, status: 500)
+        }
+    }
 
     /// The answer to a post: JSON, with sorted keys, as the head of Kit's `Said.swift` says it.
     static func taken(_ taken: Taken, refused: [SessionPost.Refused]) -> Response {
@@ -147,7 +158,7 @@ nonisolated struct Response: Equatable {
     }
 
     var bytes: [UInt8] {
-        let reason = [200: "OK", 400: "Bad Request", 404: "Not Found", 410: "Gone"][status] ?? "Error"
+        let reason = [200: "OK", 400: "Bad Request", 404: "Not Found", 410: "Gone", 500: "Internal Server Error"][status] ?? "Error"
         let type = json ? "application/json" : "text/plain; charset=utf-8"
         let body = Array(body.utf8)
         return Array("HTTP/1.1 \(status) \(reason)\r\ncontent-type: \(type)\r\ncontent-length: \(body.count)\r\n\r\n".utf8) + body

@@ -128,6 +128,38 @@ struct EstimateStoreTests {
         #expect(try await recorder.db.read { try Recorder.estimate(5, $0) } == .some(nil))
     }
 
+    // MARK: - A request, from the store to the store
+
+    static let layout = #"{"layout": {"name": "one job", "lines": [{"id": "builder", "does": "builds it", "agents": {"model": "opus", "effort": "high", "count": {"counted": 1}}}]}}"#
+
+    /// A new store holds no account, so the text says so, and the estimate is kept all the same: work is held in units and not in percent of an account.
+    @Test("A request is answered from the store and kept in it, and one whose write fails is answered without a number")
+    func request() async throws {
+        let recorder = try Recorder(file: try LegacyFolder().store), failures = Failures(), words = TimeWords(timeZone: .gmt, now: t)
+        let ask = try EstimateAsk(json: Data(Self.layout.utf8)), asker = AskingLoop(loop: "c1", session: nil, week: .unknown)
+        func answer(_ ask: EstimateAsk) async -> EstimateAnswer { await recorder.answer(ask, from: asker, hiding: [], words) { failures.add($0) } }
+        guard case .said(let text) = await answer(ask) else { Issue.record("not answered"); return }
+        #expect(text.contains("No Claude account to show") && text.contains("\nThis is estimate 1. "))
+        #expect(try await recorder.db.read { try Recorder.openEstimates($0) }.map(\.loop) == ["c1"])
+        #expect(await answer(try EstimateAsk(json: Data(#"{"number": 7}"#.utf8))) == .refused("No estimate 7 is kept. One that nobody acted on goes after thirty days."))
+        #expect(failures.count == 0)
+
+        // Nothing more can be written, as on a full disk, and everything still reads.
+        try await recorder.db.write { try $0.execute(sql: "CREATE TRIGGER full BEFORE INSERT ON estimate BEGIN SELECT RAISE(FAIL, 'full'); END") }
+        guard case .said(let unkept) = await answer(ask) else { Issue.record("not answered"); return }
+        #expect(unkept.hasSuffix("\nIt could not be kept, so it has no number.") && failures.count == 1)
+        try recorder.close()
+        #expect(await answer(ask) == .failed("QotaFolio's record could not be read, so nothing can be estimated.") && failures.count == 2)
+    }
+
+    /// How many failures the store was told of.
+    final class Failures: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [any Error] = []
+        var count: Int { lock.withLock { all.count } }
+        func add(_ error: any Error) { lock.withLock { all.append(error) } }
+    }
+
     // MARK: - The migration
 
     /// A store at the sixth migration with a row in each table that a read answers from.

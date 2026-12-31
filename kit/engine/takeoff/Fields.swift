@@ -1,7 +1,7 @@
 import Foundation
 
-/// A value of a layout's JSON, as it was written. `JSONSerialization` would hand a `true` over as a number.
-enum JSON: Decodable {
+/// A value of a layout's JSON, or of the request around one, as it was written. `JSONSerialization` would hand a `true` over as a number.
+enum JSON: Decodable, Sendable {
     case object([String: JSON]), array([JSON]), text(String), number(Double), truth(Bool), null
 
     init(from decoder: any Decoder) throws {
@@ -64,6 +64,12 @@ struct Fields {
         return word
     }
 
+    func truth(_ key: String) throws(Refusal) -> Bool? {
+        guard let value = values[key] else { return nil }
+        guard case .truth(let truth) = value else { throw refusal(key, "is neither true nor false", "It is one of the two, in no quotation marks.") }
+        return truth
+    }
+
     func list(_ key: String, _ form: String) throws(Refusal) -> [JSON] {
         guard let value = values[key] else { return [] }
         guard case .array(let list) = value else { throw refusal(key, "is not a list", form) }
@@ -104,7 +110,7 @@ struct Fields {
         return number
     }
 
-    private static func whole(_ value: JSON, most: Int) -> Int? {
+    static func whole(_ value: JSON, most: Int) -> Int? {
         guard case .number(let number) = value, number == number.rounded(), 0...Double(most) ~= number else { return nil }
         return Int(number)
     }

@@ -28,11 +28,13 @@ public final class AppHub {
     /// writes the Health list's text, given the week of each session in the Room, for each `GET /v1/health`. The facts it reads are the main actor's,
     /// so the hub awaits it in a task and its queue never waits for the main actor: the quit stops the hub whatever a
     /// request is doing. `deck` takes what a person typed after `/deck`, with the process that leads his session's
-    /// room, and answers the sentence he reads. It is awaited in the same way.
+    /// room, and answers the sentence he reads. It is awaited in the same way. `estimate` answers a request for an estimate, with who
+    /// asks as the Room knows him. It is awaited off the main actor, because it reads the record and works for a part of a second.
     public init(socket: URL, subsystem: String, posted: @escaping @MainActor @Sendable (SessionWeek) -> Void = { _ in },
                 spent: @escaping @Sendable (Spent) async -> Void,
                 health: (@MainActor @Sendable ([SessionWeek]) -> String)? = nil,
-                deck: (@MainActor @Sendable (DeckWord, ProcessStamp) -> String)? = nil) {
+                deck: (@MainActor @Sendable (DeckWord, ProcessStamp) -> String)? = nil,
+                estimate: (@Sendable (EstimateAsk, AskingLoop?) async -> EstimateAnswer)? = nil) {
         let log = Logger(subsystem: subsystem, category: "hub")
         // Fed in order from the hub's queue, so the newest value is always the newest deck.
         let (decks, told) = AsyncStream.makeStream(of: [Deck].self, bufferingPolicy: .bufferingNewest(1))
@@ -44,7 +46,7 @@ public final class AppHub {
             { @Sendable weeks in await MainActor.run { health(weeks) } }
         }, deck: deck.map { deck in
             { @Sendable word, process in await MainActor.run { deck(word, process) } }
-        })
+        }, estimate: estimate)
         self.log = log
     }
 

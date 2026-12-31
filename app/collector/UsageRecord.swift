@@ -121,6 +121,14 @@ public final class UsageRecord {
         }
     }
 
+    /// Answers a request for an estimate from the store, off the main actor, and keeps what comes of it. The hub's host calls it for each one. What the
+    /// person hid is read from his preferences, which `HiddenAccounts` holds for `qota` too.
+    public nonisolated func estimate(_ ask: EstimateAsk, from asker: AskingLoop?, hiding hidden: Set<AccountID> = HiddenAccounts.ids(in: .standard)) async -> EstimateAnswer {
+        await recorder.answer(ask, from: asker, hiding: hidden, TimeWords(locale: .current, timeZone: .current, now: now())) { [log] error in
+            log.error("The store did not take or give what an estimate needs: \(String(describing: error), privacy: .public)")
+        }
+    }
+
     /// Removes an account's history, its readings, its askings and their answers: from what is published at
     /// the call, whether or not the store then keeps the forgetting, and from the store in the chain. It takes
     /// its place there at the call, so every asking recorded after the call goes in after the forgetting, and it

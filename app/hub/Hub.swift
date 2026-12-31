@@ -5,11 +5,11 @@ import Kit
 
 /// The app's one socket. A Claude Code session posts what its agents are doing to `POST /v2/session`, the whole
 /// Room, and `qota room` and the `room` tool ask `GET /v1/room`, and `qota doctor` asks `GET /v1/health`. A person who types
-/// `/deck` in a session makes it ask `POST /v1/deck`. A post of protocol 1, `POST /v1/session`, is answered
-/// 410, as is a path in a version the app does not read.
+/// `/deck` in a session makes it ask `POST /v1/deck`. What a laid-out body of work is likely to take is asked at
+/// `POST /v1/estimate`. A post of protocol 1, `POST /v1/session`, is answered 410, as is a path in a version the app does not read.
 /// The hub frames the HTTP, learns the caller's process from the kernel, fills a post with what only the kernel says of
 /// that process, its command line (`ClaudeFlags`) and its start, watches that process end, and hands Kit's `Room` plain
-/// values: the post, the process, its ancestors and the time on the Mac's clock. The Room's rules, its text and its decks are Kit's. Nothing is written but the socket's file.
+/// values: the post, the process, its ancestors and the time on the Mac's clock. The Room's rules, its text and its decks are Kit's. The hub writes nothing but the socket's file: what a request for an estimate reads and keeps is its host's.
 ///
 /// It tells its host what each post it takes spent and the runs it says, as Kit's `Room` reads them from the post.
 /// It tells its host of every change of the Room, with the newest deck of every session: a post it takes, a
@@ -41,6 +41,8 @@ public actor Hub {
     /// Turns the Deck of the session in a process as a person's word says, and answers the sentence he reads. The app
     /// owns whether a Deck may show, and the hub carries the word and the sentence. Awaited as `health` is.
     private let deck: (@Sendable (DeckWord, ProcessStamp) async -> String)?
+    /// Answers a request for an estimate, given who asks. Awaited as `health` is.
+    private let estimate: (@Sendable (EstimateAsk, AskingLoop?) async -> EstimateAnswer)?
     private var room = Room()
     /// The decks the host was last told of.
     private var decks = Decks()
@@ -66,7 +68,8 @@ public actor Hub {
     /// made again, one that comes, and one that leaves. Each call holds every session's deck, so a reader that misses one loses nothing. Without it the hub makes no deck. `health` is awaited in a task
     /// for each `GET /v1/health`, with the week of each session at the time of the ask, and without it the hub answers
     /// 404 as to a question it does not know. `deck` is awaited in the same way for each `POST /v1/deck` that says a word
-    /// of `/deck`'s, with the process that leads the caller's room, or the caller's own when it holds no seat. The
+    /// of `/deck`'s, with the process that leads the caller's room, or the caller's own when it holds no seat. `estimate` is awaited so too for each
+    /// `POST /v1/estimate` that reads, with the loop that asks, or nil when no session is known to. The
     /// connection answers its requests in order: one that comes while an answer of the host is awaited is held until
     /// that answer is written. A connection that ended meanwhile is written nothing.
     public init(
@@ -78,7 +81,8 @@ public actor Hub {
         refused: (@Sendable (SessionPost.Refused) -> Void)? = nil,
         changed: (@Sendable ([Deck]) -> Void)? = nil,
         health: (@Sendable ([SessionWeek]) async -> String)? = nil,
-        deck: (@Sendable (DeckWord, ProcessStamp) async -> String)? = nil
+        deck: (@Sendable (DeckWord, ProcessStamp) async -> String)? = nil,
+        estimate: (@Sendable (EstimateAsk, AskingLoop?) async -> EstimateAnswer)? = nil
     ) {
         self.posted = posted
         self.spent = spent
@@ -86,6 +90,7 @@ public actor Hub {
         self.changed = changed
         self.health = health
         self.deck = deck
+        self.estimate = estimate
         self.socket = socket
         self.clock = clock
         self.zone = zone
@@ -192,10 +197,10 @@ public actor Hub {
         }
     }
 
-    /// The hub's answer to a request: its own, or the text its host writes, which is awaited.
+    /// The hub's answer to a request: its own, or what its host answers, which is awaited.
     private enum Answer {
         case now(Response)
-        case awaited(@Sendable () async -> String)
+        case awaited(@Sendable () async -> Response)
     }
 
     /// Answers a request at once, except one its host answers, which is awaited off the hub's queue and written when it
@@ -205,12 +210,12 @@ public actor Hub {
         switch answer(request, from: connection.pid) {
         case .now(let response):
             send(response, on: connection)
-        case .awaited(let text):
+        case .awaited(let response):
             connection.awaiting = true
             let (fd, serial) = (connection.fd, connection.serial)
             Task { [weak self] in
-                let body = await text()
-                await self?.deliver(.text(body), toFd: fd, serial: serial)
+                let response = await response()
+                await self?.deliver(response, toFd: fd, serial: serial)
             }
         }
     }
@@ -251,14 +256,22 @@ public actor Hub {
             return .now(.text(room.text(for: ProcessTable.ancestors(of: pid), agent: agent, width: width, at: clock(), zone: zone)))
         case .health:
             guard let health else { return unknown() }
-            return .awaited { [weeks = room.weeks] in await health(weeks) }
+            return .awaited { [weeks = room.weeks] in .text(await health(weeks)) }
         case .deck(let word):
             guard let deck else { return unknown() }
             guard let word else { return .now(.text(DeckWord.usage)) }
             guard let process = room.lead(of: pid) ?? ProcessTable.stamp(of: pid) else {
                 return .now(.text("The process that asked has ended.\n", status: 400))
             }
-            return .awaited { await deck(word, process) }
+            return .awaited { .text(await deck(word, process)) }
+        case .estimate(let body):
+            guard let estimate else { return unknown() }
+            do {
+                let ask = try EstimateAsk(json: body), asker = try room.asker(for: ProcessTable.ancestors(of: pid), agent: ask.agent)
+                return .awaited { .estimate(await estimate(ask, asker)) }
+            } catch {
+                return .now(.estimate(.refused("\(error)")))
+            }
         case .gone:
             return .now(.text("QotaFolio reads POST /v2/session and GET /v1/room.\n", status: 410))
         case .unknown:

@@ -14,6 +14,8 @@ import Foundation
 /// one is a `KeptEstimate`, `EstimateWork` finds the runs that are its work, and `EstimateReading` says it anew while they run.
 /// When they have ended it lies beside what they took, which `EstimateAccount` holds. An `EstimateRow` is the two as the app's record keeps them, and the next
 /// estimates learn from those whose work was said to be over.
+///
+/// The app asks all of this in one place: `EstimateAsk` reads a request, and `EstimateDesk` answers it from what the record holds and says what the record is to keep.
 public struct Estimate: Sendable {
     public let at: Date
     /// The layout, with the lines that the program added.

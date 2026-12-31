@@ -12,6 +12,47 @@ import Kit
 /// Two requests can work out one row at once. So what a row took is written only where the word that its work is over still stands as it was when that was worked
 /// out, and an older one that lands over a newer one is put right by the next request.
 nonisolated extension Recorder {
+    /// Answers a request for an estimate from what the store holds, and keeps what comes of it: Kit's `EstimateDesk` works both out. The app and `tools/hub` both ask here.
+    ///
+    /// It never runs where its caller does, because the reading and the arithmetic take a part of a second. A write that fails costs the request its number and not its answer.
+    ///
+    /// - `hidden`: the accounts that the person hid. They are not listed.
+    /// - `words`: the moment, and how the person reads a time.
+    /// - `failed`: told why the store was not read, or not written.
+    @concurrent
+    public func answer(_ ask: EstimateAsk, from asker: AskingLoop?, hiding hidden: Set<AccountID>, _ words: TimeWords, failed: @Sendable (any Error) -> Void) async -> EstimateAnswer {
+        let desk: EstimateDesk
+        do {
+            desk = EstimateDesk(ask, from: asker, try await books(for: ask, hiding: hidden, at: words.now), words)
+        } catch {
+            failed(error)
+            return .unread
+        }
+        guard !desk.hasNothingToWrite else { return desk.answer([]) }
+        do {
+            let loop = asker?.loop ?? ""
+            return desk.answer(try await write(EstimateWrite(word: desk.word, rows: desk.rows, new: desk.new.map { (loop, $0) })))
+        } catch {
+            failed(error)
+            return desk.answer(nil)
+        }
+    }
+
+    private func books(for ask: EstimateAsk, hiding hidden: Set<AccountID>, at now: Date) async throws -> EstimateBooks {
+        let since = now.addingTimeInterval(-WorkRecord.window), accounts: [Account] = switch try await self.accounts() {
+        case .held(let accounts): accounts
+        case .neverHeld: []
+        case .migrationUnsettled(let why): throw Refused(description: why)
+        }
+        let (readings, askings) = (try await recentReadings(), try await newestAskings()), number = ask.number
+        let (record, runs) = (try await work(since: since), try await runs(since: since))
+        let (open, taught, named) = try await db.read { db in
+            (try Self.openEstimates(db), try Self.taughtEstimates(EstimateBooks.mostTaught, db), try number.flatMap { try Self.estimate($0, db) })
+        }
+        return EstimateBooks(accounts: accounts.filter { !hidden.contains($0.id) }, hidden: accounts.filter { hidden.contains($0.id) }, readings: readings, askings: askings,
+                             record: record, runs: runs, open: open, taught: taught, named: named)
+    }
+
     /// What one request changes. All of it is written or none.
     struct EstimateWrite {
         /// The word that the work of an estimate is over, or nil to take it back, with the number of the estimate.

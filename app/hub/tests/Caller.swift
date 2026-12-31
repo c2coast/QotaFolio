@@ -67,7 +67,7 @@ func withHub(
     at now: Int64, running: Bool = false, posted: (@Sendable (SessionWeek) -> Void)? = nil, spent: @escaping @Sendable (Spent) -> Void = { _ in },
     refused: (@Sendable (SessionPost.Refused) -> Void)? = nil, changed: (@Sendable ([Deck]) -> Void)? = nil,
     health: (@Sendable ([SessionWeek]) async -> String)? = nil, deck: (@Sendable (DeckWord, ProcessStamp) async -> String)? = nil,
-    _ body: (Hub, URL) async throws -> Void
+    estimate: (@Sendable (EstimateAsk, AskingLoop?) async -> EstimateAnswer)? = nil, _ body: (Hub, URL) async throws -> Void
 ) async throws {
     let folder = Scratch.place("hub")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -80,7 +80,7 @@ func withHub(
         clock = { now }
     }
     let hub = Hub(socket: socket, clock: clock, zone: TimeZone(identifier: "UTC")!, posted: posted, spent: spent, refused: refused, changed: changed,
-                  health: health, deck: deck)
+                  health: health, deck: deck, estimate: estimate)
     do {
         try await hub.start()
         try await body(hub, socket)

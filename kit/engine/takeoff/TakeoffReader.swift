@@ -2,7 +2,8 @@ import Foundation
 
 /// The one reader of a layout's JSON. It refuses the whole layout at the first thing it cannot read as written, in a
 /// sentence that names the line and the field and one that gives the form, and it guesses nothing. A field it does not
-/// know is refused too: Claude Code checks no tool's input, and a misspelled `returns` would be lost without a word.
+/// know is refused too: Claude Code checks no tool's input, and a misspelled `returns` would be lost without a word. `EstimateAsk` reads the request
+/// around a layout in the same way.
 extension Takeoff {
     /// Why a layout is not read, and what the field looks like.
     public struct Refusal: Error, Equatable, CustomStringConvertible {
@@ -14,6 +15,11 @@ extension Takeoff {
         guard let value = try? JSONDecoder().decode(JSON.self, from: json) else {
             throw Refusal("The layout is not JSON. \(Self.form)")
         }
+        try self.init(value)
+    }
+
+    /// One that a request holds.
+    init(_ value: JSON) throws(Refusal) {
         guard case .object(let object) = value else { throw Refusal("The layout is not an object. \(Self.form)") }
         let fields = Fields(at: "The layout", object)
         try fields.know(["name", "source", "leftOut", "lines"])

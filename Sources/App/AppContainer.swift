@@ -35,7 +35,8 @@ final class AppContainer {
                          },
                          spent: { [record = runtime.record] in await record?.keep($0) },
                          health: { health.text(weeks: $0) },
-                         deck: runtime.deckSwitch.allowedHere ? runtime.deckSwitch.press : nil)
+                         deck: runtime.deckSwitch.allowedHere ? runtime.deckSwitch.press : nil,
+                         estimate: { [record = runtime.record] in await record?.estimate($0, from: $1) ?? .noRecord })
         self.hub = hub
         // The panel's first steps and Settings' Health list read the same lines, with the Room's weeks. A press of
         // Connect makes the link, and the board reads the lines again at once, so the line says what the press did.
