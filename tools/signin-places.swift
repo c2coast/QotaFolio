@@ -10,6 +10,9 @@ import Foundation
         }
         let folder = URL(filePath: CommandLine.arguments[1]), part = CommandLine.arguments.dropFirst(2).first ?? ""
         let scratch = FileManager.default.temporaryDirectory.appending(path: "qf-signin-places-\(UUID().uuidString)")
+        // This process alone has the region of a person in the United Kingdom, whatever the Mac's is, and the panel says its times by
+        // it.
+        UserDefaults.standard.setVolatileDomain(["AppleLocale": "en_GB"], forName: UserDefaults.argumentDomain)
         MainActor.assumeIsolated {
             _ = NSApplication.shared.setActivationPolicy(.prohibited)
             // The bench presses a button as VoiceOver does, in this process, and SwiftUI gives a view its elements only once
@@ -17,7 +20,7 @@ import Foundation
             _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetEnhancedUserInterfaceAttribute:"), with: true as NSNumber)
         }
         Task { @MainActor in
-            let failed = await write(wholeSignIns + handbacks + handbacksToAPanelAway + batteriesAtAFailedStep + openingsOverAFailureOnSettings + waysOutOfThePanel + waysOutOfTheSheet + quits + theRest + accountActions,
+            let failed = await write(wholeSignIns + handbacks + handbacksToAPanelAway + batteriesAtAFailedStep + openingsOverAFailureOnSettings + waysOutOfThePanel + waysOutOfTheSheet + quits + theRest + accountActions + inThePanel,
                                      with: part, into: folder, scratch: scratch)
             try? FileManager.default.removeItem(at: scratch)
             exit(failed == 0 ? 0 : 1)

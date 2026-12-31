@@ -31,6 +31,10 @@ import Synchronization
     let store: ToldStore
     let uninstall = SetUninstall()
     let visibility = SetVisibility()
+    /// Where macOS put the batteries, as the status item would say it.
+    let batteriesAre = SetPlacement()
+    /// The person's choice of light or dark, on Settings.
+    let appearance: AppearancePreferences
     private(set) var controller: MenuBarPanelController<AnyView>!
     private(set) var presenter: SettingsWindowPresenter!
 
@@ -46,22 +50,29 @@ import Synchronization
     private(set) var here: (id: Int, handler: (NSEvent) -> NSEvent?)?
     private(set) var elsewhere: (id: Int, handler: (NSEvent) -> Void)?
     private var watches = 0
+    /// Whether an element is written with the whole of its value and with what describes the value, and a menu's item with its
+    /// checkmark. The `open-panel-` scenarios ask for it. The others keep the first 160 characters and neither.
+    var writesAll = false
     private var updateWaits = false
-    /// The batteries' button, in a window of its own that no screen shows.
+    /// The batteries' button, in a window of its own that no screen shows and that is wider than the button, so that a click can
+    /// be in the window and beside the button.
     let batteries = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 40, height: 22))
-    let bar = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 22), styleMask: .borderless, backing: .buffered, defer: false)
+    let bar = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 22), styleMask: .borderless, backing: .buffered, defer: false)
 
-    /// The app launched on a list of these accounts, each connected but those whose sign-in ended.
-    init(accounts: [String] = [], ended: Set<String> = [], hidden: Set<String> = [], keyboard: Bool = true, readable: Bool = true, in scratch: URL) async throws {
+    /// The app launched on a list of these accounts, each connected but those whose sign-in ended. With `usage`, which is what
+    /// the store holds of each account by name, the app's clock says `Afternoon.now`.
+    init(accounts: [String] = [], ended: Set<String> = [], hidden: Set<String> = [], usage: [String: Usage] = [:], keyboard: Bool = true,
+         readable: Bool = true, in scratch: URL) async throws {
         let folder = scratch.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let defaults = UserDefaults(suiteName: folder.appending(path: "defaults").path)!
-        let moment = Date()
+        let moment = usage.isEmpty ? Date() : Afternoon.now
         servers = Servers(codeExpires: moment.addingTimeInterval(900))
         let opened = await UsageRecord.opened(store: folder.appending(path: "history.sqlite"), legacy: .recorded(folder.appending(path: "none")),
                                               now: { moment }, log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
         recorder = readable ? opened?.recorder : nil
         density = CardDensityChoice(defaults: defaults)
+        appearance = AppearancePreferences(defaults: defaults)
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
         for (order, name) in accounts.enumerated() {
@@ -75,6 +86,7 @@ import Synchronization
         self.catalog = catalog
         let store = ToldStore(on: record, catalog)
         self.store = store
+        for account in catalog.accounts { if let held = usage[account.name] { store.holds(held, of: account.id) } }
         let browser = HeardBrowser(record: record, keyboard: self.keyboard)
         let vault = QotaFolioTokenVault(itemStore: keychain, transport: servers, now: { moment }, sink: catalog, log: nil, revokers: [:])
         let alertPreferences = AlertPreferences(defaults: defaults), appClock = AppClock(saying: moment, at: Date())
@@ -92,7 +104,7 @@ import Synchronization
             },
             browser: browser, monotonic: clock, log: Unheard(),
             makeIdentitySource: { [identity] _ in identity })
-        bar.contentView = batteries
+        bar.contentView?.addSubview(batteries)
         AccessibilityAnnouncer.voice = Voice(
             announce: { [record] in record.draws("voice.announce(\($0))", in: record.reading) },
             layoutChanged: { [record] in record.draws("voice.layoutChanged()", in: record.reading) },
@@ -110,10 +122,13 @@ import Synchronization
         controllerFlow = flow(of: "the panel's controller")
         controller = MenuBarPanelController(
             catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(),
-            onPanelShown: {}, openSettings: { [weak self] in self?.presenter.present() },
-            content: { [visibility, keyboard, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
-                AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health)
+            onPanelShown: { [record] in record.call("the panel's controller says onPanelShown(), at which the app draws its batteries again") },
+            openSettings: { [weak self] in self?.presenter.present() },
+            content: { [visibility, keyboard, batteriesAre, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
+                AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health,
+                                         menuBarPlacement: { batteriesAre.now })
                     .environment(\.appClock, clock)
+                    .environment(\.timeZone, Afternoon.zone)
                     .opening(through: browser)
                     .environment(\.countdown, self?.countdown(in: .panel))
                     .modifier(KeyWindow(place: .panel, keyboard: keyboard)))
@@ -122,9 +137,10 @@ import Synchronization
         presenter = SettingsWindowPresenter(
             updater: StageUpdater(say: { _ in }), launchAtLogin: StageLoginItem(), catalog: catalog, addFlow: settingsFlow,
             visibility: visibility, uninstall: uninstall, alertPreferences: alertPreferences, alerts: alerts,
-            panelShortcut: GlobalShortcutStore(defaults: defaults, center: HotKeyCenter()), appearance: AppearancePreferences(defaults: defaults),
+            panelShortcut: GlobalShortcutStore(defaults: defaults, center: HotKeyCenter()), appearance: appearance,
             stripShows: StripPreferences(defaults: defaults), deck: DeckSwitch(defaults: defaults, stamp: { _ in nil }), health: health,
             clock: clock, browser: browser, mac: settingsMac(clock: clock, browser: browser))
+        controller.appearanceSource = { [weak appearance] in appearance?.nsAppearance }
         presenter.initialTab = .accounts
         presenter.panel = controller
     }
@@ -254,6 +270,11 @@ private final class Pages: Sendable {
     private let all = Mutex<[ReturnPage]>([])
     var newest: ReturnPage { all.withLock { $0.last! } }
     func next() -> ReturnPage { all.withLock { $0.append(ReturnPage()); return $0.last! } }
+}
+
+/// Where macOS put the batteries, as the scenario sets it.
+@MainActor @Observable final class SetPlacement {
+    var now = MenuBarPlacement.placed
 }
 
 /// Uninstall, at the state the scenario sets.

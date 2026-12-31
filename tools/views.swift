@@ -352,27 +352,10 @@ enum Scratch {
 
 @main
 enum ViewsTool {
-    /// The panel's two flags, taken out of the arguments wherever they stand.
-    private static func form(from arguments: inout [String]) throws -> PanelForm {
-        var form = PanelForm()
-        if let at = arguments.firstIndex(of: "--compact") {
-            arguments.remove(at: at)
-            form.density = .compact
-        }
-        if let at = arguments.firstIndex(of: "--open") {
-            guard arguments.indices.contains(at + 1), let n = Int(arguments[at + 1]), n > 0 else { throw Usage(says: "--open takes a card's number, from 1") }
-            arguments.removeSubrange(at...(at + 1))
-            form.opened = n
-        }
-        if let unknown = arguments.first(where: { $0.hasPrefix("--") }) { throw Usage(says: "there is no flag \(unknown)") }
-        if form.name != PanelForm().name, arguments.first != PictureSet.panel.rawValue { throw Usage(says: "--compact and --open are for the set panel") }
-        return form
-    }
-
     static func main() {
         var arguments = Array(CommandLine.arguments.dropFirst())
         let form: PanelForm
-        do { form = try self.form(from: &arguments) } catch {
+        do { form = try PanelForm(from: &arguments) } catch {
             FileHandle.standardError.write(Data("views: \(error)\n".utf8))
             exit(64)
         }

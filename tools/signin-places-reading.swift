@@ -26,9 +26,11 @@ extension Bench {
             let title = words(of: element, #selector(NSAccessibilityProtocol.accessibilityTitle))
             let hint = words(of: element, #selector(NSAccessibilityProtocol.accessibilityHelp))
             let value = words(of: element, #selector(NSAccessibilityProtocol.accessibilityValue))
+            let described = writesAll ? words(of: element, #selector(NSAccessibilityProtocol.accessibilityValueDescription)) : ""
             // The scrolling is the list's length and place, and no word of the app's.
-            guard !role.contains("Scroll"), role != "AXValueIndicator", !(id + label + title + hint + value).isEmpty || !actions.isEmpty else { continue }
-            record.stands("\(role) id=\(named(id)) label=\(label) title=\(title) hint=\(hint) value=\(value.prefix(160)) "
+            guard !role.contains("Scroll"), role != "AXValueIndicator", !(id + label + title + hint + value + described).isEmpty || !actions.isEmpty else { continue }
+            record.stands("\(role) id=\(named(id)) label=\(label) title=\(title) hint=\(hint) value=\(value.prefix(writesAll ? .max : 160)) "
+                + (described.isEmpty ? "" : "described=\(described) ")
                 + "\(isEnabled(element) ? "on" : "DIM") actions=\(actions)")
         }
     }
@@ -89,13 +91,13 @@ extension Bench {
         }
     }
 
-    private func write(_ menu: NSMenu) {
+    func write(_ menu: NSMenu) {
         for item in menu.items {
             guard !item.isSeparatorItem else { record.stands("  menu ----"); continue }
             let title = "'\(item.title)'" + (item.attributedTitle.map { " attributed=\($0.string)" } ?? "")
             let image = item.image.map { "\(String(describing: $0.accessibilityDescription)) \($0.name() ?? "") \(symbol(of: $0))" } ?? "none"
             record.stands("  menu \(title) image=\(image) \(item.isEnabled ? "on" : "DIM") key=\(item.keyEquivalent) "
-                + "id=\(named(item.accessibilityIdentifier())) tip=\(item.toolTip ?? "")")
+                + "id=\(named(item.accessibilityIdentifier())) tip=\(item.toolTip ?? "")\(writesAll && item.state == .on ? " checked" : "")")
         }
     }
 

@@ -135,37 +135,6 @@ struct KeyWindow: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.appearsActive, keyboard.isIn(place)) }
 }
 
-/// The polling, which on the bench is only told whether the panel shows.
-@MainActor @Observable final class ToldStore: AccountsStoring {
-    @ObservationIgnored private let record: Record
-    @ObservationIgnored private let catalog: any AccountCataloging
-    private var visible = false
-    /// The panel's views read it, and so does the rule of when an update waits, which speaks no word.
-    var isPanelVisible: Bool {
-        record.reading = .panel
-        return visible
-    }
-    init(on record: Record, _ catalog: any AccountCataloging) { (self.record, self.catalog) = (record, catalog) }
-
-    func setPanelVisible(_ visible: Bool) {
-        record.call("store.setPanelVisible(\(visible))")
-        guard visible != self.visible else { return }
-        self.visible = visible
-    }
-
-    var hasAccount: Bool { !catalog.accounts.isEmpty }
-    let manualRefresh: ManualRefreshActivity? = nil
-    let readings: AccountReadings = [:]
-    let askings: AccountAskings = [:]
-    func start() {}
-    func stop() {}
-    func reconcile(accounts: [Account], reauthenticated: [AccountID: CredentialRevision]) {}
-    func forgetHistory(_ id: AccountID, after: @escaping @MainActor @Sendable () async -> Void, then: @escaping @MainActor () -> Void) {}
-    func reportWork(on accounts: Set<AccountID>) {}
-    func requestRefreshAll() {}
-    func requestRefresh(_ id: AccountID) {}
-}
-
 /// Waits, a millisecond at a time, until it holds, or until the one who waits is cancelled.
 func waits(until holds: () -> Bool) async throws {
     while !holds() { try await Task.sleep(for: .milliseconds(1)) }
@@ -177,7 +146,8 @@ struct HeardBrowser: BrowserOpening {
     let keyboard: Keyboard
 
     func open(_ url: URL) async -> Bool {
-        await record.call("browser.open(\(url.host() ?? "?")\(url.path()))")
+        // A pane of System Settings has an address with no host, and is written whole.
+        await record.call("browser.open(\(url.host().map { $0 + url.path() } ?? url.absoluteString))")
         await MainActor.run { keyboard.place = nil }
         return true
     }

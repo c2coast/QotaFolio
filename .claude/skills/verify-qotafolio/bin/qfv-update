@@ -52,8 +52,9 @@ qfv room --link does; the plugin's checks hold the same way. With --locked the g
 says so.
 
 It removes the lane's preferences, support folder, caches and HTTP storage before and after, the scratch folder, and
-the LaunchServices records of the scratch copies, the privacy record of any prompt the run caused, and stops every
-process it started. The last line starts with
+the LaunchServices records of the scratch copies, and stops every process it started. A run that opened the app also
+takes the lane's jobs out of launchd and resets the privacy record of any prompt it caused; a dry run opens none and
+does neither. The last line starts with
 `update: pass`, `update: fail`, or `update: not tried` when the gate could not run: on a locked screen, or with no
 room in the menu bar for N's status item. Every check that ran must still hold. The exit status is 0, 1 or 3.
 """
@@ -646,12 +647,16 @@ def cleanup():
         open(f"{evidence}/unified.log", "w").write(log.stdout)
     for path in lsregistered():
         run(LSREGISTER, "-u", path)
-    jobs = [l.split()[-1] for l in run("/bin/launchctl", "list").stdout.splitlines() if BUNDLE_ID in l]
-    for job in jobs:
-        run("/bin/launchctl", "remove", job)
-    for service in asked(begun):
-        run("/usr/bin/tccutil", "reset", service, BUNDLE_ID)
-        say(f"    the lane's record for {service}, which the run's prompt made, is reset")
+    jobs = []
+    if not DRY:
+        # A dry run opened no app, so launchd holds no job of its own and macOS was asked nothing for it. It runs with
+        # nobody's word, and so it touches neither launchd nor his privacy settings.
+        jobs = [l.split()[-1] for l in run("/bin/launchctl", "list").stdout.splitlines() if BUNDLE_ID in l]
+        for job in jobs:
+            run("/bin/launchctl", "remove", job)
+        for service in asked(begun):
+            run("/usr/bin/tccutil", "reset", service, BUNDLE_ID)
+            say(f"    the lane's record for {service}, which the run's prompt made, is reset")
     if os.path.exists(STDOUT):
         shutil.copy(STDOUT, f"{evidence}/n.stdout")
     clear_lane()

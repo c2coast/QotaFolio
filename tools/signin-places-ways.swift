@@ -259,10 +259,13 @@ enum Way: String, CaseIterable {
         try await $0.approvesInBrowser()
         try await $0.finishes()
     },
-    Scene(name: "panel-with-the-batteries-refused-by-macos", start: "The list is empty. macOS did not put the batteries on the menu bar, so the panel opens under its middle.") { bench in
+    // The app opens the panel in the middle only while macOS hides the batteries, so he has none to press. The shortcut puts
+    // the panel away, by the call that is here.
+    Scene(name: "panel-with-the-batteries-refused-by-macos", start: "The list is empty. macOS did not put the batteries on the menu bar, so the panel opens under its middle.",
+          before: { $0.batteriesAre.now = .hiddenByMenuBarSettings }) { bench in
         try await bench.happens("He opens QotaFolio a second time, which shows the panel.") { bench.controller.showUnanchored(from: bench.batteries) }
         try await Step.browser.comes(to: bench, in: .panel)
-        try await bench.pressesBatteries()
+        try await bench.happens("He presses the panel's shortcut.") { bench.controller.hide(reason: .statusItemToggle) }
         try await bench.approvesInBrowser()
     },
 ]

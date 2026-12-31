@@ -91,8 +91,9 @@ extension Bench {
         return "something else: \(elements.map(label).filter { !$0.isEmpty }.prefix(4))"
     }
 
+    /// Presses the first element with this identifier or, where a control has none of its own, with this label.
     private func press(_ id: String, in place: Place) throws {
-        guard let element = try elements(place).first(where: { identifier($0) == id }) else { throw NotDone("\(id) is not in \(place.rawValue)") }
+        guard let element = try elements(place).first(where: { identifier($0) == id || label($0) == id }) else { throw NotDone("\(id) is not in \(place.rawValue)") }
         guard element.accessibilityPerformPress?() == true else { throw NotDone("\(id) in \(place.rawValue) did not take the press") }
     }
 
@@ -208,8 +209,8 @@ extension Bench {
         }
     }
 
-    private func mouse(in window: NSWindow) -> NSEvent {
-        NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 5, y: 5), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+    func mouse(in window: NSWindow, at point: NSPoint = NSPoint(x: 5, y: 5), _ button: NSEvent.EventType = .leftMouseDown) -> NSEvent {
+        NSEvent.mouseEvent(with: button, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
                            context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
     }
 

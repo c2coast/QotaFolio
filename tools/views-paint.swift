@@ -22,6 +22,9 @@ final class UnseenWindow: NSWindow {
 /// The same for the menu bar's panel, with `MenuBarPanel`'s own style.
 final class UnseenPanel: NSPanel {
     override var isKeyWindow: Bool { true }
+    /// Whether it says that it is on screen, which AppKit asks before it makes a window higher.
+    var isSaidToBeVisible = false
+    override var isVisible: Bool { isSaidToBeVisible || super.isVisible }
     private let editor = OwnFieldEditor()
     override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
         editor.instead(of: super.fieldEditor(createFlag, for: object))

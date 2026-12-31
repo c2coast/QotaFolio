@@ -1,15 +1,18 @@
 #!/bin/bash
-# What the app calls when a sign-in shows, gives way and comes forward, and what each menu and VoiceOver offer for an
-# account and what comes of it, written down for each of about 160 scenarios, with no window on screen.
+# What the app calls when a sign-in shows, gives way and comes forward, what each menu and VoiceOver offer for an account
+# and what comes of it, and what comes of what a person does in the open panel, written down for each of about 175
+# scenarios, with no window on screen.
 #
 #   tools/signin-places <folder> [<part of a scenario's name>]
 #
 # It proves a change of where a sign-in shows: whether it is in the panel or on Settings' sheet, which of the two gives way
 # and which comes forward. The rules are values with tests, in app/views/signin/place/. This shows that the panel's
 # controller, Settings' presenter and the views carry them out, which no picture and no test does. And it proves a change of
-# the panel's or Settings' views that must leave the menus and what VoiceOver finds as they were. It keeps no record of its
-# own and judges nothing. Its files are compared between two commits: write them on the commit before the change and again
-# on the change, into two folders, and read what differs.
+# the panel's or Settings' views that must leave the menus and what VoiceOver finds as they were. It proves a change of the
+# open panel too: what a card, its Retry, the footer, a Refresh and its numbers, the row about hidden batteries and each way out
+# of the panel come to, and what the panel's window is. It keeps no record of its own and judges nothing. Its files are
+# compared between two commits: write them on the commit before the change and again on the change, into two folders, and read
+# what differs. They depend on the version of macOS and its language, so make both runs on one Mac on one day.
 #
 #   tools/signin-places /tmp/before     on the commit before
 #   tools/signin-places /tmp/after && diff -r /tmp/before /tmp/after
@@ -34,17 +37,42 @@
 #   accounts-looked-at-on-a-full-list
 #   accounts-looked-at-on-an-empty-list
 #
+# The scenarios whose names begin with open-panel- are what else a person does in the panel, and `open-panel-` writes these
+# alone. Those with accounts begin on Thursday, 17 December 2026, at five past two in London, with five: one that reads well,
+# one that is hidden, one whose provider could not be reached, one whose setup is broken and one that waits for its first
+# reading. An element has the whole of its value there and what describes it, and a menu's item its checkmark. A card opens
+# here by VoiceOver's press. The app also opens it by a tap, which is another line of its code and needs a real click:
+#
+#   open-panel-a-card-opened-another-in-its-place-and-closed      what a card with numbers says, at rest and opened
+#   open-panel-a-line-opened-and-closed                           the same with Compact Cards on
+#   open-panel-a-card-left-open-as-he-leaves-whose-account-is-asked-about-and-then-hidden   what keeps it open and what closes it
+#   open-panel-retry-and-open-settings-pressed-on-a-card          the two buttons that a card can offer beside Sign In…
+#   open-panel-retry-and-open-settings-pressed-on-a-line
+#   open-panel-compact-cards-pressed-and-chosen-and-settings-chosen   the footer's button and its menu
+#   open-panel-refresh-now-chosen-and-waited-for                  what the menu says meanwhile, what is said at the end, and the
+#                                                                 new numbers on the cards, for an account with none or a failure too
+#   open-panel-a-refresh-that-ended-while-the-panel-was-away      when its end is said later and when it is not
+#   open-panel-with-no-account-while-settings-signs-in            "Add your first account…", which then does nothing
+#   open-panel-a-list-that-cannot-be-read                         its words and Open Settings
+#   open-panel-the-batteries-hidden-by-macos                      the row that says so, above the cards, a question and a form
+#   open-panel-which-click-and-key-is-a-way-out                   in the panel, in what hangs from it, on the batteries, in
+#                                                                 another window of QotaFolio
+#   open-panel-the-window-that-the-controller-makes               its level, its spaces, its shadow, its light or dark, its fade
+#
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
 # presenter and all their views run here. A press is a press of the view's own button, as VoiceOver presses it. What stands
 # in is the Mac under the controllers, which is the functions of app/views/signin/mac/, and the voice, the browser, the
 # servers, the Keychain, the page the browser goes back to, the clock of a sign-in's deadline and which window has the
-# keyboard. So do the polling, Uninstall, account visibility, identity, the updater, the login item and the alerts. Nothing
-# is read of the person's, no window is ordered in, nothing is spoken, no monitor is installed and no request is sent.
+# keyboard. So do the polling, which hands out a scenario's readings and ends a Refresh when the scenario says, Uninstall,
+# account visibility, identity, the updater, the login item, the alerts, the region and the time zone that a time is said in,
+# and, where the panel's window is written, what macOS says of Reduce Motion. Nothing is read of the person's, no window is
+# ordered in, nothing is spoken, no monitor is installed and no request is sent.
 #
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
 #
 #   - The controllers' calls, in their order: panel, batteries, mac, app and settings are the functions of
-#     app/views/signin/mac/, and store is the polling. "asks the flow" is a call of the coordinator, by who made it.
+#     app/views/signin/mac/, and store is the polling. "asks the flow" is a call of the coordinator, by who made it, and
+#     onPanelShown() is what the panel's controller tells the app as the panel opens.
 #   - What a place's views do once SwiftUI draws them, one place after the other. SwiftUI keeps no order between two
 #     windows, nor between a window and a controller that hear of one change, so the file says none.
 #   - Whether an update waits, when that changed.
@@ -53,8 +81,14 @@
 # Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
 # VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as
 # whether it lets the app come forward, and with a sheet that a closed Settings asks for; a sheet's own Escape, which
-# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none; and
-# the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
+# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none, and with it
+# where macOS put the batteries, which a scenario says, and the batteries' own menu, whose Refresh Now a scenario asks of the
+# store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the screen the
+# panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at; "Quit QotaFolio", in the
+# footer's menu and on the screen of a list that cannot be read, which is written down and never pressed, because it ends this
+# process; and the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
+# Two things need a real click, and no tool holds them: the tap that opens a card, and the area round Retry and "Open
+# Settings…" that takes a click, which is taller than the button.
 #
 # The tool is the project's target signin-places-tool. Like views-tool it links the app's framework, so only the app scheme
 # builds it, into .build/DerivedData, and only when a file that it is built from is newer than the tool.
