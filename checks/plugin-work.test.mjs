@@ -4,41 +4,13 @@
 // which 2.1.332 and 2.1.358 raise them: an agent's turn.start comes before its spawn is back, and the lead's stop after it.
 // Every expected value is worked out by hand from the events that the test raises.
 import assert from "node:assert/strict";
-import { inspect } from "node:util";
 import { test } from "node:test";
-import { KEPT, Work } from "../plugin/mod/work.ts";
-import { claude, clock, cost, entry, load, mac, refused, settle } from "./plugin-harness.mjs";
+import { clock, cost, drain, entry, last, load, posts, said, session, settle } from "./plugin-harness.mjs";
 
-const TOOK = async () => ({ status: 200, text: '{"want":[],"work":true}' });
-const no = async () => assert.fail("no usage asked");
 const NOTICE = "<task-notification>\n<task-id>w1</task-id>\n</task-notification>";
 // What Claude Code 2.1.332 and 2.1.358 write over the notice that wakes an agent, and not over the main loop's.
 const FRAME = "[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the user.\n\n";
 const mate = (from, text) => `<teammate-message teammate_id="${from}" color="blue">\n${text}\n</teammate-message>`;
-
-/** A session that has begun, with a copy of the mod, on an app that takes `work` unless `fetch` says otherwise. */
-async function session(options = {}) {
-  const state = mac({ run: no, fetch: TOOK, ...options });
-  const cc = claude(state, await load());
-  await cc.begin();
-  return { state, cc };
-}
-/** Fires each timer that waits, in turn, for a few rounds, a millisecond after what came before. */
-const drain = async (state, rounds = 4) => {
-  for (let i = 0; i < rounds; i++) {
-    clock.offset++;
-    await settle();
-    for (const fire of state.calls.timers.splice(0)) fire();
-  }
-  await settle();
-};
-const posts = (state) => state.calls.fetch.filter((f) => f.url.endsWith("/v2/session")).map((f) => f.body);
-const said = (state) => posts(state).flatMap((p) => p.work ?? []);
-/** The last that was said of a turn, or undefined. `of` picks its fields. */
-const last = (state, turn, ...of) => {
-  const found = said(state).findLast((t) => t.turn === turn);
-  return found && of.length > 0 ? Object.fromEntries(of.filter((k) => k in found).map((k) => [k, found[k]])) : found;
-};
 
 test("a prompt whose main loop launches two agents and reads their answers is three turns, each whole", async () => {
   const { state, cc } = await session();
@@ -173,6 +145,18 @@ test("a stop that says no usage counts nothing, and a turn with no answered requ
   assert.equal(last(state, "m2"), undefined);
 });
 
+test("a request whose stream broke, which Claude Code asks again without streaming, is counted once, from the step's own answer", async () => {
+  const { state, cc } = await session();
+  await cc.start("m1", "Go.");
+  await cc.step("m1", 0, cost(3, 0, 0, 0, 2));
+  await cc.step("m1", 1, cost(5, 0, 0, 0, 4), { broken: true });
+  await cc.step("m1", 2, cost(7, 0, 0, 0, 6));
+  await cc.end("m1", "Done.");
+  await drain(state);
+  // 3 + 5 + 7 = 15 tokens in, and 2 + 4 + 6 = 12 out.
+  assert.deepEqual(last(state, "m1", "requests", "first", "last", "input", "output", "whole"), { requests: 3, first: 3, last: 7, input: 15, output: 12, whole: true });
+});
+
 test("cache writes whose length of life is not said count as five minutes", async () => {
   const { state, cc } = await session();
   await cc.start("m1", "Go.");
@@ -211,6 +195,7 @@ test("a teammate's own process: its first turn is its launch, with its lead's me
     [late, brief, { opened: "launch", briefChars: 12 }],
     [usage(0.4), brief, { opened: "message" }], // a copy loaded into a pane at work
     [usage(0), mate("researcher", "I am done."), { opened: "message" }], // a lead, whose teammate writes first
+    [async () => assert.fail("no usage to read"), brief, {}], // a cost that nobody knows, so neither word is said
   ]) {
     const { state, cc } = await session({ session: { usage: read } });
     await cc.start("m1", first);
@@ -286,115 +271,4 @@ test("an agent whose kind nobody could say waits: a headless run's end has no li
   await cc.end("t1", "Done.", { agent: "a1" });
   await drain(state);
   assert.deepEqual(last(state, "t1", "kind", "outcome"), { kind: "subagent", outcome: "answer" });
-});
-
-test("a post that fails keeps its turns, and a turn that changes while a post is on its way is said again", async () => {
-  const held = [];
-  const { state, cc } = await session({ fetch: () => new Promise((resolve, reject) => held.push({ resolve, reject })) });
-  held.shift().resolve(TOOK());
-  await cc.start("m1", "Go.");
-  await cc.step("m1", 0, cost(1, 0, 0, 0, 1));
-  await drain(state, 1);
-  held.shift().reject(new Error("$.http.fetch(...) over hub.sock failed: ENOENT: ENOENT"));
-  await drain(state, 1);
-  assert.deepEqual(said(state).map((t) => t.requests), [1, 1], "the post a second later says it again");
-  await cc.step("m1", 1, cost(1, 0, 0, 0, 1));
-  held.shift().resolve(TOOK());
-  await drain(state, 1);
-  assert.deepEqual(said(state).map((t) => t.requests), [1, 1, 2]);
-  held.shift().resolve(TOOK());
-  await drain(state, 1);
-  await cc.raise("session.measure", { rateLimits: [{ kind: "seven_day", resetsAt: "2026-12-13T10:00:00.000Z" }] });
-  await drain(state, 1);
-  assert.deepEqual([posts(state).length, said(state).length], [5, 3], "the app took the last change");
-});
-
-test("an app that does not know the field gets it in one post, again after thirty seconds, and in the session's last post", async () => {
-  const { state, cc } = await session({ fetch: async () => ({ status: 200, text: '{"want":[]}' }) });
-  const carried = () => posts(state).map((p) => (p.work ?? []).length);
-  await cc.start("m1", "Go.");
-  // The start's post carries none, and starts no wait: the next one carries the turn.
-  for (let i = 0; i < 4; i++) {
-    await cc.step("m1", i, cost(1, 0, 0, 0, 1));
-    await drain(state, 2);
-  }
-  assert.equal(carried().reduce((a, b) => a + b), 1);
-  clock.offset += 30_000;
-  await cc.step("m1", 4, cost(1, 0, 0, 0, 1));
-  await drain(state, 2);
-  assert.deepEqual([last(state, "m1").requests, carried().reduce((a, b) => a + b)], [5, 2]);
-  await cc.end("m1", "ok");
-  await cc.raise("session.end", { reason: "other" });
-  assert.deepEqual([carried().at(-1), last(state, "m1").outcome], [1, "answer"]);
-});
-
-/** A session whose app is closed until 120 turns wait, and then answers as `then` does. */
-async function backlog(then) {
-  let answer = refused("$.http.fetch(...) over hub.sock failed: ENOENT: ENOENT");
-  const { state, cc } = await session({ fetch: () => answer() });
-  for (let i = 0; i < 120; i++) {
-    await cc.start(`m${i}`, "Go.");
-    await cc.step(`m${i}`, 0, cost(1, 0, 0, 0, 1));
-    await cc.end(`m${i}`, "ok");
-  }
-  await settle();
-  const before = posts(state).length;
-  answer = then;
-  await drain(state, 6);
-  return posts(state).slice(before).map((p) => p.work ?? []);
-}
-
-test("120 turns that waited go in three posts, oldest first, and an app that refuses the posts gets no more of them for it", async () => {
-  const sent = await backlog(TOOK);
-  assert.deepEqual(sent.map((w) => [w.length, w[0]?.turn]), [[50, "m0"], [50, "m50"], [20, "m100"]]);
-  const refusing = await backlog(async () => ({ status: 400, text: "The post does not read as a session.\n" }));
-  assert.deepEqual(refusing.map((w) => w.length), [50]);
-});
-
-test("an answer that a newer copy has the seat ends this copy's posts, and its app has taken the work of that post", async () => {
-  const { state, cc } = await session({ fetch: async (_, init) => ({ status: 200, text: JSON.parse(init.body).work ? '{"want":[],"older":true,"work":true}' : '{"want":[]}' }) });
-  await cc.start("m1", "Go.");
-  await cc.step("m1", 0, cost(1, 0, 0, 0, 1));
-  await drain(state);
-  await cc.end("m1", "ok");
-  await drain(state);
-  assert.equal(said(state).length, 1);
-});
-
-test("a fault in the record of turns reaches neither the session nor the Room", async () => {
-  // The conversation cannot be read, and an agent's usage breaks what reads it.
-  let reads = 0;
-  const { state, cc } = await session({ session: { id: async () => (reads++ > 1 ? assert.fail("no such call") : "session-1") } });
-  await cc.start("m1", "Go.");
-  await cc.step("m1", 0, cost(1, 0, 0, 0, 1), { during: () => cc.spawn("a1", "Look.") });
-  await cc.step("t1", 0, { get input_tokens() { throw new Error("a fault"); } }, { agent: "a1" });
-  await cc.end("t1", "Seen.", { agent: "a1" });
-  await drain(state);
-  assert.deepEqual(posts(state).at(-1).agents.map((a) => a.id), ["main", "a1"]);
-  assert.deepEqual(said(state), [], "a turn whose conversation is not known waits");
-});
-
-test("the record holds a thousand turns and a thousand loops, lets the oldest that ended go first, and keeps no text", () => {
-  const work = new Work(), t = 1;
-  const turn = (id, agent) => {
-    work.take({ ev: "start", t, turn: id, agent, text: "a brief of some words" });
-    work.take({ ev: "conversation", turn: id, id: "c1" });
-    work.take({ ev: "step", t, turn: id, agent, index: 0 });
-    work.take({ ev: "answer", t, turn: id, model: "claude-opus-5-6", effort: null, usage: cost(1, 0, 0, 0, 1) });
-  };
-  turn("main-runs", "main");
-  for (let i = 0; i < KEPT + 5; i++) {
-    turn(`t${i}`, `a${i}`);
-    work.take({ ev: "end", t, turn: `t${i}`, reason: "answer", answerChars: 4 });
-  }
-  work.take({ ev: "list", t: 2, agents: [] });
-  const held = [];
-  for (let owed = work.owed(); owed.turns.length > 0; owed = work.owed()) {
-    held.push(...owed.turns.map((o) => o.said.turn));
-    work.took(owed.turns);
-  }
-  // 1,006 turns began. The main loop's still runs, so the six oldest that ended have gone: t0 to t5.
-  assert.deepEqual([held.length, held[0], held[1], held.at(-1)], [KEPT, "main-runs", "t6", `t${KEPT + 4}`]);
-  assert.deepEqual([work.begun("main"), work.begun("a5"), work.begun("a6")], [1, null, 1], "the main loop's count stays");
-  assert.ok(!inspect(work, { depth: null, maxArrayLength: null }).includes("some words"));
 });

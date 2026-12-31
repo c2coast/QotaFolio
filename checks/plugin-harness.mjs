@@ -161,13 +161,16 @@ export const claude = (state, ...mods) => {
     load: (mod) => void mods.unshift(mod),
     begin: async () => (await raise("session.start", { cwd: "/work" }), settle()),
     start: (turnId, text, agent = "main") => raise("turn.start", { turnId, text, ...of(agent) }),
-    /** One request: `during` happens while it streams, and it is answered with `usage`, or not at all when that is null. */
-    step: async (turnId, index, usage, { agent = "main", model = "claude-opus-5-6", effort = "high", during = async () => {} } = {}) => {
+    /** One request: `during` happens while it streams, and it is answered with `usage`, or not at all when that is null. The
+     * step's own answer says the usage too. `broken`, its stream ended early, and Claude Code asked again without streaming:
+     * then no stop comes, and the step's answer alone says it. */
+    step: async (turnId, index, usage, { agent = "main", model = "claude-opus-5-6", effort = "high", during = async () => {}, broken = false } = {}) => {
       const [mod] = mods;
       const stream = mod.get("turn.step")(state.$, { turnId, index, model, effort, ...of(agent) }, async function* () {
         await during();
         yield { kind: "text", index: 0, text: "Working. " };
-        yield { kind: "stop", stopReason: "end_turn", usage };
+        if (!broken) yield { kind: "stop", stopReason: "end_turn", usage };
+        return { turnId, index, answer: "Working. ", toolUses: [], stopReason: usage && "end_turn", usage };
       });
       for await (const _ of stream);
     },
@@ -180,4 +183,30 @@ export const claude = (state, ...mods) => {
         return { agentId: id, model: "claude-opus-5-6", ...answer };
       }),
   };
+};
+
+// What the tests of `work` share, plugin-work.test.mjs and plugin-work-posts.test.mjs. An app that takes `work` answers so.
+export const TOOK = async () => ({ status: 200, text: '{"want":[],"work":true}' });
+/** A session that has begun, with a copy of the mod, on an app that takes `work` unless `fetch` says otherwise. */
+export async function session(options = {}) {
+  const state = mac({ run: async () => assert.fail("no usage asked"), fetch: TOOK, ...options });
+  const cc = claude(state, await load());
+  await cc.begin();
+  return { state, cc };
+}
+/** Fires each timer that waits, in turn, for a few rounds, a millisecond after what came before. */
+export const drain = async (state, rounds = 4) => {
+  for (let i = 0; i < rounds; i++) {
+    clock.offset++;
+    await settle();
+    for (const fire of state.calls.timers.splice(0)) fire();
+  }
+  await settle();
+};
+export const posts = (state) => state.calls.fetch.filter((f) => f.url.endsWith("/v2/session")).map((f) => f.body);
+export const said = (state) => posts(state).flatMap((p) => p.work ?? []);
+/** The last that was said of a turn, or undefined. `of` picks its fields. */
+export const last = (state, turn, ...of) => {
+  const found = said(state).findLast((t) => t.turn === turn);
+  return found && of.length > 0 ? Object.fromEntries(of.filter((k) => k in found).map((k) => [k, found[k]])) : found;
 };

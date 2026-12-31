@@ -55,7 +55,9 @@ public nonisolated struct Run: Sendable, Equatable {
     /// teammate in a pane, which is a process of its own.
     public enum Kind: String, Sendable, LenientWord { case main, subagent, workflow, teammate, pane, unknown }
 
-    /// A launch, a message to an agent that had stopped, a notice that a task or an agent ended, and a person's prompt.
+    /// A launch, a message to an agent that had stopped, a notice that a task or an agent ended, and a person's prompt. The mod
+    /// reads the word from the text that opened the turn, so `person` is any prompt in no envelope, also a schedule's, a
+    /// plugin's and one that Claude Code writes itself.
     public enum Opened: String, Sendable, LenientWord { case launch, message, report, person, unknown }
 
     public enum Outcome: String, Sendable, LenientWord { case answer, aborted, refusal, error, unknown }

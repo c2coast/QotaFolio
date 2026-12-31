@@ -257,7 +257,7 @@ export class Work {
   }
 
   private opensPane(turn: Turn): void {
-    if (this.cost === undefined || turn.leadChars === null) return
+    if (typeof this.cost !== 'number' || turn.leadChars === null) return
     turn.entry.opened = this.cost === 0 ? 'launch' : 'message'
     if (this.cost === 0) turn.entry.briefChars = turn.leadChars
     turn.leadChars = null

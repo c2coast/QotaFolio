@@ -315,15 +315,24 @@ export function register(on: any) {
     hear($, { t: Date.now(), ev: 'step', turn: e.turnId, agent, index: e.index })
     const ended = take($, { t: Date.now(), ev: 'step', agent, model, effort })
     if (ended.length > 0) results($, agent, ended).catch(() => {})
+    // A request's tokens come once, with its stop, or with the step's own answer when no stop said them: a stream that
+    // broke is asked again without streaming, and that answer comes whole.
+    let counted = false
+    const answered = (usage: any) => {
+      if (!usage || counted) return
+      counted = true
+      hear($, { t: Date.now(), ev: 'answer', turn: e.turnId, model, effort, usage })
+    }
     const stream = next(e)
     let item = await stream.next()
     while (!item.done) {
       const chunk = chunkOf(item.value)
-      if (chunk?.kind === 'stop' && chunk.usage) hear($, { t: Date.now(), ev: 'answer', turn: e.turnId, model, effort, usage: chunk.usage })
+      if (chunk?.kind === 'stop') answered(chunk.usage)
       if (chunk) take($, { t: Date.now(), ev: 'chunk', agent, chunk })
       yield item.value
       item = await stream.next()
     }
+    answered(item.value?.usage)
     return item.value
   })
 
