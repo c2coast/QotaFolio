@@ -11,9 +11,12 @@ struct AddFlowView: View {
 
     @State private var name = ""
     @State private var selectedProvider: Provider = Provider.all[0]
-    /// What this view has said of the sign-in. The two triggers below can both fire for one arrival, and it is said once.
+    /// What this view has said of the sign-in. The triggers below can all fire for one arrival, and it is said once.
     @State private var spoken = SpokenArrival()
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen
+    /// Whether this surface's window has the keyboard. SwiftUI calls the key window's views active, and the panel can be the
+    /// key window while another app is the active one.
+    @Environment(\.appearsActive) private var hasKeyboard
 
     init(addFlow: any AddFlowPresenting) { self.addFlow = addFlow }
 
@@ -28,13 +31,17 @@ struct AddFlowView: View {
         }
         .padding(PanelMetrics.panelPadding)
         .frame(maxWidth: .infinity, minHeight: 280, alignment: .topLeading)
-        // Two triggers, one announcement. A step arrives while this surface is on screen, or this surface comes on screen
+        // Three triggers, one announcement. A step arrives while this surface is on screen, or this surface comes on screen
         // holding a step it has not spoken: a browser that hands back opens a panel that was away, and the failure it hands
-        // back is the sentence a person can least afford to miss. `spoken` lets only the first of the two speak.
+        // back is the sentence a person can least afford to miss. Or he comes back to a surface that stood open behind his
+        // work, where a sign-in ended with nobody at the browser. `spoken` lets only the first of them speak.
         .onChange(of: addFlow.activeFlow, initial: true) { _, _ in
             announceArrivalIfNeeded()
         }
         .onChange(of: surfaceIsOnScreen) { _, _ in
+            announceArrivalIfNeeded()
+        }
+        .onChange(of: hasKeyboard) { _, _ in
             announceArrivalIfNeeded()
         }
     }
@@ -51,7 +58,7 @@ struct AddFlowView: View {
     ///   * The browser's step arrives as the browser comes to the front, and moving the focus then would pull him out of the
     ///     page that QotaFolio has just sent him to.
     private func announceArrivalIfNeeded() {
-        let arrival = spoken.sentence(at: addFlow.activeFlow, onScreen: surfaceIsOnScreen) {
+        let arrival = spoken.sentence(at: addFlow.activeFlow, onScreen: surfaceIsOnScreen, hasKeyboard: hasKeyboard) {
             addFlowArrivalAnnouncement($0, provider: flowProvider, now: ContinuousClock.now)
         }
         guard let arrival else { return }

@@ -1,8 +1,9 @@
 @testable import QotaFolioKit
 import Testing
 
-/// What moves when the step of a sign-in changes, as version 1.26.0 did it. See `SignInPlaceTests` for where the expected
-/// values are from.
+/// What moves when the step of a sign-in changes, as version 1.26.0 did it, but for a sign-in that ends with nobody back from
+/// the browser: that one came forward too, until 1.29.0. What is expected there is worked out from where he is. See
+/// `SignInPlaceTests` for where the other expected values are from.
 @Suite("What moves when the step of a sign-in changes")
 struct SignInMovesTests {
     private let open = PanelNow(isShown: true, canOpen: true, takesKeyboard: true)
@@ -14,7 +15,12 @@ struct SignInMovesTests {
         return moves.see(now, in: place, panel: panel)
     }
 
-    private static let afterTheBrowser: [AccountFlowPhase] = [.exchanging, .storing, Steps.refused]
+    /// He approved, or refused. The rest are for one who approved and whose sign-in failed before the rule was told of a
+    /// step between: the grant was refused or came back short, the Keychain did not take it, or it was for another account.
+    private static let afterTheBrowser: [AccountFlowPhase] = [.exchanging, .storing, Steps.refused] + [
+        .signIn(.exchangeFailed), .signIn(.scopeNotGranted), .storeFailed, .storageUnavailable, .alreadyConnected(accountName: "Work"),
+        .anotherAccount(accountName: "Work", other: .new),
+    ].map(AccountFlowPhase.failed)
 
     @Test("A sign-in that begins with Settings holding it sends the panel away and Settings forward, and one that the panel has moves nothing")
     func begins() {
@@ -24,7 +30,7 @@ struct SignInMovesTests {
         }
     }
 
-    @Test("When the browser hands back, the place that has the sign-in comes forward", arguments: [Steps.browser, Steps.code], afterTheBrowser)
+    @Test("When a person comes back from the browser, the place that has the sign-in comes forward", arguments: [Steps.browser, Steps.code], afterTheBrowser)
     func handsBack(_ waiting: AccountFlowPhase, _ after: AccountFlowPhase) {
         #expect(move(waiting, after, .settings, open) == .toSettings)
         #expect(move(waiting, after, .settings, neverOpened) == .toSettings)
@@ -43,13 +49,34 @@ struct SignInMovesTests {
         #expect(move(Steps.browser, .exchanging, .panel, PanelNow(isShown: false, canOpen: true, takesKeyboard: false)) == .toPanel(opens: true, activates: false))
     }
 
-    /// A fault, held as it is: he walked away from the browser's page, and ten or fifteen minutes later the place comes
-    /// forward by itself and takes the keyboard.
-    @Test("FAULT: a sign-in that runs out of time with nobody at the browser comes forward (the six `out-of-time` scenarios)", arguments: [Steps.browser, Steps.code])
+    private func staysWhereItIs(_ waiting: AccountFlowPhase, _ failure: AccountFlowPhase) -> Bool {
+        [open, away, neverOpened].allSatisfy { panel in
+            move(waiting, failure, .panel, panel) == .nothing && move(waiting, failure, .settings, panel) == .nothing
+        }
+    }
+
+    /// He walked away from the browser's page, and ten or fifteen minutes later he is at his work in another app.
+    @Test("A sign-in that runs out of time with nobody at the browser waits where it is (the `out-of-time` scenarios)", arguments: [Steps.browser, Steps.code])
     func outOfTime(_ waiting: AccountFlowPhase) {
-        #expect(move(waiting, Steps.outOfTime, .panel, open) == .toPanel(opens: false, activates: true))
-        #expect(move(waiting, Steps.outOfTime, .panel, away) == .toPanel(opens: true, activates: true))
-        #expect(move(waiting, Steps.outOfTime, .settings, away) == .toSettings)
+        #expect(staysWhereItIs(waiting, Steps.outOfTime))
+    }
+
+    @Test("When the port that the browser goes back to is gone, nobody came back, and the sign-in waits where it is (`panel-listener-stops`)")
+    func listenerStops() {
+        #expect(staysWhereItIs(Steps.browser, .failed(.signIn(.listenerUnavailable))))
+    }
+
+    @Test("When ChatGPT cannot be asked about a code any more, nobody typed it, and the sign-in waits where it is (`panel-network-goes-with-a-code`, `panel-provider-in-trouble-with-a-code`)")
+    func outOfReach() {
+        #expect(staysWhereItIs(Steps.code, Steps.outOfReach))
+    }
+
+    /// The failure is the one of a ChatGPT that cannot be reached, and the step before it says that he approved.
+    @Test("A code that he approved comes forward once, also when the answer cannot be read (`panel-approved-code-in-an-answer-nobody-can-read`)")
+    func approvedUnreadably() {
+        var moves = SignInMoves(from: Steps.code)
+        #expect(moves.see(.exchanging, in: .panel, panel: away) == .toPanel(opens: true, activates: true))
+        #expect(moves.see(Steps.outOfReach, in: .panel, panel: open) == .nothing)
     }
 
     @Test("No other change moves anything", arguments: [SignInPlace.panel, .settings])

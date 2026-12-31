@@ -22,7 +22,8 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
     nonisolated enum PollStep: Sendable {
         case pending
         case slowDown
-        case authorized(OpenAIDevicePollDTO)
+        /// He typed the code and approved. Nil when the answer that says so holds no grant that can be read.
+        case authorized(OpenAIDevicePollDTO?)
     }
 
     let transport: any HTTPTransport
@@ -213,7 +214,7 @@ nonisolated struct OpenAIDeviceCodeClient: Sendable {
                         started: started,
                         response: response
                     )
-                    throw OAuthLoginError.startFailed(.transport)
+                    return .authorized(nil)
                 }
 
                 emit(

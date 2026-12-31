@@ -3,17 +3,22 @@
 /// It keeps the sentence and not the step. A code can come twice, with a deadline a few seconds further out: that is another
 /// step and the same nine characters, and he is not made to hear them again. It keeps the sentence while the panel is away
 /// too, so a step he has heard is not said again when the panel opens on it.
+///
+/// A failure with nobody back from the browser (`someoneCameBack`) brings nothing forward, and the place may stand open
+/// behind the app he is in. So it is said once his keyboard is in the place, and not into that app. Every other step is said
+/// as it arrives: he has just pressed something here, or the place comes forward with it.
 nonisolated struct SpokenArrival: Equatable, Sendable {
     private var last: String?
 
     /// What to say now, or nil. `words` gives a step's sentence, and nil for a step that has none.
     ///
     /// A sign-in that is over clears the sentence even with nobody looking, so that the next one's first step is said.
-    mutating func sentence(at step: AccountFlowPhase?, onScreen: Bool, words: (AccountFlowPhase) -> String?) -> String? {
+    mutating func sentence(at step: AccountFlowPhase?, onScreen: Bool, hasKeyboard: Bool, words: (AccountFlowPhase) -> String?) -> String? {
         guard let step else {
             last = nil
             return nil
         }
+        if case .failed(let failure) = step, !failure.someoneCameBack, !hasKeyboard { return nil }
         guard onScreen, let sentence = words(step), sentence != last else { return nil }
         last = sentence
         return sentence

@@ -111,6 +111,7 @@ public nonisolated struct OpenAIOAuthAcquirer: OAuthTokenAcquirer {
                 case .authorized(let payload):
                     await report(.exchanging)
                     try Task.checkCancellation()
+                    guard let payload else { throw OAuthLoginError.startFailed(.transport) }
                     return try await client.exchange(payload)
                 }
             }
