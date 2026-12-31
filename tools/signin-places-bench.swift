@@ -31,6 +31,10 @@ import Synchronization
     let store: ToldStore
     let uninstall = SetUninstall()
     let visibility = SetVisibility()
+    /// Where macOS put the batteries, as the status item would say it.
+    let batteriesAre = SetPlacement()
+    /// The person's choice of light or dark, on Settings.
+    let appearance: AppearancePreferences
     private(set) var controller: MenuBarPanelController<AnyView>!
     private(set) var presenter: SettingsWindowPresenter!
 
@@ -46,6 +50,9 @@ import Synchronization
     private(set) var here: (id: Int, handler: (NSEvent) -> NSEvent?)?
     private(set) var elsewhere: (id: Int, handler: (NSEvent) -> Void)?
     private var watches = 0
+    /// Whether an element is written with the whole of its value and with what describes the value, and a menu's item with its
+    /// checkmark. A scenario whose cards have numbers asks for it. The others keep the first 160 characters and neither.
+    var writesAll = false
     private var updateWaits = false
     /// The batteries' button, in a window of its own that no screen shows.
     let batteries = NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 40, height: 22))
@@ -64,6 +71,7 @@ import Synchronization
                                               now: { moment }, log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
         recorder = readable ? opened?.recorder : nil
         density = CardDensityChoice(defaults: defaults)
+        appearance = AppearancePreferences(defaults: defaults)
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
         for (order, name) in accounts.enumerated() {
@@ -114,8 +122,9 @@ import Synchronization
         controller = MenuBarPanelController(
             catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(),
             onPanelShown: {}, openSettings: { [weak self] in self?.presenter.present() },
-            content: { [visibility, keyboard, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
-                AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health)
+            content: { [visibility, keyboard, batteriesAre, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
+                AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health,
+                                         menuBarPlacement: { batteriesAre.now })
                     .environment(\.appClock, clock)
                     .environment(\.timeZone, Afternoon.zone)
                     .opening(through: browser)
@@ -126,9 +135,10 @@ import Synchronization
         presenter = SettingsWindowPresenter(
             updater: StageUpdater(say: { _ in }), launchAtLogin: StageLoginItem(), catalog: catalog, addFlow: settingsFlow,
             visibility: visibility, uninstall: uninstall, alertPreferences: alertPreferences, alerts: alerts,
-            panelShortcut: GlobalShortcutStore(defaults: defaults, center: HotKeyCenter()), appearance: AppearancePreferences(defaults: defaults),
+            panelShortcut: GlobalShortcutStore(defaults: defaults, center: HotKeyCenter()), appearance: appearance,
             stripShows: StripPreferences(defaults: defaults), deck: DeckSwitch(defaults: defaults, stamp: { _ in nil }), health: health,
             clock: clock, browser: browser, mac: settingsMac(clock: clock, browser: browser))
+        controller.appearanceSource = { [weak appearance] in appearance?.nsAppearance }
         presenter.initialTab = .accounts
         presenter.panel = controller
     }
@@ -258,6 +268,11 @@ private final class Pages: Sendable {
     private let all = Mutex<[ReturnPage]>([])
     var newest: ReturnPage { all.withLock { $0.last! } }
     func next() -> ReturnPage { all.withLock { $0.append(ReturnPage()); return $0.last! } }
+}
+
+/// Where macOS put the batteries, as the scenario sets it.
+@MainActor @Observable final class SetPlacement {
+    var now = MenuBarPlacement.placed
 }
 
 /// Uninstall, at the state the scenario sets.

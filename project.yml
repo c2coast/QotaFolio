@@ -1126,6 +1126,7 @@ targets:
       - tools/signin-places-accounts.swift
       - tools/signin-places-bench.swift
       - tools/signin-places-hand.swift
+      - tools/signin-places-panel.swift
       - tools/signin-places-reading.swift
       - tools/signin-places-scenes.swift
       - tools/signin-places-store.swift

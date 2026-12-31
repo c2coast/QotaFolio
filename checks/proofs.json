@@ -51,7 +51,13 @@
     {
       "changed": "Where a sign-in shows, and what the panel and Settings call when it comes, moves and goes",
       "paths": ["Sources/QotaFolioKit/Panel/", "Sources/QotaFolioKit/Settings/SettingsView.swift", "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift", "app/views/signin/", "app/views/accessibility/", "app/views/surface/", "app/accounts/lifecycle/", "Sources/QotaFolioKit/Dropdown/PanelContentView.swift", "tools/signin-places"],
-      "proof": "Run `tools/signin-places <folder>` on the commit before the change and into a second folder on the change. Nothing shows on screen. It writes what the app calls in each scenario, and in those named `accounts-` what each menu holds and what VoiceOver finds, and keeps no record of its own: `diff -r` of the two folders names nothing, or only what the change is about. Its head says what its files leave out and what stands in."
+      "proof": "Run `tools/signin-places <folder>` on the commit before the change and into a second folder on the change. Nothing shows on screen. It writes what the app calls in each scenario, and in those named `accounts-` and `open-panel-` what the menus hold and what VoiceOver finds, and keeps no record of its own: `diff -r` of the two folders names nothing, or only what the change is about. Its head says what its files leave out and what stands in."
+    },
+    {
+      "changed": "What the open panel does: a card that opens, a card's Retry and Open Settings…, the footer, a Refresh and what is said of it, a list that cannot be read, the row about hidden batteries, the panel's window and the ways out of it",
+      "paths": ["Sources/QotaFolioKit/Dropdown/", "Sources/QotaFolioKit/Panel/", "Sources/QotaFolioKit/StatusItem/MenuBarPlacement.swift", "app/views/panel/", "app/views/signin/mac/", "app/collector/RefreshSentence.swift", "app/settings/cards/", "tools/signin-places"],
+      "proof": "Run `tools/signin-places <folder> open-panel-` on the commit before the change and into a second folder on the change, and read what `diff -r` names. Nothing shows on screen. Its head lists the scenarios and says what each holds. No tool holds the keys and the pointer in the list, a card carried by hand, any motion, or Quit: those are at his word, by the verify skill's recipe.",
+      "recipes": ["usage-panel.md"]
     },
     {
       "changed": "The Room, the hub, the mod, `/deck`, the session's week, the record of work, the projection or the `usage` text",

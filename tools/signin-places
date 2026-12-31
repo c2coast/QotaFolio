@@ -1,6 +1,7 @@
 #!/bin/bash
-# What the app calls when a sign-in shows, gives way and comes forward, and what each menu and VoiceOver offer for an
-# account and what comes of it, written down for each of about 160 scenarios, with no window on screen.
+# What the app calls when a sign-in shows, gives way and comes forward, what each menu and VoiceOver offer for an account
+# and what comes of it, and what comes of each thing a person does in the open panel, written down for each of about 175
+# scenarios, with no window on screen.
 #
 #   tools/signin-places <folder> [<part of a scenario's name>]
 #
@@ -34,12 +35,33 @@
 #   accounts-looked-at-on-a-full-list
 #   accounts-looked-at-on-an-empty-list
 #
+# The scenarios whose names begin with open-panel- are what else a person does in the panel, and `open-panel-` writes these
+# alone. Those with accounts begin on Thursday, 17 December 2026, at five past two in London, with one account that was
+# read, one that is hidden, one that was never read, one whose setup is broken and one that waits. An element has the whole
+# of its value there and what describes it, and a menu's item its checkmark:
+#
+#   open-panel-a-card-opened-another-in-its-place-and-closed      what a card with numbers says, at rest and opened
+#   open-panel-a-line-opened-and-closed                           the same with Compact Cards on
+#   open-panel-a-card-left-open-as-he-leaves-is-asked-about-and-is-hidden   what keeps a card open and what closes it
+#   open-panel-retry-and-open-settings-pressed-on-a-card          the two buttons that a card can offer beside Sign In…
+#   open-panel-retry-and-open-settings-pressed-on-a-line
+#   open-panel-compact-cards-pressed-and-chosen-and-settings-chosen   the footer's button and its menu
+#   open-panel-refresh-now-chosen-and-waited-for                  what the menu says meanwhile, and what is said at the end
+#   open-panel-a-refresh-that-ended-while-the-panel-was-away      when its end is said later and when it is not
+#   open-panel-with-no-account-while-settings-signs-in            "Add your first account…", which then does nothing
+#   open-panel-a-list-that-cannot-be-read                         its words and Open Settings
+#   open-panel-the-batteries-hidden-by-macos                      the row that says so, above the cards, a question and a form
+#   open-panel-which-click-and-key-is-a-way-out                   in the panel, in what hangs from it, on the batteries, elsewhere
+#   open-panel-the-window-that-the-controller-makes               its level, its spaces, its shadow, its light or dark, its fade
+#
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
 # presenter and all their views run here. A press is a press of the view's own button, as VoiceOver presses it. What stands
 # in is the Mac under the controllers, which is the functions of app/views/signin/mac/, and the voice, the browser, the
 # servers, the Keychain, the page the browser goes back to, the clock of a sign-in's deadline and which window has the
-# keyboard. So do the polling, Uninstall, account visibility, identity, the updater, the login item and the alerts. Nothing
-# is read of the person's, no window is ordered in, nothing is spoken, no monitor is installed and no request is sent.
+# keyboard. So do the polling, which hands out a scenario's readings and ends a Refresh when the scenario says, Uninstall,
+# account visibility, identity, the updater, the login item, the alerts, and the region and the time zone that a time is said
+# in. Nothing is read of the person's, no window is ordered in, nothing is spoken, no monitor is installed and no request is
+# sent.
 #
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
 #
@@ -53,7 +75,10 @@
 # Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
 # VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as
 # whether it lets the app come forward, and with a sheet that a closed Settings asks for; a sheet's own Escape, which
-# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none; and
+# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none, and with it
+# where macOS put the batteries, which a scenario says; the keys and the pointer in the panel's list; where on the screen the
+# panel's window stands, which `tools/views panel <recording> --room <points>` draws; "Quit QotaFolio", in the footer's menu
+# and on the screen of a list that cannot be read, which is written down and never pressed, because it ends this process; and
 # the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
 #
 # The tool is the project's target signin-places-tool. Like views-tool it links the app's framework, so only the app scheme
