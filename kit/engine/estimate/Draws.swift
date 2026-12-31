@@ -4,8 +4,7 @@ import Foundation
 /// for every number not known yet. They are evenly spaced quantiles in an order that a fixed generator gives, so one layout
 /// is priced the same twice, and another can be priced on the same draws.
 ///
-/// The width is fixed: a half to twice held about three launches in four on one record. It is not learned yet, and the text
-/// says so.
+/// The width is a choice and not learned from what estimates missed by, so the text claims no share of times it holds.
 enum Draws {
     static let count = 2000
     static let halfToTwice = 2.0
