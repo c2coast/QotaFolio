@@ -74,9 +74,11 @@ export const walls = [
   },
   {
     folder: "app/views/panel/tests/",
-    imports: ["Foundation", "Health", "Kit", "QotaFolioKit", "SwiftUI", "Testing"],
-    importFix: "The panel's tests work out where the list scrolls and how wide a card's columns are, on numbers made up in the test, and lay out the list, and the whole panel on made-up accounts, with no window. They need nothing else.",
-    calls: [],
+    imports: ["Health", "Kit", "QotaFolioKit", "SwiftUI", "Testing"],
+    importFix: "The panel's tests work out where the list scrolls, how wide a card's columns are and how high the slab may be, on numbers made up in the test. They lay out the list, the row about hidden batteries and the whole panel with no window: on made-up accounts or on none, with first steps made from Health's facts, and with its preferences in a file of the test's own in the temporary folder. They need nothing else.",
+    calls: [
+      { call: "UserDefaults.standard", pattern: /UserDefaults\.standard\b|\.standard\b/g, fix: "A test of the panel never opens a real defaults domain. Make a suite of its own." },
+    ],
   },
   {
     folder: "app/views/health/",

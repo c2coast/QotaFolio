@@ -71,8 +71,8 @@ public struct PanelRoot<Content: View>: View {
         // it, so the root draws no fallback of its own; the plates answer for themselves.
         content(catalog, store, addFlow)
             .frame(width: PanelLayout.width)
-            // No higher than the window was made for, whatever is shown. What scrolls gives way first. Where the rest is still too
-            // high, its end stays, which is where the footer and a question's buttons are, and its top is cut.
+            // No higher than the window was made for, whatever is shown. What scrolls gives way first. Where the content is still
+            // too high, its end stays, which is where the footer and a question's buttons are, and its top is cut.
             .frame(maxHeight: ceiling.height, alignment: .bottom)
             .fixedSize(horizontal: false, vertical: true)
             .coordinateSpace(.panelSlab)
@@ -90,7 +90,7 @@ public struct PanelRoot<Content: View>: View {
             .environment(accountPrompt)
             // How tall the cards are: the list lays them out by it, and the footer's menu sets it.
             .environment(cardDensity)
-            // The list shows an opened card within it.
+            // How high the slab may be: the list shows an opened card within it.
             .environment(ceiling)
             // Everything the panel draws is cut to the slab's outline, so a card scrolled to
             // the top edge is cut by the glass's curve rather than poking a square corner out

@@ -124,7 +124,7 @@ import Synchronization
         health.closeFirstSteps()
         controllerFlow = flow(of: "the panel's controller")
         controller = MenuBarPanelController(
-            catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(),
+            catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(), menuBarPlacement: { [batteriesAre] in batteriesAre.now },
             onPanelShown: { [record] in record.call("the panel's controller says onPanelShown(), at which the app draws its batteries again") },
             openSettings: { [weak self] in self?.presenter.present() },
             content: { [visibility, keyboard, batteriesAre, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
@@ -162,10 +162,10 @@ import Synchronization
     private func panelMac() -> PanelMac {
         PanelMac(
             isShown: { [weak self] _ in self?.panelIsShown ?? false },
-            place: { [weak self] panel, button, ceiling in
+            place: { [weak self] panel, button, ceiling, rowShows in
                 self?.panel = panel
                 if let room = self?.room {
-                    HeldScreen.whileRoomIs(room, under: button) { PanelMac.live.place(panel, button, ceiling) }
+                    HeldScreen.whileRoomIs(room, under: button) { PanelMac.live.place(panel, button, ceiling, rowShows) }
                 } else {
                     panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: 900))
                 }

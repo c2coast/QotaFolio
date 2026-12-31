@@ -104,7 +104,7 @@ struct PanelForm {
         bar.isReleasedWhenClosed = false
         bar.contentView = button
         let panel = MenuBarPanel()
-        PanelMac.live.place(panel, batteries == nil ? nil : button, ceiling)
+        PanelMac.live.place(panel, batteries == nil ? nil : button, ceiling, batteries == nil)
         window.setFrame(panel.frame, display: true)
         window.isSaidToBeVisible = true
     }

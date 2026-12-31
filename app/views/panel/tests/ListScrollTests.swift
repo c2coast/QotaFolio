@@ -1,8 +1,9 @@
 @testable import QotaFolioKit
 import Testing
 
-/// Where the panel's list scrolls to show an opened card, on lists made up here: the slab holds 704 points, 44 of them
-/// the footer's, so a long list shows 660. A card is shown with 12 points around it.
+/// Where the panel's list scrolls to show an opened card, on lists made up here. The list may be 704 points high, 44 of them
+/// the footer's, so a long one shows 660, but for the test of a short screen, which says its own heights. A card is shown with
+/// 12 points around it.
 @Suite("The list scrolls to an opened card")
 struct ListScrollTests {
     static func offset(_ list: ListScroll, _ card: ClosedRange<Double>) -> Double {

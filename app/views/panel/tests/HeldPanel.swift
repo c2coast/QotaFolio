@@ -1,4 +1,3 @@
-import Foundation
 import Health
 import Kit
 @testable import QotaFolioKit
@@ -6,21 +5,25 @@ import SwiftUI
 import Testing
 
 /// The panel's real content on accounts made up here, laid out in a view as large as the panel's window, with no window. The
-/// height that the slab may have goes through `SlabCeiling`, as in the app. With no window the list lays out no card and does not
-/// scroll: a scenario of tools/signin-places, on the panel's real window, says where an opened card comes to stand.
+/// height that the slab may have goes through `SlabCeiling`, as in the app, and `show` calls it here, where the app's function
+/// that places the window does. With no window the cards and the first steps are laid out, but the scroll view that holds them
+/// does not take their height, so nothing scrolls. tools/signin-places has the panel's real window and the app's function: its
+/// scenarios on a screen with little room say where an opened card comes to stand, and that the window stays as it was set.
 @MainActor final class HeldPanel {
     let ceiling = SlabCeiling()
     let question = AccountPromptState()
     let accounts: HeldAccounts
-    private let defaults: UserDefaults
-    private let suite = FileManager.default.temporaryDirectory.appending(path: "held-panel-\(UUID().uuidString)")
+    private let hiddenBatteries: Bool
+    /// The preferences of this panel, in a folder of its own.
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "held-panel-\(UUID().uuidString)", directoryHint: .isDirectory)
     private let health: HealthBoard
     private var host: NSHostingView<AnyView>!
 
-    /// `steps` are the first steps that the panel still shows. None has an account that was read.
+    /// `steps` is what the panel's first steps are made from. Without it the panel shows none. No account has a reading.
     init(accounts count: Int, hiddenBatteries: Bool = false, steps: HealthFacts? = nil) async {
         accounts = HeldAccounts(count)
-        defaults = UserDefaults(suiteName: suite.path)!
+        self.hiddenBatteries = hiddenBatteries
+        let defaults = UserDefaults(suiteName: folder.appending(path: "preferences").path)!
         let nothing = HealthActions(addAccount: {}, signIn: { _ in }, connectClaudeCode: {}, turnDeckOn: {}, allowPanes: {}, updateAutomatically: {},
                                     openAtLogin: {}, openLoginItemsSettings: {})
         health = HealthBoard(defaults: defaults, actions: nothing, read: { steps.map(Health.lines) ?? [] })
@@ -33,13 +36,13 @@ import Testing
             }))
     }
 
-    func close() { try? FileManager.default.removeItem(at: suite) }
+    func close() { try? FileManager.default.removeItem(at: folder) }
 
     /// Shows the panel where the slab has this much room, as the app does: the content hears how high the slab may be, and then
     /// the window is set to `window` points and laid out, in the same turn.
     func show(room: Double, window: Double) {
-        _ = ceiling.fit(room: room)
-        host.frame = CGRect(x: 0, y: 0, width: 468, height: window)
+        _ = ceiling.fit(room: room, underTheRow: hiddenBatteries)
+        host.frame = CGRect(x: 0, y: 0, width: 472, height: window)
         host.layoutSubtreeIfNeeded()
     }
 
@@ -48,6 +51,18 @@ import Testing
 
     /// The list, or what scrolls in its place.
     var list: NSScrollView? { views(host).lazy.compactMap { $0 as? NSScrollView }.first }
+
+    /// How high the row about hidden batteries is, laid out alone at the slab's width with the space that the panel leaves round it:
+    /// 12 points above it and at its sides.
+    static var row: Double {
+        NSHostingView(rootView: MenuBarPlacementAdvisoryRow().padding([.horizontal, .top], 12).frame(width: 408)).fittingSize.height
+    }
+
+    /// How far under the window's top the middle of each button is. SwiftUI lays a view for the focus ring over each, and it is
+    /// known by its type's name alone.
+    var buttons: [Double] {
+        views(host).filter { "\(type(of: $0))".contains("FocusRing") }.map { $0.convert($0.bounds, to: host).midY }
+    }
 
     /// Whether the middle of the footer's `…` is so far under the window's top. AppKit's button in the well is an odd number of
     /// points high, so its middle is half a point off the well's. A card's menu is in what scrolls, and the footer's is not.

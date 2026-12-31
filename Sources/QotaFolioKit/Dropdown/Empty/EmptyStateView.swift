@@ -20,7 +20,8 @@ public struct EmptyStateView: View {
     }
 
     public var body: some View {
-        // At a first launch the steps make this higher than the room of some screens. It scrolls there, and the footer stays.
+        // At a first launch the first steps make the empty state higher than the room of some screens. All but the footer scrolls
+        // there, and the footer stays.
         ScrollView(.vertical) {
             VStack(spacing: 0) { asks }
         }

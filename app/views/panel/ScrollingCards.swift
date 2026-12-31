@@ -20,9 +20,9 @@ import SwiftUI
     ///
     /// The distance is worked out on the main actor's next turn, a frame at most: the card says where it will rest
     /// while the list is still being laid out, and the list's own numbers follow it. `slab` is how high the slab may be, and
-    /// the list has what is left of it under the row that can stand above the cards.
+    /// `PanelLayout.listHeight` says how much of it the list has.
     func show(_ card: ClosedRange<Double>, margin: Double, slab: Double, animation: Animation?) {
-        Task { go(to: list.offset(showing: card, margin: margin, maxHeight: slab - top), animation: animation) }
+        Task { go(to: list.offset(showing: card, margin: margin, maxHeight: PanelLayout.listHeight(slab: slab, above: top)), animation: animation) }
     }
 
     /// Sends a travel that is under way back to where it began, because the card it went to show has closed. With none
@@ -30,7 +30,7 @@ import SwiftUI
     func turnBack(slab: Double, animation: Animation?) {
         Task {
             guard travel.isUnderWay(at: now) else { return }
-            go(to: list.offset(nearest: travel.start, maxHeight: slab - top), animation: animation)
+            go(to: list.offset(nearest: travel.start, maxHeight: PanelLayout.listHeight(slab: slab, above: top)), animation: animation)
         }
     }
 
