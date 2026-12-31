@@ -7,7 +7,7 @@ import Kit
 /// row does.
 nonisolated extension Recorder {
     /// How long a run is kept: thirty days from its end. The engine's reading was measured on thirty days of runs.
-    private static let kept: TimeInterval = 30 * 86_400
+    private static let kept = EstimateRow.kept
 
     /// What is true of a turn whichever entry says it, so an entry that lacks one takes it from the other.
     private static let shared: Set<String> = ["parent", "type", "workflow", "background", "opened", "answerChars", "briefChars"]
@@ -23,7 +23,7 @@ nonisolated extension Recorder {
     }
 
     /// Keeps the runs of one post, inside the caller's transaction, and deletes each that ended more than thirty days
-    /// before `now`.
+    /// before `now`. The estimates made before that are settled or deleted with them.
     ///
     /// A turn has one row, and it is the latest entry whole, because pieces of two do not fit each other. One entry is later
     /// than another by its requests, then by having an outcome, then by its end, then by its output. Only what `shared`
@@ -44,6 +44,7 @@ nonisolated extension Recorder {
                            arguments: StatementArguments(filled.map(\.value) + [run.turn]))
         }
         try db.execute(sql: "DELETE FROM run WHERE endedAt < ?", arguments: [now.timeIntervalSince1970 - kept])
+        try settleEstimates(at: now, db)
     }
 
     private static func columns(_ run: Run) -> [(key: String, value: (any DatabaseValueConvertible)?)] {

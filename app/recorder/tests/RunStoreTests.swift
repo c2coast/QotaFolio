@@ -135,7 +135,7 @@ struct RunStoreTests {
         return (file, contents)
     }
 
-    @Test("A store at the fifth migration opens at the sixth while another program reads it, with every earlier table as it was")
+    @Test("A store at the fifth migration opens with a sixth one while another program reads it, with every earlier table as it was")
     func fifthToSixth() async throws {
         let (file, before) = try await fifth()
         var configuration = Configuration()
@@ -153,6 +153,8 @@ struct RunStoreTests {
         #expect(try await recorder.db.read { try Recorder.schema.appliedMigrations($0) }.contains("6"))
         var after = try await recorder.db.read(Self.contents)
         #expect(after.removeValue(forKey: "run") != nil && after.removeValue(forKey: "runByEnd") != nil)
+        // The seventh is `EstimateStoreTests`'.
+        for name in ["estimate", "sqlite_sequence"] { after[name] = nil }
         #expect(after == before && before.count > 10)
         try await reader.writeWithoutTransaction { try $0.execute(sql: "COMMIT") }
         try reader.close()

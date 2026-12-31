@@ -2,14 +2,14 @@ import Foundation
 internal import GRDB
 import Kit
 
-/// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole but for
-/// the email addresses in it, every asking and how it ended, the spans the app watched, what Claude Code
-/// work cost, each agent that finished, each turn's run, and each migration from version 1.0.0.
+/// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole but for the email addresses
+/// in it, every asking and how it ended, the spans the app watched, what Claude Code work cost, each agent that finished, each
+/// turn's run, each estimate of work with what the work took, and each migration from version 1.0.0.
 ///
-/// Every write runs on the store's own queue, GRDB's writer, and the calls are `async`, so a caller on
-/// the main actor waits without blocking it. A read-only store, as `qota` and the tools open it, reads
-/// beside the app's writer. Nothing derived is kept: a fall, a forecast or whether a limit moved is
-/// worked out from what is here each time.
+/// Every write runs on the store's own queue, GRDB's writer, and the calls are `async`, so a caller on the main actor waits
+/// without blocking it. A read-only store, as `qota` and the tools open it, reads beside the app's writer. A fall, a forecast or
+/// whether a limit moved is worked out from what is here each time. One thing derived is kept, what the work of an estimate took,
+/// because the runs that say it go after thirty days.
 ///
 /// The Recorder reads no clock. Each write takes its time from the caller.
 public nonisolated final class Recorder: Sendable {
@@ -382,6 +382,17 @@ public nonisolated final class Recorder: Sendable {
                   briefChars INTEGER
                 ) STRICT;
                 CREATE INDEX runByEnd ON run (endedAt);
+                """)
+        }
+        // An estimate of work and what the work took, which Kit's `EstimateRow` says column by column, and Estimates.swift writes. It names
+        // no account and holds no word of the work. With AUTOINCREMENT a number that a Claude holds never comes to mean another estimate.
+        migrator.registerMigration("7") { db in
+            try db.execute(sql: """
+                CREATE TABLE estimate (
+                  number INTEGER PRIMARY KEY AUTOINCREMENT,
+                  at REAL NOT NULL, loop TEXT, said TEXT NOT NULL,
+                  overAt REAL, took TEXT
+                ) STRICT;
                 """)
         }
         return migrator
