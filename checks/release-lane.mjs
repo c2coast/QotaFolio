@@ -1,9 +1,9 @@
 // The lane's scratch tree, which release.test.mjs and release-go.test.mjs run the lane's own scripts on. The two files
 // run side by side, so make check waits for the slower of them and not for both.
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { scratch as folder } from "./scratch.mjs";
 
 export const git = (cwd, ...args) =>
   execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
@@ -11,7 +11,7 @@ export const git = (cwd, ...args) =>
 // A scratch tree holding the lane as it is, version 1.14.0 build 240, committed on main, with origin a bare repository
 // in the same folder, the public feed at build 230 and the output of an archive in place.
 export function scratch({ withNotes = true } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "qf-release-rule-"));
+  const dir = folder("release");
   const tree = join(dir, "tree");
   mkdirSync(join(tree, "tools/release"), { recursive: true });
   mkdirSync(join(tree, "docs/release/notes"), { recursive: true });

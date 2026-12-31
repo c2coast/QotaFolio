@@ -5,10 +5,10 @@
 // no-stage.sh on a scratch app whose binary holds that one name: each must be refused. A scratch app that holds none
 // must pass, so a refusal is the knob's and not the scratch app's.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { scratch } from "./scratch.mjs";
 import { appFiles, lineAt, read, report } from "./tree.mjs";
 
 const script = fileURLToPath(new URL("../tools/release/no-stage.sh", import.meta.url));
@@ -26,16 +26,12 @@ for (const path of sources) {
 
 // A scratch app whose QotaFolio binary holds `word`, or nothing, and what no-stage.sh says of it.
 function verdict(word) {
-  const app = join(mkdtempSync(join(tmpdir(), "qf-no-stage-")), "QotaFolio.app");
-  try {
-    for (const binary of BINARIES) {
-      mkdirSync(join(app, binary, ".."), { recursive: true });
-      writeFileSync(join(app, binary), binary.endsWith("MacOS/QotaFolio") && word ? `a binary that holds ${word} in a string\n` : "a binary\n");
-    }
-    return spawnSync("bash", [script, app], { encoding: "utf8" });
-  } finally {
-    rmSync(join(app, ".."), { recursive: true, force: true });
+  const app = join(scratch("no-stage"), "QotaFolio.app");
+  for (const binary of BINARIES) {
+    mkdirSync(join(app, binary, ".."), { recursive: true });
+    writeFileSync(join(app, binary), binary.endsWith("MacOS/QotaFolio") && word ? `a binary that holds ${word} in a string\n` : "a binary\n");
   }
+  return spawnSync("bash", [script, app], { encoding: "utf8" });
 }
 
 const clean = verdict(null);

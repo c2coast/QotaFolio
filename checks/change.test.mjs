@@ -2,15 +2,15 @@
 // main's own page, and nothing says why. So it is held to a scratch repository and to a page, both worked by hand.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { base, newSentence } from "./change.mjs";
 import { git } from "./release-lane.mjs";
+import { scratch } from "./scratch.mjs";
 
 test("a branch that takes main in is judged from main's tip, while the merge is open and after it", () => {
-  const tree = mkdtempSync(join(tmpdir(), "qf-change-rule-"));
+  const tree = scratch("change");
   const commit = (file, text) => {
     writeFileSync(join(tree, file), text);
     git(tree, "add", "-A");
@@ -29,7 +29,6 @@ test("a branch that takes main in is judged from main's tip, while the merge is 
   assert.equal(base(tree), tip);
   git(tree, "commit", "-q", "-m", "main taken in");
   assert.equal(base(tree), tip);
-  rmSync(tree, { recursive: true });
 });
 
 test("a sentence may leave its paragraph, and a new or a reworded one is found at its line", () => {
