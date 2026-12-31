@@ -1,10 +1,16 @@
 import Foundation
 
 /// A value of a layout's JSON, or of the request around one, as it was written. `JSONSerialization` would hand a `true` over as a number.
+///
+/// A value past 32 levels refuses the whole. The reader calls itself once for each level, and it runs on the hub's own queue, whose stack is small: some 300 levels, in a body of
+/// under a kilobyte, ended the whole app. The deepest number of a request, in the first of two layouts, lies nine deep.
 enum JSON: Decodable, Sendable {
     case object([String: JSON]), array([JSON]), text(String), number(Double), truth(Bool), null
 
     init(from decoder: any Decoder) throws {
+        guard decoder.codingPath.count < Self.deepest else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "a value lies more than \(Self.deepest) deep"))
+        }
         let one = try decoder.singleValueContainer()
         self = if one.decodeNil() {
             .null
@@ -20,6 +26,8 @@ enum JSON: Decodable, Sendable {
             .object(try one.decode([String: JSON].self))
         }
     }
+
+    private static let deepest = 32
 }
 
 /// The fields of one object of a layout, each read in one way, with the refusal that names the object and the field.

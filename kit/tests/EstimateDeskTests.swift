@@ -259,6 +259,9 @@ struct EstimateDeskTests {
         (#"{"over": true}"#, "The request asks for nothing."), (#"{"number": "12"}"#, "The request: number is not such a number."), (#"{"number": 1.5}"#, "The request: number is not such a number."),
         (#"{"number": 1, "over": 1}"#, "The request: over is neither true nor false."), (#"{"agents": "six opus"}"#, "The request: agents does not read as a head-count: "),
         (#"{"agents": 6}"#, "The request: agents is not a text with something in it."), (#"{"layout": {}}"#, "The layout: name is missing."), (#"{"layout": 4}"#, "The layout is not an object."),
+        // The request is the first level, so 31 lists more are 32 levels and are read, and 32 are one too many.
+        (#"{"layout": \#(String(repeating: "[", count: 31) + String(repeating: "]", count: 31))}"#, "The layout is not an object."),
+        (#"{"layout": \#(String(repeating: "[", count: 32) + String(repeating: "]", count: 32))}"#, "The request is not a JSON object."),
         (#"{"layout": LAYOUT, "beside": {"number": 1}}"#, "The request: beside has no layout."), (#"{"layout": LAYOUT, "beside": {"layout": {"name": "a"}}}"#, "Of the first layout, in beside: The layout: lines is not a list"),
         (#"{"layout": LAYOUT, "beside": {"layout": LAYOUT, "files": {}}}"#, #"The request: beside has a field "files", which nothing reads."#),
         (#"{"layout": LAYOUT, "files": []}"#, "The request: files is not an object."), (#"{"layout": LAYOUT, "files": {"/w/a.md": -1}}"#, "The request: files says no size of /w/a.md that is"),

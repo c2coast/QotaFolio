@@ -68,6 +68,17 @@ struct HubEstimateTests {
         #expect(asked.all.isEmpty)
     }
 
+    /// Some 300 levels were once more than the stack of the hub's queue holds, and a request of under a kilobyte ended the whole app. The last request shows that the hub still stands.
+    @Test("A request nested 500 deep is refused with 400, and the hub answers the next one", arguments: [("[", "]"), (#"{"a":"#, "}")])
+    func deep(opens: String, closes: String) async throws {
+        try await withHub(at: HubTests.now, estimate: { _, _ in .said("the next") }) { _, socket in
+            let nested = String(repeating: opens, count: 500) + "1" + String(repeating: closes, count: 500)
+            guard case .answer(400, let text)? = Self.ask(socket, #"{"layout": \#(nested)}"#) else { Issue.record("not refused"); return }
+            #expect(text.hasPrefix("The request is not a JSON object."))
+            #expect(Self.ask(socket, #"{"number": 1}"#) == .answer(status: 200, text: "the next"))
+        }
+    }
+
     /// The host is slow, and the hub answers another caller meanwhile. On one connection the answers keep their order.
     @Test("The hub answers others while an estimate is worked out")
     func awaited() async throws {
