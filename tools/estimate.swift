@@ -12,6 +12,8 @@ enum EstimateTool {
                               [--beside <changed.json>] [--session "<model> <effort> <tokens of context>"] [--yardsticks | --perf]
                tools/estimate <layout.json> --record <record.json | history.sqlite> --since <moment> --of <loop> [--account]
                               [--session "<model> <effort> <tokens of context>"]
+               tools/estimate --launch "<count> <model> <effort> [<minutes>] ..." --record <record.json | history.sqlite>
+                              [--session "<model> <effort> <tokens of context>"]
                tools/estimate --score <record.json | history.sqlite>
 
         """
@@ -23,12 +25,13 @@ enum EstimateTool {
             print(try await World.score(of: URL(filePath: arguments[1])).text)
             return
         }
-        var layout: String?, beside: String?, record: String?, said: String?, isPerf = false, isMeasured = false
+        var layout: String?, launch: String?, beside: String?, record: String?, said: String?, isPerf = false, isMeasured = false
         var since: String?, loop: String?, isOver = false
         while !arguments.isEmpty {
             let argument = arguments.removeFirst()
             switch argument {
             case "--record" where !arguments.isEmpty: record = arguments.removeFirst()
+            case "--launch" where !arguments.isEmpty: launch = arguments.removeFirst()
             case "--beside" where !arguments.isEmpty: beside = arguments.removeFirst()
             case "--session" where !arguments.isEmpty: said = arguments.removeFirst()
             case "--since" where !arguments.isEmpty: since = arguments.removeFirst()
@@ -39,6 +42,11 @@ enum EstimateTool {
             case _ where !argument.hasPrefix("--") && layout == nil: layout = argument
             default: fail(usage, status: 64)
             }
+        }
+        if let launch {
+            guard layout == nil, let record, beside == nil, since == nil, loop == nil, !isOver, !isPerf, !isMeasured else { fail(usage, status: 64) }
+            print(try await answer(launch: launch, from: record, said))
+            return
         }
         // An estimate is asked for again by its moment and its loop, and not beside another layout.
         guard let layout, let record, (since == nil) == (loop == nil), since != nil ? beside == nil && !isPerf && !isMeasured : !isOver, !(isPerf && isMeasured) else { fail(usage, status: 64) }
@@ -57,6 +65,15 @@ enum EstimateTool {
         } else {
             print(changed.map { world.answer(first.takeoff, beside: $0.takeoff) } ?? world.answer(first.takeoff))
         }
+    }
+
+    /// A head-count in the words of `qota usage`, which is a layout of a line for each group.
+    private static func answer(launch words: String, from record: String, _ said: String?) async throws -> String {
+        let launch: FanOut
+        do { launch = try FanOut(words: [words]) } catch { fail("\(error)\n", status: 64) }
+        var world = record.hasSuffix(".sqlite") ? try await World(store: URL(filePath: record), naming: [], since: nil) : try World(madeUp: URL(filePath: record))
+        if let said { world.session = session(said) }
+        return world.answer(Takeoff(launch))
     }
 
     /// A layout with the text it was read from. One that Kit refuses ends the tool with the reason.
