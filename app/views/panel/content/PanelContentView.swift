@@ -95,7 +95,7 @@ public struct PanelContentView: View {
                     .padding(20)
             }
         case .accounts:
-            // It has no card for a turn of the main loop, after a removal that leaves only hidden accounts:
+            // After a removal that leaves only hidden accounts, this has no card for one turn of the main loop:
             // `PersistedAccountVisibilityController` then shows the first.
             cards(of: shown)
         }

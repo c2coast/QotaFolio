@@ -75,7 +75,7 @@ extension Bench {
     }
 
     /// Presses Remove in the panel's question, and writes what the panel then draws in that same turn of the main loop. In the next
-    /// one the app shows a hidden account, when the removal left no other.
+    /// one the app shows a hidden account, when the removal left no account shown.
     fileprivate func removesAndLooksAtOnce() async throws {
         try await did("presses Remove") {
             guard let remove = try elements(.panel).first(where: { identifier($0) == AXIdentifiers.removeConfirm }) else { throw NotDone("no Remove") }

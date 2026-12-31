@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The grey note about sign-ins in the Keychain, in the words of `CatalogAdvisoryPresentation`, which has none for some states.
-/// The panel shows it in the ask for a first account and on the screen of a list that cannot be read, when the catalog has
-/// an advisory.
+/// The grey note about sign-ins in the Keychain, in the words of `CatalogAdvisoryPresentation`. The panel puts it in the ask
+/// for a first account and on the screen of a list that cannot be read, when the catalog has an advisory. Beside a list that
+/// is read, or not read yet, it has no words and draws nothing.
 struct CatalogRecoveryAdvisoryRow: View {
     let advisory: CatalogRecoveryAdvisory
     let loadState: CatalogLoadState

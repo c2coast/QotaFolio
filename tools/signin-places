@@ -88,8 +88,8 @@
 #   - What a place's views do once SwiftUI draws them, one place after the other. SwiftUI keeps no order between two
 #     windows, nor between a window and a controller that hear of one change, so the file says none.
 #   - Whether an update waits, when that changed.
-#   - Lines that start with =, which are no calls but how things stand once the app is at rest, and in one scenario
-#     also before, where a line says so.
+#   - Lines that start with =, which are no calls but how things stand once the app is at rest, and in
+#     accounts-the-only-one-shown-removed-in-the-panel also before the app's next turn, where the line above says so.
 #
 # Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
 # VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as

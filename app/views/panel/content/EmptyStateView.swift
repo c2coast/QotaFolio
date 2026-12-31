@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// What the panel shows when there is no account: the ask for a first one, with the Health list's first steps under it and
-/// the footer beneath. The note about the Keychain's sign-ins stands in the ask when the catalog has one.
+/// What the panel shows when there is no account: the ask for a first one, with the Health list's first steps under it while
+/// they are not over, and the footer beneath. The note about the Keychain's sign-ins stands in the ask when the list is
+/// missing and the catalog has an advisory; for a loaded list the note has no words.
 public struct EmptyStateView: View {
     private let catalog: any AccountCataloging
     private let store: any AccountsStoring

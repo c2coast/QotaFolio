@@ -2,9 +2,9 @@
 import SwiftUI
 import Testing
 
-/// What the panel's root hands to its content. The environment gives the content an action that does nothing where none was handed
-/// over, so a press on Quit or Settings would then do nothing and say nothing, and a pointer that is always at one place, which
-/// the list's ring would take for one that lies still. The real root is laid out with no window.
+/// What the panel's root hands to its content. Where nothing was handed over, the environment gives an action that does nothing
+/// and a pointer that is always at one place. A press on Quit or Settings would then do nothing and say nothing, and the list's
+/// ring would take the pointer for one that lies still. The real root is laid out with no window.
 @Suite("What the panel's content is handed")
 @MainActor struct PanelHandedTests {
     final class Called { var quit = false, settings = false, pointer: CGPoint? }

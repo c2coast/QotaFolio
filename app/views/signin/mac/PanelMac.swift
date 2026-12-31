@@ -3,8 +3,8 @@ import AppKit
 /// What the panel does to the Mac when it shows, goes, comes back with a sign-in or watches for the way out, and what
 /// it asks of the pointer: each a function that `tools/signin-places` replaces, so that the real controller runs with no panel
 /// on screen.
-/// `MenuBarPanelController` and `PanelDismissalMonitor` decide when each is called and in what order, and nothing here
-/// decides anything about a sign-in.
+/// `MenuBarPanelController` and `PanelDismissalMonitor` decide when each is called and in what order, but for `pointer`:
+/// the controller hands that one to the panel's list, which calls it. Nothing here decides anything about a sign-in.
 ///
 /// `live` is the app's, and `ProductionAppRuntime` hands it over.
 @MainActor public struct PanelMac {
