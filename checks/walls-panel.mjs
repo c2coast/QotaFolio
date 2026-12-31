@@ -3,7 +3,7 @@ import { window } from "./walls-views.mjs";
 
 // The walls of the parts of the panel, each in a folder of app/views/panel/: what the panel's content says, the list, a card,
 // the questions and the footer. walls.mjs takes these rows beside its own. What stands in them is what each part decides, as
-// values with no view, and the views that draw it, but for the list itself, which is still in Sources/QotaFolioKit/Dropdown/List/.
+// values with no view, and the views that draw it, the list itself among them.
 
 const part = (folder, who, imports, importFix) => ({
   folder: `app/views/panel/${folder}/`,
