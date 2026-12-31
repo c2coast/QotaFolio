@@ -43,6 +43,12 @@
       "recipes": ["usage-panel.md", "menu-bar-strip.md", "qota-cli.md", "add-account.md", "settings.md", "alerts.md"]
     },
     {
+      "changed": "What a person can do to an account, what its menus offer, what he is told of it, or which accounts he hid",
+      "paths": ["app/accounts/actions/", "app/accounts/hidden/", "Sources/QotaFolioKit/Dropdown/List/", "Sources/QotaFolioKit/Dropdown/Card/", "Sources/QotaFolioKit/Settings/SettingsAccountsSection.swift"],
+      "proof": "The tests in `app/accounts/tests/`, which `make test` runs, hold what each press does and gives back, every sentence, what each menu lists and dims, what the panel's question and a row of Settings do with an answer, and what is hidden after a launch. A picture of `tools/views` holds the two questions of the panel, the rows and what is dimmed. What only the views do is at his word: read the verify skill, run `qfv launch <recording>`, open the menu of a card and of a row, move an account in each, and rename and remove one in Settings, whose dialogs macOS draws.",
+      "recipes": ["usage-panel.md", "settings.md"]
+    },
+    {
       "changed": "Where a sign-in shows, and what the panel and Settings call when it comes, moves and goes",
       "paths": ["Sources/QotaFolioKit/Panel/", "Sources/QotaFolioKit/Settings/SettingsView.swift", "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift", "app/views/signin/", "app/views/accessibility/", "app/views/surface/", "app/accounts/lifecycle/", "Sources/QotaFolioKit/Dropdown/PanelContentView.swift", "tools/signin-places"],
       "proof": "Run `tools/signin-places <folder>` on the commit before the change and into a second folder on the change. Nothing shows on screen. It writes what the app calls in each scenario and keeps no record of its own: `diff -r` of the two folders names nothing, or only the calls that the change is about. Its head says what its files leave out and what stands in."
