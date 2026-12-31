@@ -60,15 +60,16 @@ struct SpentLimitBackTests {
     }
 
     /// A week read at 100 on Tue 25 Nov 10:00 and resetting Wed 21:00, and the next reading that carries it. The
-    /// expected value of each is worked out from what gives points back: a banked reset gives many, and a reset
-    /// brings a new week.
+    /// expected value of each is worked out from what gives points back: before the reset's time only a banked
+    /// reset gives many, whatever reset time the reading names, and from that time on a reset brings a new week.
     @Test("From 100 before the reset's time, a fall of a point is not back and a larger one is; from that time on any fall is", arguments: [
         ("a point, the same reset", 99, Record.moment(25, 10, 5), Record.moment(26, 21, 0), nil),
         ("more than a point, the same reset", 98.9, Record.moment(25, 10, 5), Record.moment(26, 21, 0), .banked),
         ("a point, a new reset time", 99, Record.moment(25, 10, 5), Record.moment(33, 21, 0), nil),
         ("a point, the reset's time come", 99, Record.moment(26, 21, 0), Record.moment(26, 21, 0), .reset),
         ("a point, no reset time", 99, Record.moment(25, 10, 5), nil, nil),
-        ("more than a point, no reset time", 98.9, Record.moment(25, 10, 5), nil, .reset),
+        ("more than a point, no reset time", 98.9, Record.moment(25, 10, 5), nil, .banked),
+        ("more than a point, a new reset time", 98.9, Record.moment(25, 10, 5), Record.moment(33, 21, 0), .banked),
     ] as [(String, Double, Date, Date?, SpentLimitBack.How?)])
     func fall(_ fall: String, to used: Double, at: Date, resets: Date?, how: SpentLimitBack.How?) {
         let back = SpentLimitBack.newest(in: [Self.week(Record.moment(25, 10, 0), 100, Self.until), Self.week(at, used, resets)])
@@ -78,7 +79,7 @@ struct SpentLimitBackTests {
     /// The same week, read again and again: each reading's time that Wednesday, its percent, or nil where it does not carry
     /// the week, the reset it names, and what that reading finds, or nil for nothing. 20:55 is before the week's reset, and
     /// 21:05 after it.
-    @Test("A week that dipped by a point is still spent, so what brings it back is found past the dip, once", arguments: [
+    @Test("A spent week is found back once each time, past a dip of a point, which leaves it spent", arguments: [
         ("a dip, then its reset", [(20, 45, 100, until, nil), (20, 50, 99, until, nil), (21, 5, 2, next, .reset), (21, 10, 2, next, nil)]),
         ("a dip that names no reset time, then its reset", [(20, 45, 100, until, nil), (20, 50, 99, nil, nil), (21, 5, 2, next, .reset)]),
         ("two readings of a dip, then a banked reset",
@@ -88,6 +89,8 @@ struct SpentLimitBackTests {
          [(20, 25, 100, until, nil), (20, 30, 99, until, nil), (20, 35, nil, nil, nil), (20, 40, 40, until, .banked),
           (20, 45, 100, until, nil), (20, 50, 99, until, nil), (21, 5, 2, next, .reset), (21, 10, 3, next, nil)]),
         ("a week that never read 100", [(20, 45, 99, until, nil), (20, 50, 99, until, nil), (21, 5, 2, next, nil)]),
+        ("back early with no reset time, spent again, its reset",
+         [(20, 40, 100, until, nil), (20, 45, 0, nil, .banked), (20, 50, 0, nil, nil), (20, 55, 100, until, nil), (21, 5, 2, next, .reset)]),
     ] as [(String, [(Int, Int, Double?, Date?, SpentLimitBack.How?)])])
     func pastADip(_ story: String, _ rows: [(hour: Int, minute: Int, used: Double?, resets: Date?, finds: SpentLimitBack.How?)]) {
         let readings = rows.map { Self.week(Record.moment(26, $0.hour, $0.minute), $0.used, $0.resets) }
