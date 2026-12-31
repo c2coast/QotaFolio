@@ -4,7 +4,8 @@ import Foundation
 /// is back". The newest reading of one account reads the limit below 100, and is the first to find it
 /// back since a reading read it at 100. A dip of a point or less before the reset's time is not back, and
 /// the limit is still spent after it. A limit back from the reset's time on came back at its reset, and one
-/// back before it by a banked reset, whatever reset time the reading names; `newest(in:)` says why.
+/// back before it by a banked reset, whatever reset time the reading names, save just before that time;
+/// `newest(in:)` says why.
 ///
 /// It is the account, the limit, the reset of the occurrence it was spent in, and how it came
 /// back, so one event is one value however often it is worked out. A week that a banked reset brings

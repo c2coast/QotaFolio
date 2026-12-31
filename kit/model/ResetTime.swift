@@ -8,8 +8,14 @@ import Foundation
 public struct ResetTime: Hashable, Sendable {
     public let instant: Date
 
+    /// The step to which a reset time is kept: a minute.
+    private static let step: TimeInterval = 60
+
+    /// Half of that step, which is how far the instant a provider sent can lie from the kept time.
+    static let halfStep = step / 2
+
     /// The nearest minute to the instant a provider sent.
     public init(_ sent: Date) {
-        instant = Date(timeIntervalSince1970: (sent.timeIntervalSince1970 / 60).rounded(.toNearestOrEven) * 60)
+        instant = Date(timeIntervalSince1970: (sent.timeIntervalSince1970 / Self.step).rounded(.toNearestOrEven) * Self.step)
     }
 }
