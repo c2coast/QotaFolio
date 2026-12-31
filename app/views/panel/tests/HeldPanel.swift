@@ -72,6 +72,9 @@ import Testing
         return abs(menu.convert(menu.bounds, to: host).midY - middle) < 1
     }
 
+    /// How many cards have a `…`. Each has one, but a card that is one line.
+    var cardMenus: Int { (list?.documentView.map(views) ?? []).count { $0 is NSPopUpButton } }
+
     private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 }
 
@@ -86,7 +89,8 @@ import Testing
 
     /// The adds under way. A test sets it.
     var pendingReservationCount = 0
-    let loadState = CatalogLoadState.loaded
+    /// What came of reading the list. A test sets it.
+    var loadState = CatalogLoadState.loaded
     let recoveryAdvisory: CatalogRecoveryAdvisory? = nil
     func setRecoveryAdvisory(_ advisory: CatalogRecoveryAdvisory?) {}
     func reserveAddSlot(name: String, provider: Provider) throws -> AccountID { throw CocoaError(.featureUnsupported) }
@@ -116,7 +120,9 @@ import Testing
     func requestRefreshAll() {}
     func requestRefresh(_ id: AccountID) {}
 
-    func isVisible(_ accountID: AccountID) -> Bool { true }
+    /// The accounts that the panel does not show. A test sets them.
+    var hidden: Set<AccountID> = []
+    func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
     func setVisible(_ visible: Bool, for accountID: AccountID) {}
 
     /// The step of the sign-in that is open. A test sets it.

@@ -7,6 +7,7 @@ nonisolated enum PanelBody: Equatable, Sendable {
     /// The recovery takeover. The account rows stay hidden behind it, whatever `accounts` holds.
     case catalogUnavailable
     case addFlow
+    /// Nobody has read the list yet. It is not `noAccounts`, which would say that there are none.
     case loading
     /// The catalog answered and there really are no accounts.
     case noAccounts

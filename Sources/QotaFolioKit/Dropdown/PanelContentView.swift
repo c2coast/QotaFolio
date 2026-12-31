@@ -22,7 +22,6 @@ public struct PanelContentView: View {
     /// The card that is open when the panel is first drawn.
     private let opened: AccountID?
 
-    @Environment(\.openQotaFolioSettings) private var openSettings
     /// Who has the sign-in. The panel draws it only when the panel has it.
     @Environment(\.signInPlace) private var signInPlace
     /// The panel's prompt. See `AccountPromptState` for why it is the panel's and not this view's.
@@ -86,7 +85,8 @@ public struct PanelContentView: View {
             AddFlowView(addFlow: addFlow)
                 .fixedSize(horizontal: false, vertical: true)
         case .loading:
-            loadingState
+            // Nobody meets it: the app reads the list before it makes the panel.
+            EmptyView()
         case .noAccounts:
             EmptyStateView(
                 catalog: catalog,
@@ -96,9 +96,9 @@ public struct PanelContentView: View {
             )
         case .accountPrompt:
             accountPromptContent
-        case .noVisibleAccounts:
-            noVisibleAccountsContent
-        case .accounts:
+        case .accounts, .noVisibleAccounts:
+            // With no visible account there is no card, and the footer stays, with Settings and Quit. It lasts for a turn of the main
+            // loop, after a removal that leaves only hidden accounts: `PersistedAccountVisibilityController` then shows the first.
             accountListContent
         }
     }
@@ -155,52 +155,6 @@ public struct PanelContentView: View {
             presses: presses
         )
         .padding(20)
-    }
-
-    private var noVisibleAccountsContent: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 16) {
-                VStack(spacing: 8) {
-                    Text("No visible accounts")
-                        .font(.title3.weight(.semibold))
-
-                    Text("Your accounts remain connected. Open Settings to show an account in the panel and status strip.")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-
-                Button {
-                    openSettings()
-                } label: {
-                    Label("Open Settings…", systemImage: "gearshape")
-                        .frame(minWidth: 160, minHeight: PanelMetrics.hitTarget)
-                }
-                .buttonStyle(.borderedProminent)
-            }
-            .frame(maxWidth: .infinity, minHeight: 220)
-            .padding(24)
-
-            PanelFooterView(
-                store: store,
-                presses: presses,
-                hasAccount: true
-            )
-        }
-    }
-
-    private var loadingState: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.small)
-            Text("Loading accounts…")
-                .font(.body)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 220)
-        .accessibilityElement(children: .combine)
     }
 
     private var presses: AccountPresses {
