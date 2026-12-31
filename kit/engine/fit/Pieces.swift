@@ -44,13 +44,15 @@ extension Meters {
     static func holds(_ points: Double, _ least: Double) -> Bool { points >= least - 0.001 }
 
     /// What one point has lately taken: the amount over the points of the newest pieces, back until they hold five
-    /// points. None under two points, and none when the pieces hold no amount.
+    /// points. A piece whose `amount` is nil is left out, with its points. None under two points, and none when the
+    /// pieces hold no amount.
     static func perPoint(
-        _ pieces: [ClosedRange<Int>], amount: (ClosedRange<Int>) -> Double, points: (ClosedRange<Int>) -> Double
+        _ pieces: [ClosedRange<Int>], amount: (ClosedRange<Int>) -> Double?, points: (ClosedRange<Int>) -> Double
     ) -> Double? {
         var held = (amount: 0.0, points: 0.0)
         for piece in pieces.reversed() where !holds(held.points, pointsBack) {
-            held.amount += amount(piece)
+            guard let amount = amount(piece) else { continue }
+            held.amount += amount
             held.points += points(piece)
         }
         return holds(held.points, fewestPoints) && held.amount >= leastAmount ? held.amount / held.points : nil

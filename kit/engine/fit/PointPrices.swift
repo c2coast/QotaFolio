@@ -11,6 +11,12 @@ import Foundation
 /// constant and not learned account by account, because on that record learning it said the next stretch of work no
 /// better, and a mix of models with paid credits in it bends what is learned.
 ///
+/// A price stands on the pieces in which some of its work was done, and leaves out a piece whose dollars of it come to
+/// zero. The meter also counts use that leaves no work on this Mac, chat above all, and a piece in which Claude Code did
+/// nothing says nothing of what its work takes. For Fable's price that work is Fable's, and for the other every other
+/// model's. Where chat and work share a piece, the chat still makes a point look cheap. The session's points for a point
+/// of the week need no work, so they are over every piece.
+///
 /// The prices follow a change of plan, or of how the provider counts, by themselves, because they are of the latest work.
 struct PointPrices {
     /// The family with a limit of its own, `fable`.
@@ -34,17 +40,23 @@ struct PointPrices {
     init(readings: [Reading], spend: [Spend], since start: Date?) {
         let limited = Meters(readings).modelKind?.name?.lowercased()
         let meters = Meters(start.map { start in readings.filter { $0.at >= start } } ?? [])
-        func dollars(_ piece: ClosedRange<Int>, of counts: (String) -> Bool, sonnet: Double = 1) -> Double {
-            let (from, to) = (meters.t[piece.lowerBound], meters.t[piece.upperBound])
-            return spend.reduce(0) {
-                guard $1.at > from, $1.at <= to, counts($1.family) else { return $0 }
-                return $0 + $1.dollars * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
-            }
+        func price(
+            of counts: (String) -> Bool, sonnet: Double = 1, over pieces: [ClosedRange<Int>], points: (ClosedRange<Int>) -> Double
+        ) -> Double? {
+            let work = spend.filter { counts($0.family) }
+            return Meters.perPoint(pieces, amount: { piece in
+                let (from, to) = (meters.t[piece.lowerBound], meters.t[piece.upperBound])
+                let dollars = work.reduce(0) {
+                    guard $1.at > from, $1.at <= to else { return $0 }
+                    return $0 + $1.dollars * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
+                }
+                return dollars == 0 ? nil : dollars
+            }, points: points)
         }
         func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }
         ownLimit = limited
-        own = Meters.perPoint(meters.pieces(of: .model), amount: { dollars($0) { $0 == limited } }, points: modelPoints)
-        opus = Meters.perPoint(meters.pieces(of: .week), amount: { dollars($0, of: { $0 != limited }, sonnet: Self.sonnetOverOpus) }) {
+        own = price(of: { $0 == limited }, over: meters.pieces(of: .model), points: modelPoints)
+        opus = price(of: { $0 != limited }, sonnet: Self.sonnetOverOpus, over: meters.pieces(of: .week)) {
             meters.rise(of: .week, over: $0) - modelPoints($0)
         }
 
