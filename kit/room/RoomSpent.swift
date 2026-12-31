@@ -15,7 +15,8 @@ import Foundation
 ///   named yet starts from 0 when it started after the seat's memory began, because everything it cost is in the rises
 ///   the seat has seen. One that started before, at work while the app was not running or in a conversation a `/resume`
 ///   brought back, starts from the cost it first says, because its past is in no rise the seat has seen: its part of that
-///   post falls to the main loop.
+///   post falls to the main loop. An agent that says it was `resumed` started before whatever its start says: Claude Code
+///   gives it a new one, with its whole past cost, and after the app restarted the seat holds no cost of it.
 /// - **What is left may be below zero.** The mod reads the agents' costs a moment before the conversation's, so one post
 ///   can give an agent a rise that the conversation's total held a post earlier. The next post evens it out, so it is not
 ///   clamped.
@@ -43,6 +44,7 @@ extension Seat {
         var model: String?
         var dollars: Double?
         var startedAt: Date
+        var resumed = false
     }
 
     /// What `post`, which this seat has just taken and whose runs are `runs`, spent since the seat as it was, `before`,
@@ -50,7 +52,7 @@ extension Seat {
     mutating func spend(_ post: SessionPost, runs: [Run], since before: Seat?, at now: Int64) -> Spent? {
         let rows = post.agents.compactMap { agents[$0.id] }.filter { $0.id != "main" }
         let turns = runs.filter { $0.kind == .workflow && $0.conversation == session.conversation && agents[$0.agent] == nil }
-        let said = rows.map { Cost(id: $0.id, model: $0.model, dollars: $0.cost, startedAt: Self.date($0.startedAt)) }
+        let said = rows.map { Cost(id: $0.id, model: $0.model, dollars: $0.cost, startedAt: Self.date($0.startedAt), resumed: $0.resumed == true) }
             + turns.map { Cost(id: $0.turn, model: $0.model, dollars: ListPrice(of: $0.model)?.dollars(for: $0.tokens), startedAt: $0.startedAt) }
         var spent = Spent(of: session, at: now, runs: runs)
         spent.finished = rows.compactMap { run($0, endedBefore: before?.agents[$0.id]?.status.ended ?? false, at: now) }
@@ -68,7 +70,7 @@ extension Seat {
         var left = total - was
         for one in said {
             guard let model = one.model, let cost = one.dollars,
-                  let was = before.costs[one.id] ?? (one.startedAt >= Self.date(before.costsSince) ? 0 : nil) else { continue }
+                  let was = before.costs[one.id] ?? (!one.resumed && one.startedAt >= Self.date(before.costsSince) ? 0 : nil) else { continue }
             let part = max(0, cost - was)
             parts[model, default: 0] += part
             left -= part
