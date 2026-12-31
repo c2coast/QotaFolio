@@ -87,12 +87,13 @@ struct WorkRecordTests {
     }
 
     /// Claude's answer as it is sent, short of what nothing reads: each amount whole, 34, 45 and 34, and in tenths beside it.
-    @Test("A reading whose kept answer holds tenths comes back in tenths, one without as it was, and no other reader sees them")
+    /// The third is odd: 0.338 is 34 percent on a scale of one, beside entries that are no rows.
+    @Test("A reading whose kept answer holds tenths comes back in tenths, one without or on another scale as it was, and no other reader sees them")
     func tenths() async throws {
         let recorder = try fresh()
         let session = Limit.Kind(model: nil, period: .session)
-        func record(at: Date, answer: String) async throws {
-            let sent = SentReading(account: alpha, at: at, limits: [(session, 34.0), (.week, 34), (.modelWeek("Fable"), 45)].map {
+        func record(at: Date, week: Double = 34, answer: String) async throws {
+            let sent = SentReading(account: alpha, at: at, limits: [(session, 34.0), (.week, week), (.modelWeek("Fable"), 45)].map {
                 SentReading.Limit(kind: $0.0, used: $0.1, resets: nil)
             })
             try await recorder.record(Asking(account: alpha, at: at, trigger: .scheduled, took: .zero, outcome: .reading(sent)), answer: Data(answer.utf8))
@@ -101,10 +102,13 @@ struct WorkRecordTests {
             + #"{"kind": "weekly_all", "percent": 34, "scope": null, "percent_precise": 33.8}, "#
             + #"{"kind": "weekly_scoped", "percent": 45, "scope": {"model": {"id": null, "display_name": "Fable"}}, "percent_precise": 44.8}]}"#)
         try await record(at: t + 180, answer: #"{"limits": [{"kind": "session", "percent": 34}, {"kind": "weekly_all", "percent": 34, "percent_precise": null}]}"#)
+        try await record(at: t + 360, answer: #"{"limits": [7, "word", null, {"kind": "weekly_all", "percent": 34, "percent_precise": 0.338}]}"#)
+        // Exactly 1 apart, as near a limit.
+        try await record(at: t + 540, week: 99, answer: #"{"limits": [{"kind": "weekly_all", "percent": 99, "percent_precise": 100.0}]}"#)
 
         func used(_ readings: [Reading]) -> [[Double]] { readings.map { $0.limits.map(\.used.value) } }
-        #expect(used(try await recorder.work(since: t).readings[0]) == [[33.6, 33.8, 44.8], [34, 34, 45]])
-        #expect(used(try await recorder.recentReadings(of: alpha).map(\.reading)) == [[34, 34, 45], [34, 34, 45]])
+        #expect(used(try await recorder.work(since: t).readings[0]) == [[33.6, 33.8, 44.8], [34, 34, 45], [34, 34, 45], [34, 100, 45]])
+        #expect(used(try await recorder.recentReadings(of: alpha).map(\.reading)) == [[34, 34, 45], [34, 34, 45], [34, 34, 45], [34, 99, 45]])
     }
 
     @Test("Two sources of one moment are one reading, the poll's")

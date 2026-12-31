@@ -7,8 +7,12 @@ import Foundation
 /// A step is a change in what the provider counts for the same work, such as the end of a holiday that counts it at half. The
 /// prices of before it are then wrong by as much, so the window starts again at it. No calendar says when: the work
 /// itself does, once two stretches in a row took much more, or much less, than the window before them says. One alone does not,
-/// because work that the record cannot see, such as chat, moves the meter too, in bursts. Nor does a change of model:
-/// while the two columns share a price, going from Opus to Sonnet looks like a step, and going back like another.
+/// because work that the record cannot see, such as chat, moves the meter too, in bursts. For the same reason a stretch
+/// that holds no work is left out, and two that took far more than any change of plan explains start nothing again.
+///
+/// Until the account's own work can teach both prices, a dollar of Sonnet counts as 1.4 of Opus. On two accounts of
+/// one person's record it counted 1.35 (1.29 to 1.44) on the 5.5 models and 1.47 (1.33 to 1.57) on the 5.6 models, and a
+/// figure met outside, 1.37, agrees.
 struct PriceWindow {
     /// The model that a dollar was spent on, as far as the price goes: Sonnet, or any other that the meter counts.
     enum Column { case main, sonnet }
@@ -27,19 +31,20 @@ struct PriceWindow {
     enum Price {
         /// Each column has its own.
         case apart(main: Double, sonnet: Double)
-        /// The record cannot tell the two apart, so both have one, and this column has the fewer dollars behind it.
-        case shared(Double, fewer: Column)
+        /// The record cannot tell the two apart, so Sonnet's is the main column's over `sonnetWeight`. The column with the
+        /// fewer dollars behind it is the one whose price is assumed.
+        case assumed(main: Double, fewer: Column)
 
         func dollars(_ column: Column) -> Double {
             switch (self, column) {
-            case (.apart(let main, _), .main): main
+            case (.apart(let main, _), .main), (.assumed(let main, _), .main): main
             case (.apart(_, let sonnet), .sonnet): sonnet
-            case (.shared(let both, _), _): both
+            case (.assumed(let main, _), .sonnet): main / sonnetWeight
             }
         }
     }
 
-    /// None under two points, or with no work in them.
+    /// None under two points.
     let price: Price?
     /// The points that the window holds.
     let points: Double
@@ -50,17 +55,20 @@ struct PriceWindow {
     /// half times or more, and a stretch is seldom off by a fifth.
     static let departure = 1.4
 
+    /// How many times what the window says a stretch may take and still be a sign of a step. The widest change between
+    /// Claude's plans is ten times, and chat with a few cents of work beside it takes hundreds of times what they say.
+    static let widestStep = 12.0
+
+    /// The dollars of Opus that a dollar of Sonnet counts as, until the account's own work says.
+    static let sonnetWeight = 1.4
+
     /// `pieces`: the parts of the record from one rise of the meter to the next, oldest first.
     init(_ pieces: [Stretch]) {
         let stretches = Self.stretches(pieces)
         var first = 0
-        for newest in stretches.indices.dropFirst(2) where newest - 1 > first {
+        for newest in stretches.indices.dropFirst(2) {
             guard let before = Price(stretches[first..<newest - 1]) else { continue }
-            let two = stretches[newest - 1...newest]
-            guard two.allSatisfy({ $0.dollars >= Meters.leastAmount }), Self.depart(two, from: before) else { continue }
-            // Learned with the two, the columns may turn out to have prices that explain them. Then the mix changed.
-            if let with = Price(stretches[first...newest]), case .apart = with, !Self.depart(two, from: with) { continue }
-            first = newest - 1
+            if Self.isStep(stretches[newest - 1...newest], from: before) { first = newest - 1 }
         }
         let window = stretches[first...]
         price = Price(window)
@@ -68,12 +76,14 @@ struct PriceWindow {
         step = first > 0 ? window.first?.start : nil
     }
 
-    /// Whether every one of the stretches took much less than the price says, or every one much more.
-    private static func depart(_ stretches: ArraySlice<Stretch>, from price: Price) -> Bool {
-        stretches.allSatisfy { price.points($0) > departure * $0.points } || stretches.allSatisfy { price.points($0) * departure < $0.points }
+    /// Whether every one of the stretches took much less than the price says, or every one much more and none too much more.
+    private static func isStep(_ stretches: ArraySlice<Stretch>, from price: Price) -> Bool {
+        stretches.allSatisfy { price.points($0) > departure * $0.points }
+            || stretches.allSatisfy { price.points($0) * departure < $0.points && $0.points <= price.points($0) * widestStep }
     }
 
-    /// The pieces taken together, oldest first, until each stretch holds a point. What is left at the end is none yet.
+    /// The pieces taken together, oldest first, until each stretch holds a point. What is left at the end is none yet. A
+    /// stretch with under a cent of work is left out, because its points say nothing of what work takes.
     private static func stretches(_ pieces: [Stretch]) -> [Stretch] {
         var stretches: [Stretch] = [], open: Stretch?
         for piece in pieces {
@@ -84,7 +94,7 @@ struct PriceWindow {
             open = Meters.holds(stretch.points, 1) ? nil : stretch
             if open == nil { stretches.append(stretch) }
         }
-        return stretches
+        return stretches.filter { $0.dollars >= Meters.leastAmount }
     }
 }
 
@@ -94,15 +104,16 @@ extension PriceWindow.Price {
         stretch.main / dollars(.main) + stretch.sonnet / dollars(.sonnet)
     }
 
-    /// The price over the stretches, or none under two points or under a cent.
+    /// The price over the stretches, or none under two points.
     ///
     /// Least squares gives the points of a dollar of each column: over the stretches, points = a x main + b x sonnet. The
     /// two stand when each column's work, less what of it goes along with the other's, still holds a point. Under that,
-    /// the noise of the meter would set them, and both columns take all the dollars over all the points.
+    /// the noise of the meter would set them, so the weight between the columns is assumed, and all the dollars, Sonnet's by
+    /// that weight, go over all the points.
     init?(_ stretches: ArraySlice<PriceWindow.Stretch>) {
         func sum(_ of: (PriceWindow.Stretch) -> Double) -> Double { stretches.reduce(0) { $0 + of($1) } }
         let points = sum(\.points), main = sum(\.main), sonnet = sum(\.sonnet)
-        guard Meters.holds(points, Meters.fewestPoints), main + sonnet >= Meters.leastAmount else { return nil }
+        guard Meters.holds(points, Meters.fewestPoints) else { return nil }
 
         let (mm, ss, ms) = (sum { $0.main * $0.main }, sum { $0.sonnet * $0.sonnet }, sum { $0.main * $0.sonnet })
         let (mp, sp) = (sum { $0.main * $0.points }, sum { $0.sonnet * $0.points })
@@ -114,6 +125,6 @@ extension PriceWindow.Price {
                 return
             }
         }
-        self = .shared((main + sonnet) / points, fewer: sonnet < main ? .sonnet : .main)
+        self = .assumed(main: (main + PriceWindow.sonnetWeight * sonnet) / points, fewer: sonnet < main ? .sonnet : .main)
     }
 }

@@ -6,6 +6,7 @@ import Foundation
 /// Fable on an account with no limit of Fable's own. And there are the points of the five-hour session that go with one
 /// point of the week.
 ///
+/// An account whose record cannot tell Opus's price from Sonnet's has one of them assumed from the other.
 /// The prices follow a change of plan, or of how the provider counts, by themselves, as `PriceWindow` says.
 struct PointPrices {
     /// The family with a limit of its own, `fable`.

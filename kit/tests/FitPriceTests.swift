@@ -146,18 +146,38 @@ struct FitPriceTests {
         #expect(rows.count == (family == "fable" ? 2 : 1))
     }
 
-    /// Three stretches of 2 points: $60, $60, and $51 with $9 of the other model. A point is $30 all the same, so $9 is
-    /// three tenths of a point, too little to learn from. $180 over 6 points is $30 for both.
-    @Test(arguments: [("opus", "sonnet"), ("sonnet", "opus")])
-    func `a model with too little work on the account takes the other's price, and the text says so`(most: String, few: String) throws {
+    /// Three stretches of 2 points: $60, $60, and a third with a few dollars of the other model, under half a point, too
+    /// little to learn from. A dollar of Sonnet counts as 1.4 of Opus, so 100 agents at $3 are:
+    ///
+    ///     $53 of Opus and $5 of Sonnet     5 x 1.4 = 7, so $180 of Opus over 6 points, $30 a point: 10 points of Opus.
+    ///                                      Of Sonnet 10 x 1.4 = 14, and 42 at three times that.
+    ///     $55 of Sonnet and $7 of Opus     7 / 1.4 = 5, so $180 of Sonnet over 6 points, $30 a point: 10 points of Sonnet.
+    ///                                      Of Opus 10 / 1.4 = 7.1, and 21.4.
+    @Test(arguments: [("opus", 53.0, "sonnet", 5.0, "about 14%, rarely more than 42%"), ("sonnet", 55, "opus", 7, "about 7%, rarely more than 21%")])
+    func `a model whose rate the record cannot tell from the other's has a price assumed from it, and the text says so`(
+        most: String, third: Double, few: String, little: Double, says: String
+    ) throws {
         var world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 15), .init(-150, 17), .init(-100, 17)], [])
-        for (at, dollars) in [(-360, 1.0), (-280, 60), (-230, 60), (-180, 51)] { world.spend(dollars, at: at, on: FitWorld.friday, "claude-\(most)-5-5") }
-        world.spend(9, at: -170, on: FitWorld.friday, "claude-\(few)-5-5")
+        for (at, dollars) in [(-360, 1.0), (-280, 60), (-230, 60), (-180, third)] { world.spend(dollars, at: at, on: FitWorld.friday, "claude-\(most)-5-5") }
+        world.spend(little, at: -170, on: FitWorld.friday, "claude-\(few)-5-5")
         for model in [most, few] { world.ran(5, "claude-\(model)-5-5", "low", minutes: 8, dollars: 3) }
-        let row = Self.atThirty + ". 83% is left until Fri 13:00, so it fits."
-        #expect(try world.rows("Work", "100 \(most) low") == [row])
-        #expect(try world.rows("Work", "100 \(few) low") == [row, "Too little \(few.capitalized) work is on record on this account yet"
-            + " to tell its rate from \(most.capitalized)'s, so the figures for \(few.capitalized) use the account's rate for \(most.capitalized)."])
+        let left = ". 83% is left until Fri 13:00, so it fits."
+        #expect(try world.rows("Work", "100 \(most) low") == [Self.atThirty + left])
+        #expect(try world.rows("Work", "100 \(few) low") == ["Weekly, takes \(says)" + left, "This account's record cannot yet tell \(few.capitalized)'s rate"
+            + " from \(most.capitalized)'s, so the figures for \(few.capitalized) use a rate assumed from the account's rate for \(most.capitalized)."])
+    }
+
+    /// Each stretch of 2 points holds $20 of Opus and $30 of Sonnet, so nothing tells the two apart, however much there is.
+    /// $60 and 1.4 x $90 are $186 of Opus over 6 points, $31 a point: 200 agents at $3 are 19.4 points, and 58.1.
+    @Test func `Opus and Haiku share a rate, and are named together when it is assumed from Sonnet's`() throws {
+        var world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 15), .init(-150, 17), .init(-100, 17)],
+                               [(-360, 1), (-280, 20), (-230, 20), (-180, 20)])
+        for minute in [-270, -220, -170] { world.spend(30, at: minute, on: FitWorld.friday, "claude-sonnet-5-5") }
+        world.ran(5, "claude-haiku-4-5", "high", minutes: 8, dollars: 3)
+        #expect(try world.rows("Work", "100 opus high 100 haiku high") == [
+            "Weekly, takes about 19%, rarely more than 58%. 83% is left until Fri 13:00, so it fits.",
+            "This account's record cannot yet tell Opus and Haiku's rate from Sonnet's, so the figures for Opus and Haiku use a rate assumed from the account's rate for Sonnet.",
+        ])
     }
 
     // MARK: - A step
@@ -192,13 +212,36 @@ struct FitPriceTests {
             == ["Weekly, takes about 20%, rarely more than 60%. 80% is left until Fri 13:00, so it fits."])
     }
 
-    /// Four points with no work behind them, as chat leaves: $120 over 8 points is $15 a point.
-    @Test func `points that no work stands behind start nothing again`() throws {
-        #expect(try Self.steps([60, 60, 0, 0]).rows("Work", "100 opus high") == ["Weekly, takes about 20%, rarely more than 60%. 81% is left until Fri 13:00, so it fits."])
+    /// Four points with no work behind them, as chat leaves, are left out: $240 over the other 8 points is $30 a point.
+    /// Counted, they would make it $15 before the last two stretches, and those would read as a step.
+    @Test func `points that no work stands behind take no part, and the work after them starts nothing again`() throws {
+        #expect(try Self.steps([60, 60, 0, 0, 60, 60]).rows("Work", "100 opus high") == [Self.atThirty + ". 77% is left until Fri 13:00, so it fits."])
+    }
+
+    /// 30 points for $900, and then two stretches of 2 points. With 2 cents each they took 3,000 times what $30 a point
+    /// says, so $900.04 over all 34 points is $26.47 a point: 11.3 points, and 34. With $6 each they took ten times it, and
+    /// $12 over 4 points is $3 a point: 100 points, and 300.
+    @Test(arguments: [(0.02, "Weekly, takes about 11%, rarely more than 34%", 0), (6, "Weekly, takes about 100%, rarely more than 300%", 1)])
+    func `a step is ten times at the most, and chat with a few cents of work beside it is none`(dollars: Double, says: String, lines: Int) throws {
+        let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 41), .init(-200, 43), .init(-150, 45), .init(-100, 45)],
+                               [(-360, 1), (-280, 900), (-230, dollars), (-180, dollars)])
+        #expect(try Self.takes(world) == says)
+        #expect(try world.rows("Work", "100 opus high").count == 1 + lines)
+    }
+
+    /// 20 points of Opus for $1,200, $60 a point. Then a holiday that counts work at half ends as the work goes to Sonnet, and
+    /// a point is $21.40 of it. At 1.4 the window says $42.86, twice that, so it starts again. A dollar of Sonnet is 1.4 of
+    /// Opus, so Opus is $29.96 a point: 100 agents at $3 are 10 points, and 30.
+    @Test func `a step that comes with a change of model is a step for both`() throws {
+        var world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 31), .init(-200, 32), .init(-150, 33), .init(-100, 33)],
+                               [(-360, 1), (-280, 1200)])
+        for minute in [-230, -180] { world.spend(21.4, at: minute, on: FitWorld.friday, "claude-sonnet-5-5") }
+        #expect(try Self.takes(world) == Self.atThirty)
     }
 
     /// From Opus at $30 a point to Sonnet at $20, one and a half times as much, and back. A thousand agents of $3 are 100
-    /// points of Opus and 150 of Sonnet. Were the change a step, Sonnet would end at Opus's price.
+    /// points of Opus and 150 of Sonnet. At the 1.4 that is assumed first, $40 of Sonnet are 1.9 points where the meter took
+    /// 2, which is no step.
     @Test func `going from Opus to Sonnet and back is no step, and both prices come back`() throws {
         var world = Self.steps([60, 60, 0, 0, 60, 60])
         for minute in [-230, -180] { world.spend(40, at: minute, on: FitWorld.friday, "claude-sonnet-5-5") }

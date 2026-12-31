@@ -5,9 +5,9 @@ import Kit
 nonisolated extension Recorder {
     /// The record of work since a moment: the minutes of `spend` that start then or later, the runs of `agentRun` that
     /// ended then or later, and each account's readings from then on, one for each moment as `recentReadings()` folds
-    /// them, but in tenths of a percent where the kept answer holds tenths. An account with no reading in that time has
-    /// no list, and nor has one whose removal is noted. A store that an earlier version wrote, opened to read only, has
-    /// no record of work, so its spend and its runs are empty.
+    /// them, but in tenths of a percent where the kept answer holds tenths of the same percent. An account with no reading
+    /// in that time has no list, and nor has one whose removal is noted. A store that an earlier version wrote, opened to
+    /// read only, has no record of work, so its spend and its runs are empty.
     public func work(since start: Date) async throws -> WorkRecord {
         try await db.read { db in try Self.work(since: start, db) }
     }
@@ -81,10 +81,13 @@ nonisolated extension Recorder {
 }
 
 private nonisolated extension SentReading {
-    /// The same reading with these percents in place of its own.
+    /// The same reading with these percents in place of its own, each where it is within 1 of its own. The endpoint is
+    /// undocumented, and a figure on another scale would pass for a percent. Near a limit the whole percent can stay at 99
+    /// while the tenths reach 100.0.
     func with(_ used: [Kit.Limit.Kind: Double]) -> SentReading {
-        SentReading(account: account, at: at, limits: limits.map {
-            Limit(kind: $0.kind, used: used[$0.kind] ?? $0.used, resets: $0.resets, severity: $0.severity)
+        SentReading(account: account, at: at, limits: limits.map { limit in
+            let used = used[limit.kind].flatMap { abs($0 - limit.used) <= 1 ? $0 : nil } ?? limit.used
+            return Limit(kind: limit.kind, used: used, resets: limit.resets, severity: limit.severity)
         }, plan: plan, extraUsage: extraUsage, credits: credits)
     }
 }

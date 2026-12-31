@@ -72,11 +72,11 @@ struct Projection {
         prices[account].map { $0.own.price != nil || $0.others.price != nil } ?? false
     }
 
-    /// The parts whose price on the account is that of other work there, because the account's record holds too little of
-    /// their own to tell the two apart. The other work is Opus's for Sonnet, and Sonnet's for any other.
-    func sharing(on account: AccountID) -> [Part] {
+    /// The parts whose price on the account is assumed from that of other work there, because the account's record cannot
+    /// yet tell the two apart. The other work is Opus's for Sonnet, and Sonnet's for any other.
+    func assumed(on account: AccountID) -> [Part] {
         parts.filter { part in
-            guard let (window, column) = prices[account]?.place(of: part.group.family), case .shared(_, fewer: column) = window.price else { return false }
+            guard let (window, column) = prices[account]?.place(of: part.group.family), case .assumed(_, fewer: column) = window.price else { return false }
             return true
         }
     }
