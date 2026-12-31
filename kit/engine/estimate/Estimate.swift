@@ -12,7 +12,8 @@ import Foundation
 ///
 /// An estimate is asked for again in three ways. `Comparison` sets a second layout of the same work beside the first. What is kept of
 /// one is a `KeptEstimate`, `EstimateWork` finds the runs that are its work, and `EstimateReading` says it anew while they run.
-/// When they have ended it lies beside what they took, and `EstimateAccount` is what is learned from that.
+/// When they have ended it lies beside what they took, which `EstimateAccount` holds. An `EstimateRow` is the two as the app's record keeps them, and the next
+/// estimates learn from those whose work was said to be over.
 public struct Estimate: Sendable {
     public let at: Date
     /// The layout, with the lines that the program added.

@@ -90,6 +90,16 @@ struct WorkPieces: Sendable {
         all = WorkPiece.all(runs, rows, prices, at: now)
     }
 
+    /// What turns took, by the model that made each. Nil when one of them is on a model with no price: it took something, and nothing says how much.
+    func units(of turns: [Run]) -> EstimateAccount.Work? {
+        var work: EstimateAccount.Work = [:]
+        for turn in turns where turn.requests > 0 {
+            guard let family = prices.family(of: turn.model), let units = prices.units(of: turn) else { return nil }
+            work[family, default: 0] += units
+        }
+        return work
+    }
+
     /// A piece as it is of a work that was said to be over at a moment. A pane is cut there: a turn that begins later is not of the work, and
     /// a pane whose last turn before it has ended is over with that turn, because nothing more of it can come.
     func cut(_ piece: WorkPiece, at overAt: Date) -> WorkPiece {

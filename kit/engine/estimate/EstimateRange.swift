@@ -65,8 +65,8 @@ struct EstimateRange {
         let above = ended.count(where: \.isAbove), below = ended.count(where: \.isBelow), under = ended.count(where: \.isUnder)
         func many(_ count: Int) -> String { count == 0 ? "none" : "\(count)" }
         let came = ended.count == 1
-            ? "Your one estimate that ran ended \(above == 1 ? "above" : below == 1 ? "below" : "inside") its range, and \(under == 1 ? "under" : "not under") the likely figure. It says"
-            : "Of your \(ended.count == PastMisses.most ? "latest " : "")\(ended.count) estimates that ran, \(many(ended.count - above - below)) ended inside their range, \(many(above)) above it and \(many(below)) below,"
+            ? "Your one estimate whose work was said to be over ended \(above == 1 ? "above" : below == 1 ? "below" : "inside") its range, and \(under == 1 ? "under" : "not under") the likely figure. It says"
+            : "Of your \(ended.count == PastMisses.most ? "latest " : "")\(ended.count) estimates whose work was said to be over, \(many(ended.count - above - below)) ended inside their range, \(many(above)) above it and \(many(below)) below,"
                 + " and \(many(under)) under the likely figure. They say"
         return start + came + " nothing of what a session does itself, so the range is no narrower than a fixed start."
     }

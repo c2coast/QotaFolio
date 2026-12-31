@@ -13,7 +13,7 @@ struct EstimateReadingTests {
     static func text(_ world: EstimateWorld, _ kept: KeptEstimate, _ layout: Takeoff?, at minutes: Double, over: Double? = nil) -> String {
         var world = world
         world.readings[0].append(SentReading(account: world.accounts[0].id, at: EstimateWorld.time(minutes - 1), limits: [.init(kind: .week, used: 6, resets: EstimateWorld.friday)]))
-        return EstimateReadingText.text(kept, layout: layout, runs: world.runs, record: world.record, ended: world.ended, overAt: over.map(EstimateWorld.time), on: world.shown(at: EstimateWorld.time(minutes)))
+        return EstimateReadingText.text(kept, by: "c", layout: layout, runs: world.runs, record: world.record, ended: world.ended, overAt: over.map(EstimateWorld.time), on: world.shown(at: EstimateWorld.time(minutes)))
     }
 
     static func said(_ world: EstimateWorld, _ layout: Takeoff, from before: EstimateWorld = .unlearned(), at minutes: Double, over: Double? = nil) -> [String] {
@@ -259,13 +259,13 @@ struct EstimateReadingTests {
     @Test func `the account and the next estimate judge one work alike`() throws {
         let scouts = EstimateWorld.line("scouts", #""model": "opus", "effort": "high", "count": {"counted": 40}"#), layout = try EstimateWorld.layout(EstimateWorld.builders(), scouts)
         #expect(Self.said(Self.ended(), layout, at: 78, over: 78)[2] == "On Personal's week it took 1.7%. The estimate was about 8% (2.5 to 28%), so it ended below its range.")
-        let ended = try #require(Self.ended().account(EstimateWorld.unlearned().kept(layout), at: 78).ended)
-        #expect(isNear(ended.said, 40.0308) && isNear(ended.took, 8.45) && ended.took / ended.said < ended.ends.lowerBound)
+        let kept = EstimateWorld.unlearned().kept(layout), held = try #require(Self.ended().account(kept, at: 78, over: 78).held)
+        #expect(isNear(held.said, 40.0308) && isNear(held.took, 8.45) && held.took / held.said < kept.ends.lowerBound)
     }
 
     @Test func `an estimate that nobody was launched for is not judged`() throws {
         let said = try Self.said(.unlearned(), EstimateWorld.layout(EstimateWorld.builders()), at: 78, over: 78)
-        #expect(said[2] == "No agent was launched for this estimate, so nothing of it can be held against what was taken.")
+        #expect(said[2] == "No agent was launched for this estimate.")
         #expect(said.contains { $0.hasPrefix("builders, 7 Opus agents at high ") && $0.hasSuffix(" none of 7 ran") })
     }
 
@@ -277,8 +277,8 @@ struct EstimateReadingTests {
                                             context: (200_000, 220_000), tokens: EstimateWorld.units(1), outcome: .answer, session: nil))
         let layout = try EstimateWorld.layout(EstimateWorld.builders())
         #expect(Self.said(world, layout, at: 78, over: 78)[2] == "On Personal's week it took 1.4% without this session's own turns, which are not known. Without them the estimate was about 1.1% (0.4 to 4%), so it ended inside its range.")
-        let ended = try #require(world.account(EstimateWorld.unlearned().kept(layout), at: 78).ended)
-        #expect(isNear(ended.said, 5.6252) && isNear(ended.took, 7.05))
+        let held = try #require(world.account(EstimateWorld.unlearned().kept(layout), at: 78, over: 78).held)
+        #expect(isNear(held.said, 5.6252) && isNear(held.took, 7.05))
     }
 
     /// What the loop launched past the plan is judged with the parts: 8.45 units and 21 more, 29.45, are 5.89 percent, over 4.77. What an agent launched is not.

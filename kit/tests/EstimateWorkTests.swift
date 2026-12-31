@@ -2,7 +2,7 @@ import Foundation
 import Kit
 import Testing
 
-/// What is kept of an estimate, and which runs are the work of which of its lines. Each agent takes units of its own, 1, 2, 4 or 8, so
+/// Which runs are the work of which line of a kept estimate. Each agent takes units of its own, 1, 2, 4 or 8, so
 /// what a line took says who is in it. Times are minutes from the estimate.
 @Suite("The work of an estimate")
 struct EstimateWorkTests {
@@ -20,40 +20,10 @@ struct EstimateWorkTests {
     }
 
     static func came(_ world: EstimateWorld, _ kept: KeptEstimate, at minutes: Double = 600, over: Double? = nil) -> [Came] {
-        world.account(kept, at: minutes, over: over).lines.map { Came(ended: $0.ended, took: ($0.took * 1000).rounded() / 1000) }
+        zip(kept.lines, world.account(kept, at: minutes, over: over).lines).filter { $0.0.agents != nil }.map { Came(ended: $1.each.count, took: ($1.each.reduce(0, +) * 1000).rounded() / 1000) }
     }
 
-    // MARK: - What is kept
-
-    /// Every text that a layout can hold is a bird here, and none is in what is kept, nor in what its agents came to. The type that no run on
-    /// record has is a bird too. The other is Claude Code's own word.
-    @Test func `no word of the layout is kept`() throws {
-        var world = EstimateWorld.unlearned()
-        world.agents(1, type: "reviewer")
-        world.files = ["/w/heron.md": .file(bytes: 40_000), "/w/egret.md": .file(bytes: 400)]
-        let layout = try Takeoff(json: Data(#"""
-        {"name": "kestrel", "source": ["/w/osprey"], "leftOut": ["plover"], "lines": [
-          {"id": "bittern", "does": "curlew", "quote": "dunlin", "agents": {"model": "opus", "effort": "high", "count": {"assumed": 2, "why": "godwit"}, "type": "jackdaw",
-            "briefs": [{"text": "lapwing"}, {"path": "/w/egret.md"}], "carries": ["/w/heron.md"], "reads": ["/w/egret.md"], "size": {"assumed": 1.4, "why": "merlin"}}},
-          {"id": "nightjar", "does": "oriole", "agents": {"model": "session", "effort": "session", "count": {"between": [0, 3], "why": "pipit"}, "type": "reviewer", "after": "bittern"}},
-          {"id": "redshank", "does": "siskin", "agents": {"model": "opus", "effort": "high", "count": {"stated": 1}, "again": "bittern"}},
-          {"id": "turnstone", "does": "whimbrel", "session": {"size": {"assumed": 2, "why": "wryneck"}, "brief": {"text": "yellowhammer"}, "reads": ["/w/heron.md"]}}]}
-        """#.utf8))
-        let kept = world.kept(layout)
-        world.launch("one", taking: 1, at: 1, type: "reviewer")
-        var said = ""
-        dump(kept, to: &said)
-        dump(world.account(kept, at: 60), to: &said)
-        for word in ["kestrel", "osprey", "plover", "bittern", "curlew", "dunlin", "godwit", "jackdaw", "lapwing", "egret", "heron", "merlin", "nightjar", "oriole", "pipit",
-                     "redshank", "siskin", "turnstone", "whimbrel", "wryneck", "yellowhammer", "/w/"] {
-            #expect(!said.contains(word), "\(word) is kept")
-        }
-        #expect(kept.lines.map { $0.agents?.type } == [nil, "reviewer", nil, nil, nil])
-        #expect(kept.lines[1].agents?.family == .opus && kept.lines[1].agents?.effort == .high)
-        #expect(kept.lines[2].agents?.again == 0 && kept.lines[1].agents.map { [$0.lowest, $0.highest] } == [0, 3])
-        #expect(kept.lines[1].agents?.isKnown == false && kept.lines[2].agents?.isKnown == true)
-        #expect(kept.lines[3].who == .ownWork && kept.lines[4].who == .ownTurns)
-    }
+    // MARK: - What it came to
 
     /// An agent of size 4 is counted as 3.2. It makes 80 requests, so 10,000 tokens to carry are 0.05 written and 79 × 0.002 read again: 0.208, and
     /// 0.1664 at 0.8. It came to 2.4 usual agents: 2.4 × 0.8036 + 0.1664 = 2.09504. Its size and what it came to are by one measure.
@@ -63,53 +33,39 @@ struct EstimateWorkTests {
         let kept = try world.kept(EstimateWorld.layout(Self.line("builders", 2, #", "carries": ["/w/shared.md"]"# + EstimateWorld.size(4))))
         world.launch("one", taking: 2.09504, at: 1)
         world.launch("two", taking: 2.09504, at: 1)
-        let line = try #require(world.account(kept, at: 60).lines.first)
-        #expect(line.size == 4 && line.ended == 2 && line.level == 1 && line.isToldApart)
-        for (value, by) in [(line.countedAs, 3.2), (line.usual, 0.8036), (line.beside, 0.1664), (line.took, 4.19008)] { #expect(isNear(try #require(value), by)) }
-        #expect(isNear(try #require(line.cameTo), 2.4))
+        let account = world.account(kept, at: 60), line = kept.lines[0]
+        #expect(line.size == 4 && kept.level == 1 && account.alike.isEmpty && account.lines[0].ran == 2)
+        for (value, by) in [(line.countedAs, 3.2), (line.usual, 0.8036), (line.beside, 0.1664)] { #expect(isNear(try #require(value), by)) }
+        #expect(account.lines[0].each.count == 2 && account.lines[0].each.allSatisfy { isNear($0, 2.09504) })
         #expect(isNear(try #require(kept.lines[0].one?[.opus]), 3.2 * 0.8036 + 0.1664))
         #expect(abs(kept.ends.lowerBound - 0.317) < 0.001 && abs(kept.ends.upperBound - 3.46) < 0.005)
         #expect(kept.lines[1].requests == 8)
     }
 
-    /// Past bodies took a half, so a usual agent is 0.4018, and one that took 0.8036 came to two of them. No level is on a pane.
-    @Test func `what an agent came to is over the usual agent at the level`() throws {
-        var world = PastBodiesTests.half
-        world.agents(5, taking: 12, kind: .pane)
-        let kept = try world.kept(EstimateWorld.layout(Self.line("builders", 1), Self.line("lead", 1, #", "kind": "pane""#)))
-        world.launch("one", taking: 0.8036, at: 1)
-        world.launch("two", taking: 24, at: 1, kind: .pane)
-        let lines = world.account(kept, at: 120).lines
-        #expect(isNear(lines[0].level, 0.5) && lines[1].level == 1)
-        for line in lines { #expect(isNear(try #require(line.cameTo), 2)) }
-    }
-
-    /// The worked account of `EstimateReadingTests`: 8.45 units where 6.8948 were said. The last agent ended at 61, so at 70 it is not over. Scouts that never ran stay in what
+    /// The worked account of `EstimateReadingTests`: 8.45 units where 6.8948 were said. The last agent ended at 61, and a minute later the session says that it is over. Scouts that never ran stay in what
     /// was said: 2 × 0.8036 / 3.24 for two at low, two steps under high, and with nine agents the session's part is 1.3192. Work of the session's own is on neither side,
     /// 6.336 units here, nor are its own turns when no turn of it is on record.
     @Test func `what an estimate says to the next ones when its work has ended`() throws {
         let before = EstimateWorld.unlearned(), world = EstimateReadingTests.ended(), usual = try before.kept(EstimateWorld.layout(EstimateWorld.builders()))
-        let ended = try #require(world.account(usual, at: 78).ended)
-        #expect(isNear(ended.said, 6.8948) && isNear(ended.took, 8.45) && ended.ends == usual.ends && ended.endedAt == EstimateWorld.time(61))
-        #expect(world.account(usual, at: 70).ended == nil)
+        let account = world.account(usual, at: 62, over: 62), held = try #require(account.held)
+        #expect(isNear(held.said, 6.8948) && isNear(held.took, 8.45) && account.endedAt == EstimateWorld.time(61))
         let scouts = EstimateWorld.line("scouts", #""model": "opus", "effort": "low", "count": {"counted": 2}"#)
-        let more = try #require(try world.account(before.kept(EstimateWorld.layout(EstimateWorld.builders(), scouts, ComparisonTests.drawnHere)), at: 78).ended)
+        let more = try #require(try world.account(before.kept(EstimateWorld.layout(EstimateWorld.builders(), scouts, ComparisonTests.drawnHere)), at: 78, over: 78).held)
         #expect(isNear(more.said, 5.6252 + 1.6072 / 3.24 + 1.3192) && isNear(more.took, 8.45))
         var silent = world
         silent.runs.removeAll { $0.agent == "c" }
-        let without = try #require(silent.account(usual, at: 78).ended)
+        let without = try #require(silent.account(usual, at: 78, over: 78).held)
         #expect(isNear(without.said, 5.6252) && isNear(without.took, 7.05))
     }
 
-    /// One runs, or none was launched, or no line has a figure.
-    @Test func `an estimate whose agents still run, one that launched nothing and one that said nothing teach nothing`() throws {
+    /// Nobody said that it was over, however late it is. One runs at 29, and at 90 its end was not heard. None was launched.
+    @Test func `an estimate teaches with the word alone, once none of its agents runs and when one was launched`() throws {
         let kept = try EstimateWorld.unlearned().kept(EstimateWorld.layout(EstimateWorld.builders()))
-        #expect(EstimateReadingTests.begun().account(kept, at: 29).ended == nil)
-        #expect(EstimateWorld.unlearned().account(kept, at: 600).ended == nil)
-        var empty = EstimateWorld()
-        let unsaid = try empty.kept(EstimateWorld.layout(EstimateWorld.builders()))
-        empty.launch("one", taking: 1, at: 1)
-        #expect(empty.account(unsaid, at: 600).ended == nil)
+        #expect(EstimateReadingTests.ended().account(kept, at: 4000).held == nil)
+        #expect(EstimateReadingTests.begun().account(kept, at: 29, over: 28).held == nil)
+        #expect(EstimateReadingTests.begun().account(kept, at: 90, over: 28).held != nil)
+        let none = EstimateWorld.unlearned().account(kept, at: 600, over: 599)
+        #expect(none.held == nil && none.endedAt == nil)
     }
 
     // MARK: - Which line
@@ -162,7 +118,7 @@ struct EstimateWorkTests {
         let kept = try world.kept(EstimateWorld.layout(Self.between("builders", 1, 3), Self.line("checkers", 1)))
         for (place, units) in [1.0, 2, 4, 8, 16].enumerated() { world.launch("n\(place)", taking: units, at: Double(place + 1)) }
         #expect(Self.came(world, kept) == [Came(ended: 3, took: 13), Came(ended: 1, took: 2)])
-        #expect(world.account(kept, at: 600).lines.map(\.isToldApart) == [false, false])
+        #expect(world.account(kept, at: 600).alike == [[0, 1]])
     }
 
     @Test func `messages go to the line that sends work back, up to its number`() throws {
@@ -196,7 +152,7 @@ struct EstimateWorkTests {
         let kept = try world.kept(EstimateWorld.layout(Self.line("lead", 1, #", "type": "reviewer""#), Self.line("helpers", 3), Self.line("panes", 1, #", "kind": "pane""#)))
         for place in 0..<4 { world.launch("n\(place)", taking: 1, at: 1, type: "reviewer") }
         world.launch("pane", taking: 1, at: 1, kind: .pane)
-        #expect(world.account(kept, at: 600).lines.map(\.isToldApart) == [false, false, true])
+        #expect(world.account(kept, at: 600).alike == [[0, 1]])
     }
 
     /// A pane is one piece with all its turns, 5 and 7, and has ended an hour after the last of them.

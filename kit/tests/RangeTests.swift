@@ -43,7 +43,7 @@ struct RangeTests {
         var world = EstimateWorld.worked()
         world.estimates(Array(repeating: 6, count: 10) + Array(repeating: 1, count: 100))
         try Self.expect(world, 0.317, 3.46)
-        #expect(try world.text(EstimateWorld.layout(EstimateWorld.builders())).contains("Of your latest 100 estimates that ran, 100 ended inside their range, none above it and none below, and none under the likely figure."))
+        #expect(try world.text(EstimateWorld.layout(EstimateWorld.builders())).contains("Of your latest 100 estimates whose work was said to be over, 100 ended inside their range, none above it and none below, and none under the likely figure."))
     }
 
     /// Twelve bodies at 1 put b at places 1.7 and 19.3 of 22: 2^∓0.575. So a = √(0.3306 + 1.7475) = 1.4416, 0.368 times, and c = √(0.3306 + 2.2065) = 1.5928, 3.016 times. The
@@ -61,6 +61,6 @@ struct RangeTests {
         var world = EstimateWorld.worked()
         world.estimates([took])
         #expect(try world.text(EstimateWorld.layout(EstimateWorld.builders())).contains(
-            "Your one estimate that ran ended \(came) the likely figure. It says nothing of what a session does itself, so the range is no narrower than a fixed start."))
+            "Your one estimate whose work was said to be over ended \(came) the likely figure. It says nothing of what a session does itself, so the range is no narrower than a fixed start."))
     }
 }

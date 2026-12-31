@@ -141,7 +141,7 @@ struct EstimateWorld {
     // MARK: - The work of an estimate
 
     /// The estimate that the session `c` made now, as it is kept: from the runs that had ended.
-    func kept(_ takeoff: Takeoff) -> KeptEstimate { KeptEstimate(estimate(takeoff), loop: "c", runs: runs) }
+    func kept(_ takeoff: Takeoff) -> KeptEstimate { KeptEstimate(estimate(takeoff), by: "c", runs: runs) }
 
     /// An agent launched so many minutes from now, that took so many units, all of it written by the model.
     mutating func launch(
@@ -166,7 +166,7 @@ struct EstimateWorld {
 
     /// What the agents of each line came to, so many minutes from now. `over`: when the session said that the work was over.
     func account(_ kept: KeptEstimate, at minutes: Double, over: Double? = nil) -> EstimateAccount {
-        EstimateAccount(of: kept, runs: runs, rows: rows, overAt: over.map(Self.time), at: Self.time(minutes))
+        EstimateAccount(of: kept, by: "c", runs: runs, rows: rows, overAt: over.map(Self.time), at: Self.time(minutes))
     }
 
     // MARK: - An answer

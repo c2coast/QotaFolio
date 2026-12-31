@@ -1,7 +1,7 @@
 import Foundation
 
 /// An estimate whose work has ended, as the next ones learn from it: what was said, what it took, and the range that was printed.
-/// `EstimateAccount` gives it, by what an account can hold against what: it says nothing of what the session did itself.
+/// Its loop said that the work was over: no run tells a later part of one work from the next work. `EstimateRow` gives it, by what an account can hold against what: it says nothing of what the session did itself.
 public struct EndedEstimate: Sendable, Equatable {
     public let endedAt: Date
     /// In the engine's unit of work.

@@ -9,18 +9,18 @@ import Foundation
 public struct KeptEstimate: Sendable, Equatable {
     /// When it was made.
     public let at: Date
-    /// The id of the loop that asked: a conversation, or a pane's agent. What that loop launches from then on is its work.
-    public let loop: String
     /// What past bodies of work had set for agents that had not run yet.
     public let level: Double
     /// The two ends of the whole's range, each in times its likely figure.
     public let ends: ClosedRange<Double>
+    /// What the turn that asked had made by then. Nil when no such turn is on record.
+    public let asked: Asked?
     /// In the layout's order, those that the program added last.
-    public let lines: [Line]
+    public internal(set) var lines: [Line]
 
     /// Work is in the engine's unit, by the family of the model that does it.
     public struct Line: Sendable, Equatable {
-        public let who: Who
+        public internal(set) var who: Who
         /// As it was written: what one agent takes against the usual one, by whoever laid out the work.
         public let size: Double?
         /// How many usual agents one was counted as, before the level: `Learned.sizeCorrection` of the size, or the briefs for each.
@@ -52,7 +52,7 @@ public struct KeptEstimate: Sendable, Equatable {
         /// Nil when the layout left them to a session that was not known.
         public let family: FanOut.Family?, effort: FanOut.Effort?
         /// Nil when the layout named none, or one that no run on record has.
-        public let type: String?
+        public internal(set) var type: String?
         public let kind: Takeoff.Kind
         public let lowest: Int, highest: Int
         /// Whether the number was counted or said by whoever plans the work, and not assumed or left open.
@@ -61,9 +61,17 @@ public struct KeptEstimate: Sendable, Equatable {
         public let to: Int?, again: Int?
     }
 
-    /// - `runs`: those that the estimate was made from, which say the types there are.
-    public init(_ estimate: Estimate, loop: String, runs: [Run]) {
-        (at, self.loop, level, ends) = (estimate.at, loop, estimate.learned.level, estimate.ends)
+    /// The requests of a turn, and their units. The turn that asks goes on, so what it does for the estimate's work is what it has made in the end less this.
+    /// Nil units are of a model with no price.
+    public struct Asked: Sendable, Equatable { public let requests: Int, units: [FanOut.Family: Double]? }
+
+    init(at: Date, level: Double, ends: ClosedRange<Double>, asked: Asked?, lines: [Line]) { (self.at, self.level, self.ends, self.asked, self.lines) = (at, level, ends, asked, lines) }
+
+    /// - `loop`: the one that asks: a conversation, or an agent.
+    /// - `runs`: those that the estimate was made from, which say the types there are and the turn that asks.
+    public init(_ estimate: Estimate, by loop: String, runs: [Run]) {
+        (at, level, ends) = (estimate.at, estimate.learned.level, estimate.ends)
+        asked = Asked(of: loop, at: at, runs)
         let types = Set(runs.compactMap(\.type)), layout = estimate.takeoff.lines
         lines = zip(layout, estimate.lines).map { line, sized in
             func place(_ id: LineID?) -> Int? { id.flatMap { id in layout.firstIndex { $0.id == id } } }
@@ -88,15 +96,32 @@ public struct KeptEstimate: Sendable, Equatable {
     }
 }
 
+private extension KeptEstimate.Asked {
+    /// The loop's turn that is open at a moment: it began before and has not ended. The latest, if one before it was never heard to end.
+    init?(of loop: String, at moment: Date, _ runs: [Run]) {
+        guard let turn = runs.filter({ $0.agent == loop && $0.startedAt < moment && $0.outcome == nil }).max(by: { ($0.startedAt, $0.turn) < ($1.startedAt, $1.turn) }) else { return nil }
+        let prices = ModelPrices([turn.model])
+        self.init(requests: turn.requests, units: prices.family(of: turn.model).flatMap { family in prices.units(of: turn).map { [family: $0] } })
+    }
+}
+
 extension KeptEstimate {
+    /// The same with no type of agent in it.
+    func withoutTypes() -> KeptEstimate {
+        var kept = self
+        for place in lines.indices {
+            guard case .agents(var agents) = lines[place].who else { continue }
+            agents.type = nil
+            kept.lines[place].who = .agents(agents)
+        }
+        return kept
+    }
+
     /// Whether the later work of a line's agents is in the line for what agents are asked later: `Takeoff.isAskedLater`, by places.
     func isAskedLater(_ place: Int) -> Bool {
         guard let agents = lines[place].agents, agents.kind == .subagent, agents.again == nil else { return false }
         return !lines.contains { $0.agents?.again == place }
     }
-
-    /// What an agent of a line was multiplied by. The level is on no pane and on no message.
-    func level(of agents: Agents) -> Double { agents.again == nil && agents.kind != .pane ? level : 1 }
 }
 
 private extension Estimate {

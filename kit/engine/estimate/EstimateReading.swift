@@ -6,7 +6,7 @@ import Foundation
 /// it was estimated, because the miss of one line says nothing of another. What the session does itself is not told apart from
 /// its other turns while it runs, so its lines stand as they were estimated too, and are in every figure.
 struct EstimateReading {
-    typealias Work = [FanOut.Family: Double]
+    typealias Work = EstimateAccount.Work
 
     let work: EstimateWork
     /// In the kept estimate's order.

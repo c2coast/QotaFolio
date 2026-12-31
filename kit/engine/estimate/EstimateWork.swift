@@ -16,6 +16,10 @@ import Foundation
 ///   number, then the layout's order. A line never holds more than its highest number.
 struct EstimateWork: Sendable {
     let kept: KeptEstimate
+    /// The loop that asked for it: a conversation, or an agent. What it launches from then on is the work.
+    let loop: String
+    /// When the loop said that the work was over. Nil when it did not.
+    let overAt: Date?
     /// The pieces of each line, by its place, in the order they started.
     private(set) var ofLine: [[WorkPiece]]
     /// What the loop launched, or asked an agent of the work, and no line has: the estimate's own error.
@@ -47,9 +51,8 @@ struct EstimateWork: Sendable {
     static let pause: TimeInterval = 3600, longest: TimeInterval = 3 * 86_400
 
     /// - `pieces`: from thirty days before the estimate until now.
-    /// - `overAt`: when the loop said that the work was over. Nil when it did not.
-    init(_ kept: KeptEstimate, among pieces: WorkPieces, overAt: Date?) {
-        self.kept = kept
+    init(_ kept: KeptEstimate, by loop: String, among pieces: WorkPieces, overAt: Date?) {
+        (self.kept, self.loop, self.overAt) = (kept, loop, overAt)
         ofLine = kept.lines.map { _ in [] }
         taken = kept.lines.map { _ in 0 }
         highest = kept.lines.map { $0.agents?.highest ?? 0 }
@@ -61,7 +64,7 @@ struct EstimateWork: Sendable {
         for piece in pieces.all where piece.startedAt >= kept.at {
             // What starts later still is no nearer to an end.
             if isLongOver(piece.startedAt) { break }
-            let isLoops = piece.parent == kept.loop
+            let isLoops = piece.parent == loop
             if let overAt, piece.startedAt > overAt, isLoops || piece.isMessage || piece.kind == .pane { continue }
             let piece = overAt.map { pieces.cut(piece, at: $0) } ?? piece
             if piece.isMessage {
@@ -95,8 +98,7 @@ struct EstimateWork: Sendable {
 
         let now = pieces.now
         if isPaused(now), hasBegun { close() }
-        let work = ofLine.joined() + inNoPart + nested + older
-        quietSince = work.contains { $0.state == .runs } ? nil : work.map(\.isOverAt).max() ?? kept.at
+        quietSince = all.contains { $0.state == .runs } ? nil : all.map(\.isOverAt).max() ?? kept.at
         // A session that does the work itself says so when it has ended, because its turns look like any others.
         let isDone = quietSince != nil && isPaused(now) && short.isEmpty && hasBegun
         hasEnded = overAt != nil || isDone
@@ -109,7 +111,7 @@ struct EstimateWork: Sendable {
     // MARK: - Which line
 
     private func line(for piece: WorkPiece, onlyShort: Bool) -> Int? {
-        let launcher = piece.parent == kept.loop ? nil : piece.parent
+        let launcher = piece.parent == loop ? nil : piece.parent
         return kept.lines.indices.filter { place in
             guard let agents = kept.lines[place].agents, agents.again == nil, agents.fits(piece) else { return false }
             // An agent whose launcher is of no line is of none either.
@@ -151,7 +153,7 @@ struct EstimateWork: Sendable {
             put(message, again)
         } else if let later = kept.lines.firstIndex(where: { $0.who == .askedLater }) {
             ofLine[later].append(message)
-        } else if message.parent == kept.loop {
+        } else if message.parent == loop {
             inNoPart.append(message)
         } else {
             nested.append(message)
@@ -167,6 +169,12 @@ struct EstimateWork: Sendable {
 }
 
 extension EstimateWork {
+    /// Every piece that is of the work or named beside it.
+    var all: [WorkPiece] { ofLine.joined() + inNoPart + nested + older }
+
+    /// Whether the loop launched any agent for it. Without one there is no work to hold it against.
+    var hasLaunched: Bool { (ofLine.joined() + inNoPart).contains { !$0.isMessage && $0.parent == loop } }
+
     /// How many of a line are still to come: the lowest and the highest number.
     func toCome(_ place: Int) -> ClosedRange<Int> {
         guard let agents = kept.lines[place].agents else { return 0...0 }

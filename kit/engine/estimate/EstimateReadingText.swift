@@ -6,31 +6,45 @@ import Foundation
 /// Every percent is at today's prices, of what was said as of what was taken. It gives no judgement of the work and tells the
 /// reader to do nothing. What an account says of itself is in the words of `EstimateText`.
 public enum EstimateReadingText {
+    /// What the runs until now say of an estimate that a loop asked for.
+    ///
     /// - `layout`: the one that the estimate was made from, when the caller has it. Without it a part goes by its number.
     /// - `runs` and `record`: from thirty days before the estimate until now.
     /// - `ended`: this person's earlier estimates whose work has ended. Empty when none is kept.
     /// - `overAt`: when the caller said that the work was over. Nil when he did not, and then the runs say it.
     public static func text(
-        _ kept: KeptEstimate, layout: Takeoff?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], overAt: Date?, on accounts: EstimateAccounts
+        _ kept: KeptEstimate, by loop: String, layout: Takeoff?, runs: [Run], record: WorkRecord, ended: [EndedEstimate], overAt: Date?, on accounts: EstimateAccounts
     ) -> String {
-        let now = accounts.words.now, pieces = WorkPieces(runs, record.runs, at: now), work = EstimateWork(kept, among: pieces, overAt: overAt)
+        let now = accounts.words.now, pieces = WorkPieces(runs, record.runs, at: now)
+        return text(AskedAgain(EstimateWork(kept, by: loop, among: pieces, overAt: overAt), among: pieces), layout: layout, on: accounts) {
+            Estimator(NamedFiles([:]), nil, runs, record, ended, at: now).learned
+        }
+    }
+
+    /// What a settled estimate says: the account of what its work took when that was last worked out.
+    public static func text(_ row: EstimateRow, layout: Takeoff?, on accounts: EstimateAccounts) -> String {
+        text(AskedAgain(row.said, row.took, isSaidOver: row.overAt != nil), layout: layout, on: accounts) { preconditionFailure("a settled estimate is no reading") }
+    }
+
+    /// - `learned`: what a layout gets today, asked for when the work runs.
+    static func text(_ again: AskedAgain, layout: Takeoff?, on accounts: EstimateAccounts, _ learned: () -> Learned) -> String {
+        let now = accounts.words.now, kept = again.kept
         let made = "of \(accounts.moment(kept.at)), "
         if let none = accounts.none { return "QotaFolio's estimate \(made)as it stands at \(accounts.time(now, after: kept.at)). \(none)" }
 
         /// The first listed account on which some line, or something that ran, has a figure.
         func shown(_ isFigured: (ShareOfAccount) -> Bool) -> Account { accounts.listed.first { isFigured(accounts.share($0)) } ?? accounts.listed[0] }
         let account = shown { share in
-            kept.lines.contains { $0.likely.map { share.unpriced($0).isEmpty } ?? false } || work.ofLine.joined().contains { share.unpriced([$0.family: $0.units]).isEmpty }
+            kept.lines.contains { $0.likely.map { share.unpriced($0).isEmpty } ?? false } || again.account.lines.contains { line in line.took.map { took in took.contains { share.unpriced([$0.key: $0.value]).isEmpty } } ?? false }
         }
         let words = KeptWords(kept, layout, on: accounts.share(account))
-        let lines = work.hasEnded
-            ? EstimateAccountText.lines(work, words, among: pieces, on: account, accounts, made: "QotaFolio's account of the estimate \(made)")
-            : reading(EstimateReading(work, Estimator(NamedFiles([:]), nil, runs, record, ended, at: now).learned), words, on: account, accounts, made: made)
+        let lines = again.isAccount ? EstimateAccountText.lines(again, words, on: account, accounts, made: "QotaFolio's account of the estimate \(made)")
+            : reading(EstimateReading(again.work!, learned()), again.account, words, on: account, accounts, made: made)
         let another = words.isAnother ? ["The layout handed in is not the one that this estimate was made from, so its parts go by number."] : []
-        return (lines + another + [accounts.whose].compactMap(\.self)).joined(separator: "\n")
+        return (lines + again.others(accounts) + another + [accounts.whose].compactMap(\.self)).joined(separator: "\n")
     }
 
-    private static func reading(_ reading: EstimateReading, _ words: KeptWords, on shown: Account, _ accounts: EstimateAccounts, made: String) -> [String] {
+    private static func reading(_ reading: EstimateReading, _ took: EstimateAccount, _ words: KeptWords, on shown: Account, _ accounts: EstimateAccounts, made: String) -> [String] {
         let work = reading.work, on = accounts.listed.map { (account: $0, on: ReadingOnAccount(reading: reading, share: accounts.share($0))) }
         let head = "QotaFolio's estimate \(made)as it stands at \(accounts.time(accounts.words.now, after: work.kept.at))" + (words.name.map { ": \($0)." } ?? ".")
         var lines = [head + " " + count(work), ""]
@@ -45,7 +59,7 @@ public enum EstimateReadingText {
             } + accounts.troubles(account) + unknown(one, words, missing, isFigured: isFigured)).map { "  " + $0 }
             lines.append("")
         }
-        let said = ReadingParts(on: on.first { $0.account == shown }!.on, words: words, accounts: accounts, name: shown.name)
+        let said = ReadingParts(on: on.first { $0.account == shown }!.on, took: took, words: words, accounts: accounts, name: shown.name)
         return lines + said.lines + [""] + said.notes + EstimateRange(reading).said + [EstimateText.rate(isSonnet: families.contains(.sonnet))]
     }
 
@@ -75,6 +89,8 @@ public enum EstimateReadingText {
 /// The parts of a reading on one account's week, each with what it now comes to beside what was estimated.
 private struct ReadingParts {
     let on: ReadingOnAccount
+    /// What the work took so far.
+    let took: EstimateAccount
     let words: KeptWords
     let accounts: EstimateAccounts
     let name: String
@@ -143,12 +159,12 @@ private struct ReadingParts {
             let taken = pieces.filter { $0.state == .runs }.reduce(0) { $0 + $1.units }
             details.append("\(line.running) \(line.running == 1 ? "runs and has" : "run and have") taken \(one(taken, line))\(line.running == 1 ? "" : " together") so far.")
         }
-        return details + words.unusual(pieces)
+        return details + words.unusual(took.lines[line.place])
     }
 
     /// What ran and no part has, with what it took.
     private var unplanned: String? {
-        let who = words.unplanned(work, isBeside: true)
+        let who = words.unplanned(took, isBeside: true)
         guard !who.isEmpty else { return nil }
         let took = EstimateWork.took(work.inNoPart + work.nested + work.older), unpriced = on.share.unpriced(took)
         return (unpriced.isEmpty ? EstimateNumbers.percent(ofWeek(took) ?? 0) : "not known, with too little \(FitText.list(unpriced.map(\.name))) work on record on this account")
@@ -160,19 +176,19 @@ private struct ReadingParts {
         var said: [String] = []
         let waiting = on.reading.lines.filter { work.kept.lines[$0.place].agents != nil && $0.ended == 0 && $0.running + $0.toCome.upperBound > 0 && on.isFigured($0) }
         if !waiting.isEmpty { said.append("A part where no agent has ended stands as it was estimated.") }
-        said += words.alike(work) { words.numbered($0) }
+        said += words.alike(took) { words.numbered($0) }
         if let since = work.quietSince, !work.short.isEmpty {
             let isAny = !work.ofLine.joined().isEmpty || !work.inNoPart.isEmpty
             said.append("\(isAny ? "Nothing has run since \(accounts.time(since, after: accounts.words.now))" : "None of its agents has begun"), and \(words.numbered(work.short)) \(work.short.count == 1 ? "is" : "are") still to come.")
         }
-        return said + words.other(work, accounts)
+        return said + words.other(took, accounts)
     }
 }
 
 extension KeptWords {
     /// What of a part's pieces is counted otherwise than as an agent that ended.
-    func unusual(_ pieces: [WorkPiece]) -> [String] {
-        let stopped = pieces.count { $0.state == .stopped }, unheard = pieces.count { $0.state == .unheard }, inPart = pieces.count { !$0.isHeardWhole }
+    func unusual(_ line: EstimateAccount.Line) -> [String] {
+        let (stopped, unheard, inPart) = (line.stopped, line.unheard, line.inPart)
         var said: [String] = []
         if stopped > 0 { said.append("\(stopped) \(stopped == 1 ? "was" : "were") stopped or failed, and what \(stopped == 1 ? "it" : "they") took is counted here.") }
         if unheard > 0 { said.append("The end of \(unheard) was not heard, so \(unheard == 1 ? "it is" : "they are") counted as far as \(unheard == 1 ? "it was" : "they were") heard.") }
@@ -181,30 +197,29 @@ extension KeptWords {
     }
 
     /// Who ran and is in no part: what the loop launched, and with `isBeside` what its agents launched and what older ones were asked.
-    func unplanned(_ work: EstimateWork, isBeside: Bool) -> String {
-        let launched = work.inNoPart.filter { !$0.isMessage }, asked = work.inNoPart.count { $0.isMessage }
-        var said = [launched.isEmpty ? nil : Self.who(launched), asked == 0 ? nil : Self.messages(asked) + " to agents of the work"]
+    func unplanned(_ took: EstimateAccount, isBeside: Bool) -> String {
+        let launched = took.inNoPart, nested = took.nested, older = took.older
+        var said = [launched.who.isEmpty ? nil : Self.who(launched.who), launched.messages == 0 ? nil : Self.messages(launched.messages) + " to agents of the work"]
         if isBeside {
-            let nested = work.nested.filter { !$0.isMessage }, deeper = work.nested.count { $0.isMessage }
-            said += [nested.isEmpty ? nil : Self.who(nested) + (nested.count == 1 ? " that an agent launched" : " that agents launched"),
-                     deeper == 0 ? nil : Self.messages(deeper) + " to agents that agents launched",
-                     work.older.isEmpty ? nil : Self.messages(work.older.count) + " to agents from before the estimate"]
+            said += [nested.who.isEmpty ? nil : Self.who(nested.who) + (nested.who.reduce(0) { $0 + $1.agents } == 1 ? " that an agent launched" : " that agents launched"),
+                     nested.messages == 0 ? nil : Self.messages(nested.messages) + " to agents that agents launched",
+                     older.isEmpty ? nil : Self.messages(older.messages) + " to agents from before the estimate"]
         }
         return FitText.list(said.compactMap(\.self))
     }
 
-    func alike(_ work: EstimateWork, _ called: ([Int]) -> String) -> [String] {
-        work.alike.map { places in
+    func alike(_ took: EstimateAccount, _ called: ([Int]) -> String) -> [String] {
+        took.alike.map { places in
             let parts = called(places)
             return parts.prefix(1).uppercased() + parts.dropFirst() + " are alike in model, effort and type, so which agent was of which is taken from the order they began."
         }
     }
 
     /// "2 Opus agents at high began from 14:10 on, after an hour in which nothing of it ran, and no part was short of them. They are taken as other work."
-    func other(_ work: EstimateWork, _ accounts: EstimateAccounts) -> [String] {
-        guard let first = work.other.first else { return [] }
-        let isOne = work.other.count == 1
-        return ["\(Self.who(work.other)) began \(isOne ? "at" : "from") \(accounts.time(first.startedAt, after: accounts.words.now))\(isOne ? "" : " on"), after an hour in which nothing of it ran, and no part was short of"
+    func other(_ took: EstimateAccount, _ accounts: EstimateAccounts) -> [String] {
+        guard let other = took.other else { return [] }
+        let isOne = other.who.reduce(0) { $0 + $1.agents } == 1
+        return ["\(Self.who(other.who)) began \(isOne ? "at" : "from") \(accounts.time(other.from, after: accounts.words.now))\(isOne ? "" : " on"), after an hour in which nothing of it ran, and no part was short of"
             + " \(isOne ? "it. It is" : "them. They are") taken as other work."]
     }
 }

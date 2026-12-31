@@ -61,15 +61,9 @@ struct KeptWords {
     // MARK: - Agents that no line has
 
     /// "1 Haiku agent at low, of type Explore", for each model, effort and type.
-    static func who(_ pieces: [WorkPiece]) -> String {
-        struct Like: Hashable { let family: FanOut.Family, effort: FanOut.Effort?, type: String?, kind: Takeoff.Kind }
-        var counts: [(like: Like, count: Int)] = []
-        for piece in pieces {
-            let like = Like(family: piece.family, effort: piece.effort, type: piece.type, kind: piece.kind)
-            if let at = counts.firstIndex(where: { $0.like == like }) { counts[at].count += 1 } else { counts.append((like, 1)) }
-        }
-        return FitText.list(counts.map { like, count in
-            "\(count) \(like.family.name) \(like.kind == .pane ? "pane" : "agent")\(count == 1 ? "" : "s")" + (like.effort.map { " at \($0.rawValue)" } ?? "")
+    static func who(_ who: [EstimateAccount.Who]) -> String {
+        FitText.list(who.map { like in
+            "\(like.agents) \(like.family.name) \(like.kind == .pane ? "pane" : "agent")\(like.agents == 1 ? "" : "s")" + (like.effort.map { " at \($0.rawValue)" } ?? "")
                 + (like.type.map { ", of type \(Takeoff.printed($0, most: 40))" } ?? "")
         })
     }
@@ -77,13 +71,14 @@ struct KeptWords {
     static func messages(_ count: Int) -> String { EstimateNumbers.many(count, "message") }
 }
 
-private extension KeptEstimate {
-    /// Whether this estimate can have been made from a layout: the same lines at the same places, as far as they were kept.
+extension KeptEstimate {
+    /// Whether this estimate can have been made from a layout: the same lines at the same places, as far as they were kept. A size that the layout leaves
+    /// out fits any, because a line that stood as it did in the first of two layouts took that one's.
     func isOf(_ takeoff: Takeoff) -> Bool {
         let own = lines.filter { $0.who != .ownTurns && $0.who != .askedLater }
         guard own.count == takeoff.lines.count else { return false }
         return zip(own, takeoff.lines).allSatisfy { kept, line in
-            guard kept.size == line.size else { return false }
+            guard line.size == nil || kept.size == line.size else { return false }
             switch (kept.who, line.work) {
             case (.ownWork, .session): return true
             case (.agents(let a), .agents(let b)):

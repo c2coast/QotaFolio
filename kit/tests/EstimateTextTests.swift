@@ -14,7 +14,7 @@ struct EstimateTextTests {
 
     static let closingWithPast = """
         A usual agent is the mean of your latest at that model and effort, whatever work they were given.
-        The range is from 0.4 to 3 times the likely figure, which is meant as its middle. Much of that width is what a layout leaves out or guesses: agents that no part has, a number not known, a part that never runs. Of your 11 estimates that ran, 9 ended inside their range, 1 above it and 1 below, and 6 under the likely figure. They say nothing of what a session does itself, so the range is no narrower than a fixed start. The rest of the width is how far your usual agents miss, which leans on 12 of your past bodies of work of three agents or more and, while they are few, on half to twice. A body of work is what one session launched until ten quiet minutes.
+        The range is from 0.4 to 3 times the likely figure, which is meant as its middle. Much of that width is what a layout leaves out or guesses: agents that no part has, a number not known, a part that never runs. Of your 11 estimates whose work was said to be over, 9 ended inside their range, 1 above it and 1 below, and 6 under the likely figure. They say nothing of what a session does itself, so the range is no narrower than a fixed start. The rest of the width is how far your usual agents miss, which leans on 12 of your past bodies of work of three agents or more and, while they are few, on half to twice. A body of work is what one session launched until ten quiet minutes.
         Percents are at the rate each account has lately counted such work.
         """
 
