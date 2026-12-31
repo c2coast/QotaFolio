@@ -105,6 +105,18 @@ struct HubTests {
         }
     }
 
+    /// The entry of a1 says that −1 requests were answered.
+    @Test("An entry of work that does not read is told to the host with its agent and why, and the answer does not name it")
+    func unreadWork() async throws {
+        let skipped = Told<SessionPost.Refused>()
+        try await withHub(at: Self.now, refused: { skipped.add($0) }) { _, socket in
+            let poster = Caller(socket)
+            poster.send(Caller.post(HubSpentTests.work(loaded: 5, requests: -1)))
+            #expect(poster.answers(1) == [.answer(status: 200, text: #"{"want":[],"work":true}"#)])
+            #expect(skipped.all == [SessionPost.Refused(id: "a1", why: "at work.0.requests, -1 is not a count from 0 to 1000000000.")])
+        }
+    }
+
     /// The first post says a1's lines changed once and carries none, so the app wants them. The second carries them.
     @Test("Two posts in one write are both answered, in order: the first wants a1's lines, the second has them")
     func twoPostsInOneWrite() async throws {

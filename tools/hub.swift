@@ -27,9 +27,9 @@ import Store
 /// milliseconds, the id of the process whose Deck it turns, the word, `flip`, `on` or `off`, and what the Deck then is,
 /// `on` or `off`. A word that `/deck` does not take turns nothing, so it has no line.
 ///
-/// `--store <file>` keeps what each post spent in a store at that path, made new, through the Recorder's `add(_:)`, as
-/// the app keeps it: its `spend` and `agentRun` tables can then be read with `sqlite3`. Every write is in the store
-/// when the tool has stopped.
+/// `--store <file>` keeps what each post spent, and the runs it says, in a store at that path, made new, through the
+/// Recorder's `add(_:)`, as the app keeps them: its `spend`, `agentRun` and `run` tables can then be read with `sqlite3`.
+/// `run` is how a post's `work` is seen: a row for each turn. Every write is in the store when the tool has stopped.
 @main
 enum HubTool {
     static func main() async {
@@ -54,7 +54,7 @@ enum HubTool {
             { @Sendable decks in log.add(decks.map { " \($0.session):\($0.focus):\($0.cards.cards.count)" }.joined()) }
         }
         let presses = Presses(log: logs["--press-log"].map { WorkLog(path: $0) })
-        let refused: @Sendable (SessionPost.Refused) -> Void = { row in say("tools/hub: skipped a row of agent \(row.id ?? "with no id"): \(row.why)") }
+        let refused: @Sendable (SessionPost.Refused) -> Void = { row in say("tools/hub: skipped a part of a post, of agent \(row.id ?? "with no id"): \(row.why)") }
         let recorder: Recorder?
         do {
             recorder = try logs["--store"].map { path in

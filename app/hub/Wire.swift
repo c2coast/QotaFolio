@@ -110,8 +110,8 @@ nonisolated struct Response: Equatable {
     static func taken(_ taken: Taken, refused: [SessionPost.Refused]) -> Response {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        // Strings, a list of them and a flag always encode.
-        let body = try! encoder.encode(WholeAnswer(want: taken.want, refused: refused, older: taken.older))
+        // Strings, a list of them and two flags always encode.
+        let body = try! encoder.encode(WholeAnswer(want: taken.want, refused: refused, older: taken.older, work: taken.work))
         return Response(status: 200, body: String(decoding: body, as: UTF8.self), json: true)
     }
 
@@ -127,13 +127,15 @@ nonisolated struct Response: Equatable {
         let want: [String]
         let refused: [SessionPost.Refused]
         let older: Bool
+        let work: Bool
 
-        private enum Key: String, CodingKey { case want, refused, older, id, why }
+        private enum Key: String, CodingKey { case want, refused, older, work, id, why }
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: Key.self)
             try c.encode(want, forKey: .want)
             if older { try c.encode(true, forKey: .older) }
+            if work { try c.encode(true, forKey: .work) }
             guard !refused.isEmpty else { return }
             var rows = c.nestedUnkeyedContainer(forKey: .refused)
             for row in refused {
