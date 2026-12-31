@@ -121,7 +121,7 @@ enum Way: String, CaseIterable {
             try await $0.passes(.seconds(600), "Ten minutes pass, and he does not go to the browser again.", until: "failed")
             for _ in 0..<2 { try await $0.pressesBatteries() }
         },
-        Scene(name: "batteries-at-a-refusal-that-came-while-he-had-turned-away",
+        Scene(name: "batteries-at-a-failure-that-came-while-he-had-turned-away",
               start: "The account Work is connected, and Settings was never opened. A sign-in waits for the browser, and the panel is open.",
               app: { try await Bench(accounts: ["Work"], in: $0) }, before: before) {
             try await $0.approvesInBrowser()

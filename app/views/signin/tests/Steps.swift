@@ -9,6 +9,7 @@ enum Steps {
     static let refused = AccountFlowPhase.failed(.signIn(.denied))
     static let outOfTime = AccountFlowPhase.failed(.signIn(.deadlineExpired))
     static let outOfReach = AccountFlowPhase.failed(.signIn(.startFailed(.transport)))
+    static let alreadyAdded = AccountFlowPhase.failed(.alreadyConnected(accountName: "Work"))
     static let live: [AccountFlowPhase] = [.naming, .starting, browser, code, .exchanging, .storing]
     static let all = live + [refused, outOfTime]
 

@@ -64,33 +64,32 @@ struct SpokenTests {
         #expect(said(Steps.outOfTime) == "the refusal")
     }
 
-    /// The page in the browser sends him there and comes to the front as it is said, and a refusal comes forward by itself.
-    @Test("Every other step is said as it arrives, wherever the keyboard is")
+    /// QotaFolio opens the page and the browser comes to the front with it, so the keyboard may be gone when this is said.
+    @Test("The step that sends him to the browser is said as it arrives, though the browser has the keyboard by then")
     mutating func withoutTheKeyboard() {
         #expect(said(Steps.browser, hasKeyboard: false) == "the browser")
-        #expect(said(Steps.refused, hasKeyboard: false) == "the refusal")
+        #expect(said(Steps.code, hasKeyboard: false) == "the code ABCD-EFGH")
     }
 
-    /// He approved, turned to another app, and the sign-in was refused there. VoiceOver spoke while he was at something else.
-    @Test("A refusal said into another app is not heard, and is said again when the panel is opened (`batteries-at-a-refusal-that-came-while-he-had-turned-away`)")
-    mutating func saidIntoAnotherApp() {
+    /// He approved in the browser, turned to another app, and then it came out that he has this account already.
+    @Test("A sign-in that failed after he approved and turned away is said when he comes back, and not into the app he is in (`batteries-at-a-failure-that-came-while-he-had-turned-away`)")
+    mutating func turnedAway() {
         #expect(said(.exchanging) == nil)
-        #expect(said(Steps.refused, hasKeyboard: false) == "the refusal")
-        #expect(spoken.heard == nil)
-        #expect(said(Steps.refused, onScreen: false, hasKeyboard: false) == nil)
-        #expect(said(Steps.refused) == "the refusal")
-        #expect(spoken.heard == Steps.refused)
+        #expect(said(Steps.alreadyAdded, hasKeyboard: false) == nil && spoken.heard == nil)
+        #expect(said(Steps.alreadyAdded) == "the refusal" && spoken.heard == Steps.alreadyAdded)
+        #expect(said(Steps.alreadyAdded) == nil && spoken.heard == Steps.alreadyAdded)
     }
 
-    /// The view can draw the refusal a moment before the panel has the keyboard. He is there for it, and it is said once.
-    @Test("A refusal that brings the panel forward is heard once the panel has the keyboard, and is not said twice")
+    /// He refused in the browser. The view can draw it a moment before the panel, which comes forward, has the keyboard.
+    @Test("A refusal that brings the panel forward is said once, as the panel gets the keyboard")
     mutating func saidAsItComesForward() {
-        #expect(said(Steps.refused, hasKeyboard: false) == "the refusal")
+        #expect(said(Steps.refused, hasKeyboard: false) == nil)
+        #expect(said(Steps.refused) == "the refusal" && spoken.heard == Steps.refused)
         #expect(said(Steps.refused) == nil)
-        #expect(spoken.heard == Steps.refused)
     }
 
-    @Test("What he heard of one step is not heard of the next")
+    /// He heard that he had refused, pressed Start over, and went back to his work. Then the time ran out.
+    @Test("Having heard one failure, he has not thereby heard the next")
     mutating func heardOfOneStep() {
         #expect(said(Steps.refused) == "the refusal" && spoken.heard == Steps.refused)
         #expect(said(.starting) == "the start" && said(Steps.outOfTime, hasKeyboard: false) == nil)

@@ -4,16 +4,16 @@
 /// step and the same nine characters, and he is not made to hear them again. It keeps the sentence while the panel is away
 /// too, so a step he has heard is not said again when the panel opens on it.
 ///
-/// A failure with nobody back from the browser (`someoneCameBack`) brings nothing forward, and the place may stand open
-/// behind the app he is in. So it is said once his keyboard is in the place, and not into that app. Every other step is said
-/// as it arrives: he has just pressed something here, or the place comes forward with it.
+/// A failure waits until his keyboard is in the place, and is said then. It can come while he is in another app, with the
+/// place open behind it: when the time ran out, or when he approved and turned away while the sign-in finished. VoiceOver
+/// would say it into that app. A failure that brings the place forward is said at once, because the keyboard comes with it.
+/// So a failure that was said is one he has `heard`.
 ///
-/// It also knows which step he has `heard`: its sentence was said, and his keyboard was in the place with the step on it. A
-/// failure can be said into another app, when he approved and turned away while the sign-in finished. He has not heard that
-/// one, so it is said again when the place is next opened.
+/// Every other step is said as it arrives, wherever the keyboard is. It follows on something he pressed here, and the
+/// browser's step is said as the browser comes to the front.
 nonisolated struct SpokenArrival: Equatable, Sendable {
     private var last: String?
-    /// The step that is there now, once he has heard it. `PanelLeaving` asks it of a failed step.
+    /// The failed step that is there now, once it was said. `PanelLeaving` asks it.
     private(set) var heard: AccountFlowPhase?
 
     /// What to say now, or nil. `words` gives a step's sentence, and nil for a step that has none.
@@ -25,10 +25,11 @@ nonisolated struct SpokenArrival: Equatable, Sendable {
             last = nil
             return nil
         }
-        if case .failed = step, !onScreen, heard == nil { last = nil }
-        if case .failed(let failure) = step, !failure.someoneCameBack, !hasKeyboard { return nil }
         guard onScreen, let sentence = words(step) else { return nil }
-        if hasKeyboard { heard = step }
+        if case .failed = step {
+            guard hasKeyboard else { return nil }
+            heard = step
+        }
         guard sentence != last else { return nil }
         last = sentence
         return sentence

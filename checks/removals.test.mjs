@@ -6,8 +6,7 @@
 // reads where the runtime puts the same parts together, in the old tree: the launch and the quit each start the finishing,
 // it is handed the files' folders of the edges, and the Mac's edges hold the real two. It reads the names and the order of
 // the words, so a line it does not know is a breach even when it does the same.
-import { swiftCode } from "./swift.mjs";
-import { lineAt, read, report } from "./tree.mjs";
+import { wiring } from "./wiring.mjs";
 
 const RUNTIME = "Sources/App/Composition/Production/ProductionAppRuntime.swift";
 const EDGES = "Sources/App/Composition/Production/AppEdges.swift";
@@ -39,28 +38,9 @@ const PARTS = [
   },
 ];
 
-// The body of the function that this line opens, in code, with where it starts.
-function body(code, opening) {
-  const at = code.indexOf(`${opening} {`);
-  if (at < 0) return null;
-  const open = at + opening.length + 1;
-  let depth = 0;
-  for (let i = open; i < code.length; i++) {
-    if (code[i] === "{") depth++;
-    if (code[i] === "}" && --depth === 0) return { at, text: code.slice(open, i) };
-  }
-  return null;
-}
-
-const bare = (text) => text.replace(/\s+/g, "");
-
-report(
-  "the running app finishes removals",
-  new Set(PARTS.map(({ path }) => path)).size,
-  PARTS.flatMap(({ path, within, needs, fix }) => {
-    const code = swiftCode(read(path));
-    const found = body(code, within);
-    if (!found) return [`${path}:1 has no \`${within}\`, where the running app finishes removals. Point this rule, checks/removals.test.mjs, at where it does now.`];
-    return bare(found.text).includes(bare(needs)) ? [] : [`${path}:${lineAt(code, found.at)} does not say \`${needs}\` in this function. ${fix}`];
-  }),
-);
+wiring({
+  name: "the running app finishes removals",
+  rule: "checks/removals.test.mjs",
+  parts: PARTS,
+  where: "the running app finishes removals",
+});

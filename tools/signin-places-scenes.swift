@@ -214,6 +214,14 @@ extension Bench {
             try await $0.comesBack(to: expects)
             try await $0.passes(.seconds(600), "Ten minutes pass, and he does not go to the browser again.", until: "failed")
         },
+        Scene(name: "\(place)-failure-while-he-had-turned-away-and-he-comes-back", start: "The account Work is connected. A sign-in waits for the browser. " + shown,
+              app: { try await Bench(accounts: ["Work"], in: $0) }, before: { try await begins($0, false) }) {
+            try await $0.approvesInBrowser()
+            try await $0.clicksInAnotherApp()
+            try await $0.grantComes(of: "acct-0", until: "failed")
+            try await $0.comesBack(to: expects)
+            if !onSettings { for _ in 0..<2 { try await $0.pressesBatteries() } }
+        },
         Scene(name: "\(place)-listener-stops", start: waits, before: { try await begins($0, false) }) {
             try await $0.listenerStops()
             try await $0.comesBack(to: expects)
