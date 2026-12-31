@@ -39,5 +39,16 @@
  ],
  "agentRuns": [
   {"agents": 7, "model": "claude-fable-5-2", "effort": "high", "ago": 30000, "minutes": 9, "units": 2.4}
- ]
+ ],
+ "begun": {
+  "now": "2026-12-28T14:40:00Z",
+  "readings": {"Harbor": {"ago": 1, "week": 30, "fable": 20, "session": 60}, "Quay": {"ago": 1, "week": 44, "fable": 0}},
+  "runs": [
+   {"agents": 1, "kind": "main", "opened": "person", "conversation": "f", "outcome": "running", "model": "claude-opus-5-6", "effort": "high", "ago": 40, "minutes": 39, "requests": 40, "first": 236000, "last": 262000, "tokens": [80, 0, 60000, 9900000, 26000]},
+   {"agents": 4, "atOnce": 4, "kind": "subagent", "opened": "launch", "type": "general-purpose", "conversation": "f", "background": true, "model": "claude-opus-5-6", "effort": "high", "ago": 36, "minutes": 14, "requests": 24, "first": 30000, "last": 150000, "tokens": [48, 150000, 0, 2160000, 14400], "answerChars": 2100, "briefChars": 2200, "parentAtStart": 4, "parentAtEnd": 14, "asked": {"agents": 1, "requests": 5, "last": 165000, "tokens": [10, 15000, 0, 760000, 3000], "parentAtStart": 15, "parentAtEnd": 22}},
+   {"agents": 1, "kind": "subagent", "opened": "launch", "type": "general-purpose", "conversation": "f", "background": true, "model": "claude-opus-5-6", "effort": "high", "ago": 36, "minutes": 21, "requests": 38, "first": 30000, "last": 210000, "tokens": [76, 210000, 0, 4560000, 26000], "answerChars": 2400, "briefChars": 2200, "parentAtStart": 4, "parentAtEnd": 20},
+   {"agents": 1, "kind": "subagent", "opened": "launch", "type": "Explore", "conversation": "f", "background": true, "model": "claude-haiku-5-5", "effort": "low", "ago": 20, "minutes": 2, "requests": 8, "first": 18000, "last": 40000, "tokens": [16, 40000, 0, 210000, 1800], "answerChars": 1200, "briefChars": 700, "parentAtStart": 17, "parentAtEnd": 19},
+   {"agents": 1, "kind": "subagent", "opened": "launch", "type": "general-purpose", "conversation": "f", "background": true, "outcome": "running", "model": "claude-opus-5-6", "effort": "high", "ago": 10, "minutes": 9, "requests": 11, "first": 30000, "last": 84000, "tokens": [22, 84000, 0, 610000, 6100], "briefChars": 2200, "parentAtStart": 27}
+  ]
+ }
 }
