@@ -1,5 +1,5 @@
 # What the card says on Thu 26 Nov 2026 at 14:05 in London, once the launch's poll is answered: a week
-# that is used up, in an answer whose whole percent has not got there. London keeps UTC in November.
+# that is used up, in an answer whose whole percent has not reached 100. London keeps UTC in November.
 # Worked by hand:
 #
 # The answer gives each limit whole and in tenths. The week is 99 whole and 100.0 in tenths, so it is

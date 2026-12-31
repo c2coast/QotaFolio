@@ -4,7 +4,8 @@ import Kit
 /// One visible account of a recording at its moment, Thu 26 Nov 2026 at 14:05 in the recording's zone: its
 /// history as `recording.json` gives it, a few points of each limit and the minutes between two polls, then
 /// what the launch's asking brought, the limits and the credits of its answer or the reason there is none. Every number is
-/// copied by hand from the recording, so that a card is worked out here with none of the app's code.
+/// copied by hand from the recording, or worked out by hand where the entry says so, so that a card is worked out here
+/// with none of the app's code.
 struct RecordedCard {
     var account: Account
     var plan: String?
@@ -212,7 +213,7 @@ struct RecordedCard {
                 zone: newYork),
         ],
         "week-used-up-in-tenths": [
-            // The answer's week is 99 whole and 100.0 in tenths, which is a week that is used up.
+            // The answer's week is 99 whole and 100.0 in tenths, so it is used up: 100 here, worked by hand.
             RecordedCard(
                 account: .made("Personal", .anthropic),
                 history: [
