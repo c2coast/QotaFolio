@@ -1,0 +1,57 @@
+/// What the panel and Settings do when the step of a sign-in changes.
+nonisolated enum SignInMove: Equatable, Sendable {
+    case nothing
+    /// The panel goes, and then Settings comes forward.
+    case toSettings
+    /// The panel comes forward. It `opens` first when it was away, and it `activates` QotaFolio unless the stage has switched
+    /// off the panel's keyboard.
+    case toPanel(opens: Bool, activates: Bool)
+}
+
+/// What the panel's controller knows of the panel when a step changes.
+nonisolated struct PanelNow: Equatable, Sendable {
+    var isShown: Bool
+    /// Whether it was opened from the batteries before, which are where it opens again.
+    var canOpen: Bool
+    /// Whether it takes the keyboard when it shows. The stage switches that off.
+    var takesKeyboard: Bool
+}
+
+/// The rule of what moves, which compares the step now with the step it saw last. Two changes move something:
+///
+/// - A sign-in begins, and Settings has it. The person pressed Add Account in the panel and meets the form on Settings, so
+///   the panel leaves, and that is what tells him where it went.
+/// - The browser hands back. The page has just told him to return to QotaFolio, whether he approved or refused, and the app
+///   has no icon in the Dock to return to. So the place that has the sign-in comes forward. No other change may take the
+///   keyboard from what he is doing.
+///
+/// It is told of a step after the turn in which it came, and not of each change: "Add as a new account" ends one sign-in
+/// and begins another in one turn, and nothing moves for it.
+nonisolated struct SignInMoves: Sendable {
+    private var last: AccountFlowPhase?
+
+    init(from step: AccountFlowPhase?) { last = step }
+
+    mutating func see(_ step: AccountFlowPhase?, in place: SignInPlace?, panel: PanelNow) -> SignInMove {
+        defer { last = step }
+        if last == nil, place == .settings { return .toSettings }
+        guard Self.browserHandsBack(from: last, to: step) else { return .nothing }
+        switch place {
+        case .settings: return .toSettings
+        case .panel where panel.isShown || panel.canOpen: return .toPanel(opens: !panel.isShown, activates: panel.takesKeyboard)
+        case .panel, nil: return .nothing
+        }
+    }
+
+    /// Whether a sign-in that waited for the person at the browser waits no more. A sign-in that he cancelled has no step,
+    /// and he cancelled it in the place that he sees.
+    ///
+    /// A sign-in that runs out of time counts too, though nobody is at the browser then. This is a fault. A test holds it.
+    private static func browserHandsBack(from before: AccountFlowPhase?, to now: AccountFlowPhase?) -> Bool {
+        switch (before, now) {
+        case (.waitingInBrowser, .exchanging), (.waitingInBrowser, .storing), (.waitingInBrowser, .failed),
+             (.awaitingDeviceCode, .exchanging), (.awaitingDeviceCode, .storing), (.awaitingDeviceCode, .failed): true
+        default: false
+        }
+    }
+}

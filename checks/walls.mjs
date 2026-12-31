@@ -1,4 +1,4 @@
-import { pure } from "./pure.mjs";
+import { present, pure } from "./pure.mjs";
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
 import { install } from "./walls-install.mjs";
@@ -6,6 +6,7 @@ import { providers, signins } from "./walls-providers.mjs";
 import { settings } from "./walls-settings.mjs";
 import { signin } from "./walls-signin.mjs";
 import { updates } from "./walls-updates.mjs";
+import { views } from "./walls-views.mjs";
 
 // The walls of the new tree. A Swift file obeys the wall of the deepest folder that holds it. It may import
 // only the modules its wall lists, and it may not make the calls its wall names. Each refusal names its fix.
@@ -29,7 +30,7 @@ export const walls = [
     importFix: "A provider turns its answer into Kit's values, with Foundation alone. The Collector sends its request, the vault keeps its sign-in, and the Recorder keeps what it reads.",
     calls: [
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A provider describes its request. The Collector sends it." },
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A provider is pure. Take now as a parameter: the moment the answer came." },
+      { call: "Date()", pattern: present, fix: "A provider is pure. Take now as a parameter: the moment the answer came." },
       { call: "the Keychain", pattern: /\bSecItem\w+|\bSecKeychain\w*|\bkSec\w+/g, fix: "Sign-ins live in the vault. The Collector attaches the token to the request." },
       { call: "the preferences", pattern: /\bUserDefaults\b|\bCFPreferences\w*/g, fix: "A provider reads no setting. What it needs comes in its answer." },
       { call: "the store", pattern: /\bRecorder\b|\bsqlite3?_\w+|\bDatabase(Pool|Queue)\b/g, fix: "A provider returns a reading. The Recorder stores it." },
@@ -44,6 +45,7 @@ export const walls = [
   ...settings,
   ...signin,
   ...updates,
+  ...views,
   {
     folder: "app/providers/",
     imports: ["Foundation", "Kit", ...providers],
@@ -203,7 +205,7 @@ export const walls = [
     imports: ["CryptoKit", "Foundation", "GRDB", "Kit"],
     importFix: "The Recorder keeps Kit's values in SQLite through GRDB, and nothing of the old tree. The old tree hands it Kit's values.",
     calls: [
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Recorder reads no clock. Each write takes its time from the caller." },
+      { call: "Date()", pattern: present, fix: "The Recorder reads no clock. Each write takes its time from the caller." },
       { call: "Process", pattern: /\bProcess\b/g, fix: "The Recorder keeps what it is handed, and runs no program." },
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The Recorder keeps the answers the app was sent, and asks no server." },
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "The Recorder takes its file and the folders it reads. The app derives them from its identity." },
@@ -242,7 +244,7 @@ export const walls = [
     imports: ["Foundation", "Kit", "Observation", "OSLog", "Store", "Synchronization"],
     importFix: "The Collector polls through the clock, the network and the Mac it is handed. What touches the Mac itself lives in app/collector/system/.",
     calls: [
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "The Collector reads the time from the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
+      { call: "Date()", pattern: present, fix: "The Collector reads the time from the PollClock it is handed. app/collector/system/ holds the Mac's clock." },
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "The Collector sends through the transport it is handed. app/collector/system/ holds the URLSession transport." },
       { call: "Process", pattern: /\bProcess\b/g, fix: "The Collector asks providers over the network it is handed, and runs no program." },
       { call: "FileManager", pattern: /\bFileManager\b/g, fix: "The Collector keeps its record through the UsageRecord it is handed, and opens no file." },
@@ -271,7 +273,7 @@ export const walls = [
     imports: ["Foundation", "GRDB", "Kit", "OSLog", "QotaFolioKit", "Store", "Synchronization", "Testing"],
     importFix: "The Collector's tests run the engine and the store on a clock, a transport, a vault and a Mac made for the test, and record into a store in a temporary folder through the Collector's own record, which logs. They read a table that no reader reads yet through GRDB. They need nothing else.",
     calls: [
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
+      { call: "Date()", pattern: present, fix: "A test of the Collector hands it a clock that stands where the test says." },
       { call: "URLSession", pattern: /\bURLSession\w*/g, fix: "A test of the Collector hands it a transport that answers as the test says, and reaches no server." },
       { call: "ContinuousPollClock", pattern: /\bContinuousPollClock\b/g, fix: "A test of the Collector hands it a clock that stands where the test says." },
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the Collector reaches no identity's files or sign-ins." },
@@ -311,7 +313,7 @@ export const walls = [
     calls: [
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the stage seeds a store in a temporary folder, never a lane's." },
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the stage works in a temporary folder, never in the home folder." },
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the stage runs at the recording's moment, never the Mac's." },
+      { call: "Date()", pattern: present, fix: "A test of the stage runs at the recording's moment, never the Mac's." },
     ],
   },
   {

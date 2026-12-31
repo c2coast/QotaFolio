@@ -1,13 +1,23 @@
-import { pure } from "./pure.mjs";
+import { present, pure } from "./pure.mjs";
+import { rules } from "./walls-deck.mjs";
+import { window } from "./walls-views.mjs";
 
-// The walls of a sign-in: what every provider's flow is handed, implements and reports, what a person reads when one
-// fails, the presses that add, reconnect and remove an account, and the vault that keeps what a sign-in brings. walls.mjs
+// The walls of a sign-in: what every provider's flow is handed, implements and reports, the presses that add, reconnect
+// and remove an account, the views of a sign-in (what a person reads and hears of it, its steps, its two surfaces, the
+// rules of where it shows and what is done to the Mac for it), and the vault that keeps what a sign-in brings. walls.mjs
 // takes these rows beside its own. Each provider's flow has its wall in walls-providers.mjs.
+
+// What a breach of the rules of where a sign-in shows says, where the Deck's sentence would be wrong for them.
+const placeFixes = new Map([
+  ["a clock", "Take the time as a parameter."],
+  ["a window", "What touches a window is in app/views/signin/mac/."],
+]);
+
 export const signin = [
   {
     folder: "app/accounts/lifecycle/",
     imports: ["Foundation", "Kit", "Observation"],
-    importFix: "Adding, reconnecting and removing an account is done through what the runtime hands in: the list, the polling, the vault, the browser, a clock and each provider's sign-in. The views in Sources/QotaFolioKit/AddAccount/ draw its steps, and app/recorder/ keeps the list.",
+    importFix: "Adding, reconnecting and removing an account is done through what the runtime hands in: the list, the polling, the vault, the browser, a clock and each provider's sign-in. The views in app/views/signin/steps/ draw its steps, and app/recorder/ keeps the list.",
     calls: [
       ...pure("Adding, reconnecting and removing an account"),
       { call: "the Keychain", pattern: /\bKeychainTokenStore\b|\bCredentialItemStore\b|\bitemStore\b/g, fix: "The vault keeps the sign-ins. Ask it for performStore, or for deleteTokens." },
@@ -38,14 +48,48 @@ export const signin = [
   },
   {
     folder: "app/views/signin/",
+    imports: ["Foundation", "Kit"],
+    importFix: "What a person reads and hears of a sign-in is words and a wait, worked out from the step, Kit's provider and the moment. The views that show and say them are in app/views/signin/steps/.",
+    calls: pure("What a person reads and hears of a sign-in"),
+  },
+  {
+    folder: "app/views/signin/steps/",
+    imports: ["AppKit", "Kit", "SwiftUI"],
+    importFix: "The steps of a sign-in draw what the flow says, in Kit's design values, and hand each press back to it. AppKit is for the clipboard, which takes the code. They need nothing else.",
+    calls: [
+      { call: "the Mac's clock", pattern: present, fix: "A step reads the time from the app's clock, `appClock` in the environment, which a stage moves." },
+      ...pure("A step of a sign-in").filter(({ call }) => call !== "Date()"),
+      window,
+    ],
+  },
+  {
+    folder: "app/views/signin/surfaces/",
+    imports: ["Observation", "SwiftUI"],
+    importFix: "A sign-in's two surfaces are the panel and the sheet on Settings: what the panel has to know of Settings to say who has the sign-in, and the sheet's view. The steps they show are in app/views/signin/steps/.",
+    calls: [...pure("A surface of a sign-in"), window],
+  },
+  {
+    folder: "app/views/signin/place/",
     imports: ["Foundation"],
-    importFix: "What a person reads of a failed sign-in is words and a wait, worked out from the failure and the moment. The step that shows them is the old tree's.",
-    calls: pure("What a person reads of a failed sign-in"),
+    importFix: "Where a sign-in shows is a value, worked out from the step and from what the controller or the view knows. An account comes to it as its name, and what the answer does to the Mac is in app/views/signin/mac/.",
+    calls: [
+      ...rules("Where a sign-in shows").map((rule) => ({ ...rule, fix: placeFixes.get(rule.call) ?? rule.fix })),
+      { call: "the flow itself", pattern: /\bAddFlowPresenting\b|\bactiveFlow\b|\bAccountLifecycleCoordinator\b/g, fix: "A rule takes the step it is handed and gives back what to do. The controller or the view reads the flow, and calls it." },
+      { call: "VoiceOver", pattern: /\bAccessibility\w*|\bVoice\b/g, fix: "A rule gives back the sentence. The view says it." },
+    ],
+  },
+  {
+    folder: "app/views/signin/mac/",
+    imports: ["AppKit", "SwiftUI"],
+    importFix: "What the panel and Settings do to the Mac for a sign-in is a call of AppKit's or SwiftUI's. The controllers' calls are functions that tools/signin-places replaces. Countdown and SignInSheet are views that an environment value switches, and the steps and SettingsView use them. It needs nothing else.",
+    calls: [
+      { call: "the step of a sign-in", pattern: /\bactiveFlow\b|\bAccountFlowPhase\b/g, fix: "What is here carries out and decides nothing. The rules in app/views/signin/place/ say what to do. The panel's controller and Settings' presenter call the functions, and the steps and SettingsView use Countdown and SignInSheet." },
+    ],
   },
   {
     folder: "app/views/signin/tests/",
     imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
-    importFix: "The tests of what a person reads of a sign-in hold each sentence, written by hand, and need nothing else.",
+    importFix: "The tests of what a person reads of a sign-in hold each sentence and each rule of a sign-in's place, written by hand, and need nothing else.",
     calls: [],
   },
   {
@@ -64,7 +108,7 @@ export const signin = [
     importFix: "The vault's tests run it on the item store in memory, with a network and a catalog made for the test, and need nothing else.",
     calls: [
       { call: "AppIdentity.current", pattern: /\bAppIdentity\.current\b/g, fix: "A test of the vault reaches no identity's Keychain. It hands the vault the item store in memory." },
-      { call: "Date()", pattern: /\bDate\s*\(\s*\)|\bDate\.now\b/g, fix: "A test of the vault hands it a clock that stands where the test says." },
+      { call: "Date()", pattern: present, fix: "A test of the vault hands it a clock that stands where the test says." },
     ],
   },
 ];

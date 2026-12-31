@@ -39,8 +39,8 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.27.0"
-    CURRENT_PROJECT_VERSION: "360"
+    MARKETING_VERSION: "1.28.0"
+    CURRENT_PROJECT_VERSION: "370"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -152,6 +152,11 @@ targets:
         excludes: ["tests/**"]
       - path: app/views/menubar
         excludes: ["tests/**"]
+      # What every view leans on: the marks, the accessibility identifiers and the voice, and what the panel and Settings
+      # hand the views in them.
+      - app/views/accessibility
+      - app/views/brand
+      - app/views/surface
       # The Health list as the panel's first steps and Settings' Health tab show it.
       - path: app/views/health
         excludes: ["tests/**"]
@@ -1110,10 +1115,33 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
 
+  # tools/signin-places: what the app calls when a sign-in shows, gives way and comes forward, written down from the real
+  # controllers with no window on screen, to be compared between two commits. Built and linked as views-tool is, for the
+  # same reasons.
+  signin-places-tool:
+    templates: [Tool]
+    sources:
+      - tools/signin-places.swift
+      - tools/signin-places-bench.swift
+      - tools/signin-places-hand.swift
+      - tools/signin-places-scenes.swift
+      - tools/signin-places-ways.swift
+      - tools/signin-places-world.swift
+    dependencies:
+      - { target: QotaFolioKit }
+      - { target: Kit, link: false }
+      - { target: QotaFolio, link: false, embed: false }
+    settings:
+      base:
+        LD_RUNPATH_SEARCH_PATHS: ["@executable_path/QotaFolio.app/Contents/Frameworks"]
+        PRODUCT_BUNDLE_IDENTIFIER: net.c2coast.QotaFolio.dev.places
+        GENERATE_INFOPLIST_FILE: "YES"
+        CREATE_INFOPLIST_SECTION_IN_BINARY: "YES"
+
 schemes:
   QotaFolio:
-    # views-tool runs on the stage, which only a Debug build has, so the release's archive, which is Release, leaves it out.
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test] } }
+    # views-tool and signin-places-tool run on the stage, which only a Debug build has, so the release's archive, which is Release, leaves them out.
+    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test], signin-places-tool: [run, test] } }
     test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }

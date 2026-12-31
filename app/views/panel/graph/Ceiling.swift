@@ -48,7 +48,7 @@ public struct Ceiling: Sendable {
         public let round: Bool
 
         public enum Part: Hashable, Sendable {
-            case grid, baseline, now
+            case grid, baseline, nowLine
             /// The red strip under a fold that was spent at the limit.
             case limitStretch
             /// The two slashes that mark a fold's edge.
@@ -152,7 +152,7 @@ public struct Ceiling: Sendable {
         }
         if let model { ceiling(model, modelCeiling) }
         ceiling(.week, weekCeiling)
-        stroke(.now, [[CGPoint(x: x(now.at), y: 0), CGPoint(x: x(now.at), y: h)]], 1, .rule, dash: [1, 2])
+        stroke(.nowLine, [[CGPoint(x: x(now.at), y: 0), CGPoint(x: x(now.at), y: h)]], 1, .rule, dash: [1, 2])
 
         // The record: solid where watched, dotted across a gap. No word covers it.
         var placer = Placer(width: w, height: h)

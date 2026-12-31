@@ -58,10 +58,7 @@ public struct SettingsView: View {
     public var body: some View {
         // Both reads happen here, inside `body`, so the window re-renders the moment
         // the flow phase or the uninstall state changes.
-        let presentsAddFlow = settingsPresentsAddFlow(
-            addFlow.activeFlow,
-            uninstallState: uninstall.state
-        )
+        let presentsAddFlow = SignInPlace.sheetIsAskedFor(addFlow.activeFlow, uninstallIsIdle: uninstall.state == .idle)
 
         TabView(selection: $selectedTab) {
             SettingsGeneralSection(
@@ -113,11 +110,9 @@ public struct SettingsView: View {
         }
         .scenePadding()
         .frame(width: 700, height: 520)
-        .sheet(isPresented: addFlowPresentation(presentsAddFlow)) {
-            SettingsAddFlowSheet(addFlow: addFlow)
-        }
+        .modifier(SignInSheet(isPresented: addFlowPresentation(presentsAddFlow), addFlow: addFlow))
         .onChange(of: presentsAddFlow) { wasPresented, isPresented in
-            guard wasPresented, !isPresented else { return }
+            guard ConnectedWord.settingsAskForIt(sheetWasAskedFor: wasPresented, isAskedFor: isPresented) else { return }
             announceConnectedAccount()
         }
     }
@@ -135,17 +130,14 @@ public struct SettingsView: View {
         )
     }
 
-    /// Settings presented the flow, so Settings owes the success signal.
-    ///
-    /// The announcement is produced on every completed add and cleared by exactly
-    /// one atomic consumer. Without this call the panel would announce it hours
-    /// later, on its next appearance, for an account connected here.
+    /// Takes the word that an account is connected, and says it. Left there, the panel would say it hours later, at its next
+    /// opening, for an account connected here.
     private func announceConnectedAccount() {
         guard let accountID = addFlow.consumeConnectedAnnouncement() else { return }
 
-        let accountName = catalog.accounts.first(where: { $0.id == accountID })?.name
-            ?? "Account"
+        let name = catalog.accounts.first { $0.id == accountID }?.name
+        guard let sentence = ConnectedWord.sentence(of: name, isHidden: !visibility.isVisible(accountID), in: .settings) else { return }
         AccessibilityAnnouncer.layoutChanged()
-        AccessibilityAnnouncer.announce("\(accountName) connected")
+        AccessibilityAnnouncer.announce(sentence)
     }
 }

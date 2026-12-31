@@ -1,23 +1,5 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    /// The app's one clock, which every time a window of the app says is said by. The runtime sets
-    /// it on the panel and on the Settings window.
-    @Entry public var appClock: AppClock = .mac
-}
-
-extension View {
-    /// Every page and pane a view opens, through `openURL` or a `Link`, goes to the app's browser
-    /// edge: the Mac's browser in the app, the stage's printer on a lane. The runtime sets it on the
-    /// panel and on the Settings window.
-    public func opening(through browser: any BrowserOpening) -> some View {
-        environment(\.openURL, OpenURLAction { url in
-            Task { _ = await browser.open(url) }
-            return .handled
-        })
-    }
-}
-
 /// The one clock the panel runs, gated on the surface being on screen: it builds its content again at
 /// the start of each minute of the app's clock, the finest step the panel's words take.
 ///
@@ -27,7 +9,7 @@ extension View {
 /// panel closed, and a reading newer than it would not be said until the next minute.
 ///
 /// SwiftUI does not suspend a periodic `TimelineView` when its window leaves the screen, and the
-/// panel's hosting controller outlives its window (`PanelEnvironment.swift`), so the clock stops
+/// panel's hosting controller outlives its window (`PanelRoot`), so the clock stops
 /// itself when the surface is off screen.
 struct PanelClock<Content: View>: View {
     @Environment(\.surfaceIsOnScreen) private var surfaceIsOnScreen

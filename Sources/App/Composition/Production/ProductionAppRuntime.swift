@@ -204,6 +204,7 @@ final class ProductionAppRuntime {
             store: store,
             addFlow: accountLifecycle,
             cardDensity: CardDensityChoice(defaults: .standard),
+            mac: .live,
             onPanelShown: { [weak statusItem] in
                 statusItem?.panelDidBecomeVisible()
             },
@@ -226,20 +227,6 @@ final class ProductionAppRuntime {
         // The keyboard's own click on the batteries, from any app.
         panelShortcut.activate { [weak statusItem] in
             statusItem?.togglePanel()
-        }
-
-        panelController.dismissalMonitor.escapeHandler = { [weak accountLifecycle] in
-            guard let accountLifecycle else { return false }
-            switch accountLifecycle.activeFlow {
-            case .some(.failed):
-                accountLifecycle.acknowledgeFailure()
-                return true
-            case .some:
-                accountLifecycle.cancelActiveFlow()
-                return true
-            case nil:
-                return false
-            }
         }
 
         let uninstall = Uninstall(
@@ -276,7 +263,8 @@ final class ProductionAppRuntime {
             deck: deckSwitch,
             health: health,
             clock: clock,
-            browser: browser
+            browser: browser,
+            mac: .live
         )
         panelController.appearanceSource = { [weak appearancePreferences] in
             appearancePreferences?.nsAppearance
@@ -367,7 +355,9 @@ final class ProductionAppRuntime {
         started = true
         // The person uses QotaFolio while its panel is open, and while a sign-in waits on him in the browser, which is
         // then the active app: an install would quit the app under the sign-in.
-        updater?.start(inUse: { [store, accountLifecycle] in store.isPanelVisible || accountLifecycle.activeFlow?.holdsAnUpdate == true })
+        updater?.start(inUse: { [store, accountLifecycle] in
+            UpdateHold.holds(panelIsOpen: store.isPanelVisible, step: accountLifecycle.activeFlow)
+        })
         store.start()
         accountLifecycle.askIdentitiesInDoubt()
         accountLifecycle.finishRemovals()

@@ -1,69 +1,61 @@
 import AppKit
 
-@MainActor public protocol EscapeInterceptable: AnyObject { var escapeHandler: (() -> Bool)? { get set } }
-
-@MainActor public final class PanelDismissalMonitor: EscapeInterceptable {
-    /// The outer Escape claimant, installed by the composition root: the live add flow.
-    public var escapeHandler: (() -> Bool)?
-
-    /// The inner Escape claimant, installed by `MenuBarPanelController`: the account prompt.
-    ///
-    /// Claimants are tried innermost first, so the question nearest the user is the one Escape
-    /// answers. Each returns true when it took the key.
-    var panelEscapeClaimant: (() -> Bool)?
-
-    /// Whether the add-account flow is on the panel, installed by `MenuBarPanelController`.
-    ///
-    /// The outer claimant cancels or acknowledges the flow directly, and the flow has two
-    /// surfaces. Escape aimed at a panel full of quota numbers must not reach into the Settings
-    /// sheet the user is not looking at. Unset means this host has one surface and the outer
-    /// claimant speaks for it, which is every build that installs no Settings window.
-    var addFlowIsOnThePanel: (() -> Bool)?
-
+/// Watches the clicks and keys for as long as the panel is open, and says which of them is a way out of it. What each does is
+/// the controller's.
+@MainActor final class PanelDismissalMonitor {
     private weak var panel: NSPanel?
     private weak var statusButton: NSStatusBarButton?
     private var localMonitor: Any?
     private var globalMonitor: Any?
+    private var escape: (() -> Void)?
     private var dismiss: ((PanelDismissReason) -> Void)?
 
-    public init() {}
+    /// How the clicks and keys are watched.
+    private let mac: PanelMac
 
-    public func start(
+    init(mac: PanelMac) {
+        self.mac = mac
+    }
+
+    func start(
         panel: NSPanel,
         statusButton: NSStatusBarButton,
+        escape: @escaping () -> Void,
         dismiss: @escaping (PanelDismissReason) -> Void
     ) {
         stop()
         self.panel = panel
         self.statusButton = statusButton
+        self.escape = escape
         self.dismiss = dismiss
 
         let mouseEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [mouseEvents, .keyDown]) { [weak self] event in
+        localMonitor = mac.watchHere([mouseEvents, .keyDown]) { [weak self] event in
             guard let self else { return event }
             return self.handleLocal(event)
         }
 
         // A menu-bar panel closes as the user goes elsewhere: that is the convention, and it
         // needs a monitor that sees clicks this application never receives.
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseEvents) { [weak self] _ in
+        globalMonitor = mac.watchElsewhere(mouseEvents) { [weak self] _ in
             Task { @MainActor in
                 self?.dismiss?(.outsideApplicationClick)
             }
         }
     }
 
-    public func stop() {
+    func stop() {
         if let localMonitor {
-            NSEvent.removeMonitor(localMonitor)
+            mac.stopWatching(localMonitor)
             self.localMonitor = nil
         }
         if let globalMonitor {
-            NSEvent.removeMonitor(globalMonitor)
+            mac.stopWatching(globalMonitor)
             self.globalMonitor = nil
         }
         panel = nil
         statusButton = nil
+        escape = nil
         dismiss = nil
     }
 
@@ -89,20 +81,14 @@ import AppKit
         return false
     }
 
-    func handleLocal(_ event: NSEvent) -> NSEvent? {
+    private func handleLocal(_ event: NSEvent) -> NSEvent? {
         if event.type == .keyDown, event.keyCode == 53 {
-            // Escape is claimed only for the panel's own tree. Claiming it for the whole
+            // Escape is taken only for the panel's own tree. Taking it for the whole
             // application swallows the key in Settings, in Settings' sheets, and in every text
             // field of every other window this app will ever have, for as long as the panel
             // happens to be open.
             guard isPanelDescendant(event.window) else { return event }
-            if panelEscapeClaimant?() == true {
-                return nil
-            }
-            if addFlowIsOnThePanel?() != false, escapeHandler?() == true {
-                return nil
-            }
-            dismiss?(.escape)
+            escape?()
             return nil
         }
 
@@ -125,5 +111,4 @@ import AppKit
         dismiss?(.outsideLocalClick)
         return event
     }
-
 }
