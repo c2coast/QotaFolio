@@ -50,7 +50,8 @@ struct PointPrices {
                     guard $1.at > from, $1.at <= to else { return $0 }
                     return $0 + $1.dollars * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
                 }
-                return dollars == 0 ? nil : dollars
+                // Spend that a later minute takes back leaves a trace of a Double and not zero, as `RoomSpent` says of a post.
+                return abs(dollars) < 1e-9 ? nil : dollars
             }, points: points)
         }
         func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }

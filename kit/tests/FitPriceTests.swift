@@ -81,10 +81,17 @@ struct FitPriceTests {
     }
 
     /// 2 points for $60, 4 points of chat, and 2 points for $60: 4 points of work for $120. With the chat it would be
-    /// $120 over 8 points, $15 a point.
+    /// $60 over the newest 6 points, $10 a point.
     @Test func `chat between two stretches of work leaves the price as the work says`() throws {
         let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 17), .init(-150, 19), .init(-100, 19)],
                                [(-360, 1), (-280, 60), (-180, 60)])
+        #expect(try Self.takes(world) == Self.atThirty)
+    }
+
+    /// The same 4 points of chat, with spend in them that a later minute takes back: 0.1 + 0.2 - 0.3 is not zero in a Double.
+    @Test func `a piece whose spend evens out to nothing has no work`() throws {
+        let world = Self.world([.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 17), .init(-150, 19), .init(-100, 19)],
+                               [(-360, 1), (-280, 60), (-230, 0.1), (-229, 0.2), (-228, -0.3), (-180, 60)])
         #expect(try Self.takes(world) == Self.atThirty)
     }
 
