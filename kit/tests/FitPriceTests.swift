@@ -200,7 +200,7 @@ struct FitPriceTests {
         #expect(try world.text("100 opus high 10 fable high 3 haiku low") == plain)
     }
 
-    /// Two Claude accounts on one reset get none of its dollars. With a third at $15 a point, they take its price.
+    /// Two Claude accounts on one reset get none of its dollars, a hidden one too. A third at $15 a point lends them no price.
     @Test func `a reset that two Claude accounts share gives its dollars to neither`() throws {
         let polls: [FitWorld.Poll] = [.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 13)]
         var world = Self.world(polls, [(-360, 1), (-280, 60)])
@@ -211,18 +211,8 @@ struct FitPriceTests {
         #expect(try Self.takes(world) == "Weekly, 87% is left until Fri 13:00")
         world.add("Home", resets: FitWorld.saturday, polls)
         world.spend(30, at: -280, on: FitWorld.saturday)
-        #expect(try Self.takes(world) == "Weekly, takes about 20%, rarely more than 60%")
-        #expect(try world.rows("Work", "1 opus high").last == "Little work is on record on this account yet, so its figures use the highest rate among the others.")
-    }
-
-    /// Work's point is $30 and the hidden account's $15, so 100 agents at $3 are 20 points of a new account.
-    @Test func `the dearest price is the fewest dollars, and a hidden account's counts`() throws {
-        var world = FitWorld.work()
-        world.add("Old", resets: FitWorld.saturday, hidden: true, [.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-200, 13)])
-        world.spend(30, at: -280, on: FitWorld.saturday)
-        world.add("New", resets: FitWorld.sunday, [.init(-5, 0)])
-        #expect(try world.rows("New", "100 opus high")[0].hasPrefix("Weekly, takes about 20%, rarely more than 60%."))
-        #expect(try Self.takes(world) == Self.atThirty)
+        #expect(try world.rows("Home", "100 opus high")[0].hasPrefix("Weekly, takes about 20%, rarely more than 60%."))
+        #expect(try Self.takes(world) == "Weekly, 87% is left until Fri 13:00")
     }
 
     /// With no limit of Fable's own, $60 of Opus and $30 of Fable over 3 points are $30 a point for both.
@@ -256,17 +246,18 @@ struct FitPriceTests {
     // MARK: - The session
 
     /// The session resets at -180. From rise to rise of the week, it takes 8 points, then 5 and 7 across its reset: 20 for
-    /// 2 points of the week, so 10 for one. These polls have no spend at all, and the price is Work's $30.
+    /// 2 points of the week, so 10 for one. The 2 points took $60, so the price is $30.
     @Test func `the session's share is what a point of the week has lately taken of it, across its reset`() throws {
         var world = FitWorld.work()
         world.add("Side", resets: FitWorld.saturday, [
             .init(-300, 10, session: (50, -180)), .init(-250, 11, session: (60, -180)), .init(-200, 12, session: (68, -180)),
             .init(-170, 12, session: (5, 120)), .init(-120, 13, session: (12, 120)), .init(-60, 13, session: (12, 120)),
         ])
+        world.spend(30, at: -230, on: FitWorld.saturday)
+        world.spend(30, at: -140, on: FitWorld.saturday)
         #expect(try world.rows("Side", "30 opus high") == [
             "Weekly, takes about 3%, rarely more than 9%. 87% is left until Sat 09:00, so it fits.",
             "Session, takes about 30%, rarely more than 90%. 88% is left until Wed 14:00, so it likely fits.",
-            "Little work is on record on this account yet, so its figures use the highest rate among the others.",
         ])
         #expect(try world.rows("Side", "90 opus high")[1]
             == "Session, takes about 90%, rarely more than 270%. 88% is left until Wed 14:00, so it does not fit before then.")
@@ -284,10 +275,11 @@ struct FitPriceTests {
         ])
     }
 
-    /// One point of the week is too few to measure a session by.
+    /// The 2 points for $60 are a price, and the one reading with a session is too few to measure it by.
     @Test func `a session that has no measure yet says what is left`() throws {
         var world = FitWorld.work()
-        world.add("Side", resets: FitWorld.saturday, [.init(-100, 11, session: (10, 120)), .init(-50, 12, session: (20, 120)), .init(-10, 13, session: (30, 120))])
+        world.add("Side", resets: FitWorld.saturday, [.init(-350, 10), .init(-300, 11), .init(-250, 13), .init(-10, 13, session: (30, 120))])
+        world.spend(60, at: -280, on: FitWorld.saturday)
         #expect(try world.rows("Side", "10 opus high")[1] == "Session, 70% is left until Wed 14:00, and what the launch takes of it is not known yet.")
     }
 }
