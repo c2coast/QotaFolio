@@ -10,7 +10,7 @@ nonisolated extension Recorder {
     private static let kept: TimeInterval = 30 * 86_400
 
     /// What is true of a turn whichever entry says it, so an entry that lacks one takes it from the other.
-    private static let shared: Set<String> = ["parent", "type", "answerChars", "briefChars"]
+    private static let shared: Set<String> = ["parent", "type", "workflow", "background", "opened", "answerChars", "briefChars"]
 
     /// The runs that ended at a moment or later, oldest first. A store that an earlier version wrote, opened to read only,
     /// has none.

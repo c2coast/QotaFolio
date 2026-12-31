@@ -39,6 +39,22 @@ struct RunStoreTests {
         }
     }
 
+    /// The copy that heard the launch said one request. The one loaded after it heard three and the end, and no launch, so it
+    /// knows neither the workflow nor what woke the turn.
+    @Test("What only the launch says of a turn stays, when the later entry is from a copy that did not hear it")
+    func namedByItsLaunch() async throws {
+        let launch = run("t1", to: 10, requests: 1, type: "Explore", parentAtStart: 31, briefChars: 5_200)
+        var rest = run("t1", whole: false, from: 20, to: 50, outcome: .answer, requests: 3, parent: nil, answerChars: 900)
+        (rest.workflow, rest.background, rest.opened) = (nil, nil, nil)
+        var row = rest
+        (row.workflow, row.background, row.opened, row.parent, row.type, row.briefChars) = ("wf1", true, .launch, "c1", "Explore", 5_200)
+        for order in [[launch, rest], [rest, launch]] {
+            let recorder = try fresh()
+            for one in order { try await recorder.add(spent([one])) }
+            #expect(try await recorder.runs(since: t) == [row])
+        }
+    }
+
     /// At equal requests the entry with an outcome is later, then the one that ended later, then the one of more output.
     @Test("Of two entries with as many requests the later is the one that ended, then the one heard last, then the one of more output", arguments: [
         ((50.0, nil, 100), (40.0, Run.Outcome.answer, 100)), ((40, .answer, 200), (50, .answer, 100)), ((40, .answer, 100), (40, .answer, 200)),

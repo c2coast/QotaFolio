@@ -237,6 +237,9 @@ nonisolated struct Seat: Sendable {
     var costs: [String: Double] = [:]
     /// When that memory began: the seat's first post of the present conversation. Set with `costs`.
     var costsSince: Int64 = 0
+    /// The conversation in which this seat's posts first named each teammate's pane, by the pane's id: it launched it. A
+    /// `/clear` gives the lead another conversation, and the pane lives on.
+    var launchedPanes: [String: String] = [:]
     /// The Room's count of changes when this seat last changed.
     var revision = 0
 
@@ -265,6 +268,7 @@ nonisolated struct Seat: Sendable {
                 row.endedAt = was.flatMap { $0.status.ended ? $0.endedAt : nil } ?? now
             }
             agents[row.id] = row
+            if row.kind == .pane, launchedPanes[row.id] == nil { launchedPanes[row.id] = session.conversation }
         }
         return want
     }

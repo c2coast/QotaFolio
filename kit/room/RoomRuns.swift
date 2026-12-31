@@ -63,7 +63,8 @@ public nonisolated struct TurnSaid: Decodable, Sendable, Equatable {
 ///
 /// - **The ids.** `main` is the session's main loop, and its conversation's id stands for it, as `agent` and as `parent`.
 /// - **A teammate in a pane of its own** is a process of its own, so its work is that process's main loop. Its turns are of
-///   kind `pane`, and its type and its parent are those of its lead's row for it, once the lead has posted.
+///   kind `pane`, and its type and its parent are those of its lead's row for it, once the lead has posted. When the lead's
+///   main loop launched it, its parent is the conversation that first named it, also after the lead's `/clear`.
 /// - **The brief's length** is kept for an agent's launch alone. What a person typed and what a lead wrote to an agent later
 ///   leave none, whatever the entry says.
 /// - **The times.** One later than the post is the post's, and a start is never after its end.
@@ -85,7 +86,7 @@ extension Room {
                     let row = lead.agents[pane]
                     run.kind = .pane
                     run.type = row?.type ?? run.type
-                    run.parent = row.flatMap { ($0.parent ?? "main") == "main" ? lead.session.conversation : $0.parent }
+                    run.parent = row.flatMap { ($0.parent ?? "main") == "main" ? lead.launchedPanes[pane] : $0.parent }
                 }
             }
             if run.opened != .launch || (isMain && pane == nil) { run.briefChars = nil }

@@ -75,6 +75,11 @@ struct RoomRunsTests {
             paned("p1", .launch, parent: "c9", type: "reviewer", from: 5, to: 9, briefChars: 6),
             paned("p2", .person, parent: "c9", type: "reviewer", from: 20, to: 21),
         ])
+        // The lead clears its conversation, and the pane is still of the one that launched it.
+        seat.become(100, "lead", teammate: nil)
+        _ = seat.post(40, "c10", 0, #"{"id": "worker@team", "kind": "pane", "parent": "main", "type": "reviewer", "status": "running", "startedAt": \#(Hand.at(4))}"#)
+        seat.become(200, "pane", teammate: "worker@team")
+        #expect(seat.post(50, "c1", 0, work: [launch]).spent?.runs.map(\.parent) == ["c9"])
     }
 
     /// Posted at 0:30. A local model's turn, a turn whose requests are below zero, one with an id of 201 units and one that is

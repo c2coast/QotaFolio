@@ -1,7 +1,9 @@
 import Foundation
 
 /// What Anthropic's list asks for a model's tokens, in dollars for a million of each kind. They are the prices that
-/// Claude Code itself reckons a cost with.
+/// Claude Code itself reckons a cost with, but for one: a request to Haiku 5.5 on more than 100,000 tokens of context costs five
+/// times as much. A turn's sums do not say which requests those were, and the difference is cents, so it stays with the main
+/// loop.
 ///
 /// It has one use: `RoomSpent.swift` books what a workflow's agents spent, because Claude Code says their tokens and no
 /// cost. A model that is not in the table has no price, and nothing guesses one.
