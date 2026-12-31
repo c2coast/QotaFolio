@@ -114,16 +114,12 @@ public enum EstimateText {
     // MARK: - What it stands on
 
     private static func ending(_ estimate: Estimate, _ parts: EstimateParts) -> [String] {
-        let agents = estimate.takeoff.lines.compactMap(\.agents)
-        let isOpen = agents.contains { $0.count.lowest < $0.count.highest }
         let isSonnet = estimate.lines.contains { $0.likely?[.sonnet] != nil }
         return [parts.movers, notCounted(estimate), parts.standsOn,
                 "A usual agent is the mean of your latest at that model and effort, whatever work they were given."
-                    + (estimate.takeoff.isHeadCount ? " Nothing of the work was read." : ""),
-                "The range is from half to twice the likely figure" + (isOpen ? ", and wider where a number is not known yet" : "")
-                    + ". That width is fixed, and not learned from your own estimates yet."
-                    + (parts.hasOwnWork ? " For work that a session does itself, a range like this is not tested." : ""),
-                "Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "")]
+                    + (estimate.takeoff.isHeadCount ? " Nothing of the work was read." : "")]
+            + EstimateBodies(estimate).said
+            + ["Percents are at the rate each account has lately counted such work." + (isSonnet ? " " + FitText.sonnetRate : "")]
     }
 
     /// The most files of one kind that are said by name.

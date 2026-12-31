@@ -1,19 +1,15 @@
 import Foundation
 
-/// The draws a range is read from. Each has one miss for the whole work, from a half to twice for eight in ten, and a count
-/// for every number not known yet. They are evenly spaced quantiles in an order that a fixed generator gives, so one layout
-/// is priced the same twice, and another can be priced on the same draws.
-///
-/// The width is a choice and not learned from what estimates missed by, so the text claims no share of times it holds.
+/// The draws a range is read from. Each has one miss for the whole work, a percentile of what past bodies of work missed by,
+/// and a count for every number not known yet. They are evenly spaced quantiles in an order that a fixed generator gives, so
+/// one layout is priced the same twice, and another can be priced on the same draws.
 enum Draws {
     static let count = 2000
-    static let halfToTwice = 2.0
 
     /// How many times the likely figure each draw takes.
-    static let misses: [Double] = {
-        let tenth = normal(0.9)
-        return shuffled(quantiles.map { pow(halfToTwice, normal($0) / tenth) }, seed: 0x71_6f_74_61)
-    }()
+    static func misses(_ learned: Learned) -> [Double] { shares.map(learned.times) }
+
+    private static let shares = shuffled(quantiles, seed: 0x71_6f_74_61)
 
     /// A count of a line for each draw, evenly over the whole numbers of its range.
     static func counts(from low: Int, to high: Int, of line: LineID) -> [Double] {
@@ -29,16 +25,6 @@ enum Draws {
     }
 
     private static let quantiles = (0..<count).map { (Double($0) + 0.5) / Double(count) }
-
-    /// The point of the normal curve below which this share of it lies, found by halving.
-    private static func normal(_ share: Double) -> Double {
-        var low = -10.0, high = 10.0
-        for _ in 0..<60 {
-            let middle = (low + high) / 2
-            if erfc(-middle / 2.0.squareRoot()) / 2 < share { low = middle } else { high = middle }
-        }
-        return (low + high) / 2
-    }
 
     private static func seed(_ line: LineID) -> UInt64 {
         // `Hasher` is seeded anew in every process. This is the same everywhere.

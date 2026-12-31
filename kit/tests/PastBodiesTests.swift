@@ -1,0 +1,235 @@
+import Foundation
+import Kit
+import Testing
+
+/// What an estimate learns from past bodies of work. They are of Sonnet, whose usual agent on `EstimateWorld`'s record is 1 unit,
+/// so the usual Opus agent of the layouts stays 0.8036 while the bodies set the level and the range.
+@Suite("Past bodies of work")
+struct PastBodiesTests {
+    static func world(_ add: (inout EstimateWorld) -> Void) -> EstimateWorld {
+        var world = EstimateWorld.worked()
+        add(&world)
+        return world
+    }
+
+    /// The ten made-up misses are a half and twice, and 1 in the middle. Ten bodies that each took half are, with them, a set of 20
+    /// powers of two: −1.25, ten of −1, −0.75, −0.5, −0.3, −0.1, 0.1, 0.3, 0.5, 0.75, 1.25. The level is place 9.5: a half.
+    static let half = world { $0.tenBodiesAtHalf() }
+
+    // MARK: - The level
+
+    /// Seven builders are 5.6252 × 0.5. The session's part stays 1.2696, and the whole is 4.0822 units: 0.816 percent. The tenth is
+    /// place 1.5, a half, so the bottom is 1 time the likely figure. The ninetieth is place 17.5, 2^0.625 = 1.5422, so the top is
+    /// 3.0844 times: 2.518 percent. One builder is 0.0804 percent.
+    @Test func `ten past bodies that each took half of what was said`() throws {
+        let layout = try EstimateWorld.layout(EstimateWorld.builders()), estimate = Self.half.estimate(layout), said = Self.half.said(layout)
+        #expect(isNear(try estimate.units("builders"), 2.8126))
+        #expect(isNear(try estimate.units(.handling), 1.2696))
+        #expect(said[3] == "Weekly, takes about 0.8% (0.8 to 2.5%). 95% is left until Fri 13:00, so it fits.")
+        #expect(said.contains("Each comes to about 0.08%. Your usual Opus agent at high takes about 0.16%: the mean of the latest 10,"
+            + " with 20 requests in about 6 minutes on a brief of 4,000 characters."))
+    }
+
+    /// A subagent and a workflow's agent are 0.8036 × 0.5. A pane is the 12 units that panes took, and a message the 1 that messages
+    /// took. A size is counted at 0.8 on either: 12 × 1.5 × 0.8. A job of the session's own is 1.5236 units, the context in it, and
+    /// six of them are 9.1416 × 0.5 × 0.8.
+    @Test func `the level is on agents and on the session's own work, and on no pane and no message`() throws {
+        var world = Self.half
+        world.agents(5, taking: 12, kind: .pane)
+        for _ in 0..<5 {
+            world.agents(1)
+            world.turn(.message, taking: 1)
+        }
+        let usual = #""model": "opus", "effort": "high", "count": {"counted": 2}"#
+        func one(_ more: String, also: String...) throws -> Double {
+            let lines = also + [EstimateWorld.line("line", usual + more)]
+            return try world.estimate(Takeoff(json: Data(#"{"name": "n", "lines": [\#(lines.joined(separator: ", "))]}"#.utf8))).one("line")
+        }
+        #expect(isNear(try one(""), 0.4018))
+        #expect(isNear(try one(#", "kind": "workflow""#), 0.4018))
+        #expect(isNear(try one(#", "kind": "pane""#), 12))
+        #expect(isNear(try one(#", "kind": "pane", "size": {"assumed": 1.5, "why": "a long one"}"#), 14.4))
+        #expect(isNear(try one(#", "again": "builders""#, also: EstimateWorld.builders()), 1))
+        let itself = #"{"id": "stories", "does": "draws six stories", "session": {"size": {"assumed": 6, "why": "six stories"}}}"#
+        #expect(isNear(try world.estimate(EstimateWorld.layout(itself)).units("stories"), 3.65664))
+    }
+
+    /// Ten Opus agents took 8.036 units and the thirty of the bodies 15, and five of the first were asked for 0.2009 more: 1.0045 of
+    /// 23.036. Eight builders are 3.2144 at the level, and what they are asked later is that share of it.
+    @Test func `what is asked later follows the agents`() throws {
+        var world = EstimateWorld()
+        world.tenBodiesAtHalf()
+        for asked in 0..<10 {
+            world.agents(1)
+            if asked < 5 { world.turn(.message, taking: 0.2009) }
+        }
+        let estimate = try world.estimate(EstimateWorld.layout(EstimateWorld.builders(8)))
+        #expect(isNear(try estimate.units("builders"), 3.2144))
+        #expect(isNear(try estimate.units(.later), 3.2144 * 1.0045 / 23.036))
+    }
+
+    /// Before any has ended, one of size 3 is 3 × 0.8036 × 0.5 × 0.8 = 0.96432. After one that took 3 units it is nine parts of that and
+    /// one of what was said: 2.796432. What an agent took is levelled by nothing.
+    @Test func `after one agent of the line has ended the level is on what was said before`() throws {
+        var world = Self.half
+        world.runs.append(EstimateWorld.run("ended", "ended", .subagent, .launch, parent: "c", "claude-opus-5-6", "xhigh", type: nil, at: -40, minutes: 6, requests: 20,
+                                            context: (20_000, 77_000), tokens: EstimateWorld.units(3), outcome: .answer, session: nil))
+        let layout = try EstimateWorld.layout(EstimateWorld.builders(7, #", "size": {"assumed": 3, "why": "three scenes each"}"#))
+        #expect(isNear(try world.estimate(layout).one("builders"), 0.96432))
+        world.ran = ["builders": ["ended"]]
+        #expect(isNear(try world.estimate(layout).one("builders"), 2.796432))
+    }
+
+    /// Three agents of 1 unit where the usual one is 1 miss by nothing, and the level is 1. An agent of 100 units moves the usual one to
+    /// 110/11 = 10 when it ended a minute before the body began. The body then took a tenth, and of eleven values the middle one is
+    /// 2^−0.1. When it ended a minute after, it is none of the body's past.
+    @Test(arguments: [(-1.0, pow(2, -0.1)), (1.0, 1.0)])
+    func `a body is said from only what had ended before it began`(minutes: Double, level: Double) throws {
+        let world = Self.world {
+            $0.usualSonnet()
+            $0.body("lead", at: -20_000, taking: [1, 1, 1])
+            $0.rows.append(EstimateWorld.sonnet("dear", 100, endedAt: -20_000 + minutes))
+        }
+        #expect(isNear(try world.estimate(EstimateWorld.layout(EstimateWorld.builders())).units("builders"), 5.6252 * level))
+    }
+
+    // MARK: - Where a body ends
+
+    /// Two agents go out at once and end after ten minutes.
+    static func two(_ add: (inout EstimateWorld) -> Void) -> EstimateWorld {
+        world {
+            $0.usualSonnet()
+            $0.body("lead", at: -20_000, taking: [1, 1])
+            add(&$0)
+        }
+    }
+
+    static func hasBodyOfThree(_ world: EstimateWorld) throws -> Bool {
+        let text = try world.text(EstimateWorld.layout(EstimateWorld.builders()))
+        let has = text.contains("lean on your 1 past body of work of three agents or more"), hasNone = text.contains("because no past body of work of yours of three agents or more")
+        #expect(has != hasNone)
+        return has
+    }
+
+    @Test func `an agent that starts nine minutes after the last end is of the body, and one after eleven is not`() throws {
+        #expect(try Self.hasBodyOfThree(Self.two { $0.body("lead", at: -19_981, taking: [1]) }))
+        #expect(try !Self.hasBodyOfThree(Self.two { $0.body("lead", at: -19_979, taking: [1]) }))
+    }
+
+    @Test func `an agent of an agent, of another session, and one that only the older table holds are not of the body`() throws {
+        #expect(try !Self.hasBodyOfThree(Self.two { $0.body($0.runs.last!.agent, at: -19_995, taking: [1], in: "lead") }))
+        #expect(try !Self.hasBodyOfThree(Self.two { $0.body("other", at: -19_995, taking: [1]) }))
+        #expect(try !Self.hasBodyOfThree(Self.two { $0.rows.append(EstimateWorld.sonnet("old", 1, endedAt: -19_990)) }))
+    }
+
+    /// The second agent is written to a minute after its report, at -19,989, for two minutes. The third starts at -19,979, eight minutes after
+    /// that, and eleven after the last launch ended.
+    @Test func `an agent that is written to again ended when its launch did`() throws {
+        #expect(try !Self.hasBodyOfThree(Self.two {
+            $0.turn(.message, taking: 1)
+            $0.body("lead", at: -19_979, taking: [1])
+        }))
+    }
+
+    /// Its last agent ended nine minutes ago, and then eleven.
+    @Test func `a body counts once it has been quiet for ten minutes`() throws {
+        func world(_ start: Double) -> EstimateWorld {
+            Self.world {
+                $0.usualSonnet()
+                $0.body("lead", at: start, taking: [1, 1, 1])
+            }
+        }
+        #expect(try !Self.hasBodyOfThree(world(-19)))
+        #expect(try Self.hasBodyOfThree(world(-21)))
+    }
+
+    // MARK: - The range
+
+    /// Beside the ten bodies of three are ten of two, whose agents took a quarter, and five of one, the later of the ten Opus agents,
+    /// that took what was said. With the made-up ones that is a set of 25, ten of −2 first. Its tenth, place 2, is 2^−2, and its
+    /// ninetieth, place 22, 2^0.5. Over the level of a half they are 0.5 and 2.828.
+    ///
+    /// - Two builders of size 10 are 6.4288 units and the session's part 0.6168: 7.0456, 1.409 percent, from 0.705 to 3.985.
+    /// - Three are 9.6432 and 0.9058: 10.549, 2.11 percent. Their range is the larger bodies', from 1 to 3.0844 times: to 6.508.
+    /// - One pane is 12 units. Its brief, its four requests and its report are 0.04 + 0.02 + 0.264 + 0.0042: 12.3282, 2.466 percent.
+    ///   No body holds a pane, so its range is half to twice: 1.233 to 4.931.
+    @Test(arguments: [
+        ("subagent", 2, "about 1.4% (0.7 to 4%)", "The range leans on your 15 past bodies of work of one or two agents and, while they are few, on a fixed start of half to twice."),
+        ("subagent", 3, "about 2.1% (2.1 to 7%)", "The likely figure and the range lean on your 10 past bodies of work of three agents or more and, while they are few, on a fixed start of half to twice."),
+        ("pane", 1, "about 2.5% (1.2 to 5%)", "The range is from half to twice the likely figure. That width is fixed, and not learned from your own estimates yet. For work in panes, a range like this is not tested."),
+    ])
+    func `the range is that of bodies of the layout's size`(kind: String, count: Int, takes: String, says: String) throws {
+        var world = EstimateWorld.worked()
+        world.usualSonnet()
+        for lead in 0..<10 {
+            world.body("l\(lead)", at: -20_000, taking: [0.5, 0.5, 0.5])
+            world.body("p\(lead)", at: -20_000, taking: [0.25, 0.25])
+        }
+        world.agents(5, taking: 12, kind: .pane)
+        let size = kind == "pane" ? "" : #", "size": {"assumed": 10, "why": "ten stories"}"#
+        let said = try world.said(EstimateWorld.layout(EstimateWorld.line("line", #""model": "opus", "effort": "high", "count": {"counted": \#(count)}, "kind": "\#(kind)"\#(size)"#)))
+        #expect(said[3].hasPrefix("Weekly, takes \(takes)"), "\(said[3])")
+        #expect(said.contains { $0.hasPrefix(says) }, "\(said.suffix(6))")
+    }
+
+    // MARK: - What is said of it
+
+    /// Twenty bodies at once, where nothing was known, took half: the very bottom of half to twice, so they were held. Their agents, 0.5
+    /// units each, are then the latest fifty. Ten bodies later took 1.1 for each: 2.2 times. The set of twenty at 2^−1 and the made-up
+    /// ten has its ninetieth at place 26.5, 2^0.4 = 1.32, so none of the ten was held. The level is the middle of forty, place 19.5: a half.
+    static let thirty = world { world in
+        world.usualSonnet()
+        for lead in 0..<20 { world.body("a\(lead)", at: -20_000, taking: [0.5, 0.5, 0.5]) }
+        for lead in 0..<10 { world.body("b\(lead)", at: -15_000, taking: [1.1, 1.1, 1.1]) }
+    }
+
+    static let learned = "The range is learned from your latest 30 bodies of work of three agents or more, each said again from only what was on record before it. A range made that way held 20 of them."
+    static let body = " A body of work is what one session launched until ten quiet minutes."
+    static let came = "Your past bodies of work of three agents or more came to 0.50 of their usual agents, at the middle, so"
+
+    @Test func `from thirty bodies on the range is learned, and the level is said`() throws {
+        let said = try Self.thirty.said(EstimateWorld.layout(EstimateWorld.builders()))
+        #expect(said.contains(Self.learned + Self.body))
+        #expect(said.contains(Self.came + " each agent here that has not run yet is counted at that."))
+    }
+
+    @Test func `the level is said of the lines that it is on, and a number not known yet makes the range wider`() throws {
+        var world = Self.thirty
+        world.agents(5, taking: 12, kind: .pane)
+        let itself = #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": 1, "why": "one story"}}}"#
+        let pane = EstimateWorld.line("pane", #""model": "opus", "effort": "high", "count": {"counted": 1}, "kind": "pane""#)
+        let open = EstimateWorld.line("checkers", #""model": "opus", "effort": "high", "count": {"between": [3, 5], "why": "how many findings"}"#)
+        let all = try world.said(EstimateWorld.layout(open, pane, itself))
+        #expect(all.contains(Self.learned + " The range is wider where a number is not known yet." + Self.body
+            + " For work in panes and work that a session does itself, a range like this is not tested."))
+        #expect(all.contains(Self.came + " each agent here that is no pane and has not run yet, and the work that this session does itself, is counted at that."))
+        #expect(try world.said(EstimateWorld.layout(itself)).contains(Self.came + " the work that this session does itself is counted at that."))
+        #expect(try !world.text(EstimateWorld.layout(pane)).contains("came to 0.50"))
+        // Work of the session's own that has no figure is counted at nothing.
+        let unsized = #"{"id": "stories", "does": "draws a story", "session": {}}"#
+        #expect(try world.said(EstimateWorld.layout(EstimateWorld.builders(), unsized)).contains(Self.came + " each agent here that has not run yet is counted at that."))
+    }
+
+    /// Thirty bodies that took what was said leave the level at 1, and there is nothing to say of it.
+    @Test func `a level of about one is not said`() throws {
+        let world = Self.world { world in
+            world.usualSonnet()
+            for lead in 0..<30 { world.body("a\(lead)", at: -20_000, taking: [1, 1, 1]) }
+        }
+        let text = try world.text(EstimateWorld.layout(EstimateWorld.builders()))
+        #expect(text.contains("A range made that way held 30 of them."))
+        #expect(!text.contains("came to"))
+    }
+
+    /// The usual Opus agents are of the older table, so no body of one or two is on record. The fixed half and twice, over the level of a
+    /// half, are 1 and 4 times the likely figure.
+    @Test func `a fixed width around a learned level says its own ends`() throws {
+        var world = EstimateWorld()
+        world.tenBodiesAtHalf()
+        for place in 0..<10 { world.rows.append(LadderTests.row("b\(place)", 1)) }
+        world.account("Personal")
+        let said = try world.said(EstimateWorld.layout(EstimateWorld.builders(2)))
+        #expect(said.contains("The range is from 1 to 4 times the likely figure. That width is fixed, because no past body of work of yours of one or two agents is on record yet."))
+        #expect(said.contains("The likely figure leans on your 10 past bodies of work of three agents or more and, while they are few, on your usual agents as they are."))
+    }
+}

@@ -56,7 +56,8 @@ enum EstimateTool {
     // MARK: - The time of an answer
 
     /// Prices twenty lines against 3,000 runs, fifty times, from the layout's text to the answer's. The lines are the
-    /// layout's own and the runs the record's own, each repeated until there are enough.
+    /// layout's own and the runs the record's own, each repeated until there are enough. Each copy of the runs is of other
+    /// sessions, so its bodies of work are bodies of their own.
     private static func perf(_ json: Data, _ world: World) throws {
         guard var layout = try JSONSerialization.jsonObject(with: json) as? [String: Any], let lines = layout["lines"] as? [[String: Any]] else { fail(usage, status: 64) }
         layout["lines"] = (0..<20).map { place in
@@ -71,15 +72,19 @@ enum EstimateTool {
         world.runs = (0..<3000).map { place in
             var run = runs[place % runs.count]
             let copy = place / runs.count
-            (run.turn, run.agent) = ("\(run.turn)-\(copy)", "\(run.agent)-\(copy)")
+            (run.turn, run.agent, run.conversation) = ("\(run.turn)-\(copy)", "\(run.agent)-\(copy)", "\(run.conversation)-\(copy)")
+            run.parent = run.parent.map { "\($0)-\(copy)" }
             (run.startedAt, run.endedAt) = (run.startedAt.addingTimeInterval(-60 * Double(copy)), run.endedAt.addingTimeInterval(-60 * Double(copy)))
             return run
-        }
+        }.sorted { ($0.endedAt, $0.turn) < ($1.endedAt, $1.turn) }
+        let answer = world.answer(try Takeoff(json: twenty))
         let times = try (0..<50).map { _ in
             try ContinuousClock().measure { _ = world.answer(try Takeoff(json: twenty)) }
         }.sorted()
         func milliseconds(_ time: Duration) -> String { String(format: "%.1f ms", time / .milliseconds(1)) }
         print("20 lines against 3000 runs, 50 times: \(milliseconds(times[24])) at the middle, \(milliseconds(times[47])) at the 95th percentile, \(milliseconds(times[49])) at most.")
+        // The bodies of work that the runs hold, in the answer's own words.
+        for line in answer.split(separator: "\n") where line.contains("bodies of work") { print("It says: \(line)") }
         let isFast = times[47] < .milliseconds(200)
         print("estimate: \(isFast ? "pass" : "fail"). The 95th percentile is held to 200 ms.")
         exit(isFast ? 0 : 1)

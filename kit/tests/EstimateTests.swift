@@ -19,21 +19,25 @@ struct EstimateTests {
 
     /// The session's six jobs, each an agent's 0.8036 and 20 requests that re-read 180,000 tokens more than an agent starts
     /// with, 0.72, are 9.1416. Six builders are 4.8216. With six briefs, 0.12, and six reports, 3,000 × 8 and 3,000 × 8 × 0.2
-    /// a million, the session's part is 0.16 + 1.056 + 0.0288.
+    /// a million, the session's part is 0.16 + 1.056 + 0.0288. A size is counted at 0.8 of what it says: the first is 7.31328,
+    /// and builders with a size of 1 are 3.85728.
     @Test func `the same work cut two ways`() throws {
         let itself = #"{"id": "stories", "does": "draws six stories", "session": {"size": {"assumed": 6, "why": "six stories, each like a builder's"}}}"#
         let one = try EstimateWorld.worked().estimate(EstimateWorld.layout(itself))
-        #expect(isNear(try one.units("stories"), 9.1416))
+        #expect(isNear(try one.units("stories"), 7.31328))
         #expect(one.lines.count == 1)
         let six = try EstimateWorld.worked().estimate(EstimateWorld.layout(EstimateWorld.builders(6)))
         #expect(isNear(try six.units("builders"), 4.8216))
         #expect(isNear(try six.units(.handling), 1.2448))
+        let sized = try EstimateWorld.worked().estimate(EstimateWorld.layout(EstimateWorld.builders(6, #", "size": {"assumed": 1, "why": "one story"}"#)))
+        #expect(isNear(try sized.units("builders") + sized.units(.handling), 5.10208))
     }
 
-    /// 0.3 × 0.8036 is 0.24108, and seven of them 1.68756.
-    @Test func `agents smaller than usual`() throws {
-        let estimate = try EstimateWorld.worked().estimate(EstimateWorld.layout(EstimateWorld.builders(7, #", "size": {"assumed": 0.3, "why": "one line each"}"#)))
-        #expect(isNear(try estimate.units("builders"), 1.68756))
+    /// 7 × 0.8036 is 5.6252. Sizes of 0.3 and 1.4 of it, counted at 0.8, are 1.350048 and 6.300224.
+    @Test(arguments: [(0.3, 1.350048), (1.4, 6.300224)])
+    func `agents smaller and larger than usual`(size: Double, units: Double) throws {
+        let estimate = try EstimateWorld.worked().estimate(EstimateWorld.layout(EstimateWorld.builders(7, #", "size": {"assumed": \#(size), "why": "one line each"}"#)))
+        #expect(isNear(try estimate.units("builders"), units))
         #expect(isNear(try estimate.units(.handling), 1.2696))
     }
 
@@ -60,8 +64,9 @@ struct EstimateTests {
     }
 
     /// The usual agent reads 57,000 on its way. Files of 77,000 tokens are 20,000 past that: written, 0.1, and re-read by 10 of
-    /// its 20 requests, 0.04. Files of a gigabyte count as 200,000: 1 + 0.4. An agent of twice the size reads 114,000 anyway.
-    @Test(arguments: [(228_000, "", 0.8036), (308_000, "", 0.9436), (1_000_000_000, "", 2.2036), (308_000, #", "size": {"assumed": 2, "why": "two each"}"#, 1.6072)])
+    /// its 20 requests, 0.04. Files of a gigabyte count as 200,000: 1 + 0.4. An agent of twice the size reads 114,000 anyway, and is
+    /// 1.6072, counted at 0.8.
+    @Test(arguments: [(228_000, "", 0.8036), (308_000, "", 0.9436), (1_000_000_000, "", 2.2036), (308_000, #", "size": {"assumed": 2, "why": "two each"}"#, 1.28576)])
     func `what an agent reads counts past what a usual one reads`(bytes: Int, more: String, units: Double) throws {
         var world = EstimateWorld.worked()
         world.files["/w/docs"] = .folder(["/w/docs/a.md": bytes - 1000, "/w/docs/b.md": 1000])
@@ -140,12 +145,13 @@ struct EstimateTests {
     }
 
     /// The session is on Fable, of which no agent is on record. Its job is the usual agent of every model at Fable's price:
-    /// 77,000 × 10, 893,000 × 0.2 and 12,000 × 40 a million, 0.77 + 0.1786 + 0.48, and the context, 20 × 180,000 × 0.2 a million.
+    /// 77,000 × 10, 893,000 × 0.2 and 12,000 × 40 a million, 0.77 + 0.1786 + 0.48, and the context, 20 × 180,000 × 0.2 a million. A size is
+    /// counted at 0.8.
     @Test func `a session whose model no agent ran on takes a job of every model at its own price`() throws {
         var world = EstimateWorld.worked()
         world.session = CallingSession(model: "claude-fable-5-2", effort: .high, context: 200_000)
         let itself = #"{"id": "stories", "does": "draws a story", "session": {"size": {"assumed": 1, "why": "one story"}}}"#
-        #expect(isNear(try world.estimate(EstimateWorld.layout(itself)).units("stories"), 1.4286 + 0.72))
+        #expect(isNear(try world.estimate(EstimateWorld.layout(itself)).units("stories"), 0.8 * (1.4286 + 0.72)))
     }
 
     // MARK: - The range
