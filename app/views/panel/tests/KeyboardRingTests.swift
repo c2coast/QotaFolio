@@ -90,6 +90,14 @@ struct KeyboardRingTests {
         #expect(!ring.isShown)
     }
 
+    @Test("An arrow with the ring shown remembers where the pointer lies too")
+    func secondArrow() {
+        var ring = Self.shown
+        _ = ring.press(.down, at: 0, of: 4, pointer: Self.elsewhere)
+        ring.pointerEnters(at: Self.elsewhere)
+        #expect(ring.isShown)
+    }
+
     /// The list hides the ring as the panel goes, in the reset that `VisitTests` holds.
     @Test("A ring that was hidden is shown again by the first key, where the focus is")
     func hides() {

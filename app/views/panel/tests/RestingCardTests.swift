@@ -32,6 +32,8 @@ struct RestingCardTests {
         // Closed where it was open.
         Case(testDescription: "the open card closes", before: card(open: true, height: 350), now: card(), noneOpen: true, then: .turnBack),
         Case(testDescription: "a card closes because another opens", before: card(open: true, height: 350), now: card(), noneOpen: false, then: nil),
+        Case(testDescription: "a person opens a card with the pointer, then closes it with Return", before: card(open: true, height: 350), now: card(ring: true), noneOpen: true,
+             then: .turnBack),
         // The ring comes and goes.
         Case(testDescription: "the ring comes to a card", before: card(), now: card(ring: true), noneOpen: true, then: .show(inOneStep: true)),
         Case(testDescription: "the ring comes to the open card", before: card(open: true), now: card(open: true, ring: true), noneOpen: false, then: .show(inOneStep: true)),

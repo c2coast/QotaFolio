@@ -48,8 +48,9 @@ struct PanelMotionTests {
         #expect(PanelMotion.pressedScale(isPressed: false, reduceMotion: false) == 1)
     }
 
-    @Test("A press on a button is quick")
-    func press() {
+    @Test("A press on a button and the answer to the pointer's coming over one are quick")
+    func pressAndHover() {
         #expect(PanelMotion.press == .easeOut(duration: 0.1))
+        #expect(PanelMotion.hover == .easeOut(duration: 0.15))
     }
 }
