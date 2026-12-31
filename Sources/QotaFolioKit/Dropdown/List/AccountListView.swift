@@ -277,7 +277,7 @@ public struct AccountListView: View {
             RenamePrompt(
                 account: account,
                 refusalReason: accountPrompt.refusalReason,
-                save: { answer(presses.rename(account, to: $0).refusal) },
+                save: { answer(presses.rename(account.id, to: $0).refusal) },
                 cancel: { accountPrompt.clear() }
             )
             .id(account.id)

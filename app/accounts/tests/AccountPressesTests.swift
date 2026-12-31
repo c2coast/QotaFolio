@@ -139,7 +139,7 @@ struct AccountPressesTests {
         let bench = try await Self.three()
         let presses = Self.pressesOnAListThatDeclines(bench)
         #expect(presses.remove(Self.work) == "QotaFolio could not remove this account. It is still in your list.")
-        #expect(presses.rename(try bench.account(Self.work), to: "Office")
+        #expect(presses.rename(Self.work, to: "Office")
             == .refused("QotaFolio could not change this name. The account still uses its old name."))
         await bench.quit()
     }
@@ -149,7 +149,7 @@ struct AccountPressesTests {
     @Test("A rename gives back the new name without the spaces round it, and the list has it")
     func rename() async throws {
         let bench = try await Self.three()
-        #expect(Self.presses(bench).rename(try bench.account(Self.work), to: "  Office ") == .renamed(to: "Office"))
+        #expect(Self.presses(bench).rename(Self.work, to: "  Office ") == .renamed(to: "Office"))
         #expect(bench.catalog.accounts.map(\.name) == ["Office", "Home", "Spare"])
         await bench.quit()
     }
@@ -160,7 +160,7 @@ struct AccountPressesTests {
     func nothingToRename(_ name: String, isUnreadable: Bool) async throws {
         let bench = try await Self.three()
         if isUnreadable { try await Self.put(.anUnreadableList, before: bench) }
-        #expect(Self.presses(bench).rename(try bench.account(Self.work), to: name) == .nothingToDo)
+        #expect(Self.presses(bench).rename(Self.work, to: name) == .nothingToDo)
         #expect(bench.catalog.accounts.map(\.name) == ["Work", "Home", "Spare"])
         await bench.quit()
     }
@@ -169,10 +169,9 @@ struct AccountPressesTests {
     @Test("The name is the same when it is the one that he was asked about")
     func renamedMeanwhile() async throws {
         let bench = try await Self.three()
-        let asked = try bench.account(Self.work)
         bench.catalog.rename(Self.work, to: "Office")
-        #expect(Self.presses(bench).rename(asked, to: "Work") == .nothingToDo)
-        #expect(Self.presses(bench).rename(asked, to: "Office") == .renamed(to: "Office"))
+        #expect(Self.presses(bench).rename(Self.work, from: "Work", to: "Work") == .nothingToDo)
+        #expect(Self.presses(bench).rename(Self.work, from: "Work", to: "Office") == .renamed(to: "Office"))
         await bench.quit()
     }
 
@@ -180,7 +179,7 @@ struct AccountPressesTests {
     func renameUnreadable() async throws {
         let bench = try await Self.three()
         try await Self.put(.anUnreadableList, before: bench)
-        #expect(Self.presses(bench).rename(try bench.account(Self.work), to: "Office")
+        #expect(Self.presses(bench).rename(Self.work, to: "Office")
             == .refused("QotaFolio cannot read your account list right now. The name was not changed."))
         await bench.quit()
     }

@@ -56,17 +56,19 @@ import Kit
 
     /// Gives the account a name, and then reads the list back, because the list can decline the write and says nothing.
     ///
-    /// - Parameter account: the account as the person saw it when he was asked. A name that is the same as that one is not a
-    ///   new name.
-    func rename(_ account: Account, to name: String) -> Renaming {
+    /// - Parameter asked: the name that a new one is held against. Settings passes the one that its dialog opened with. The
+    ///   panel passes none, and then it is the name that the list has at the press.
+    func rename(_ id: AccountID, from asked: String? = nil, to name: String) -> Renaming {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name != account.name else { return .nothingToDo }
-        list.rename(account.id, to: name)
-        guard list.accounts.contains(where: { $0.id == account.id && $0.name == name }) else {
+        guard !name.isEmpty, name != asked ?? self.name(of: id) else { return .nothingToDo }
+        list.rename(id, to: name)
+        guard self.name(of: id) == name else {
             return .refused(accountRenameRefusalReason(list.loadState == .unreadable ? .accountListUnreadable : .renameWasNotApplied))
         }
         return .renamed(to: name)
     }
+
+    private func name(of id: AccountID) -> String? { list.accounts.first { $0.id == id }?.name }
 
     // MARK: - Move
 

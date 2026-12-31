@@ -15,18 +15,32 @@ struct AccountAnswersTests {
     // MARK: - The panel
 
     /// The panel after he chose Rename… on Work, typed a name and pressed Save.
-    static func panel(saving name: String, _ bench: SignInBench) throws -> AccountPromptState {
+    static func panel(saving name: String, _ bench: SignInBench) -> AccountPromptState {
         let panel = AccountPromptState()
         panel.ask(.rename(Presses.work))
-        panel.answered(Presses.presses(bench).rename(try bench.account(Presses.work), to: name).refusal)
+        panel.answered(Presses.presses(bench).rename(Presses.work, to: name).refusal)
         return panel
     }
 
     @Test("The panel's question closes when the name is saved, and when it was the same", arguments: ["Office", "Work", " Work "])
     func saved(_ name: String) async throws {
         let bench = try await Presses.three()
-        let panel = try Self.panel(saving: name, bench)
+        let panel = Self.panel(saving: name, bench)
         #expect(panel.prompt == nil && panel.refusalReason == nil)
+        await bench.quit()
+    }
+
+    @Test("When the account got another name under the panel's question, saving that name writes nothing and saving the old one writes it",
+          arguments: [("Office", AccountPresses.Renaming.nothingToDo), ("Work", .renamed(to: "Work"))])
+    func renamedUnderTheQuestion(_ name: String, _ expected: AccountPresses.Renaming) async throws {
+        let bench = try await Presses.three()
+        let panel = AccountPromptState()
+        panel.ask(.rename(Presses.work))
+        bench.catalog.rename(Presses.work, to: "Office")
+        let answer = Presses.presses(bench).rename(Presses.work, to: name)
+        panel.answered(answer.refusal)
+        #expect(answer == expected && panel.prompt == nil)
+        #expect(try bench.account(Presses.work).name == name)
         await bench.quit()
     }
 
@@ -34,7 +48,7 @@ struct AccountAnswersTests {
     func notSaved() async throws {
         let bench = try await Presses.three()
         try await Presses.put(.anUnreadableList, before: bench)
-        let panel = try Self.panel(saving: "Office", bench)
+        let panel = Self.panel(saving: "Office", bench)
         #expect(panel.prompt == .rename(Presses.work) && panel.refusalReason == Self.unreadable)
         panel.ask(.remove(Presses.work))
         #expect(panel.prompt == .remove(Presses.work) && panel.refusalReason == nil)
@@ -96,7 +110,7 @@ struct AccountAnswersTests {
     func rowRenamed() async throws {
         let bench = try await Presses.three()
         var row = AccountRowAnswer()
-        #expect(row.renamed(Presses.presses(bench).rename(try bench.account(Presses.work), to: " Office "), for: Presses.work) == "Renamed to Office")
+        #expect(row.renamed(Presses.presses(bench).rename(Presses.work, from: "Work", to: " Office "), for: Presses.work) == "Renamed to Office")
         #expect(row.refusalReason(for: Presses.work) == nil)
         await bench.quit()
     }
@@ -106,12 +120,11 @@ struct AccountAnswersTests {
     func rowRefused() async throws {
         let bench = try await Presses.three()
         try await Presses.put(.anUnreadableList, before: bench)
-        let work = try bench.account(Presses.work)
         var row = AccountRowAnswer()
-        #expect(row.renamed(Presses.presses(bench).rename(work, to: "Office"), for: Presses.work) == Self.unreadable)
+        #expect(row.renamed(Presses.presses(bench).rename(Presses.work, from: "Work", to: "Office"), for: Presses.work) == Self.unreadable)
         #expect(row.refusalReason(for: Presses.work) == Self.unreadable && row.refusalReason(for: Presses.home) == nil)
         for name in ["", "   ", "Work"] {
-            #expect(row.renamed(Presses.presses(bench).rename(work, to: name), for: Presses.work) == nil)
+            #expect(row.renamed(Presses.presses(bench).rename(Presses.work, from: "Work", to: name), for: Presses.work) == nil)
             #expect(row.refusalReason(for: Presses.work) == Self.unreadable)
         }
         await bench.quit()
@@ -127,7 +140,7 @@ struct AccountAnswersTests {
         #expect(row == AccountRowAnswer())
 
         #expect(row.answered(gone, for: Presses.stranger) == gone)
-        #expect(row.renamed(Presses.presses(bench).rename(try bench.account(Presses.work), to: "Office"), for: Presses.work) == "Renamed to Office")
+        #expect(row.renamed(Presses.presses(bench).rename(Presses.work, from: "Work", to: "Office"), for: Presses.work) == "Renamed to Office")
         #expect(row.refusalReason(for: Presses.stranger) == nil)
 
         #expect(row.answered(gone, for: Presses.stranger) == gone)

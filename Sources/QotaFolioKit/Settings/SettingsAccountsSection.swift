@@ -91,7 +91,7 @@ public struct SettingsAccountsSection: View {
         ) { account in
             TextField(SignInWords.accountName, text: $renameDraft)
             Button("Save") {
-                say(answer.renamed(presses.rename(account, to: renameDraft), for: account.id))
+                say(answer.renamed(presses.rename(account.id, from: account.name, to: renameDraft), for: account.id))
             }
             Button("Cancel", role: .cancel) {}
         } message: { account in
