@@ -9,6 +9,8 @@ import SwiftUI
     fileprivate var position = ScrollPosition()
     fileprivate var travel = ListTravel()
     @ObservationIgnored fileprivate var list = ListScroll()
+    /// How far under the slab's top the list begins: the height of the row about hidden batteries, or nothing.
+    @ObservationIgnored fileprivate var top = 0.0
     /// Where the travel's curve is.
     @ObservationIgnored fileprivate var now = 0.0
     /// The mark among the cards. The list's own scroll view is the one that encloses it.
@@ -17,17 +19,18 @@ import SwiftUI
     /// Scrolls the list until the card shows, by its top and its bottom in the space `panelList`.
     ///
     /// The distance is worked out on the main actor's next turn, a frame at most: the card says where it will rest
-    /// while the list is still being laid out, and the list's own numbers follow it.
-    func show(_ card: ClosedRange<Double>, margin: Double, maxHeight: Double, animation: Animation?) {
-        Task { go(to: list.offset(showing: card, margin: margin, maxHeight: maxHeight), animation: animation) }
+    /// while the list is still being laid out, and the list's own numbers follow it. `slab` is how high the slab may be, and
+    /// `PanelLayout.listHeight` says how much of it the list has.
+    func show(_ card: ClosedRange<Double>, margin: Double, slab: Double, animation: Animation?) {
+        Task { go(to: list.offset(showing: card, margin: margin, maxHeight: PanelLayout.listHeight(slab: slab, above: top)), animation: animation) }
     }
 
     /// Sends a travel that is under way back to where it began, because the card it went to show has closed. With none
     /// under way the list stays, and a list that is now too short comes back by itself as its cards shrink.
-    func turnBack(maxHeight: Double, animation: Animation?) {
+    func turnBack(slab: Double, animation: Animation?) {
         Task {
             guard travel.isUnderWay(at: now) else { return }
-            go(to: list.offset(nearest: travel.start, maxHeight: maxHeight), animation: animation)
+            go(to: list.offset(nearest: travel.start, maxHeight: PanelLayout.listHeight(slab: slab, above: top)), animation: animation)
         }
     }
 
@@ -58,6 +61,7 @@ struct ScrollingCards<Content: View>: View {
             } action: { [scroll] _, list in
                 scroll.list = list
             }
+            .onGeometryChange(for: Double.self) { $0.frame(in: .panelSlab).minY } action: { [scroll] in scroll.top = $0 }
             // AppKit says this of every scroll of a person's and of none of the app's. SwiftUI's scroll phase is less: it
             // stays idle while a plain mouse wheel turns, because AppKit brackets no gesture around a wheel. AppKit says it
             // of every scroll view in the app, Settings' too, so the list acts on its own scroll view's word alone.
@@ -105,4 +109,6 @@ private struct Travelling: ViewModifier, Animatable {
 extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
     /// What the panel's list scrolls: the cards, and what stands above and below them.
     static var panelList: NamedCoordinateSpace { .named("panel.list") }
+    /// The slab, from its top.
+    static var panelSlab: NamedCoordinateSpace { .named("panel.slab") }
 }

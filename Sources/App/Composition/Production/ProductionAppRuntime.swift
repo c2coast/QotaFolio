@@ -200,24 +200,26 @@ final class ProductionAppRuntime {
             surface: statusSurface,
             stripShows: stripPreferences
         )
+        let menuBarPlacement: () -> MenuBarPlacement = { [weak statusItem] in statusItem?.menuBarPlacement ?? .placed }
         let panelController = MenuBarPanelController(
             catalog: catalog,
             store: store,
             addFlow: accountLifecycle,
             cardDensity: CardDensityChoice(defaults: .standard),
             mac: .live,
+            menuBarPlacement: menuBarPlacement,
             onPanelShown: { [weak statusItem] in
                 statusItem?.panelDidBecomeVisible()
             },
             openSettings: settingsRoute.openSettings,
-            content: { [weak statusItem] catalog, store, addFlow in
+            content: { catalog, store, addFlow in
                 PanelContentView(
                     catalog: catalog,
                     store: store,
                     addFlow: addFlow,
                     visibility: visibility,
                     health: health,
-                    menuBarPlacement: { statusItem?.menuBarPlacement ?? .placed }
+                    menuBarPlacement: menuBarPlacement
                 )
                 .environment(\.appClock, clock)
                 .opening(through: browser)

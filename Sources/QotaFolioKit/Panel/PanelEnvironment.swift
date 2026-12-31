@@ -21,6 +21,7 @@ public struct PanelRoot<Content: View>: View {
     private let accountPrompt: AccountPromptState
     private let heardStep: HeardStep?
     private let cardDensity: CardDensityChoice
+    private let ceiling: SlabCeiling
     private let openSettingsAction: OpenSettings
     /// The flow's other surface, looked up on every render rather than captured once.
     ///
@@ -41,6 +42,7 @@ public struct PanelRoot<Content: View>: View {
         accountPrompt: AccountPromptState,
         heardStep: HeardStep? = nil,
         cardDensity: CardDensityChoice,
+        ceiling: SlabCeiling,
         openSettings: @escaping OpenSettings,
         settingsAddFlowSurface: @escaping @MainActor () -> (any SettingsAddFlowPresenting)? = { nil },
         @ViewBuilder content: @escaping @MainActor (
@@ -55,6 +57,7 @@ public struct PanelRoot<Content: View>: View {
         self.accountPrompt = accountPrompt
         self.heardStep = heardStep
         self.cardDensity = cardDensity
+        self.ceiling = ceiling
         self.openSettingsAction = openSettings
         self.settingsAddFlowSurface = settingsAddFlowSurface
         self.content = content
@@ -68,7 +71,11 @@ public struct PanelRoot<Content: View>: View {
         // it, so the root draws no fallback of its own; the plates answer for themselves.
         content(catalog, store, addFlow)
             .frame(width: PanelLayout.width)
+            // No higher than the window was made for, whatever is shown. What scrolls gives way first. Where the content is still
+            // too high, its end stays, which is where the footer and a question's buttons are, and its top is cut.
+            .frame(maxHeight: ceiling.height, alignment: .bottom)
             .fixedSize(horizontal: false, vertical: true)
+            .coordinateSpace(.panelSlab)
             // The panel is the surface that outlives its window: this hosting controller is
             // built once and never torn down, so its subtree keeps rendering after `orderOut`.
             // That is why the panel has to answer, and the store's own visibility flag is the
@@ -83,6 +90,8 @@ public struct PanelRoot<Content: View>: View {
             .environment(accountPrompt)
             // How tall the cards are: the list lays them out by it, and the footer's menu sets it.
             .environment(cardDensity)
+            // How high the slab may be: the list shows an opened card within it.
+            .environment(ceiling)
             // Everything the panel draws is cut to the slab's outline, so a card scrolled to
             // the top edge is cut by the glass's curve rather than poking a square corner out
             // past it. The clip is on the content, not on the window's layer: the material

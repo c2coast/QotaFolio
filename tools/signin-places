@@ -57,6 +57,15 @@
 #   open-panel-the-batteries-hidden-by-macos                      the row that says so, above the cards, a question and a form
 #   open-panel-which-click-and-key-is-a-way-out                   in the panel, in what hangs from it, on the batteries, in
 #                                                                 another window of QotaFolio
+#   open-panel-on-a-screen-with-little-room                       where the window's top is, what height of slab it has room for
+#                                                                 and how high the slab is, on screens of several rooms, with the
+#                                                                 row about hidden batteries and without, as the row comes and
+#                                                                 goes, and where the footer, a question's buttons and an opened
+#                                                                 card end. It needs a display on this Mac
+#   open-panel-a-question-and-a-sign-in-higher-than-the-screens-room   the same of a question and a sign-in that lose their tops
+#                                                                 there. It needs a display too. Neither of the two plays to its
+#                                                                 end when the window is not where the app's function set it, or
+#                                                                 when a button is past the slab's end
 #   open-panel-the-window-that-the-controller-makes               its level, its spaces, its shadow, its light or dark, its fade
 #
 # The real coordinator, account list, vault, sign-in flows of both providers, panel's controller, its monitor, Settings'
@@ -65,7 +74,9 @@
 # servers, the Keychain, the page the browser goes back to, the clock of a sign-in's deadline and which window has the
 # keyboard. So do the polling, which hands out a scenario's readings and ends a Refresh when the scenario says, Uninstall,
 # account visibility, identity, the updater, the login item, the alerts, the region and the time zone that a time is said in,
-# and, where the panel's window is written, what macOS says of Reduce Motion. Nothing is read of the person's, no window is
+# and, where the panel's window is written, what macOS says of Reduce Motion. In the two scenarios of a screen with little room
+# the screen's room stands in too: the scenario says how much there is, and the app's own function places the window in it. In
+# every other one the window is 900 points high and no function of the app's places it. Nothing is read of the person's, no window is
 # ordered in, nothing is spoken, no monitor is installed and no request is sent.
 #
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
@@ -81,12 +92,13 @@
 # Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
 # VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as
 # whether it lets the app come forward, and with a sheet that a closed Settings asks for; a sheet's own Escape, which
-# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none, and with it
-# where macOS put the batteries, which a scenario says, and the batteries' own menu, whose Refresh Now a scenario asks of the
-# store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the screen the
-# panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at; "Quit QotaFolio", in the
-# footer's menu and on the screen of a list that cannot be read, which is written down and never pressed, because it ends this
-# process; and the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
+# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none, and with
+# it where macOS put the batteries, which a scenario says, and the batteries' own menu, whose Refresh Now a scenario asks of
+# the store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the
+# screen the panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at, and how high
+# it is, but for its height and its top in the two scenarios of a screen with little room; "Quit QotaFolio", in the footer's
+# menu and on the screen of a list that cannot be read, which is written down and never pressed, because it ends this process;
+# and the rest of the quit, which ProductionAppRuntime does after it has closed account changes and hidden the panel.
 # Two things need a real click, and no tool holds them: the tap that opens a card, and the area round Retry and "Open
 # Settings…" that takes a click, which is taller than the button.
 #

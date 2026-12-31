@@ -4,6 +4,17 @@ import Kit
 public nonisolated enum PanelLayout {
     public static let width: Double = Tokens.Panel.width
     public static let preferredMaxHeight: Double = Tokens.Panel.maxHeight
+    /// The slab is never allowed less than this, however little room the screen has.
+    static let lowestMaxHeight = 160.0
+    /// How high the slab may be where it has this much room, from its top under the batteries to 8 points above the Dock, or
+    /// above the screen's end where no Dock shows. It is all of the room, up to `preferredMaxHeight`. Where the row about hidden
+    /// batteries stands above the list it is all of the room, however much, because the list under the row keeps to that ceiling
+    /// itself. `SlabCeiling` holds the answer for the window and the content alike.
+    static func slabHeight(room: Double, underTheRow rowShows: Bool) -> Double {
+        max(lowestMaxHeight, rowShows ? room : min(preferredMaxHeight, room))
+    }
+    /// How high the list may be, its footer in it, on a slab that may be `slab` high and has `above` points of it above the list.
+    static func listHeight(slab: Double, above: Double) -> Double { min(preferredMaxHeight, slab - above) }
     /// The glass slab's corner.
     static let cornerRadius: Double = Tokens.Panel.radius
     /// The room the window keeps around the slab, for the glass's own shadow to fall into.

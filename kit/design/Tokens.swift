@@ -137,10 +137,10 @@ public enum Tokens {
         /// gap only has to part two edges.
         public static let cardGap: Double = 8
         /// The space between two compact cards. Twenty lines of 28 points and nineteen gaps are 617 points,
-        /// and 641 with the slab's padding, of the 660 that the slab shows above its footer. So twenty lines
-        /// need no scrolling, and 19 points are left, which is enough for the two lines of words that say a
-        /// Reconnect did not start to show above the footer, even under the last line. At four points between
-        /// them the lines would take all 660.
+        /// and 641 with the slab's padding, of the 660 that the slab shows above its footer where the screen
+        /// leaves it its 704. There twenty lines need no scrolling, and 19 points are left, which is enough
+        /// for the two lines of words that say a Reconnect did not start to show above the footer, even under
+        /// the last line. At four points between them the lines would take all 660.
         public static let lineGap: Double = 3
         /// The space between the menu bar item and the slab's top.
         public static let anchorGap: Double = 6

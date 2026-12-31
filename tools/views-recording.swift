@@ -28,8 +28,9 @@ import Synchronization
     let cardDensity: CardDensityChoice
 
     /// With `broken`, the sign-in of that card's account vanishes while the app runs, and the account is asked once more, five
-    /// minutes on: past the three minutes that the Collector leaves between two askings.
-    init(recording: URL, scratch: URL, broken: Int? = nil) async throws {
+    /// minutes on: past the three minutes that the Collector leaves between two askings. With `firstSteps` the Mac is one on
+    /// which nothing but the recording's accounts is set up, and the panel's first steps are open.
+    init(recording: URL, scratch: URL, broken: Int? = nil, firstSteps: Bool = false) async throws {
         let file = scratch.appending(path: "history.sqlite")
         let stage = try await Stage.open(recording: recording, store: file, macNow: Date(), say: { _ in })
         stage.clock.enterZone()
@@ -83,15 +84,15 @@ import Synchronization
         // The panel counts a device code's seconds down only while it is visible.
         store.setPanelVisible(false)
         let login = StageLoginItem()
-        login.status = .enabled
-        // The recording's accounts on a Mac that is set up, whose person has closed the panel's first steps.
+        login.status = firstSteps ? .disabled : .enabled
+        // The recording's accounts on a Mac that is set up, whose person has closed the panel's first steps, or on a new one.
         let host = HealthHost(version: "1.0", accounts: { catalog.accounts }, newestReadings: { store.readings.values.compactMap(\.last?.reading) },
-                              refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (.connected, nil) }, updating: { .automatic },
-                              login: { login.status == .enabled ? .on : .off }, panesAreAllowed: { true }, paneNames: ["Accessibility"])
+                              refusal: { catalog.reason(of: $0) }, deckIsOn: { true }, claudeCode: { (firstSteps ? .notConnected : .connected, nil) }, updating: { .automatic },
+                              login: { login.status == .enabled ? .on : .off }, panesAreAllowed: { !firstSteps }, paneNames: ["Accessibility"])
         defaults = UserDefaults(suiteName: scratch.appending(path: "defaults").path)!
         cardDensity = CardDensityChoice(defaults: defaults)
         health = HealthBoard(defaults: defaults, actions: nothing, read: { host.lines(weeks: []) })
-        health.closeFirstSteps()
+        if !firstSteps { health.closeFirstSteps() }
         await health.refresh()
         (moment, self.catalog, self.store, self.login) = (clock.wallNow(), catalog, store, login)
     }
@@ -99,11 +100,11 @@ import Synchronization
     /// The panel's whole content, as `MenuBarPanelController` hosts it, with one of its cards open or none, or with a
     /// question about an account in the cards' place, which can have been refused.
     func panel(_ addFlow: any AddFlowPresenting, opened: AccountID? = nil, asking question: AccountPrompt? = nil, refused: String? = nil,
-               batteries: MenuBarPlacement = .placed) -> some View {
+               batteries: MenuBarPlacement = .placed, ceiling: SlabCeiling = SlabCeiling()) -> some View {
         let prompt = AccountPromptState()
         if let question { prompt.ask(question) }
         if let refused { prompt.answered(refused) }
-        return PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: prompt, cardDensity: cardDensity,
+        return PanelRoot(catalog: catalog, store: store, addFlow: addFlow, accountPrompt: prompt, cardDensity: cardDensity, ceiling: ceiling,
                          openSettings: {}) { [visibility, health, clock = freshClock()] catalog, store, addFlow in
             PanelContentView(catalog: catalog, store: store, addFlow: addFlow, visibility: visibility, health: health, opened: opened,
                              menuBarPlacement: { batteries })

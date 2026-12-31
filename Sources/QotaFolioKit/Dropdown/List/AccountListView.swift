@@ -27,6 +27,7 @@ public struct AccountListView: View {
     /// never asked.
     @Environment(AccountPromptState.self) private var accountPrompt
     @Environment(CardDensityChoice.self) private var densityChoice
+    @Environment(SlabCeiling.self) private var ceiling
 
     @State private var hovered: AccountID?
     @State private var expanded: AccountID?
@@ -128,7 +129,7 @@ public struct AccountListView: View {
                         } else if now.opened, !before.opened || before.density != now.density {
                             show(now, animation: motion)
                         } else if before.opened, !now.opened, expanded == nil {
-                            scroll?.turnBack(maxHeight: PanelLayout.preferredMaxHeight, animation: motion)
+                            scroll?.turnBack(slab: ceiling.height, animation: motion)
                         } else if now.hasKeyboard, !before.hasKeyboard {
                             show(now, animation: nil)
                         }
@@ -149,7 +150,7 @@ public struct AccountListView: View {
     }
 
     private func show(_ card: Resting, animation: Animation?) {
-        scroll?.show(card.top...card.bottom, margin: PanelMetrics.panelPadding, maxHeight: PanelLayout.preferredMaxHeight, animation: animation)
+        scroll?.show(card.top...card.bottom, margin: PanelMetrics.panelPadding, slab: ceiling.height, animation: animation)
     }
 
     /// One account's card, said at the present. The time is read here, beside the store's readings and

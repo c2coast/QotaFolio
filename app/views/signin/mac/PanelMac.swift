@@ -9,8 +9,9 @@ import AppKit
 @MainActor public struct PanelMac {
     /// Whether the panel is on screen.
     var isShown: (MenuBarPanel) -> Bool
-    /// Puts the panel's window under the status button, or under the middle of the menu bar when there is no button.
-    var place: (MenuBarPanel, NSStatusBarButton?) -> Void
+    /// Puts the panel's window under the status button, or under the middle of the menu bar when there is no button, and tells
+    /// the panel's content how high the slab may be there. The last value is whether the panel shows the row about hidden batteries.
+    var place: (MenuBarPanel, NSStatusBarButton?, SlabCeiling, Bool) -> Void
     /// Lights the batteries for as long as the panel is open.
     var light: (NSStatusBarButton?, Bool) -> Void
     /// Hands the keyboard back to the batteries as the panel goes.
@@ -47,7 +48,7 @@ import AppKit
     }
 }
 
-/// Puts the window where the panel goes, at the full height the panel is allowed.
+/// Puts the window where the panel goes, at the full height the panel is allowed there.
 ///
 /// The window is the stage, not the actor. It is clear, so its size is not something anybody
 /// can see; what a person sees is the glass, top-pinned inside it, and the glass is SwiftUI's
@@ -57,7 +58,9 @@ import AppKit
 /// one frame and glides the rest, while a closing one glides the whole way. Same curve, two
 /// different motions. So the window is set once, when
 /// the panel is shown, and stands still while the glass does the moving.
-@MainActor private func layoutPanel(_ panel: MenuBarPanel, relativeTo button: NSStatusBarButton?) {
+///
+/// The content hears of the same height, through `ceiling`, before the window is set.
+@MainActor private func layoutPanel(_ panel: MenuBarPanel, relativeTo button: NSStatusBarButton?, under ceiling: SlabCeiling, rowShows: Bool) {
     let screen = button?.window?.screen ?? NSScreen.main ?? NSScreen.screens[0]
     let visibleFrame = screen.visibleFrame
 
@@ -72,14 +75,14 @@ import AppKit
     // stay on the screen; the room the window carries around it for the glass's own shadow is
     // clear, and hangs off the screen's edge quite happily.
     //
-    // The slab takes everything between the status item and the bottom of the screen, up to
-    // the panel's own ceiling. Taking exactly the room that is there is what keeps the top
-    // edge under the item on a short screen: a taller slab would be pushed up by the clamp
-    // below and would ride up behind the menu bar.
+    // The slab may take everything between the status item and 8 points above the Dock or the
+    // screen's end, up to the panel's own ceiling, and past that ceiling where the row about
+    // hidden batteries stands above the list. The window's top is fixed under the item and only
+    // the sides are kept on the screen, so a window made higher than the room would end past it.
     let shadow = PanelLayout.shadowRoom
     let slabTop = buttonRect.minY - PanelLayout.anchorGap
     let slabRoom = slabTop - (visibleFrame.minY + 8)
-    let slabHeight = max(160, min(PanelLayout.preferredMaxHeight, slabRoom))
+    let slabHeight = ceiling.fit(room: slabRoom, underTheRow: rowShows)
     let size = NSSize(width: PanelLayout.windowWidth, height: slabHeight + shadow.top + shadow.bottom)
 
     // The slab sits `anchorGap` under the item and centred on it, kept clear of the screen's

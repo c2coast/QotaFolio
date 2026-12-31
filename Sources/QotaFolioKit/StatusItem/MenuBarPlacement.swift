@@ -14,6 +14,9 @@ public nonisolated enum MenuBarPlacement: Hashable, Sendable {
     case placed
     /// Refused. The item exists, the app draws into it, and nobody can see it.
     case hiddenByMenuBarSettings
+
+    /// Whether the panel says so, in a row above all else that it shows. The panel's window is made with room for the row.
+    var showsRowInPanel: Bool { self == .hiddenByMenuBarSettings }
 }
 
 /// Reads the placement off a status-item button's window.

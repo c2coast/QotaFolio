@@ -20,6 +20,23 @@ public struct EmptyStateView: View {
     }
 
     public var body: some View {
+        // At a first launch the first steps make the empty state higher than the room of some screens. All but the footer scrolls
+        // there, and the footer stays.
+        ScrollView(.vertical) {
+            VStack(spacing: 0) { asks }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+
+        PanelFooterView(
+            store: store,
+            presses: presses,
+            hasAccount: false,
+            showsAddButton: false
+        )
+    }
+
+    /// The ask for a first account, and the first steps under it.
+    @ViewBuilder private var asks: some View {
         VStack(spacing: 18) {
             VStack(spacing: 10) {
                 BrandAssetLoader.image(.qotaFolioGlyph)
@@ -64,12 +81,5 @@ public struct EmptyStateView: View {
 
         FirstStepsView(board: health, elsewhere: [.accounts])
             .padding([.horizontal, .bottom], PanelMetrics.panelPadding)
-
-        PanelFooterView(
-            store: store,
-            presses: presses,
-            hasAccount: false,
-            showsAddButton: false
-        )
     }
 }

@@ -66,7 +66,7 @@ extension Bench {
         try await happens("Five seconds pass, and the store forgets the Refresh.") { store.forgetsRefresh() }
     }
 
-    fileprivate func batteriesAre(_ placement: MenuBarPlacement, _ words: String) async throws {
+    func batteriesAre(_ placement: MenuBarPlacement, _ words: String) async throws {
         try await happens(words) { batteriesAre.now = placement }
     }
 

@@ -51,7 +51,7 @@ public struct PanelContentView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if menuBarPlacement() == .hiddenByMenuBarSettings {
+            if menuBarPlacement().showsRowInPanel {
                 MenuBarPlacementAdvisoryRow()
                     .padding([.horizontal, .top], PanelMetrics.panelPadding)
             }
@@ -98,7 +98,9 @@ public struct PanelContentView: View {
         case .catalogUnavailable:
             CatalogUnreadableView(advisory: catalog.recoveryAdvisory)
         case .addFlow:
+            // At its own height, so that a slab too low for a step keeps the step's end, where its buttons are.
             AddFlowView(addFlow: addFlow)
+                .fixedSize(horizontal: false, vertical: true)
         case .loading:
             loadingState
         case .noAccounts:
@@ -152,6 +154,7 @@ public struct PanelContentView: View {
             )
         }
         .scrollEdgeEffectStyle(.hard, for: .bottom)
+        // The list's own ceiling. The row about hidden batteries stands above the list and adds its height, where the screen has it.
         .frame(maxHeight: PanelLayout.preferredMaxHeight)
     }
 

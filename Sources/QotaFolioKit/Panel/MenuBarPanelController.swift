@@ -99,6 +99,12 @@ import SwiftUI
     /// even with the app inactive, because it is a non-activating panel.
     public var takesKeyboardFocus = true
 
+    /// How high the slab may be at this showing. Placing the window sets it, and the panel's content keeps to it.
+    private let ceiling = SlabCeiling()
+    /// Whether macOS put the batteries on the menu bar, as the panel's content reads it too. When it did not, the content has a
+    /// row that says so, and the window is made with room for the row.
+    private let menuBarPlacement: () -> MenuBarPlacement
+
     /// The question the panel is asking, for as long as the panel is on screen. See
     /// `AccountPromptState`.
     let accountPrompt = AccountPromptState()
@@ -116,6 +122,7 @@ import SwiftUI
         addFlow: any AddFlowPresenting,
         cardDensity: CardDensityChoice,
         mac: PanelMac,
+        menuBarPlacement: @escaping () -> MenuBarPlacement,
         onPanelShown: @escaping @MainActor () -> Void,
         openSettings: @escaping OpenSettings,
         @ViewBuilder content: @escaping @MainActor (
@@ -129,6 +136,7 @@ import SwiftUI
         self.addFlow = addFlow
         self.cardDensity = cardDensity
         self.mac = mac
+        self.menuBarPlacement = menuBarPlacement
         self.monitor = PanelDismissalMonitor(mac: mac)
         self.onPanelShown = onPanelShown
         self.openSettingsAction = openSettings
@@ -215,7 +223,7 @@ import SwiftUI
             panel.contentViewController = makeHostingController()
         }
 
-        mac.place(panel, anchoredToTheButton ? button : nil)
+        mac.place(panel, anchoredToTheButton ? button : nil, ceiling, menuBarPlacement().showsRowInPanel)
         armDismissalMonitor(statusButton: button)
         mac.light(button, true)
         orderFront()
@@ -246,6 +254,7 @@ import SwiftUI
             accountPrompt: accountPrompt,
             heardStep: heardStep,
             cardDensity: cardDensity,
+            ceiling: ceiling,
             openSettings: openSettingsAction,
             settingsAddFlowSurface: { [weak self] in
                 self?.settingsAddFlowSurface

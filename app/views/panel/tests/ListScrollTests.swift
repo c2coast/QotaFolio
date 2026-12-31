@@ -1,8 +1,9 @@
 @testable import QotaFolioKit
 import Testing
 
-/// Where the panel's list scrolls to show an opened card, on lists made up here: the slab holds 704 points, 44 of them
-/// the footer's, so a long list shows 660. A card is shown with 12 points around it.
+/// Where the panel's list scrolls to show an opened card, on lists made up here. The list may be 704 points high, 44 of them
+/// the footer's, so a long one shows 660, but for the test of a short screen, which says its own heights. A card is shown with
+/// 12 points around it.
 @Suite("The list scrolls to an opened card")
 struct ListScrollTests {
     static func offset(_ list: ListScroll, _ card: ClosedRange<Double>) -> Double {
@@ -14,6 +15,14 @@ struct ListScrollTests {
     @Test("A card that opens below the fold scrolls until its bottom shows, and no further")
     func belowTheFold() {
         #expect(Self.offset(ListScroll(offset: 0, contentHeight: 973, footerHeight: 44), 539...891) == 243)
+    }
+
+    /// The same list and card on a screen that leaves the slab 551 points: 507 show above the footer, and 903 - 507 = 396.
+    /// Under a row of 81 points the list has 470, of which 426 show, and 903 - 426 = 477.
+    @Test("On a short screen the card scrolls further, until its bottom shows above the footer there", arguments: [(551, 396), (470, 477.0)])
+    func onAShortScreen(maxHeight: Double, offset: Double) {
+        let list = ListScroll(offset: 0, contentHeight: 973, footerHeight: 44)
+        #expect(list.offset(showing: 539...891, margin: 12, maxHeight: maxHeight) == offset)
     }
 
     @Test("A card that shows whole scrolls nothing, wherever the list stands", arguments: [0, 100, 188.0])
