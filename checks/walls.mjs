@@ -71,7 +71,7 @@ export const walls = [
   {
     folder: "app/views/panel/",
     imports: ["Foundation", "Graph", "Kit", "SwiftUI"],
-    importFix: "The panel's views lay out Kit's value in the design values, and word nothing: the old tree's card hands them the value.",
+    importFix: "The panel's views lay out Kit's value in the design values, and word nothing: the panel's card hands them the value.",
     calls: pure("The panel's views"),
   },
   {

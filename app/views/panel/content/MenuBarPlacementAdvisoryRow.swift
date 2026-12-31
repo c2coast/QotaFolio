@@ -8,12 +8,12 @@ import SwiftUI
 /// System Settings → Menu Bar → "Allow in the Menu Bar". A refused item is drawn into a window
 /// nobody can see (`MenuBarPlacement`), so the panel — opened centred under the bar, as
 /// `layoutPanel` does without an anchor — is the only place the person can be told.
-public struct MenuBarPlacementAdvisoryRow: View {
+struct MenuBarPlacementAdvisoryRow: View {
     @Environment(\.openURL) private var openURL
 
-    public init() {}
+    init() {}
 
-    public var body: some View {
+    var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "menubar.rectangle")
                 .font(Tokens.Typography.advisoryGlyph.font)

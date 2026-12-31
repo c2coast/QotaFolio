@@ -1,15 +1,18 @@
 import SwiftUI
 
-public struct CatalogRecoveryAdvisoryRow: View {
-    public let advisory: CatalogRecoveryAdvisory
-    public let loadState: CatalogLoadState
+/// The grey note about sign-ins in the Keychain, in the words of `CatalogAdvisoryPresentation`, which has none for some states.
+/// The panel shows it in the ask for a first account and on the screen of a list that cannot be read, when the catalog has
+/// an advisory.
+struct CatalogRecoveryAdvisoryRow: View {
+    let advisory: CatalogRecoveryAdvisory
+    let loadState: CatalogLoadState
 
-    public init(advisory: CatalogRecoveryAdvisory, loadState: CatalogLoadState) {
+    init(advisory: CatalogRecoveryAdvisory, loadState: CatalogLoadState) {
         self.advisory = advisory
         self.loadState = loadState
     }
 
-    public var body: some View {
+    var body: some View {
         if let presentation = CatalogAdvisoryPresentation.make(
             advisory: advisory,
             loadState: loadState

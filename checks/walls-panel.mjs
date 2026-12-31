@@ -13,8 +13,8 @@ const part = (folder, who, imports, importFix) => ({
 });
 
 export const panel = [
-  part("content", "What the panel's content says", ["Foundation", "Kit"],
-    "When the open panel speaks and in which words comes from the moment, the store's Refresh and the account's name, and the note about the Keychain's sign-ins from the catalog's fact and the list's state. It is a value, which the view asks, and it needs nothing else."),
+  part("content", "What the panel's content says", ["Foundation", "Graph", "Kit", "SwiftUI"],
+    "When the open panel speaks and in which words comes from the moment, the store's Refresh and the account's name, and the note about the Keychain's sign-ins from the catalog's fact and the list's state. Its views draw the body that the catalog's state calls for in the design values, on what they are handed, and need nothing else."),
   part("footer", "What the footer says", ["Foundation", "Graph", "Kit", "SwiftUI"],
     "What the footer offers comes from whether there is an account, and its time from the store's readings in Kit's time words. Its view draws that in the design values, and needs nothing else."),
   part("card", "What a card shows", ["Graph", "Kit", "SwiftUI"],

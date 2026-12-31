@@ -1,13 +1,6 @@
 import Kit
 import SwiftUI
 
-@MainActor public func projectedVisibleAccounts(
-    _ accounts: [Account],
-    using visibility: any AccountVisibilityControlling
-) -> [Account] {
-    accounts.filter { visibility.isVisible($0.id) }
-}
-
 /// What the panel shows: the accounts as cards on one glass slab, or the body the catalog's
 /// state calls for instead.
 public struct PanelContentView: View {

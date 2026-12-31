@@ -2,11 +2,11 @@ import Foundation
 
 /// The grey note about sign-ins that are in the Keychain while the account list is missing or cannot be read.
 /// `CatalogRecoveryAdvisoryRow` draws it. Beside a list that is read there is none, also when the Keychain did not answer.
-public nonisolated struct CatalogAdvisoryPresentation: Equatable, Sendable {
+nonisolated struct CatalogAdvisoryPresentation: Equatable, Sendable {
     /// The note, drawn and aloud.
-    public let message: String
+    let message: String
 
-    public init(message: String) {
+    init(message: String) {
         self.message = message
     }
 
@@ -20,7 +20,7 @@ public nonisolated struct CatalogAdvisoryPresentation: Equatable, Sendable {
     ///   in again yet.
     /// - **Credential store unreachable.** A separate fact about the Keychain, whose re-check needs
     ///   a relaunch, because the enumeration runs at startup. Its copy says so.
-    public static func make(
+    static func make(
         advisory: CatalogRecoveryAdvisory,
         loadState: CatalogLoadState
     ) -> CatalogAdvisoryPresentation? {
