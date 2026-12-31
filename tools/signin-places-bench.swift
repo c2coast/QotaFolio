@@ -121,7 +121,8 @@ import Synchronization
         controllerFlow = flow(of: "the panel's controller")
         controller = MenuBarPanelController(
             catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(),
-            onPanelShown: {}, openSettings: { [weak self] in self?.presenter.present() },
+            onPanelShown: { [record] in record.call("the panel's controller says onPanelShown(), at which the app draws its batteries again") },
+            openSettings: { [weak self] in self?.presenter.present() },
             content: { [visibility, keyboard, batteriesAre, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
                 AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health,
                                          menuBarPlacement: { batteriesAre.now })
