@@ -19,6 +19,7 @@ an agent holds only `say` blocks: that is its final answer. It may hold one `fai
   stop(key)              TaskStop of the background agent that `launch(key, ..., bg=True)` started.
   send(to, text)         SendMessage to a named agent.
   send_id(key, text)     SendMessage to the background agent that `launch(key, ..., bg=True)` started, by its id: a resume.
+  workflow(name, key, ...)   a Workflow call, whose script runs the agents of those keys at once, each with its prompt.
   ctx(tokens)            the whole context of this request, in tokens: 10 000 is 1 % of the window.
   at(tokens, turn, ...)  the turns, each with that context: agent(prompt, *at(490000, turn, turn)).
   fail(kind)             the request fails: "400" for a plain refusal, "limit" for a plan's usage limit.
@@ -81,6 +82,10 @@ def send_id(key, text):
     return {"k": "sendid", "key": key, "text": text}
 
 
+def workflow(name, *keys):
+    return {"k": "workflow", "name": name, "keys": keys}
+
+
 def ctx(tokens):
     return {"k": "ctx", "tokens": tokens}
 
@@ -116,6 +121,9 @@ def check(cast):
             for block in turn:
                 if block["k"] in ("launch", "stop", "sendid") and block["key"] not in agents:
                     raise SystemExit(f"cast: {k} names {block['key']}, which is no agent")
+                for key in block["keys"] if block["k"] == "workflow" else ():
+                    if key not in agents:
+                        raise SystemExit(f"cast: {k} names {key}, which is no agent")
     if cast["main"] not in agents:
         raise SystemExit("cast: the main loop is no agent")
 

@@ -262,6 +262,10 @@ def cast_turn(h, key, body, turns, tools):
             blocks.append(("tool", tool["name"], inp, f"toolu_qf_launch_{b['key']}"))
         elif k == "stop":
             blocks.append(("tool", "TaskStop", {"task_id": agent_id_of(body, f"toolu_qf_launch_{b['key']}")}, tid()))
+        elif k == "workflow":
+            calls = ", ".join(f"() => agent({json.dumps(CAST['agents'][key]['prompt'])}, {{label: {json.dumps(key)}}})" for key in b["keys"])
+            script = f"export const meta = {{name: {json.dumps(b['name'])}, description: {json.dumps(b['name'])}}}\nreturn await parallel([{calls}])"
+            blocks.append(("tool", "Workflow", {"script": script}, tid()))
         elif k == "sendid":
             blocks.append(("tool", "SendMessage", {"to": agent_id_of(body, f"toolu_qf_launch_{b['key']}"), "message": b["text"], "summary": b["text"][:40]}, tid()))
     ended = not any(b[0] == "tool" for b in blocks)

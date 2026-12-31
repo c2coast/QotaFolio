@@ -146,24 +146,64 @@ struct RoomContractTests {
         #expect(weeks == [week, week])
     }
 
+    /// What the script of a cast says of a turn, and not the ids, the times and the tokens of input that a real session gives it.
+    struct Told: Equatable {
+        var kind: Run.Kind, opened: Run.Opened, model: String, effort: String
+        var requests: Int, output: Int
+        var answer: Int?, lead: [Int]?, brief: Int?, type: String?, background: Bool?
+
+        init(_ kind: Run.Kind, _ opened: Run.Opened, _ model: String, _ effort: String, requests: Int, output: Int, answer: Int? = nil,
+             lead: [Int]? = nil, brief: Int? = nil, type: String? = nil, background: Bool? = nil) {
+            (self.kind, self.opened, self.model, self.effort, self.requests, self.output) = (kind, opened, model, effort, requests, output)
+            (self.answer, self.lead, self.brief, self.type, self.background) = (answer, lead, brief, type, background)
+        }
+
+        init(_ run: Run) {
+            self.init(run.kind, run.opened ?? .unknown, run.model, run.effort ?? "none", requests: run.requests, output: run.tokens.output, answer: run.answerChars,
+                      lead: run.parentAtStart.flatMap { start in run.parentAtEnd.map { [start, $0] } }, brief: run.briefChars, type: run.type, background: run.background)
+        }
+    }
+
     /// `recordings/room/work/` holds two sessions side by side, as they stand for days after an update. The session of process
     /// 1000 has a copy of the mod that says no work: its two posts are those of `recordings/room/limits/`. The session of
-    /// process 2000 says its turns, in three posts written by hand, because the mod that says them came after this
-    /// recording. Its clock starts at 1,796,998,192.8 s: a person's prompt opens turn-1, whose main loop launches agent-1
-    /// four seconds later with a brief of 14 characters, and turn-2, the agent's, ends at nine seconds and turn-1 at twelve.
+    /// process 2000 is the cast `tools/standin-casts/work.py`, on Claude Code 2.1.358 with the mod that says its turns.
+    ///
+    /// The script gives each value here. The stand-in says 20 tokens of output for each request, and no cache. The main loop
+    /// makes five requests in the turn that the person's prompt opens: it launches the reader and the timer in its first,
+    /// writes to the reader in its second, waits in its third, launches the workflow in its fourth and answers in its fifth.
+    /// So each launch finds that it has begun one, the message two, and the reader's second turn ends while it waits, in its
+    /// third. The workflow's agents begin and end once it has begun all five, and their notice opens its second turn. The
+    /// prompts are 45, 21, 35 and 33 long, and the answers 37, 25, 32, 35 and 32.
     @Test("Of two sessions side by side, one whose mod says work and one whose does not, the runs are the first one's alone")
     func besideAnOlderMod() throws {
         let posts = try Self.recorded("work")
         #expect(try posts.filter { $0.pid == 1000 }.map(\.answer) == Self.recorded("limits").map(\.answer))
-        #expect(posts.filter { $0.pid == 2000 }.map(\.answer) == Array(repeating: .init(want: [], older: nil, work: true), count: 3))
         var room = Room()
-        let runs = posts.map { room.take($0.body, from: $0.pid, at: $0.at).spent?.runs ?? [] }
-        #expect(runs.map { $0.map(\.turn) } == [[], [], [], ["turn-1", "turn-2"], ["turn-2", "turn-1"]])
-        #expect(runs[4][0] == Run(
-            turn: "turn-2", agent: "agent-1", conversation: "conversation-2", parent: "conversation-2", kind: .subagent, type: "Explore", workflow: nil,
-            background: false, opened: .launch, whole: true, model: "claude-haiku-5-5", effort: "low", startedAt: Date(timeIntervalSince1970: 1_796_998_196.8),
-            endedAt: Date(timeIntervalSince1970: 1_796_998_201.8), outcome: .answer, requests: 3, first: 9_000, last: 11_000,
-            tokens: Run.Tokens(input: 12, written5m: 11_000, written1h: 0, read: 19_000, output: 300), answerChars: 420, parentAtStart: 1, parentAtEnd: 1,
-            briefChars: 14))
+        var runs: [String: Run] = [:]
+        for post in posts {
+            let said = room.take(post.body, from: post.pid, at: post.at).spent?.runs ?? []
+            #expect(post.pid == 2000 || said.isEmpty)
+            for run in said { runs[run.turn] = run }
+        }
+        let opus = "claude-opus-5-6", haiku = "claude-haiku-5-5", agent = "general-purpose", flow = "workflow-subagent"
+        #expect(runs.mapValues(Told.init) == [
+            "turn-1": Told(.main, .person, opus, "medium", requests: 5, output: 100),
+            "turn-2": Told(.subagent, .launch, haiku, "low", requests: 2, output: 40, answer: 37, lead: [1, 1], brief: 45, type: agent, background: false),
+            "turn-3": Told(.subagent, .launch, "claude-sonnet-5-6", "medium", requests: 1, output: 20, answer: 25, lead: [1, 1], brief: 21, type: agent, background: false),
+            "turn-4": Told(.subagent, .message, haiku, "low", requests: 1, output: 20, answer: 32, lead: [2, 3], type: agent, background: false),
+            "turn-5": Told(.workflow, .launch, opus, "medium", requests: 2, output: 40, answer: 35, lead: [5, 5], brief: 35, type: flow),
+            "turn-6": Told(.workflow, .launch, opus, "medium", requests: 1, output: 20, answer: 32, lead: [5, 5], brief: 33, type: flow),
+            "turn-7": Told(.main, .report, opus, "medium", requests: 1, output: 20),
+        ])
+        // Every turn is whole and ended, in the one conversation, and no request read or wrote a cache.
+        let all = Array(runs.values)
+        #expect(all.allSatisfy { $0.whole && $0.outcome == .answer && $0.conversation == "session-2" && $0.startedAt < $0.endedAt })
+        #expect(all.allSatisfy { $0.tokens.read + $0.tokens.written5m + $0.tokens.written1h == 0 && $0.first > 0 })
+        // A turn's one request reads what its context holds, and its two read the first and the last.
+        #expect(all.filter { $0.requests < 3 }.allSatisfy { $0.tokens.input == ($0.requests == 1 ? $0.first : $0.first + $0.last) })
+        // The reader's two turns are one agent's. The main loop has none above it, and launched every other. The workflow's two are of one run.
+        #expect(runs["turn-2"]?.agent == runs["turn-4"]?.agent && Set(all.map(\.agent)).count == 5)
+        #expect(all.allSatisfy { $0.parent == ($0.kind == .main ? nil : "session-2") && ($0.kind == .main) == ($0.agent == "session-2") })
+        #expect(runs["turn-5"]?.workflow != nil && runs["turn-5"]?.workflow == runs["turn-6"]?.workflow && all.filter { $0.workflow != nil }.count == 2)
     }
 }
