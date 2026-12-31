@@ -4,28 +4,17 @@ import QotaFolioKit
 import SwiftUI
 
 // The sets of pictures on a recording, each picture light and dark: the open panel and the two questions it asks about an
-// account, every tab of Settings, and each step of adding an account, on the panel and on Settings' sheet. See tools/views
-// for the command and the files.
+// account, every tab of Settings, each step of adding an account, on the panel and on Settings' sheet, and the menu bar's
+// batteries alone. See tools/views for the command and the files.
 
 enum PictureSet: String, CaseIterable {
-    case panel, settings, addAccount = "add-account"
-}
-
-/// How the panel is drawn: its cards regular or compact, and one of them open, counted from one, or none.
-struct PanelForm {
-    var density = CardDensity.regular
-    var opened: Int?
-
-    /// What the picture is called. The panel as it opens on a new Mac is `panel`, which README.md shows.
-    var name: String {
-        "panel" + (density == .compact ? "-compact" : "") + (opened.map { "-open-\($0)" } ?? "")
-    }
+    case panel, settings, addAccount = "add-account", strip
 }
 
 /// Draws the sets on the recording into the folder, and prints each file's path. A picture that never came to rest is
 /// named, because two runs of it may differ.
 @MainActor func draw(_ sets: [PictureSet], recording: URL, form: PanelForm, into folder: URL) async throws {
-    let launched = try await Launched(recording: recording, scratch: Scratch.folder)
+    let launched = try await Launched(recording: recording, scratch: Scratch.folder, broken: form.setupIsBroken ? 1 : nil)
     launched.cardDensity.density = form.density
     let opened = form.opened.flatMap(launched.card)
     if let n = form.opened, opened == nil { throw Usage(says: "the recording has no card \(n)") }
@@ -38,11 +27,17 @@ struct PanelForm {
             }
             switch set {
             case .panel:
-                try await picture(form.name) { try await paintPanel(launched, launched.panel(NoAccounts(), opened: opened), dark: dark, to: $0) }
+                let placement = form.batteriesAreHidden ? MenuBarPlacement.hiddenByMenuBarSettings : .placed
+                try await picture(form.name) {
+                    try await paintPanel(launched, launched.panel(NoAccounts(), opened: opened, batteries: placement), form: form, dark: dark, to: $0)
+                }
                 // A question takes the cards' place, so it looks the same whatever form they have, and is drawn once.
                 guard form.name == PanelForm().name, let first = launched.card(1) else { continue }
-                for (name, question) in [("rename", AccountPrompt.rename(first)), ("remove", .remove(first))] {
-                    try await picture("panel-\(name)") { try await paintPanel(launched, launched.panel(NoAccounts(), asking: question), dark: dark, to: $0) }
+                for question in Question.all(about: first) {
+                    try await picture("panel-\(question.name)") {
+                        let content = launched.panel(NoAccounts(), asking: question.prompt, refused: question.refusal)
+                        return try await paintPanel(launched, content, typed: question.typed, dark: dark, to: $0)
+                    }
                 }
             case .settings:
                 for tab in SettingsTab.allCases {
@@ -75,38 +70,14 @@ struct PanelForm {
                         return false
                     }
                 }
+            case .strip:
+                for form in StripForm.allCases {
+                    try await picture(form.name) { try await paintStrip(launched.strip(dark: dark, form: form), dark: dark, to: $0) }
+                }
             }
         }
     }
     await launched.close()
-}
-
-/// The panel over the wallpaper, under the menu bar's batteries.
-@MainActor func paintPanel(_ launched: Launched, _ content: some View, dark: Bool, to file: URL) async throws -> Bool {
-    let hosting = NSHostingController(rootView: content)
-    let panel = UnseenPanel(content: hosting)
-    panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-    let room = PanelLayout.shadowRoom, host = hosting.view
-    panel.setContentSize(NSSize(width: PanelLayout.windowWidth, height: PanelLayout.preferredMaxHeight + room.top + room.bottom))
-    host.layoutSubtreeIfNeeded()
-    // A card measures itself after its first layout, and the slab's height follows.
-    try await Task.sleep(for: .milliseconds(300))
-    host.layoutSubtreeIfNeeded()
-    removeScrollBars(in: host)
-
-    let strip = launched.strip(dark: dark), side = 40.0, below = 49.0
-    let barMargin = (Desktop.menuBar - strip.size.height) / 2
-    let slabTop = barMargin + strip.size.height + PanelLayout.anchorGap
-    let slab = host.fittingSize.height - room.top
-    let size = CGSize(width: PanelLayout.width + 2 * side, height: (slabTop + slab + below).rounded(.up))
-    let batteries = CALayer(), window = host.layer!
-    batteries.contents = strip.cgImage(forProposedRect: nil, context: nil, hints: nil)
-    batteries.frame = CGRect(x: (size.width - strip.size.width) / 2, y: size.height - barMargin - strip.size.height,
-                             width: strip.size.width, height: strip.size.height)
-    window.removeFromSuperlayer()
-    window.anchorPoint = .zero
-    window.position = CGPoint(x: side - room.side, y: size.height - slabTop + room.top - window.bounds.height)
-    return try await Paint.write([Desktop.layer(dark: dark, picture: size), batteries, window], size: size, to: file)
 }
 
 /// A window with its title bar, or a sheet, which has none, at its content's size.

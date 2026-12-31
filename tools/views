@@ -2,8 +2,8 @@
 # The app's views drawn into PNG files, light and dark, with no window on screen, in two forms.
 #
 #   tools/views [folder]
-#   tools/views <panel|settings|add-account|all> <recording> [folder]
-#   tools/views panel <recording> [folder] [--compact] [--open <n>]
+#   tools/views <panel|settings|add-account|strip|all> <recording> [folder]
+#   tools/views panel <recording> [folder] [--compact] [--open <n>] [--room <points>] [--batteries-hidden] [--broken-setup]
 #
 # The first form draws the Health list's views and Uninstall's screens on Macs it describes: the panel's first steps and
 # Settings' Health tab at six moments of a Mac being set up: a first launch, with nothing set up; one step left;
@@ -23,18 +23,34 @@
 #
 #   panel        panel-<light|dark>.png: the open panel over macOS's Sonoma wallpaper, under its batteries. Then the two
 #                questions it asks in the cards' place, about its first account: panel-rename-<light|dark>.png and
-#                panel-remove-<light|dark>.png. A panel with no card asks neither.
+#                panel-remove-<light|dark>.png. Then the rename with nothing in its field, panel-rename-empty, and both
+#                questions once their button was refused, panel-rename-refused and panel-remove-refused. A panel with no
+#                card asks none.
 #   settings     settings-<tab>-<light|dark>.png: Settings' window on each tab. A tab that scrolls has a picture
 #                for each screenful: settings-general-2-light.png.
 #   add-account  add-<step>-<panel|sheet>-<light|dark>.png: each step of adding an account, a refusal of the name and each
 #                failed sign-in, on the panel and on Settings' sheet.
-#   all          these three, and none of the first form's.
+#   strip        the menu bar's batteries alone, light and dark: strip drawn to the week and strip-session to the session,
+#                and to the week strip-increase-contrast and strip-without-colour, as those two settings of the Mac have
+#                them. The tool sets neither on the Mac: it tells the app's renderer, which the menu bar's item tells too.
+#   all          these four, and none of the first form's.
 #
 # --compact draws the panel with its cards compact, as "Compact Cards" in the footer makes them, and --open draws
 # it with the nth card opened, counted from one, scrolled to as a press scrolls. A picture drawn with a flag has a name
 # of its own, so that it replaces no plain one: panel-compact-light.png, panel-open-2-light.png and
 # panel-compact-open-2-light.png. With a flag no question is drawn, because a question stands in the cards' place and
-# looks the same.
+# looks the same. Three more flags draw what the panel is on another Mac, and all five go together:
+#
+#   --room <points>      a screen on which the slab has that much room, from 6 points under the menu bar to 8 above the Dock:
+#                        panel-room-551-light.png. The picture is the screen's whole height, and the dark band at its foot
+#                        is the Dock's 70 points, which the panel lies over. Where the Dock hides, the screen ends at the
+#                        band's top. A MacBook set to larger text, 1024 by 665 with that Dock, leaves 551. The app's own
+#                        function places the window. A window that is too low for its cards is then made higher by SwiftUI,
+#                        and AppKit keeps the top of a window that is on screen. So this window says that it is, and is not.
+#   --batteries-hidden   macOS shows no batteries, and the row that says so stands above the cards, on a screen of 900 points
+#                        unless --room gives another: panel-batteries-hidden-light.png.
+#   --broken-setup       the first card's sign-in vanished from the Keychain while the app ran, and five minutes later the
+#                        app asked again: panel-broken-setup-light.png.
 #
 # README.md's two pictures are panel-light.png and panel-dark.png of `tools/views panel face`, copied into docs/images.
 #
@@ -49,10 +65,9 @@
 # hold the version of macOS or the Mac's accessibility settings, so change neither between the two runs.
 #
 # The panel's glass is macOS's own, painted by Core Animation in this process. Not in the pictures: a menu, the
-# dialogs in which Settings renames and removes an account, which macOS draws in windows of its own, the sentence that a
-# question shows when Save or Remove is refused, a card outside the part of the list that shows, any motion, a scroll bar, a shadow that the window
-# server draws round a window, and the colours that a switch and a prominent button have in the active window: Save and
-# Remove are drawn in grey.
+# dialogs in which Settings renames and removes an account, which macOS draws in windows of its own, a card outside the
+# part of the list that shows, any motion, a scroll bar, a shadow that the window server draws round a window, and the colours
+# that a switch and a prominent button have in the active window: Save and Remove are drawn in grey.
 #
 # The first form, with no recording, writes <moment>-settings-<light|dark>.png, <moment>-settings-end-<light|dark>.png,
 # <moment>-panel-<light|dark>.png, uninstall-<screen>-<light|dark>.png and updates-<state>-<light|dark>.png into the
@@ -70,7 +85,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tool="$root/.build/DerivedData/Build/Products/Debug/views-tool"
 
 case "${1:-}" in
-  panel | settings | add-account | all)
+  panel | settings | add-account | strip | all)
     if [[ ! -f "$root/recordings/usage/${2:-}/recording.json" ]]; then
       echo "tools/views $1 needs a recording: $(ls "$root/recordings/usage" | tr '\n' ' ')" >&2
       exit 64

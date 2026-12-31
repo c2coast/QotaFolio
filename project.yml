@@ -1096,6 +1096,7 @@ targets:
     templates: [Tool]
     sources:
       - tools/views.swift
+      - tools/views-forms.swift
       - tools/views-paint.swift
       - tools/views-recording.swift
       - tools/views-sets.swift
