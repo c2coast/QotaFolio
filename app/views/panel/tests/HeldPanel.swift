@@ -100,7 +100,8 @@ import Testing
     func drainPendingCommits() async {}
 
     var hasAccount: Bool { !accounts.isEmpty }
-    let isPanelVisible = false
+    /// Whether the panel is open. A test sets it where the store does as the panel comes and goes.
+    var isPanelVisible = false
     let manualRefresh: ManualRefreshActivity? = nil
     let readings: AccountReadings = [:]
     let askings: AccountAskings = [:]

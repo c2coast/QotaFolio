@@ -73,13 +73,16 @@ public struct AccountListView: View {
     /// per change of the account, its readings or its newest asking, so a hover or a carry runs no Engine.
     @State private var nows = AccountNows()
 
+    /// `opened` is the card that is open when the list is first drawn, and `lift` the one that is in the air then. The app gives no
+    /// `lift`. `VisitTests` does, because no pointer reaches a list that is laid out without a window.
     init(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         visibility: any AccountVisibilityControlling,
         presses: AccountPresses,
         scroll: CardScroll? = nil,
-        opened: AccountID? = nil
+        opened: AccountID? = nil,
+        lift: Lift? = nil
     ) {
         self.catalog = catalog
         self.store = store
@@ -87,6 +90,7 @@ public struct AccountListView: View {
         self.presses = presses
         self.scroll = scroll
         _expanded = State(initialValue: opened)
+        _lift = State(initialValue: lift)
     }
 
     public var body: some View {
