@@ -1,0 +1,33 @@
+import CoreGraphics
+
+/// Where the panel's window stands on the screen, and how high its slab of glass may be there.
+///
+/// It is a value. `app/views/signin/mac/PanelMac.swift` reads the Mac for it, and sets the window by it.
+///
+/// Every number here but the window's is the slab's. The slab is all anyone can see, and it is what has to stay on the screen; the
+/// room the window carries around it for the glass's own shadow is clear, and hangs off the screen's edge quite happily.
+nonisolated struct PanelStand: Equatable, Sendable {
+    /// How high the slab may be: everything between the button and 8 points above the Dock or the screen's end, up to the panel's
+    /// own ceiling, and past that ceiling where the row about hidden batteries stands above the list. The window's top is fixed
+    /// under the button and only the sides are kept on the screen, so a window made higher than the room would end past it.
+    let slabHeight: Double
+    /// The window's frame: the slab, `anchorGap` under the button and centred on it, kept clear of the screen's sides, and the
+    /// shadow's room around it.
+    let window: CGRect
+
+    /// Takes the batteries' button on the screen, or nil where the panel hangs from none and stands under the middle of the menu
+    /// bar, what the screen leaves the apps, and whether the row about hidden batteries shows. Both rectangles are in points, with
+    /// the origin at the bottom left of the primary screen.
+    init(under button: CGRect?, on visible: CGRect, rowShows: Bool) {
+        let anchor = button ?? CGRect(x: visible.midX, y: visible.maxY, width: 1, height: 1)
+        let shadow = PanelLayout.shadowRoom
+        let slabTop = anchor.minY - PanelLayout.anchorGap
+        slabHeight = PanelLayout.slabHeight(room: slabTop - (visible.minY + 8), underTheRow: rowShows)
+        let slabX = min(
+            max(anchor.midX - PanelLayout.width / 2, visible.minX + 8),
+            visible.maxX - PanelLayout.width - 8
+        )
+        window = CGRect(x: slabX - shadow.side, y: slabTop - slabHeight - shadow.bottom,
+                        width: PanelLayout.windowWidth, height: slabHeight + shadow.top + shadow.bottom)
+    }
+}

@@ -63,42 +63,15 @@ import AppKit
 /// different motions. So the window is set once, when
 /// the panel is shown, and stands still while the glass does the moving.
 ///
-/// The content hears of the same height, through `ceiling`, before the window is set.
+/// `PanelStand` says where that is and how high. The content hears of the same height, through `ceiling`, before the window is set.
 @MainActor private func layoutPanel(_ panel: MenuBarPanel, relativeTo button: NSStatusBarButton?, under ceiling: SlabCeiling, rowShows: Bool) {
     let screen = button?.window?.screen ?? NSScreen.main ?? NSScreen.screens[0]
-    let visibleFrame = screen.visibleFrame
-
-    let buttonRect: NSRect
-    if let button, let window = button.window {
-        buttonRect = window.convertToScreen(button.convert(button.bounds, to: nil))
-    } else {
-        buttonRect = NSRect(x: visibleFrame.midX, y: visibleFrame.maxY, width: 1, height: 1)
+    let buttonRect = button.flatMap { button in
+        button.window.map { $0.convertToScreen(button.convert(button.bounds, to: nil)) }
     }
-
-    // Every number here is the slab's. The slab is all anyone can see, and it is what has to
-    // stay on the screen; the room the window carries around it for the glass's own shadow is
-    // clear, and hangs off the screen's edge quite happily.
-    //
-    // The slab may take everything between the status item and 8 points above the Dock or the
-    // screen's end, up to the panel's own ceiling, and past that ceiling where the row about
-    // hidden batteries stands above the list. The window's top is fixed under the item and only
-    // the sides are kept on the screen, so a window made higher than the room would end past it.
-    let shadow = PanelLayout.shadowRoom
-    let slabTop = buttonRect.minY - PanelLayout.anchorGap
-    let slabRoom = slabTop - (visibleFrame.minY + 8)
-    let slabHeight = ceiling.fit(room: slabRoom, underTheRow: rowShows)
-    let size = NSSize(width: PanelLayout.windowWidth, height: slabHeight + shadow.top + shadow.bottom)
-
-    // The slab sits `anchorGap` under the item and centred on it, kept clear of the screen's
-    // sides; the window starts the shadow's room higher and further out than that.
-    let slabX = min(
-        max(buttonRect.midX - PanelLayout.width / 2, visibleFrame.minX + 8),
-        visibleFrame.maxX - PanelLayout.width - 8
-    )
-    let origin = NSPoint(x: slabX - shadow.side, y: slabTop - slabHeight - shadow.bottom)
-
-    let frame = NSRect(origin: origin, size: size)
-    if frame != panel.frame {
-        panel.setFrame(frame, display: true)
+    let stand = PanelStand(under: buttonRect, on: screen.visibleFrame, rowShows: rowShows)
+    ceiling.take(stand.slabHeight)
+    if stand.window != panel.frame {
+        panel.setFrame(stand.window, display: true)
     }
 }

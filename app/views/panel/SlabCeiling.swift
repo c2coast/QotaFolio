@@ -17,10 +17,8 @@ import SwiftUI
 
     public init() {}
 
-    /// Takes the room that the slab has on the screen and whether the row about hidden batteries shows, and gives back how high
-    /// the slab may be there.
-    public func fit(room: Double, underTheRow rowShows: Bool) -> Double {
-        height = PanelLayout.slabHeight(room: room, underTheRow: rowShows)
-        return height
+    /// Takes how high the slab may be at this showing, which `PanelStand` works out.
+    func take(_ height: Double) {
+        self.height = height
     }
 }
