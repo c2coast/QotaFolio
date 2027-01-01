@@ -18,7 +18,7 @@ configs:
 include:
   - path: project-providers.yml
     relativePaths: false
-  # The version and the build number, in a file of their own, so that a new number alone asks for no build and no test.
+  # The version and the build number, in a file of their own: a change to it is a release, and runs every test.
   - path: project-version.yml
     relativePaths: false
 packages:

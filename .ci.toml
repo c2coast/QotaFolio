@@ -1,8 +1,9 @@
 # Which stacks of the landing check read each path. A prefix is a plain path prefix, and case matters.
 # A path that the rules of checks/ read lists node, because the rules are node tests. A new top-level
 # folder adds its prefix in the pull request that brings it.
-# A path lists swift when the app or a tool is built of it, or a Swift test, a tool's start or the board's run opens it. What
-# of the Swift stack then runs is chosen by [schemes] below, path by path. checks/groups.test.mjs holds the list to the project.
+# A path lists swift when the app or a tool is built of it, or a Swift test, a tool's start or the board's run opens it, or when
+# it chooses what runs. What of the Swift stack then runs is chosen by [schemes] below, path by path. checks/groups.test.mjs
+# holds the list to the project.
 [paths]
 "Sources/" = ["swift", "node"]
 "kit/" = ["swift", "node"]
@@ -12,9 +13,11 @@
 "Assets/" = ["swift", "node"]
 "project.yml" = ["swift", "node"]
 "project-providers.yml" = ["swift", "node"]
-"project-version.yml" = ["node"]
+"project-version.yml" = ["swift", "node"]
 "checks/" = ["node"]
 "checks/scratch-names.json" = ["swift"]
+"checks/groups.mjs" = ["swift"]
+"checks/change.mjs" = ["swift"]
 "design/" = ["node"]
 "deck/" = ["swift", "node"]
 "board/" = ["swift", "node"]

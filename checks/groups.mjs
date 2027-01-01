@@ -23,8 +23,9 @@ import { scratch } from "./scratch.mjs";
 const root = new URL("../", import.meta.url);
 const text = (path) => readFileSync(new URL(path, root), "utf8");
 
-// What a Swift file opens in the source tree while it runs, by the file whose `#filePath` leads there. Each group that is
-// built on the file reads it. `*` stands for one folder. checks/groups.test.mjs refuses a `#filePath` with no row here.
+// What a Swift file opens while it runs, by the file that leads there: one whose `#filePath` leads into the source tree, or
+// whose `Bundle(for:)` leads to the app that the build put beside it, which holds the images. Each group that is built on the
+// file reads it. `*` stands for one folder. checks/groups.test.mjs refuses such a file with no row here.
 export const READS = {
   "app/accounts/tests/SessionWorkTests.swift": ["recordings/room/limits/"],
   "app/deck/proof/Proof.swift": ["deck/", "recordings/room/", "app/deck/proof/questions.js"],
@@ -34,6 +35,7 @@ export const READS = {
   "app/providers/tests/FixtureTests.swift": ["providers/*/fixtures/"],
   "app/stage/tests/RecordingTests.swift": ["recordings/usage/"],
   "app/stage/tests/UsageTests.swift": ["app/stage/tests/usage.txt"],
+  "app/views/brand/BrandAsset.swift": ["Assets/Assets.xcassets/", "providers/*/mark.xcassets/"],
   "kit/tests/Record.swift": ["kit/tests/fixtures/"],
   "kit/tests/RecordedCardsTests.swift": ["recordings/usage/"],
   "kit/tests/RoomContractTests.swift": ["recordings/room/"],
@@ -43,12 +45,17 @@ export const READS = {
 
 // The paths that decide what runs or how. A change to one runs everything.
 export const DECIDES = ["checks/groups.mjs", "checks/change.mjs", "tools/test", "tools/test.mjs", "tools/scratch.py"];
-const SPECS = ["project.yml", "project-providers.yml", "project-version.yml"];
+// The version and the build number. A change to them is a release, so it runs everything once before one: what the narrow runs
+// since the last release left out is met here, and not by a person.
+export const VERSION = "project-version.yml";
+const SPECS = ["project.yml", "project-providers.yml", VERSION];
 
 // What tools/tests/start.sh opens when it starts a tool, beside the tool's own sources. Its own text is of all of them, and so
-// are the commands of a tool's script, which say in which configuration and scheme the tool is built, in the folder that they
-// share. What a script says of itself in its comments is of that tool alone.
+// is a tool's script, which says in which configuration and scheme the tool is built, in the folder that they share.
 export const STARTS = {
+  "Assets/Assets.xcassets/": "views",
+  "kit/tests/fixtures/moments.json": "forecast",
+  "kit/tests/fixtures/usage-history.json": "forecast",
   "recordings/room/cards-3/": "replay",
   "recordings/usage/empty/": "views",
 };
@@ -108,7 +115,7 @@ export function onMain() {
       }
       writeFileSync(join(folder, spec), held);
     }
-    return { spec: project(dump(folder)), table: before(".ci.toml"), text: before };
+    return { spec: project(dump(folder)), table: before(".ci.toml") };
   } catch {
     return undefined;
   }
@@ -116,14 +123,13 @@ export function onMain() {
 
 // The targets whose lists of files changed between two readings of the project, and the groups that are new or changed in any
 // way. Undefined when anything else changed, such as a setting, a package or what a target is built on, which can be felt
-// everywhere. The order of the keys says nothing, and the two numbers of the version are no part of it.
+// everywhere. The order of the keys says nothing.
 export function moved(was, is) {
   const isTest = ({ type }) => type === "bundle.unit-test";
   const sorted = (_, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value;
   const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
-  const rest = ({ targets, schemes, settings, include, ...others }) => ({
+  const rest = ({ targets, schemes, include, ...others }) => ({
     ...others,
-    settings: JSON.parse(JSON.stringify(settings).replace(/"(MARKETING_VERSION|CURRENT_PROJECT_VERSION)":"[^"]*",?/g, "").replace(/,}/g, "}")),
     targets: Object.fromEntries(Object.entries(targets).filter(([, target]) => !isTest(target)).map(([name, { sources, ...target }]) => [name, target])),
     schemes: { ...schemes, QotaFolio: { ...schemes.QotaFolio, test: { ...schemes.QotaFolio.test, targets: [] } } },
   });
@@ -133,16 +139,6 @@ export function moved(was, is) {
     const [old, now] = [was.targets[name], is.targets[name]];
     return isTest(now) ? !same(old, now) || !same(run(was, name), run(is, name)) : !same(old.sources, now.sources);
   });
-}
-
-// Whether a script of the shell says another thing than on main, its whole lines of comment left out.
-function saysAnother(path, was) {
-  const commands = (script) => script.split("\n").filter((line) => !/^\s*#/.test(line)).join("\n");
-  try {
-    return commands(was.text(path)) !== commands(text(path));
-  } catch {
-    return true; // there is no main to ask, or the script is new, or it is gone
-  }
 }
 
 // The stacks that .ci.toml gives a path, by the sections the landing check reads, or undefined where no line knows it.
@@ -171,6 +167,7 @@ export function asked(paths, { spec = project(), was, table = text(".ci.toml") }
   let all = false, board = false, builds = false;
   for (const path of paths) {
     if (DECIDES.includes(path)) return everything(`${path} decides what runs`);
+    if (path === VERSION) return everything(`${path} changes for a release, and everything runs before one`);
     const read = (was && stacks(path, was.table)) ?? stacks(path, table);
     if (read && !read.includes("swift") && !stacks(path, table)?.includes("swift")) continue;
     let compiling;
@@ -184,14 +181,12 @@ export function asked(paths, { spec = project(), was, table = text(".ci.toml") }
       ...spec.tools.filter(({ target }) => compiling.includes(target)).map(({ name }) => name),
       ...Object.keys(STARTS).filter((opened) => path.startsWith(opened)).map((opened) => STARTS[opened]),
     ];
-    const script = spec.tools.find(({ name }) => path === `tools/${name}`);
-    if (script) starts.push(script.name);
-    const isOfAll = path === "tools/tests/start.sh" || (script && saysAnother(path, was));
+    const isOfAll = path === "tools/tests/start.sh" || spec.tools.some(({ name }) => path === `tools/${name}`);
     const runsBoard = compiling.includes("qota") || BOARD.some((prefix) => path.startsWith(prefix));
     if (!SPECS.includes(path) && !isOfAll && !runsBoard && compiling.length + readers.length + starts.length === 0) return everything(`nobody is known to read ${path}`);
     for (const target of [...compiling, ...readers.flatMap(spec.compiling)]) reached.add(target);
     for (const name of starts) started.add(name);
-    all ||= Boolean(isOfAll);
+    all ||= isOfAll;
     board ||= runsBoard;
     builds ||= compiling.length > 0;
   }

@@ -1,6 +1,6 @@
 # The version of the app and its build number, and nothing else. project.yml includes it, so they are settings of every
-# target. docs/release/README.md says when they are raised. No Swift test reads them, so .ci.toml gives this file to the
-# rules alone, and checks/version.test.mjs keeps them out of project.yml.
+# target. docs/release/README.md says when they are raised. A change here is a release, so it runs every test once before
+# one, which no other change does (checks/groups.mjs). checks/version.test.mjs keeps the numbers out of project.yml.
 settings:
   base:
     MARKETING_VERSION: "1.37.0"

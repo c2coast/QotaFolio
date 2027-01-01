@@ -3,7 +3,7 @@
   "proofs": [
     {
       "changed": "Swift, the project, a fixture, a recording, the Deck's page or a tool",
-      "paths": ["Sources/", "kit/", "app/", "providers/", "deck/", "board/", "tools/", "recordings/", "Assets/", "project.yml", "project-providers.yml", "checks/scratch-names.json"],
+      "paths": ["Sources/", "kit/", "app/", "providers/", "deck/", "board/", "tools/", "recordings/", "Assets/", "project.yml", "project-providers.yml", "project-version.yml", "checks/scratch-names.json"],
       "proof": "Run `make touched`. It runs what the branch's change reads and no more: groups of Swift tests, the start of tools, the board. What these paths ask is said below, and `tools/test <path> ...` runs just that. While you work, run the group of the part you work on, `tools/test <group>`, in seconds. The landing check runs the same as `make touched`. `make test` runs every test, for the day you doubt that choice. Each ends with `test: pass` or `test: fail`."
     },
     {

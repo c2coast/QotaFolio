@@ -2,13 +2,14 @@
 //
 // The build goes unsigned into .build/DerivedData, which git ignores. On a landing it is the check's own build instead: the
 // check has just made it and says where by CI_OUT, and .build/DerivedData becomes a link to it, so that no script of tools/
-// builds again what is there. The Swift tests come first, because a tool's own build can take a framework away from them.
+// builds again what is there. Another build that stands there already is refused, so that no landing passes on a build of
+// other code. The Swift tests come first, because a tool's own build can take a framework away from them.
 //
 // The verdict is read from Xcode's result bundle, .build/test.xcresult, and not from its exit alone. A group that ran no test
 // is a failure: so ends a bundle that could not be loaded. So is a test that was skipped, as it is at a landing. The whole log of
 // Xcode is .build/test.log.
 import { execFileSync, spawnSync } from "node:child_process";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { arch } from "node:process";
 import { fileURLToPath } from "node:url";
 import { asked, onMain, project, said } from "../checks/groups.mjs";
@@ -69,6 +70,10 @@ if (isLanding) {
     end();
   }
   if (!lstatSync(DERIVED, { throwIfNoEntry: false })) symlinkSync(built, DERIVED);
+  else if (!existsSync(DERIVED) || realpathSync(DERIVED) !== realpathSync(built)) {
+    fail(`--landing runs on the landing check's build at ${built}, and ${DERIVED} is another build. Run the check on a fresh clone.`);
+    end();
+  }
 }
 
 if (!isLanding && (choice.groups.length > 0 || choice.builds)) {
