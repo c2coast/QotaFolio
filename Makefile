@@ -24,4 +24,4 @@ test:
 	  > .build/test.log 2>&1; status=$$?; \
 	  grep -E '(✔|✘) Test |recorded an issue|recorded a warning|^↳|Test run with|(^|: )error:' .build/test.log | grep -vE '^↳ (Testing Library Version|Target Platform):'; \
 	  if [ $$status -ne 0 ]; then echo "test: fail. The whole log is .build/test.log."; exit $$status; fi; \
-	  tools/tests/test-start.sh && echo "test: pass" || { echo "test: fail. See the ✘ lines above."; exit 1; }
+	  tools/tests/test-start.sh && tools/tests/test-board.sh && echo "test: pass" || { echo "test: fail. See the ✘ lines above."; exit 1; }

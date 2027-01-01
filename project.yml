@@ -107,8 +107,8 @@ targets:
       - Sources/QotaFolioKit
       - path: app/poll
         excludes: ["tests/**"]
-      # StoredUsage.swift is qota's reading of the store. The app does not call it. It is compiled here for AppTests,
-      # which tests it and links this framework.
+      # StoredUsage.swift and StoredBoard.swift are qota's reading of the store. The app does not call them. They are compiled here for AppTests,
+      # which tests them and links this framework.
       - path: app/accounts
         excludes: ["tests/**"]
       # The vault: the one code that touches the Keychain. Only this framework compiles it; qota holds no token.
@@ -229,11 +229,14 @@ targets:
         excludes: ["tests/**"]
       - app/accounts/StoredAccounts.swift
       - app/accounts/StoredUsage.swift
+      - app/accounts/StoredBoard.swift
       # The identity that the app around qota declares.
       - app/identity
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
       - app/clock
       - app/stage/StageClock.swift
+      # The board's host, which runs the JavaScript of board/. In qota alone.
+      - app/board
     dependencies:
       - { target: Kit }
       - { target: Store }
@@ -254,6 +257,8 @@ targets:
       - Sources/App
       # The Deck's page, copied whole into Resources as `deck/`. `DeckPage.folder()` finds it, and DeckHost serves it.
       - { path: deck, type: folder, buildPhase: resources }
+      # The drawing board, copied whole as `board/`: its one script, its data, and the licences of what is other people's.
+      - { path: board, type: folder, buildPhase: resources }
       - Assets/Assets.xcassets
       # The macOS 26 layered icon (Icon Composer format), authored by hand from
       # Assets/BrandSources: the Time Fold on the brand ground, three glass layers.

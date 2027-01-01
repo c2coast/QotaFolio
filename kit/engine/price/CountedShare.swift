@@ -17,4 +17,9 @@ enum CountedShare {
     static func at(_ moment: Double) -> Double {
         times.first { moment >= $0.from && moment < $0.to }?.share ?? 1
     }
+
+    /// When the time ends in which use counts by half, if that is so at `moment`.
+    static func halfUntil(at moment: Double) -> Double? {
+        times.first { moment >= $0.from && moment < $0.to && $0.share == 0.5 }?.to
+    }
 }

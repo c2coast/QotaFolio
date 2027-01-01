@@ -1,0 +1,28 @@
+{
+  "way": "better",
+  "asker": {"loop": "main", "seat": "example", "model": "opus", "effort": "high", "context": 90000},
+  "drawing": {
+    "name": "Opening hours, made once in the renderer",
+    "ends": [
+      {"id": "E1", "what": "each branch page shows the hours of the week", "from": {"at": "S1:9", "quote": "Each branch page shows the hours of the week"}, "known": "the test reads them on every page", "paths": ["render.js"]},
+      {"id": "E2", "what": "a page says that its branch is closed on a holiday", "from": {"at": "S1:10", "quote": "A page says that its branch is closed on a holiday"}, "known": "the test sets a holiday and reads the page", "paths": ["hours.js"]},
+      {"id": "E3", "what": "a test holds both on every branch", "from": {"at": "S1:11", "quote": "holds both on every branch"}, "known": "it fails when a day is taken out", "paths": ["tests/hours.test.js"]}
+    ],
+    "open": [
+      {"id": "O1", "question": "does a branch that closes for lunch show one line or two", "from": {"at": "S1:17", "quote": "Whether a branch that closes for lunch shows one line or two is to be decided"}, "ways": ["one line", "two lines"], "settledBy": "J0"}
+    ],
+    "jobs": [
+      {"id": "J0", "does": "ask him: one line or two over lunch", "kind": "decide", "for": ["O1"], "needs": [], "reads": [], "writes": [], "times": {"n": 1, "basis": "counted"}, "steps": 1, "exact": null, "from": null},
+      {"id": "J1", "does": "write the function that says whether a branch is open at a moment", "kind": "make", "for": ["E2", "J2"], "needs": [], "reads": ["branches/"], "writes": ["hours.js"], "times": {"n": 1, "basis": "counted"}, "steps": 15, "exact": null, "from": {"at": "S1:15", "quote": "Write the function"}},
+      {"id": "J2", "does": "put the hours on the branch pages, in the one function that makes them all", "kind": "make", "for": ["E1", "E2"], "needs": ["J1", "O1"], "reads": ["style.md", "render.js"], "writes": ["render.js"], "times": {"n": 1, "basis": "counted"}, "steps": 12, "exact": null, "from": {"at": "S1:16", "quote": "Put it on each branch page"}},
+      {"id": "J3", "does": "write the test of the hours and the holidays", "kind": "make", "for": ["E3"], "needs": ["J1"], "reads": ["branches/"], "writes": ["tests/hours.test.js"], "times": {"n": 1, "basis": "counted"}, "steps": 15, "exact": null, "from": {"at": "S1:11", "quote": "holds both on every branch"}},
+      {"id": "J4", "does": "read the five pages against the style", "kind": "check", "for": ["E1"], "needs": ["J2"], "reads": ["style.md", "render.js"], "writes": [], "times": {"n": 1, "basis": "counted"}, "steps": 10, "exact": null, "from": {"at": "S1:19", "quote": "Have every page looked at"}}
+    ],
+    "crew": [
+      {"id": "C0", "jobs": ["J0"], "by": "session", "count": 1, "carries": [], "after": []},
+      {"id": "C1", "jobs": ["J1", "J2", "J3"], "by": "subagent", "type": null, "model": "opus", "effort": "high", "count": 1, "carries": ["plan.md", "style.md"], "after": ["C0"]},
+      {"id": "C3", "jobs": ["J4"], "by": "subagent", "type": null, "model": "sonnet", "effort": "medium", "count": 1, "carries": [], "after": ["C1"]}
+    ],
+    "leftOut": ["the script: one reader sees all five pages, because one function makes them"]
+  }
+}

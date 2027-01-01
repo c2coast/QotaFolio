@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { providerFiles } from "./gen-providers.mjs";
+import { boardFiles } from "./gen-board.mjs";
 import { deckFiles } from "./gen-deck.mjs";
 import { FOUR, TOKENS, fail, looks, number, weight } from "./gen-shapes.mjs";
 
@@ -8,6 +9,7 @@ const read = (path) => readFileSync(new URL(path, root), "utf8");
 
 export const generated = [
   { path: "kit/design/Tokens.swift", source: TOKENS, make: () => tokensSwift(JSON.parse(read(TOKENS))) },
+  ...boardFiles,
   ...deckFiles,
   ...providerFiles,
 ];

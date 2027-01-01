@@ -1,0 +1,2157 @@
+{
+"about": "Anthropic's published cost per task by model and effort, read from the data embedded in its launch pages.",
+"anthropic_cost_by_effort": [
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus56",
+"effort": "low",
+"cost_usd_per_task": "1.2771",
+"score": "56.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus56",
+"effort": "med",
+"cost_usd_per_task": "1.3481",
+"score": "56.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus56",
+"effort": "high",
+"cost_usd_per_task": "1.8224",
+"score": "55.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus56",
+"effort": "xhigh",
+"cost_usd_per_task": "3.115",
+"score": "57.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus56",
+"effort": "max",
+"cost_usd_per_task": "12.6821",
+"score": "56.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet56",
+"effort": "low",
+"cost_usd_per_task": "0.4775",
+"score": "42.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet56",
+"effort": "med",
+"cost_usd_per_task": "0.5896",
+"score": "46.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet56",
+"effort": "high",
+"cost_usd_per_task": "0.9597",
+"score": "49.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet56",
+"effort": "xhigh",
+"cost_usd_per_task": "1.6076",
+"score": "52.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet56",
+"effort": "max",
+"cost_usd_per_task": "3.7906",
+"score": "52.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "0.7461",
+"score": "14.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "1.6993",
+"score": "31.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "2.423",
+"score": "36.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "5.1838",
+"score": "44.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "12.8661",
+"score": "47.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.2835",
+"score": "9.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.3666",
+"score": "15.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "0.7776",
+"score": "22.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "2.3102",
+"score": "36.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "14.5061",
+"score": "42.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "fable52",
+"effort": "low",
+"cost_usd_per_task": "2.0982",
+"score": "35.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "fable52",
+"effort": "med",
+"cost_usd_per_task": "2.4824",
+"score": "38.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "fable52",
+"effort": "high",
+"cost_usd_per_task": "6.7214",
+"score": "46.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "fable52",
+"effort": "xhigh",
+"cost_usd_per_task": "14.1875",
+"score": "50.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "FrontierCode 2.0",
+"series": "fable52",
+"effort": "max",
+"cost_usd_per_task": "44.703",
+"score": "48.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus56",
+"effort": "low",
+"cost_usd_per_task": "1.686",
+"score": "59"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus56",
+"effort": "med",
+"cost_usd_per_task": "1.913",
+"score": "59"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus56",
+"effort": "high",
+"cost_usd_per_task": "2.545",
+"score": "61"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus56",
+"effort": "xhigh",
+"cost_usd_per_task": "3.952",
+"score": "62"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus56",
+"effort": "max",
+"cost_usd_per_task": "12.395",
+"score": "65"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet56",
+"effort": "low",
+"cost_usd_per_task": "0.633",
+"score": "46"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet56",
+"effort": "med",
+"cost_usd_per_task": "0.846",
+"score": "49"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet56",
+"effort": "high",
+"cost_usd_per_task": "1.606",
+"score": "54"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet56",
+"effort": "xhigh",
+"cost_usd_per_task": "3.113",
+"score": "57"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet56",
+"effort": "max",
+"cost_usd_per_task": "8.159",
+"score": "59"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "1.16",
+"score": "32"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "2.91",
+"score": "45"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "4.17",
+"score": "48"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "7.4",
+"score": "54"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "12.22",
+"score": "55"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.63",
+"score": "23"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.94",
+"score": "28"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "1.98",
+"score": "38"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "4.96",
+"score": "46"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "12.25",
+"score": "52"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "fable52",
+"effort": "low",
+"cost_usd_per_task": "3.74",
+"score": "51"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "fable52",
+"effort": "med",
+"cost_usd_per_task": "4.61",
+"score": "54"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "fable52",
+"effort": "high",
+"cost_usd_per_task": "11.0",
+"score": "58"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "fable52",
+"effort": "xhigh",
+"cost_usd_per_task": "18.26",
+"score": "59"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Artificial Analysis Intelligence Index v5.1",
+"series": "fable52",
+"effort": "max",
+"cost_usd_per_task": "32.63",
+"score": "62"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus56",
+"effort": "low",
+"cost_usd_per_task": "0.151",
+"score": "45.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus56",
+"effort": "med",
+"cost_usd_per_task": "0.161",
+"score": "46.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus56",
+"effort": "high",
+"cost_usd_per_task": "0.201",
+"score": "47.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus56",
+"effort": "xhigh",
+"cost_usd_per_task": "0.299",
+"score": "49.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus56",
+"effort": "max",
+"cost_usd_per_task": "3.575",
+"score": "56.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet56",
+"effort": "low",
+"cost_usd_per_task": "0.087",
+"score": "35.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet56",
+"effort": "med",
+"cost_usd_per_task": "0.107",
+"score": "37.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet56",
+"effort": "high",
+"cost_usd_per_task": "0.165",
+"score": "39.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet56",
+"effort": "xhigh",
+"cost_usd_per_task": "0.258",
+"score": "41.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet56",
+"effort": "max",
+"cost_usd_per_task": "0.812",
+"score": "45.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "0.186",
+"score": "31.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "0.253",
+"score": "33.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "0.299",
+"score": "35.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "0.632",
+"score": "37.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "3.724",
+"score": "46.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.067",
+"score": "28.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.068",
+"score": "29.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "0.108",
+"score": "30.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "0.225",
+"score": "33.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "3.307",
+"score": "41.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "fable52",
+"effort": "low",
+"cost_usd_per_task": "0.343",
+"score": "36.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "fable52",
+"effort": "med",
+"cost_usd_per_task": "0.427",
+"score": "37.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "fable52",
+"effort": "high",
+"cost_usd_per_task": "0.765",
+"score": "42.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "fable52",
+"effort": "xhigh",
+"cost_usd_per_task": "2.248",
+"score": "49.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-6",
+"benchmark": "Computational materials science",
+"series": "fable52",
+"effort": "max",
+"cost_usd_per_task": "10.16",
+"score": "54.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "1.29",
+"score": "38.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "2.94",
+"score": "57.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "3.88",
+"score": "64.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "7.35",
+"score": "66.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "11.24",
+"score": "64.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "fable51",
+"effort": "low",
+"cost_usd_per_task": "5.7",
+"score": "40.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "fable51",
+"effort": "med",
+"cost_usd_per_task": "7.8",
+"score": "43.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "fable51",
+"effort": "high",
+"cost_usd_per_task": "10.5",
+"score": "49.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "fable51",
+"effort": "xhigh",
+"cost_usd_per_task": "15.8",
+"score": "51.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "fable51",
+"effort": "max",
+"cost_usd_per_task": "19.5",
+"score": "55.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus5",
+"effort": "low",
+"cost_usd_per_task": "4.25",
+"score": "28.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus5",
+"effort": "med",
+"cost_usd_per_task": "7",
+"score": "41.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus5",
+"effort": "high",
+"cost_usd_per_task": "10.64",
+"score": "47"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus5",
+"effort": "xhigh",
+"cost_usd_per_task": "13.48",
+"score": "50.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus5",
+"effort": "max",
+"cost_usd_per_task": "15.83",
+"score": "52.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "0.4036",
+"score": "47.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "0.8016",
+"score": "54.64"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "1.0896",
+"score": "53.99"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "2.2545",
+"score": "51.42"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "6.191",
+"score": "54.43"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "fable51",
+"effort": "low",
+"cost_usd_per_task": "2.4665",
+"score": "52.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "fable51",
+"effort": "med",
+"cost_usd_per_task": "3.2845",
+"score": "50.91"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "fable51",
+"effort": "high",
+"cost_usd_per_task": "5.2741",
+"score": "50.34"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "fable51",
+"effort": "xhigh",
+"cost_usd_per_task": "9.2739",
+"score": "48.73"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "fable51",
+"effort": "max",
+"cost_usd_per_task": "12.8218",
+"score": "50.28"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus5",
+"effort": "low",
+"cost_usd_per_task": "2.6415",
+"score": "41.95"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus5",
+"effort": "med",
+"cost_usd_per_task": "4.6066",
+"score": "53.38"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus5",
+"effort": "high",
+"cost_usd_per_task": "7.615",
+"score": "47.99"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus5",
+"effort": "xhigh",
+"cost_usd_per_task": "8.9885",
+"score": "43.65"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus5",
+"effort": "max",
+"cost_usd_per_task": "12.2814",
+"score": "48.04"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "1.18",
+"score": "43.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "2.9",
+"score": "52.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "3.97",
+"score": "56"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "6.99",
+"score": "56"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "13.43",
+"score": "57.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "fable51",
+"effort": "low",
+"cost_usd_per_task": "5.44",
+"score": "45.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "fable51",
+"effort": "med",
+"cost_usd_per_task": "7.05",
+"score": "46.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "fable51",
+"effort": "high",
+"cost_usd_per_task": "9.08",
+"score": "49.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "fable51",
+"effort": "xhigh",
+"cost_usd_per_task": "13.01",
+"score": "51.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "fable51",
+"effort": "max",
+"cost_usd_per_task": "17.28",
+"score": "51.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus5",
+"effort": "low",
+"cost_usd_per_task": "4.87",
+"score": "40.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus5",
+"effort": "med",
+"cost_usd_per_task": "6.94",
+"score": "43.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus5",
+"effort": "high",
+"cost_usd_per_task": "9",
+"score": "44.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus5",
+"effort": "xhigh",
+"cost_usd_per_task": "11.43",
+"score": "46.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus5",
+"effort": "max",
+"cost_usd_per_task": "11.95",
+"score": "46.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "0.2137",
+"score": "1224"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "0.8563",
+"score": "1576"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "1.5424",
+"score": "1692"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "4.2104",
+"score": "1820"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "8.9154",
+"score": "1846"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "fable51",
+"effort": "low",
+"cost_usd_per_task": "1.4147",
+"score": "1450"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "fable51",
+"effort": "med",
+"cost_usd_per_task": "2.1682",
+"score": "1536"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "fable51",
+"effort": "high",
+"cost_usd_per_task": "3.4287",
+"score": "1617"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "fable51",
+"effort": "xhigh",
+"cost_usd_per_task": "7.0862",
+"score": "1721"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "fable51",
+"effort": "max",
+"cost_usd_per_task": "9.5863",
+"score": "1735"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus5",
+"effort": "low",
+"cost_usd_per_task": "0.5817",
+"score": "1294"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus5",
+"effort": "med",
+"cost_usd_per_task": "1.3639",
+"score": "1476"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus5",
+"effort": "high",
+"cost_usd_per_task": "3.0266",
+"score": "1581"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus5",
+"effort": "xhigh",
+"cost_usd_per_task": "4.962",
+"score": "1676"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "opus5",
+"effort": "max",
+"cost_usd_per_task": "6.7647",
+"score": "1708"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "0.5",
+"score": "23.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "0.64",
+"score": "28.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "0.7",
+"score": "32"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "0.86",
+"score": "34.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "1.37",
+"score": "40"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus5",
+"effort": "low",
+"cost_usd_per_task": "0.75",
+"score": "20.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus5",
+"effort": "med",
+"cost_usd_per_task": "0.89",
+"score": "23.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus5",
+"effort": "high",
+"cost_usd_per_task": "1.03",
+"score": "20.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus5",
+"effort": "xhigh",
+"cost_usd_per_task": "1.15",
+"score": "25.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "AutomationBench",
+"series": "opus5",
+"effort": "max",
+"cost_usd_per_task": "1.27",
+"score": "26.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "1.2",
+"score": "31.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "11.2",
+"score": "62.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "16.88",
+"score": "67.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "29.06",
+"score": "71.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "37.92",
+"score": "72.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "fable51",
+"effort": "low",
+"cost_usd_per_task": "23.25",
+"score": "63.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "fable51",
+"effort": "med",
+"cost_usd_per_task": "27.41",
+"score": "64.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "fable51",
+"effort": "high",
+"cost_usd_per_task": "33.62",
+"score": "66.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "fable51",
+"effort": "xhigh",
+"cost_usd_per_task": "42.81",
+"score": "67.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "fable51",
+"effort": "max",
+"cost_usd_per_task": "49.02",
+"score": "68.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus5",
+"effort": "low",
+"cost_usd_per_task": "10.65",
+"score": "50.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus5",
+"effort": "med",
+"cost_usd_per_task": "23.97",
+"score": "58.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus5",
+"effort": "high",
+"cost_usd_per_task": "43.49",
+"score": "64.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus5",
+"effort": "xhigh",
+"cost_usd_per_task": "53.84",
+"score": "67"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-opus-5-5",
+"benchmark": "WANDR",
+"series": "opus5",
+"effort": "max",
+"cost_usd_per_task": "61.62",
+"score": "67.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.7572",
+"score": "20"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.8347",
+"score": "28.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "1.9401",
+"score": "43"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "5.298",
+"score": "61.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "12.5406",
+"score": "70.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "1.2911",
+"score": "38.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "2.9365",
+"score": "57.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "3.8843",
+"score": "64.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "7.3534",
+"score": "66.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "11.2418",
+"score": "64.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet5",
+"effort": "low",
+"cost_usd_per_task": "3.7767",
+"score": "3.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet5",
+"effort": "med",
+"cost_usd_per_task": "4.829",
+"score": "4.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet5",
+"effort": "high",
+"cost_usd_per_task": "8.1997",
+"score": "4.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet5",
+"effort": "xhigh",
+"cost_usd_per_task": "9.9546",
+"score": "7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet5",
+"effort": "max",
+"cost_usd_per_task": "11.6228",
+"score": "10.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.194",
+"score": "29.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.2364",
+"score": "36.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "0.4175",
+"score": "49.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "1.5881",
+"score": "52.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "20.7818",
+"score": "46.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "0.4039",
+"score": "47.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "0.8021",
+"score": "54.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "1.0901",
+"score": "54"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "2.25",
+"score": "51.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "6.1918",
+"score": "54.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet5",
+"effort": "low",
+"cost_usd_per_task": "2.39",
+"score": "28.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet5",
+"effort": "med",
+"cost_usd_per_task": "3.81",
+"score": "35.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet5",
+"effort": "high",
+"cost_usd_per_task": "6.1",
+"score": "39.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet5",
+"effort": "xhigh",
+"cost_usd_per_task": "10.07",
+"score": "42.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "FrontierCode v1.1, main set",
+"series": "sonnet5",
+"effort": "max",
+"cost_usd_per_task": "17.12",
+"score": "42.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.5",
+"score": "35.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.7",
+"score": "39.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "1.67",
+"score": "47.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "3.88",
+"score": "53.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "9.67",
+"score": "55.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "1.17",
+"score": "43.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "2.91",
+"score": "52.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "3.97",
+"score": "56"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "6.98",
+"score": "56"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "13.43",
+"score": "57.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet5",
+"effort": "low",
+"cost_usd_per_task": "1.39",
+"score": "24.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet5",
+"effort": "med",
+"cost_usd_per_task": "2.31",
+"score": "28"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet5",
+"effort": "high",
+"cost_usd_per_task": "3.48",
+"score": "30.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet5",
+"effort": "xhigh",
+"cost_usd_per_task": "4.55",
+"score": "32"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "CursorBench 4.0",
+"series": "sonnet5",
+"effort": "max",
+"cost_usd_per_task": "7.17",
+"score": "34.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.8685",
+"score": "1264"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "1.6431",
+"score": "1461"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "3.9546",
+"score": "1634"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "9.6309",
+"score": "1746"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "29.194",
+"score": "1811"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "opus55",
+"effort": "low",
+"cost_usd_per_task": "1.1528",
+"score": "1285"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "opus55",
+"effort": "med",
+"cost_usd_per_task": "4.3982",
+"score": "1642"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "opus55",
+"effort": "high",
+"cost_usd_per_task": "6.2708",
+"score": "1705"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "opus55",
+"effort": "xhigh",
+"cost_usd_per_task": "12.2662",
+"score": "1780"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "opus55",
+"effort": "max",
+"cost_usd_per_task": "21.046",
+"score": "1822"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet5",
+"effort": "low",
+"cost_usd_per_task": "0.8175",
+"score": "923"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet5",
+"effort": "med",
+"cost_usd_per_task": "1.7322",
+"score": "1056"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet5",
+"effort": "high",
+"cost_usd_per_task": "3.7647",
+"score": "1177"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet5",
+"effort": "xhigh",
+"cost_usd_per_task": "7.5572",
+"score": "1274"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-sonnet-5-5",
+"benchmark": "AA-Briefcase v1.1",
+"series": "sonnet5",
+"effort": "max",
+"cost_usd_per_task": "14.4292",
+"score": "1359"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "haiku55",
+"effort": "low",
+"cost_usd_per_task": "0.0695",
+"score": "42.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "haiku55",
+"effort": "med",
+"cost_usd_per_task": "0.1257",
+"score": "53.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "haiku55",
+"effort": "high",
+"cost_usd_per_task": "0.1827",
+"score": "61.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "haiku55",
+"effort": "xhigh",
+"cost_usd_per_task": "0.2792",
+"score": "67.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "haiku55",
+"effort": "max",
+"cost_usd_per_task": "0.6111",
+"score": "72.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "haiku45",
+"effort": "max",
+"cost_usd_per_task": "1.45",
+"score": "15.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.6811",
+"score": "57.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.9327",
+"score": "66.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "1.3842",
+"score": "73.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "2.223",
+"score": "81.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "OSWorld 2.1 (offline subset)",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "5.7328",
+"score": "83.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "haiku55",
+"effort": "low",
+"cost_usd_per_task": "0.01167",
+"score": "1125"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "haiku55",
+"effort": "med",
+"cost_usd_per_task": "0.03042",
+"score": "1277"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "haiku55",
+"effort": "high",
+"cost_usd_per_task": "0.08938",
+"score": "1420"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "haiku55",
+"effort": "xhigh",
+"cost_usd_per_task": "0.26725",
+"score": "1513"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "haiku55",
+"effort": "max",
+"cost_usd_per_task": "0.86593",
+"score": "1620"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "haiku45",
+"effort": "max",
+"cost_usd_per_task": "0.24",
+"score": "735"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.2235",
+"score": "1179"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.2693",
+"score": "1324"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "0.618",
+"score": "1551"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "1.8834",
+"score": "1731"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "GDPval-AA v2.1",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "6.7776",
+"score": "1840"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "haiku55",
+"effort": "low",
+"cost_usd_per_task": "0.00334",
+"score": "30.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "haiku55",
+"effort": "med",
+"cost_usd_per_task": "0.00693",
+"score": "35.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "haiku55",
+"effort": "high",
+"cost_usd_per_task": "0.02043",
+"score": "39.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "haiku55",
+"effort": "xhigh",
+"cost_usd_per_task": "0.06452",
+"score": "44.1"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "haiku55",
+"effort": "max",
+"cost_usd_per_task": "0.21367",
+"score": "45.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "haiku45",
+"effort": "max",
+"cost_usd_per_task": "0.09348",
+"score": "10.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.02879",
+"score": "41.4"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.03326",
+"score": "43.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "0.07677",
+"score": "47.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "0.20138",
+"score": "53.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Humanity\u2019s Last Exam (no tools)",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "0.89469",
+"score": "56.9"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "haiku55",
+"effort": "low",
+"cost_usd_per_task": "0.424",
+"score": "12.7"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "haiku55",
+"effort": "med",
+"cost_usd_per_task": "0.6798",
+"score": "20.3"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "haiku55",
+"effort": "high",
+"cost_usd_per_task": "1.0372",
+"score": "24.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "haiku55",
+"effort": "xhigh",
+"cost_usd_per_task": "1.7545",
+"score": "31.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "haiku55",
+"effort": "max",
+"cost_usd_per_task": "2.6433",
+"score": "39.2"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "haiku45",
+"effort": "max",
+"cost_usd_per_task": "0.7913",
+"score": "0.0"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "low",
+"cost_usd_per_task": "0.6205",
+"score": "20"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "med",
+"cost_usd_per_task": "0.6796",
+"score": "28.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "high",
+"cost_usd_per_task": "1.462",
+"score": "43"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "xhigh",
+"cost_usd_per_task": "4.3352",
+"score": "61.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55",
+"effort": "max",
+"cost_usd_per_task": "10.4421",
+"score": "70.6"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55old",
+"effort": "low",
+"cost_usd_per_task": "0.7903",
+"score": "20"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55old",
+"effort": "med",
+"cost_usd_per_task": "0.8615",
+"score": "28.8"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55old",
+"effort": "high",
+"cost_usd_per_task": "1.9668",
+"score": "43"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55old",
+"effort": "xhigh",
+"cost_usd_per_task": "5.8308",
+"score": "61.5"
+},
+{
+"source_page": "https://www.anthropic.com/news/claude-haiku-5-5",
+"benchmark": "Terminal-Bench 4.0",
+"series": "sonnet55old",
+"effort": "max",
+"cost_usd_per_task": "14.1511",
+"score": "70.6"
+}
+]
+}

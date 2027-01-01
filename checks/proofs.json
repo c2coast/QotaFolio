@@ -7,6 +7,11 @@
       "proof": "Run `make test`. It builds the app unsigned, runs every Swift test and starts each tool it builds, in minutes. It ends with `test: pass` or `test: fail`."
     },
     {
+      "changed": "The drawing board: a machine of it, its data, or its host in `qota`",
+      "paths": ["board/", "app/board/", "app/accounts/StoredBoard.swift", "kit/engine/estimates/BoardRecord.swift", "tools/gen-board.mjs", "tools/tests/test-board.sh", "tools/tests/hostile/"],
+      "proof": "After a change to a module or to the vendored data run `tools/gen`, and commit both. `make check` holds a case worked by hand for each machine, and `node board/cli.mjs <verb> < call.json` runs one call in a moment. Then run `tools/tests/test-board.sh`, which ends with `board: pass` or `board: fail`: it holds that a built `qota` prints what Node prints, and that no script of a stranger gets out, hangs the command or fills the memory. Last, copy `board/example/` into a folder under `/private/tmp`, make its five calls there with the built `qota` and with `HOME` and `CFFIXED_USER_HOME` set to that folder, because the page in `say.json` holds the figures of somebody with no record, and read each page as somebody who has nothing else. Never run a built `qota board` on a path under the home folder: macOS would ask the person."
+    },
+    {
       "changed": "The forecast or its sentences",
       "paths": ["kit/engine/forecast/", "kit/engine/week/", "tools/forecast"],
       "proof": "Run `tools/forecast`, which prints every poll's verdict on the frozen record, and the score."
