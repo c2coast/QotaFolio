@@ -6,8 +6,7 @@ import Testing
 
 /// The store's fourth migration: what Claude Code work cost, and each agent that finished. Dollars are only
 /// ever added, and an agent's row only ever grows, so two writes in either order leave the same rows.
-/// Version 1.4.0 still opens a store that holds the tables, and a store opened to read only is not
-/// migrated. Each expected value is worked by hand, from amounts that a double holds exactly.
+/// A store opened to read only is not migrated. Each expected value is worked by hand, from amounts that a double holds exactly.
 @Suite("The store and what Claude Code work cost")
 struct SpendStoreTests {
     /// 29,400,000 whole minutes since 1970.
@@ -36,7 +35,7 @@ struct SpendStoreTests {
         }
     }
 
-    func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
+    func fresh() throws -> Recorder { try Recorder(file: try Stores.new()) }
 
     func run(_ agent: String, effort: String?, end: TimeInterval, usd: Double, model: String = "claude-opus-5-5") -> AgentRun {
         AgentRun(agent: agent, model: model, effort: effort, startedAt: t, endedAt: t + end, dollars: usd)
@@ -112,42 +111,9 @@ struct SpendStoreTests {
         #expect(try await runs(recorder) == [])
     }
 
-    @Test("Version 1.4.0 opens a store with the fourth migration, rewrites its accounts, and the rows are still there")
-    func goingBack() async throws {
-        let file = try LegacyFolder().store
-        let recorder = try Recorder(file: file)
-        try await recorder.add(Spent(at: t, week: week, dollars: ["claude-opus-5-5": 0.5], finished: [run("a1", effort: "high", end: 100, usd: 1.5)]))
-        try recorder.close()
-
-        // 1.4.0's migrator registers the first migration alone, and its catalog writes the account table whole.
-        let old = {
-            var migrator = DatabaseMigrator()
-            migrator.registerMigration("1") { _ in Issue.record("1.4.0 ran the first migration again") }
-            return migrator
-        }()
-        let pool = try DatabasePool(path: file.path)
-        try old.migrate(pool)
-        try await pool.write { db in
-            #expect(try old.hasCompletedMigrations(db))
-            try db.execute(sql: """
-                DELETE FROM account;
-                INSERT INTO account (id, provider, name, position, status) VALUES ('00000000-0000-4000-8000-00000000000A', 'anthropic', 'Office', 0, 'connected');
-                UPDATE store SET heldAccounts = 1;
-                """)
-        }
-        try pool.close()
-
-        let back = try Recorder(file: file)
-        #expect(try await spend(back) == [SpendRow(minute: minute, week: weekSeconds, model: "claude-opus-5-5", usd: 0.5)])
-        #expect(try await runs(back) == [RunRow(agent: "a1", model: "claude-opus-5-5", effort: "high", startedAt: 1_764_000_000, endedAt: 1_764_000_100, usd: 1.5)])
-        try await back.add(Spent(at: t, week: week, dollars: ["claude-opus-5-5": 0.25], finished: []))
-        #expect(try await spend(back).map(\.usd) == [0.75])
-        try back.close()
-    }
-
     @Test("A store at the third migration opened to read only is not migrated")
     func readingOnlyIsNotMigrated() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "3")
         try pool.close()

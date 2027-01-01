@@ -64,7 +64,7 @@ public struct SentReading: Hashable, Sendable {
     }
 
     /// The reading as the Engine reads it. Each percent is held in hundredths and clamped to 0 to
-    /// 100, as version 1.0.0 wrote its trace, and each reset is to the minute.
+    /// 100, and each reset is to the minute.
     public var reading: Reading {
         Reading(account: account, at: at, limits: limits.map { limit in
             let hundredths = limit.used.isFinite ? Int(max(0, min(10_000, (limit.used * 100).rounded()))) : 0

@@ -34,7 +34,6 @@ extension AppEdges {
             alertCenter: PrintingAlertCenter(say: say),
             launchAtLogin: StageLoginItem(),
             updates: updates(environment: environment),
-            legacyFiles: .recorded(stage.recording.legacyFiles),
             claudeHome: claudeHome(identity: identity, environment: environment)
         )
         edges.photography = photography

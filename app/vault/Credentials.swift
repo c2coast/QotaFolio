@@ -72,8 +72,8 @@ public nonisolated struct ValidAccessToken: Sendable, CustomStringConvertible {
 /// The shape of a provider's sign-in in the vault, as its folder's `provider.json` says it: the key under which an
 /// envelope keeps when the access token runs out, whether every grant says so, the key under which it keeps the
 /// provider's own id for the account when the grant carries one, and how long a sign-in goes before the vault
-/// refreshes it whatever its access token says. An envelope's keys never change once one holds them, so that
-/// version 1.4.0 reads what a later build writes.
+/// refreshes it whatever its access token says. An envelope's keys never change once one holds them, because the
+/// sign-ins that a Mac keeps are read by them.
 public nonisolated struct TokenShape: Sendable, Equatable {
   public let expiryKey: String
   public let alwaysExpires: Bool

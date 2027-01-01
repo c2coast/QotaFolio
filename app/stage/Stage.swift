@@ -69,13 +69,18 @@ public nonisolated final class Stage: Sendable {
         try FileManager.default.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
         let recorder = try Recorder(file: store)
         defer { try? recorder.close() }
-        // A recording with no account is a store that never held one, as on a first launch: an empty
-        // list would be one whose accounts were all removed.
-        guard !recording.accounts.isEmpty else { return }
-        try await recorder.setAccounts(recording.accounts.enumerated().map { order, account in
+        var accounts = recording.accounts.enumerated().map { order, account in
             Kit.Account(id: id(recording, account), provider: account.provider,
                         name: account.name, order: order, status: .connected, identity: nil)
-        })
+        }
+        if recording.listIsUnreadable {
+            accounts.append(Kit.Account(id: AccountID("no UUID"), provider: .anthropic, name: "Damaged", order: accounts.count,
+                                        status: .connected, identity: nil))
+        }
+        // A recording with no account is a store that never held one, as on a first launch: an empty
+        // list would be one whose accounts were all removed.
+        guard !accounts.isEmpty else { return }
+        try await recorder.setAccounts(accounts)
         for account in recording.accounts {
             for reading in account.history {
                 try await recorder.record(Asking(account: id(recording, account), at: reading.at, trigger: .scheduled,

@@ -165,8 +165,8 @@ Client (ChatGPT · Team), read just now
 
 "Runs out around" and "lasts with about N% left" are forecasts at the account's present pace: when the limit would be used up, or how much of it would still be left when it resets. They move when the pace does. A row named for a model, such as Fable, counts that model's use alone, and a session is the provider's short window of a few hours.
 
-# empty: the store never held an account. unreadable: the migration from 1.0.0 failed, so the store
-# cannot say which accounts there are.
+# empty: the store never held an account. unreadable: the store holds an account under an id that the
+# app does not write, so it cannot say which accounts there are.
 
 == empty
 exit: missing

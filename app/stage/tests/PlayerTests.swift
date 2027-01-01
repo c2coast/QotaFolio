@@ -57,7 +57,7 @@ struct PlayerTests {
         work = Recording.Account(name: work.name, provider: work.provider, hidden: false, signIn: work.signIn, history: [],
                                  answers: work.answers.merging([.anthropicToken: [.reply(status: 200, headers: [:], body: Data(rotation.utf8))]]) { $1 })
         let player = Player(recording: Recording(name: "rotation", moment: Script.moment, zone: Script.zone, accounts: [work], unnamedSignIns: [],
-                                                      legacyFiles: Script.noFiles, signInAnswers: [:]),
+                                                      listIsUnreadable: false, signInAnswers: [:]),
                             say: { _ in })
         var refresh = URLRequest(url: URL(string: "https://platform.claude.com/v1/oauth/token")!)
         refresh.httpMethod = "POST"
@@ -72,8 +72,6 @@ enum Script {
     /// Thu 26 Nov 2026 19:05 UTC: 9,460 days, 19 hours and 5 minutes after 1 January 2001.
     static let moment = Date(timeIntervalSinceReferenceDate: 817_412_700)
     static let zone = TimeZone(identifier: "America/New_York")!
-    /// A folder of 1.0.0's files that is not there: a Mac 1.0.0 never ran on.
-    static let noFiles = Scratch.place("no-legacy-files")
 
     static func reply(_ text: String) -> Player.Answer {
         .reply(status: 200, headers: [:], body: Data(text.utf8))
@@ -88,7 +86,7 @@ enum Script {
 
     static func two(work: [Player.Answer], home: [Player.Answer], signIn: [ProviderTransportEndpoint: [Player.Answer]] = [:]) -> Recording {
         Recording(name: "script", moment: moment, zone: zone, accounts: [account("work", work), account("home", home)], unnamedSignIns: [],
-                  legacyFiles: noFiles, signInAnswers: signIn)
+                  listIsUnreadable: false, signInAnswers: signIn)
     }
 
     static func usage(token: String) -> URLRequest {

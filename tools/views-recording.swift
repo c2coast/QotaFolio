@@ -39,7 +39,7 @@ import Synchronization
         // quarter of a second to more than one, and the edges of the graph's lines came out a step or two in 255 off.
         let now: @Sendable () -> Date = { [moment = stage.recording.moment] in moment }
         let network = ProviderEndpointGuard(underlying: stage.player, log: Unheard())
-        let record = await UsageRecord.opened(store: file, legacy: .recorded(stage.recording.legacyFiles), now: now,
+        let record = await UsageRecord.opened(store: file, now: now,
                                               log: Logger(subsystem: AppIdentity.current.bundleID, category: "history"))
         let catalog = AccountCatalog(recorder: record?.recorder)
         let vault = QotaFolioTokenVault(itemStore: stage.itemStore, transport: network, now: now, sink: catalog, log: nil, revokers: [:])

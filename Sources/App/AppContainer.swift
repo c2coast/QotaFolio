@@ -90,12 +90,10 @@ final class AppContainer {
         // the edges that reach the network and the login Keychain.
         if let lane = Lane.name(of: AppIdentity.current.bundleID) {
             let edges = await AppEdges.stage(lane: lane, identity: .current, environment: ProcessInfo.processInfo.environment)
-            carryLegacySettings(identity: .current)
             return AppContainer(runtime: await ProductionAppRuntime.make(on: edges, log: ProductionRedactingLogger()),
                                 deckReport: edges.photography?.deckReport)
         }
         #endif
-        carryLegacySettings(identity: .current)
         keepCommandLink(identity: .current)
         return AppContainer(runtime: await ProductionAppRuntime.make())
     }
@@ -104,22 +102,6 @@ final class AppContainer {
     private static func keepCommandLink(identity: AppIdentity) {
         let kept = CommandLink.keep(app: Bundle.main.bundleURL, identity: identity, home: .homeDirectory)
         Logger(subsystem: identity.bundleID, category: "link").notice("~/.local/bin/qota: \(String(describing: kept), privacy: .public)")
-    }
-
-    /// Carries version 1.0.0's settings into the home domain before anything reads a setting or Sparkle
-    /// starts. A carry that cannot read the old file writes nothing, and the next launch tries again.
-    private static func carryLegacySettings(identity: AppIdentity) {
-        let log = Logger(subsystem: identity.bundleID, category: "settings")
-        let file = identity.legacyPreferencesFile(home: .homeDirectory)
-        do {
-            if let keys = try LegacySettings.carry(from: file, into: .standard, domain: identity.preferencesDomain) {
-                log.notice("The settings of 1.0.0 are carried: the home domain holds \(keys, privacy: .public) keys.")
-            }
-        } catch {
-            // The domain and the code say why, and leave the path, with the user's name in it, out of the log.
-            let reason = error as NSError
-            log.error("The settings of 1.0.0 could not be read, and nothing was carried: \(reason.domain, privacy: .public) \(reason.code, privacy: .public)")
-        }
     }
 
     var ordinaryTerminationIsAllowed: Bool {

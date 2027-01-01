@@ -1,7 +1,7 @@
-# A Mac the app has never run on, on Thu 26 Nov 2026 at 14:05 in London: no account, no sign-in and
-# no files of 1.0.0. The store never held an account, so the list is missing, and the Keychain holds
-# nothing it does not name, so there is no advisory and no card. The panel is the empty state, and the
-# strip says there is no account.
+# A Mac the app has never run on, on Thu 26 Nov 2026 at 14:05 in London: no account and no sign-in.
+# The store never held an account, so the list is missing, and the Keychain holds nothing it does not
+# name, so there is no advisory and no card. The panel is the empty state, and the strip says there is
+# no account.
 #
 # The rest is a drive. Its sign-in answers are here, and a person, or a script, plays them:
 #

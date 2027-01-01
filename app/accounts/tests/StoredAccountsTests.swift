@@ -29,7 +29,7 @@ struct StoredAccountsTests {
 
     @Test("A store that never held an account is missing, and one whose accounts were all removed is loaded and empty")
     func missingAndEmptied() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         #expect(await Self.loaded(recorder) == (.missing, []))
         try await recorder.setAccounts([])
         #expect(await Self.loaded(recorder) == (.loaded, []))
@@ -37,7 +37,7 @@ struct StoredAccountsTests {
 
     @Test("A store's accounts load whole, each with its id, its sign-in named from the id, its place and its status")
     func loadedWhole() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.setAccounts([
             Self.kept(Self.home, "Home", order: 7, status: .needsSignIn(failedRevision: Self.revision)),
             Self.kept(Self.work, "Work", order: 3),
@@ -54,28 +54,10 @@ struct StoredAccountsTests {
         ])
     }
 
-    @Test("A migration from 1.0.0 that failed leaves the accounts unreadable, never loaded and never missing")
-    func failedMigration() async throws {
-        let folder = try LegacyFolder()
-        try folder.write("catalog.json", Data("not a catalog".utf8))
-        let recorder = try Recorder(file: folder.store)
-        await #expect(throws: (any Error).self) { try await recorder.migrate(from: [folder.folder], at: .distantPast) }
-        #expect(await Self.loaded(recorder) == (.unreadable, []))
-    }
-
-    @Test("A migration from 1.0.0 that began and never ended leaves the accounts unreadable, never loaded and never missing")
-    func unfinishedMigration() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
-        // What a run leaves when the app stops inside it: the row it wrote before it began, with no outcome.
-        try await recorder.db.write { try $0.execute(sql: "INSERT INTO migration (at, folders) VALUES (0, '[]')") }
-        #expect(try await recorder.migrations().map(\.outcome) == [.unfinished])
-        #expect(await Self.loaded(recorder) == (.unreadable, []))
-    }
-
     @Test("A store that did not open, or that holds an id not written as the app writes one, is unreadable")
     func noStoreAndAForeignID() async throws {
         #expect(await Self.loaded(nil) == (.unreadable, []))
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home.lowercased(), "Home", order: 1)])
         #expect(await Self.loaded(recorder) == (.unreadable, []))
     }
@@ -83,7 +65,7 @@ struct StoredAccountsTests {
     @Test("A store whose refused revision is not written as the app writes one is unreadable")
     func aForeignRevision() async throws {
         for revision in ["not-a-revision", Self.revision.lowercased()] {
-            let recorder = try Recorder(file: try LegacyFolder().store)
+            let recorder = try Recorder(file: try Stores.new())
             try await recorder.setAccounts([
                 Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1, status: .needsSignIn(failedRevision: revision)),
             ])
@@ -97,7 +79,7 @@ struct StoredAccountsTests {
     /// sweep would delete it; so the list is unreadable and the sweep only counts.
     @Test("A store that holds an account of a provider no folder names is unreadable, never loaded without it")
     func aProviderThisBuildDoesNotKnow() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1)])
         let foreign = "UPDATE account SET provider = 'a-later-provider' WHERE id = '\(Self.home)'"
         try await recorder.db.write { try $0.execute(sql: foreign) }
@@ -107,7 +89,7 @@ struct StoredAccountsTests {
     @Test("An account read back and written again keeps its id and its refused revision, letter for letter")
     func idsKeepTheirCase() async throws {
         let account = Self.kept(Self.home, "Home", order: 0, status: .needsSignIn(failedRevision: Self.revision))
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.setAccounts([account])
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
@@ -123,12 +105,12 @@ struct StoredAccountsTests {
 
     @Test("A hidden id kept in lower case hides the store's account kept in upper case, and the others keep their order")
     func hiddenMeetAsUUIDs() async throws {
-        let folder = try LegacyFolder()
-        let recorder = try Recorder(file: folder.store)
+        let store = try Stores.new()
+        let recorder = try Recorder(file: store)
         try await recorder.setAccounts([
             Self.kept(Self.work, "Work", order: 2), Self.kept(Self.home, "Home", order: 1), Self.kept(Self.studio, "Studio", order: 0),
         ])
-        let kept = try await StoredUsage(readingOnly: folder.store, workSince: nil)
+        let kept = try await StoredUsage(readingOnly: store, workSince: nil)
         let hidden = HiddenAccounts.ids(stored: [Self.home.lowercased()])
         #expect(kept.visible(hiding: hidden).map(\.name) == ["Studio", "Work"])
         #expect(kept.hidden(hidden).map(\.name) == ["Home"])
@@ -137,17 +119,17 @@ struct StoredAccountsTests {
     /// The board reads JSON, and prices with everybody's rates where there is no store.
     @Test("The board is given the person's agents and the accounts he sees, and nothing where there is no store")
     func boardRecord() async throws {
-        let folder = try LegacyFolder(), now = Date(timeIntervalSince1970: 1_764_763_200)
+        let store = try Stores.new(), now = Date(timeIntervalSince1970: 1_764_763_200)
         let words = TimeWords(timeZone: try #require(TimeZone(identifier: "UTC")), now: now), hidden: Set = [AccountID(Self.home)]
-        #expect(await StoredBoard(readingOnly: folder.store, hiding: hidden, sessionWeek: nil, words: words) == nil)
-        let recorder = try Recorder(file: folder.store)
+        #expect(await StoredBoard(readingOnly: store, hiding: hidden, sessionWeek: nil, words: words) == nil)
+        let recorder = try Recorder(file: store)
         try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1)])
         try await recorder.add(Spent(at: now, week: nil, dollars: [:], finished: [], runs: [Run(
             turn: "t1", agent: "a1", conversation: "c1", parent: "c1", kind: .subagent, type: nil, workflow: nil, background: nil, opened: .launch, whole: true,
             model: "claude-opus-5-6", effort: "high", startedAt: now - 60, endedAt: now, outcome: .answer, requests: 2, first: 1_000, last: 3_000,
             tokens: Run.Tokens(input: 1, written5m: 2, written1h: 0, read: 4, output: 5), steps: 1, firstRead: 500, lastOutput: 3,
             answerChars: 9, parentAtStart: nil, parentAtEnd: nil, briefChars: 10)]))
-        let board = try #require(await StoredBoard(readingOnly: folder.store, hiding: hidden, sessionWeek: nil, words: words))
+        let board = try #require(await StoredBoard(readingOnly: store, hiding: hidden, sessionWeek: nil, words: words))
         struct Given: Decodable {
             struct Agent: Decodable { let model: String, steps: Int }
             struct Week: Decodable { let of: String, opus: Double? }
@@ -163,7 +145,7 @@ struct StoredAccountsTests {
     /// Two accounts at one place can only come from the store, which reads them in the order of their ids' text.
     @Test("Two accounts the store holds at one place load in the order of their ids")
     func equalInOrder() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.setAccounts([
             Self.kept(Self.studio, "Studio", order: 1), Self.kept(Self.home, "Home", order: 1), Self.kept(Self.work, "Work", order: 1),
         ])
@@ -173,7 +155,7 @@ struct StoredAccountsTests {
     /// `qfv id` prints an account's id in lower case, and the verify skill's recipes press the buttons by it.
     @Test("Each button of an account is found by the account's id in lower case")
     func identifiersInLowerCase() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.setAccounts([Self.kept(Self.home, "Home", order: 0)])
         let home = try #require(await Self.loaded(recorder).1.first).id
         #expect(AXIdentifiers.accountSummary(home) == "qotafolio.account.00000000-0000-4000-8000-00000000000b.summary")

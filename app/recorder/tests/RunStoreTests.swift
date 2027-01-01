@@ -10,7 +10,7 @@ import Testing
 struct RunStoreTests {
     let t = Date(timeIntervalSince1970: 1_764_000_000)
 
-    func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
+    func fresh() throws -> Recorder { try Recorder(file: try Stores.new()) }
 
     func run(_ turn: String, whole: Bool = true, from start: TimeInterval = 0, to end: TimeInterval, outcome: Run.Outcome? = nil, requests: Int, output: Int = 100,
              parent: String? = "c1", type: String? = nil, answerChars: Int? = nil, parentAtStart: Int? = nil, briefChars: Int? = nil, steps: Int? = nil,
@@ -95,12 +95,12 @@ struct RunStoreTests {
 
     @Test("An agent type is kept without the email address in it, and cut at 100 characters")
     func typeWithAnAddress() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.add(spent([run("t1", to: 1, requests: 1, type: "reviewer for person@example.com"), run("t2", to: 2, requests: 1, type: String(repeating: "x", count: 101))]))
         #expect(try await recorder.runs(since: t).map(\.type) == ["reviewer for [email removed]", String(repeating: "x", count: 100)])
         try recorder.close()
-        #expect(try !AddressTests.holdsAddress(file))
+        #expect(try !RewriteTests.holds(file, "person@example.com"))
     }
 
     @Test("A word that a later build wrote reads as unknown, and the row still reads")
@@ -114,9 +114,9 @@ struct RunStoreTests {
 
     // MARK: - The migration
 
-    /// Every table but GRDB's own list of migrations, and every index but the one an opening makes, with its rows as text.
+    /// Every table but GRDB's own list of migrations, and every index, with its rows as text.
     static func contents(_ db: Database) throws -> [String: [String]] {
-        let names = try String.fetchAll(db, sql: "SELECT name FROM sqlite_schema WHERE name NOT IN ('grdb_migrations', 'answerWithAtSign') AND sql IS NOT NULL")
+        let names = try String.fetchAll(db, sql: "SELECT name FROM sqlite_schema WHERE name <> 'grdb_migrations' AND sql IS NOT NULL")
         return try Dictionary(uniqueKeysWithValues: names.map { name in
             let sql = try String.fetchAll(db, sql: "SELECT sql FROM sqlite_schema WHERE name = ?", arguments: [name])
             let rows = try db.tableExists(name) ? Row.fetchAll(db, sql: "SELECT * FROM \(name)").map(\.description) : []
@@ -126,7 +126,7 @@ struct RunStoreTests {
 
     /// A store at the fifth migration with a row in each table that a read answers from.
     func fifth() async throws -> (file: URL, contents: [String: [String]]) {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "5")
         let contents = try await pool.write { db in
@@ -158,9 +158,6 @@ struct RunStoreTests {
             try db.execute(sql: "BEGIN")
             #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM answer") == 1)
         }
-        let earlier = try Recorder(readingOnly: file)
-        #expect(try await earlier.runs(since: t) == [])
-        try earlier.close()
 
         let recorder = try Recorder(file: file)
         #expect(try await recorder.db.read { try Recorder.schema.appliedMigrations($0) }.contains("6"))
@@ -172,7 +169,7 @@ struct RunStoreTests {
         try recorder.close()
     }
 
-    /// A row in the sixth migration's own words, which name no later column. A version that knows no more writes it so into any store.
+    /// A row in the sixth migration's own words, which name no later column.
     static func insertAsSixth(_ turn: String, _ db: Database) throws {
         try db.execute(sql: """
             INSERT INTO run (turn, agent, conversation, parent, kind, workflow, background, opened, whole, model, startedAt, endedAt, requests, first, last,
@@ -181,9 +178,9 @@ struct RunStoreTests {
             """, arguments: [turn])
     }
 
-    @Test("A store at the sixth migration reads as it stands, gains the three columns with its rows as they were, and takes a row that leaves them out")
+    @Test("A store at the sixth migration reads as it stands, and gains the three columns with its rows as they were")
     func sixthToSeventh() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "6")
         try await pool.write { try Self.insertAsSixth("t1", $0) }
@@ -195,8 +192,7 @@ struct RunStoreTests {
         let recorder = try Recorder(file: file)
         let new = run("t2", to: 10, requests: 1, steps: 14, firstRead: 700, lastOutput: 90)
         try await recorder.add(spent([new]))
-        try await recorder.db.write { try Self.insertAsSixth("t3", $0) }
-        #expect(try await recorder.runs(since: t) == [run("t1", to: 10, requests: 1), new, run("t3", to: 10, requests: 1)])
+        #expect(try await recorder.runs(since: t) == [run("t1", to: 10, requests: 1), new])
         try recorder.close()
     }
 
@@ -213,21 +209,5 @@ struct RunStoreTests {
         #expect(try await pool.read(Self.contents) == before)
         #expect(try await pool.read { try Recorder.schema.appliedMigrations($0) } == ["1", "2", "3", "4", "5"])
         try pool.close()
-    }
-
-    @Test("Version 1.4.0, which knows no table run, opens a store that holds one, and the row is still there when this one is back")
-    func goingBack() async throws {
-        let file = try LegacyFolder().store
-        let recorder = try Recorder(file: file)
-        let kept = run("t1", to: 10, outcome: .answer, requests: 1, briefChars: 6)
-        try await recorder.add(spent([kept]))
-        try recorder.close()
-        let pool = try DatabasePool(path: file.path)
-        try AddressTests.old.migrate(pool)
-        try await pool.write { try $0.execute(sql: "DELETE FROM account; UPDATE store SET heldAccounts = 1") }
-        try pool.close()
-        let back = try Recorder(file: file)
-        #expect(try await back.runs(since: t) == [kept])
-        try back.close()
     }
 }

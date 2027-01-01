@@ -6,9 +6,9 @@ import Store
 ///
 /// The sweep of the Keychain deletes every sign-in that no account names, and it runs only on
 /// `.loaded`. So a store that never held an account is `.missing`, never an empty list, and a store
-/// that cannot say which accounts there are is `.unreadable`: a migration from 1.0.0 that failed or
-/// did not finish, an account whose id or refused revision is not written as the app writes one, a store
-/// that did not read or did not open. The app and `qota` read the store through this one rule.
+/// that cannot say which accounts there are is `.unreadable`: an account whose id or refused revision is
+/// not written as the app writes one, a store that did not read or did not open. The app and `qota` read
+/// the store through this one rule.
 public nonisolated enum StoredAccounts: Equatable, Sendable {
     /// The store never held an account.
     case missing
@@ -22,8 +22,6 @@ public nonisolated enum StoredAccounts: Equatable, Sendable {
         switch answer {
         case .neverHeld:
             self = .missing
-        case .migrationUnsettled(let why):
-            self = .unreadable(why)
         case .held(let accounts):
             if let foreign = accounts.lazy.compactMap(Self.foreignWord).first {
                 self = .unreadable("the store holds an account id or a revision that is not a UUID in upper case: \(foreign)")

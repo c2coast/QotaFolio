@@ -1,6 +1,6 @@
 #!/bin/bash
-# Starts, through its own script in tools/, each of the eight tools that such a script builds and then starts:
-# forecast, migrate, capture, replay, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
+# Starts, through its own script in tools/, each of the seven tools that such a script builds and then starts:
+# forecast, capture, replay, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
 # lane. A tool that builds may still not start: the linker takes a library from where the build put it, and the loader
 # looks only along the tool's own run paths. So this calls each script as a person does, and the script builds in its
 # own configuration. The app scheme's Debug build does not say whether a tool starts: Xcode gives a Debug program the
@@ -10,14 +10,14 @@
 # Xcode keeps a package's binary framework, Sparkle's here, in that folder only while the scheme that it builds uses
 # it, and deletes it at the next build, in the same configuration, of a scheme that does not. So before the second round
 # it deletes the program forecast, a Debug tool that does not use Sparkle, so its build is of the configuration of views and
-# signin-places, which need it. The script of forecast then builds it through its own scheme. The seven others are built by then, so
+# signin-places, which need it. The script of forecast then builds it through its own scheme. The six others are built by then, so
 # each starts on what that build left. When the program is not where this script looks for it, that is a failure, and
 # there is no second round. There is none either after a first round that failed, as it would only print each error
 # again, under a reason that is not the cause.
 #
 #   tools/tests/test-start.sh
 #
-# make test runs it after the Swift tests. The app scheme's build has then just built forecast, migrate, capture,
+# make test runs it after the Swift tests. The app scheme's build has then just built forecast, capture,
 # views and signin-places, so mostly the Release tools are left to build: a script rebuilds only when a source is newer than its tool.
 # The landing check runs it on a fresh clone, for a change to a path that .ci.toml gives the shell stack. There no tool
 # is built yet: each script builds its tool through the tool's own scheme, and views and signin-places, which have none, through the app's.
@@ -52,10 +52,10 @@ start() {
 
 start_all() {
   start forecast 0 "After a banked reset." --at after-banked-reset
-  start migrate 0 "readings added" --from kit/tests/fixtures --into "$scratch/history.sqlite"
-  start capture 0 "0 answers" "$scratch/history.sqlite" --replay
   start replay 0 '"cards"' cards-3 --json
-  # Neither is asked to work: a hub runs until it is stopped, and a read of the panes needs a permission.
+  # None of these is asked to work: capture reads a store, and the repository holds none, a hub runs until it is stopped, and a
+  # read of the panes needs a permission.
+  start capture 2 "usage: tools/capture"
   start hub 64 "usage: tools/hub"
   start panes 64 "usage: tools/panes" --no-such-flag
   # Last, because they build the app scheme, and with it the tools above that are Debug builds.

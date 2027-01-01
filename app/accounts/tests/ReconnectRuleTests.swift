@@ -48,7 +48,7 @@ struct ReconnectRuleTests {
 
     @Test("An identity in doubt outlasts a relaunch, and the backfill's list holds it beside the accounts with no identity")
     func theMarkIsKept() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.setAccounts([
             StoredAccountsTests.kept(StoredAccountsTests.work, "Work", order: 0),

@@ -14,6 +14,15 @@ struct ValuesTests {
         #expect(Percent(basisPoints: 6700)?.value == 67)
     }
 
+    /// A provider can send more than 100, and more decimals than a percent is held in.
+    @Test("A percent that was sent reads in hundredths, and one over 100 reads as 100")
+    func percentAsSent() {
+        let sent = SentReading(account: AccountID("A"), at: Date(timeIntervalSince1970: 0), limits: [
+            SentReading.Limit(kind: .modelWeek("Fable"), used: 120, resets: nil), SentReading.Limit(kind: .week, used: 3.456, resets: nil),
+        ])
+        #expect(sent.reading.limits.map(\.used.value) == [100, 3.46])
+    }
+
     /// The provider sent account A's week reset a second before its Fable week's: 1764190799 beside
     /// 1764190800. A reset time is the nearest minute, so both are 21:00 and they are equal.
     @Test("A reset time is the nearest minute to the one sent")
