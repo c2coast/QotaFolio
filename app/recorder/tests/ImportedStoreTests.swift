@@ -67,7 +67,7 @@ struct ImportedStoreTests {
         #expect(before.count { $0.hasPrefix("migration ") } == 2)
 
         let recorder = try Recorder(file: file)
-        #expect(recorder.addressesLeft == nil)
+        #expect(recorder.rewriteFailure == nil)
         #expect(try await recorder.db.read(Self.everything) == before)
         try recorder.close()
     }

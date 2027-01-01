@@ -144,11 +144,7 @@ nonisolated extension Recorder {
     /// Keeps an answer with no email address in it, once for each distinct content, and says the hash it is kept under:
     /// the SHA-256 of what is kept, in hex.
     static func keep(_ answer: Data, _ db: Database) throws -> String {
-        try keep(cleaned: EmailAddress.removed(from: answer), db)
-    }
-
-    /// The same for an answer that has no address left in it.
-    static func keep(cleaned bytes: Data, _ db: Database) throws -> String {
+        let bytes = EmailAddress.removed(from: answer)
         let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING", arguments: [hash, bytes])
         return hash

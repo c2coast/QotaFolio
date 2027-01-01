@@ -4,8 +4,8 @@ import Kit
 @testable import Store
 import Testing
 
-/// The email addresses in the providers' answers that each version before 1.25.0 kept as they came. The stores are written by
-/// hand, as those versions wrote them. Each hash is the SHA-256 that `shasum -a 256` gives for the answer beside it.
+/// The providers' answers as the store keeps them, without the email addresses in them, and what a removal leaves of them in
+/// the store's files. Each hash is the SHA-256 that `shasum -a 256` gives for the answer beside it.
 @Suite("The store keeps no email address in an answer")
 struct AnswerAddressTests {
     let work = AccountID("00000000-0000-4000-8000-00000000000A")
@@ -30,44 +30,6 @@ struct AnswerAddressTests {
         try Row.fetchAll(db, sql: "SELECT answer FROM asking ORDER BY id").map { $0["answer"] }
     }
 
-    func reading(_ seconds: TimeInterval) -> SentReading {
-        SentReading(account: work, at: t + seconds, limits: [.init(kind: .week, used: 41, resets: nil)])
-    }
-
-    /// Five askings as a version before 1.25.0 kept them: `person` answered two of them, `other` one, `none` one, and one
-    /// had no answer. The first ended in a reading.
-    func write(_ db: Database) throws {
-        let id = try Recorder.ingest(reading(0), from: .poll, recordedAt: t, db).id
-        for kept in [Self.person, Self.other, Self.none] {
-            try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?)", arguments: [kept.hash, Data(kept.text.utf8)])
-        }
-        try db.execute(sql: """
-            INSERT INTO asking (id, account, at, trigger, tookMilliseconds, reading, reason, answer) VALUES
-              (1, ?1, 1764000000, 'scheduled', 300, ?3, NULL, ?4),
-              (2, ?1, 1764000060, 'manual', 0, NULL, 'unreadableAnswer', ?4),
-              (3, ?2, 1764000120, 'scheduled', 0, NULL, 'unreadableAnswer', ?5),
-              (4, ?1, 1764000180, 'wake', 0, NULL, 'unavailable', ?6),
-              (5, ?1, 1764000240, 'wake', 0, NULL, 'needsSignIn', NULL)
-            """, arguments: [work.rawValue, home.rawValue, id, Self.person.hash, Self.other.hash, Self.none.hash])
-    }
-
-    var askings: [Asking] {
-        [Asking(account: work, at: t, trigger: .scheduled, took: .milliseconds(300), outcome: .reading(reading(0))),
-         Asking(account: work, at: t + 60, trigger: .manual, took: .zero, outcome: .noReading(.unreadableAnswer)),
-         Asking(account: work, at: t + 180, trigger: .wake, took: .zero, outcome: .noReading(.unavailable)),
-         Asking(account: work, at: t + 240, trigger: .wake, took: .zero, outcome: .noReading(.needsSignIn))]
-    }
-
-    /// A store of the version before, in a file that no recorder of this version has opened.
-    func earlier() async throws -> URL {
-        let file = try Stores.new()
-        let pool = try DatabasePool(path: file.path)
-        try Recorder.schema.migrate(pool)
-        try await pool.write(write)
-        try pool.close()
-        return file
-    }
-
     @Test("An answer is kept with no address in it, and one that holds none is kept byte for byte under the hash it always had")
     func atTheDoor() async throws {
         let file = try Stores.new()
@@ -78,7 +40,7 @@ struct AnswerAddressTests {
         }
         #expect(try await recorder.db.read(Self.kept) == [Self.one, Self.none])
         #expect(try await recorder.db.read(Self.pointers) == [Self.one.hash, Self.one.hash, Self.none.hash])
-        #expect(try !AddressTests.holdsAddress(file, "@example.com"))
+        #expect(try !RewriteTests.holds(file, "@example.com"))
         try recorder.close()
     }
 
@@ -94,55 +56,6 @@ struct AnswerAddressTests {
         try recorder.close()
     }
 
-    @Test("A store of the version before holds no address once this one has opened it, two answers that differed only in the address are one, and every asking has its answer")
-    func opened() async throws {
-        let file = try await earlier()
-        #expect(try AddressTests.holdsAddress(file, "@example.com"))
-
-        let recorder = try Recorder(file: file)
-        #expect(try !AddressTests.holdsAddress(file, "@example.com"), "an address is in the file or its log")
-        #expect(recorder.addressesLeft == nil)
-        #expect(try await recorder.db.read(Self.kept) == [Self.one, Self.none])
-        #expect(try await recorder.db.read(Self.pointers) == [Self.one.hash, Self.one.hash, Self.one.hash, Self.none.hash, nil])
-        #expect(try await recorder.askings(of: work) == askings)
-        #expect(try await recorder.readings() == [[reading(0)]])
-        try recorder.close()
-    }
-
-    /// The store holds two answers that stay and the removed account's, two of them or 302. As an older version deletes the
-    /// account's answers, SQLite moves the ones that stay out of pages that are nearly empty, and writes nothing over the
-    /// pages that it then sets free. Two deleted answers leave one such page, and 302 leave more. No recorder of this version
-    /// has opened the store, and the older version did not close it, as after a quit.
-    @Test("The answers of an account that an earlier version removed are gone from the store's files too", arguments: [0, 300])
-    func ofARemovedAccount(more: Int) async throws {
-        let file = try Stores.new()
-        let pool = try DatabasePool(path: file.path)
-        try Recorder.schema.migrate(pool)
-        try await pool.write { db in
-            func keep(_ hash: String, _ text: String, bytes: Int) throws {
-                let answer = Data((text + String(repeating: "x", count: bytes - text.count)).utf8)
-                try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?)", arguments: [hash, answer])
-            }
-            try keep("first", "", bytes: 1200)
-            try keep("second", "", bytes: 3000)
-            try keep("removed-a", "a@example.com", bytes: 2000)
-            try keep("removed-b", "b@example.com", bytes: 600)
-            for n in 0..<more { try keep("removed-\(n)", "person\(n)@example.com", bytes: 1000 + n) }
-            try db.execute(sql: "DELETE FROM answer WHERE hash LIKE 'removed-%'")
-            #expect(try (Int.fetchOne(db, sql: "PRAGMA freelist_count") == 1) == (more == 0))
-        }
-        try await pool.writeWithoutTransaction { _ = try $0.checkpoint(.truncate) }
-        try await pool.write { try $0.execute(sql: "UPDATE store SET heldAccounts = 1") }
-        #expect(try AddressTests.holdsAddress(file, "@example.com"))
-
-        let recorder = try Recorder(file: file)
-        #expect(recorder.addressesLeft == nil)
-        #expect(try !AddressTests.holdsAddress(file, "@example.com"))
-        #expect(try await recorder.db.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM answer") } == 2)
-        try recorder.close()
-        try pool.close()
-    }
-
     /// The pages that the delete leaves free show that nothing wrote the store anew, so the delete took them out by itself.
     /// The next opening writes it anew, as `RewriteTests` holds.
     @Test("The answers of an account that this version removes are gone from the store's files, its log too, before the store is written anew")
@@ -154,11 +67,11 @@ struct AnswerAddressTests {
             try await recorder.record(Asking(account: account, at: t + Double(n), trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable)),
                                       answer: Data("\(words), number \(n)\(String(repeating: ".", count: 600 + 7 * n))".utf8))
         }
-        #expect(try AddressTests.holdsAddress(file, "the answer of Work"))
+        #expect(try RewriteTests.holds(file, "the answer of Work"))
         try await recorder.forget(work)
 
-        #expect(try !AddressTests.holdsAddress(file, "the answer of Work"))
-        #expect(try AddressTests.holdsAddress(file, "the answer of Home"))
+        #expect(try !RewriteTests.holds(file, "the answer of Work"))
+        #expect(try RewriteTests.holds(file, "the answer of Home"))
         #expect(try await recorder.db.read { try Int.fetchOne($0, sql: "SELECT count(*) FROM answer") } == 150)
         #expect(try await recorder.db.read(Self.freePages) > 1)
         try recorder.close()
@@ -180,92 +93,8 @@ struct AnswerAddressTests {
         try recorder.close()
 
         let later = try Recorder(file: file)
-        #expect(later.addressesLeft == nil)
+        #expect(later.rewriteFailure == nil)
         #expect(try await later.db.read(Self.freePages) == free)
         try later.close()
-    }
-
-    static func schema(_ db: Database) throws -> [String] {
-        try String.fetchAll(db, sql: "SELECT concat_ws(' ', type, name, rootpage, sql) FROM sqlite_schema ORDER BY name")
-            + [String(Int.fetchOne(db, sql: "PRAGMA schema_version") ?? 0)]
-    }
-
-    /// SQLite counts each change of the schema, so a table that is made and dropped shows too. GRDB makes and drops one of
-    /// its own when it opens a store with an empty log. The first recorder is not closed, so the log is not empty here.
-    @Test("A later opening changes nothing in the store's schema")
-    func schemaOfALaterOpening() async throws {
-        let file = try await earlier()
-        let recorder = try Recorder(file: file)
-        try await recorder.beat(at: t, gap: 60)
-        let before = try await recorder.db.read(Self.schema)
-
-        let later = try Recorder(file: file)
-        #expect(later.addressesLeft == nil)
-        #expect(try await later.db.read(Self.schema) == before)
-        try later.close()
-        try recorder.close()
-    }
-
-    /// `qota` or a tool reads the store at the moment the app opens it, so SQLite cannot empty its log. The first recorder is
-    /// not closed, as after a crash.
-    @Test("An address that stayed because another program was reading the store is gone from its files after the next opening")
-    func whileAnotherProgramReads() async throws {
-        let file = try await earlier()
-        var configuration = Configuration()
-        configuration.allowsUnsafeTransactions = true
-        let reader = try DatabaseQueue(path: file.path, configuration: configuration)
-        try await reader.writeWithoutTransaction { db in
-            try db.execute(sql: "BEGIN")
-            #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM answer") == 3)
-        }
-        let first = try Recorder(file: file)
-        #expect(first.addressesLeft != nil)
-        #expect(try AddressTests.holdsAddress(file, "@example.com"))
-        #expect(try await first.askings(of: work) == askings)
-        try await reader.writeWithoutTransaction { try $0.execute(sql: "COMMIT") }
-
-        let second = try Recorder(file: file)
-        #expect(second.addressesLeft == nil)
-        #expect(try !AddressTests.holdsAddress(file, "@example.com"), "an address is in the file or its log")
-        #expect(try await second.db.read(Self.kept) == [Self.one, Self.none])
-        try second.close()
-        try first.close()
-        try reader.close()
-    }
-
-    @Test("Version 1.4.0 opens the store and reads its readings and askings, and an address in an answer it keeps is gone when this version opens it again")
-    func goingBack() async throws {
-        let file = try Stores.new()
-        let recorder = try Recorder(file: file)
-        let asking = Asking(account: work, at: t, trigger: .scheduled, took: .milliseconds(300), outcome: .reading(reading(0)))
-        try await recorder.record(asking, answer: Data(Self.none.text.utf8))
-        try recorder.close()
-
-        let pool = try DatabasePool(path: file.path)
-        try AddressTests.old.migrate(pool)
-        try await pool.write { db in
-            #expect(try AddressTests.old.hasCompletedMigrations(db))
-            let read = try Row.fetchAll(db, sql: """
-                SELECT asking.at, reading.at AS read, used, answer FROM asking JOIN reading ON reading.id = asking.reading
-                JOIN readingLimit ON readingLimit.reading = reading.id
-                """)
-            #expect(read.map { [$0["at"], $0["read"], $0["used"]] as [Double] } == [[1_764_000_000, 1_764_000_000, 41]])
-            #expect(read.map { $0["answer"] as String } == [Self.none.hash])
-            // The answer as 1.4.0 keeps it, whole, and the asking it answered.
-            try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING", arguments: [Self.person.hash, Data(Self.person.text.utf8)])
-            try db.execute(sql: """
-                INSERT INTO asking (account, at, trigger, tookMilliseconds, reading, reason, answer) VALUES (?, 1764000060, 'manual', 0, NULL, 'unavailable', ?)
-                """, arguments: [work.rawValue, Self.person.hash])
-        }
-        try pool.close()
-        #expect(try AddressTests.holdsAddress(file))
-
-        let back = try Recorder(file: file)
-        #expect(try !AddressTests.holdsAddress(file))
-        #expect(try await back.db.read(Self.kept) == [Self.one, Self.none])
-        #expect(try await back.db.read(Self.pointers) == [Self.none.hash, Self.one.hash])
-        #expect(try await back.askings(of: work)
-            == [asking, Asking(account: work, at: t + 60, trigger: .manual, took: .zero, outcome: .noReading(.unavailable))])
-        try back.close()
     }
 }

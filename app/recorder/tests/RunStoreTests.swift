@@ -100,7 +100,7 @@ struct RunStoreTests {
         try await recorder.add(spent([run("t1", to: 1, requests: 1, type: "reviewer for person@example.com"), run("t2", to: 2, requests: 1, type: String(repeating: "x", count: 101))]))
         #expect(try await recorder.runs(since: t).map(\.type) == ["reviewer for [email removed]", String(repeating: "x", count: 100)])
         try recorder.close()
-        #expect(try !AddressTests.holdsAddress(file))
+        #expect(try !RewriteTests.holds(file, "person@example.com"))
     }
 
     @Test("A word that a later build wrote reads as unknown, and the row still reads")

@@ -14,16 +14,13 @@ import Kit
 /// The Recorder reads no clock. Each write takes its time from the caller.
 public nonisolated final class Recorder: Sendable {
     let db: any DatabaseWriter
-    /// Why this opening could not take every email address it looks for out of the store's files, or could not write the
-    /// store anew after a removal, so an address or an old row of a removed account may still be there. Nil says that it
-    /// did, but for one limit: what an older version deleted
-    /// after the store was last written anew can still be read in pages that it freed. Nil also for a store opened to
-    /// read only, which is not cleaned.
-    public let addressesLeft: (any Error)?
+    /// Why this opening could not write the store anew after a removal, so that an old row of a removed account may still be
+    /// in its files. Nil says that it did, or had no need to. Nil also for a store opened to read only.
+    public let rewriteFailure: (any Error)?
 
     /// Opens the store at the file, creating it and its folder when they are absent, and brings its
-    /// tables up to this version. A new store is its owner's alone to read, as 1.0.0's files were: what
-    /// it keeps is a person's own. SQLite gives the store's side files the store's own permissions.
+    /// tables up to this version. A new store is its owner's alone to read: what it keeps is a person's
+    /// own. SQLite gives the store's side files the store's own permissions.
     public convenience init(file: URL) throws {
         try self.init(file: file) { file in
             try URL(fileURLWithPath: file.path).resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0
@@ -46,7 +43,7 @@ public nonisolated final class Recorder: Sendable {
         configuration.busyMode = .immediateError
         db = try DatabasePool(path: file.path, configuration: configuration)
         try Self.schema.migrate(db)
-        addressesLeft = Self.forgetAddresses(in: db) { try room(file) }
+        rewriteFailure = Self.rewriteIfDue(db) { try room(file) }
     }
 
     /// Opens a store to read only, as it stands. It never creates a file and never changes one, and it
@@ -55,7 +52,7 @@ public nonisolated final class Recorder: Sendable {
     public init(readingOnly file: URL) throws {
         var configuration = Configuration()
         configuration.readonly = true
-        addressesLeft = nil
+        rewriteFailure = nil
         db = try DatabasePool(path: file.path, configuration: configuration)
         guard try db.read({ try !Self.schema.completedMigrations($0).isEmpty }) else {
             throw Refused(description: "\(file.path) is not a store of QotaFolio")
@@ -181,8 +178,10 @@ public nonisolated final class Recorder: Sendable {
     /// The tables, migration by migration. A new store runs each, and a store that holds some runs the rest. What a migration
     /// that has shipped says never changes, because the stores that ran it do not run it again. A store goes forward alone:
     /// nothing promises that an earlier version opens what a later one wrote. Each so far adds and changes nothing that was
-    /// there, and some gave a table of its own to what an earlier version would have misread, as their words say. One index is
-    /// made outside the migrations, and `forgetAddressesInAnswers` says why.
+    /// there, and some gave a table of its own to what an earlier version would have misread, as their words say. 
+    ///
+    /// Two things stay of the email addresses that the store once held. Nothing writes `account.identityEmail` any more. And a
+    /// store from that time has one index more, `answerWithAtSign`, which no migration made and no read uses.
     static let schema: DatabaseMigrator = {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("1") { db in
