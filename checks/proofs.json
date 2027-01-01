@@ -34,7 +34,7 @@
     {
       "changed": "The Recorder",
       "paths": ["app/recorder/"],
-      "proof": "Run `tools/forecast --json <store>` on the commit before the change and on the change, on a store that holds real readings, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`, which it opens to read only. The two print the same lines. What an opening to write does to a store, the tests in `app/recorder/tests/` hold, and never run it on the live one."
+      "proof": "Run `tools/forecast --json <store>` on the commit before the change and on the change, on a store that holds real readings, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`, which it opens to read only. The two print the same lines. That store is as the installed build left it, without a migration of the change's own, as the new `qota` finds it in the seconds of an update. So a new column must read as nil there, and a reader of a new table must ask first whether the table is there, as the comment over `Recorder(readingOnly:)` says. What an opening to write does to a store, the tests in `app/recorder/tests/` hold, and never run it on the live one."
     },
     {
       "changed": "A design value",

@@ -46,9 +46,13 @@ public nonisolated final class Recorder: Sendable {
         rewriteFailure = Self.rewriteIfDue(db) { try room(file) }
     }
 
-    /// Opens a store to read only, as it stands. It never creates a file and never changes one, and it
-    /// runs no migration. So a tool of a build that adds a migration finds the installed app's store
-    /// without it until that app is of the build too, and a read of what the migration adds fails there.
+    /// Opens a store to read only, as it stands. It never creates a file, never changes one and runs no
+    /// migration. So a new build's `qota` reads the store as the build before left it until the new app has
+    /// opened it once, in the seconds of an update, and a tool of a branch reads the installed app's store so.
+    ///
+    /// Each reader has to hold on such a store. A new column that is read with `SELECT *` into an optional is
+    /// nil there. A reader of a new table asks first whether the table is there, with `tableExists`, and
+    /// answers that it holds nothing when it is not, or `qota` fails until the app has opened the store.
     public init(readingOnly file: URL) throws {
         var configuration = Configuration()
         configuration.readonly = true
