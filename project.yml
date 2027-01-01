@@ -18,6 +18,9 @@ configs:
 include:
   - path: project-providers.yml
     relativePaths: false
+  # The version and the build number, in a file of their own, so that a new number alone asks for no build and no test.
+  - path: project-version.yml
+    relativePaths: false
 packages:
   Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: 2.9.4 }
   # The Recorder's SQLite, pinned like Sparkle. Only app/recorder/ imports it. Every target that takes GRDB names the
@@ -39,8 +42,6 @@ settings:
     # applies to every target in the build, and the tool and the framework need identifiers of
     # their own. This knob fans out into three distinct identifiers instead of one.
     QOTAFOLIO_BUNDLE_ID: net.c2coast.QotaFolio
-    MARKETING_VERSION: "1.37.0"
-    CURRENT_PROJECT_VERSION: "460"
     VERSIONING_SYSTEM: apple-generic
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete

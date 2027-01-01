@@ -36,7 +36,7 @@ preflight() {
         published=$(curl -fsSL --max-time 30 "$url" | sed -n 's/.*<sparkle:version>\([0-9][0-9]*\)<.*/\1/p' | sort -n | tail -1) || true
         [ -n "$published" ] || fail "the public feed at $url did not answer with a build, so the lane cannot tell whether build $BUILD is new"
         [ "$BUILD" -gt "$published" ] \
-            || fail "the public feed already offers build $published, and a copy updates only to a higher build: raise CURRENT_PROJECT_VERSION in project.yml above $published"
+            || fail "the public feed already offers build $published, and a copy updates only to a higher build: raise CURRENT_PROJECT_VERSION in project-version.yml above $published"
         # The owner hears of a Keychain question before the archive, not when the appcast step meets it.
         local item verdict=0
         item=$(security find-generic-password -l "$SPARKLE_LABEL" -a "$SPARKLE_ACCOUNT" 2>/dev/null || true)

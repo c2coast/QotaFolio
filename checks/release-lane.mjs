@@ -20,8 +20,9 @@ export function scratch({ withNotes = true } = {}) {
   const sparkle = readFileSync(new URL("../tools/release/sparkle.sh", import.meta.url), "utf8").match(/^SPARKLE_VERSION=(\S+)$/m)[1];
   writeFileSync(
     join(tree, "project.yml"),
-    `packages:\n  Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: ${sparkle} }\nsettings:\n  MARKETING_VERSION: "1.14.0"\n  CURRENT_PROJECT_VERSION: "240"\n`,
+    `packages:\n  Sparkle: { url: https://github.com/sparkle-project/Sparkle, exactVersion: ${sparkle} }\n`,
   );
+  writeFileSync(join(tree, "project-version.yml"), `settings:\n  base:\n    MARKETING_VERSION: "1.14.0"\n    CURRENT_PROJECT_VERSION: "240"\n`);
   if (withNotes) writeFileSync(join(tree, "docs/release/notes/1.14.0.md"), "Updates now arrive by themselves.\n");
   git(dir, "init", "-q", "--bare", "remote.git");
   writeFileSync(join(tree, ".gitignore"), ".artifacts/\n");

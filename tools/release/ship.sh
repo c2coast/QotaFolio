@@ -32,8 +32,8 @@ if [ -f "$SETTINGS" ]; then
     . "$SETTINGS"
 fi
 
-VERSION=$(awk '/MARKETING_VERSION:/ {gsub(/"/,""); print $2; exit}' "$ROOT/project.yml")
-BUILD=$(awk '/CURRENT_PROJECT_VERSION:/ {gsub(/"/,""); print $2; exit}' "$ROOT/project.yml")
+VERSION=$(awk '/MARKETING_VERSION:/ {gsub(/"/,""); print $2; exit}' "$ROOT/project-version.yml")
+BUILD=$(awk '/CURRENT_PROJECT_VERSION:/ {gsub(/"/,""); print $2; exit}' "$ROOT/project-version.yml")
 OUT="$ROOT/.artifacts/release/$VERSION-$BUILD"
 DERIVED="$OUT/DerivedData"
 ARCHIVE="$OUT/QotaFolio.xcarchive"

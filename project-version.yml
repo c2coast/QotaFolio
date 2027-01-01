@@ -1,0 +1,7 @@
+# The version of the app and its build number, and nothing else. project.yml includes it, so they are settings of every
+# target. docs/release/README.md says when they are raised. No Swift test reads them, so .ci.toml gives this file to the
+# rules alone, and checks/version.test.mjs keeps them out of project.yml.
+settings:
+  base:
+    MARKETING_VERSION: "1.37.0"
+    CURRENT_PROJECT_VERSION: "460"

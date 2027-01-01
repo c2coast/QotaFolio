@@ -15,6 +15,7 @@
 "Assets/" = ["swift", "node"]
 "project.yml" = ["swift", "node", "shell"]
 "project-providers.yml" = ["swift", "node", "shell"]
+"project-version.yml" = ["node"]
 "checks/" = ["node"]
 "design/" = ["node"]
 "deck/" = ["swift", "node"]

@@ -68,9 +68,10 @@ compile_windows() {  # the helper of qfv deck: the window list, the front app an
   fi
 }
 source_stamp() {  # a hash of every file the build reads, as it is on disk, committed or not
-  # The build reads what the landing check builds, each path .ci.toml gives the swift stack, and copies plugin/ into the app.
+  # The build reads what the landing check builds, each path .ci.toml gives the swift stack, and copies plugin/ into the app. The
+  # version is in the app too, and no Swift test reads it, so .ci.toml does not give it to that stack.
   local paths; paths=$(sed -n 's/^"\([^"]*\)" *= *\[.*"swift".*/\1/p' "$ROOT/.ci.toml")
-  (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard -- $paths plugin/ | xargs -0 shasum 2>/dev/null || true) \
+  (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard -- $paths plugin/ project-version.yml | xargs -0 shasum 2>/dev/null || true) \
     | shasum | cut -c1-12
 }
 
