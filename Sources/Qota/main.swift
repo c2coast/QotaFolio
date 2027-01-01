@@ -138,6 +138,30 @@ nonisolated func doctor(_ identity: AppIdentity) -> Never {
     }
 }
 
+/// `qota board` and `qota usage --workflow`, which `app/board/` answers. Nobody is told of them yet: they wait for the plugin.
+nonisolated func board(_ words: [String]) async -> Never {
+    guard let resources = hostBundle()?.resourceURL else { _ = hostIdentity("board"); exit(QotaExit.usage.rawValue) }
+    await BoardCommand.run(words, resources: resources) {
+        let identity = hostIdentity("board"), store = identity.historyStore(home: .homeDirectory)
+        let kept = await StoredBoard(
+            readingOnly: store, hiding: hiddenAccounts(identity), sessionWeek: sessionWeek,
+            words: TimeWords(locale: .current, timeZone: .current, now: clock(besideStore: store).now()))
+        return kept.map { kept in BoardStore(record: kept.record, takes: kept.takes) } ?? .none
+    }
+}
+
+/// The accounts that the panel leaves out because the person hid them in Settings, and so does this command. The app keeps
+/// the list in its preferences domain, which this process reads by the domain's name. This process's main
+/// bundle is the app, and Foundation ignores a suite named after the main bundle, so it reads the domain whole.
+/// The list keeps its ids in lower case and the store in upper case: they meet as UUIDs.
+nonisolated func hiddenAccounts(_ identity: AppIdentity) -> Set<AccountID> {
+    HiddenAccounts.ids(stored: UserDefaults.standard.persistentDomain(forName: identity.preferencesDomain)?[HiddenAccounts.key] as? [String])
+}
+
+/// The session's week comes in the environment, not as an argument, so a `qota` that does not know it ignores it
+/// where it would refuse an unknown argument. A value that is not a time is ignored.
+nonisolated var sessionWeek: SessionWeek? { SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"]) }
+
 nonisolated func run(arguments: [String]) async -> Never {
     if arguments.contains("--json") { fail("qota prints one text and has no JSON.", .usage) }
 
@@ -151,6 +175,10 @@ nonisolated func run(arguments: [String]) async -> Never {
     case "room":
         let agent = arguments.dropFirst(2).joined(separator: " ")
         room(hostIdentity("room"), agent: agent.isEmpty ? nil : agent)
+    case "board":
+        await board(Array(arguments.dropFirst(2)))
+    case "usage" where arguments.dropFirst(2).first == "--workflow":
+        await board(["workflow"] + arguments.dropFirst(3))
     default:
         break
     }
@@ -207,17 +235,10 @@ nonisolated func run(arguments: [String]) async -> Never {
         break
     }
 
-    // The panel leaves out the accounts the person hid in Settings, and so does this command. The app keeps
-    // the list in its preferences domain, which this process reads by the domain's name. This process's main
-    // bundle is the app, and Foundation ignores a suite named after the main bundle, so it reads the domain whole.
-    // The list keeps its ids in lower case and the store in upper case: they meet as UUIDs.
-    let domain = UserDefaults.standard.persistentDomain(forName: identity.preferencesDomain)
-    let hidden = HiddenAccounts.ids(stored: domain?[HiddenAccounts.key] as? [String])
+    let hidden = hiddenAccounts(identity)
     let words = TimeWords(locale: .current, timeZone: .current, now: now)
 
-    // The week comes in the environment, not as an argument, so a `qota` that does not know it ignores it
-    // where it would refuse an unknown argument. A value that is not a time is ignored.
-    let week = SessionWeek(environment: ProcessInfo.processInfo.environment["QOTA_SESSION_WEEK"])
+    let week = sessionWeek
     if let fanOut, let record = kept.work {
         print(FitText.text(
             fanOut, kept.visible(hiding: hidden), hidden: kept.hidden(hidden), readings: kept.readings,
