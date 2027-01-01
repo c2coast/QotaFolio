@@ -112,16 +112,12 @@ import Synchronization
         }
     }
 
-    /// The batteries, as the menu bar's item draws them.
+    /// The batteries, as the menu bar's item draws them: the strip that it makes from what the app holds, in its picture.
     func strip(dark: Bool, form: StripForm = .week) -> NSImage {
-        let shows = StripPreferences(defaults: UserDefaults(suiteName: Scratch.run.appending(path: UUID().uuidString).path)!)
-        shows.shows = form == .session ? .session : .week
-        let item = HeldItem(dark ? .darkAqua : .aqua)
-        let controller = StatusItemController(catalog: catalog, store: store, visibility: visibility,
-                                              scheduler: AppCandidacyScheduler(clock: freshClock()), surface: item,
-                                              stripShows: shows)
-        defer { controller.remove() }
-        return StatusStripRenderer().image(for: controller.strip?.batteries ?? [], appearance: item.currentAppearance,
+        let strip = Strip(of: catalog.loadState, accounts: catalog.accounts, visible: projectedVisibleAccounts(catalog.accounts, using: visibility),
+                          readings: store.readings, askings: store.askings, shows: form == .session ? .session : .week,
+                          words: TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: freshClock().now()))
+        return StatusStripRenderer().image(for: strip.batteries, appearance: dark ? .darkAqua : .aqua,
                                            increaseContrast: form == .increaseContrast,
                                            differentiateWithoutColor: form == .withoutColour)
     }
@@ -174,21 +170,6 @@ final class HeldPollClock: PollClock {
     init(hidden: Set<AccountID>) { self.hidden = hidden }
     func isVisible(_ accountID: AccountID) -> Bool { !hidden.contains(accountID) }
     func setVisible(_ visible: Bool, for accountID: AccountID) {}
-}
-
-/// The menu bar's item with no item: the strip's controller draws into it, and nothing reaches the menu bar.
-@MainActor final class HeldItem: StatusItemSurface {
-    let currentAppearance: MenuBarAppearance
-    let placement = MenuBarPlacement.placed
-    let placementDescription = "none"
-    var onPlacementChange: (() -> Void)?
-    var panel: MenuBarPanelController?
-    init(_ appearance: MenuBarAppearance) { currentAppearance = appearance }
-    func apply(_ strip: Strip, appearance: MenuBarAppearance) {}
-    func showPanel() {}
-    func togglePanel() {}
-    func remove() {}
-    func clearSavedStateAndRemove() {}
 }
 
 struct Unheard: RedactingLog {

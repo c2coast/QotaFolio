@@ -208,8 +208,9 @@ extension Bench {
         }
     }
 
-    func mouse(in window: NSWindow, at point: NSPoint = NSPoint(x: 5, y: 5), _ button: NSEvent.EventType = .leftMouseDown) -> NSEvent {
-        NSEvent.mouseEvent(with: button, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+    func mouse(in window: NSWindow, at point: NSPoint = NSPoint(x: 5, y: 5), _ button: NSEvent.EventType = .leftMouseDown,
+               with modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
+        NSEvent.mouseEvent(with: button, location: point, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
                            context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
     }
 
@@ -348,5 +349,6 @@ extension Bench {
         coordinator.cancelActiveFlow()
         await coordinator.beginOrdinaryShutdown()
         for window in [panel, settings, sheet] { window?.contentView = nil }
+        item?.ends()
     }
 }

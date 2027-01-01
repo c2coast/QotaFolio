@@ -3,18 +3,16 @@ import Kit
 import Observation
 import OSLog
 
+/// When the batteries in the menu bar are made again, and from what: it makes the strip from what the app holds, at each change of
+/// that, as the panel opens and when the strip's words stop being true. It says whether macOS put the batteries on the bar. It opens
+/// the panel for a second launch, and opens it or puts it away for the key. `AppKitStatusItemSurface` draws the strip.
 @MainActor @Observable public final class StatusItemController {
     @ObservationIgnored private let catalog: any AccountCataloging
     @ObservationIgnored private let store: any AccountsStoring
     @ObservationIgnored private let visibility: any AccountVisibilityControlling
-    @ObservationIgnored private let scheduler: any CandidacyScheduling
-    @ObservationIgnored private let surface: any StatusItemSurface
-    /// Which quantity the batteries are drawn to. Nil is the default one, `StripShows.standard`.
-    @ObservationIgnored private let stripShows: StripPreferences?
-
-    @ObservationIgnored public weak var panel: MenuBarPanelController? {
-        didSet { surface.panel = panel }
-    }
+    @ObservationIgnored private let surface: AppKitStatusItemSurface
+    /// Which quantity the batteries are drawn to.
+    @ObservationIgnored private let stripShows: StripPreferences
 
     /// Whether macOS actually put the batteries on the menu bar.
     ///
@@ -23,13 +21,8 @@ import OSLog
     /// where macOS actually put the item.
     public private(set) var menuBarPlacement: MenuBarPlacement = .pending
 
-    /// The strip as the item last drew it.
-    public var strip: Strip? { lastStrip }
-    @ObservationIgnored private var lastStrip: Strip?
-    @ObservationIgnored private var lastAppearance: MenuBarAppearance?
-    @ObservationIgnored private var resetWake: (any CandidacyWake)?
+    @ObservationIgnored private var resetWake: Any?
     @ObservationIgnored private var resetWakeDeadline: Date?
-    @ObservationIgnored private var observationRebuildScheduled = false
     @ObservationIgnored private var isRemoved = false
     @ObservationIgnored private let log = Logger(
         subsystem: AppIdentity.current.bundleID,
@@ -40,14 +33,12 @@ import OSLog
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         visibility: any AccountVisibilityControlling,
-        scheduler: any CandidacyScheduling,
-        surface: any StatusItemSurface,
-        stripShows: StripPreferences? = nil
+        surface: AppKitStatusItemSurface,
+        stripShows: StripPreferences
     ) {
         self.catalog = catalog
         self.store = store
         self.visibility = visibility
-        self.scheduler = scheduler
         self.surface = surface
         self.stripShows = stripShows
 
@@ -80,26 +71,17 @@ import OSLog
         surface.togglePanel()
     }
 
-    public func remove() {
+    /// Takes the batteries out of the menu bar, once, after which nothing that is heard does anything. A quit leaves their place to
+    /// macOS, which keeps it for the next launch. Uninstall has it forgotten.
+    public func remove(forgettingPlace: Bool) {
         guard !isRemoved else { return }
         isRemoved = true
         cancelWake()
-        surface.panel = nil
-        surface.onPlacementChange = nil
-        panel = nil
-        surface.remove()
+        surface.remove(forgettingPlace: forgettingPlace)
     }
 
-    public func clearSavedStateAndRemove() {
-        guard !isRemoved else { return }
-        isRemoved = true
-        cancelWake()
-        surface.panel = nil
-        surface.onPlacementChange = nil
-        panel = nil
-        surface.clearSavedStateAndRemove()
-    }
-
+    /// Watches what the strip is made from. A registration fires once, and it is set again only after the strip is made, so two
+    /// changes in one turn make it once.
     private func armObservation() {
         guard !isRemoved else { return }
 
@@ -109,14 +91,12 @@ import OSLog
             _ = catalog.loadState
             _ = store.readings
             _ = store.askings
-            _ = stripShows?.shows
+            _ = stripShows.shows
         } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self, !self.isRemoved, !self.observationRebuildScheduled else { return }
-                self.observationRebuildScheduled = true
+                guard let self, !self.isRemoved else { return }
                 await Task.yield()
                 guard !self.isRemoved else { return }
-                self.observationRebuildScheduled = false
                 self.rebuildStrip()
                 self.armObservation()
             }
@@ -126,27 +106,16 @@ import OSLog
     private func rebuildStrip() {
         guard !isRemoved else { return }
 
-        let now = scheduler.now
-        let allAccounts = catalog.accounts
-        let visibleAccounts = projectedVisibleAccounts(allAccounts, using: visibility)
-        let list: Strip.List = switch catalog.loadState {
-        case .loading: .loading
-        case .unreadable: .unreadable
-        case .missing, .loaded: allAccounts.isEmpty ? .empty : .filled
-        }
-        let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
-        let strip = Strip(list, visible: visibleAccounts, session: (stripShows?.shows ?? .standard) == .session) {
-            AccountNow($0, readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
-        }
-        let appearance = surface.currentAppearance
+        let now = surface.mac.now()
+        let visibleAccounts = projectedVisibleAccounts(catalog.accounts, using: visibility)
+        let strip = Strip(
+            of: catalog.loadState, accounts: catalog.accounts, visible: visibleAccounts,
+            readings: store.readings, askings: store.askings, shows: stripShows.shows,
+            words: TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
+        )
+        surface.show(strip)
 
-        if strip != lastStrip || appearance != lastAppearance {
-            surface.apply(strip, appearance: appearance)
-            lastStrip = strip
-            lastAppearance = appearance
-        }
-
-        reconcileWake(nextReset(of: visibleAccounts.prefix(Strip.most), from: now))
+        reconcileWake(Strip.nextReset(of: visibleAccounts, readings: store.readings, after: now))
     }
 
     /// Whether macOS hosted the item.
@@ -180,16 +149,6 @@ import OSLog
         }
     }
 
-    /// When the strip's words stop being true without another poll: the soonest reset of a limit
-    /// an account of the strip last read, after which Kit says that limit has reset.
-    private func nextReset(of accounts: some Sequence<Account>, from now: Date) -> Date? {
-        accounts.compactMap { store.readings[$0.id]?.last?.reading }
-            .flatMap(\.limits)
-            .compactMap { $0.resets?.instant }
-            .filter { $0 > now }
-            .min()
-    }
-
     private func reconcileWake(_ deadline: Date?) {
         guard deadline != resetWakeDeadline else { return }
         cancelWake()
@@ -199,7 +158,7 @@ import OSLog
         // Thirty seconds of leeway, so macOS can fold this wake into work it was already
         // doing. This app runs all day: a tolerance-free timer buys its own wake-up every
         // time it fires, and half a minute of drift on a status-item refresh is invisible.
-        resetWake = scheduler.schedule(at: deadline, tolerance: 30) { [weak self] in
+        resetWake = surface.mac.wake(deadline, 30) { [weak self] in
             guard let self, !self.isRemoved else { return }
             self.resetWake = nil
             self.resetWakeDeadline = nil
@@ -208,7 +167,7 @@ import OSLog
     }
 
     private func cancelWake() {
-        resetWake?.cancel()
+        resetWake.map(surface.mac.endWait)
         resetWake = nil
         resetWakeDeadline = nil
     }

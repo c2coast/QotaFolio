@@ -1,7 +1,7 @@
 #!/bin/bash
 # What the app calls when a sign-in shows, gives way and comes forward, what each menu and VoiceOver offer for an account
-# and what comes of it, and what comes of what a person does in the open panel, written down for each of about 175
-# scenarios, with no window on screen.
+# and what comes of it, what comes of what a person does in the open panel, and what the batteries in the menu bar are told
+# and do, written down for each of about 190 scenarios, with no window on screen and nothing in the menu bar.
 #
 #   tools/signin-places <folder> [<part of a scenario's name>]
 #
@@ -9,10 +9,12 @@
 # and which comes forward. The rules are values with tests, in app/views/signin/place/. This shows that the panel's
 # controller, Settings' presenter and the views carry them out, which no picture and no test does. And it proves a change of
 # the panel's or Settings' views that must leave the menus and what VoiceOver finds as they were. It proves a change of the
-# open panel too: what a card, its Retry, the footer, a Refresh and its numbers, the row about hidden batteries and each way out
-# of the panel come to, and what the panel's window is. It keeps no record of its own and judges nothing. Its files are
-# compared between two commits: write them on the commit before the change and again on the change, into two folders, and read
-# what differs. They depend on the version of macOS and its language, so make both runs on one Mac on one day.
+# open panel too: what a card, its Retry, the footer, a Refresh and its numbers, the row about hidden batteries and each way
+# out of the panel come to, and what the panel's window is. And it proves a change of the menu bar's item: what macOS is
+# told of it, when and in what order, what it shows, what each click comes to and what is heard after it is gone. It keeps
+# no record of its own and judges nothing. Its files are compared between two commits: write them on the commit before the
+# change and again on the change, into two folders, and read what differs. They depend on the version of macOS and its
+# language, so make both runs on one Mac on one day.
 #
 #   tools/signin-places /tmp/before     on the commit before
 #   tools/signin-places /tmp/after && diff -r /tmp/before /tmp/after
@@ -69,24 +71,54 @@
 #                                                                 when a button is past the slab's end
 #   open-panel-the-window-that-the-controller-makes               its level, its spaces, its shadow, its light or dark, its fade
 #
+# The scenarios whose names begin with item- are the batteries in the menu bar, and `item-` writes these alone. The same Thursday
+# begins them, with three accounts: one that reads well, one that is hidden and one whose provider could not be reached. Each says
+# what the item is told, in order: its name, that it is visible, its picture as the batteries' values and the bar's look, its width,
+# its hover, what VoiceOver reads, its menu and its end. It says too when its strip is made, each wait and wake with its leeway,
+# and what its controller says of macOS's answer:
+#
+#   item-macos-puts-it-on-the-bar                     the window's frames as they were measured, which follow each other faster than
+#                                                     the wait for an answer, and then another window
+#   item-macos-refuses-it                             the row about hidden batteries comes, and a second launch and the key open the
+#                                                     panel in the middle, until he turns the batteries on
+#   item-clicked-and-clicked-again                    the panel opens and goes
+#   item-right-clicked-and-control-clicked            the menu is hung on the item and taken off, and the panel stays away until a
+#                                                     plain click opens it, and then stays open through a right one
+#   item-the-key-opens-the-panel-and-puts-it-away
+#   item-a-second-launch-before-macos-has-answered    the panel hangs from the batteries
+#   item-the-bar-turns-dark-and-the-eyes-settings-change   and Increase Contrast and Differentiate Without Colour
+#   item-a-reading-after-the-bar-turned-dark          the panel opens with nothing new to draw, and a reading comes in each look of the bar
+#   item-what-makes-the-strip-again                   a reading, an account hidden and shown, week and session, the panel's opening, two
+#                                                     changes in one turn, and a list that can no longer be written
+#   item-a-limits-reset-passes                        when the wake is set, what moves it, and what the strip says after it
+#   item-quits-and-hears-more                         what the quit takes back, and that nothing comes of what is heard after it
+#   item-uninstalled-and-hears-more                   the same, and the item's saved place is forgotten
+#
 # The real coordinator, account list, list of hidden accounts, vault, sign-in flows of both providers, panel's controller,
-# its monitor, Settings' presenter and all their views run here. A press is a press of the view's own button, as VoiceOver
-# presses it. What stands in is the Mac under the controllers, which is the functions of PanelMac, in
-# app/views/panel/window/, and of SettingsMac, in app/views/signin/mac/, and the environment values by which Countdown and
-# SignInSheet there stand aside, and the voice, the browser, the servers, the Keychain, the page the browser goes back to,
-# the clock of a sign-in's deadline and which window has the keyboard. So do the polling, which hands out a scenario's
-# readings and ends a Refresh when the scenario says, Uninstall, identity, the updater, the login item, the alerts, the
-# region and the time zone that a time is said in, and, where the panel's window is written, what macOS says of Reduce
-# Motion. In the two scenarios of a screen with little room the screen's room stands in too: the scenario says how much
-# there is, and the app's own function places the window in it. In every other one the window is 900 points high and no
-# function of the app's places it. Nothing is read of the person's, no window is ordered in, nothing is spoken, no monitor
-# is installed and no request is sent.
+# its monitor, Settings' presenter and all their views run here, and in the item- scenarios the real controller of the
+# item, the class that draws it, and its picture, which the bench reads by drawing the batteries that the app holds or
+# held, in each look, until one is the same. A press is a press of the view's own button, as VoiceOver presses it. What
+# stands in is the Mac under the controllers, which is the functions of PanelMac, in app/views/panel/window/, of
+# SettingsMac, in app/views/signin/mac/, and of StatusItemMac, in app/views/menubar/item/, and the environment values by
+# which Countdown and SignInSheet there stand aside, and the voice, the browser, the servers, the Keychain, the page the
+# browser goes back to, the clock of a sign-in's deadline and which window has the keyboard. For the item there stand in
+# its button, in a window of the bench's own that goes where the scenario says, and the bar's light or dark, which is set
+# on that button. So do the timers of its wait and of its wake, the time by which its strip is made, and the batteries'
+# menu, with one item of the bench's. The polling stands in too, which hands out a scenario's readings and ends a Refresh
+# when the scenario says, and so do Uninstall, identity, the updater, the login item, the alerts, the region and the time
+# zone that a time is said in, and, where the panel's window is written, what macOS says of Reduce Motion. In the two
+# scenarios of a screen with little room the screen's room stands in too: the scenario says how much there is, and the
+# app's own function places the window in it. In every other one the window is 900 points high and no function of the
+# app's places it. Nothing is read of the person's, no window is ordered in, nothing is spoken, no monitor is installed,
+# macOS is asked for no place in the menu bar, and no request is sent. checks/quiet-tools.test.mjs refuses a tool the
+# functions that would ask for one.
 #
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
 #
-#   - The controllers' calls, in their order: panel, batteries, mac, app and settings are the functions of
-#     PanelMac and SettingsMac, and store is the polling. "asks the flow" is a call of the coordinator, by who made it, and
-#     onPanelShown() is what the panel's controller tells the app as the panel opens.
+#   - The controllers' calls, in their order: panel, batteries, mac, app, settings and item are the functions of PanelMac,
+#     SettingsMac and StatusItemMac, batteries are also what the item's button is given to show and to say, and store is the
+#     polling. "asks the flow" is a call of the coordinator, by who made it, and onPanelShown() is what the panel's
+#     controller tells the app as the panel opens.
 #   - What a place's views do once SwiftUI draws them, one place after the other. SwiftUI keeps no order between two
 #     windows, nor between a window and a controller that hear of one change, so the file says none.
 #   - Whether an update waits, when that changed.
@@ -95,15 +127,18 @@
 #
 # Not in the files: how a menu looks, because it is filled as macOS fills it before it opens, and never opened; what
 # VoiceOver says of an element; Settings' two dialogs, which macOS draws on screen; what macOS does with a call, such as
-# whether it lets the app come forward, and with a sheet that a closed Settings asks for; a sheet's own Escape, which
-# the bench has no real sheet for; a second that a countdown ticks; the status item, which is a real one or none, and with
-# it where macOS put the batteries, which a scenario says, and the batteries' own menu, whose Refresh Now a scenario asks of
-# the store itself; the keys and the pointer in the panel's list; a card carried by hand, and any motion; where on the
-# screen the panel's window stands, which `tools/views panel <recording>` draws with --room and --batteries-at, and how high
-# it is, but for its height and its top in the two scenarios of a screen with little room; and what the app does once the panel
-# calls its quit, which ProductionAppRuntime does: it closes account changes, hides the panel and does the rest. "Quit
-# QotaFolio" is chosen in the footer's menu and pressed on the screen of a list that cannot be read, and the quit that the
-# bench hands the panel writes one line and does nothing else.
+# whether it lets the app come forward, and with a sheet that a closed Settings asks for; a sheet's own Escape, which the
+# bench has no real sheet for; a second that a countdown ticks; what macOS does with the menu bar's item, which is where it
+# puts it, when, whether it keeps its place between two launches, and how the picture looks on the bar; outside the item-
+# scenarios the item itself, whose answer a scenario then says; the two lines that the item's controller writes into the
+# Mac's log; when the item's wake and wait, which are timers in the app, come if the Mac sleeps or a menu is open; the
+# batteries' own menu, whose Refresh Now a scenario asks of the store itself; the keys and the pointer in the panel's list;
+# a card carried by hand, and any motion; where on the screen the panel's window stands, which `tools/views panel
+# <recording>` draws with --room and --batteries-at, and how high it is, but for its height and its top in the two scenarios
+# of a screen with little room; and what the app does once the panel calls its quit, which ProductionAppRuntime does: it
+# closes account changes, hides the panel and does the rest. "Quit QotaFolio" is chosen in the footer's menu and pressed on
+# the screen of a list that cannot be read, and the quit that the bench hands the panel writes one line and does nothing
+# else.
 # Two things need a real click, and no tool holds them: the tap that opens a card, and the area round Retry and "Open
 # Settings…" that takes a click, which is taller than the button.
 #

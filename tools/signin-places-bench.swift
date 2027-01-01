@@ -32,8 +32,12 @@ import Synchronization
     let uninstall = SetUninstall()
     /// The app's own, with the bench's preferences, so that a scenario can hide only what a person can.
     let visibility: PersistedAccountVisibilityController
-    /// Where macOS put the batteries, as the status item would say it.
+    /// Where macOS put the batteries, as the status item would say it. Where a scenario makes the item, the item says it.
     let batteriesAre = SetPlacement()
+    /// The menu bar's item, which an `item-` scenario makes with `makesItem()`, and nil in every other.
+    var item: BenchItem?
+    /// The person's choice of week or session for the batteries, on Settings.
+    let stripShows: StripPreferences
     /// The person's choice of light or dark, on Settings.
     let appearance: AppearancePreferences
     private(set) var controller: MenuBarPanelController!
@@ -80,6 +84,7 @@ import Synchronization
         recorder = readable ? opened?.recorder : nil
         density = CardDensityChoice(defaults: defaults)
         appearance = AppearancePreferences(defaults: defaults)
+        stripShows = StripPreferences(defaults: defaults)
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
         var hiddenIDs: Set<AccountID> = []
@@ -130,14 +135,18 @@ import Synchronization
             openLoginItemsSettings: {}))
         health.closeFirstSteps()
         controllerFlow = flow(of: "the panel's controller")
+        let menuBarPlacement: () -> MenuBarPlacement = { [weak self, batteriesAre] in self?.item?.controller.menuBarPlacement ?? batteriesAre.now }
         controller = MenuBarPanelController(
-            catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(), menuBarPlacement: { [batteriesAre] in batteriesAre.now },
-            onPanelShown: { [record] in record.call("the panel's controller says onPanelShown(), at which the app draws its batteries again") },
+            catalog: catalog, store: store, addFlow: controllerFlow, cardDensity: density, mac: panelMac(), menuBarPlacement: menuBarPlacement,
+            onPanelShown: { [record, weak self] in
+                record.call("the panel's controller says onPanelShown(), at which the app draws its batteries again")
+                self?.item?.controller.panelDidBecomeVisible()
+            },
             openSettings: { [weak self] in self?.presenter.present() },
             quit: { [record] in record.call("the panel calls the app's quit, which in the app quits QotaFolio") },
-            content: { [visibility, keyboard, batteriesAre, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
+            content: { [visibility, keyboard, panelFlow = flow(of: "the panel", .panel), weak self] catalog, store, _ in
                 AnyView(PanelContentView(catalog: catalog, store: store, addFlow: panelFlow, visibility: visibility, health: health,
-                                         menuBarPlacement: { batteriesAre.now })
+                                         menuBarPlacement: menuBarPlacement)
                     .environment(\.appClock, clock)
                     .environment(\.timeZone, Afternoon.zone)
                     .opening(through: browser)
@@ -149,7 +158,7 @@ import Synchronization
             updater: StageUpdater(say: { _ in }), launchAtLogin: StageLoginItem(), catalog: catalog, addFlow: settingsFlow,
             visibility: visibility, uninstall: uninstall, alertPreferences: alertPreferences, alerts: alerts,
             panelShortcut: GlobalShortcutStore(defaults: defaults, center: HotKeyCenter()), appearance: appearance,
-            stripShows: StripPreferences(defaults: defaults), deck: DeckSwitch(defaults: defaults, stamp: { _ in nil }), health: health,
+            stripShows: stripShows, deck: DeckSwitch(defaults: defaults, stamp: { _ in nil }), health: health,
             clock: clock, browser: browser, mac: settingsMac(clock: clock, browser: browser))
         controller.appearanceSource = { [weak appearance] in appearance?.nsAppearance }
         presenter.initialTab = .accounts
@@ -293,7 +302,7 @@ private final class Pages: Sendable {
     func next() -> ReturnPage { all.withLock { $0.append(ReturnPage()); return $0.last! } }
 }
 
-/// Where macOS put the batteries, as the scenario sets it.
+/// Where macOS put the batteries, as a scenario with no item sets it.
 @MainActor @Observable final class SetPlacement {
     var now = MenuBarPlacement.placed
 }

@@ -104,14 +104,29 @@ export const walls = [
   },
   {
     folder: "app/views/menubar/",
-    imports: ["AppKit", "CoreGraphics", "Kit"],
-    importFix: "The menu bar's strip draws Kit's value in the design values. The app hands it what it holds as Kit's accounts and plain values.",
+    imports: ["AppKit", "CoreGraphics", "Foundation", "Kit"],
+    importFix: "The menu bar's strip draws Kit's value in the design values, from what the app holds, which comes as Kit's accounts and plain values. Beside it stand the decisions of the menu bar's item as values: whether macOS put it on the bar, where the panel then opens, which click is which and when the strip's words stop being true. The item itself is in app/views/menubar/item/.",
     calls: pure("The menu bar's strip"),
   },
   {
+    folder: "app/views/menubar/item/",
+    imports: ["AppKit", "Foundation", "Kit", "Observation", "OSLog"],
+    importFix: "The menu bar's item is a button of AppKit's. Its controller makes the strip again when Observation says that what the app holds is another one, in Kit's words of a time, and writes into the Mac's log where macOS put the item. What the item does to the Mac is a function of StatusItemMac, which tools/signin-places replaces, and what it decides is a value in app/views/menubar/. It needs nothing else.",
+    calls: pure("The menu bar's item"),
+  },
+  {
+    folder: "app/views/menubar/item/StatusItemMac.swift",
+    imports: ["AppKit"],
+    importFix: "What the menu bar's item does to the Mac is a call of AppKit's, a timer, or the time of the app's clock, which is in app/clock/, and tools/signin-places replaces the functions that make it. It needs nothing else.",
+    calls: [
+      ...pure("What the menu bar's item does to the Mac"),
+      { call: "a decision of the item's", pattern: /\bStatusItemClick\b|\b[mM]enuBarPlacement\b|\bStrip\b/g, fix: "What is here carries out and decides nothing. The values in app/views/menubar/ say what a click or a frame means and what the strip is, and StatusItemController and AppKitStatusItemSurface ask them and call the functions." },
+    ],
+  },
+  {
     folder: "app/views/menubar/tests/",
-    imports: ["Foundation", "Kit", "QotaFolioKit", "Testing"],
-    importFix: "The strip's tests run it on made-up readings, and need nothing else.",
+    imports: ["AppKit", "Foundation", "Kit", "QotaFolioKit", "Testing"],
+    importFix: "The strip's tests run it on made-up readings, those of the item's decisions hand them frames, lists, resets and AppKit's events, made by hand, and they need nothing else.",
     calls: [],
   },
   {

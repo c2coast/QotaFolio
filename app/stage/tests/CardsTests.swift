@@ -183,12 +183,8 @@ final class Launched {
 
     /// The menu bar's strip of the `visible` accounts, drawn to the week, as its item makes it.
     func strip(of visible: [Account], list: CatalogLoadState? = nil, words: TimeWords) -> Strip {
-        let list: Strip.List = switch list ?? catalog.loadState {
-        case .loading: .loading
-        case .unreadable: .unreadable
-        case .missing, .loaded: catalog.accounts.isEmpty ? .empty : .filled
-        }
-        return Strip(list, visible: visible, session: false) { now($0, words: words) }
+        Strip(of: list ?? catalog.loadState, accounts: catalog.accounts, visible: visible,
+              readings: polling.readings, askings: polling.askings, shows: .week, words: words)
     }
 
     /// What the panel and the batteries say at `moment`, the recording's when unsaid: each visible card

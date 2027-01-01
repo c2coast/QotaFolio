@@ -31,8 +31,8 @@ const REFUSED = [
     fix: "A test leaves the login Keychain alone. Hand the vault InMemoryItemStore instead.",
   },
   {
-    pattern: /\b((?:MenuBarPanel(?:Controller)?|PanelMac|SettingsWindowPresenter|SettingsMac|AppKitStatusItemSurface|WorkspaceBrowserOpener|UserNotificationAlertCenter|Updater)\b|DeckHolder(?:\.init)?\(\s*page:)/g,
-    fix: "It is the app's own way onto the screen: the panel, Settings' window, the menu bar, the browser, a banner, Sparkle's updater, or the holder with real Decks. Hand the code a stand-in for its protocol, or test the value it shows.",
+    pattern: /\b((?:MenuBarPanel(?:Controller)?|PanelMac|SettingsWindowPresenter|SettingsMac|StatusItemMac|AppKitStatusItemSurface|WorkspaceBrowserOpener|UserNotificationAlertCenter|Updater)\b|DeckHolder(?:\.init)?\(\s*page:)/g,
+    fix: "It is the app's own way onto the screen: the panel, Settings' window, the menu bar, the browser, a banner, Sparkle's updater, or the holder with real Decks. Hand the code a stand-in where it takes a protocol, or test the value it shows.",
   },
   {
     pattern: /\b(AccessibilityAnnouncer|Voice\.live)\b/g,
