@@ -125,11 +125,9 @@ targets:
       - app/clock
       # The identity of the process that runs, which qota compiles too. Its names are Kit's.
       - app/identity
-      # One running copy of the app, version 1.0.0's settings carried once, the accounts a person hid, which qota
-      # compiles too, and where the Deck's page is in the bundle. The app calls each at its launch.
+      # One running copy of the app, the accounts a person hid, which qota compiles too, and where the Deck's page is in
+      # the bundle. The app calls each at its launch.
       - path: app/lease
-        excludes: ["tests/**"]
-      - path: app/settings/legacy
         excludes: ["tests/**"]
       - path: app/settings/hidden
         excludes: ["tests/**"]
@@ -974,7 +972,6 @@ targets:
       - app/link/tests
       - app/uninstall/tests
       - app/outside/claude-code/tests
-      - app/settings/legacy/tests
       - app/settings/hidden/tests
       - app/settings/deck/tests
       - app/settings/cards/tests

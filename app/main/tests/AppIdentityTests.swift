@@ -18,14 +18,12 @@ struct AppIdentityTests {
         #expect(release.statusItemAutosaveName == "net.c2coast.QotaFolio.status-item")
     }
 
-    @Test("The release's lease and store are in its support folder, 1.0.0's settings and the older files in its container, and its files in the group")
+    @Test("The release's lease and store are in its support folder, the older files in 1.0.0's container, and its files in the group")
     func theReleaseFindsItsFilesUnderTheHomeFolder() {
         #expect(release.leaseFile(home: home).path
             == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio/single-instance.lock")
         #expect(release.historyStore(home: home).path
             == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio/history.sqlite")
-        #expect(release.legacyPreferencesFile(home: home).path
-            == "/home-of-a-test/Library/Containers/net.c2coast.QotaFolio/Data/Library/Preferences/net.c2coast.QotaFolio.plist")
         #expect(release.legacySandboxFolder(home: home).path
             == "/home-of-a-test/Library/Containers/net.c2coast.QotaFolio/Data/Library/Application Support/net.c2coast.QotaFolio")
         #expect(release.legacyFilesFolder(home: home).path
@@ -78,7 +76,6 @@ struct AppIdentityTests {
         #expect(development.leaseFile(home: home) != release.leaseFile(home: home))
         #expect(development.historyStore(home: home) != release.historyStore(home: home))
         #expect(development.hubSocket(home: home) != release.hubSocket(home: home))
-        #expect(development.legacyPreferencesFile(home: home) != release.legacyPreferencesFile(home: home))
         #expect(development.legacyFilesFolder(home: home) != release.legacyFilesFolder(home: home))
         #expect(development.legacySandboxFolder(home: home) != release.legacySandboxFolder(home: home))
     }

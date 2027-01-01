@@ -83,11 +83,6 @@ public struct AppIdentity: Equatable, Sendable {
         home.appending(path: legacyDataPath + "/" + supportFolderPath, directoryHint: .isDirectory)
     }
 
-    /// The preferences file of version 1.0.0, which macOS kept inside its sandbox container.
-    public func legacyPreferencesFile(home: URL) -> URL {
-        home.appending(path: legacyDataPath + "/" + preferencesPath, directoryHint: .notDirectory)
-    }
-
     /// Every place Uninstall QotaFolio… takes away: what this build writes outside the sandbox, the same
     /// places inside version 1.0.0's container, and the group's files and preferences.
     ///
