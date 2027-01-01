@@ -1,4 +1,5 @@
 import Foundation
+internal import GRDB
 import Kit
 @testable import Store
 import Testing
@@ -19,20 +20,19 @@ struct RecorderTests {
 
     @Test("An asking that failed is kept as no reading, with its reason and the answer, and adds no reading")
     func aFailedAsking() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let refused = Asking(account: account, at: t, trigger: .manual, took: .milliseconds(850), outcome: .noReading(.rateLimited))
         try await recorder.record(refused, answer: Data(#"{"error":"rate_limited"}"#.utf8))
 
         #expect(try await recorder.askings(of: account) == [refused])
         #expect(try await recorder.readings().isEmpty)
-        let census = try await recorder.census()
-        #expect(census.readings.isEmpty)
-        #expect((census.askings, census.answers) == (1, 1))
+        #expect(try await recorder.count("asking") == 1)
+        #expect(try await recorder.count("answer") == 1)
     }
 
     @Test("Each asking whose answer was kept comes back with the answer as it came, oldest first, and one with none does not")
     func answered() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let (shared, own) = (Data(#"{"limits":[]}"#.utf8), Data(#"{"limits":null}"#.utf8))
         let later = Asking(account: account, at: t + 60, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t + 60, week: 41)))
         let first = Asking(account: account, at: t, trigger: .manual, took: .zero, outcome: .noReading(.unreadableAnswer))
@@ -49,7 +49,7 @@ struct RecorderTests {
 
     @Test("Askings that read keep each reading whole, each answer once, and say whether a limit moved")
     func askingsThatRead() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let answer = Data(#"{"seven_day":{"utilization":41}}"#.utf8)
         let polls = [(0.0, 41.0), (180, 41), (360, 42)].map { seconds, week in
             Asking(account: account, at: t + seconds, trigger: .scheduled, took: .milliseconds(300), outcome: .reading(reading(at: t + seconds, week: week)))
@@ -62,7 +62,7 @@ struct RecorderTests {
             guard case .reading(let sent) = poll.outcome else { fatalError() }
             return sent
         }])
-        #expect(try await recorder.census().answers == 1)
+        #expect(try await recorder.count("answer") == 1)
         let moved = zip(askings.dropFirst(), askings).map { now, before -> Bool in
             guard case .reading(let a) = now.outcome, case .reading(let b) = before.outcome else { return false }
             return a.movesALimit(from: b)
@@ -72,7 +72,7 @@ struct RecorderTests {
 
     @Test("Each account's newest asking is the last at its latest time, whether it read or not")
     func newestAskings() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let other = AccountID("00000000-0000-4000-8000-00000000000B")
         let read = Asking(account: account, at: t, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t, week: 41)))
         let failed = Asking(account: account, at: t + 180, trigger: .scheduled, took: .zero, outcome: .noReading(.unavailable))
@@ -88,19 +88,18 @@ struct RecorderTests {
 
     @Test("A reading given twice is kept once")
     func aReadingGivenTwice() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let sent = reading(at: t, week: 41)
         let first = try await recorder.db.write { try Recorder.ingest(sent, from: .poll, recordedAt: self.t, $0) }
-        let census = try await recorder.census()
         let second = try await recorder.db.write { try Recorder.ingest(sent, from: .poll, recordedAt: self.t + 60, $0) }
         #expect(first.added && !second.added && first.id == second.id)
-        #expect(try await recorder.census() == census)
+        #expect(try await recorder.count("reading") == 1)
         #expect(try await recorder.readings() == [[sent]])
     }
 
     @Test("A stored reading that holds Fable's week twice, at 30 and 95, reads back with the 95 alone, where the first was")
     func aKindStoredTwice() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.db.write { db in
             try db.execute(sql: """
                 INSERT INTO reading (id, account, at, recordedAt, source, content) VALUES (1, ?, ?, ?, 'poll', 'twice');
@@ -118,7 +117,7 @@ struct RecorderTests {
 
     @Test("A store that never held an account says so, and one whose accounts were all removed says that")
     func neverHeldAndEmptied() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         #expect(try await recorder.accounts() == .neverHeld)
         let home = Account(id: account, provider: .openai, name: "Home", order: 0, status: .needsSignIn(failedRevision: nil), identity: nil)
         try await recorder.setAccounts([home])
@@ -129,7 +128,7 @@ struct RecorderTests {
 
     @Test("A list with one id twice is refused whole, and the accounts stay as they were")
     func accountsWholeOrNotAtAll() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let work = Account(id: account, provider: .anthropic, name: "Work", order: 0, status: .connected, identity: nil)
         try await recorder.setAccounts([work])
         await #expect(throws: (any Error).self) { try await recorder.setAccounts([work, work]) }
@@ -138,24 +137,24 @@ struct RecorderTests {
 
     @Test("A beat inside the gap extends the span, and one after it opens a new span")
     func watchSpans() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         for seconds in [0.0, 60, 120, 100, 900, 960] { try await recorder.beat(at: t + seconds, gap: 180) }
         #expect(try await recorder.watchSpans() == [WatchSpan(from: t, to: t + 120), WatchSpan(from: t + 900, to: t + 960)])
     }
 
     @Test("A store opened to read only reads what the writer wrote, and writes nothing")
     func readingOnly() async throws {
-        let folder = try LegacyFolder()
-        let writer = try Recorder(file: folder.store)
+        let file = try Stores.new()
+        let writer = try Recorder(file: file)
         try await writer.setAccounts([])
-        let reader = try Recorder(readingOnly: folder.store)
+        let reader = try Recorder(readingOnly: file)
         #expect(try await reader.accounts() == .held([]))
         await #expect(throws: (any Error).self) { try await reader.setAccounts([]) }
     }
 
     @Test("A removed account takes its readings, its askings and its answers, and leaves an answer another account was sent too")
     func forgetAnAccount() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let other = AccountID("00000000-0000-4000-8000-00000000000B")
         let (shared, own) = (Data(#"{"seven_day":{}}"#.utf8), Data(#"{"email":"person@example.com"}"#.utf8))
         try await recorder.record(Asking(account: account, at: t, trigger: .scheduled, took: .zero, outcome: .reading(reading(at: t, week: 41))), answer: own)
@@ -167,13 +166,13 @@ struct RecorderTests {
         #expect(try await recorder.askings(of: account).isEmpty)
         #expect(try await recorder.askings(of: other) == [kept])
         #expect(try await recorder.readings().isEmpty)
-        let census = try await recorder.census()
-        #expect((census.askings, census.answers) == (1, 1))
+        #expect(try await recorder.count("asking") == 1)
+        #expect(try await recorder.count("answer") == 1)
     }
 
     @Test("The recent readings are the week before the newest, from the newest reading before it that carries the week")
     func recentReadings() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let day: TimeInterval = 86400
         let session = SentReading(account: account, at: t - 7.5 * day, limits: [.init(kind: Limit.Kind(model: nil, period: .session), used: 9, resets: t)])
         let all = [reading(at: t - 9 * day, week: 10), reading(at: t - 8 * day, week: 20), session, reading(at: t - 3 * day, week: 30), reading(at: t, week: 40)]
@@ -188,16 +187,23 @@ struct RecorderTests {
     }
 }
 
+extension Recorder {
+    /// How many rows a table of the store holds.
+    func count(_ table: String) async throws -> Int? {
+        try await db.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM \(table)") }
+    }
+}
+
 @Suite("The store's files")
 struct StoreFileTests {
     @Test("A new store and its side files are their owner's alone to read")
     func ownerOnly() async throws {
-        let folder = try LegacyFolder()
-        let recorder = try Recorder(file: folder.store)
+        let file = try Stores.new()
+        let recorder = try Recorder(file: file)
         try await recorder.beat(at: Date(timeIntervalSince1970: 1_764_000_000), gap: 150)
         var seen = 0
-        for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: folder.store.path + suffix) {
-            let mode = try #require(try FileManager.default.attributesOfItem(atPath: folder.store.path + suffix)[.posixPermissions] as? NSNumber)
+        for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: file.path + suffix) {
+            let mode = try #require(try FileManager.default.attributesOfItem(atPath: file.path + suffix)[.posixPermissions] as? NSNumber)
             #expect(mode.intValue & 0o777 == 0o600, "history.sqlite\(suffix)")
             seen += 1
         }

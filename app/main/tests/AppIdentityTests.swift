@@ -18,14 +18,12 @@ struct AppIdentityTests {
         #expect(release.statusItemAutosaveName == "net.c2coast.QotaFolio.status-item")
     }
 
-    @Test("The release's lease and store are in its support folder, and 1.0.0's files in the group")
+    @Test("The release's lease and store are in its support folder")
     func theReleaseFindsItsFilesUnderTheHomeFolder() {
         #expect(release.leaseFile(home: home).path
             == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio/single-instance.lock")
         #expect(release.historyStore(home: home).path
             == "/home-of-a-test/Library/Application Support/net.c2coast.QotaFolio/history.sqlite")
-        #expect(release.legacyFilesFolder(home: home).path
-            == "/home-of-a-test/Library/Group Containers/NCCKY76LD4.group.net.c2coast.QotaFolio/Library/Application Support/QotaFolio")
     }
 
     @Test("The hub's socket is in the support folder, and a lane's has its own")
@@ -74,7 +72,6 @@ struct AppIdentityTests {
         #expect(development.leaseFile(home: home) != release.leaseFile(home: home))
         #expect(development.historyStore(home: home) != release.historyStore(home: home))
         #expect(development.hubSocket(home: home) != release.hubSocket(home: home))
-        #expect(development.legacyFilesFolder(home: home) != release.legacyFilesFolder(home: home))
     }
 
     @Test("Uninstall in a development build reaches no place of the release")

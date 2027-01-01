@@ -103,7 +103,7 @@ struct RemovalStoreTests {
     /// A history can be most of the store, and a disk with room for the list may have none for its delete.
     @Test("The write that drops an account notes the removal and touches no row of a reading, however long the history is")
     func theListsWriteIsSmall() async throws {
-        let recorder = try await Self.holdingBoth(try LegacyFolder().store)
+        let recorder = try await Self.holdingBoth(try Stores.new())
         for minutes in 2..<1000 { try await recorder.record(Self.read(Self.work, at: Double(minutes)), answer: nil) }
         let before = try await Self.history(in: recorder)
         let changes = try await recorder.db.write { $0.totalChangesCount }
@@ -119,7 +119,7 @@ struct RemovalStoreTests {
 
     @Test("While a removal is noted, what is read of all accounts leaves the account out, though its history is still there")
     func aNotedRemovalIsNotRead() async throws {
-        let recorder = try await Self.holdingBoth(try LegacyFolder().store)
+        let recorder = try await Self.holdingBoth(try Stores.new())
         try await recorder.setAccounts([Self.home])
         #expect(try await recorder.recentReadings().map { $0.map(\.account) } == [[Self.home.id]])
         #expect(try await recorder.newestAskings() == [Self.failed(Self.home, at: 1)])
@@ -128,7 +128,7 @@ struct RemovalStoreTests {
 
     @Test("The history of a removed account goes whole, what another account was sent too stays, and then the note goes")
     func theHistoryGoes() async throws {
-        let recorder = try await Self.holdingBoth(try LegacyFolder().store)
+        let recorder = try await Self.holdingBoth(try Stores.new())
         #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["account", "asking", "identityInDoubt", "reading"])
 
         try await recorder.setAccounts([Self.home])
@@ -147,16 +147,17 @@ struct RemovalStoreTests {
 
     @Test("A list that the store refuses drops no account, deletes no history and notes nothing")
     func aRefusedListRemovesNothing() async throws {
-        let recorder = try await Self.holdingBoth(try LegacyFolder().store)
-        let census = try await recorder.census()
+        let recorder = try await Self.holdingBoth(try Stores.new())
+        let (accounts, history) = (try await recorder.accounts(), try await Self.history(in: recorder))
         await #expect(throws: (any Error).self) { try await recorder.setAccounts([Self.home, Self.home]) }
-        #expect(try await recorder.census() == census)
+        #expect(try await recorder.accounts() == accounts)
+        #expect(try await Self.history(in: recorder) == history)
         #expect(try await recorder.unfinishedRemovals() == [])
     }
 
     @Test("An asking that reaches the store after its account was removed is not kept, and another account's is")
     func anAskingOnItsWay() async throws {
-        let recorder = try await Self.holdingBoth(try LegacyFolder().store)
+        let recorder = try await Self.holdingBoth(try Stores.new())
         try await recorder.setAccounts([Self.home])
         try await recorder.forget(Self.work.id)
         try await recorder.record(Self.read(Self.work, at: 2), answer: Self.workAlone)
@@ -167,7 +168,7 @@ struct RemovalStoreTests {
 
     @Test("Version 1.25.0 opens a store with the fifth migration and writes its accounts and an asking, and the note is still there for this version")
     func goingBack() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try await Self.holdingBoth(file)
         try await recorder.setAccounts([Self.home])
         try recorder.close()
@@ -204,7 +205,7 @@ struct RemovalStoreTests {
 
     @Test("A store that 1.25.0 wrote, opened to read only, reads its accounts and readings as before, and is not migrated")
     func readingAStoreAtTheFourth() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "4")
         try await pool.write { db in

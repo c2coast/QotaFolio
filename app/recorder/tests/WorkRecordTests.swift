@@ -18,7 +18,7 @@ struct WorkRecordTests {
     let other = ResetTime(Date(timeIntervalSince1970: 1_764_600_000))
     let opus = "claude-opus-5-5", sonnet = "claude-sonnet-5-5"
 
-    func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
+    func fresh() throws -> Recorder { try Recorder(file: try Stores.new()) }
 
     func record(_ recorder: Recorder, _ account: AccountID, at: Date, used: Double) async throws {
         let sent = SentReading(account: account, at: at, limits: [SentReading.Limit(kind: .week, used: used, resets: t + 86401)])
@@ -126,7 +126,7 @@ struct WorkRecordTests {
     @Test("A store from before the record of work, opened to read only, has its readings and no spend and no runs",
           arguments: ["1", "3"])
     func anEarlierStore(upTo migration: String) async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: migration)
         let sent = SentReading(account: alpha, at: t, limits: [SentReading.Limit(kind: .week, used: 41, resets: t + 86401)])

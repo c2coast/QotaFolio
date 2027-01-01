@@ -66,7 +66,7 @@ struct MappingTests {
         let asking = Asking(account: id, at: t, trigger: .init(PollTrigger.manual), took: .milliseconds(850), outcome: outcome)
         #expect(asking == Asking(account: id, at: t, trigger: .manual, took: .milliseconds(850), outcome: .noReading(.unreadableAnswer)))
 
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         try await recorder.record(asking, answer: Data("<html>".utf8))
         #expect(try await recorder.askings(of: id) == [asking])
         #expect(try await recorder.readings().isEmpty)

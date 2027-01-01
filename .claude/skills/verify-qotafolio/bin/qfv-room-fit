@@ -38,7 +38,7 @@ ACCOUNTS = ("Alpha", "Beta", "Gamma")
 
 
 def choose(store, t0):
-    """Puts the rows above into a store that migrate made, in place of its readings, and gives each account's week."""
+    """Puts the rows above into a store that seed_store made, in place of its readings, and gives each account's week."""
     db = sqlite3.connect(store)
     ids = dict(db.execute("SELECT name, id FROM account"))
     for table in ("asking", "readingLimit", "labelledLimit", "reading", "spend", "agentRun"):
@@ -104,7 +104,7 @@ def aged(text):
 def prove(store):
     say("--- the projection of a launch, on a store whose rows are chosen by hand")
     if seed_store(store) is None:
-        return check("the lane's migrate makes a store for the chosen rows", False, f"see {evidence}/store.txt")
+        return check("a store is made for the chosen rows", False, f"see {evidence}/store.txt")
     weeks = choose(store, int(time.time()) // 60 * 60)
     env = {**os.environ, "QOTA_SESSION_WEEK": iso(weeks["Beta"])}
 

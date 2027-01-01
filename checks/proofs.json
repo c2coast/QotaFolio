@@ -32,9 +32,9 @@
       "proof": "Read it before it is committed, because the repository is public. In a fixture or a recording `make check` refuses an email address, a home path and an id in the shape of a UUID, and it passes a name, a token and an organization. The head of `tools/capture` says what to make up in a real answer."
     },
     {
-      "changed": "The Recorder or the migration",
-      "paths": ["app/recorder/", "tools/migrate"],
-      "proof": "Run `tools/migrate --from <folder> --into /tmp/<name>.sqlite` on a copy of version 1.0.0's files, never on the live ones. Then run `tools/forecast --json` on the folder and on the store. The two print the same lines."
+      "changed": "The Recorder",
+      "paths": ["app/recorder/"],
+      "proof": "Run `tools/forecast --json <store>` on the commit before the change and on the change, on a store that holds real readings, such as the installed app's, `~/Library/Application Support/net.c2coast.QotaFolio/history.sqlite`, which it opens to read only. The two print the same lines. What an opening to write does to a store, the tests in `app/recorder/tests/` hold, and never run it on the live one."
     },
     {
       "changed": "A design value",

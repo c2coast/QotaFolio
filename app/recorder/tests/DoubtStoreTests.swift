@@ -20,7 +20,7 @@ struct DoubtStoreTests {
 
     @Test("An identity in doubt is kept with its account, and a later list without the doubt clears it")
     func roundTrip() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let doubted = [account(work, "Work", order: 0, inDoubt: true), account(home, "Home", order: 1, inDoubt: false)]
         try await recorder.setAccounts(doubted)
         #expect(try await recorder.accounts() == .held(doubted))
@@ -31,7 +31,7 @@ struct DoubtStoreTests {
 
     @Test("A doubt with no identity is not kept: there is nothing to ask again about")
     func noIdentityNoDoubt() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let bare = Account(id: work, provider: .openai, name: "Work", order: 0, status: .connected, identity: nil, identityInDoubt: true)
         try await recorder.setAccounts([bare])
         #expect(try await recorder.accounts() == .held([
@@ -41,7 +41,7 @@ struct DoubtStoreTests {
 
     @Test("A store at the second migration opened to read only reads its accounts with no doubt, and is not migrated")
     func readingAStoreAtTheSecond() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "2")
         try await pool.write { db in
@@ -63,7 +63,7 @@ struct DoubtStoreTests {
 
     @Test("Version 1.4.0 opens a store with the third migration and rewrites the accounts, and a mark stays with its account")
     func goingBack() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.setAccounts([account(work, "Work", order: 0, inDoubt: true), account(home, "Home", order: 1, inDoubt: true)])
         try recorder.close()

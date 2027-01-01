@@ -40,8 +40,9 @@ public struct AppIdentity: Equatable, Sendable {
     /// service whole.
     public var keychainService: String { "\(bundleID).oauth-token-set" }
 
-    /// The App Group whose container holds the catalog and the history of version 1.0.0, which the
-    /// migration reads once into the store.
+    /// The App Group whose container holds the files that version 1.0.0 left. The app is a member of it for
+    /// Uninstall alone, which deletes them: macOS guards the container as another app's data from a program
+    /// outside the group.
     public var appGroupIdentifier: String { "\(teamIdentifier).group.\(bundleID)" }
 
     /// The `UserDefaults` domain, which for an app is its bundle identifier.
@@ -67,15 +68,9 @@ public struct AppIdentity: Equatable, Sendable {
         home.appending(path: supportFolderPath + "/hub.sock", directoryHint: .notDirectory)
     }
 
-    /// The folder of version 1.0.0's files in the App Group's container: its catalog and its two books
-    /// of history, which the migration reads into the store, and its forecast file. The app changes none of
-    /// them. Only Uninstall deletes them, with `ownedPlaces`.
-    public func legacyFilesFolder(home: URL) -> URL {
-        home.appending(path: legacyFilesPath, directoryHint: .isDirectory)
-    }
-
-    /// Every place Uninstall QotaFolio… takes away: what this build writes outside the sandbox, the same
-    /// places inside version 1.0.0's container, and the group's files and preferences.
+    /// Every place Uninstall QotaFolio… takes away: what this build writes outside the sandbox, and what version
+    /// 1.0.0 left, which are the same places inside its container and the group's files and preferences. Nothing
+    /// else in the app reads, changes or deletes what 1.0.0 left.
     ///
     /// Never the container itself: its `Data` folder holds links to the user's own Desktop, Documents and
     /// Downloads.
@@ -88,15 +83,13 @@ public struct AppIdentity: Equatable, Sendable {
             preferencesPath,
         ]
         let group = "Library/Group Containers/\(appGroupIdentifier)/Library"
-        let paths = outside + outside.map { legacyDataPath + "/" + $0 } + [
-            legacyFilesPath,
+        let paths = outside + outside.map { "Library/Containers/\(bundleID)/Data/" + $0 } + [
+            "\(group)/Application Support/QotaFolio",
             "\(group)/Preferences/\(appGroupIdentifier).plist",
         ]
         return paths.map { home.appending(path: $0) }
     }
 
-    private var legacyFilesPath: String { "Library/Group Containers/\(appGroupIdentifier)/Library/Application Support/QotaFolio" }
     private var supportFolderPath: String { "Library/Application Support/\(bundleID)" }
     private var preferencesPath: String { "Library/Preferences/\(preferencesDomain).plist" }
-    private var legacyDataPath: String { "Library/Containers/\(bundleID)/Data" }
 }

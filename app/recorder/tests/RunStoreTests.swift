@@ -10,7 +10,7 @@ import Testing
 struct RunStoreTests {
     let t = Date(timeIntervalSince1970: 1_764_000_000)
 
-    func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
+    func fresh() throws -> Recorder { try Recorder(file: try Stores.new()) }
 
     func run(_ turn: String, whole: Bool = true, from start: TimeInterval = 0, to end: TimeInterval, outcome: Run.Outcome? = nil, requests: Int, output: Int = 100,
              parent: String? = "c1", type: String? = nil, answerChars: Int? = nil, parentAtStart: Int? = nil, briefChars: Int? = nil, steps: Int? = nil,
@@ -95,7 +95,7 @@ struct RunStoreTests {
 
     @Test("An agent type is kept without the email address in it, and cut at 100 characters")
     func typeWithAnAddress() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.add(spent([run("t1", to: 1, requests: 1, type: "reviewer for person@example.com"), run("t2", to: 2, requests: 1, type: String(repeating: "x", count: 101))]))
         #expect(try await recorder.runs(since: t).map(\.type) == ["reviewer for [email removed]", String(repeating: "x", count: 100)])
@@ -126,7 +126,7 @@ struct RunStoreTests {
 
     /// A store at the fifth migration with a row in each table that a read answers from.
     func fifth() async throws -> (file: URL, contents: [String: [String]]) {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "5")
         let contents = try await pool.write { db in
@@ -183,7 +183,7 @@ struct RunStoreTests {
 
     @Test("A store at the sixth migration reads as it stands, gains the three columns with its rows as they were, and takes a row that leaves them out")
     func sixthToSeventh() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "6")
         try await pool.write { try Self.insertAsSixth("t1", $0) }
@@ -217,7 +217,7 @@ struct RunStoreTests {
 
     @Test("Version 1.4.0, which knows no table run, opens a store that holds one, and the row is still there when this one is back")
     func goingBack() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         let kept = run("t1", to: 10, outcome: .answer, requests: 1, briefChars: 6)
         try await recorder.add(spent([kept]))

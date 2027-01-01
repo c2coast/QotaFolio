@@ -27,7 +27,6 @@ nonisolated extension Recorder {
 
     /// Clears the note of a removal, once its history is deleted, the other places are clean and no asking of it waits to be
     /// recorded. The note is the last row that a removal takes out of the store, so the next opening writes the store anew.
-    /// The record of the import from 1.0.0 is not touched, and it can still hold the account's id.
     public func finishRemoval(of account: AccountID) async throws {
         try await db.write { db in
             try db.execute(sql: "DELETE FROM removal WHERE account = ?", arguments: [account.rawValue])

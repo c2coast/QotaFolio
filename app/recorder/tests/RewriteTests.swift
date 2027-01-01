@@ -13,7 +13,7 @@ struct RewriteTests {
     /// A store as a version before 1.25.0 leaves it: asking, reading and answer `n` belong together, for each `n` up to
     /// `count` but the first third. Those were of an account that the version removed.
     func earlier(count: Int) async throws -> URL {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool)
         try await pool.write { db in
@@ -115,13 +115,13 @@ struct RewriteTests {
     /// address stayed in 2 of these 50 stores at the first opening, and in 6 after the older version had written again.
     @Test("No address can be read in a small store's files after its first opening, nor after an older version wrote more and this one opened it again")
     func anOldCopyOfARow() async throws {
-        let empty = try LegacyFolder().store
+        let empty = try Stores.new()
         let pool = try DatabasePool(path: empty.path)
         try Recorder.schema.migrate(pool)
         try pool.close()
         var first = 0, back = 0
         for store in 35..<85 {
-            let file = try LegacyFolder().store
+            let file = try Stores.new()
             defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
             try FileManager.default.copyItem(at: empty, to: file)
             try Self.write("first", count: 14, seed: UInt64(store), into: file)
@@ -141,7 +141,7 @@ struct RewriteTests {
     /// for no rewrite, the id stayed in 12 of these 20 stores.
     @Test("No byte of a removed account's id can be read in a small store's files after the opening that comes after its removal")
     func anOldCopyOfARemovedAccount() async throws {
-        let empty = try LegacyFolder().store
+        let empty = try Stores.new()
         let made = try Recorder(file: empty)
         let accounts = [RemovalStoreTests.work, RemovalStoreTests.home].enumerated().map { place, account in
             var account = account
@@ -153,7 +153,7 @@ struct RewriteTests {
         let (gone, stays) = (accounts[0], accounts[1])
         var left = 0
         for store in 0..<20 {
-            let file = try LegacyFolder().store, drawn = Seeded(UInt64(store))
+            let file = try Stores.new(), drawn = Seeded(UInt64(store))
             defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
             try FileManager.default.copyItem(at: empty, to: file)
             let recorder = try Recorder(file: file)
@@ -185,7 +185,7 @@ struct RewriteTests {
     /// that was never read has no history to delete.
     @Test("The delete of a history and the clearing of a note each call for a rewrite, and one that takes nothing out does not")
     func whatCallsForARewrite() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let work = RemovalStoreTests.work.id
         func opened(_ step: (Recorder) async throws -> Void) async throws -> Int {
             let recorder = try Recorder(file: file)
@@ -210,7 +210,7 @@ struct RewriteTests {
     @Test("An opening that takes an address out of a store already written anew takes the mark back, so the next opening writes it anew if this one could not",
           arguments: ["an account's", "an answer's"])
     func theMarkIsTakenBack(address: String) async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         try Recorder(file: file).close()
         let pool = try DatabasePool(path: file.path)
         #expect(try await pool.read(Self.found).mark == 1)
@@ -241,33 +241,29 @@ struct RewriteTests {
         try reader.close()
     }
 
-    private final class Here {}
-
-    /// The process is `tools/migrate`, which opens a store as the app does. SQLite writes the new store into the log first, so
-    /// the test kills the process once the log has a twelfth of the old store's size. On a busy Mac the rewrite can be over
-    /// before the kill reaches the process. The store then has no free page, and the test starts again with a fresh copy.
+    /// SQLite writes the new store into the log first, so the process kills itself once the log has a twelfth of the old store's
+    /// size. On a busy Mac the rewrite can be over before that, and then it kills itself at the end: the store has no free page,
+    /// and the test starts again with a fresh copy.
     @Test("A process that dies while it writes the store anew leaves it whole, and the next opening does it")
     func diesInTheMiddle() async throws {
         let written = try await earlier(count: 30_000)
         var folders = [written.deletingLastPathComponent()]
         defer { folders.forEach { try? FileManager.default.removeItem(at: $0) } }
-        func size(_ path: String) -> Int { (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0 }
-        let enough = size(written.path) / 12
+        let enough = Self.length(written.path) / 12
         var file = written, left = Found(), log = 0
         for _ in 0..<20 where left.freePages == 0 {
-            file = try LegacyFolder().store
+            file = try Stores.new()
             folders.append(file.deletingLastPathComponent())
             try FileManager.default.copyItem(at: written, to: file)
-            let child = Process()
-            child.executableURL = Bundle(for: Here.self).bundleURL.deletingLastPathComponent().appending(path: "migrate")
-            child.arguments = ["--from", file.deletingLastPathComponent().appending(path: "none").path, "--into", file.path]
-            child.environment = [:]
-            child.standardOutput = FileHandle.nullDevice
-            try child.run()
-            while child.isRunning, size(file.path + "-wal") < enough { usleep(200) }
-            kill(child.processIdentifier, SIGKILL)
-            child.waitUntilExit()
-            log = size(file.path + "-wal")
+            await #expect(processExitsWith: .signal(SIGKILL)) { [path = file.path as String, enough = enough as Int] in
+                Thread.detachNewThread {
+                    while RewriteTests.length(path + "-wal") < enough { usleep(200) }
+                    kill(getpid(), SIGKILL)
+                }
+                _ = try Recorder(file: URL(fileURLWithPath: path))
+                kill(getpid(), SIGKILL)
+            }
+            log = Self.length(file.path + "-wal")
             let pool = try DatabasePool(path: file.path)
             left = try await pool.read(Self.found)
             try pool.close()
@@ -280,6 +276,9 @@ struct RewriteTests {
         #expect(try await next.db.read(Self.found) == Found(mark: 1, freePages: 0, whole: 20_000, integrity: "ok"))
         try next.close()
     }
+
+    /// How many bytes a file has, or none when it is not there.
+    static func length(_ path: String) -> Int { (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0 }
 
     /// A store that has nothing to take out does not ask for room.
     @Test("On a disk that the cleaning and the rewrite could fill neither starts, the store opens as it was, and an opening with room does both")

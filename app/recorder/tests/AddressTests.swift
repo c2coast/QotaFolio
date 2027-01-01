@@ -59,7 +59,7 @@ struct AddressTests {
     @Test("A store of an earlier version holds no address once this one has opened it, and each account is otherwise letter for letter what it was",
           arguments: ["1", "2", "3", "4"])
     func opened(migration: String) async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: migration)
         let before = try await pool.write { db in
@@ -82,7 +82,7 @@ struct AddressTests {
     /// close would empty the log.
     @Test("An address that stayed because another program was reading the store is gone from its files after the next opening")
     func whileAnotherProgramReads() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool)
         try await pool.write(write)
@@ -111,7 +111,7 @@ struct AddressTests {
 
     @Test("Version 1.4.0 opens the store and reads each account with no address, and one it writes is gone when this version opens it again")
     func goingBack() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.setAccounts(accounts)
         try recorder.close()
@@ -134,16 +134,5 @@ struct AddressTests {
         #expect(try await back.accounts() == .held(accounts))
         #expect(try !Self.holdsAddress(file))
         try back.close()
-    }
-
-    @Test("An upgrade from 1.0.0 does not carry the address its catalog holds")
-    func fromTheFirstVersion() async throws {
-        let folder = try LegacyFolder()
-        try Upgrade.write(into: folder)
-        let recorder = try Recorder(file: folder.store)
-        _ = try await recorder.migrate(from: [folder.folder], at: Upgrade.start)
-        #expect(try await recorder.accounts() == .held(Upgrade.accounts))
-        #expect(try !Self.holdsAddress(folder.store))
-        try recorder.close()
     }
 }

@@ -7,9 +7,9 @@ import Synchronization
 import Testing
 
 /// Every recording, through the launch the app runs, at the recording's own moment: the stage seeds a
-/// store in a temporary folder, the store opens with the migration from the recording's 1.0.0 files,
-/// the catalog reads the accounts, the sweep runs on the recording's sign-ins in the item store in
-/// memory, and the real Collector asks each account once through the player, as a launch does. Then
+/// store in a temporary folder, the store opens, the catalog reads the accounts, the sweep runs on the
+/// recording's sign-ins in the item store in memory, and the real Collector asks each account once
+/// through the player, as a launch does. Then
 /// what each card says, its label, its value and its header's note, as Kit's `AccountNow` says them of
 /// what the app holds, equals `says.txt`, which was worked by hand from the recording's numbers. So does
 /// what the menu bar's batteries say of the account, as `Strip` makes it, the list's state, the
@@ -146,7 +146,7 @@ final class Launched {
         let log = Logger(subsystem: "net.c2coast.QotaFolio.tests", category: "stage")
         let network = ProviderEndpointGuard(underlying: stage.player, log: Unheard())
 
-        let record = await UsageRecord.opened(store: store, legacy: recording.legacyFiles, now: { moment }, log: log)
+        let record = await UsageRecord.opened(store: store, now: { moment }, log: log)
         catalog = AccountCatalog(recorder: record?.recorder)
         let vault = QotaFolioTokenVault(itemStore: stage.itemStore, transport: network, now: { moment }, sink: catalog, log: nil, revokers: [:])
         await catalog.load()

@@ -26,7 +26,7 @@ struct LabelledStoreTests {
 
     /// A store as 1.4.0 left it: the first migration alone, holding `known`.
     func storeOf140() async throws -> URL {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "1")
         try await pool.write { db in
@@ -46,7 +46,6 @@ struct LabelledStoreTests {
         let file = try await storeOf140()
         let reader = try Recorder(readingOnly: file)
         #expect(try await reader.readings() == [[known]])
-        #expect(try await reader.census().readings.compactMap(\.limit) == [.week, .modelWeek("Fable")])
         try reader.close()
         let pool = try DatabasePool(path: file.path)
         #expect(try await pool.read { try Recorder.schema.appliedMigrations($0) } == ["1"])
@@ -58,10 +57,9 @@ struct LabelledStoreTests {
         let file = try await storeOf140()
         let recorder = try Recorder(file: file)
         #expect(try await recorder.readings() == [[known]])
-        let census = try await recorder.census()
         let again = try await recorder.db.write { try Recorder.ingest(self.known, from: .poll, recordedAt: self.t + 60, $0) }
         #expect(again.id == 1 && !again.added)
-        #expect(try await recorder.census() == census)
+        #expect(try await recorder.readings() == [[known]])
     }
 
     /// Every scope beside one another: the week, a model's week, one label over two periods, a label
@@ -79,7 +77,7 @@ struct LabelledStoreTests {
 
     @Test("A labelled limit goes into the store and comes back the same, in the order sent")
     func roundTrip() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let first = try await recorder.db.write { try Recorder.ingest(self.labelled, from: .poll, recordedAt: self.t, $0) }
         #expect(first.added)
         #expect(try await recorder.readings() == [[labelled]])
@@ -93,14 +91,11 @@ struct LabelledStoreTests {
             return SentReading.Limit(kind: Limit.Kind(model: label, period: $0.kind.period), used: $0.used, resets: $0.resets, severity: $0.severity)
         })
         #expect(Recorder.hash(asModel) != Recorder.hash(labelled))
-
-        let kinds = try await recorder.census().readings.compactMap(\.limit)
-        #expect(Set(kinds) == Set(labelled.limits.map(\.kind)))
     }
 
     @Test("Version 1.4.0 opens a store with the second migration, and reads only the limits it knows")
     func goingBack() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         _ = try await recorder.db.write { try Recorder.ingest(self.labelled, from: .poll, recordedAt: self.t, $0) }
         try recorder.close()

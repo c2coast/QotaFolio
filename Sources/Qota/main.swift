@@ -218,7 +218,7 @@ nonisolated func run(arguments: [String]) async -> Never {
     }
 
     // The accounts are read by the app's own rule: a store that never held one has none yet, and one
-    // whose migration from 1.0.0 failed or did not finish cannot say which there are.
+    // whose list is not as the app writes one cannot say which there are.
     let kept: StoredUsage
     do {
         // The record of work answers a launch, and nothing else reads it.

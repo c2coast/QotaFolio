@@ -75,8 +75,8 @@ import Synchronization
         let defaults = UserDefaults(suiteName: folder.appending(path: "defaults").path)!
         let moment = usage.isEmpty ? Date() : Afternoon.now
         servers = Servers(codeExpires: moment.addingTimeInterval(900))
-        let opened = await UsageRecord.opened(store: folder.appending(path: "history.sqlite"), legacy: folder.appending(path: "none"),
-                                              now: { moment }, log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
+        let opened = await UsageRecord.opened(store: folder.appending(path: "history.sqlite"), now: { moment },
+                                              log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
         recorder = readable ? opened?.recorder : nil
         density = CardDensityChoice(defaults: defaults)
         appearance = AppearancePreferences(defaults: defaults)

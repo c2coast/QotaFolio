@@ -4,7 +4,7 @@ import Kit
 
 /// The one writer of `history.sqlite`: the accounts, every reading with the provider's answer whole but for
 /// the email addresses in it, every asking and how it ended, the spans the app watched, what Claude Code
-/// work cost, each agent that finished, each turn's run, and each migration from version 1.0.0.
+/// work cost, each agent that finished, and each turn's run.
 ///
 /// Every write runs on the store's own queue, GRDB's writer, and the calls are `async`, so a caller on
 /// the main actor waits without blocking it. A read-only store, as `qota` and the tools open it, reads
@@ -75,15 +75,12 @@ public nonisolated final class Recorder: Sendable {
     // MARK: - The accounts
 
     /// What the store says of the accounts. It tells a store that never held an account from one
-    /// whose accounts were all removed, and a migration that failed or did not finish from both, so
-    /// the sweep of the Keychain never runs on a list that was never read.
+    /// whose accounts were all removed, so the sweep of the Keychain never runs on a list that was never kept.
     public enum Accounts: Hashable, Sendable {
-        /// No account was ever written, and no migration is left failed or unfinished.
+        /// No account was ever written.
         case neverHeld
         /// An account was written once. The list may now be empty.
         case held([Account])
-        /// No account was ever written, and the newest migration failed, for this reason, or did not finish.
-        case migrationUnsettled(String)
     }
 
     public func accounts() async throws -> Accounts {
@@ -97,10 +94,9 @@ public nonisolated final class Recorder: Sendable {
     /// history stays until the caller finishes the removal, as Removals.swift says, so this write touches no reading.
     ///
     /// It returns once the list is on the disk, past the drive's own cache, as 1.0.0 wrote its catalog:
-    /// the vault goes on only after the accounts it changed are kept. Every other write, the
-    /// migration's too, runs at `synchronous = NORMAL`, which keeps a commit whole and may lose the
-    /// newest to a power cut. An asking or a beat lost that way costs nothing, and a full sync for
-    /// each would run all day.
+    /// the vault goes on only after the accounts it changed are kept. Every other write runs at
+    /// `synchronous = NORMAL`, which keeps a commit whole and may lose the newest to a power cut. An
+    /// asking or a beat lost that way costs nothing, and a full sync for each would run all day.
     public func setAccounts(_ accounts: [Account]) async throws {
         try await db.writeWithoutTransaction { db in
             try db.execute(sql: "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON")
@@ -113,11 +109,7 @@ public nonisolated final class Recorder: Sendable {
     }
 
     static func accounts(_ db: Database) throws -> Accounts {
-        guard try Bool.fetchOne(db, sql: "SELECT heldAccounts FROM store") == true else {
-            let newest = try Row.fetchOne(db, sql: "SELECT outcome, failure FROM migration ORDER BY id DESC LIMIT 1")
-            guard let newest, newest["outcome"] as String? != "carried" else { return .neverHeld }
-            return .migrationUnsettled(newest["failure"] ?? "the migration from 1.0.0 did not finish")
-        }
+        guard try Bool.fetchOne(db, sql: "SELECT heldAccounts FROM store") == true else { return .neverHeld }
         // A store an earlier version wrote, opened to read only, has no identity in doubt.
         let doubted = try db.tableExists("identityInDoubt") ? Set(String.fetchAll(db, sql: "SELECT account FROM identityInDoubt")) : []
         return .held(try Row.fetchAll(db, sql: "SELECT * FROM account ORDER BY position, id").map { row in

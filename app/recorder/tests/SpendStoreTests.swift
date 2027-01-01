@@ -36,7 +36,7 @@ struct SpendStoreTests {
         }
     }
 
-    func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
+    func fresh() throws -> Recorder { try Recorder(file: try Stores.new()) }
 
     func run(_ agent: String, effort: String?, end: TimeInterval, usd: Double, model: String = "claude-opus-5-5") -> AgentRun {
         AgentRun(agent: agent, model: model, effort: effort, startedAt: t, endedAt: t + end, dollars: usd)
@@ -114,7 +114,7 @@ struct SpendStoreTests {
 
     @Test("Version 1.4.0 opens a store with the fourth migration, rewrites its accounts, and the rows are still there")
     func goingBack() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.add(Spent(at: t, week: week, dollars: ["claude-opus-5-5": 0.5], finished: [run("a1", effort: "high", end: 100, usd: 1.5)]))
         try recorder.close()
@@ -147,7 +147,7 @@ struct SpendStoreTests {
 
     @Test("A store at the third migration opened to read only is not migrated")
     func readingOnlyIsNotMigrated() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "3")
         try pool.close()

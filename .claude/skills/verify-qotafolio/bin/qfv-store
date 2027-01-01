@@ -1,0 +1,32 @@
+"""A store for a lane whose app was not launched: this build's tables, and accounts with no reading. A recipe loads this file
+and calls make().
+
+`tools/hub --store` makes the file, because it opens a new store through the app's own Recorder, so no script here says what
+the tables are. The hub answers at a socket in a scratch folder, where nobody asks it, and is stopped once it does. Then
+sqlite3 writes the accounts as the app writes them.
+"""
+import os, runpy, sqlite3, subprocess, time, uuid
+
+
+def make(root, store, names, log):
+    """Makes the store with an account for each name, in their order, each Claude's and signed in, and gives each account's id
+    by its name, or None when tools/hub did not answer. What tools/hub said goes into the file `log`."""
+    sock = runpy.run_path(f"{root}/tools/scratch.py")["folder"]("store") + "/hub.sock"
+    with open(log, "w") as said:
+        hub = subprocess.Popen([f"{root}/tools/hub", sock, "--store", store], stdout=said, stderr=subprocess.STDOUT)
+    begin = time.time()
+    while not os.path.exists(sock) and hub.poll() is None and time.time() - begin < 600:
+        time.sleep(0.1)
+    answered = os.path.exists(sock)
+    hub.terminate()
+    hub.wait()
+    if not answered:
+        return None
+    ids = {name: str(uuid.uuid4()).upper() for name in names}
+    db = sqlite3.connect(store)
+    db.executemany("INSERT INTO account (id, provider, name, position, status) VALUES (?, 'anthropic', ?, ?, 'connected')",
+                   [(ids[name], name, place) for place, name in enumerate(names)])
+    db.execute("UPDATE store SET heldAccounts = 1")
+    db.commit()
+    db.close()
+    return ids

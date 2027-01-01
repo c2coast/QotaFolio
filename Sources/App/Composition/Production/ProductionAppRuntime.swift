@@ -75,12 +75,11 @@ final class ProductionAppRuntime {
             log: log
         )
 
-        // The store opens, and the migration from 1.0.0 runs when none has finished, before anything
-        // reads it. The accounts are read from it next, and only then does the sweep below look at the
-        // Keychain.
+        // The store opens first. The accounts are read from it next, and only then does the sweep below
+        // look at the Keychain.
         let identity = AppIdentity.current
-        let record = await UsageRecord.opened(store: identity.historyStore(home: .homeDirectory), legacy: edges.legacyFiles,
-                                              now: now, log: Logger(subsystem: identity.bundleID, category: "history"))
+        let record = await UsageRecord.opened(store: identity.historyStore(home: .homeDirectory), now: now,
+                                              log: Logger(subsystem: identity.bundleID, category: "history"))
         let catalog = AccountCatalog(recorder: record?.recorder, log: log)
         let vault = QotaFolioTokenVault(
             // The sign-ins' home.

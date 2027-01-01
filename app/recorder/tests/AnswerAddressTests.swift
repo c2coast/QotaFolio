@@ -60,7 +60,7 @@ struct AnswerAddressTests {
 
     /// A store of the version before, in a file that no recorder of this version has opened.
     func earlier() async throws -> URL {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool)
         try await pool.write(write)
@@ -70,7 +70,7 @@ struct AnswerAddressTests {
 
     @Test("An answer is kept with no address in it, and one that holds none is kept byte for byte under the hash it always had")
     func atTheDoor() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         for (seconds, answer) in [Self.person, Self.other, Self.none].enumerated() {
             try await recorder.record(Asking(account: work, at: t + Double(seconds), trigger: .manual, took: .zero, outcome: .noReading(.unavailable)),
@@ -84,7 +84,7 @@ struct AnswerAddressTests {
 
     @Test("A failure's page loses the address in it and is otherwise kept")
     func aFailuresPage() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let failed = Asking(account: work, at: t, trigger: .manual, took: .zero, outcome: .noReading(.unavailable))
         try await recorder.record(failed, answer: Data("<html>\n<p class=\"who\">Signed in as person@example.com</p>\n<img src=\"/a.png\"></html>\n".utf8))
         let kept = try #require(try await recorder.answered().first)
@@ -115,7 +115,7 @@ struct AnswerAddressTests {
     /// has opened the store, and the older version did not close it, as after a quit.
     @Test("The answers of an account that an earlier version removed are gone from the store's files too", arguments: [0, 300])
     func ofARemovedAccount(more: Int) async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool)
         try await pool.write { db in
@@ -147,7 +147,7 @@ struct AnswerAddressTests {
     /// The next opening writes it anew, as `RewriteTests` holds.
     @Test("The answers of an account that this version removes are gone from the store's files, its log too, before the store is written anew")
     func ofAnAccountRemovedHere() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         for n in 0..<300 {
             let (account, words) = n % 2 == 0 ? (work, "the answer of Work") : (home, "the answer of Home")
@@ -169,7 +169,7 @@ struct AnswerAddressTests {
     /// A rewrite leaves no free page, so the count of them says whether there was one.
     @Test("A later opening does not write the store anew, though it has free pages")
     func laterOpening() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.db.write { db in
             for n in 0..<40 { try db.execute(sql: "INSERT INTO answer (hash, bytes) VALUES (?, zeroblob(2000))", arguments: ["\(n)"]) }
@@ -235,7 +235,7 @@ struct AnswerAddressTests {
 
     @Test("Version 1.4.0 opens the store and reads its readings and askings, and an address in an answer it keeps is gone when this version opens it again")
     func goingBack() async throws {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         let asking = Asking(account: work, at: t, trigger: .scheduled, took: .milliseconds(300), outcome: .reading(reading(0)))
         try await recorder.record(asking, answer: Data(Self.none.text.utf8))

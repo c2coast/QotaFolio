@@ -4,11 +4,13 @@ internal import GRDB
 import Kit
 
 nonisolated extension Recorder {
-    /// Where a reading came from. Each raw value is the word the store keeps.
+    /// Where a reading came from. Each raw value is the word the store keeps. The first two are the words of an import
+    /// from version 1.0.0's files, which the app once ran. Nothing writes them any more, and a store that it filled is read
+    /// through them.
     public enum Source: String, Hashable, Sendable, CaseIterable, Comparable {
-        /// 1.0.0's trace, `usage-history.json`: a reading for each second it sampled.
+        /// 1.0.0's trace: a reading for each second it sampled.
         case legacyHistory
-        /// 1.0.0's last poll of each account, `usage-snapshots.json`, whole.
+        /// 1.0.0's last poll of each account, whole.
         case legacySnapshot
         /// An asking of this app.
         case poll
@@ -94,7 +96,7 @@ nonisolated extension Recorder {
     /// Each account's readings, one for each moment, oldest first; the accounts in the order the
     /// store first heard of them. Where two sources read one account at one moment, the reading that
     /// says more of the poll stands: a poll or a snapshot over the trace. Where one source read it
-    /// twice, as two copies of 1.0.0's files can, the limits of both stand, the later ingest's over
+    /// twice, as two copies of 1.0.0's files did, the limits of both stand, the later ingest's over
     /// the earlier's.
     public func readings() async throws -> [[SentReading]] {
         try await db.read { db in

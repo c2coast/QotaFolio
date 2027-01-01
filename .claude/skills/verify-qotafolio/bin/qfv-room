@@ -44,11 +44,11 @@ Each check prints `ok` or `FAIL` and what was not so. Its expected values come f
 never from the Room or the usage text: the agents its scripts launch, the model and effort of each agent's own requests
 in its dump, the reset that --limits gives, and the store's account whose week that is. The sentences of qota's exits are the contract's. The last line starts with `room: pass` or `room: fail`.
 
-The store is the frozen record, kit/tests/fixtures/usage-history.json, as version 1.0.0's files with a catalog of
-three accounts: Alpha holds the record's account A, and Beta and Gamma each hold its account B, so they share a week.
-Every time in it moves on by whole days, so its newest reading is less than a day old and every week resets after now,
-because Claude Code drops a limit whose reset has passed. The lane's own `migrate` writes it into the lane's support
-folder, and it is removed when the three sessions end.
+The store is the frozen record, kit/tests/fixtures/usage-history.json, as the readings of three accounts: Alpha holds the
+record's account A, and Beta and Gamma each hold its account B, so they share a week. Every time in it moves on by whole
+days, so its newest reading is less than a day old and every week resets after now, because Claude Code drops a limit
+whose reset has passed. qfv-store makes the store in the lane's support folder, and it is removed when the three sessions
+end.
 
 Then the projection: the usagetool script twice more, on a store whose every row is chosen by hand, with a launch of
 agents as the tool's input. Its answer must be the text worked out by hand, and a launch with a word that is none must be
@@ -70,11 +70,11 @@ plugin.json and mod/register.ts say the version <v>+swap is copied into its plac
 plugin "<v>+swap" must come within 15 s of the swap, from the same session and the same Claude Code process, and the
 checks of a reload hold on the session.
 
-Every answer goes to <evidence root>/<time>-<lane>-room-<build>[-link]/answers.jsonl, with the hub's work.log, migrate's store.txt,
-qota's usage-*.txt and each session's index of requests and output beside it. It stops what it started, by pid, removes
+Every answer goes to <evidence root>/<time>-<lane>-room-<build>[-link]/answers.jsonl, with the hub's work.log, store.txt,
+what the hub that made the store said, qota's usage-*.txt and each session's index of requests and output beside it. It stops what it started, by pid, removes
 each stand-in's folder under /tmp, and removes the lane's support folder when it made it.
 """
-import json, os, re, runpy, select, shutil, signal, subprocess, sys, threading, time, uuid
+import json, os, re, runpy, select, shutil, signal, sqlite3, subprocess, sys, threading, time
 
 ROOT, QOTA, EVIDENCE_ROOT, LANE = sys.argv[1:5]
 _rest = sys.argv[5:]
@@ -616,40 +616,32 @@ def judge_week(name, s, reset):
 
 
 def seed_store(store):
-    """Writes the frozen record into the lane's store through the lane's own migration, as three accounts, and
-    gives each account's week as the record says it, in epoch seconds, moved on with the record."""
+    """Writes the frozen record into a new store for the lane, as three accounts, and gives each account's week as the record
+    says it, in epoch seconds, moved on with the record. None when the store could not be made."""
     record = json.load(open(f"{ROOT}/kit/tests/fixtures/usage-history.json"))
     books = {book["account"]["rawValue"]: book for book in record["accounts"]}
     newest = max(book["lastRecordedAt"] for book in books.values())
-    shift = (time.time() - newest) // 86400 * 86400  # whole days: the newest reading falls within the last day
-
-    def moved(value, key=None):
-        if isinstance(value, dict):
-            return {k: moved(v, k) for k, v in value.items()}
-        if isinstance(value, list):
-            return [moved(v, key) for v in value]
-        return int(value + shift) if key in ("lastRecordedAt", "openedAt", "closedAt", "currentOpenedAt", "currentResetsAt",
-                                             "lastObservedAt", "sampleTimes") else value
-
-    folder = scratch("store")
-    try:
-        catalog, history, weeks = [], [], {}
-        for order, (name, source) in enumerate(STORE.items()):
-            id = str(uuid.uuid4()).upper()
-            catalog.append({"id": {"rawValue": id}, "name": name, "provider": "anthropic", "credentialReference": f"account/{id}",
-                            "displayOrder": order, "status": "connected"})
-            book = moved(books[source])
-            book["account"]["rawValue"] = id
-            history.append(book)
-            weeks[name] = next(w["currentResetsAt"] for w in book["windows"] if w["key"] == "weekly")
-        json.dump({"schemaVersion": 1, "accounts": catalog}, open(f"{folder}/catalog.json", "w"))
-        json.dump({"schemaVersion": record["schemaVersion"], "accounts": history}, open(f"{folder}/usage-history.json", "w"))
-        migrate = f"{QOTA.split('/QotaFolio.app/')[0]}/migrate"  # the lane's own, built beside its app
-        p = subprocess.run([migrate, "--from", folder, "--into", store], capture_output=True, text=True)
-        open(f"{evidence}/store.txt", "w").write(p.stdout + p.stderr)
-        return weeks if p.returncode == 0 else None
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+    shift = int((time.time() - newest) // 86400 * 86400)  # whole days: the newest reading falls within the last day
+    ids = runpy.run_path(f"{os.path.dirname(os.path.realpath(__file__))}/qfv-store")["make"](ROOT, store, list(STORE), f"{evidence}/store.txt")
+    if ids is None:
+        return None
+    weeks, db = {}, sqlite3.connect(store)
+    for name, source in STORE.items():
+        at_once = {}  # each moment's limits: the record keeps each limit's samples apart
+        for window in books[source]["windows"]:
+            for at, used in zip(window["sampleTimes"], window["sampleUsedBasisPoints"]):
+                # The record keeps the reset of the week now open alone. A sample's own is that, moved back whole weeks.
+                resets = window["currentResetsAt"] - max(0, (window["currentResetsAt"] - at - 1) // (7 * 86400)) * 7 * 86400
+                at_once.setdefault(at, []).append((window.get("scope"), used / 100, resets + shift))
+        for at, limits in sorted(at_once.items()):
+            reading = db.execute("INSERT INTO reading (account, at, recordedAt, source, content) VALUES (?, ?, ?, 'poll', ?)",
+                                 (ids[name], at + shift, at + shift, f"{name}-{at}")).lastrowid
+            db.executemany("INSERT INTO readingLimit (reading, position, model, period, used, resets) VALUES (?, ?, ?, 'week', ?, ?)",
+                           [(reading, i, *limit) for i, limit in enumerate(limits)])
+        weeks[name] = shift + next(w["currentResetsAt"] for w in books[source]["windows"] if w["key"] == "weekly")
+    db.commit()
+    db.close()
+    return weeks
 
 
 def usage_text(week, label):
@@ -683,7 +675,7 @@ def usage_sessions(store):
         return
     try:
         weeks = seed_store(store)
-        check("the lane's migrate seeds the store with the frozen record", weeks is not None, f"see {evidence}/store.txt")
+        check("the lane's store is made with the frozen record in it", weeks is not None, f"see {evidence}/store.txt")
         if weeks is None:
             return
         say("    " + ", ".join(f"{name}'s week resets {iso(week)}" for name, week in weeks.items()))
