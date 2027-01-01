@@ -46,8 +46,8 @@ wiring({
     },
     {
       path: CONTROLLER,
-      within: "private func makeHostingController() -> NSHostingController<PanelRoot<Content>>",
-      needs: "heardStep: heardStep",
+      within: "self.makeHostingController =",
+      needs: "heardStep: controller.heardStep",
       fix: "Hand PanelRoot the object that this controller reads.",
     },
     {

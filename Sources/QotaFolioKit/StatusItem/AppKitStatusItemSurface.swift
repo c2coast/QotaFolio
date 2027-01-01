@@ -5,7 +5,7 @@ import Kit
 @MainActor public final class AppKitStatusItemSurface: NSObject, StatusItemSurface, NSMenuDelegate {
     internal let statusItem: NSStatusItem
     internal var rightClickMenu: NSMenu?
-    public weak var panel: (any PanelToggling)?
+    public weak var panel: MenuBarPanelController?
 
     private let renderer: StatusStripRenderer
     private let appearanceProbe: EffectiveAppearanceProbe

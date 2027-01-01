@@ -28,8 +28,8 @@ wiring({
     },
     {
       path: CONTROLLER,
-      within: "private func makeHostingController() -> NSHostingController<PanelRoot<Content>>",
-      needs: "pointer: mac.pointer",
+      within: "self.makeHostingController =",
+      needs: "pointer: controller.mac.pointer",
       fix: "Hand PanelRoot the pointer of the Mac that this controller was given.",
     },
     {

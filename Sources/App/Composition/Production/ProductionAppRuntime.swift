@@ -32,7 +32,7 @@ final class ProductionAppRuntime {
     private let settingsRoute: ProductionSettingsRoute
     private let statusMenu: ProductionStatusMenuController
     private let statusItem: StatusItemController
-    private let panelController: any PanelToggling
+    private let panelController: MenuBarPanelController
     private let uninstall: Uninstall
     /// The one place that says whether each session's Deck may be on screen.
     let deckSwitch: DeckSwitch
@@ -320,7 +320,7 @@ final class ProductionAppRuntime {
         settingsRoute: ProductionSettingsRoute,
         statusMenu: ProductionStatusMenuController,
         statusItem: StatusItemController,
-        panelController: any PanelToggling,
+        panelController: MenuBarPanelController,
         uninstall: Uninstall,
         deckSwitch: DeckSwitch,
         health: HealthBoard,

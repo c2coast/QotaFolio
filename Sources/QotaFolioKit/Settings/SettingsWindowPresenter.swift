@@ -9,7 +9,7 @@ import SwiftUI
     /// screen; the panel asks it who has the sign-in.
     /// Installing the back-reference here means the composition root states the relationship
     /// once, in this one assignment.
-    @ObservationIgnored public weak var panel: (any PanelToggling)? {
+    @ObservationIgnored public weak var panel: MenuBarPanelController? {
         didSet { panel?.settingsAddFlowSurface = self }
     }
 
