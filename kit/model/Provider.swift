@@ -5,12 +5,11 @@ import Foundation
 ///
 /// Only the catalog makes one. `tools/gen` writes `Provider.all` into `Providers.swift` from the folders of
 /// `providers/`, so a provider in hand is always one this build holds, with every fact its folder states. A
-/// word from outside, a row of the store, a sign-in's item in the Keychain or a line of version 1.0.0's catalog,
-/// becomes a provider through `init(rawValue:)`, and a word that no folder names is no provider: the code that reads
-/// it refuses it there.
+/// word from outside, a row of the store or a sign-in's item in the Keychain, becomes a provider through
+/// `init(rawValue:)`, and a word that no folder names is no provider: the code that reads it refuses it there.
 public struct Provider: RawRepresentable, Hashable, Sendable {
-    /// What the store, version 1.0.0's files and a Keychain envelope call it, such as `anthropic`. It never
-    /// changes, because a store and a Keychain item hold it.
+    /// What the store and a Keychain envelope call it, such as `anthropic`. It never changes, because a store
+    /// and a Keychain item hold it.
     public let rawValue: String
     /// The name the app says, such as "Anthropic": in the list to add an account, in Settings, and in the
     /// sentence a card says aloud.

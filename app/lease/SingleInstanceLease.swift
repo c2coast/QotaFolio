@@ -7,9 +7,6 @@ import Foundation
 /// A second launch finds the lock taken and has nothing of its own to show: the app has no Dock icon and no
 /// window. So it rings the first copy through the same file, with one byte written to it, and the holder
 /// answers by showing its panel.
-///
-/// The lease cannot see version 1.0.0, whose lock is inside its sandbox container. The app makes that check
-/// itself, where it starts.
 public nonisolated final class SingleInstanceLease {
     public nonisolated enum Acquired {
         case held(SingleInstanceLease)

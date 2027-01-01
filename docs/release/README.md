@@ -1,11 +1,11 @@
 # Releasing QotaFolio
 
-A release is two commands, run after the change has landed on `main` and the owner has said to publish it. Publishing changes the public update feed. A copy with automatic updates on installs the release within the hour. A copy on 1.0.0 looks once a day and asks with Sparkle's window.
+A release is two commands, run after the change has landed on `main` and the owner has said to publish it. Publishing changes the public update feed. A copy with automatic updates on installs the release within the hour.
 
 ## Making a release
 
 1. **Name the version.** Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, and nowhere else. The build number must be above the one the public feed offers, or no copy updates.
-2. **Write its notes.** Write `docs/release/notes/<version>.md`: a short plain paragraph that says what the version brings a person. Sparkle's update window shows it to a person whose copy asks before it installs: anyone on 1.0.0, and anyone who switched automatic updates off. That person is offered only the newest build, so the notes stand alone and say what a person on 1.0.0 gets. The release page shows them too. Write for the person, not for the builder. A version with no notes file cannot be released.
+2. **Write its notes.** Write `docs/release/notes/<version>.md`: a short plain paragraph that says what the version brings a person. Sparkle's update window shows it to a person who switched automatic updates off. That person is offered only the newest build, so the notes stand alone. The release page shows them too. Write for the person, not for the builder. A version with no notes file cannot be released.
 3. **Commit both, and land them on `main`.** A release is built from a commit, and `go.sh` tags that commit.
 4. **Run the lane** from a checkout of that commit, with nothing uncommitted:
 
