@@ -42,10 +42,17 @@ extension Bench {
         }
     }
 
-    /// A click: the panel's monitor has the press first, and the button acts as the press is let go.
+    /// A click: the panel's monitor has the press first, and the button acts as the press is let go. A real click reaches the button
+    /// only where the monitor gives the press back, the button is enabled and the window finds the button under the press.
     fileprivate func clicksTheBatteries(_ words: String, right: Bool = false, with modifiers: NSEvent.ModifierFlags = []) async throws {
         try await itemHappens(words) {
-            _ = here?.handler(mouse(in: $0.window!, right ? .rightMouseDown : .leftMouseDown, with: modifiers))
+            let press = mouse(in: $0.window!, right ? .rightMouseDown : .leftMouseDown, with: modifiers)
+            if let here, here.handler(press) == nil { throw NotDone("the panel's monitor did not give the press on the batteries back") }
+            guard $0.button.isEnabled else { throw NotDone("the batteries' button is not enabled") }
+            // hitTest takes a point of the view around the one that it is asked of.
+            let content = $0.window!.contentView!
+            guard content.hitTest(content.superview!.convert(press.locationInWindow, from: nil)) === $0.button
+            else { throw NotDone("the window does not find the batteries' button under the press") }
             $0.lastEvent = mouse(in: $0.window!, right ? .rightMouseUp : .leftMouseUp, with: modifiers)
             guard $0.button.sendAction($0.button.action, to: $0.button.target) else { throw NotDone("nothing took the button's action") }
         }
@@ -189,6 +196,8 @@ private let starting = " QotaFolio has not made its item yet. The panel is away,
         try await $0.clicksTheBatteries("He clicks the batteries with Control down.", with: .control)
         try await $0.closesTheMenu()
         try await $0.clicksTheBatteries("He clicks the batteries.")
+        try await $0.clicksTheBatteries("He clicks the batteries with the right button.", right: true)
+        try await $0.closesTheMenu()
     },
     Scene(name: "item-the-key-opens-the-panel-and-puts-it-away", start: accounts + placed, app: three, before: { try await $0.startsPlaced() }) {
         try await $0.pressesTheKey()

@@ -31,19 +31,22 @@ import Foundation
         var failed = 0
         let chosen = scenes.filter { part.isEmpty || $0.name.contains(part) }
         for scene in chosen {
+            // Held past a failure, so that what stopped the scenario is printed and the bench ends as after any other.
+            var played: Bench?
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let bench = try await scene.app(scratch)
+                played = bench
                 try await scene.before(bench)
                 bench.record.begins()
                 try await scene.then(bench)
                 let text = (["\(scene.name)", "It starts so: \(scene.start)"] + bench.record.lines).joined(separator: "\n") + "\n"
                 try Data(text.utf8).write(to: folder.appending(path: "\(scene.name).txt"))
-                await bench.ends()
             } catch {
                 failed += 1
                 print("\(scene.name) did not play to its end: \(error)")
             }
+            await played?.ends()
         }
         print("signin-places: \(chosen.count - failed) of \(chosen.count) scenarios written into \(folder.path)")
         return failed

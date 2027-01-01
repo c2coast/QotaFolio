@@ -13,12 +13,14 @@
 // 31 December. The hard line in every brief, and in the page briefs/workspace.md, holds that. Nor does it see a command
 // whose name is put together while a script runs, or one inside a program that a script starts.
 //
-// It refuses a place in his menu bar too. In any process NSStatusBar's call for an item puts one there, beside the app's own, and
-// a press of an item that a menu hangs on opens the menu on his screen. Both are functions of StatusItemMac, in
-// app/views/menubar/item/, and its `live` is the app's alone. tools/signin-places makes the item's real code on functions of its
-// own. So no tool may ask for an item or name that `live`, nor write a `live` without its type, which could be this one. And since
-// that tool runs the app's own code, no file of the app but StatusItemMac.swift may hold either call, and ProductionAppRuntime
-// alone hands over the `live`, which takes the app's clock.
+// It refuses a place in his menu bar too. In any process NSStatusBar's call for an item puts one there, beside the app's own, as
+// SwiftUI's MenuBarExtra does, and a press of an item that a menu hangs on opens the menu on his screen. The call and the press
+// are functions of StatusItemMac, in app/views/menubar/item/, and its `live` is the app's alone. tools/signin-places makes the
+// item's real code on functions of its own. So no tool may hold the word NSStatusBar, but to read the bar's thickness, or
+// MenuBarExtra, or name that `live`, by its type or with the clock that it takes, nor write a `live` without its type, which could
+// be this one. And since that tool runs the app's own code, no file of the app but StatusItemMac.swift may hold NSStatusBar,
+// MenuBarExtra or the press, but to read the thickness, and ProductionAppRuntime alone hands over the `live`, which takes the
+// app's clock.
 //
 // A command is refused where a comment is not. A question that macOS answers without showing it, such as
 // AXIsProcessTrusted() or CGPreflightScreenCaptureAccess(), is not refused.
@@ -76,6 +78,12 @@ const command = (name) => ({
 });
 const word = (pattern) => ({ anywhere: pattern, shell: pattern });
 
+// What reaches the menu bar, in a tool and in the app's files alike: AppKit's bar, by any spelling but the reading of its
+// thickness, and SwiftUI's own item.
+const THE_BAR = String.raw`\bNSStatusBar\b(?!\s*\.\s*system\s*\.\s*thickness\b)|\bMenuBarExtra\b`;
+// StatusItemMac's live, by its type, or by the clock that it takes where another name stands for the type or a parameter says it.
+const LIVE = String.raw`\bStatusItemMac\s*\.\s*live\b|\.\s*live\s*\(\s*on\b`;
+
 const BY_ITS_SCRIPT = "Start the tool by its script in tools/ or by make, and have it print what you want to know.";
 const REFUSED = [
   { is: "a debugger, which starts a program as one that answers for itself, so that macOS asks him about it", finds: [word(/\b(?:lldb|debugserver|gdb)\b/g)], fix: BY_ITS_SCRIPT },
@@ -104,12 +112,13 @@ const REFUSED = [
   },
   {
     is: "a place in his menu bar, where a second set of batteries would stand and a menu could open",
-    finds: [word(/\bstatusItem\s*\(\s*withLength\b|\bstatusItemWithLength\b|\bStatusItemMac\s*\.\s*live\b/g)],
-    fix: "Make AppKitStatusItemSurface on a StatusItemMac of the tool's own, whose functions write down what they are told, as the bench of tools/signin-places does.",
+    finds: [word(new RegExp(`${THE_BAR}|${LIVE}`, "g"))],
+    fix: "Make AppKitStatusItemSurface on a StatusItemMac of the tool's own, whose functions write down what they are told, as the bench of tools/signin-places does. Of NSStatusBar a tool reads the thickness alone.",
   },
   {
     is: "a live of the app's with no word of whose it is, which could be StatusItemMac's and put batteries into his menu bar",
-    finds: [{ anywhere: /(?<![\w)\]}?!.])\.live\b/g, shell: /(?!)/g }],
+    // `.live(on` is the row's above.
+    finds: [{ anywhere: /(?<![\w)\]}?!.])\.live\b(?!\s*\(\s*on\b)/g, shell: /(?!)/g }],
     fix: "Write the type before it, as in PanelMac.live, or hand in functions of the tool's own.",
   },
 ];
@@ -134,9 +143,7 @@ report(
 // The app's side of it: the calls that reach the menu bar stand in one file, whose functions a tool replaces.
 const ITEM = "app/views/menubar/item/StatusItemMac.swift";
 const RUNTIME = "Sources/App/Composition/Production/ProductionAppRuntime.swift";
-const CALLS = String.raw`\bstatusItem\s*\(\s*withLength\b|\bperformClick\s*\(`;
-// By its name, or by the short form, where a parameter says the type: no other live of the app's takes a clock.
-const LIVE = String.raw`\bStatusItemMac\s*\.\s*live\b|\.\s*live\s*\(\s*on\b`;
+const CALLS = String.raw`${THE_BAR}|\bperformClick\s*\(`;
 const intoTheBar = (path) => new RegExp(path === RUNTIME ? CALLS : `${CALLS}|${LIVE}`, "g");
 const swift = appFiles.filter((p) => p.endsWith(".swift") && !p.startsWith("tools/"));
 report(
@@ -145,7 +152,7 @@ report(
   swift.filter((p) => p !== ITEM).flatMap((p) => {
     const code = swiftCode(read(p));
     return [...code.matchAll(intoTheBar(p))].map((m) =>
-      `${p}:${lineAt(code, m.index)} holds ${m[0].replace(/\s+/g, "")}. tools/signin-places runs the item's code, and would put batteries into his menu bar or open a menu there. Call the function of the StatusItemMac that the code was handed, in ${ITEM}. ProductionAppRuntime alone hands over the live one.`);
+      `${p}:${lineAt(code, m.index)} holds ${m[0].replace(/\s+/g, "")}. tools/signin-places runs the item's code, and would put batteries into his menu bar or open a menu there. Call the function of the StatusItemMac that the code was handed, in ${ITEM}. ProductionAppRuntime alone hands over the live one, and of NSStatusBar the app reads the thickness alone elsewhere.`);
   }),
 );
 
@@ -156,13 +163,20 @@ test("the rule tells a command from a word, a comment and a function of the same
     ["a.sh", "sample $pid 5"], ["a.sh", "xcrun xctrace record --launch -- $tool"], ["a.py", 'subprocess.run(["open", "-a", app])'], ["a.py", 'os.system(f"open {path}")'],
     ["a.mjs", 'spawnSync("open", [page])'], ["a.swift", 'process.executableURL = URL(filePath: "/usr/bin/open")'], ["a.swift", "NSWorkspace.shared\n  .openApplication(at: app, configuration: .init())"],
     ["a.sh", "tccutil reset SystemPolicyDesktopFolder views-tool"], ["a.swift", 'dlsym(all, "responsibility_spawnattrs_setdisclaim")'], ["a.swift", "PaneAccess.ask()"], ["a.swift", "import ScreenCaptureKit"],
-    ["a.swift", "let item = NSStatusBar.system.statusItem(withLength: 24)"], ["a.swift", "bar.statusItem(\n  withLength: NSStatusItem.variableLength)"], ["a.swift", "StatusItemMac.live(on: .mac).item()"],
-    ["a.swift", "AppKitStatusItemSurface(rightClickMenu: menu, mac: .live(on: clock))"],
+    ["a.swift", "let item = NSStatusBar.system.statusItem(withLength: 24)"], ["a.swift", "let bar = NSStatusBar\n  .system"], ["a.swift", "StatusItemMac.live(on: .mac).item()"],
+    ["a.swift", "AppKitStatusItemSurface(rightClickMenu: menu, mac: .live(on: clock))"], ["a.swift", "typealias M = StatusItemMac; let mac = M.live(on: clock)"],
+    ["a.swift", "let mac = StatusItemMac.self.live(on: clock)"], ["a.swift", "let make = NSStatusBar.system.statusItem"], ["a.swift", "MenuBarExtra(\"QotaFolio\") {}"],
   ]) assert.equal(refuses(path, `${line}\n`), 1, `${path}: ${line}`);
   for (const [path, line] of [
     ["a.sh", "# open it in lldb"], ["a.sh", "ls  # then open the folder"], ["a.sh", 'echo "He has the panel open now"'], ["a.py", 'with open(path) as f:'], ["a.py", '"""Run\nosascript by hand.\n"""'],
     ["a.py", 'subprocess.run([window_tool, "sample", "20"])'], ["a.py", 'state in ("open", "connected")'], ["a.swift", "/// lldb /* */ says it"], ["a.swift", "open class Card {}"],
     ["a.swift", "func open(_ url: URL) async -> Bool {"], ["a.swift", "guard AXIsProcessTrusted() else { return }"], ["a.swift", 'say("open-panel-with-no-account")'],
     ["a.swift", "PanelMac.live.place(panel, button, ceiling, false)"], ["a.swift", "AppKitStatusItemSurface(rightClickMenu: menu, mac: statusItemMac())"],
+    ["a.swift", "let height = NSStatusBar.system.thickness"], ["a.swift", "final class ToldButton: NSStatusBarButton {}"],
   ]) assert.equal(refuses(path, `${line}\n`), 0, `${path}: ${line}`);
+  const inTheApp = (line) => [...line.matchAll(intoTheBar("app/views/a.swift"))].length;
+  for (const line of ["let make = NSStatusBar.system.statusItem", "MenuBarExtra(\"QotaFolio\") {}", "item.button?.performClick(nil)", "M.live(on: clock)"]) {
+    assert.equal(inTheApp(line), 1, line);
+  }
+  for (const line of ["NSStatusBar.system.thickness", "NSStatusBarButton", "PanelMac.live"]) assert.equal(inTheApp(line), 0, line);
 });
