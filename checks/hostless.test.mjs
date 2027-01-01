@@ -1,7 +1,7 @@
 // A test runs at every landing, on the owner's Mac, while he works. So it puts nothing on his screen, leaves his
 // login Keychain alone, and writes no preferences file into his ~/Library/Preferences.
 //
-// Three test bundles, AppTests, HubTests and DeckHolderTests, link the app's framework, so a test in them can name
+// Five test bundles, AppTests, AccountsTests, ViewsTests, HubTests and DeckHolderTests, link the app's framework, so a test in them can name
 // every type of the app, the ones that reach the Mac too. Such a type does it without the test naming a call of
 // AppKit's, so it is refused here by its own name. The lists below hold the names known to reach the Mac. New code of
 // the framework that puts something on screen, speaks, takes a key or the mouse, opens a port, or asks macOS or a server

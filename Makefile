@@ -1,4 +1,4 @@
-.PHONY: check proofs test
+.PHONY: check proofs test touched
 
 # The house rules, in a few seconds. Each breach prints as file:line and the fix.
 check:
@@ -9,19 +9,12 @@ check:
 proofs:
 	@node checks/proofs.mjs
 
-# The Swift tests: the app scheme's test action, which runs KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests and DeckHolderTests with no host
-# application, so nothing opens on screen. Unsigned, into .build/, which git ignores. It prints each
-# test's line, and under each issue the words it was recorded with; the whole log is .build/test.log. An error is
-# a line that starts with error: or has it after a colon, as the compiler and xcodebuild write it, so WebKit's own
-# log lines in the host's tests, which say "had an error:" and ", error:", stay in the log.
-# Then tools/tests/test-start.sh starts each tool twice, the second time after a build of forecast alone, and prints a
-# line for each start: it builds the Release tools, which the app scheme's Debug build does not, when a source of them
-# is newer.
+# The tests that this branch's change reads: groups of Swift tests, the start of tools, the board. `tools/test <path> ...`
+# runs those of other paths, and `tools/test <group>` one group alone. checks/groups.mjs says what a path asks, and why.
+touched:
+	@tools/test
+
+# Every test: each group of Swift tests, side by side and with no host application, so nothing opens on screen, then each tool
+# started twice and the board in a built qota. The head of tools/test.mjs says how a verdict is read.
 test:
-	@xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
-	@mkdir -p .build; xcodebuild test -project QotaFolio.xcodeproj -scheme QotaFolio \
-	  -destination "platform=macOS,arch=$$(uname -m)" -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO \
-	  > .build/test.log 2>&1; status=$$?; \
-	  grep -E '(✔|✘) Test |recorded an issue|recorded a warning|^↳|Test run with|(^|: )error:' .build/test.log | grep -vE '^↳ (Testing Library Version|Target Platform):'; \
-	  if [ $$status -ne 0 ]; then echo "test: fail. The whole log is .build/test.log."; exit $$status; fi; \
-	  tools/tests/test-start.sh && tools/tests/test-board.sh && echo "test: pass" || { echo "test: fail. See the ✘ lines above."; exit 1; }
+	@tools/test --all

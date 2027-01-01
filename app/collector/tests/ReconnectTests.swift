@@ -19,16 +19,10 @@ import Testing
 @MainActor
 @Suite("A reconnect and the account's history")
 struct ReconnectTests {
-    static let work = ReconnectRuleTests.work
-    static let other = ReconnectRuleTests.other
+    static let work = Account.ProviderIdentity(accountKey: "acct-work", organizationKey: "org-work")
+    static let other = Account.ProviderIdentity(accountKey: "acct-other", organizationKey: nil)
     static let second = CredentialRevision(rawValue: UUID(uuidString: "00000000-0000-4000-8000-0000000000B2")!)
     static let account = Polls.claude
-
-    /// The week at 40 percent twenty minutes before the moment, and at 41 ten minutes before it.
-    static let held = [40.0, 41].enumerated().map { index, used in
-        SentReading(account: account, at: Polls.moment - 1200 + 600 * Double(index),
-                    limits: [.init(kind: .week, used: used, resets: Polls.moment + 3 * 86400)])
-    }
 
     /// The account Work, signed in as `work`, connected on `Polls.revision` or waiting for a sign-in
     /// that failed on it, holding `held`; the vault's item holds the sign-in given.
@@ -47,7 +41,7 @@ struct ReconnectTests {
             try await recorder.setAccounts([Account(
                 id: ReconnectTests.account, provider: .anthropic, name: "Work", order: 0, status: status,
                 identity: .init(accountKey: "acct-work", organizationKey: "org-work"))])
-            for reading in ReconnectTests.held {
+            for reading in Polls.held {
                 try await recorder.record(Asking(account: ReconnectTests.account, at: reading.at, trigger: .scheduled, took: .seconds(2),
                                                  outcome: .reading(reading)), answer: nil)
             }
@@ -116,7 +110,7 @@ struct ReconnectTests {
                 try? reader.close()
                 try? FileManager.default.removeItem(at: folder)
             }
-            guard case .loaded(let accounts) = StoredAccounts(try await reader.accounts()) else { throw AccountCatalogTests.NotHeld() }
+            guard case .loaded(let accounts) = StoredAccounts(try await reader.accounts()) else { throw Polls.NotHeld() }
             return (try await reader.readings().first ?? [], try #require(accounts.only, "the store holds one account"))
         }
     }
@@ -133,7 +127,7 @@ struct ReconnectTests {
         let bench = try await running()
         bench.reconnect(signedIn: Self.work)
         let kept = try await bench.kept()
-        #expect(kept.readings == Self.held)
+        #expect(kept.readings == Polls.held)
         #expect(kept.account.identity == Self.work && !kept.account.identityInDoubt)
     }
 
@@ -150,10 +144,10 @@ struct ReconnectTests {
 
     @Test("A reconnect to another account takes the old account's numbers off the card at once, and one to the same keeps them")
     func theCardsNumbers() async throws {
-        for (signedIn, shown) in [(Self.other, nil), (Self.work, Self.held)] {
+        for (signedIn, shown) in [(Self.other, nil), (Self.work, Polls.held)] {
             let bench = try await running()
             bench.store.start()
-            #expect(bench.store.readings[Polls.claude] == Self.held)
+            #expect(bench.store.readings[Polls.claude] == Polls.held)
             bench.reconnect(signedIn: signedIn)
             #expect(bench.store.readings[Polls.claude] == shown)
             _ = try await bench.kept()
@@ -168,11 +162,11 @@ struct ReconnectTests {
         let bench = try await running()
         let history = try #require(bench.store.history), publish = history.onPublish
         history.restoreReadings()
-        #expect(bench.store.readings[Polls.claude] == Self.held)
+        #expect(bench.store.readings[Polls.claude] == Polls.held)
         if !kept { await bench.store.closeHistory() }
         var shown: [[SentReading]?] = []
         history.record(Polls.codex, Self.asking(of: Polls.codex, .noReading(.unavailable)), answer: nil)
-        history.record(Polls.claude, Self.asking(of: Polls.claude, .reading(Self.held[1])), answer: nil)
+        history.record(Polls.claude, Self.asking(of: Polls.claude, .reading(Polls.held[1])), answer: nil)
         history.onPublish = { readings, askings in
             publish?(readings, askings)
             shown.append(bench.store.readings[Polls.claude])
@@ -206,7 +200,7 @@ struct ReconnectTests {
         #expect(try now().standing == .read)
         await history.settled()
         #expect(try now().standing == .read)
-        #expect(bench.store.readings[Polls.claude] == Self.held)
+        #expect(bench.store.readings[Polls.claude] == Polls.held)
         _ = try await bench.kept()
     }
 
@@ -220,7 +214,7 @@ struct ReconnectTests {
         let bench = try await running()
         bench.reconnect(signedIn: nil)
         let kept = try await bench.kept()
-        #expect(kept.readings == Self.held)
+        #expect(kept.readings == Polls.held)
         #expect(kept.account.identity == Self.work && kept.account.identityInDoubt)
     }
 
@@ -230,7 +224,7 @@ struct ReconnectTests {
         bench.catalog.recordProviderIdentity(nil, inDoubt: false, for: Polls.claude)
         bench.reconnect(signedIn: Self.other)
         let kept = try await bench.kept()
-        #expect(kept.readings == Self.held)
+        #expect(kept.readings == Polls.held)
         #expect(kept.account.identity == Self.other && !kept.account.identityInDoubt)
     }
 
@@ -242,7 +236,7 @@ struct ReconnectTests {
         bench.backfill(answer: Self.work)
         bench.backfill(answer: Self.work)
         let kept = try await bench.kept()
-        #expect(kept.readings == Self.held)
+        #expect(kept.readings == Polls.held)
         #expect(kept.account.identity == Self.work && !kept.account.identityInDoubt)
     }
 
@@ -287,19 +281,4 @@ struct ReconnectTests {
         #expect(kept.readings == [])
         #expect(kept.account.identity == Self.other && !kept.account.identityInDoubt)
     }
-}
-
-/// An activity lease that takes nothing of the Mac.
-@MainActor
-final class Unleased: ProcessActivityLeasing {
-    func begin(reason: StaticString, isUserInitiated: Bool) {}
-    func end() {}
-}
-
-/// A network path that never says anything.
-@MainActor
-final class StillPath: NetworkPathMonitoring {
-    let statusUpdates = AsyncStream<Bool> { _ in }
-    func start() {}
-    func cancel() {}
 }

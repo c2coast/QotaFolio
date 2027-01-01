@@ -193,12 +193,12 @@ test("the rule finds each way to a temporary folder, and passes a comment and a 
   for (const [path, line] of [
     ["app/a/tests/A.swift", 'let folder = FileManager.default.temporaryDirectory.appending(path: "a")'], ["app/a/tests/A.swift", 'URL(filePath: NSTemporaryDirectory())'],
     ["checks/a.test.mjs", 'mkdtempSync(join(root, "a-"))'], ["checks/a.test.mjs", 'join(tmpdir(), "a")'], ["tools/screens", 'made = mkdtemp()'],
-    ["tools/tests/test-start.sh", 'scratch="$(mktemp -d)"'], ["tools/screens", 'OUT = "/tmp/qf-out"'], ["tools/standin", 'os.makedirs(f"/private/tmp/{name}")'], ["tools/tests/test-start.sh", 'cp a "$TMPDIR/a"'],
-    ["tools/tests/test-start.sh", 'cd "$(getconf DARWIN_USER_TEMP_DIR)"'], ["tools/screens", 'OUT = "/var/tmp/qf-out"'], ["tools/standin", 'OUT = "/private/var/folders/ab/cd/T/out"'],
+    ["tools/tests/start.sh", 'scratch="$(mktemp -d)"'], ["tools/screens", 'OUT = "/tmp/qf-out"'], ["tools/standin", 'os.makedirs(f"/private/tmp/{name}")'], ["tools/tests/start.sh", 'cp a "$TMPDIR/a"'],
+    ["tools/tests/start.sh", 'cd "$(getconf DARWIN_USER_TEMP_DIR)"'], ["tools/screens", 'OUT = "/var/tmp/qf-out"'], ["tools/standin", 'OUT = "/private/var/folders/ab/cd/T/out"'],
   ]) assert.equal(ways(path, line), 1, `${path}: ${line}`);
   for (const [path, line] of [
     ["app/a/tests/A.swift", '// not NSTemporaryDirectory()'], ["app/a/tests/A.swift", 'let cwd = "/tmp/hub-test"'], ["app/a/tests/A.swift", 'Scratch.place("a")'],
-    ["tools/tests/test-start.sh", "# into /tmp/before"], ["tools/screens", 'open(f"{made}/tmp/a")'],
+    ["tools/tests/start.sh", "# into /tmp/before"], ["tools/screens", 'open(f"{made}/tmp/a")'],
     ["tools/screens", 'LOGS = "/var/log/system.log"'],
   ]) assert.equal(ways(path, line), 0, `${path}: ${line}`);
 });

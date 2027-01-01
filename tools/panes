@@ -16,7 +16,7 @@
 # The tool needs Accessibility. Run from a terminal, it works under the terminal's own permission.
 #
 # The tool is the project's target `panes-tool`, which the app scheme builds too. This script builds it through the
-# scheme of the same name, optimized as the app ships, into .build/DerivedData beside make test's products, and
+# scheme of the same name, optimized as the app ships, for this Mac's processor alone, into .build/DerivedData beside make test's products, and
 # only when a source of it is newer than the tool.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,7 +34,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   mkdir -p .build
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
   if ! xcodebuild build -project QotaFolio.xcodeproj -scheme panes-tool -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
-      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/panes.log 2>&1; then
+      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES > .build/panes.log 2>&1; then
     grep -E 'error:' .build/panes.log >&2 || true
     echo "tools/panes did not build. The whole log is .build/panes.log." >&2
     exit 1

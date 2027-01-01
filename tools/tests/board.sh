@@ -5,11 +5,10 @@
 #      scripts that try are in tools/tests/hostile/
 #   3. the process that plays such a script is shut in by macOS: it may open no file and start no program
 #
-#   tools/tests/test-board.sh
+#   tools/tests/board.sh
 #
-# make test runs it after the Swift tests and uses the app that they built. The landing check runs it on a fresh clone, for a
-# change to a path that .ci.toml gives the shell stack: there it builds the app first. It finds this file because it is
-# named test-*.sh in a folder tests.
+# tools/test runs it after the Swift tests, for a change to what it reads, and it uses the app that they were built with, in a
+# session and on a landing alike. Alone it builds the app first when a source is newer.
 #
 # qota reads nothing here but copies in a scratch folder of tools/scratch.py, which stands for the home folder too, so it meets
 # no file of the person and macOS asks him nothing. There is no Node and no git in qota's path. It takes about half a
@@ -76,10 +75,11 @@ expect() {
 (expect regex.js 1 "20 seconds of playing, $stopped"; exit $failed) & slower=$!
 
 # 3. While these two run, macOS is asked of each process whether it may read a file. The command may, and its player may not.
-shut=1
+# The player's own path is the app's real one, and on a landing .build/DerivedData is a link.
+shut=1 real="$(cd "$app" && pwd -P)"
 for _ in $(seq 50); do
   sleep 0.2
-  player="$(pgrep -n -f "${PWD#/private}/$app/Contents/MacOS/qota board player")" || continue
+  player="$(pgrep -n -f "${real#/private}/Contents/MacOS/qota board player")" || continue
   /usr/bin/python3 -I - "$player" <<< '
 import ctypes, sys
 check = ctypes.CDLL(None).sandbox_check   # pid, what it would do, and 1 for a path that follows

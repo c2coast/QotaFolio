@@ -20,7 +20,9 @@ struct RefusalReasonTests {
         let store = try Stores.new()
         defer { Stores.remove(store) }
         let recorder = try Recorder(file: store)
-        try await recorder.setAccounts([StoredAccountsTests.kept(StoredAccountsTests.work, "Work", order: 0)])
+        try await recorder.setAccounts([
+            Kit.Account(id: Bench.work, provider: .anthropic, name: "Work", order: 0, status: .connected, identity: nil),
+        ])
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
         let keychain = InMemoryItemStore(items: [Bench.item(Bench.work): Bench.expired])

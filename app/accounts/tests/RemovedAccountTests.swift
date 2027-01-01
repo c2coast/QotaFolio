@@ -5,7 +5,7 @@ import Kit
 import Testing
 
 /// What a removal pressed in the app leaves on the Mac: nothing of the account in the store, and none of its alerts. In
-/// place of a full disk, `RemovalStoreTests.refuseDeletes` refuses the delete of its history.
+/// place of a full disk, `Stores.refuseDeletes` refuses the delete of its history.
 @MainActor
 @Suite("What a removal leaves on the Mac")
 struct RemovedAccountTests {
@@ -36,8 +36,8 @@ struct RemovedAccountTests {
     }
 
     static func tables(naming account: Account, in reader: Recorder) async throws -> Set<String> {
-        Set(try await RemovalStoreTests.tables(naming: account.id.rawValue, in: reader)
-                   + RemovalStoreTests.tables(naming: #require(account.identity).accountKey, in: reader))
+        Set(try await Stores.tables(naming: account.id.rawValue, in: reader)
+                   + Stores.tables(naming: #require(account.identity).accountKey, in: reader))
     }
 
     static func unfinished(_ mac: SignInBench.Mac) async throws -> [AccountID] {
@@ -74,7 +74,7 @@ struct RemovedAccountTests {
         first.mac.defaults.set(keys, forKey: shown)
 
         let bench = try await first.relaunched()
-        if isRefused { try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder) }
+        if isRefused { try await Stores.refuseDeletes(true, in: bench.recorder) }
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
         #expect(bench.mac.defaults.stringArray(forKey: muted) == ["00000000-0000-4000-8000-00000000000c"])
@@ -143,7 +143,7 @@ struct RemovedAccountTests {
     @Test("With a history that cannot be deleted the account is gone at once and the note stays, and the next launch that can deletes the history and clears it")
     func theHistoryCannotBeDeleted() async throws {
         let bench = try await Self.bench()
-        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
+        try await Stores.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
         #expect(bench.catalog.loadState == .loaded && bench.catalog.accounts.map(\.name) == ["Work", "Studio"])
@@ -156,7 +156,7 @@ struct RemovedAccountTests {
         #expect(Set(second.store.readings.keys) == [Self.work.id, Self.studio.id])
         await second.settled()
         #expect(try await second.recorder.unfinishedRemovals() == [Self.cafe.id])
-        try await RemovalStoreTests.refuseDeletes(false, in: second.recorder)
+        try await Stores.refuseDeletes(false, in: second.recorder)
         // A launch, and not this one's quit, has to finish it.
         try second.recorder.close()
 
@@ -170,12 +170,12 @@ struct RemovedAccountTests {
     @Test("The quit finishes a removal that could not delete the history when it was pressed")
     func theQuitFinishes() async throws {
         let bench = try await Self.bench()
-        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
+        try await Stores.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.settled()
         #expect(try await bench.recorder.unfinishedRemovals() == [Self.cafe.id])
 
-        try await RemovalStoreTests.refuseDeletes(false, in: bench.recorder)
+        try await Stores.refuseDeletes(false, in: bench.recorder)
         await bench.quit()
         #expect(try await Self.unfinished(bench.mac) == [])
     }
@@ -190,7 +190,7 @@ struct RemovedAccountTests {
     @Test("The log says why a history was not deleted, and holds no path, no id and no name")
     func theLogSaysWhyAHistoryStays() async throws {
         let bench = try await Self.bench()
-        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
+        try await Stores.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
 
@@ -205,7 +205,7 @@ struct RemovedAccountTests {
     @Test("The log says why the note of a removal was not cleared")
     func theLogSaysWhyANoteStays() async throws {
         let bench = try await Self.bench()
-        try await RemovalStoreTests.refuseDeletes(true, of: "removal", in: bench.recorder)
+        try await Stores.refuseDeletes(true, of: "removal", in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
         #expect(Set(bench.mac.log.all.map(Self.said)) == [#"removal.store_unfinished reason="1811 (constraint failed)""#])
@@ -217,7 +217,7 @@ struct RemovedAccountTests {
     @Test("A quit goes on at its limit while the delete of a history still runs, and the next launch has nothing of the account left")
     func theQuitDoesNotHang() async throws {
         let bench = try await Self.bench()
-        let held = try await RemovalStoreTests.holdDeletes(in: bench.recorder)
+        let held = try await Stores.holdDeletes(in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         try await bench.until("the delete began") { held.stands }
 
@@ -234,13 +234,13 @@ struct RemovedAccountTests {
     @Test("A launch whose list cannot be read finishes nothing, and the launch that reads it again does")
     func anUnreadableList() async throws {
         let bench = try await Self.bench()
-        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
+        try await Stores.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
 
         // An id in lower case refuses the whole list, as `StoredAccounts` says.
         let foreign = Self.account("d", "Foreign", order: 2, .init(accountKey: "acct-4", organizationKey: nil))
-        try await Self.write([Self.work, Self.studio, foreign], on: bench.mac) { try await RemovalStoreTests.refuseDeletes(false, in: $0) }
+        try await Self.write([Self.work, Self.studio, foreign], on: bench.mac) { try await Stores.refuseDeletes(false, in: $0) }
         let unreadable = try await bench.relaunched()
         #expect(unreadable.catalog.loadState == .unreadable)
         await unreadable.quit()

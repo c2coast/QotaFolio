@@ -43,53 +43,6 @@ struct RemovalStoreTests {
         return recorder
     }
 
-    /// In place of a full disk, a trigger of SQLite's refuses each delete of a reading, or of another table's row, until it is
-    /// taken away.
-    static func refuseDeletes(_ isRefused: Bool, of table: String = "reading", in recorder: Recorder) async throws {
-        try await recorder.db.write { try $0.execute(sql: isRefused
-            ? "CREATE TRIGGER full BEFORE DELETE ON \(table) BEGIN SELECT RAISE(ABORT, 'full'); END" : "DROP TRIGGER full") }
-    }
-
-    /// In place of a history that takes seconds to delete, the delete of the first reading stands until the test lets it go,
-    /// or for twenty seconds.
-    static func holdDeletes(in recorder: Recorder) async throws -> HeldDelete {
-        let held = HeldDelete()
-        try await recorder.db.write { db in
-            db.add(function: DatabaseFunction("hold", argumentCount: 0) { _ in
-                held.stand()
-                return nil
-            })
-            try db.execute(sql: "CREATE TEMP TRIGGER held BEFORE DELETE ON main.reading BEGIN SELECT hold(); END")
-        }
-        return held
-    }
-
-    final class HeldDelete: @unchecked Sendable {
-        private let lock = NSLock(), gate = DispatchSemaphore(value: 0)
-        private var began = false, ended = false
-
-        /// The delete has begun and has not been let go.
-        var stands: Bool { lock.withLock { began && !ended } }
-
-        func letGo() { gate.signal() }
-
-        fileprivate func stand() {
-            guard lock.withLock({ began ? false : { began = true; return true }() }) else { return }
-            _ = gate.wait(timeout: .now() + 20)
-            lock.withLock { ended = true }
-        }
-    }
-
-    /// Every table with a row that holds this text in any of its columns.
-    static func tables(naming text: String, in recorder: Recorder) async throws -> [String] {
-        try await recorder.db.read { db in
-            let tables = try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-            return try tables.filter { table in
-                try Row.fetchAll(db, sql: "SELECT * FROM \"\(table)\"").contains { "\($0)".contains(text) }
-            }
-        }
-    }
-
     /// Every row of the tables that hold a history, as text.
     static func history(in recorder: Recorder) async throws -> [String] {
         try await recorder.db.read { db in
@@ -112,7 +65,7 @@ struct RemovalStoreTests {
         #expect(try await Self.history(in: recorder) == before)
         // The note, the two rows of the accounts deleted, one written again, the doubt, and the mark that accounts were held.
         #expect(try await recorder.db.write { $0.totalChangesCount } - changes == 6)
-        #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["asking", "reading", "removal"])
+        #expect(try await Stores.tables(naming: Self.work.id.rawValue, in: recorder) == ["asking", "reading", "removal"])
         #expect(try await recorder.unfinishedRemovals() == [Self.work.id])
     }
 
@@ -128,12 +81,12 @@ struct RemovalStoreTests {
     @Test("The history of a removed account goes whole, what another account was sent too stays, and then the note goes")
     func theHistoryGoes() async throws {
         let recorder = try await Self.holdingBoth(try Stores.new())
-        #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["account", "asking", "identityInDoubt", "reading"])
+        #expect(try await Stores.tables(naming: Self.work.id.rawValue, in: recorder) == ["account", "asking", "identityInDoubt", "reading"])
 
         try await recorder.setAccounts([Self.home])
         try await recorder.forget(Self.work.id)
 
-        #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["removal"])
+        #expect(try await Stores.tables(naming: Self.work.id.rawValue, in: recorder) == ["removal"])
         #expect(try await recorder.unfinishedRemovals() == [Self.work.id])
         #expect(try await recorder.askings(of: Self.home.id) == [Self.read(Self.home, at: 0), Self.failed(Self.home, at: 1)])
         #expect(try await recorder.answered().map(\.answer) == [Self.homeAlone, Self.both])
@@ -141,7 +94,7 @@ struct RemovalStoreTests {
 
         try await recorder.finishRemoval(of: Self.work.id)
         #expect(try await recorder.unfinishedRemovals() == [])
-        #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == [])
+        #expect(try await Stores.tables(naming: Self.work.id.rawValue, in: recorder) == [])
     }
 
     @Test("A list that the store refuses drops no account, deletes no history and notes nothing")
@@ -161,7 +114,7 @@ struct RemovalStoreTests {
         try await recorder.forget(Self.work.id)
         try await recorder.record(Self.read(Self.work, at: 2), answer: Self.workAlone)
         try await recorder.record(Self.read(Self.home, at: 2), answer: Self.homeAlone)
-        #expect(try await Self.tables(naming: Self.work.id.rawValue, in: recorder) == ["removal"])
+        #expect(try await Stores.tables(naming: Self.work.id.rawValue, in: recorder) == ["removal"])
         #expect(try await recorder.answered().map(\.answer) == [Self.homeAlone, Self.both, Self.homeAlone])
     }
 }

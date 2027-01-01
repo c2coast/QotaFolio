@@ -70,16 +70,3 @@ struct StageTests {
         return text
     }
 }
-
-/// A store's path in a folder of its own, where no store is yet.
-enum Stores {
-    static func new() throws -> URL {
-        let folder = Scratch.place("store")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: "history.sqlite")
-    }
-
-    static func remove(_ store: URL) {
-        try? FileManager.default.removeItem(at: store.deletingLastPathComponent())
-    }
-}

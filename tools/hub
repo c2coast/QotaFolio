@@ -26,7 +26,7 @@
 # is removed first. Without a log, the hub keeps the Room in memory and writes nothing.
 #
 # The tool is the project's target `hub-tool`, which the app scheme builds too. This script builds it through the
-# scheme of the same name, optimized as the app ships, into .build/DerivedData beside make test's products, and
+# scheme of the same name, optimized as the app ships, for this Mac's processor alone, into .build/DerivedData beside make test's products, and
 # only when a source of it is newer than the tool.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,7 +43,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   mkdir -p .build
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
   if ! xcodebuild build -project QotaFolio.xcodeproj -scheme hub-tool -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
-      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/hub.log 2>&1; then
+      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES > .build/hub.log 2>&1; then
     grep -E 'error:' .build/hub.log >&2 || true
     echo "tools/hub did not build. The whole log is .build/hub.log." >&2
     exit 1
