@@ -2,7 +2,7 @@
 // (app/views/panel/list/KeyboardRing.swift). A card that scrolls or grows under a pointer that lies still is no return,
 // so the list asks where the pointer is: at each arrow key, at Return or Space, and as the pointer comes over a card.
 // The place comes from the Mac: PanelMac reads it, the panel's controller hands it to the root, the root sets it in the
-// environment, and the list calls it there.
+// environment, and the list takes it from there and calls it.
 //
 // Of these links the Swift tests hold one, the root's hand to the content (PanelHandedTests). The rules of the ring are
 // tested on places that a test writes (app/views/panel/tests/), and no tool brings a key or the pointer to the list. With
@@ -37,6 +37,12 @@ wiring({
       within: "public var body: some View",
       needs: ".environment(\\.pointerOnScreen, pointer)",
       fix: "Hand the root's pointer to the views in the panel.",
+    },
+    {
+      path: LIST,
+      within: "struct AccountListView: View",
+      needs: "@Environment(\\.pointerOnScreen) private var pointer",
+      fix: "Take the pointer that the panel hands over, or the list takes it for one that lies still.",
     },
     {
       path: LIST,
