@@ -49,10 +49,9 @@ public nonisolated final class Recorder: Sendable {
         addressesLeft = Self.forgetAddresses(in: db) { try room(file) }
     }
 
-    /// Opens a store to read only: one this version wrote, or one an earlier version wrote, as it stands.
-    /// It never creates a file and never changes one. A table a later migration adds reads as empty in
-    /// an earlier version's store, so `qota` and the tools read the installed app's store before that app
-    /// has opened it once in this version.
+    /// Opens a store to read only, as it stands. It never creates a file and never changes one, and it
+    /// runs no migration. So a tool of a build that adds a migration finds the installed app's store
+    /// without it until that app is of the build too, and a read of what the migration adds fails there.
     public init(readingOnly file: URL) throws {
         var configuration = Configuration()
         configuration.readonly = true
@@ -110,8 +109,7 @@ public nonisolated final class Recorder: Sendable {
 
     static func accounts(_ db: Database) throws -> Accounts {
         guard try Bool.fetchOne(db, sql: "SELECT heldAccounts FROM store") == true else { return .neverHeld }
-        // A store an earlier version wrote, opened to read only, has no identity in doubt.
-        let doubted = try db.tableExists("identityInDoubt") ? Set(String.fetchAll(db, sql: "SELECT account FROM identityInDoubt")) : []
+        let doubted = try Set(String.fetchAll(db, sql: "SELECT account FROM identityInDoubt"))
         return .held(try Row.fetchAll(db, sql: "SELECT * FROM account ORDER BY position, id").map { row in
             let failed: String? = row["failedRevision"]
             let key: String? = row["identityAccount"]
@@ -180,10 +178,11 @@ public nonisolated final class Recorder: Sendable {
         return word
     }
 
-    /// The tables, migration by migration. Each one after "1" adds a table of its own, or columns that may be null to a table
-    /// that a migration after "1" made, and changes nothing that is there. So an earlier version still opens a store that a later
-    /// one wrote, reads and writes what it knows, and a Mac can go back to it. One index is made outside the migrations, and
-    /// `forgetAddressesInAnswers` says why.
+    /// The tables, migration by migration. A new store runs each, and a store that holds some runs the rest. What a migration
+    /// that has shipped says never changes, because the stores that ran it do not run it again. A store goes forward alone:
+    /// nothing promises that an earlier version opens what a later one wrote. Each so far adds and changes nothing that was
+    /// there, and some gave a table of its own to what an earlier version would have misread, as their words say. One index is
+    /// made outside the migrations, and `forgetAddressesInAnswers` says why.
     static let schema: DatabaseMigrator = {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("1") { db in
@@ -277,10 +276,8 @@ public nonisolated final class Recorder: Sendable {
                 """)
         }
         // A limit of a kind the app does not know has a table of its own, not a column of
-        // `readingLimit`. Version 1.4.0 opens a store with this migration, because GRDB's migrator
-        // passes over one it does not know, and it reads every limit of `readingLimit` as a known
-        // kind: a labelled weekly limit there would be its week. In a table of its own, a labelled
-        // limit is one 1.4.0 never reads, as its own parser never made one.
+        // `readingLimit`. Version 1.4.0 read every limit of `readingLimit` as a known kind, so a
+        // labelled weekly limit there would have been its week.
         migrator.registerMigration("2") { db in
             try db.execute(sql: """
                 CREATE TABLE labelledLimit (
@@ -297,8 +294,7 @@ public nonisolated final class Recorder: Sendable {
                 """)
         }
         // An account whose sign-in changed while the provider could not say whose it is. Its own table,
-        // as the labelled limits have theirs, so the account table is as 1.4.0 made it: 1.4.0 opens the
-        // store and rewrites the accounts as it always did, and the marks it never reads stay here. A
+        // as the labelled limits have theirs, so that 1.4.0 found the account table as it had made it. A
         // mark of an account that is gone is read as nothing and goes at the next write.
         migrator.registerMigration("3") { db in
             try db.execute(sql: """
@@ -308,8 +304,8 @@ public nonisolated final class Recorder: Sendable {
                 """)
         }
         // What Claude Code work cost, and each agent that finished. Their own tables, with no foreign key to
-        // `account`: 1.4.0 rewrites the account table whole at each write, and the record keeps the
-        // session's week and no account, so an account signed in later still has its earlier spend.
+        // `account`: each write of the list writes that table whole, and the record keeps the session's week
+        // and no account, so an account signed in later still has its earlier spend.
         migrator.registerMigration("4") { db in
             try db.execute(sql: """
                 CREATE TABLE spend (
@@ -330,8 +326,7 @@ public nonisolated final class Recorder: Sendable {
                 ) STRICT;
                 """)
         }
-        // The accounts whose removal is not finished, as Removals.swift says. An older version passes over the table and
-        // leaves each note for this one. `id` keeps the order the accounts were removed in.
+        // The accounts whose removal is not finished, as Removals.swift says. `id` keeps the order the accounts were removed in.
         migrator.registerMigration("5") { db in
             try db.execute(sql: """
                 CREATE TABLE removal (

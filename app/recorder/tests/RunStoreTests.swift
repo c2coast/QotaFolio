@@ -158,9 +158,6 @@ struct RunStoreTests {
             try db.execute(sql: "BEGIN")
             #expect(try Int.fetchOne(db, sql: "SELECT count(*) FROM answer") == 1)
         }
-        let earlier = try Recorder(readingOnly: file)
-        #expect(try await earlier.runs(since: t) == [])
-        try earlier.close()
 
         let recorder = try Recorder(file: file)
         #expect(try await recorder.db.read { try Recorder.schema.appliedMigrations($0) }.contains("6"))
@@ -172,7 +169,7 @@ struct RunStoreTests {
         try recorder.close()
     }
 
-    /// A row in the sixth migration's own words, which name no later column. A version that knows no more writes it so into any store.
+    /// A row in the sixth migration's own words, which name no later column.
     static func insertAsSixth(_ turn: String, _ db: Database) throws {
         try db.execute(sql: """
             INSERT INTO run (turn, agent, conversation, parent, kind, workflow, background, opened, whole, model, startedAt, endedAt, requests, first, last,
@@ -181,7 +178,7 @@ struct RunStoreTests {
             """, arguments: [turn])
     }
 
-    @Test("A store at the sixth migration reads as it stands, gains the three columns with its rows as they were, and takes a row that leaves them out")
+    @Test("A store at the sixth migration reads as it stands, and gains the three columns with its rows as they were")
     func sixthToSeventh() async throws {
         let file = try Stores.new()
         let pool = try DatabasePool(path: file.path)
@@ -195,8 +192,7 @@ struct RunStoreTests {
         let recorder = try Recorder(file: file)
         let new = run("t2", to: 10, requests: 1, steps: 14, firstRead: 700, lastOutput: 90)
         try await recorder.add(spent([new]))
-        try await recorder.db.write { try Self.insertAsSixth("t3", $0) }
-        #expect(try await recorder.runs(since: t) == [run("t1", to: 10, requests: 1), new, run("t3", to: 10, requests: 1)])
+        #expect(try await recorder.runs(since: t) == [run("t1", to: 10, requests: 1), new])
         try recorder.close()
     }
 
@@ -213,21 +209,5 @@ struct RunStoreTests {
         #expect(try await pool.read(Self.contents) == before)
         #expect(try await pool.read { try Recorder.schema.appliedMigrations($0) } == ["1", "2", "3", "4", "5"])
         try pool.close()
-    }
-
-    @Test("Version 1.4.0, which knows no table run, opens a store that holds one, and the row is still there when this one is back")
-    func goingBack() async throws {
-        let file = try Stores.new()
-        let recorder = try Recorder(file: file)
-        let kept = run("t1", to: 10, outcome: .answer, requests: 1, briefChars: 6)
-        try await recorder.add(spent([kept]))
-        try recorder.close()
-        let pool = try DatabasePool(path: file.path)
-        try AddressTests.old.migrate(pool)
-        try await pool.write { try $0.execute(sql: "DELETE FROM account; UPDATE store SET heldAccounts = 1") }
-        try pool.close()
-        let back = try Recorder(file: file)
-        #expect(try await back.runs(since: t) == [kept])
-        try back.close()
     }
 }

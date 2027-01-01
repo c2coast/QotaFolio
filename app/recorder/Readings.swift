@@ -65,7 +65,7 @@ nonisolated extension Recorder {
 
     static func newestAskings(_ db: Database) throws -> [Asking] {
         try Row.fetchAll(db, sql: """
-            SELECT asking.* FROM (SELECT DISTINCT account FROM asking WHERE \(try Self.isNotRemoved(db))) AS each
+            SELECT asking.* FROM (SELECT DISTINCT account FROM asking WHERE \(isNotRemoved)) AS each
             JOIN asking ON asking.id = (
                 SELECT id FROM asking AS newest WHERE newest.account = each.account ORDER BY newest.at DESC, newest.id DESC LIMIT 1)
             ORDER BY asking.id
@@ -116,7 +116,7 @@ nonisolated extension Recorder {
     /// removal is noted.
     public func recentReadings() async throws -> [[SentReading]] {
         try await db.read { db in
-            try Row.fetchAll(db, sql: "SELECT account FROM reading WHERE \(try Self.isNotRemoved(db)) GROUP BY account ORDER BY MIN(id)").map {
+            try Row.fetchAll(db, sql: "SELECT account FROM reading WHERE \(Self.isNotRemoved) GROUP BY account ORDER BY MIN(id)").map {
                 try Self.recentReadings(of: AccountID($0["account"]), db)
             }
         }
@@ -153,7 +153,7 @@ nonisolated extension Recorder {
 
     /// Adds a reading unless the store holds it already: the same account, source, moment and
     /// content. Its limits go in with it, in the order sent: a labelled limit into `labelledLimit`,
-    /// every other into `readingLimit`, the one table version 1.4.0 reads.
+    /// every other into `readingLimit`.
     static func ingest(_ sent: SentReading, from source: Source, recordedAt: Date, _ db: Database) throws -> (id: Int64, added: Bool) {
         let content = hash(sent)
         let key: StatementArguments = [sent.account.rawValue, source.rawValue, sent.at.timeIntervalSince1970, content]
@@ -185,8 +185,8 @@ nonisolated extension Recorder {
     /// The content of a reading, apart from its account, source and moment, as a SHA-256 in hex.
     /// Each number is hashed by its bits, so two readings hash alike only when they are alike.
     ///
-    /// A limit the app knows hashes as version 1.4.0 hashed it, so a reading the store holds is never
-    /// added twice. A labelled limit leads with the field "label" and then its label. No known limit
+    /// The store holds the hash of each reading, so what makes it never changes, or a reading that it
+    /// holds could be added twice. A labelled limit leads with the field "label" and then its label. No known limit
     /// can pass for it: its third field is a period, where a known limit's is a number's bits or "-".
     static func hash(_ sent: SentReading) -> String {
         func bits(_ x: Double?) -> String { x.map { String($0.bitPattern, radix: 16) } ?? "-" }
@@ -229,21 +229,18 @@ nonisolated extension Recorder {
     /// account and source, and with its model or its label. The condition is on `reading`, and each
     /// table meets the readings inside its own branch, with the arguments given to each branch: SQLite
     /// does not carry a condition into a union, so a limit table joined to the readings outside it is
-    /// read whole, and a week of one account would cost every limit the store holds. A store of 1.4.0,
-    /// opened to read only, has no table of labelled limits, and so holds none.
-    static func limits(where condition: String, _ arguments: StatementArguments, _ db: Database) throws -> (sql: String, arguments: StatementArguments) {
+    /// read whole, and a week of one account would cost every limit the store holds.
+    static func limits(where condition: String, _ arguments: StatementArguments) -> (sql: String, arguments: StatementArguments) {
         func branch(_ table: String, _ scope: String) -> String {
             """
             SELECT \(table).reading AS reading, position, \(scope), period, seconds, used, resets, severity, account, source
             FROM \(table) JOIN reading ON reading.id = \(table).reading WHERE \(condition)
             """
         }
-        let known = branch("readingLimit", "model, NULL AS label")
-        guard try db.tableExists("labelledLimit") else { return (known, arguments) }
-        return ("\(known) UNION ALL \(branch("labelledLimit", "NULL AS model, label"))", arguments + arguments)
+        return ("\(branch("readingLimit", "model, NULL AS label")) UNION ALL \(branch("labelledLimit", "NULL AS model, label"))", arguments + arguments)
     }
 
-    /// The kind of a row of `limits(where:_:_:)`.
+    /// The kind of a row of `limits(where:_:)`.
     static func kind(_ row: Row) -> Limit.Kind {
         let seconds: Double? = row["seconds"]
         let period: Limit.Period = switch row["period"] as String {
@@ -258,7 +255,7 @@ nonisolated extension Recorder {
     /// Stored readings with their limits, in the order they were stored.
     static func readings(_ db: Database, where condition: String, _ arguments: StatementArguments) throws -> [Stored] {
         var limits: [Int64: [SentReading.Limit]] = [:]
-        let picked = try Self.limits(where: condition, arguments, db)
+        let picked = Self.limits(where: condition, arguments)
         for row in try Row.fetchAll(db, sql: "\(picked.sql) ORDER BY reading, position", arguments: picked.arguments) {
             let resets: Double? = row["resets"], severity: String? = row["severity"]
             limits[row["reading"], default: []].append(SentReading.Limit(

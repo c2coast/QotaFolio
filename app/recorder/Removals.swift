@@ -69,9 +69,6 @@ nonisolated extension Recorder {
         try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM removal WHERE account = ?)", arguments: [account.rawValue]) ?? false
     }
 
-    /// SQLite's words for a row whose `account` is none of those whose removal is noted. A store an earlier version wrote,
-    /// opened to read only, has no such note.
-    static func isNotRemoved(_ db: Database) throws -> String {
-        try db.tableExists("removal") ? "account NOT IN (SELECT account FROM removal)" : "1"
-    }
+    /// SQLite's words for a row whose `account` is none of those whose removal is noted.
+    static let isNotRemoved = "account NOT IN (SELECT account FROM removal)"
 }
