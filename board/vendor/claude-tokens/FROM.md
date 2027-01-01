@@ -1,0 +1,5 @@
+What: a counter of Claude's tokens with no network. `vocab-4.7.bin` is ctok's measured vocabulary of Claude 4.7 and later, as oh-my-pi packed it into one file, unchanged, and `../../tokens.mjs` is our port to plain JavaScript of its v4.8 rules, 5 million characters a second, no dependency.
+Where: the file is `crates/natives/tools/cache/ctok_v4_7.bin` of https://github.com/can1357/oh-my-pi, byte for byte, and the rules were ported from there. It took both from https://github.com/sanderland/ctok: `ctok/normalize.py`, `engine.py`, `data/pieces_v4_7.json`
+Commit: 35d76ddd82e0619aef3760ffa3ebae59075c404e (oh-my-pi, the one that last changed the file), 07b303129759284e2cc13369453b69aeb569a278 (ctok)
+Licence: MIT, `LICENSE` beside this file, which is oh-my-pi's `crates/natives/data/LICENSE.ctok` and names the authors of both.
+For: every size in `take.mjs` and `price.mjs`. Proof, 1 January 2027: the same count as ctok on 393 of 393 texts (22 programming languages, 60 natural ones, 241 files of this repository). A message around a text adds 6.

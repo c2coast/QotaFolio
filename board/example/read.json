@@ -1,0 +1,9 @@
+{
+  "root": "work",
+  "paths": ["work/plan.md"],
+  "words": [
+    { "at": 1798761600, "text": "People keep ringing to ask if we are open. Can the branch pages just say it?" },
+    { "at": 1798765200, "text": "Yes, holidays too. I want to see one page before you do the others." }
+  ],
+  "asker": { "loop": "main", "seat": "example", "model": "opus", "effort": "high", "context": 90000 }
+}

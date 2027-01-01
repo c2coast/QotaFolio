@@ -1,4 +1,5 @@
 import { present, pure } from "./pure.mjs";
+import { board } from "./walls-board.mjs";
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
 import { install } from "./walls-install.mjs";
@@ -40,6 +41,7 @@ export const walls = [
     ],
   },
   ...signins,
+  ...board,
   ...deck,
   ...health,
   ...install,

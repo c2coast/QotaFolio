@@ -1,0 +1,26 @@
+{
+  "asker": { "loop": "main", "seat": "example", "model": "opus", "effort": "high", "context": 90000 },
+  "drawing": {
+    "name": "Opening hours, as planned",
+    "ends": [
+      { "id": "E1", "what": "each branch page shows the hours of the week", "from": { "at": "S1:9", "quote": "Each branch page shows the hours of the week" }, "known": "the test reads them on every page", "paths": ["render.js"] },
+      { "id": "E2", "what": "a page says that its branch is closed on a holiday", "from": { "at": "S1:10", "quote": "A page says that its branch is closed on a holiday" }, "known": "the test sets a holiday and reads the page", "paths": ["hours.js"] },
+      { "id": "E3", "what": "a test holds both on every branch", "from": { "at": "S1:11", "quote": "holds both on every branch" }, "known": "it fails when a day is taken out", "paths": ["tests/hours.test.js"] }
+    ],
+    "open": [
+      { "id": "O1", "question": "does a branch that closes for lunch show one line or two", "from": { "at": "S1:17", "quote": "Whether a branch that closes for lunch shows one line or two is to be decided" }, "ways": ["one line", "two lines"], "settledBy": null }
+    ],
+    "jobs": [
+      { "id": "J1", "does": "write the function that says whether a branch is open at a moment", "kind": "make", "for": ["E2", "J2"], "needs": [], "reads": ["branches/"], "writes": ["hours.js"], "times": { "n": 1, "basis": "counted" }, "steps": 15, "exact": null, "from": { "at": "S1:15", "quote": "Write the function" } },
+      { "id": "J2", "does": "put the hours on a branch page", "kind": "make", "for": ["E1", "E2"], "needs": ["J1", "O1"], "reads": ["style.md", "render.js"], "writes": ["render.js"], "times": { "n": 5, "basis": "counted", "how": "glob branches/*.json" }, "steps": 12, "exact": "a loop over branches/*.json in render.js", "from": { "at": "S1:16", "quote": "Put it on each branch page" } },
+      { "id": "J3", "does": "write the test of the hours and the holidays", "kind": "make", "for": ["E3"], "needs": ["J1"], "reads": ["branches/"], "writes": ["tests/hours.test.js"], "times": { "n": 1, "basis": "counted" }, "steps": 15, "exact": null, "from": { "at": "S1:11", "quote": "holds both on every branch" } },
+      { "id": "J4", "does": "read each page against the style", "kind": "check", "for": ["E1"], "needs": ["J2"], "reads": ["style.md", "render.js"], "writes": [], "times": { "n": 5, "basis": "counted", "how": "the script, played" }, "steps": 6, "exact": null, "from": { "at": "S1:19", "quote": "Have every page looked at" } }
+    ],
+    "crew": [
+      { "id": "C1", "jobs": ["J1", "J3"], "by": "subagent", "type": null, "model": "opus", "effort": "high", "count": 1, "carries": ["plan.md"], "after": [] },
+      { "id": "C2", "jobs": ["J2"], "by": "subagent", "type": null, "model": "opus", "effort": "high", "count": 5, "carries": ["plan.md", "style.md"], "after": ["C1"] },
+      { "id": "C3", "jobs": ["J4"], "by": "workflow", "type": null, "model": "sonnet", "effort": "medium", "count": 5, "carries": [], "after": ["C2"] }
+    ],
+    "leftOut": ["the second look at each fault, which the script adds only where a fault is found"]
+  }
+}

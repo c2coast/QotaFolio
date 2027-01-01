@@ -134,6 +134,32 @@ struct StoredAccountsTests {
         #expect(kept.hidden(hidden).map(\.name) == ["Home"])
     }
 
+    /// The board reads JSON, and prices with everybody's rates where there is no store.
+    @Test("The board is given the person's agents and the accounts he sees, and nothing where there is no store")
+    func boardRecord() async throws {
+        let folder = try LegacyFolder(), now = Date(timeIntervalSince1970: 1_764_763_200)
+        let words = TimeWords(timeZone: try #require(TimeZone(identifier: "UTC")), now: now), hidden: Set = [AccountID(Self.home)]
+        #expect(await StoredBoard(readingOnly: folder.store, hiding: hidden, sessionWeek: nil, words: words) == nil)
+        let recorder = try Recorder(file: folder.store)
+        try await recorder.setAccounts([Self.kept(Self.work, "Work", order: 0), Self.kept(Self.home, "Home", order: 1)])
+        try await recorder.add(Spent(at: now, week: nil, dollars: [:], finished: [], runs: [Run(
+            turn: "t1", agent: "a1", conversation: "c1", parent: "c1", kind: .subagent, type: nil, workflow: nil, background: nil, opened: .launch, whole: true,
+            model: "claude-opus-5-6", effort: "high", startedAt: now - 60, endedAt: now, outcome: .answer, requests: 2, first: 1_000, last: 3_000,
+            tokens: Run.Tokens(input: 1, written5m: 2, written1h: 0, read: 4, output: 5), steps: 1, firstRead: 500, lastOutput: 3,
+            answerChars: 9, parentAtStart: nil, parentAtEnd: nil, briefChars: 10)]))
+        let board = try #require(await StoredBoard(readingOnly: folder.store, hiding: hidden, sessionWeek: nil, words: words))
+        struct Given: Decodable {
+            struct Agent: Decodable { let model: String, steps: Int }
+            struct Week: Decodable { let of: String, opus: Double? }
+            let agents: [Agent], week: [Week], halfUntil: String?
+        }
+        let given = try JSONDecoder().decode(Given.self, from: Data(try #require(board.record).utf8))
+        #expect(given.agents.map(\.model) == ["opus-5-6"] && given.agents.map(\.steps) == [1])
+        #expect(given.week.map(\.of) == ["Work"] && given.week.first?.opus == nil && given.halfUntil == nil)
+        #expect(board.takes(["2", "opus", "high"])?.contains("2 Opus agents at high") == true)
+        #expect(board.takes(["2", "opus", "enormous"]) == nil)
+    }
+
     /// Two accounts at one place can only come from the store, which reads them in the order of their ids' text.
     @Test("Two accounts the store holds at one place load in the order of their ids")
     func equalInOrder() async throws {
