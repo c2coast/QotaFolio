@@ -157,7 +157,7 @@ private let starting = " QotaFolio has not made its item yet. The panel is away,
         try await bench.movesWindow(to: Measured.settled, after: .milliseconds(20), "macOS moves it to its place on the bar")
         try await bench.passes(.milliseconds(249), "249 milliseconds pass.")
         try await bench.passes(.milliseconds(1), "One more passes.")
-        // The notices are of the window that the item has, and no more of one that it had.
+        // The notices are of the window that the item has, and no longer of one that it had.
         let before = bench.item!.window!
         try await bench.givesWindow(Measured.settled, "macOS gives the item another window.")
         try await bench.passes(.milliseconds(250), "A quarter of a second passes.")
@@ -239,7 +239,7 @@ private let starting = " QotaFolio has not made its item yet. The panel is away,
             bench.stripShows.shows = .session
             bench.visibility.setVisible(false, for: try bench.account("Spare"))
         }
-        // A change of the list that the store cannot keep makes the list unreadable.
+        // A change of the list that cannot be written makes the list unreadable.
         try await bench.itemHappens("The list breaks, and then the account Work is renamed.") { _ in
             try bench.recorder!.close()
             bench.catalog.rename(try bench.account("Work"), to: "Office")
@@ -250,7 +250,7 @@ private let starting = " QotaFolio has not made its item yet. The panel is away,
         try await bench.happens("QotaFolio starts, and makes its item.") { bench.makesItem() }
         try await bench.givesWindow(Measured.settled, "macOS puts the item on the bar.")
         try await bench.passes(.milliseconds(250), "A quarter of a second passes.")
-        // 14:05:30.25 and 29 minutes 29.75 seconds.
+        // It is 14:05:30.25, so 29 minutes 29.75 seconds bring it to 14:35.
         try await bench.passes(.milliseconds(1_769_750), "It is 14:35.")
         try await bench.reads(Usage(week: 48, session: 41, sessionEnds: Afternoon.moment.addingTimeInterval(3 * 3600 + 25 * 60)), of: "Work")
         try await bench.reads(Usage(week: 49, session: 44, sessionEnds: Afternoon.moment.addingTimeInterval(3 * 3600 + 25 * 60)), of: "Work")

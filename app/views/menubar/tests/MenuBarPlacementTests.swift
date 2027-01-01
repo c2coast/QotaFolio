@@ -2,8 +2,9 @@ import Foundation
 @testable import QotaFolioKit
 import Testing
 
-/// Whether macOS put the batteries on the menu bar, by the frame of their window. The frames are those that were measured: an item
-/// that macOS placed, one that it refused, and what the window of an accepted one passes through on its way.
+/// Whether macOS put the batteries on the menu bar, by the frame of their window. Among the frames are those that were measured: an
+/// item that macOS placed, one that it refused, and what the window of an accepted one passes through on its way. The others are
+/// made up, to hold one part of the rule at a time.
 ///
 /// A row whose name begins with ODD holds something that is so today and that nobody asked for. The app asks only once the window has
 /// held still for a quarter of a second, so the two that an accepted item passes through are not taken for an answer.

@@ -18,8 +18,8 @@ public nonisolated enum MenuBarPlacement: Hashable, Sendable {
     /// Whether the panel says so, in a row above all else that it shows. The panel's window is made with room for the row.
     var showsRowInPanel: Bool { self == .hiddenByMenuBarSettings }
 
-    /// Whether the panel hangs from the batteries when it opens without a click on them: by the key, by a second launch, or as an
-    /// app that already runs is opened again. Where macOS hides them it stands under the middle of the menu bar, because a refused
+    /// Whether the panel hangs from the batteries when it opens without a click on them: by the key, by a second launch, or as
+    /// Finder opens an app that already runs. Where macOS hides them it stands under the middle of the menu bar, because a refused
     /// item's window frame is nonsense, and a panel that hangs from it is somewhere nobody asked for. Until macOS has answered it
     /// hangs from them.
     var panelHangsFromTheBatteries: Bool { self != .hiddenByMenuBarSettings }

@@ -18,8 +18,8 @@ import Kit
     public private(set) var strip: Strip?
     private var look: MenuBarAppearance?
     private var placementSettleWait: Any?
-    /// Called when the answer to `placement` may have changed, which is when the item's window has come, moved or taken another
-    /// size and then held still, and never on a schedule this app controls.
+    /// Called when the answer to `placement` may have changed, which is when the item's window has come, moved, taken another
+    /// size or gone, and then held still, and never on a schedule this app controls.
     var onPlacementChange: (() -> Void)?
 
     /// How long the item's window must hold still before its frame is taken as an answer.
@@ -98,13 +98,13 @@ import Kit
         return window.convertToScreen(button.convert(button.bounds, to: nil))
     }
 
-    /// The window frame `placement` was read from, for the one log line that records it.
+    /// The window frame `placement` was read from, for the two log lines that record it.
     var placementDescription: String {
         guard let frame = statusItem.button()?.window?.frame else { return "absent" }
         return "origin (\(frame.origin.x), \(frame.origin.y)) size \(frame.width) x \(frame.height)"
     }
 
-    /// Draws the strip where it, or the look of the bar, is another one than the item last drew.
+    /// Draws the strip if it, or the look of the bar, differs from what the item last drew.
     func show(_ strip: Strip) {
         guard strip != self.strip || currentAppearance != look else { return }
         self.strip = strip
@@ -112,7 +112,8 @@ import Kit
     }
 
     /// Draws the strip that the item holds as the bar looks now. The Mac's notices of another look and of another accessibility
-    /// setting come here, and each draws, because the picture depends on two of those settings too.
+    /// setting come here, and each draws, because the picture depends on two of those settings too: Increase Contrast and
+    /// Differentiate Without Colour.
     private func draw() {
         guard let strip else { return }
         let look = currentAppearance
@@ -152,8 +153,8 @@ import Kit
         showPanel()
     }
 
-    /// Ends every notice and wait of the item's, and gives its place in the menu bar back. macOS keeps the place for the next launch
-    /// unless it is to be forgotten. The controller calls this, once.
+    /// Ends the item's notices and its wait for the window to hold still, and gives its place in the menu bar back. The wake is the
+    /// controller's. macOS keeps the place for the next launch unless it is to be forgotten. The controller calls this, once.
     func remove(forgettingPlace: Bool) {
         panel = nil
         onPlacementChange = nil

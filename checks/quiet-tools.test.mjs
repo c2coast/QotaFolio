@@ -15,7 +15,7 @@
 //
 // It refuses a place in his menu bar too. In any process NSStatusBar's call for an item puts one there, beside the app's own, as
 // SwiftUI's MenuBarExtra does, and a press of an item that a menu hangs on opens the menu on his screen. The call and the press
-// are functions of StatusItemMac, in app/views/menubar/item/, and its `live` is the app's alone. tools/signin-places makes the
+// are functions of StatusItemMac, in app/views/menubar/item/, and its `live` is the app's alone. tools/signin-places runs the
 // item's real code on functions of its own. So no tool may hold the word NSStatusBar, but to read the bar's thickness, or
 // MenuBarExtra, or name that `live`, by its type or with the clock that it takes, nor write a `live` without its type, which could
 // be this one. And since that tool runs the app's own code, no file of the app but StatusItemMac.swift may hold NSStatusBar,

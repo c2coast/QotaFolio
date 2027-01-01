@@ -1,7 +1,7 @@
 import AppKit
 
 /// A clear view under the picture in the batteries' button, which says when the bar's look may be another one and when the button
-/// comes into a window. No click lands on it, and VoiceOver does not find it.
+/// comes into a window or leaves one. No click lands on it, and VoiceOver does not find it.
 @MainActor final class EffectiveAppearanceProbe: NSView {
     var onAppearanceChange: (() -> Void)?
     /// Fires when the status button gains or loses its window.

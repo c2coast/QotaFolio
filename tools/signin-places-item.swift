@@ -5,7 +5,8 @@ import Kit
 // The menu bar's item, the batteries, on the bench of tools/signin-places: the app's own controller of the item and the class that
 // draws it, wired to the panel as `ProductionAppRuntime` wires them, on a menu bar that only writes down what it is told. Nothing of
 // it asks macOS for a place in the menu bar: the functions of StatusItemMac are the bench's, and its button is in a window of the
-// bench's own, which is never ordered onto a screen. checks/quiet-tools.test.mjs refuses a tool the app's functions.
+// bench's own, which is never ordered onto a screen. checks/quiet-tools.test.mjs refuses a tool the app's `live` and
+// the call for an item.
 //
 // Every wait is on the bench's clock, and a scenario moves it.
 
@@ -80,7 +81,7 @@ import Kit
                 settling = (waits, clock.now + .seconds(seconds), object as! NSObject, message)
                 return waits
             },
-            // The item's controller asks for the time once at each making of its strip, and for nothing else, so the line of it says
+            // The item's controller asks for the time once at each making of its strip and at no other moment, so the line of it says
             // that the strip is made, whether or not what comes of it is drawn.
             now: { [unowned self] in
                 record.call("the strip is made, at \(says(now))")

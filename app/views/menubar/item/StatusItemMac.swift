@@ -5,12 +5,14 @@ import AppKit
 /// called and in what order, but for the time and the wake, which `StatusItemController` asks for. Nothing here decides anything.
 ///
 /// `live` is the app's, and `ProductionAppRuntime` alone hands it over, on the app's clock. A tool or a test that reached it would
-/// put a second set of batteries into the person's menu bar, or open a menu there. `checks/quiet-tools.test.mjs` and
-/// `checks/hostless.test.mjs` refuse it to both, and refuse it and its two calls to every other file of the app.
+/// put a second set of batteries into the person's menu bar, or open a menu there. `checks/quiet-tools.test.mjs` refuses `live` to
+/// a tool, and `checks/hostless.test.mjs` refuses the type to a test. `quiet-tools` also keeps the call for an item and the press
+/// that opens a menu out of every other file of the app, and `live` out of every other but the one that hands it over.
 @MainActor public struct StatusItemMac {
     /// Asks macOS for a place in the menu bar, and gives the item that stands for it.
     var item: () -> Item
-    /// The event that QotaFolio handled last, which as the batteries' button acts is the click on it.
+    /// The event that QotaFolio handled last. When the button acts for a click, this is that click. VoiceOver presses it too, and
+    /// then it is not.
     var lastEvent: () -> NSEvent?
     /// Whether the person has Increase Contrast on.
     var increasesContrast: () -> Bool

@@ -8,7 +8,7 @@ extension Strip {
     /// The whole strip. `state` is how the list of accounts stands, `accounts` is the list with the hidden ones in it, and `visible`
     /// is those that are shown, in the panel's order. `words` holds the moment, and the person's language and time zone.
     ///
-    /// A list that is missing was never written, so it reads as one that holds no account.
+    /// A list that is missing was never written. It counts as one that was read, so `accounts` alone says whether the strip has any.
     init(
         of state: CatalogLoadState, accounts: [Account], visible: [Account],
         readings: AccountReadings, askings: AccountAskings, shows: StripShows, words: TimeWords

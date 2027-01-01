@@ -115,7 +115,7 @@ export const walls = [
   {
     folder: "app/views/menubar/item/StatusItemMac.swift",
     imports: ["AppKit"],
-    importFix: "What the menu bar's item does to the Mac is a call of AppKit's or a timer on the app's clock, which is in app/clock/, and tools/signin-places replaces the functions that make it. It needs nothing else.",
+    importFix: "What the menu bar's item does to the Mac is a call of AppKit's, a timer, or the time of the app's clock, which is in app/clock/, and tools/signin-places replaces the functions that make it. It needs nothing else.",
     calls: [
       ...pure("What the menu bar's item does to the Mac"),
       { call: "a decision of the item's", pattern: /\bStatusItemClick\b|\b[mM]enuBarPlacement\b|\bStrip\b/g, fix: "What is here carries out and decides nothing. The values in app/views/menubar/ say what a click or a frame means and what the strip is, and StatusItemController and AppKitStatusItemSurface ask them and call the functions." },
@@ -124,7 +124,7 @@ export const walls = [
   {
     folder: "app/views/menubar/tests/",
     imports: ["AppKit", "Foundation", "Kit", "QotaFolioKit", "Testing"],
-    importFix: "The strip's tests run it on made-up readings, those of the item's decisions ask them on frames, lists and resets worked by hand and on the types of AppKit's events, and they need nothing else.",
+    importFix: "The strip's tests run it on made-up readings, those of the item's decisions hand them frames, lists, resets and AppKit's events, made by hand, and they need nothing else.",
     calls: [],
   },
   {
