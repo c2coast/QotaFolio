@@ -40,8 +40,7 @@ nonisolated extension Recorder {
     }
 
     /// The one migration from version 1.0.0: every folder of its files into the store, in one
-    /// transaction, or nothing. The migration only reads the originals. What the app changes in them is
-    /// in LegacyFolders.swift.
+    /// transaction, or nothing. The migration only reads the originals, and the app changes nothing in them.
     ///
     /// The accounts come from the catalog of the last folder that holds one, and only into a store that
     /// never held an account. Every catalog is read as strictly as 1.0.0 read it, and one that breaks a

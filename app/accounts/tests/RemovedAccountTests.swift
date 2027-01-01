@@ -4,14 +4,11 @@ import Kit
 @testable import Store
 import Testing
 
-/// What a removal pressed in the app leaves on the Mac: nothing of the account in the store, and version 1.0.0's files as
-/// 1.0.0 itself would have written them for the accounts that remain, in the App Group's folder and in the older one. What
-/// is expected of the files is in `FirstVersionFiles`, which 1.0.0's own code wrote.
+/// What a removal pressed in the app leaves on the Mac: nothing of the account in the store, and none of its alerts. In
+/// place of a full disk, `RemovalStoreTests.refuseDeletes` refuses the delete of its history.
 @MainActor
 @Suite("What a removal leaves on the Mac")
 struct RemovedAccountTests {
-    typealias Files = FirstVersionFiles
-
     static let work = account("A", "Work", order: 0, .init(accountKey: "acct-1", organizationKey: "org-1"))
     static let cafe = account("B", "Café", order: 1, .init(accountKey: "acct-2", organizationKey: nil))
     static let studio = account("C", "Studio", order: 2, .init(accountKey: "acct-3", organizationKey: nil))
@@ -25,14 +22,10 @@ struct RemovedAccountTests {
         SentReading(account: account.id, at: Polls.moment - minutesAgo * 60, limits: [.init(kind: .week, used: 40, resets: Polls.moment + 86400)])
     }
 
-    /// The app on a Mac with the three accounts, each with two readings, and with 1.0.0's files in both places.
-    static func bench(isLane: Bool = false) async throws -> SignInBench {
+    /// The app on a Mac with the three accounts, each with two readings.
+    static func bench() async throws -> SignInBench {
         let all = [work, cafe, studio]
-        let bench = try await SignInBench(holding: all, readings: all.flatMap { [reading($0, minutesAgo: 20), reading($0, minutesAgo: 10)] },
-                                          isLane: isLane)
-        try Files.write(Files.group.merging(Files.leftovers.map { ($0, Files.catalog) }) { $1 }, into: bench.mac.group)
-        try Files.write(Files.older, into: bench.mac.older)
-        return bench
+        return try await SignInBench(holding: all, readings: all.flatMap { [reading($0, minutesAgo: 20), reading($0, minutesAgo: 10)] })
     }
 
     /// The tables of the store that name the account, by its id or by its identity, once the app has quit.
@@ -53,7 +46,7 @@ struct RemovedAccountTests {
         return try await reader.unfinishedRemovals()
     }
 
-    @Test("A removal leaves nothing of the account in the store and none of it in 1.0.0's files, in both places, and the others are as they were")
+    @Test("A removal leaves nothing of the account in the store, and the others are as they were")
     func everythingIsGone() async throws {
         let bench = try await Self.bench()
         let spent = Spent(at: Polls.moment, week: ResetTime(Polls.moment + 86400), dollars: ["claude-opus-5-5": 0.5], finished: [])
@@ -62,8 +55,6 @@ struct RemovedAccountTests {
         #expect(bench.catalog.accounts.map(\.name) == ["Work", "Studio"])
         await bench.quit()
 
-        #expect(try Files.read(bench.mac.group) == Files.groupAfter)
-        #expect(try Files.read(bench.mac.older) == Files.olderAfter)
         #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == [])
         #expect(try await Self.tables(naming: Self.work, on: bench.mac) == ["account", "asking", "reading"])
         let reader = try Recorder(readingOnly: bench.mac.file)
@@ -73,8 +64,8 @@ struct RemovedAccountTests {
     }
 
     /// The Mac keeps a muted id in lower case, and a shown alert's key with the id in upper case.
-    @Test("The account's mute and the alerts shown about it go with it, though 1.0.0's files cannot be written, and the others' stay", arguments: [false, true])
-    func theAlerts(isLocked: Bool) async throws {
+    @Test("The account's mute and the alerts shown about it go with it, though its history cannot be deleted, and the others' stay", arguments: [false, true])
+    func theAlerts(isRefused: Bool) async throws {
         let first = try await Self.bench()
         await first.quit()
         let (muted, shown) = ("settings.alerts.mutedAccountIDs.v1", "alerts.delivered.v1")
@@ -82,15 +73,14 @@ struct RemovedAccountTests {
         first.mac.defaults.set(["00000000-0000-4000-8000-00000000000b", "00000000-0000-4000-8000-00000000000c"], forKey: muted)
         first.mac.defaults.set(keys, forKey: shown)
 
-        let bench = try await first.relaunched(), folders = [bench.mac.group, bench.mac.older]
-        try Files.lock(folders, isLocked)
-        defer { try? Files.lock(folders, false) }
+        let bench = try await first.relaunched()
+        if isRefused { try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder) }
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
         #expect(bench.mac.defaults.stringArray(forKey: muted) == ["00000000-0000-4000-8000-00000000000c"])
         #expect(bench.mac.defaults.stringArray(forKey: shown) == [keys[0], keys[2]])
         #expect(bench.mac.alerts.withdrawn == [keys[1]])
-        #expect(try await Self.unfinished(bench.mac) == (isLocked ? [Self.cafe.id] : []))
+        #expect(try await Self.unfinished(bench.mac) == (isRefused ? [Self.cafe.id] : []))
     }
 
     @Test("The removal finishes by itself, with no quit")
@@ -100,24 +90,28 @@ struct RemovedAccountTests {
         await bench.settled()
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         try await Self.finished(bench)
-        #expect(try [bench.mac.group, bench.mac.older].map(Files.read) == [Files.groupAfter, Files.olderAfter])
         await bench.quit()
     }
 
-    /// Returns once the running app has dropped the account and has no removal left to finish, and throws when that is not
-    /// so in ten seconds.
+    /// Returns once the running app has dropped the account and has no removal left to finish.
     static func finished(_ bench: SignInBench) async throws {
-        let end = ContinuousClock.now + .seconds(10)
-        while true {
+        try await until("the end of the removal") {
             await bench.catalog.drainPendingCommits()
-            if try await bench.recorder.unfinishedRemovals() == [] { return }
-            guard ContinuousClock.now < end else { throw SignInBench.NeverCame(what: "the end of the removal") }
+            return try await bench.recorder.unfinishedRemovals() == []
+        }
+    }
+
+    /// Returns once the store says so, and throws when it does not in ten seconds.
+    static func until(_ what: String, _ holds: () async throws -> Bool) async throws {
+        let end = ContinuousClock.now + .seconds(10)
+        while try await !holds() {
+            guard ContinuousClock.now < end else { throw SignInBench.NeverCame(what: what) }
             try await Task.sleep(for: .milliseconds(5))
         }
     }
 
-    /// The store's writes stand still while the removal takes the account out of the files, and an asking of the account is
-    /// among those that wait.
+    /// The history's own writes stand still while the removal deletes the account's readings, and an asking of the account
+    /// is among those that wait.
     @Test("An asking of the account that is still waiting to be recorded when it is removed is not kept, and the note stands until it was refused")
     func anAskingThatWaits() async throws {
         let bench = try await Self.bench()
@@ -127,7 +121,7 @@ struct RemovedAccountTests {
         let late = Self.reading(Self.cafe, minutesAgo: 0)
         history.record(Self.cafe.id, Asking(account: Self.cafe.id, at: late.at, trigger: .scheduled, took: .zero, outcome: .reading(late)), answer: nil)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
-        try await bench.until("the files are clean") { (try? Files.read(bench.mac.older)) == Files.olderAfter }
+        try await Self.until("its history is deleted") { try await bench.recorder.askings(of: Self.cafe.id).isEmpty }
         try await Task.sleep(for: .milliseconds(100))
         #expect(try await bench.recorder.unfinishedRemovals() == [Self.cafe.id])
 
@@ -137,61 +131,23 @@ struct RemovedAccountTests {
         #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == [])
     }
 
-    /// 1.0.0 looks for the file first: `SharedContainerMigration.run` copies the older folder's catalog and books back in when
-    /// the App Group's has no `catalog.json`, and leaves both alone when it has one. Then its codec has to decode what is
-    /// there, or it calls the catalog broken: schema version 1, five accounts at most, none twice. `FirstVersion.accounts`
-    /// asks what its reader asks of the file.
-    @Test("The last account removed leaves an emptied catalog, which 1.0.0 reads as a list of none that was moved already")
+    @Test("The last account removed leaves a list of none, and no removal to finish")
     func theLastAccount() async throws {
         let bench = try await Self.bench()
         for account in [Self.studio, Self.work, Self.cafe] { #expect(bench.coordinator.removeAccount(account.id) == nil) }
         await bench.quit()
-        #expect(try Files.read(bench.mac.group)
-            == ["catalog.json": Files.emptied, "usage-history.json": Files.emptied, "usage-snapshots.json": Files.emptied])
-        #expect(try FirstVersion.accounts(at: bench.mac.group.appending(path: "catalog.json")).isEmpty)
-        #expect(try Files.read(bench.mac.older) == Files.olderAfter, "the older folder's own account was never in the list, and stays")
         #expect(try await bench.onDisk().accounts == [])
         #expect(try await Self.unfinished(bench.mac) == [])
     }
 
-    @Test("With every old file unwritable the account is gone at once, no file is half written and the note stays, and the next opening with the files writable finishes and clears it")
-    func theFilesCannotBeWritten() async throws {
-        let bench = try await Self.bench(), folders = [bench.mac.group, bench.mac.older]
-        let before = try folders.map(Files.read)
-        try Files.lock(folders, true)
-        defer { try? Files.lock(folders, false) }
-
-        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
-        #expect(bench.catalog.accounts.map(\.name) == ["Work", "Studio"])
-        await bench.quit()
-        #expect(bench.catalog.loadState == .loaded)
-        #expect(try folders.map(Files.read) == before)
-        #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == ["removal"])
-
-        // An opening that still cannot write them leaves all of it as it is.
-        let second = try await bench.relaunched()
-        await second.quit()
-        #expect(second.catalog.accounts.map(\.name) == ["Work", "Studio"])
-        #expect(try folders.map(Files.read) == before)
-        #expect(try await Self.unfinished(bench.mac) == [Self.cafe.id])
-
-        try Files.lock(folders, false)
-        let third = try await second.relaunched()
-        try await Self.finished(third)
-        #expect(try folders.map(Files.read) == [Files.groupAfter, Files.olderAfter])
-        await third.quit()
-        #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == [])
-    }
-
-    @Test("With a history that cannot be deleted the account is gone at once and everything else of it goes, the note stays, and the next launch that can deletes the history and clears it")
+    @Test("With a history that cannot be deleted the account is gone at once and the note stays, and the next launch that can deletes the history and clears it")
     func theHistoryCannotBeDeleted() async throws {
-        let bench = try await Self.bench(), folders = [bench.mac.group, bench.mac.older]
+        let bench = try await Self.bench()
         try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
         #expect(bench.catalog.loadState == .loaded && bench.catalog.accounts.map(\.name) == ["Work", "Studio"])
         #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == ["asking", "reading", "removal"])
-        #expect(try folders.map(Files.read) == [Files.groupAfter, Files.olderAfter])
 
         // A launch that still cannot shows nothing of the account.
         let second = try await bench.relaunched()
@@ -211,33 +167,17 @@ struct RemovedAccountTests {
         #expect(try await Self.tables(naming: Self.work, on: bench.mac) == ["account", "asking", "reading"])
     }
 
-    @Test("The quit finishes a removal that could not write the files when it was pressed")
+    @Test("The quit finishes a removal that could not delete the history when it was pressed")
     func theQuitFinishes() async throws {
-        let bench = try await Self.bench(), folders = [bench.mac.group, bench.mac.older]
-        try Files.lock(folders, true)
-        defer { try? Files.lock(folders, false) }
+        let bench = try await Self.bench()
+        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.settled()
-        #expect(try Files.read(bench.mac.older) == Files.older)
+        #expect(try await bench.recorder.unfinishedRemovals() == [Self.cafe.id])
 
-        try Files.lock(folders, false)
+        try await RemovalStoreTests.refuseDeletes(false, in: bench.recorder)
         await bench.quit()
-        #expect(try folders.map(Files.read) == [Files.groupAfter, Files.olderAfter])
         #expect(try await Self.unfinished(bench.mac) == [])
-    }
-
-    @Test("One folder that cannot be written does not keep the account in the other", arguments: [true, false])
-    func oneFolderFails(groupFails: Bool) async throws {
-        let bench = try await Self.bench()
-        let locked = groupFails ? bench.mac.group : bench.mac.older
-        let before = try Files.read(locked)
-        try Files.lock([locked], true)
-        defer { try? Files.lock([locked], false) }
-        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
-        await bench.quit()
-        #expect(try Files.read(locked) == before)
-        #expect(try Files.read(groupFails ? bench.mac.older : bench.mac.group) == (groupFails ? Files.olderAfter : Files.groupAfter))
-        #expect(try await Self.unfinished(bench.mac) == [Self.cafe.id])
     }
 
     /// What a line says after the account's hash, behind its code.
@@ -246,29 +186,17 @@ struct RemovedAccountTests {
         return line.code + after
     }
 
-    /// The words after `reason=` are the system's own for a folder that takes no change, SQLite's for a delete that a trigger
-    /// refused, whose own word is `full`, or this app's.
-    @Test("The log says why a history was not deleted, and names each old file that could not be cleaned and each damaged book that was deleted, with its place and the reason, and holds no path, no id and no name")
-    func theLogNamesTheFiles() async throws {
+    /// The words after `reason=` are SQLite's for a delete that a trigger refused, whose own word is `full`.
+    @Test("The log says why a history was not deleted, and holds no path, no id and no name")
+    func theLogSaysWhyAHistoryStays() async throws {
         let bench = try await Self.bench()
-        try Files.write(["usage-history.json": String(Files.olderTrace.dropLast())], into: bench.mac.older)
-        try Files.lock([bench.mac.group], true)
-        defer { try? Files.lock([bench.mac.group], false) }
         try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
 
         let lines = bench.mac.log.all
-        #expect(Set(lines.map(Self.said)) == [
-            #"removal.history_unfinished reason="1811 (constraint failed)""#,
-            #"removal.file_unfinished file="a leftover copy" place=appGroup reason="Permission denied""#,
-            #"removal.file_unfinished file="recommendation.json" place=appGroup reason="Permission denied""#,
-            #"removal.file_unfinished file="catalog.json" place=appGroup reason="the folder takes no new file""#,
-            #"removal.file_unfinished file="usage-history.json" place=appGroup reason="the folder takes no new file""#,
-            #"removal.file_unfinished file="usage-snapshots.json" place=appGroup reason="the folder takes no new file""#,
-            #"removal.damaged_book_deleted file="usage-history.json" place=sandbox reason="damaged""#,
-        ])
-        for secret in [Self.cafe.id.rawValue, Self.cafe.name, "acct-2", "/", ".tmp", ".catalog."] {
+        #expect(Set(lines.map(Self.said)) == [#"removal.history_unfinished reason="1811 (constraint failed)""#])
+        for secret in [Self.cafe.id.rawValue, Self.cafe.name, "acct-2", "/"] {
             #expect(!lines.contains { $0.text.localizedCaseInsensitiveContains(secret) }, "the log holds \(secret)")
         }
         #expect(lines.allSatisfy { $0.level == .kept })
@@ -305,62 +233,38 @@ struct RemovedAccountTests {
 
     @Test("A launch whose list cannot be read finishes nothing, and the launch that reads it again does")
     func anUnreadableList() async throws {
-        let bench = try await Self.bench(), folders = [bench.mac.group, bench.mac.older]
-        let before = try folders.map(Files.read)
-        try Files.lock(folders, true)
+        let bench = try await Self.bench()
+        try await RemovalStoreTests.refuseDeletes(true, in: bench.recorder)
         #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
         await bench.quit()
-        try Files.lock(folders, false)
 
         // An id in lower case refuses the whole list, as `StoredAccounts` says.
         let foreign = Self.account("d", "Foreign", order: 2, .init(accountKey: "acct-4", organizationKey: nil))
-        try await Self.write([Self.work, Self.studio, foreign], on: bench.mac)
+        try await Self.write([Self.work, Self.studio, foreign], on: bench.mac) { try await RemovalStoreTests.refuseDeletes(false, in: $0) }
         let unreadable = try await bench.relaunched()
         #expect(unreadable.catalog.loadState == .unreadable)
         await unreadable.quit()
-        #expect(try folders.map(Files.read) == before)
-        #expect(try await Self.unfinished(bench.mac) == [Self.cafe.id])
+        #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == ["asking", "reading", "removal"])
 
         try await Self.write([Self.work, Self.studio], on: bench.mac)
         await (try await unreadable.relaunched()).quit()
-        #expect(try folders.map(Files.read) == [Files.groupAfter, Files.olderAfter])
-        #expect(try await Self.unfinished(bench.mac) == [])
+        #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == [])
     }
 
-    private static func write(_ accounts: [Account], on mac: SignInBench.Mac) async throws {
+    private static func write(_ accounts: [Account], on mac: SignInBench.Mac, after step: (Recorder) async throws -> Void = { _ in }) async throws {
         let recorder = try Recorder(file: mac.file)
+        try await step(recorder)
         try await recorder.setAccounts(accounts)
         try recorder.close()
     }
 
-    @Test("A write of the list that fails removes nothing: the account's history and 1.0.0's files stay, and nothing is noted")
+    @Test("A write of the list that fails removes nothing: the account's history stays, and nothing is noted")
     func theListIsNotWritten() async throws {
         let bench = try await Self.bench()
-        let before = try [bench.mac.group, bench.mac.older].map(Files.read)
         try bench.recorder.close()
         _ = bench.coordinator.removeAccount(Self.cafe.id)
         await bench.quit()
         #expect(bench.catalog.loadState == .unreadable)
-        #expect(try [bench.mac.group, bench.mac.older].map(Files.read) == before)
         #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == ["account", "asking", "identityInDoubt", "reading"])
-    }
-
-    @Test("A lane's removal leaves the recording's files as they are, and is finished")
-    func aLane() async throws {
-        let bench = try await Self.bench(isLane: true)
-        let before = try [bench.mac.group, bench.mac.older].map(Files.read)
-        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
-        await bench.quit()
-        #expect(try [bench.mac.group, bench.mac.older].map(Files.read) == before)
-        #expect(try await Self.tables(naming: Self.cafe, on: bench.mac) == [])
-    }
-
-    @Test("On a Mac that never had 1.0.0 a removal makes no file and no folder")
-    func noFirstVersion() async throws {
-        let bench = try await SignInBench(holding: [Self.work, Self.cafe])
-        #expect(bench.coordinator.removeAccount(Self.cafe.id) == nil)
-        await bench.quit()
-        #expect(try FileManager.default.contentsOfDirectory(atPath: bench.mac.folder.path).filter { !$0.hasPrefix("history.sqlite") } == [])
-        #expect(try await Self.unfinished(bench.mac) == [])
     }
 }

@@ -12,10 +12,12 @@ import Kit
 /// cut short is still named at the next launch. It holds the account's id and nothing else of it. While it stands, no
 /// asking of the account is kept, and what the app and `qota` read of all accounts leaves this one out.
 nonisolated extension Recorder {
-    /// Why a step of a removal failed, for the log: SQLite's result code with SQLite's own words for it. Not the error's
-    /// message, which can quote the store.
+    /// Why a step of a removal failed, for the log: SQLite's result code with SQLite's own words for it, or the code of
+    /// another error. Not the error's message, which can quote the store.
     public static func reason(_ error: any Error) -> String {
-        (error as? DatabaseError)?.extendedResultCode.description ?? OldFile.reason(error)
+        if let error = error as? DatabaseError { return error.extendedResultCode.description }
+        let error = error as NSError
+        return "\(error.domain) \(error.code)"
     }
 
     /// The accounts whose removal is not finished, in the order they were removed.

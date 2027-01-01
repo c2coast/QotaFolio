@@ -134,7 +134,7 @@ final class ProductionAppRuntime {
             catalog: catalog,
             store: store,
             vault: vault,
-            removed: RemovedAccounts(catalog: catalog, store: record, files: edges.legacyFiles, alerts: alerts, log: log),
+            removed: RemovedAccounts(catalog: catalog, store: record, alerts: alerts, log: log),
             makeSignInFlow: { ProviderSignIn.of($0).flow(signIns) },
             browser: browser,
             monotonic: monotonic,

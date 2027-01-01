@@ -29,20 +29,13 @@ final class SignInBench {
 
         var file: URL { folder.appending(path: "history.sqlite") }
 
-        /// Where version 1.0.0's files would be, and the older folder of the builds before it. A test writes them. With
-        /// `isLane` the first is a recording's.
-        var group: URL { folder.appending(path: "group", directoryHint: .isDirectory) }
-        var older: URL { folder.appending(path: "older", directoryHint: .isDirectory) }
-        let isLane: Bool
-
         /// The preferences and the notification centre. A test writes the lists before a launch reads them.
         var defaults: UserDefaults { UserDefaults(suiteName: folder.appending(path: "preferences").path)! }
         let alerts: Shown
         /// What each launch's removals said to the log.
         let log = Lines()
 
-        @MainActor init(items: InMemoryItemStore, isLane: Bool) throws {
-            self.isLane = isLane
+        @MainActor init(items: InMemoryItemStore) throws {
             alerts = Shown()
             folder = Scratch.place("sign-in")
             self.items = items
@@ -68,8 +61,8 @@ final class SignInBench {
     /// - Parameter patience: how long a sign-in waits for the provider to say whose it is. No test waits ten seconds, and a
     ///   test that does not name a length holds the answer itself.
     convenience init(holding accounts: [Account] = [], signIns: [SeededSignIn] = [], readings: [SentReading] = [],
-                     patience: Duration = .seconds(600), isLane: Bool = false) async throws {
-        let mac = try Mac(items: InMemoryItemStore(seeding: signIns), isLane: isLane)
+                     patience: Duration = .seconds(600)) async throws {
+        let mac = try Mac(items: InMemoryItemStore(seeding: signIns))
         let recorder = try Recorder(file: mac.file)
         if !accounts.isEmpty { try await recorder.setAccounts(accounts) }
         for reading in readings {
@@ -108,9 +101,7 @@ final class SignInBench {
                                     clock: AppClock(saying: Polls.moment, at: Polls.moment), defaults: mac.defaults)
         coordinator = AccountLifecycleCoordinator(
             catalog: catalog, store: store, vault: vault,
-            removed: RemovedAccounts(catalog: catalog, store: (recorder, record),
-                                     files: mac.isLane ? .recorded(mac.group) : .left(mac.group, earlier: mac.older), alerts: alerts,
-                                     log: mac.log),
+            removed: RemovedAccounts(catalog: catalog, store: (recorder, record), alerts: alerts, log: mac.log),
             makeSignInFlow: { [signIns = mac.signIns] _ in signIns.next() },
             browser: PrintingBrowser(say: { _ in }), monotonic: clock, log: Unheard(),
             makeIdentitySource: { [provider] _ in provider }, providerIdentityDeadline: patience)

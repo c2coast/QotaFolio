@@ -68,19 +68,10 @@ public struct AppIdentity: Equatable, Sendable {
     }
 
     /// The folder of version 1.0.0's files in the App Group's container: its catalog and its two books
-    /// of history, which the migration reads into the store, and its forecast file. The app leaves them where
-    /// they are, so 1.0.0 put back reads the accounts and readings it left. It takes two things out of them: the
-    /// email addresses in the catalog, and an account that a person removes, with the forecast file, which names
-    /// every account. Only Uninstall deletes the rest, with `ownedPlaces`.
+    /// of history, which the migration reads into the store, and its forecast file. The app changes none of
+    /// them. Only Uninstall deletes them, with `ownedPlaces`.
     public func legacyFilesFolder(home: URL) -> URL {
         home.appending(path: legacyFilesPath, directoryHint: .isDirectory)
-    }
-
-    /// The folder inside version 1.0.0's sandbox container where the sandboxed builds before 1.0.0 kept their files.
-    /// 1.0.0 copied the catalog from it into the App Group's folder and left the original. Nothing reads it any
-    /// more: the app only takes the email addresses out of its catalog, and a removed account out of its files.
-    public func legacySandboxFolder(home: URL) -> URL {
-        home.appending(path: legacyDataPath + "/" + supportFolderPath, directoryHint: .isDirectory)
     }
 
     /// Every place Uninstall QotaFolio… takes away: what this build writes outside the sandbox, the same
