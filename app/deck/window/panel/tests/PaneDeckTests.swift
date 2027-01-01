@@ -150,8 +150,9 @@ struct PaneDeckTests {
         let deck = Self.deck(world, panes)
         deck.show()
         deck.readPane()
+        // The first read, and then the second, which can be over already when the first is heard of. The two orders say
+        // what each of them found.
         await deck.asking?.value
-        #expect(world.orders == [.at(.floating)])
         await deck.asking?.value
         #expect(world.orders == [.at(.floating), .out])
         #expect(panes.reads == 2)
