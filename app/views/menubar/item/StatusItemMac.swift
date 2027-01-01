@@ -4,9 +4,9 @@ import AppKit
 /// replaces, so that the item's real code runs and nothing comes into the menu bar. `AppKitStatusItemSurface` decides when each is
 /// called and in what order, but for the time and the wake, which `StatusItemController` asks for. Nothing here decides anything.
 ///
-/// `live` is the app's, and `ProductionAppRuntime` hands it over, on the app's clock. A tool or a test that reached it would put a second set of batteries
-/// into the person's menu bar, or open a menu there. `checks/quiet-tools.test.mjs` and `checks/hostless.test.mjs` refuse it to both,
-/// and refuse its two calls to every other file of the app.
+/// `live` is the app's, and `ProductionAppRuntime` alone hands it over, on the app's clock. A tool or a test that reached it would
+/// put a second set of batteries into the person's menu bar, or open a menu there. `checks/quiet-tools.test.mjs` and
+/// `checks/hostless.test.mjs` refuse it to both, and refuse it and its two calls to every other file of the app.
 @MainActor public struct StatusItemMac {
     /// Asks macOS for a place in the menu bar, and gives the item that stands for it.
     var item: () -> Item
