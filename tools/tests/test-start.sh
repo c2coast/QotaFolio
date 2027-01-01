@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts, through its own script in tools/, each of the nine tools that such a script builds and then starts:
+# Starts, through its own script in tools/, each of the eight tools that such a script builds and then starts:
 # forecast, migrate, capture, replay, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
 # lane. A tool that builds may still not start: the linker takes a library from where the build put it, and the loader
 # looks only along the tool's own run paths. So this calls each script as a person does, and the script builds in its
@@ -10,7 +10,7 @@
 # Xcode keeps a package's binary framework, Sparkle's here, in that folder only while the scheme that it builds uses
 # it, and deletes it at the next build, in the same configuration, of a scheme that does not. So before the second round
 # it deletes the program forecast, a Debug tool that does not use Sparkle, so its build is of the configuration of views and
-# signin-places, which need it. The script of forecast then builds it through its own scheme. The eight others are built by then, so
+# signin-places, which need it. The script of forecast then builds it through its own scheme. The seven others are built by then, so
 # each starts on what that build left. When the program is not where this script looks for it, that is a failure, and
 # there is no second round. There is none either after a first round that failed, as it would only print each error
 # again, under a reason that is not the cause.

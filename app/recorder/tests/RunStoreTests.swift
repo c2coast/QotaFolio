@@ -172,21 +172,21 @@ struct RunStoreTests {
         try recorder.close()
     }
 
-    /// The row was written by the sixth version's own words, which name no later column. A version that knows no more writes the store after
-    /// the seventh in the same way.
+    /// A row in the sixth migration's own words, which name no later column. A version that knows no more writes it so into any store.
+    static func insertAsSixth(_ turn: String, _ db: Database) throws {
+        try db.execute(sql: """
+            INSERT INTO run (turn, agent, conversation, parent, kind, workflow, background, opened, whole, model, startedAt, endedAt, requests, first, last,
+                             input, written5m, written1h, read, output)
+            VALUES (?, 'a1', 'c1', 'c1', 'workflow', 'wf1', 1, 'launch', 1, 'claude-opus-5-6', 1764000000, 1764000010, 1, 9000, 10000, 1, 2, 3, 4, 100)
+            """, arguments: [turn])
+    }
+
     @Test("A store at the sixth migration reads as it stands, gains the three columns with its rows as they were, and takes a row that leaves them out")
     func sixthToSeventh() async throws {
         let file = try LegacyFolder().store
         let pool = try DatabasePool(path: file.path)
         try Recorder.schema.migrate(pool, upTo: "6")
-        func write(_ turn: String, _ db: Database) throws {
-            try db.execute(sql: """
-                INSERT INTO run (turn, agent, conversation, parent, kind, workflow, background, opened, whole, model, startedAt, endedAt, requests, first, last,
-                                 input, written5m, written1h, read, output)
-                VALUES (?, 'a1', 'c1', 'c1', 'workflow', 'wf1', 1, 'launch', 1, 'claude-opus-5-6', 1764000000, 1764000010, 1, 9000, 10000, 1, 2, 3, 4, 100)
-                """, arguments: [turn])
-        }
-        try await pool.write { try write("t1", $0) }
+        try await pool.write { try Self.insertAsSixth("t1", $0) }
         try pool.close()
         let earlier = try Recorder(readingOnly: file)
         #expect(try await earlier.runs(since: t) == [run("t1", to: 10, requests: 1)])
@@ -195,7 +195,7 @@ struct RunStoreTests {
         let recorder = try Recorder(file: file)
         let new = run("t2", to: 10, requests: 1, steps: 14, firstRead: 700, lastOutput: 90)
         try await recorder.add(spent([new]))
-        try await recorder.db.write { try write("t3", $0) }
+        try await recorder.db.write { try Self.insertAsSixth("t3", $0) }
         #expect(try await recorder.runs(since: t) == [run("t1", to: 10, requests: 1), new, run("t3", to: 10, requests: 1)])
         try recorder.close()
     }

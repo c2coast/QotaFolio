@@ -15,9 +15,6 @@ struct LimitLeft {
         comesBack = limit.resets != nil && !reset
     }
 
-    /// Whether work takes more than a third of what is left.
-    func isPastAThird(_ percent: Double) -> Bool { percent * 3 > 100 - used }
-
     /// "fits" when the higher figure does, "likely fits" when the likely one does, and else that it does not.
     func verdict(likely: Double, higher: Double) -> String {
         if used + higher <= 100 { return "fits" }
