@@ -41,33 +41,38 @@ struct PointPrices {
 
     /// - `spend`: the account's own.
     /// - `start`: when the record of spend began. Readings before it have points and no dollars.
-    init(readings: [Reading], spend: [Spend], since start: Date?) {
+    /// - `now`: the moment the prices are asked for.
+    init(readings: [Reading], spend: [Spend], since start: Date?, now: Date) {
         let limited = Meters(readings).modelKind?.name?.lowercased()
         let meters = Meters(start.map { start in readings.filter { $0.at >= start } } ?? [])
         let paid = meters.paidByCredits
         func price(
-            of counts: (String) -> Bool, sonnet: Double = 1, over pieces: [ClosedRange<Int>], points: (ClosedRange<Int>) -> Double
+            of counts: (String) -> Bool, sonnet: Double = 1, on meter: Meters.Meter, points: (ClosedRange<Int>) -> Double
         ) -> Double? {
-            let work = spend.filter { counts($0.family) }
-            // The dollars are turned and not the points, so a point is as many steps of the meter as on any day.
-            let ordinary = Stretch.price(pieces.filter { !paid[$0].dropFirst().contains(true) }, amount: { piece in
+            let work = spend.filter { counts($0.family) }, used = meters.used(meter)
+            let ordinary = Stretch.price(meters.pieces(of: meter)) { piece in
+                guard !paid[piece].dropFirst().contains(true) else { return nil }
+                // Dollars as an ordinary day counts them. They are turned and not the points, so a point is as many steps of the
+                // meter as on any day.
                 func dollars(after poll: Int) -> Double {
                     let (from, to) = (meters.t[poll], meters.t[piece.upperBound])
                     return work.reduce(0) {
                         guard $1.at > from, $1.at <= to else { return $0 }
-                        return $0 + $1.dollars * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
+                        return $0 + $1.dollars * CountedShare.at($1.at) * ($1.family == FanOut.Family.sonnet.rawValue ? sonnet : 1)
                     }
                 }
                 // Spend that a later minute takes back leaves a trace of a Double and not zero, as `RoomSpent` says of a post.
                 let (whole, rise) = (dollars(after: piece.lowerBound), dollars(after: piece.upperBound - 1))
-                return abs(whole) < 1e-9 || abs(rise) < 1e-9 ? nil : whole * CountedShare.at(meters.t[piece.upperBound])
-            }, points: points)
-            return ordinary.map { $0 / CountedShare.at(meters.t.last!) }
+                guard abs(whole) >= 1e-9, abs(rise) >= 1e-9 else { return nil }
+                let isWhole = [piece.lowerBound, piece.upperBound].allSatisfy { used[$0] == used[$0].rounded() }
+                return Stretch(amount: whole, points: points(piece), isWhole: isWhole)
+            }
+            return ordinary.map { $0 / CountedShare.at(now.timeIntervalSince1970) }
         }
         func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }
         ownLimit = limited
-        own = price(of: { $0 == limited }, over: meters.pieces(of: .model), points: modelPoints)
-        opus = price(of: { $0 != limited }, sonnet: Self.sonnetOverOpus, over: meters.pieces(of: .week)) {
+        own = price(of: { $0 == limited }, on: .model, points: modelPoints)
+        opus = price(of: { $0 != limited }, sonnet: Self.sonnetOverOpus, on: .week) {
             meters.rise(of: .week, over: $0) - modelPoints($0)
         }
 
@@ -91,12 +96,12 @@ struct PointPrices {
 }
 
 extension PointPrices {
-    /// The prices of each Claude account. `claude` holds the hidden ones too, because one can share a week's reset.
+    /// The prices of each Claude account at a moment. `claude` holds the hidden ones too, because one can share a week's reset.
     ///
     /// A row of spend says the week its session ran on. The account is the one whose readings held that week's reset,
     /// and a reset that two of them held names neither. A row from after its own week's reset is left out: its session
     /// had not yet read its new week.
-    static func of(_ claude: [Account], in record: WorkRecord, families: ModelFamilies) -> [AccountID: PointPrices] {
+    static func of(_ claude: [Account], in record: WorkRecord, families: ModelFamilies, now: Date) -> [AccountID: PointPrices] {
         let ids = Set(claude.map(\.id))
         let histories = record.readings.filter { $0.first.map { ids.contains($0.account) } ?? false }
         var holders: [ResetTime: Set<AccountID>] = [:]
@@ -114,7 +119,7 @@ extension PointPrices {
         }
         return Dictionary(uniqueKeysWithValues: histories.map { readings in
             let account = readings[0].account
-            return (account, PointPrices(readings: readings, spend: spend[account] ?? [], since: start))
+            return (account, PointPrices(readings: readings, spend: spend[account] ?? [], since: start, now: now))
         })
     }
 }

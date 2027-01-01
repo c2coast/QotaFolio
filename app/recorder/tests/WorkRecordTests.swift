@@ -88,14 +88,14 @@ struct WorkRecordTests {
 
     /// Claude's answer as it is sent, short of what nothing reads: each amount whole, 34, 45 and 34, and in tenths beside it.
     /// The third is odd: 0.338 is 34 percent on a scale of one, beside entries that are no rows.
-    @Test("A reading whose kept answer holds tenths comes back in tenths, one without or on another scale as it was, and no other reader sees them")
+    @Test("A reading whose kept answer holds tenths comes back in tenths and with its credits, one without or on another scale as it was, and no other reader sees them")
     func tenths() async throws {
         let recorder = try fresh()
         let session = Limit.Kind(model: nil, period: .session)
         func record(at: Date, week: Double = 34, answer: String) async throws {
             let sent = SentReading(account: alpha, at: at, limits: [(session, 34.0), (.week, week), (.modelWeek("Fable"), 45)].map {
                 SentReading.Limit(kind: $0.0, used: $0.1, resets: nil)
-            })
+            }, extraUsage: .init(isEnabled: true, monthlyLimit: nil, usedCredits: 12.5, utilization: nil, currency: nil))
             try await recorder.record(Asking(account: alpha, at: at, trigger: .scheduled, took: .zero, outcome: .reading(sent)), answer: Data(answer.utf8))
         }
         try await record(at: t, answer: #"{"five_hour": null, "limits": [{"kind": "session", "percent": 34, "scope": null, "percent_precise": 33.6}, "#
@@ -107,7 +107,9 @@ struct WorkRecordTests {
         try await record(at: t + 540, week: 99, answer: #"{"limits": [{"kind": "weekly_all", "percent": 99, "percent_precise": 100.0}]}"#)
 
         func used(_ readings: [Reading]) -> [[Double]] { readings.map { $0.limits.map(\.used.value) } }
-        #expect(used(try await recorder.work(since: t).readings[0]) == [[33.6, 33.8, 44.8], [34, 34, 45], [34, 34, 45], [34, 100, 45]])
+        let readings = try await recorder.work(since: t).readings[0]
+        #expect(used(readings) == [[33.6, 33.8, 44.8], [34, 34, 45], [34, 34, 45], [34, 100, 45]])
+        #expect(readings.map(\.creditsUsed) == [12.5, 12.5, 12.5, 12.5])
         #expect(used(try await recorder.recentReadings(of: alpha).map(\.reading)) == [[34, 34, 45], [34, 34, 45], [34, 34, 45], [34, 99, 45]])
     }
 

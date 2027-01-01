@@ -22,6 +22,8 @@ struct FitPriceTests {
     }
 
     static let atThirty = "Weekly, takes about 10%, rarely more than 30%"
+    /// At $60 a point.
+    static let atFive = "Weekly, takes about 5%, rarely more than 15%"
 
     // MARK: - An agent
 
@@ -191,11 +193,13 @@ struct FitPriceTests {
 
     // MARK: - Use that leaves no work, beside the work
 
-    /// The meter at 11 and then so many pieces of work on Opus, oldest first, a poll every 50 minutes, the last of them with no rise.
-    static func worked(_ pieces: [(points: Double, dollars: Double)], from start: Int? = nil, resets: Int = FitWorld.friday) -> FitWorld {
+    /// The meter at 11.3 and then so many pieces of work on Opus, oldest first, a poll every 50 minutes, the last of them with no rise.
+    static func worked(
+        _ pieces: [(points: Double, dollars: Double)], week: Double = 11.3, from start: Int? = nil, resets: Int = FitWorld.friday
+    ) -> FitWorld {
         let start = start ?? -50 * (pieces.count + 2)
-        var world = FitWorld(), week = 11.0
-        var polls: [FitWorld.Poll] = [.init(start - 50, 10), .init(start, week)]
+        var world = FitWorld(), week = week
+        var polls: [FitWorld.Poll] = [.init(start - 50, week - 1), .init(start, week)]
         world.spend(1, at: start - 60, on: resets)
         for (place, piece) in pieces.enumerated() {
             week += piece.points
@@ -217,7 +221,7 @@ struct FitPriceTests {
 
     /// A point was $60 and is $30. Three new points and the three before them are twice apart, and the dearest still stands: 100 agents
     /// take 5 points. With two more the newest five agree at $30, and they take 10.
-    @Test(arguments: [(false, "Weekly, takes about 5%, rarely more than 15%"), (true, atThirty)])
+    @Test(arguments: [(false, atFive), (true, atThirty)])
     func `a cheaper point is followed when five points of new work agree`(hasFive: Bool, says: String) throws {
         #expect(try Self.takes(Self.worked([(3, 180), (3, 180), (3, 90)] + (hasFive ? [(2, 60)] : []))) == says)
     }
@@ -248,11 +252,24 @@ struct FitPriceTests {
         #expect(try Self.takes(Self.worked([(2, 60), (10, 100), (10, 50), (newest, newest)])) == says)
     }
 
+    /// A steady $45 from poll to poll is a point and a half at $30, which a meter in whole percents shows as 1 and 2 in turn: $45 a
+    /// point and $22.50. The newest five are $135, and 100 agents take 11.1 points. Read as scattered they would take 6.7, at $45.
+    @Test func `the steps of a meter in whole percents are no sign of other use`() throws {
+        let world = Self.worked([(1, 45), (2, 45), (1, 45), (2, 45), (1, 45), (2, 45)], week: 11)
+        #expect(try Self.takes(world) == "Weekly, takes about 11%, rarely more than 33%")
+    }
+
     /// The holiday began on 21 December 2026 at 19:00 UTC, 551,940 minutes after the world's moment, and ends on 4 January at 00:00 UTC, at
-    /// 570,960. The last poll is 10 minutes past it, and the work all before. $30 a point is then $60, and 100 agents take 5 points. $60 is then $30.
-    @Test(arguments: [(551_940, 30.0, "Weekly, takes about 5%, rarely more than 15%"), (570_960, 60, atThirty)])
-    func `a change that the provider has said is followed at once`(at: Int, price: Double, says: String) throws {
-        let world = Self.worked([(3, 3 * price), (2, 2 * price)], from: at - 140, resets: at + 3000)
+    /// 570,960. The work is all before it: 3 points, and 2 whose work ends 80 minutes before the last poll and whose rise shows 50 before it.
+    /// $30 a point is $60 once the holiday has begun, and 100 agents take 5 points. $60 is $30 once it has ended, and they take 10.
+    /// It is the moment of asking that says which, and not the last poll. In the last row the meter shows the 2 points after the end.
+    @Test(arguments: [
+        (551_940, 30.0, 10, 20, atFive), (570_960, 60, -10, -5, atFive),
+        (570_960, 60, 10, 20, atThirty), (570_960, 60, -10, 20, atThirty), (570_960, 60, 60, 70, atThirty),
+    ])
+    func `a change that the provider has said is followed at once`(at: Int, price: Double, lastPoll: Int, asked: Int, says: String) throws {
+        var world = Self.worked([(3, 3 * price), (2, 2 * price)], from: at + lastPoll - 150, resets: at + 3000)
+        world.now = FitWorld.time(at + asked)
         #expect(try Self.takes(world) == says)
     }
 
@@ -266,8 +283,9 @@ struct FitPriceTests {
         (nil, nil, nil, "Weekly, takes under 1%, rarely more than 2%"),
     ] as [(Double?, Double?, Double?, String)])
     func `a piece in which credits paid for work takes no part`(first: Double?, third: Double?, fourth: Double?, says: String) throws {
-        let world = Self.world([.init(-400, 10, credits: first), .init(-350, 11, credits: first), .init(-300, 13, credits: first),
-                                .init(-250, 14, credits: third), .init(-200, 15, credits: fourth), .init(-150, 17, credits: fourth), .init(-100, 17, credits: fourth)],
+        let world = Self.world([.init(-400, 10.3, credits: first), .init(-350, 11.3, credits: first), .init(-300, 13.3, credits: first),
+                                .init(-250, 14.3, credits: third), .init(-200, 15.3, credits: fourth), .init(-150, 17.3, credits: fourth),
+                                .init(-100, 17.3, credits: fourth)],
                                [(-410, 1), (-330, 60), (-280, 500), (-230, 490), (-180, 60)])
         #expect(try Self.takes(world) == says)
     }

@@ -12,9 +12,12 @@ import Foundation
 /// work, or more when they scatter, and one that makes it dearer after two. Nothing older than thirty points is read, so no
 /// old price stays for good.
 ///
-/// It cannot know use that goes on beside all of the work at one pace. That reads as a cheaper plan.
+/// It cannot know use that goes on beside all of the work at one pace. That reads as a cheaper plan. And a meter that was read
+/// in whole percents scatters the prices by its steps alone, so there the newest five points are the price as they stand.
 struct Stretch {
     var amount = 0.0, points = 0.0
+    /// Whether the meter was read in whole percents at every end of its pieces.
+    var isWhole = true
 
     var price: Double { amount / points }
 
@@ -25,17 +28,16 @@ struct Stretch {
     /// How many points back the dearest is looked for.
     static let furthest = 30.0
 
-    /// What a point of work takes, or nil when under two points are held or no two agree. A piece whose `amount` is nil is
-    /// left out, with its points.
-    static func price(
-        _ pieces: [ClosedRange<Int>], amount: (ClosedRange<Int>) -> Double?, points: (ClosedRange<Int>) -> Double
-    ) -> Double? {
-        let all = newestFirst(pieces, amount: amount, points: points)
+    /// What a point of work takes, or nil when under two points are held or no two agree. `work` says what a piece holds, and
+    /// nil leaves the piece out.
+    static func price(_ pieces: [ClosedRange<Int>], work: (ClosedRange<Int>) -> Stretch?) -> Double? {
+        let all = newestFirst(pieces, work: work)
         func price(_ stretches: [Stretch]) -> Double? {
             let whole = stretches.reduce(into: Stretch()) { $0.take($1) }
             return whole.amount >= Meters.leastAmount ? whole.price : nil
         }
         let newest = upTo(Meters.pointsBack, of: all)
+        if newest.allSatisfy(\.isWhole) { return holds(newest, Meters.fewestPoints) ? price(newest) : nil }
         let prices = newest.map(\.price)
         // One stretch alone, however long, agrees with nothing.
         if newest.count > 1, holds(newest, Meters.pointsBack), prices.min()! > 0, prices.max()! <= prices.min()! * agreement {
@@ -49,13 +51,11 @@ struct Stretch {
     }
 
     /// The newest pieces gathered into stretches, back until they hold thirty points. The oldest takes what is left over under a point.
-    private static func newestFirst(
-        _ pieces: [ClosedRange<Int>], amount: (ClosedRange<Int>) -> Double?, points: (ClosedRange<Int>) -> Double
-    ) -> [Stretch] {
+    private static func newestFirst(_ pieces: [ClosedRange<Int>], work: (ClosedRange<Int>) -> Stretch?) -> [Stretch] {
         var stretches: [Stretch] = [], open = Stretch()
         for piece in pieces.reversed() where !holds(stretches, furthest) {
-            guard let amount = amount(piece) else { continue }
-            open.take(Stretch(amount: amount, points: points(piece)))
+            guard let part = work(piece) else { continue }
+            open.take(part)
             if Meters.holds(open.points, size) {
                 stretches.append(open)
                 open = Stretch()
@@ -79,5 +79,6 @@ struct Stretch {
     private mutating func take(_ part: Stretch) {
         amount += part.amount
         points += part.points
+        isWhole = isWhole && part.isWhole
     }
 }

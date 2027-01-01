@@ -12,6 +12,8 @@ struct FitWorld {
 
     static func time(_ minutes: Int) -> Date { now.addingTimeInterval(Double(minutes) * 60) }
 
+    /// The moment the text is asked for.
+    var now = FitWorld.now
     var accounts: [Account] = []
     var hidden: [Account] = []
     var readings: [[SentReading]] = []
@@ -62,7 +64,7 @@ struct FitWorld {
     func text(_ launch: String, week: SessionWeek? = .unknown) throws -> String {
         let record = WorkRecord(spend: spend.sorted { $0.at < $1.at }, runs: runs, readings: readings.map { $0.map(\.reading) })
         return FitText.text(try FanOut(words: [launch]), accounts, hidden: hidden, readings: readings, askings: askings, record: record,
-                            words: TimeWords(timeZone: TimeZone(identifier: "Europe/London")!, now: Self.now), sessionWeek: week)
+                            words: TimeWords(timeZone: TimeZone(identifier: "Europe/London")!, now: now), sessionWeek: week)
     }
 
     /// The lines under an account's heading.
