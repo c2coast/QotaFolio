@@ -1,0 +1,68 @@
+import AppKit
+
+/// What QotaFolio's item in the menu bar, the batteries, does to the Mac and asks of it: each a function that `tools/signin-places`
+/// replaces, so that the item's real code runs and nothing comes into the menu bar. `AppKitStatusItemSurface` decides when each is
+/// called and in what order, and nothing here decides anything.
+///
+/// `live` is the app's, and `ProductionAppRuntime` hands it over. A tool or a test that reached it would put a second set of batteries
+/// into the person's menu bar, or open a menu there. `checks/quiet-tools.test.mjs` and `checks/hostless.test.mjs` refuse it to both,
+/// and refuse its two calls to every other file of the app.
+@MainActor public struct StatusItemMac {
+    /// Asks macOS for a place in the menu bar, and gives the item that stands for it.
+    var item: () -> Item
+    /// The event that QotaFolio handled last, which as the batteries' button acts is the click on it.
+    var lastEvent: () -> NSEvent?
+    /// Whether the person has Increase Contrast on.
+    var increasesContrast: () -> Bool
+    /// Whether the person has Differentiate Without Colour on.
+    var differentiatesWithoutColour: () -> Bool
+    /// Waits so many seconds, and as many more as the leeway allows, and then sends the message to the object, once. What it gives
+    /// back ends the wait.
+    var wait: (_ seconds: TimeInterval, _ leeway: TimeInterval, _ object: Any, _ message: Selector) -> Any
+    /// Ends a wait before its time.
+    var endWait: (Any) -> Void
+
+    /// The item that macOS gave, and what QotaFolio does to it.
+    @MainActor struct Item {
+        /// The batteries' button, which the picture, the hover and the click belong to.
+        var button: () -> NSStatusBarButton?
+        /// Sets the name under which macOS keeps the item's place between two launches. With none, macOS forgets the place.
+        var setName: (String?) -> Void
+        var setIsVisible: (Bool) -> Void
+        var setWidth: (CGFloat) -> Void
+        /// Hangs a menu on the item, which the next press of its button opens, or takes it off.
+        var setMenu: (NSMenu?) -> Void
+        /// Presses the button, which opens the menu that hangs on the item, on the screen.
+        var openMenu: () -> Void
+        /// The frame of the button's window on the screen, or nil where macOS has made none.
+        var windowFrame: () -> NSRect?
+        /// Gives the item's place in the menu bar back.
+        var giveBack: () -> Void
+    }
+
+    public static var live: StatusItemMac {
+        StatusItemMac(
+            item: {
+                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+                return Item(
+                    button: { item.button },
+                    setName: { item.autosaveName = $0 },
+                    setIsVisible: { item.isVisible = $0 },
+                    setWidth: { item.length = $0 },
+                    setMenu: { item.menu = $0 },
+                    openMenu: { item.button?.performClick(nil) },
+                    windowFrame: { item.button?.window?.frame },
+                    giveBack: { NSStatusBar.system.removeStatusItem(item) })
+            },
+            lastEvent: { NSApp.currentEvent },
+            increasesContrast: { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast },
+            differentiatesWithoutColour: { NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor },
+            wait: { seconds, leeway, object, message in
+                let timer = Timer(timeInterval: seconds, target: object, selector: message, userInfo: nil, repeats: false)
+                timer.tolerance = leeway
+                RunLoop.main.add(timer, forMode: .common)
+                return timer
+            },
+            endWait: { ($0 as? Timer)?.invalidate() })
+    }
+}

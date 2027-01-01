@@ -13,12 +13,19 @@
 // 31 December. The hard line in every brief, and in the page briefs/workspace.md, holds that. Nor does it see a command
 // whose name is put together while a script runs, or one inside a program that a script starts.
 //
+// It refuses a place in his menu bar too. In any process NSStatusBar's call for an item puts one there, beside the app's own, and
+// a press of an item that a menu hangs on opens the menu on his screen. Both are functions of StatusItemMac, in
+// app/views/menubar/item/, and its `live` is the app's alone. tools/signin-places makes the item's real code on functions of its
+// own. So no tool may ask for an item or name that `live`, nor write a `live` without its type, which could be this one. And since
+// that tool runs the app's own code, no file of the app but StatusItemMac.swift may hold either call.
+//
 // A command is refused where a comment is not. A question that macOS answers without showing it, such as
 // AXIsProcessTrusted() or CGPreflightScreenCaptureAccess(), is not refused.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SKILL, breachesOver, language, toolSources, uncommented } from "./scripts.mjs";
-import { report } from "./tree.mjs";
+import { swiftCode } from "./swift.mjs";
+import { appFiles, lineAt, read, report } from "./tree.mjs";
 
 // The lines of the repository that hold one of these on purpose, whole. Each row says which verb of qfv reaches its lines,
 // and each such verb is one that the verify skill's SKILL.md marks as needing the owner's word. No verb that runs with
@@ -94,6 +101,16 @@ const REFUSED = [
     finds: [word(/\b(?:AXIsProcessTrustedWithOptions|kAXTrustedCheckOptionPrompt|AXTrustedCheckOptionPrompt|PaneAccess\s*\.\s*ask|CGRequest\w+Access|IOHIDRequestAccess|ScreenCaptureKit|SCStream\w*|SCShareableContent|SCScreenshotManager|CGWindowListCreateImage\w*|CGDisplayCreateImage\w*|CGDisplayStream\w*|screencapture)\b/g)],
     fix: "Draw the view in the tool's process, as tools/views does, and ask only what macOS answers without showing it, such as AXIsProcessTrusted().",
   },
+  {
+    is: "a place in his menu bar, where a second set of batteries would stand and a menu could open",
+    finds: [word(/\bstatusItem\s*\(\s*withLength\b|\bstatusItemWithLength\b|\bStatusItemMac\s*\.\s*live\b/g)],
+    fix: "Make AppKitStatusItemSurface on a StatusItemMac of the tool's own, whose functions write down what they are told, as the bench of tools/signin-places does.",
+  },
+  {
+    is: "a live of the app's with no word of whose it is, which could be StatusItemMac's and put batteries into his menu bar",
+    finds: [{ anywhere: /(?<![\w)\]}?!.])\.live\b/g, shell: /(?!)/g }],
+    fix: "Write the type before it, as in PanelMac.live, or hand in functions of the tool's own.",
+  },
 ];
 
 // What the rule finds in a file: the index of each, and the word itself.
@@ -113,6 +130,20 @@ report(
   breachesOver(toolSources, found, AT_HIS_WORD, "checks/quiet-tools.test.mjs", "AT_HIS_WORD"),
 );
 
+// The app's side of it: the calls that reach the menu bar stand in one file, whose functions a tool replaces.
+const ITEM = "app/views/menubar/item/StatusItemMac.swift";
+const INTO_THE_BAR = /\bstatusItem\s*\(\s*withLength\b|\bperformClick\s*\(|\bStatusItemMac\s*\.\s*live\b/g;
+const swift = appFiles.filter((p) => p.endsWith(".swift") && !p.startsWith("tools/"));
+report(
+  "the one file that asks macOS for a place in the menu bar and opens a menu there",
+  swift.length,
+  swift.filter((p) => p !== ITEM).flatMap((p) => {
+    const code = swiftCode(read(p));
+    return [...code.matchAll(INTO_THE_BAR)].map((m) =>
+      `${p}:${lineAt(code, m.index)} holds ${m[0].replace(/\s+/g, "")}. tools/signin-places runs the item's code, and would put batteries into his menu bar or open a menu there. Call the function of the StatusItemMac that the code was handed, in ${ITEM}. ProductionAppRuntime alone hands over the live one.`);
+  }),
+);
+
 test("the rule tells a command from a word, a comment and a function of the same name", () => {
   const refuses = (path, text) => found(path, text).length;
   for (const [path, line] of [
@@ -120,10 +151,13 @@ test("the rule tells a command from a word, a comment and a function of the same
     ["a.sh", "sample $pid 5"], ["a.sh", "xcrun xctrace record --launch -- $tool"], ["a.py", 'subprocess.run(["open", "-a", app])'], ["a.py", 'os.system(f"open {path}")'],
     ["a.mjs", 'spawnSync("open", [page])'], ["a.swift", 'process.executableURL = URL(filePath: "/usr/bin/open")'], ["a.swift", "NSWorkspace.shared\n  .openApplication(at: app, configuration: .init())"],
     ["a.sh", "tccutil reset SystemPolicyDesktopFolder views-tool"], ["a.swift", 'dlsym(all, "responsibility_spawnattrs_setdisclaim")'], ["a.swift", "PaneAccess.ask()"], ["a.swift", "import ScreenCaptureKit"],
+    ["a.swift", "let item = NSStatusBar.system.statusItem(withLength: 24)"], ["a.swift", "bar.statusItem(\n  withLength: NSStatusItem.variableLength)"], ["a.swift", "StatusItemMac.live.item()"],
+    ["a.swift", "AppKitStatusItemSurface(rightClickMenu: menu, mac: .live)"],
   ]) assert.equal(refuses(path, `${line}\n`), 1, `${path}: ${line}`);
   for (const [path, line] of [
     ["a.sh", "# open it in lldb"], ["a.sh", "ls  # then open the folder"], ["a.sh", 'echo "He has the panel open now"'], ["a.py", 'with open(path) as f:'], ["a.py", '"""Run\nosascript by hand.\n"""'],
     ["a.py", 'subprocess.run([window_tool, "sample", "20"])'], ["a.py", 'state in ("open", "connected")'], ["a.swift", "/// lldb /* */ says it"], ["a.swift", "open class Card {}"],
     ["a.swift", "func open(_ url: URL) async -> Bool {"], ["a.swift", "guard AXIsProcessTrusted() else { return }"], ["a.swift", 'say("open-panel-with-no-account")'],
+    ["a.swift", "PanelMac.live.place(panel, button, ceiling, false)"], ["a.swift", "AppKitStatusItemSurface(rightClickMenu: menu, mac: statusItemMac())"],
   ]) assert.equal(refuses(path, `${line}\n`), 0, `${path}: ${line}`);
 });

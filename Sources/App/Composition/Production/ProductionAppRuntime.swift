@@ -191,7 +191,7 @@ final class ProductionAppRuntime {
             store: store,
             openSettings: settingsRoute.openSettings
         )
-        let statusSurface = AppKitStatusItemSurface(rightClickMenu: statusMenu.menu)
+        let statusSurface = AppKitStatusItemSurface(rightClickMenu: statusMenu.menu, mac: .live)
         let statusItem = StatusItemController(
             catalog: catalog,
             store: store,

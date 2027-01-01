@@ -103,8 +103,14 @@ export const walls = [
   {
     folder: "app/views/menubar/",
     imports: ["AppKit", "CoreGraphics", "Foundation", "Kit"],
-    importFix: "The menu bar's strip draws Kit's value in the design values, from what the app holds, which comes as Kit's accounts and plain values. Beside it stand the decisions of the menu bar's item as values: whether macOS put it on the bar, where the panel then opens, which click is which and when the strip's words stop being true.",
+    importFix: "The menu bar's strip draws Kit's value in the design values, from what the app holds, which comes as Kit's accounts and plain values. Beside it stand the decisions of the menu bar's item as values: whether macOS put it on the bar, where the panel then opens, which click is which and when the strip's words stop being true. What the item does to the Mac is in app/views/menubar/item/.",
     calls: pure("The menu bar's strip"),
+  },
+  {
+    folder: "app/views/menubar/item/",
+    imports: ["AppKit"],
+    importFix: "What the menu bar's item does to the Mac is a call of AppKit's, and tools/signin-places replaces the functions that make it. What the item decides is a value in app/views/menubar/. It needs nothing else.",
+    calls: pure("What the menu bar's item does to the Mac"),
   },
   {
     folder: "app/views/menubar/tests/",
