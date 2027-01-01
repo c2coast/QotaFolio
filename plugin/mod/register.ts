@@ -333,6 +333,9 @@ export function register(on: any) {
       item = await stream.next()
     }
     answered(item.value?.usage)
+    // Only the whole answer lists the calls for certain: a stream that broke can have begun one that is asked for again.
+    const calls = item.value?.toolUses
+    if (Array.isArray(calls)) hear($, { ev: 'calls', turn: e.turnId, calls: calls.length })
     return item.value
   })
 

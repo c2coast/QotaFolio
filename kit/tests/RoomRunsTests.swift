@@ -101,6 +101,24 @@ struct RoomRunsTests {
         ])
     }
 
+    /// The plugin and the app are updated at different moments. The first entry is from a later plugin, with a field and a kind of value that this
+    /// app does not know, and the second from one before the three numbers.
+    @Test("The steps, the first read and the last output of a turn reach its run, beside a field the app does not know and beside an entry without them")
+    func stepsOfATurn() {
+        var seat = Rows.Seat(pid: 100, session: "s")
+        let taken = seat.post(30, "c1", 0, work: [
+            Turn.said("t1", "a1", "subagent", opened: "launch", from: 5, to: 15, requests: 2, context: (9_000, 12_000), tokens: [9, 12_000, 0, 9_700, 400],
+                      #", "steps": 4, "firstRead": 700, "lastOutput": 240, "ofALaterPlugin": {"a": [1]}"#),
+            Turn.said("t2", "a2", "subagent", opened: "launch", from: 5, to: 15, requests: 1, context: (10, 10), tokens: [1, 2, 3, 4, 5]),
+        ])
+        #expect(taken.work)
+        #expect(taken.spent?.runs == [
+            Turn.run("t1", "a1", .subagent, opened: .launch, from: 5, to: 15, requests: 2, context: (9_000, 12_000), tokens: [9, 12_000, 0, 9_700, 400],
+                     steps: 4, firstRead: 700, lastOutput: 240),
+            Turn.run("t2", "a2", .subagent, opened: .launch, from: 5, to: 15, requests: 1, context: (10, 10), tokens: [1, 2, 3, 4, 5]),
+        ])
+    }
+
     /// The copy loaded at 2 has the seat. The one loaded at 1 heard t1 begin, and posts once more, naming no agent.
     @Test("A post from an older copy of the mod changes nothing in the Room, and its work is kept")
     func olderCopy() {
