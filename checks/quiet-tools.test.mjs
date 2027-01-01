@@ -17,7 +17,8 @@
 // a press of an item that a menu hangs on opens the menu on his screen. Both are functions of StatusItemMac, in
 // app/views/menubar/item/, and its `live` is the app's alone. tools/signin-places makes the item's real code on functions of its
 // own. So no tool may ask for an item or name that `live`, nor write a `live` without its type, which could be this one. And since
-// that tool runs the app's own code, no file of the app but StatusItemMac.swift may hold either call.
+// that tool runs the app's own code, no file of the app but StatusItemMac.swift may hold either call, and ProductionAppRuntime
+// alone hands over the `live`, which takes the app's clock.
 //
 // A command is refused where a comment is not. A question that macOS answers without showing it, such as
 // AXIsProcessTrusted() or CGPreflightScreenCaptureAccess(), is not refused.
@@ -132,14 +133,18 @@ report(
 
 // The app's side of it: the calls that reach the menu bar stand in one file, whose functions a tool replaces.
 const ITEM = "app/views/menubar/item/StatusItemMac.swift";
-const INTO_THE_BAR = /\bstatusItem\s*\(\s*withLength\b|\bperformClick\s*\(|\bStatusItemMac\s*\.\s*live\b/g;
+const RUNTIME = "Sources/App/Composition/Production/ProductionAppRuntime.swift";
+const CALLS = String.raw`\bstatusItem\s*\(\s*withLength\b|\bperformClick\s*\(`;
+// By its name, or by the short form, where a parameter says the type: no other live of the app's takes a clock.
+const LIVE = String.raw`\bStatusItemMac\s*\.\s*live\b|\.\s*live\s*\(\s*on\b`;
+const intoTheBar = (path) => new RegExp(path === RUNTIME ? CALLS : `${CALLS}|${LIVE}`, "g");
 const swift = appFiles.filter((p) => p.endsWith(".swift") && !p.startsWith("tools/"));
 report(
   "the one file that asks macOS for a place in the menu bar and opens a menu there",
   swift.length,
   swift.filter((p) => p !== ITEM).flatMap((p) => {
     const code = swiftCode(read(p));
-    return [...code.matchAll(INTO_THE_BAR)].map((m) =>
+    return [...code.matchAll(intoTheBar(p))].map((m) =>
       `${p}:${lineAt(code, m.index)} holds ${m[0].replace(/\s+/g, "")}. tools/signin-places runs the item's code, and would put batteries into his menu bar or open a menu there. Call the function of the StatusItemMac that the code was handed, in ${ITEM}. ProductionAppRuntime alone hands over the live one.`);
   }),
 );

@@ -115,8 +115,11 @@ export const walls = [
   {
     folder: "app/views/menubar/item/StatusItemMac.swift",
     imports: ["AppKit"],
-    importFix: "What the menu bar's item does to the Mac is a call of AppKit's, and tools/signin-places replaces the functions that make it. What the item decides is a value in app/views/menubar/. It needs nothing else.",
-    calls: pure("What the menu bar's item does to the Mac"),
+    importFix: "What the menu bar's item does to the Mac is a call of AppKit's or a timer on the app's clock, which is in app/clock/, and tools/signin-places replaces the functions that make it. It needs nothing else.",
+    calls: [
+      ...pure("What the menu bar's item does to the Mac"),
+      { call: "a decision of the item's", pattern: /\bStatusItemClick\b|\b[mM]enuBarPlacement\b|\bStrip\b/g, fix: "What is here carries out and decides nothing. The values in app/views/menubar/ say what a click or a frame means and what the strip is, and StatusItemController and AppKitStatusItemSurface ask them and call the functions." },
+    ],
   },
   {
     folder: "app/views/menubar/tests/",
