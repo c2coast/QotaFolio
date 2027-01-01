@@ -60,13 +60,14 @@ import Foundation
 ///     {"turn": "t1", "agent": "a00f", "conversation": "c1", "parent": "main", "kind": "subagent", "type": "general-purpose",
 ///      "workflow": null, "background": false, "opened": "launch", "whole": true, "model": "claude-opus-5-6", "effort": "high",
 ///      "startedAt": 1798657239461, "endedAt": 1798657261000, "outcome": "answer", "requests": 12, "first": 18234, "last": 64211,
-///      "input": 120, "written5m": 0, "written1h": 46000, "read": 512000, "output": 3400, "answerChars": 4100,
-///      "parentAtStart": 31, "parentAtEnd": 31, "briefChars": 5200}
+///      "input": 120, "written5m": 0, "written1h": 46000, "read": 512000, "output": 3400, "steps": 14, "firstRead": 17100,
+///      "lastOutput": 900, "answerChars": 4100, "parentAtStart": 31, "parentAtEnd": 31, "briefChars": 5200}
 ///
 /// - An entry is whole in itself: the turn's totals so far, never a difference. So the app keeps no memory of what a post
 ///   said before, and the mod says an entry again until an answer holds `"work": true`, which is the answer to every post
 ///   that carries `work`, an older copy's too. An answer without it is from an app that does not know the field.
 /// - `agent` and `parent` say `main` for the session's main loop.
+/// - A copy of the mod from before `steps`, `firstRead` and `lastOutput` leaves them out, and its entry reads as any other.
 /// - `briefChars` is the length of what an agent's launch asked, in UTF-16 units. No text of a brief is in `work`, and
 ///   nothing worked out from its words. An entry whose `opened` is not `launch` has no length. A launch that no tool call
 ///   made, as a command that runs as a fork, has none either, because its text is what a person typed. Nor has a main loop,

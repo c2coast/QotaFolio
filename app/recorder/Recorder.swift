@@ -188,9 +188,10 @@ public nonisolated final class Recorder: Sendable {
         return word
     }
 
-    /// The tables, migration by migration. Each one after "1" only adds tables of its own. So version 1.4.0, which knows
-    /// "1" alone, still opens a store that a later build wrote, and a Mac can go back to it. One index is made outside
-    /// the migrations, and `forgetAddressesInAnswers` says why.
+    /// The tables, migration by migration. Each one after "1" adds a table of its own, or columns that may be null to a table
+    /// that a migration after "1" made, and changes nothing that is there. So an earlier version still opens a store that a later
+    /// one wrote, reads and writes what it knows, and a Mac can go back to it. One index is made outside the migrations, and
+    /// `forgetAddressesInAnswers` says why.
     static let schema: DatabaseMigrator = {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("1") { db in
@@ -382,6 +383,14 @@ public nonisolated final class Recorder: Sendable {
                   briefChars INTEGER
                 ) STRICT;
                 CREATE INDEX runByEnd ON run (endedAt);
+                """)
+        }
+        // What the rates are made of and `run` did not say. Null in a row from before, and in a turn that an older plugin says.
+        migrator.registerMigration("7") { db in
+            try db.execute(sql: """
+                ALTER TABLE run ADD COLUMN steps INTEGER;
+                ALTER TABLE run ADD COLUMN firstRead INTEGER;
+                ALTER TABLE run ADD COLUMN lastOutput INTEGER;
                 """)
         }
         return migrator

@@ -1,8 +1,9 @@
 import Foundation
 
 /// One turn of one loop: what a session's main loop or an agent did from what woke it until it stopped. The app keeps a
-/// row for each, and the engine that estimates work before it runs learns from them. An agent's launch is its first turn,
-/// a lead that writes to it again is another, and a person's prompt to a session is a turn of the main loop.
+/// row for each, so that a person's own rates can be learned from his agents: what one starts on, what a step of it takes and
+/// what its report takes. `AgentTurns` puts an agent's turns together. An agent's launch is its first turn, a lead that
+/// writes to it again is another, and a person's prompt to a session is a turn of the main loop.
 ///
 /// `Room` makes each from what a post says in `work`, by the rule at the head of `RoomRuns.swift`, and the Recorder keeps
 /// it in the table `run`, one column for each value here. It names no account, and of a brief it holds the length alone.
@@ -42,6 +43,13 @@ public nonisolated struct Run: Sendable, Equatable {
     public var last: Int
     /// What it took, summed over its requests.
     public var tokens: Tokens
+    /// The tool calls that its requests asked for: those that Claude Code runs, and none that the provider runs inside a request.
+    /// This and the two below are nil in a turn that an older plugin said, and in a row from before the table had them.
+    public var steps: Int?
+    /// The tokens that its first answered request read from the cache: the part of `first` that was shared and not paid anew.
+    public var firstRead: Int?
+    /// The tokens that the model wrote in its last answered request, which in an agent's turn is its report.
+    public var lastOutput: Int?
     /// The length of the report that an agent's turn gave back. A length is in UTF-16 units, which is how the mod counts.
     public var answerChars: Int?
     /// How many requests the launching loop had begun when this turn began, the one that launched it included, and when it
@@ -75,13 +83,14 @@ public nonisolated struct Run: Sendable, Equatable {
     public init(
         turn: String, agent: String, conversation: String, parent: String?, kind: Kind, type: String?, workflow: String?,
         background: Bool?, opened: Opened?, whole: Bool, model: String, effort: String?, startedAt: Date, endedAt: Date,
-        outcome: Outcome?, requests: Int, first: Int, last: Int, tokens: Tokens, answerChars: Int?, parentAtStart: Int?,
-        parentAtEnd: Int?, briefChars: Int?
+        outcome: Outcome?, requests: Int, first: Int, last: Int, tokens: Tokens, steps: Int?, firstRead: Int?, lastOutput: Int?,
+        answerChars: Int?, parentAtStart: Int?, parentAtEnd: Int?, briefChars: Int?
     ) {
         (self.turn, self.agent, self.conversation, self.parent, self.kind) = (turn, agent, conversation, parent, kind)
         (self.type, self.workflow, self.background, self.opened, self.whole) = (type, workflow, background, opened, whole)
         (self.model, self.effort, self.startedAt, self.endedAt, self.outcome) = (model, effort, startedAt, endedAt, outcome)
         (self.requests, self.first, self.last, self.tokens, self.answerChars) = (requests, first, last, tokens, answerChars)
+        (self.steps, self.firstRead, self.lastOutput) = (steps, firstRead, lastOutput)
         (self.parentAtStart, self.parentAtEnd, self.briefChars) = (parentAtStart, parentAtEnd, briefChars)
     }
 }

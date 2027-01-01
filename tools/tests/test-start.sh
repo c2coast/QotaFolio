@@ -1,6 +1,6 @@
 #!/bin/bash
 # Starts, through its own script in tools/, each of the nine tools that such a script builds and then starts:
-# forecast, migrate, capture, replay, estimate, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
+# forecast, migrate, capture, replay, hub, panes, views and signin-places. It does not start gen, standin, screens or the release
 # lane. A tool that builds may still not start: the linker takes a library from where the build put it, and the loader
 # looks only along the tool's own run paths. So this calls each script as a person does, and the script builds in its
 # own configuration. The app scheme's Debug build does not say whether a tool starts: Xcode gives a Debug program the
@@ -55,9 +55,6 @@ start_all() {
   start migrate 0 "readings added" --from kit/tests/fixtures --into "$scratch/history.sqlite"
   start capture 0 "0 answers" "$scratch/history.sqlite" --replay
   start replay 0 '"cards"' cards-3 --json
-  start estimate 0 "Where it goes, on Harbor's week:" kit/tests/fixtures/estimate/stretch.json --record kit/tests/fixtures/estimate/record.json
-  # A launch has several groups, each with its minutes or without. No Swift test reaches the words of a tool.
-  start estimate 0 ": 6 Opus agents at high, 60 minutes each, and 4 Sonnet agents at medium, laid out in 4 parts." --launch "6 opus high 60 4 sonnet medium" --record kit/tests/fixtures/estimate/record.json
   # Neither is asked to work: a hub runs until it is stopped, and a read of the panes needs a permission.
   start hub 64 "usage: tools/hub"
   start panes 64 "usage: tools/panes" --no-such-flag

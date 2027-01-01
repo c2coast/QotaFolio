@@ -1,7 +1,6 @@
 import Foundation
 
-/// What is left of a limit now, and whether work fits in it: the one judgement that a projection of a launch and an
-/// estimate of a body of work both print.
+/// What is left of a limit now, and whether work fits in it, as the projection of a launch prints it.
 struct LimitLeft {
     /// "91% is left until Fri 13:00", or "100% is left since it reset Fri 13:00".
     let said: String

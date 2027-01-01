@@ -6,14 +6,14 @@ import Kit
 /// restart, and two copies of the mod can each have heard a part of one turn. So a write can hold less of a turn than its
 /// row does.
 nonisolated extension Recorder {
-    /// How long a run is kept: thirty days from its end. The engine's reading was measured on thirty days of runs.
+    /// How long a run is kept: thirty days from its end.
     private static let kept: TimeInterval = 30 * 86_400
 
     /// What is true of a turn whichever entry says it, so an entry that lacks one takes it from the other.
     private static let shared: Set<String> = ["parent", "type", "workflow", "background", "opened", "answerChars", "briefChars"]
 
     /// The runs that ended at a moment or later, oldest first. A store that an earlier version wrote, opened to read only,
-    /// has none.
+    /// has none, and in one from before the table had `steps`, `firstRead` and `lastOutput` they are nil.
     public func runs(since start: Date) async throws -> [Run] {
         try await db.read { db in
             guard try db.tableExists("run") else { return [] }
@@ -26,8 +26,9 @@ nonisolated extension Recorder {
     /// before `now`.
     ///
     /// A turn has one row, and it is the latest entry whole, because pieces of two do not fit each other. One entry is later
-    /// than another by its requests, then by having an outcome, then by its end, then by its output. Only what `shared`
-    /// names is filled from an earlier one. So writes in any order leave the same row.
+    /// than another by its requests, then by having an outcome, then by its end, then by its output, then by its steps: a
+    /// request's tool calls are known a moment after its tokens, and a post can go between. Only what `shared` names is filled
+    /// from an earlier one. So writes in any order leave the same row.
     static func keep(_ runs: [Run], at now: Date, _ db: Database) throws {
         guard !runs.isEmpty else { return }
         for run in runs {
@@ -36,8 +37,8 @@ nonisolated extension Recorder {
             try db.execute(sql: """
                 INSERT INTO run (\(row.map(\.key).joined(separator: ", "))) VALUES (\(row.map { _ in "?" }.joined(separator: ", ")))
                 ON CONFLICT (turn) DO UPDATE SET \(set.joined(separator: ", "))
-                WHERE (excluded.requests, excluded.outcome IS NOT NULL, excluded.endedAt, excluded.output)
-                  > (requests, outcome IS NOT NULL, endedAt, output)
+                WHERE (excluded.requests, excluded.outcome IS NOT NULL, excluded.endedAt, excluded.output, coalesce(excluded.steps, -1))
+                  > (requests, outcome IS NOT NULL, endedAt, output, coalesce(steps, -1))
                 """, arguments: StatementArguments(row.map(\.value)))
             let filled = row.filter { shared.contains($0.key) }
             try db.execute(sql: "UPDATE run SET \(filled.map { "\($0.key) = coalesce(\($0.key), ?)" }.joined(separator: ", ")) WHERE turn = ?",
@@ -54,8 +55,8 @@ nonisolated extension Recorder {
             ("startedAt", run.startedAt.timeIntervalSince1970), ("endedAt", run.endedAt.timeIntervalSince1970),
             ("outcome", run.outcome?.rawValue), ("requests", run.requests), ("first", run.first), ("last", run.last),
             ("input", run.tokens.input), ("written5m", run.tokens.written5m), ("written1h", run.tokens.written1h),
-            ("read", run.tokens.read), ("output", run.tokens.output), ("answerChars", run.answerChars),
-            ("parentAtStart", run.parentAtStart), ("parentAtEnd", run.parentAtEnd), ("briefChars", run.briefChars),
+            ("read", run.tokens.read), ("output", run.tokens.output), ("steps", run.steps), ("firstRead", run.firstRead),
+            ("lastOutput", run.lastOutput), ("answerChars", run.answerChars), ("parentAtStart", run.parentAtStart), ("parentAtEnd", run.parentAtEnd), ("briefChars", run.briefChars),
         ]
     }
 
@@ -75,6 +76,7 @@ nonisolated extension Recorder {
             startedAt: Date(timeIntervalSince1970: row["startedAt"]), endedAt: Date(timeIntervalSince1970: row["endedAt"]),
             outcome: word(row["outcome"]), requests: row["requests"], first: row["first"], last: row["last"],
             tokens: Run.Tokens(input: row["input"], written5m: row["written5m"], written1h: row["written1h"], read: row["read"], output: row["output"]),
+            steps: row["steps"], firstRead: row["firstRead"], lastOutput: row["lastOutput"],
             answerChars: row["answerChars"], parentAtStart: row["parentAtStart"], parentAtEnd: row["parentAtEnd"],
             briefChars: row["briefChars"])
     }

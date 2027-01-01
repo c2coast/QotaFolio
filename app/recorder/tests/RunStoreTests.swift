@@ -4,7 +4,7 @@ import Kit
 @testable import Store
 import Testing
 
-/// The store's sixth migration, the table `run`, and the rule that gives each turn one row. Times are seconds from
+/// The store's sixth migration, the table `run`, the seventh, its three later columns, and the rule that gives each turn one row. Times are seconds from
 /// 1,764,000,000 s since 1970. Every row is written out by hand.
 @Suite("The store and the run of each turn")
 struct RunStoreTests {
@@ -13,11 +13,12 @@ struct RunStoreTests {
     func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
 
     func run(_ turn: String, whole: Bool = true, from start: TimeInterval = 0, to end: TimeInterval, outcome: Run.Outcome? = nil, requests: Int, output: Int = 100,
-             parent: String? = "c1", type: String? = nil, answerChars: Int? = nil, parentAtStart: Int? = nil, briefChars: Int? = nil) -> Run {
+             parent: String? = "c1", type: String? = nil, answerChars: Int? = nil, parentAtStart: Int? = nil, briefChars: Int? = nil, steps: Int? = nil,
+             firstRead: Int? = nil, lastOutput: Int? = nil) -> Run {
         Run(turn: turn, agent: "a1", conversation: "c1", parent: parent, kind: .workflow, type: type, workflow: "wf1", background: true, opened: .launch,
             whole: whole, model: "claude-opus-5-6", effort: nil, startedAt: t + start, endedAt: t + end, outcome: outcome, requests: requests, first: 9_000,
-            last: 10_000, tokens: Run.Tokens(input: 1, written5m: 2, written1h: 3, read: 4, output: output), answerChars: answerChars,
-            parentAtStart: parentAtStart, parentAtEnd: nil, briefChars: briefChars)
+            last: 10_000, tokens: Run.Tokens(input: 1, written5m: 2, written1h: 3, read: 4, output: output), steps: steps,
+            firstRead: firstRead, lastOutput: lastOutput, answerChars: answerChars, parentAtStart: parentAtStart, parentAtEnd: nil, briefChars: briefChars)
     }
 
     func spent(_ runs: [Run], at: TimeInterval = 100) -> Spent { Spent(at: t + at, week: nil, dollars: [:], finished: [], runs: runs) }
@@ -65,6 +66,18 @@ struct RunStoreTests {
             let recorder = try fresh()
             for one in order { try await recorder.add(spent([one])) }
             #expect(try await recorder.runs(since: t) == [b])
+        }
+    }
+
+    /// A request's tokens are said before its tool calls are known, and a post can go between. So the second entry differs by its steps alone.
+    @Test("The steps that come a moment after a request's tokens reach the row, in every order")
+    func stepsAfterTokens() async throws {
+        let without = run("t1", to: 40, requests: 2, firstRead: 700, lastOutput: 60), none = run("t1", to: 40, requests: 2, steps: 0, firstRead: 700, lastOutput: 60)
+        let row = run("t1", to: 40, requests: 2, steps: 3, firstRead: 700, lastOutput: 60)
+        for order in [[without, none, row], [row, none, without], [none, row, without]] {
+            let recorder = try fresh()
+            for one in order { try await recorder.add(spent([one])) }
+            #expect(try await recorder.runs(since: t) == [row])
         }
     }
 
@@ -156,6 +169,34 @@ struct RunStoreTests {
         #expect(after == before && before.count > 10)
         try await reader.writeWithoutTransaction { try $0.execute(sql: "COMMIT") }
         try reader.close()
+        try recorder.close()
+    }
+
+    /// The row was written by the sixth version's own words, which name no later column. A version that knows no more writes the store after
+    /// the seventh in the same way.
+    @Test("A store at the sixth migration reads as it stands, gains the three columns with its rows as they were, and takes a row that leaves them out")
+    func sixthToSeventh() async throws {
+        let file = try LegacyFolder().store
+        let pool = try DatabasePool(path: file.path)
+        try Recorder.schema.migrate(pool, upTo: "6")
+        func write(_ turn: String, _ db: Database) throws {
+            try db.execute(sql: """
+                INSERT INTO run (turn, agent, conversation, parent, kind, workflow, background, opened, whole, model, startedAt, endedAt, requests, first, last,
+                                 input, written5m, written1h, read, output)
+                VALUES (?, 'a1', 'c1', 'c1', 'workflow', 'wf1', 1, 'launch', 1, 'claude-opus-5-6', 1764000000, 1764000010, 1, 9000, 10000, 1, 2, 3, 4, 100)
+                """, arguments: [turn])
+        }
+        try await pool.write { try write("t1", $0) }
+        try pool.close()
+        let earlier = try Recorder(readingOnly: file)
+        #expect(try await earlier.runs(since: t) == [run("t1", to: 10, requests: 1)])
+        try earlier.close()
+
+        let recorder = try Recorder(file: file)
+        let new = run("t2", to: 10, requests: 1, steps: 14, firstRead: 700, lastOutput: 90)
+        try await recorder.add(spent([new]))
+        try await recorder.db.write { try write("t3", $0) }
+        #expect(try await recorder.runs(since: t) == [run("t1", to: 10, requests: 1), new, run("t3", to: 10, requests: 1)])
         try recorder.close()
     }
 
