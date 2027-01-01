@@ -143,7 +143,6 @@ final class ProductionAppRuntime {
         )
 
         let visibility = PersistedAccountVisibilityController(catalog: catalog, defaults: .standard)
-        let scheduler = AppCandidacyScheduler(clock: clock)
 
         // The panel's global shortcut: ⌃⌥Q until the person records another. What it fires is
         // installed with the status item below.
@@ -191,12 +190,11 @@ final class ProductionAppRuntime {
             store: store,
             openSettings: settingsRoute.openSettings
         )
-        let statusSurface = AppKitStatusItemSurface(rightClickMenu: statusMenu.menu, mac: .live)
+        let statusSurface = AppKitStatusItemSurface(rightClickMenu: statusMenu.menu, mac: .live(on: clock))
         let statusItem = StatusItemController(
             catalog: catalog,
             store: store,
             visibility: visibility,
-            scheduler: scheduler,
             surface: statusSurface,
             stripShows: stripPreferences
         )

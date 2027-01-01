@@ -29,7 +29,7 @@ import Kit
     var differentiatesWithoutColour = false
     private var settling: (id: Int, end: ContinuousClock.Instant, object: NSObject, message: Selector)?
     private var waits = 0
-    fileprivate var wake: (at: Date, does: @MainActor () -> Void)?
+    private var wake: (at: Date, does: @MainActor () -> Void)?
     private let macsZone = NSTimeZone.default
 
     init(on bench: Bench) {
@@ -43,8 +43,8 @@ import Kit
         button.record = record
         button.read = { [unowned self, unowned bench] in picture($0, in: bench) }
         surface = AppKitStatusItemSurface(rightClickMenu: menu, mac: mac())
-        controller = StatusItemController(catalog: bench.catalog, store: bench.store, visibility: bench.visibility, scheduler: ToldWakes(self, record),
-                                          surface: surface, stripShows: bench.stripShows)
+        controller = StatusItemController(catalog: bench.catalog, store: bench.store, visibility: bench.visibility, surface: surface,
+                                          stripShows: bench.stripShows)
         controller.panel = bench.controller
     }
 
@@ -81,10 +81,35 @@ import Kit
                 settling = (waits, clock.now + .seconds(seconds), object as! NSObject, message)
                 return waits
             },
+            // The item's controller asks for the time once at each making of its strip, and for nothing else, so the line of it says
+            // that the strip is made, whether or not what comes of it is drawn.
+            now: { [unowned self] in
+                record.call("the strip is made, at \(says(now))")
+                return now
+            },
+            wake: { [unowned self] time, leeway, does in
+                record.call("a wake is set for \(says(time)), and as many as \(leeway) seconds more")
+                wake = (time, does)
+                return Wake()
+            },
             endWait: { [unowned self] wait in
+                if wait is Wake {
+                    record.call("the wake is taken back")
+                    wake = nil
+                    return
+                }
                 record.call(settling?.id == wait as? Int ? "mac.endWait()" : "mac.endWait(), of a wait that is over")
                 settling = nil
             })
+    }
+
+    /// What the bench gives back for a wake, where it gives a number for a wait.
+    private struct Wake {}
+
+    private func says(_ moment: Date) -> String {
+        moment.formatted(Date.VerbatimFormatStyle(
+            format: "\(weekday: .abbreviated) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)",
+            locale: Locale(identifier: "en_GB"), timeZone: Afternoon.zone, calendar: Calendar(identifier: .gregorian)))
     }
 
     /// The moment as the app's clock says it, which goes on from the scenario's as the bench's clock is moved.
@@ -173,39 +198,4 @@ import Kit
 /// The window that macOS gives the item, which stands where macOS says and is as small as it says.
 private final class BarWindow: NSWindow {
     override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
-}
-
-/// The wakes of the strip, on the bench's clock. The item's controller asks for the time once at each making of its strip, and for
-/// nothing else, so the line of it says that the strip is made, whether or not what comes of it is drawn.
-@MainActor private final class ToldWakes: CandidacyScheduling {
-    private unowned let item: BenchItem
-    private let record: Record
-    init(_ item: BenchItem, _ record: Record) { (self.item, self.record) = (item, record) }
-
-    var now: Date {
-        record.call("the strip is made, at \(Self.says(item.now))")
-        return item.now
-    }
-
-    func schedule(at deadline: Date, tolerance: TimeInterval, _ action: @escaping @MainActor () -> Void) -> any CandidacyWake {
-        record.call("a wake is set for \(Self.says(deadline)), and as many as \(tolerance) seconds more")
-        item.wake = (deadline, action)
-        return Wake(item, record)
-    }
-
-    private final class Wake: CandidacyWake {
-        private unowned let item: BenchItem
-        private let record: Record
-        init(_ item: BenchItem, _ record: Record) { (self.item, self.record) = (item, record) }
-        func cancel() {
-            record.call("the wake is taken back")
-            item.wake = nil
-        }
-    }
-
-    private static func says(_ moment: Date) -> String {
-        moment.formatted(Date.VerbatimFormatStyle(
-            format: "\(weekday: .abbreviated) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)",
-            locale: Locale(identifier: "en_GB"), timeZone: Afternoon.zone, calendar: Calendar(identifier: .gregorian)))
-    }
 }

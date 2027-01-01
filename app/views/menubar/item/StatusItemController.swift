@@ -10,8 +10,7 @@ import OSLog
     @ObservationIgnored private let catalog: any AccountCataloging
     @ObservationIgnored private let store: any AccountsStoring
     @ObservationIgnored private let visibility: any AccountVisibilityControlling
-    @ObservationIgnored private let scheduler: any CandidacyScheduling
-    @ObservationIgnored private let surface: any StatusItemSurface
+    @ObservationIgnored private let surface: AppKitStatusItemSurface
     /// Which quantity the batteries are drawn to. Nil is the default one, `StripShows.standard`.
     @ObservationIgnored private let stripShows: StripPreferences?
 
@@ -30,7 +29,7 @@ import OSLog
     public var strip: Strip? { lastStrip }
     @ObservationIgnored private var lastStrip: Strip?
     @ObservationIgnored private var lastAppearance: MenuBarAppearance?
-    @ObservationIgnored private var resetWake: (any CandidacyWake)?
+    @ObservationIgnored private var resetWake: Any?
     @ObservationIgnored private var resetWakeDeadline: Date?
     @ObservationIgnored private var observationRebuildScheduled = false
     @ObservationIgnored private var isRemoved = false
@@ -43,14 +42,12 @@ import OSLog
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         visibility: any AccountVisibilityControlling,
-        scheduler: any CandidacyScheduling,
-        surface: any StatusItemSurface,
+        surface: AppKitStatusItemSurface,
         stripShows: StripPreferences? = nil
     ) {
         self.catalog = catalog
         self.store = store
         self.visibility = visibility
-        self.scheduler = scheduler
         self.surface = surface
         self.stripShows = stripShows
 
@@ -129,7 +126,7 @@ import OSLog
     private func rebuildStrip() {
         guard !isRemoved else { return }
 
-        let now = scheduler.now
+        let now = surface.mac.now()
         let visibleAccounts = projectedVisibleAccounts(catalog.accounts, using: visibility)
         let strip = Strip(
             of: catalog.loadState, accounts: catalog.accounts, visible: visibleAccounts,
@@ -187,7 +184,7 @@ import OSLog
         // Thirty seconds of leeway, so macOS can fold this wake into work it was already
         // doing. This app runs all day: a tolerance-free timer buys its own wake-up every
         // time it fires, and half a minute of drift on a status-item refresh is invisible.
-        resetWake = scheduler.schedule(at: deadline, tolerance: 30) { [weak self] in
+        resetWake = surface.mac.wake(deadline, 30) { [weak self] in
             guard let self, !self.isRemoved else { return }
             self.resetWake = nil
             self.resetWakeDeadline = nil
@@ -196,7 +193,7 @@ import OSLog
     }
 
     private func cancelWake() {
-        resetWake?.cancel()
+        resetWake.map(surface.mac.endWait)
         resetWake = nil
         resetWakeDeadline = nil
     }

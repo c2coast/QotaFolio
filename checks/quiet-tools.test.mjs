@@ -151,8 +151,8 @@ test("the rule tells a command from a word, a comment and a function of the same
     ["a.sh", "sample $pid 5"], ["a.sh", "xcrun xctrace record --launch -- $tool"], ["a.py", 'subprocess.run(["open", "-a", app])'], ["a.py", 'os.system(f"open {path}")'],
     ["a.mjs", 'spawnSync("open", [page])'], ["a.swift", 'process.executableURL = URL(filePath: "/usr/bin/open")'], ["a.swift", "NSWorkspace.shared\n  .openApplication(at: app, configuration: .init())"],
     ["a.sh", "tccutil reset SystemPolicyDesktopFolder views-tool"], ["a.swift", 'dlsym(all, "responsibility_spawnattrs_setdisclaim")'], ["a.swift", "PaneAccess.ask()"], ["a.swift", "import ScreenCaptureKit"],
-    ["a.swift", "let item = NSStatusBar.system.statusItem(withLength: 24)"], ["a.swift", "bar.statusItem(\n  withLength: NSStatusItem.variableLength)"], ["a.swift", "StatusItemMac.live.item()"],
-    ["a.swift", "AppKitStatusItemSurface(rightClickMenu: menu, mac: .live)"],
+    ["a.swift", "let item = NSStatusBar.system.statusItem(withLength: 24)"], ["a.swift", "bar.statusItem(\n  withLength: NSStatusItem.variableLength)"], ["a.swift", "StatusItemMac.live(on: .mac).item()"],
+    ["a.swift", "AppKitStatusItemSurface(rightClickMenu: menu, mac: .live(on: clock))"],
   ]) assert.equal(refuses(path, `${line}\n`), 1, `${path}: ${line}`);
   for (const [path, line] of [
     ["a.sh", "# open it in lldb"], ["a.sh", "ls  # then open the folder"], ["a.sh", 'echo "He has the panel open now"'], ["a.py", 'with open(path) as f:'], ["a.py", '"""Run\nosascript by hand.\n"""'],

@@ -4,9 +4,10 @@ import Kit
 /// QotaFolio's item in the menu bar, as it draws the batteries, hears the clicks on them and follows where macOS puts it.
 /// `StatusItemController` makes the strip that it draws. What it does to the Mac is the functions of `StatusItemMac`, and what
 /// a click or a frame means is a value in app/views/menubar/.
-@MainActor public final class AppKitStatusItemSurface: NSObject, StatusItemSurface, NSMenuDelegate {
-    /// What the item does to the Mac. The bench of `tools/signin-places` hands in its own.
-    private let mac: StatusItemMac
+@MainActor public final class AppKitStatusItemSurface: NSObject, NSMenuDelegate {
+    /// What the item does to the Mac. The bench of `tools/signin-places` hands in its own. The item's controller asks it for the time
+    /// and for a wake.
+    let mac: StatusItemMac
     private let statusItem: StatusItemMac.Item
     private let rightClickMenu: NSMenu?
     public weak var panel: MenuBarPanelController?
@@ -16,7 +17,9 @@ import Kit
     private var lastStrip: Strip?
     private var isRemoved = false
     private var placementSettleWait: Any?
-    public var onPlacementChange: (() -> Void)?
+    /// Called when the answer to `placement` may have changed, which is when the item's window has come, moved or taken another
+    /// size and then held still, and never on a schedule this app controls.
+    var onPlacementChange: (() -> Void)?
 
     /// How long the item's window must hold still before its frame is taken as an answer.
     ///
@@ -74,13 +77,15 @@ import Kit
     /// The only truth about ink polarity, and only once the item is placed: the menu bar on
     /// macOS 26 is transparent and follows the wallpaper, so `NSApp.effectiveAppearance`
     /// answers a different question.
-    public var currentAppearance: MenuBarAppearance {
+    var currentAppearance: MenuBarAppearance {
         guard let button = statusItem.button() else { return .aqua }
         let match = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
         return match == .darkAqua ? .darkAqua : .aqua
     }
 
-    public var placement: MenuBarPlacement {
+    /// Whether macOS actually put the item on the bar. It is read from the item's window, which does not exist until macOS has made
+    /// it, after the item has drawn its first strip.
+    var placement: MenuBarPlacement {
         menuBarPlacement(ofStatusItemWindowFrame: statusItem.windowFrame())
     }
 
@@ -92,12 +97,13 @@ import Kit
         return window.convertToScreen(button.convert(button.bounds, to: nil))
     }
 
-    public var placementDescription: String {
+    /// The window frame `placement` was read from, for the one log line that records it.
+    var placementDescription: String {
         guard let frame = statusItem.windowFrame() else { return "absent" }
         return "origin (\(frame.origin.x), \(frame.origin.y)) size \(frame.width) x \(frame.height)"
     }
 
-    public func apply(_ strip: Strip, appearance: MenuBarAppearance) {
+    func apply(_ strip: Strip, appearance: MenuBarAppearance) {
         lastStrip = strip
         guard let button = statusItem.button() else { return }
 
@@ -118,7 +124,7 @@ import Kit
         button.setAccessibilityLabel(strip.spoken)
     }
 
-    public func showPanel() {
+    func showPanel() {
         guard let button = statusItem.button() else { return }
         if placement.panelHangsFromTheBatteries {
             panel?.show(relativeTo: button)
@@ -127,7 +133,8 @@ import Kit
         }
     }
 
-    public func togglePanel() {
+    /// The keyboard's click: shows the panel, or puts it away if it is up.
+    func togglePanel() {
         guard statusItem.button() != nil else { return }
         if panel?.isPanelShown == true {
             panel?.hide(reason: .statusItemToggle)
@@ -136,12 +143,12 @@ import Kit
         showPanel()
     }
 
-    public func remove() {
+    func remove() {
         prepareForRemoval()
         statusItem.giveBack()
     }
 
-    public func clearSavedStateAndRemove() {
+    func clearSavedStateAndRemove() {
         prepareForRemoval()
         statusItem.setName(nil)
         statusItem.giveBack()

@@ -2,9 +2,9 @@ import AppKit
 
 /// What QotaFolio's item in the menu bar, the batteries, does to the Mac and asks of it: each a function that `tools/signin-places`
 /// replaces, so that the item's real code runs and nothing comes into the menu bar. `AppKitStatusItemSurface` decides when each is
-/// called and in what order, and nothing here decides anything.
+/// called and in what order, but for the time and the wake, which `StatusItemController` asks for. Nothing here decides anything.
 ///
-/// `live` is the app's, and `ProductionAppRuntime` hands it over. A tool or a test that reached it would put a second set of batteries
+/// `live` is the app's, and `ProductionAppRuntime` hands it over, on the app's clock. A tool or a test that reached it would put a second set of batteries
 /// into the person's menu bar, or open a menu there. `checks/quiet-tools.test.mjs` and `checks/hostless.test.mjs` refuse it to both,
 /// and refuse its two calls to every other file of the app.
 @MainActor public struct StatusItemMac {
@@ -19,7 +19,12 @@ import AppKit
     /// Waits so many seconds, and as many more as the leeway allows, and then sends the message to the object, once. What it gives
     /// back ends the wait.
     var wait: (_ seconds: TimeInterval, _ leeway: TimeInterval, _ object: Any, _ message: Selector) -> Any
-    /// Ends a wait before its time.
+    /// The time, as the app's clock says it.
+    var now: () -> Date
+    /// Waits until the app's clock says the time, and as many seconds more as the leeway allows, and then does what it is handed, once.
+    /// What it gives back ends the wait.
+    var wake: (_ at: Date, _ leeway: TimeInterval, _ does: @escaping @MainActor () -> Void) -> Any
+    /// Ends a wait of either kind before its time. Nothing comes of it then.
     var endWait: (Any) -> Void
 
     /// The item that macOS gave, and what QotaFolio does to it.
@@ -40,7 +45,7 @@ import AppKit
         var giveBack: () -> Void
     }
 
-    public static var live: StatusItemMac {
+    public static func live(on clock: AppClock) -> StatusItemMac {
         StatusItemMac(
             item: {
                 let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -59,6 +64,14 @@ import AppKit
             differentiatesWithoutColour: { NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor },
             wait: { seconds, leeway, object, message in
                 let timer = Timer(timeInterval: seconds, target: object, selector: message, userInfo: nil, repeats: false)
+                timer.tolerance = leeway
+                RunLoop.main.add(timer, forMode: .common)
+                return timer
+            },
+            now: clock.now,
+            wake: { time, leeway, does in
+                // A timer goes by the Mac's clock, and the clock of a build on a recording stands elsewhere.
+                let timer = Timer(fire: clock.macTime(of: time), interval: 0, repeats: false) { _ in MainActor.assumeIsolated { does() } }
                 timer.tolerance = leeway
                 RunLoop.main.add(timer, forMode: .common)
                 return timer
