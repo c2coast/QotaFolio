@@ -86,6 +86,7 @@
 #   item-the-key-opens-the-panel-and-puts-it-away
 #   item-a-second-launch-before-macos-has-answered    the panel hangs from the batteries
 #   item-the-bar-turns-dark-and-the-eyes-settings-change   and Increase Contrast and Differentiate Without Colour
+#   item-a-reading-after-the-bar-turned-dark          the panel opens with nothing new to draw, and a reading comes in each look of the bar
 #   item-what-makes-the-strip-again                   a reading, an account hidden and shown, week and session, the panel's opening, two
 #                                                     changes in one turn, and a list that can no longer be written
 #   item-a-limits-reset-passes                        when the wake is set, what moves it, and what the strip says after it

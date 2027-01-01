@@ -209,6 +209,15 @@ private let starting = " QotaFolio has not made its item yet. The panel is away,
         try await $0.setsForTheEyes("He switches Increase Contrast off.") { $0.increasesContrast = false }
         try await $0.barTurns(dark: true)
     },
+    Scene(name: "item-a-reading-after-the-bar-turned-dark", start: accounts + placed, app: three, before: { try await $0.startsPlaced() }) {
+        try await $0.barTurns(dark: true)
+        // The panel's opening makes the strip again, and nothing in it is new.
+        try await $0.pressesTheKey()
+        try await $0.pressesTheKey()
+        try await $0.reads(Usage(week: 48, session: 41), of: "Work")
+        try await $0.barTurns(dark: false)
+        try await $0.reads(Usage(week: 49, session: 44), of: "Work")
+    },
     Scene(name: "item-what-makes-the-strip-again", start: accounts + placed, app: three, before: { try await $0.startsPlaced() }) { bench in
         try await bench.reads(Usage(week: 48, session: 41), of: "Work")
         try await bench.hides("Spare", true)
