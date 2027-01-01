@@ -7,6 +7,9 @@ import Foundation
 /// A second launch finds the lock taken and has nothing of its own to show: the app has no Dock icon and no
 /// window. So it rings the first copy through the same file, with one byte written to it, and the holder
 /// answers by showing its panel.
+///
+/// The lease cannot see a copy whose lock file is gone. Uninstall deletes the folder while the app runs on to its end
+/// screen, so a copy opened then finds the lease free. The app makes that check itself, where it starts.
 public nonisolated final class SingleInstanceLease {
     public nonisolated enum Acquired {
         case held(SingleInstanceLease)

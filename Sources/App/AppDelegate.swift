@@ -61,6 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             switch try SingleInstanceLease.acquire(at: AppIdentity.current.leaseFile(home: .homeDirectory)) {
             case .held(let lease):
+                guard !Self.anotherCopyIsRunning() else {
+                    presentLaunchFailure(
+                        "Another copy of QotaFolio is running. Quit the other copy, then open QotaFolio again."
+                    )
+                    requestApplicationTermination()
+                    return
+                }
                 self.lease = lease
                 lease.observeDoorbell { [weak self] in
                     self?.revealRunningInstance()
@@ -91,6 +98,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // AppKit still does its ordinary pass over any windows the app does have — the Settings
         // window is deminiaturized and ordered front, which is what a reopen means for it.
         return true
+    }
+
+    /// True when another process runs with this identifier but outside this lease. Uninstall deletes the lease's folder
+    /// while the app runs on and waits at its end screen for Quit, so a fresh copy opened then gets a lock of its own. As
+    /// the old copy quits, its hub removes the socket's file by its path, which would then be the fresh copy's, and no
+    /// Claude Code session and no `qota` would reach it.
+    private static func anotherCopyIsRunning() -> Bool {
+        let me = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: AppIdentity.current.bundleID)
+            .contains { $0.processIdentifier != me }
     }
 
     private func revealRunningInstance() {
