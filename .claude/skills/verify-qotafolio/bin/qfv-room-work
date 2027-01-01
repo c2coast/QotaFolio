@@ -9,8 +9,8 @@ dump/index.jsonl says which agent of the cast made each request, with the model 
 dump/usage.jsonl the tokens its answer said. The expected rows come from those two and from the cast's script, and nothing
 of the plugin's, the Room's or the store's code makes them. TURNS says which of an agent's requests are which turn.
 
-`judge` holds that the store has each of those turns whole, with its requests, its tokens and the lengths of its brief and
-its answer, and no other turn of the session. `judge_panes`, `judge_notices` and `judge_reload` hold three things of the
+`judge` holds that the store has each of those turns whole, with its requests, its tokens, its tool calls and the lengths of its brief
+and its answer, and no other turn of the session. `judge_panes`, `judge_notices` and `judge_reload` hold three things of the
 sessions that qfv room runs anyway: a teammate in a pane begins with its launch, an agent that its own agent's notice wakes
 says so, and what the store says of an agent that was at work when Claude Code loaded the plugin again. Run alone, it judges the cast's session in a store that holds no other, and its last
 line is `work: pass` or `work: fail`.
@@ -23,7 +23,8 @@ TOOLS = os.path.realpath(f"{os.path.dirname(os.path.realpath(__file__))}/../../.
 # a third. The main loop answers its prompt with its fifth request, and the workflow's notice with a sixth.
 TURNS = [("main", "main", "person", 0, 4), ("reader", "subagent", "launch", 0, 1), ("timer", "subagent", "launch", 0, 0), ("reader", "subagent", "message", 2, 2),
          ("writer", "workflow", "launch", 0, 1), ("checker", "workflow", "launch", 0, 0), ("main", "main", "report", 5, 5)]
-SHOWN = ("kind", "opened", "whole", "outcome", "model", "effort", "requests", "first", "last", "input", "output", "read", "written5m", "written1h", "briefChars", "answerChars")
+SHOWN = ("kind", "opened", "whole", "outcome", "model", "effort", "requests", "first", "last", "input", "output", "read", "written5m", "written1h", "steps", "firstRead", "lastOutput", "briefChars", "answerChars")
+CALLS = ("tool", "launch", "stop", "sendid", "workflow")  # the blocks of a cast's script that the model asks for as a tool call
 LEAF = "QF-LEAF"  # what the team script's lead writes to each teammate
 
 
@@ -58,10 +59,12 @@ def expected(dump):
     for key, kind, opened, first, last in TURNS:
         said = [usage[r["k"]] for r in sent[key][first:last + 1]]
         script = agents[key]["turns"]
+        calls = sum(b["k"] in CALLS for turn in script[first:last + 1] for b in turn)
         answer = "".join(b["text"] for b in script[min(last, len(script) - 1)] if b["k"] == "say")
         turns.append(dict(zip(SHOWN, (
             kind, opened, 1, "answer", sent[key][last]["model"], sent[key][last]["effort"], len(said), said[0]["input"], said[-1]["input"],
             sum(u["input"] for u in said), sum(u["output"] for u in said), 0, 0, 0,
+            calls, 0, said[-1]["output"],
             length(agents[key]["prompt"]) if opened == "launch" else None, None if kind == "main" else length(answer)))))
     return turns, ""
 
@@ -87,15 +90,16 @@ def judge(check, say, store, dump, since=0.0, until=4e9):
 
 
 def judge_panes(check, say, store, since, until):
-    """The first turn of each teammate in a pane is its launch, with the length of what its lead wrote."""
+    """The first turn of each teammate in a pane is its launch, with the length of what its lead wrote, and holds the one Bash call that
+    QF-LEAF makes, and what its first request read from the cache and its last one wrote."""
     first = {}
     for r in rows(store, since, until):
         if r["kind"] == "pane":
             first.setdefault(r["agent"], r)
-    told = [(r["opened"], r["briefChars"], r["parent"] is not None) for r in first.values()]
-    say(f"    each teammate's first turn, what opened it, its brief's length and whether it names its lead: {told}")
-    check(f"team: each of the two teammates in a pane begins with a turn of kind pane, a launch of {len(LEAF)} characters by its lead",
-          told == [("launch", len(LEAF), True)] * 2, f"they say {told}")
+    told = [(r["opened"], r["briefChars"], r["parent"] is not None, r["steps"], r["firstRead"], (r["lastOutput"] or 0) > 0) for r in first.values()]
+    say(f"    each teammate's first turn, what opened it, its brief's length, whether it names its lead, its steps, its first read and whether its last request wrote: {told}")
+    check(f"team: each of the two teammates in a pane begins with a turn of kind pane, a launch of {len(LEAF)} characters by its lead, with its one step",
+          told == [("launch", len(LEAF), True, 1, 0, True)] * 2, f"they say {told}")
 
 
 def judge_notices(check, say, store, since, until):

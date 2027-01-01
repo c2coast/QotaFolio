@@ -163,14 +163,15 @@ export const claude = (state, ...mods) => {
     start: (turnId, text, agent = "main") => raise("turn.start", { turnId, text, ...of(agent) }),
     /** One request: `during` happens while it streams, and it is answered with `usage`, or not at all when that is null. The
      * step's own answer says the usage too. `broken`, its stream ended early, and Claude Code asked again without streaming:
-     * then no stop comes, and the step's answer alone says it. */
-    step: async (turnId, index, usage, { agent = "main", model = "claude-opus-5-6", effort = "high", during = async () => {}, broken = false } = {}) => {
+     * then no stop comes, and the step's answer alone says it. `calls` is how many tool calls the answer lists, and null for an
+     * answer with no list. */
+    step: async (turnId, index, usage, { agent = "main", model = "claude-opus-5-6", effort = "high", during = async () => {}, broken = false, calls = 0 } = {}) => {
       const [mod] = mods;
       const stream = mod.get("turn.step")(state.$, { turnId, index, model, effort, ...of(agent) }, async function* () {
         await during();
         yield { kind: "text", index: 0, text: "Working. " };
         if (!broken) yield { kind: "stop", stopReason: "end_turn", usage };
-        return { turnId, index, answer: "Working. ", toolUses: [], stopReason: usage && "end_turn", usage };
+        return { turnId, index, answer: "Working. ", ...(calls !== null && { toolUses: Array(calls).fill({ name: "Bash", input: {} }) }), stopReason: usage && "end_turn", usage };
       });
       for await (const _ of stream);
     },

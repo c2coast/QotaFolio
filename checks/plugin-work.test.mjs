@@ -18,15 +18,16 @@ test("a prompt whose main loop launches two agents and reads their answers is th
   await cc.start("m1", "Find the slow part.");
   // The one message launches both. Main has begun one request, this one, at each launch and at each agent's end.
   await cc.step("m1", 0, cost(10, 0, 18_000, 0, 250), {
+    calls: 2,
     during: async () => {
       for (const [id, turn, prompt] of [["a1", "t1", "Read the exporter."], ["a2", "t2", "Time it."]])
         await cc.spawn(id, prompt, { before: () => cc.start(turn, prompt, id), subagentType: "Explore", background: id === "a2" });
     },
   });
   clock.offset += 1_000;
-  await cc.step("t1", 0, cost(5, 9_000, 0, 0, 60), { agent: "a1" });
+  await cc.step("t1", 0, cost(5, 9_000, 0, 700, 60), { agent: "a1", calls: 3 });
   await cc.step("t2", 0, cost(4, 8_000, 0, 0, 40), { agent: "a2" });
-  await cc.step("t1", 1, cost(7, 2_000, 0, 9_000, 240, { model: "claude-haiku-5-5" }), { agent: "a1", effort: "low" });
+  await cc.step("t1", 1, cost(7, 2_000, 0, 9_700, 240, { model: "claude-haiku-5-5" }), { agent: "a1", effort: "low", calls: 1 });
   clock.offset += 500;
   await cc.end("t1", "The parser is slow.", { agent: "a1" });
   await cc.end("t2", "", { agent: "a2", reason: "aborted" });
@@ -38,18 +39,18 @@ test("a prompt whose main loop launches two agents and reads their answers is th
   assert.deepEqual(last(state, "m1"), {
     turn: "m1", conversation: "session-1", agent: "main", kind: "main", opened: "person", whole: true, model: "claude-opus-5-6", effort: "high",
     startedAt: t0, endedAt: t0 + 2_000, outcome: "answer", requests: 2, first: 18_010, last: 18_604,
-    input: 14, written5m: 0, written1h: 18_600, read: 18_000, output: 410,
+    input: 14, written5m: 0, written1h: 18_600, read: 18_000, output: 410, steps: 2, firstRead: 0, lastOutput: 160,
   });
-  // t1 read 5 + 9,000, then 7 + 2,000 + 9,000. "Read the exporter." is 18 long, and "The parser is slow." 19.
+  // t1 read 5 + 9,000 + 700 of the cache, then 7 + 2,000 + 9,700, and asked for 3 tool calls and then 1. "Read the exporter." is 18 long, and "The parser is slow." 19.
   assert.deepEqual(last(state, "t1"), {
     turn: "t1", conversation: "session-1", agent: "a1", parent: "main", kind: "subagent", type: "Explore", background: false, opened: "launch", whole: true,
-    model: "claude-haiku-5-5", effort: "low", startedAt: t0, endedAt: t0 + 1_500, outcome: "answer", requests: 2, first: 9_005, last: 11_007,
-    input: 12, written5m: 11_000, written1h: 0, read: 9_000, output: 300, answerChars: 19, parentAtStart: 1, parentAtEnd: 1, briefChars: 18,
+    model: "claude-haiku-5-5", effort: "low", startedAt: t0, endedAt: t0 + 1_500, outcome: "answer", requests: 2, first: 9_705, last: 11_707,
+    input: 12, written5m: 11_000, written1h: 0, read: 10_400, output: 300, steps: 4, firstRead: 700, lastOutput: 240, answerChars: 19, parentAtStart: 1, parentAtEnd: 1, briefChars: 18,
   });
   assert.deepEqual(last(state, "t2"), {
     turn: "t2", conversation: "session-1", agent: "a2", parent: "main", kind: "subagent", type: "Explore", background: true, opened: "launch", whole: true,
     model: "claude-opus-5-6", effort: "high", startedAt: t0, endedAt: t0 + 1_500, outcome: "aborted", requests: 1, first: 8_004, last: 8_004,
-    input: 4, written5m: 8_000, written1h: 0, read: 0, output: 40, answerChars: 0, parentAtStart: 1, parentAtEnd: 1, briefChars: 8,
+    input: 4, written5m: 8_000, written1h: 0, read: 0, output: 40, steps: 0, firstRead: 0, lastOutput: 40, answerChars: 0, parentAtStart: 1, parentAtEnd: 1, briefChars: 8,
   });
   // The app has taken every turn's last change, so a post after it carries none.
   const before = said(state).length;
@@ -149,12 +150,25 @@ test("a request whose stream broke, which Claude Code asks again without streami
   const { state, cc } = await session();
   await cc.start("m1", "Go.");
   await cc.step("m1", 0, cost(3, 0, 0, 0, 2));
-  await cc.step("m1", 1, cost(5, 0, 0, 0, 4), { broken: true });
+  await cc.step("m1", 1, cost(5, 0, 0, 0, 4), { broken: true, calls: 2 });
   await cc.step("m1", 2, cost(7, 0, 0, 0, 6));
   await cc.end("m1", "Done.");
   await drain(state);
   // 3 + 5 + 7 = 15 tokens in, and 2 + 4 + 6 = 12 out.
-  assert.deepEqual(last(state, "m1", "requests", "first", "last", "input", "output", "whole"), { requests: 3, first: 3, last: 7, input: 15, output: 12, whole: true });
+  assert.deepEqual(last(state, "m1", "requests", "first", "last", "input", "output", "steps", "lastOutput", "whole"), { requests: 3, first: 3, last: 7, input: 15, output: 12, steps: 2, lastOutput: 6, whole: true });
+});
+
+test("a turn whose answers list no tool calls leaves its steps out, and a request with no answer adds none", async () => {
+  const { state, cc } = await session();
+  await cc.start("m1", "Go.");
+  await cc.step("m1", 0, cost(3, 0, 0, 0, 2), { calls: null });
+  await cc.end("m1", "Done.");
+  await cc.start("m2", "Again.");
+  await cc.step("m2", 0, cost(3, 0, 0, 0, 2), { calls: 2 });
+  await cc.step("m2", 1, null);
+  await cc.end("m2", "", { reason: "aborted" });
+  await drain(state);
+  assert.deepEqual([last(state, "m1", "steps", "lastOutput"), last(state, "m2", "steps", "lastOutput")], [{ lastOutput: 2 }, { steps: 2, lastOutput: 2 }]);
 });
 
 test("cache writes whose length of life is not said count as five minutes", async () => {

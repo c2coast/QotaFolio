@@ -48,7 +48,7 @@ export type Statement = {
 }
 
 /** What a post says in `work` of one turn of a loop, whole each time: its totals so far, and what names it. A field that
- * may be missing is not known, or does not apply. work.ts makes it, and kit/engine/rates/Run.swift says what each means. */
+ * may be missing is not known, or does not apply. work.ts makes it, and kit/engine/estimates/Run.swift says what each means. */
 export type TurnSaid = {
   turn: string
   agent: string // `main` for the main loop, as in `parent`
@@ -73,6 +73,9 @@ export type TurnSaid = {
   written1h: number
   read: number
   output: number
+  steps?: number
+  firstRead: number
+  lastOutput: number
   answerChars?: number
   parentAtStart?: number
   parentAtEnd?: number

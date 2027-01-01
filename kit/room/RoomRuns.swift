@@ -7,7 +7,8 @@ public nonisolated struct TurnSaid: Decodable, Sendable, Equatable {
 
     private enum Key: String, CodingKey {
         case turn, agent, conversation, parent, kind, type, workflow, background, opened, whole, model, effort, startedAt, endedAt, outcome
-        case requests, first, last, input, written5m, written1h, read, output, answerChars, parentAtStart, parentAtEnd, briefChars
+        case requests, first, last, input, written5m, written1h, read, output, steps, firstRead, lastOutput
+        case answerChars, parentAtStart, parentAtEnd, briefChars
     }
 
     public init(from decoder: any Decoder) throws {
@@ -24,6 +25,7 @@ public nonisolated struct TurnSaid: Decodable, Sendable, Equatable {
             requests: try c.count(.requests), first: try c.count(.first), last: try c.count(.last),
             tokens: Run.Tokens(input: try sum(.input), written5m: try sum(.written5m), written1h: try sum(.written1h),
                                read: try sum(.read), output: try sum(.output)),
+            steps: try c.countIfPresent(.steps), firstRead: try c.countIfPresent(.firstRead), lastOutput: try c.countIfPresent(.lastOutput),
             answerChars: try c.countIfPresent(.answerChars), parentAtStart: try c.countIfPresent(.parentAtStart),
             parentAtEnd: try c.countIfPresent(.parentAtEnd), briefChars: try c.countIfPresent(.briefChars))
     }

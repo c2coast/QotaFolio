@@ -1,5 +1,5 @@
 // What each turn of this process's loops took, pure, as post says it in `work`: the contract is the head of
-// kit/room/Said.swift, and kit/engine/rates/Run.swift says what each field means.
+// kit/room/Said.swift, and kit/engine/estimates/Run.swift says what each field means.
 //
 // A loop is the main loop or an agent. A turn is one run of a loop, from what woke it until it stops, and Claude Code gives
 // it an id that its start, each of its requests and its end carry. register.ts hands the record what the hooks hear, and
@@ -37,6 +37,8 @@ export type Heard =
   | { ev: 'step'; t: number; turn: string; agent: string; index: number }
   /** A request was answered, on the model and the effort that it was sent with. */
   | { ev: 'answer'; t: number; turn: string; model: string; effort: string | null; usage: Usage }
+  /** A request's answer is whole, and asked for so many tool calls. It comes after `answer`. */
+  | { ev: 'calls'; turn: string; calls: number }
   | { ev: 'end'; t: number; turn: string; reason: string | null; answerChars: number }
   /** Claude Code's list, asked for at `t`. */
   | { ev: 'list'; t: number; agents: Listed[] }
@@ -120,6 +122,8 @@ export class Work {
         return false
       case 'answer':
         return this.change(e.turn, turn => answered(turn.entry, e))
+      case 'calls':
+        return this.change(e.turn, ({ entry }) => (entry.steps = (entry.steps ?? 0) + e.calls))
       case 'end':
         return this.change(e.turn, turn => this.end(turn, e))
       case 'list':
@@ -195,7 +199,7 @@ export class Work {
     const loop = this.loopOf(agent)
     const turn: Turn = {
       id, loop, leadChars: null, ended: false, changes: 0, taken: 0,
-      entry: { turn: id, model: '', startedAt: t, endedAt: t, requests: 0, first: 0, last: 0, input: 0, written5m: 0, written1h: 0, read: 0, output: 0 },
+      entry: { turn: id, model: '', startedAt: t, endedAt: t, requests: 0, first: 0, last: 0, input: 0, written5m: 0, written1h: 0, read: 0, output: 0, firstRead: 0, lastOutput: 0 },
     }
     const begun = fromStart && loop.parent ? this.begun(loop.parent) : null
     if (begun !== null) turn.entry.parentAtStart = begun
@@ -317,12 +321,13 @@ function answered(entry: Turn['entry'], { t, model, effort, usage }: Extract<Hea
   const hour = named ? Math.min(written, of(usage.ephemeral_1h_input_tokens)) : 0
   entry.requests++
   entry.last = input + read + written
-  if (entry.requests === 1) entry.first = entry.last
+  if (entry.requests === 1) [entry.first, entry.firstRead] = [entry.last, read]
   entry.input += input
   entry.read += read
   entry.written1h += hour
   entry.written5m += written - hour
-  entry.output += of(usage.output_tokens)
+  entry.lastOutput = of(usage.output_tokens)
+  entry.output += entry.lastOutput
   entry.model = usage.model || model
   if (effort) entry.effort = effort
   else delete entry.effort

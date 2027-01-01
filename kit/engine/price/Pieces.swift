@@ -40,19 +40,33 @@ extension Meters {
         return zip(piece, piece.dropFirst()).reduce(0) { $0 + max(0, used[$1.1] - used[$1.0]) }
     }
 
+    /// For each poll, whether credits paid for work since the poll before it. Such work has dollars and moves no meter.
+    ///
+    /// A poll that says no credits changes nothing. When the next that says them says another amount, the work was anywhere between
+    /// the two that did, so every poll between counts as paid. The amount starts at zero each month, so a fall to zero is no use.
+    var paidByCredits: [Bool] {
+        var paid = readings.map { _ in false }
+        var last: (poll: Int, used: Double)?
+        for (poll, reading) in readings.enumerated() {
+            guard let used = reading.creditsUsed else { continue }
+            if let last, used > 0, used != last.used { for between in last.poll + 1...poll { paid[between] = true } }
+            last = (poll, used)
+        }
+        return paid
+    }
+
     /// Whether so many points are held. Ten tenths do not add up to 1 in a `Double`, so a thousandth less counts as held.
     static func holds(_ points: Double, _ least: Double) -> Bool { points >= least - 0.001 }
 
     /// What one point has lately taken: the amount over the points of the newest pieces, back until they hold five
-    /// points. A piece whose `amount` is nil is left out, with its points. None under two points, and none when the
-    /// pieces hold no amount.
+    /// points. None under two points, and none when the pieces hold no amount. It is for an amount that the provider counts
+    /// with the points, as the session's is. What work takes is `Stretch.price`.
     static func perPoint(
-        _ pieces: [ClosedRange<Int>], amount: (ClosedRange<Int>) -> Double?, points: (ClosedRange<Int>) -> Double
+        _ pieces: [ClosedRange<Int>], amount: (ClosedRange<Int>) -> Double, points: (ClosedRange<Int>) -> Double
     ) -> Double? {
         var held = (amount: 0.0, points: 0.0)
         for piece in pieces.reversed() where !holds(held.points, pointsBack) {
-            guard let amount = amount(piece) else { continue }
-            held.amount += amount
+            held.amount += amount(piece)
             held.points += points(piece)
         }
         return holds(held.points, fewestPoints) && held.amount >= leastAmount ? held.amount / held.points : nil

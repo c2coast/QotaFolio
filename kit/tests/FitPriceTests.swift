@@ -22,6 +22,8 @@ struct FitPriceTests {
     }
 
     static let atThirty = "Weekly, takes about 10%, rarely more than 30%"
+    /// At $60 a point.
+    static let atFive = "Weekly, takes about 5%, rarely more than 15%"
 
     // MARK: - An agent
 
@@ -187,6 +189,105 @@ struct FitPriceTests {
         world.ran(5, "claude-sonnet-5-5", "high", minutes: 8, dollars: 3)
         #expect(try Self.takes(world) == ofOpus)
         #expect(try world.rows("Work", "100 sonnet high")[0].hasPrefix(ofSonnet + "."))
+    }
+
+    // MARK: - Use that leaves no work, beside the work
+
+    /// The meter at 11.3 and then so many pieces of work on Opus, oldest first, a poll every 50 minutes, the last of them with no rise.
+    static func worked(
+        _ pieces: [(points: Double, dollars: Double)], week: Double = 11.3, from start: Int? = nil, resets: Int = FitWorld.friday
+    ) -> FitWorld {
+        let start = start ?? -50 * (pieces.count + 2)
+        var world = FitWorld(), week = week
+        var polls: [FitWorld.Poll] = [.init(start - 50, week - 1), .init(start, week)]
+        world.spend(1, at: start - 60, on: resets)
+        for (place, piece) in pieces.enumerated() {
+            week += piece.points
+            polls.append(.init(start + 50 * (place + 1), week))
+            world.spend(piece.dollars, at: start + 50 * place + 20, on: resets)
+        }
+        polls.append(.init(start + 50 * (pieces.count + 1), week))
+        world.add("Work", resets: resets, polls)
+        world.ran(5, "claude-opus-5-5", "high", minutes: 8, dollars: 3)
+        return world
+    }
+
+    /// 6 points for $180, then 4 for $40 and 2 for $10 while a session that is in no record runs beside the work. The newest two
+    /// stretches are $10 and $5 a point, twice apart. The dearest is $30, and with it stand the 6 points.
+    /// Over the newest five points it would be $50 over 6, and 100 agents would take 36.
+    @Test func `use beside the work leaves the price as the work alone says`() throws {
+        #expect(try Self.takes(Self.worked([(3, 90), (3, 90), (4, 40), (2, 10)])) == Self.atThirty)
+    }
+
+    /// A point was $60 and is $30. Three new points and the three before them are twice apart, and the dearest still stands: 100 agents
+    /// take 5 points. With two more the newest five agree at $30, and they take 10.
+    @Test(arguments: [(false, atFive), (true, atThirty)])
+    func `a cheaper point is followed when five points of new work agree`(hasFive: Bool, says: String) throws {
+        #expect(try Self.takes(Self.worked([(3, 180), (3, 180), (3, 90)] + (hasFive ? [(2, 60)] : []))) == says)
+    }
+
+    /// A point was $15 and is $30. The two new points are the dearest and agree, so 100 agents take 10 points. One alone is not
+    /// enough, and the price stays $15: they take 20.
+    @Test(arguments: [(1, "Weekly, takes about 20%, rarely more than 60%"), (2, atThirty)])
+    func `a dearer point is followed after two points of new work`(new: Int, says: String) throws {
+        #expect(try Self.takes(Self.worked([(3, 45), (3, 45)] + Array(repeating: (1, 30), count: new))) == says)
+    }
+
+    /// Every stretch is twice the next or more: $40, $20 and $10 a point. None says the price.
+    @Test func `points of which no two agree give no price`() throws {
+        #expect(try Self.worked([(1, 40), (1, 20), (1, 10)]).rows("Work", "100 opus high") == ["Weekly, 86% is left until Fri 13:00."])
+    }
+
+    /// Halves of a point at $10, $50, $50 and $10 a point are two points at $30. In the second world the newest 1.4 points are for $42, and
+    /// the 0.6 before them for $18 are too few for a stretch of their own: 2 points for $60.
+    @Test func `small rises are gathered into whole points`() throws {
+        #expect(try Self.takes(Self.worked([(0.5, 5), (0.5, 25), (0.5, 25), (0.5, 5)])) == Self.atThirty)
+        #expect(try Self.takes(Self.worked([(0.6, 18), (1.4, 42)])) == Self.atThirty)
+    }
+
+    /// 2 points at $30, then points at $10, $5 and $1 with more and more use beside them. Within thirty points the $30 is the dearest. When
+    /// the newest hold thirty it is past, and the $10 is: 100 agents take 30 points.
+    @Test(arguments: [(9.0, atThirty), (10, "Weekly, takes about 30%, rarely more than 90%")])
+    func `the dearest is looked for over thirty points and no further`(newest: Double, says: String) throws {
+        #expect(try Self.takes(Self.worked([(2, 60), (10, 100), (10, 50), (newest, newest)])) == says)
+    }
+
+    /// A steady $45 from poll to poll is a point and a half at $30, which a meter in whole percents shows as 1 and 2 in turn: $45 a
+    /// point and $22.50. The newest five are $135, and 100 agents take 11.1 points. Read as scattered they would take 6.7, at $45.
+    @Test func `the steps of a meter in whole percents are no sign of other use`() throws {
+        let world = Self.worked([(1, 45), (2, 45), (1, 45), (2, 45), (1, 45), (2, 45)], week: 11)
+        #expect(try Self.takes(world) == "Weekly, takes about 11%, rarely more than 33%")
+    }
+
+    /// The holiday began on 21 December 2026 at 19:00 UTC, 551,940 minutes after the world's moment, and ends on 4 January at 00:00 UTC, at
+    /// 570,960. The work is all before it: 3 points, and 2 whose work ends 80 minutes before the last poll and whose rise shows 50 before it.
+    /// $30 a point is $60 once the holiday has begun, and 100 agents take 5 points. $60 is $30 once it has ended, and they take 10.
+    /// It is the moment of asking that says which, and not the last poll. In the last row the meter shows the 2 points after the end.
+    @Test(arguments: [
+        (551_940, 30.0, 10, 20, atFive), (570_960, 60, -10, -5, atFive),
+        (570_960, 60, 10, 20, atThirty), (570_960, 60, -10, 20, atThirty), (570_960, 60, 60, 70, atThirty),
+    ])
+    func `a change that the provider has said is followed at once`(at: Int, price: Double, lastPoll: Int, asked: Int, says: String) throws {
+        var world = Self.worked([(3, 3 * price), (2, 2 * price)], from: at + lastPoll - 150, resets: at + 3000)
+        world.now = FitWorld.time(at + asked)
+        #expect(try Self.takes(world) == says)
+    }
+
+    /// 2 points for $60, 1 for $500, 1 for $490 and 2 for $60, with $5 of credits used at first. Credits paid for work in the third and the
+    /// fourth, so the price is $120 over 4 points. They did also when the poll between says no credits, and when the month turned and $3
+    /// was used since. Where the amount stands, falls to zero or is never said, nothing says it: the dearest two are $990 over 2 points,
+    /// $495, and 100 agents take 0.6 of a point.
+    @Test(arguments: [
+        (5.0, 8.0, 11.0, atThirty), (5, nil, 11, atThirty), (5, 3, 6, atThirty),
+        (5, 5, 5, "Weekly, takes under 1%, rarely more than 2%"), (5, 0, 0, "Weekly, takes under 1%, rarely more than 2%"),
+        (nil, nil, nil, "Weekly, takes under 1%, rarely more than 2%"),
+    ] as [(Double?, Double?, Double?, String)])
+    func `a piece in which credits paid for work takes no part`(first: Double?, third: Double?, fourth: Double?, says: String) throws {
+        let world = Self.world([.init(-400, 10.3, credits: first), .init(-350, 11.3, credits: first), .init(-300, 13.3, credits: first),
+                                .init(-250, 14.3, credits: third), .init(-200, 15.3, credits: fourth), .init(-150, 17.3, credits: fourth),
+                                .init(-100, 17.3, credits: fourth)],
+                               [(-410, 1), (-330, 60), (-280, 500), (-230, 490), (-180, 60)])
+        #expect(try Self.takes(world) == says)
     }
 
     // MARK: - Whose dollars, and whose price
