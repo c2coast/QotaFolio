@@ -16,10 +16,12 @@ import Foundation
 /// counts use that leaves no work on this Mac, chat above all, and a rise with none of the work beside it is not known to
 /// be the work's. Work earlier in the piece is no sign that it is: a session's last cents can move no meter, and a chat
 /// hours later ends their piece. For Fable's price that work is Fable's, and for the other every other model's. Where chat
-/// and work share a rise, the chat still makes a point look cheap. The session's points for a point of the week need no
-/// work, so they are over every piece.
+/// and work share a rise, `Stretch` looks for the price that the chat did not bend. The session's points for a point of the week
+/// need no work, so they are over every piece. A piece in which credits paid for work is left out of a price with its points
+/// and dollars, because nothing says which of the dollars the meter did not count.
 ///
-/// The prices follow a change of plan, or of how the provider counts, by themselves, because they are of the latest work.
+/// The prices follow a change of plan, or of how the provider counts, by the work after it. One that the provider has said
+/// beforehand is in `CountedShare`, and is followed at once.
 struct PointPrices {
     /// The family with a limit of its own, `fable`.
     let ownLimit: String?
@@ -42,11 +44,13 @@ struct PointPrices {
     init(readings: [Reading], spend: [Spend], since start: Date?) {
         let limited = Meters(readings).modelKind?.name?.lowercased()
         let meters = Meters(start.map { start in readings.filter { $0.at >= start } } ?? [])
+        let paid = meters.paidByCredits
         func price(
             of counts: (String) -> Bool, sonnet: Double = 1, over pieces: [ClosedRange<Int>], points: (ClosedRange<Int>) -> Double
         ) -> Double? {
             let work = spend.filter { counts($0.family) }
-            return Meters.perPoint(pieces, amount: { piece in
+            // The dollars are turned and not the points, so a point is as many steps of the meter as on any day.
+            let ordinary = Stretch.price(pieces.filter { !paid[$0].dropFirst().contains(true) }, amount: { piece in
                 func dollars(after poll: Int) -> Double {
                     let (from, to) = (meters.t[poll], meters.t[piece.upperBound])
                     return work.reduce(0) {
@@ -56,8 +60,9 @@ struct PointPrices {
                 }
                 // Spend that a later minute takes back leaves a trace of a Double and not zero, as `RoomSpent` says of a post.
                 let (whole, rise) = (dollars(after: piece.lowerBound), dollars(after: piece.upperBound - 1))
-                return abs(whole) < 1e-9 || abs(rise) < 1e-9 ? nil : whole
+                return abs(whole) < 1e-9 || abs(rise) < 1e-9 ? nil : whole * CountedShare.at(meters.t[piece.upperBound])
             }, points: points)
+            return ordinary.map { $0 / CountedShare.at(meters.t.last!) }
         }
         func modelPoints(_ piece: ClosedRange<Int>) -> Double { meters.rise(of: .model, over: piece) * modelShareOfWeek }
         ownLimit = limited

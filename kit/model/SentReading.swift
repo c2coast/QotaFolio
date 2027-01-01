@@ -69,7 +69,7 @@ public struct SentReading: Hashable, Sendable {
         Reading(account: account, at: at, limits: limits.map { limit in
             let hundredths = limit.used.isFinite ? Int(max(0, min(10_000, (limit.used * 100).rounded()))) : 0
             return Kit.Limit(kind: limit.kind, used: Percent(basisPoints: hundredths)!, resets: limit.resets.map(ResetTime.init))
-        })
+        }, creditsUsed: extraUsage?.usedCredits)
     }
 
     /// Whether any limit reads otherwise than in an earlier reading: a limit came or went, or its

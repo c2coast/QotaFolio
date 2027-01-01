@@ -19,11 +19,11 @@ struct FitWorld {
     var runs: [AgentRun] = []
     var askings: [Asking] = []
 
-    /// One poll: its minute, the week's percent, Fable's when the account has that limit, and the session's.
+    /// One poll: its minute, the week's percent, Fable's when the account has that limit, the session's, and the credits used.
     struct Poll {
-        let at: Int, week: Double, fable: Double?, session: (used: Double, resets: Int?)?
-        init(_ at: Int, _ week: Double, fable: Double? = nil, session: (Double, Int?)? = nil, resets: Int? = nil) {
-            (self.at, self.week, self.fable, self.resets) = (at, week, fable, resets)
+        let at: Int, week: Double, fable: Double?, session: (used: Double, resets: Int?)?, credits: Double?
+        init(_ at: Int, _ week: Double, fable: Double? = nil, session: (Double, Int?)? = nil, credits: Double? = nil, resets: Int? = nil) {
+            (self.at, self.week, self.fable, self.credits, self.resets) = (at, week, fable, credits, resets)
             self.session = session.map { (used: $0.0, resets: $0.1) }
         }
         /// The week's reset, when it is not the account's present one.
@@ -41,7 +41,9 @@ struct FitWorld {
             if let session = poll.session {
                 limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session.used, resets: session.resets.map(Self.time)))
             }
-            return SentReading(account: account.id, at: Self.time(poll.at), limits: limits)
+            return SentReading(account: account.id, at: Self.time(poll.at), limits: limits, extraUsage: poll.credits.map {
+                .init(isEnabled: true, monthlyLimit: nil, usedCredits: $0, utilization: nil, currency: nil)
+            })
         })
     }
 
