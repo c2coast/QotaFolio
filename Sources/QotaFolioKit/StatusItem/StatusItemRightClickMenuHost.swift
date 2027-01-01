@@ -2,11 +2,8 @@ import AppKit
 
 extension AppKitStatusItemSurface {
     func handleStatusButtonClick(_ sender: NSStatusBarButton) {
-        let isSecondary = NSApp.currentEvent.map { event in
-            event.type == .rightMouseUp || event.modifierFlags.contains(.control)
-        } ?? false
-
-        guard isSecondary, let menu = rightClickMenu else {
+        let click = StatusItemClick(NSApp.currentEvent.map { ($0.type, $0.modifierFlags) })
+        guard click == .menu, let menu = rightClickMenu else {
             panel?.togglePanel(relativeTo: sender)
             return
         }

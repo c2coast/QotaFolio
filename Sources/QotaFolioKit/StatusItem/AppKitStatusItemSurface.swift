@@ -116,14 +116,11 @@ import Kit
 
     public func showPanel() {
         guard let button = statusItem.button else { return }
-        // A refused item's window frame is nonsense, so anchoring the panel to it would put
-        // the panel somewhere nobody asked for. Centred under the menu bar is where a panel
-        // with no anchor belongs.
-        if placement == .hiddenByMenuBarSettings {
+        if placement.panelHangsFromTheBatteries {
+            panel?.show(relativeTo: button)
+        } else {
             panel?.showUnanchored(from: button)
-            return
         }
-        panel?.show(relativeTo: button)
     }
 
     public func togglePanel() {
