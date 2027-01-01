@@ -3,7 +3,7 @@ import { rules } from "./walls-deck.mjs";
 import { window } from "./walls-views.mjs";
 
 // The walls of the parts of the panel, each in a folder of app/views/panel/: what the panel's content says, the list, a card,
-// the questions and the footer, and where the panel's window stands. walls.mjs takes these rows beside its own. What stands in
+// the questions and the footer, and the rules of the panel's window. walls.mjs takes these rows beside its own. What stands in
 // them is what each part decides, as values with no view, and the views that draw it.
 
 // Each folder holds values and the views that draw them, and the two come by the time in different ways.
@@ -36,7 +36,7 @@ export const panel = [
   {
     folder: "app/views/panel/place/",
     imports: ["CoreGraphics"],
-    importFix: "Where the panel's window stands is a value, worked out from the batteries' button and the room on the screen, in the geometry of CoreGraphics. What the answer does to the Mac is in app/views/signin/mac/.",
-    calls: rules("Where the panel's window stands").map((rule) => ({ ...rule, fix: placeFixes.get(rule.call) ?? rule.fix })),
+    importFix: "Where the panel's window stands is a value, worked out from the batteries' button and the room on the screen, in the geometry of CoreGraphics. So is what a click or a key is to the open panel, worked out from what it is and whose window it is for. What the answers do to the Mac is in app/views/signin/mac/ and the panel's monitor.",
+    calls: rules("A rule of the panel's window").map((rule) => ({ ...rule, fix: placeFixes.get(rule.call) ?? rule.fix })),
   },
 ];
