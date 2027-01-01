@@ -33,7 +33,7 @@ import AppKit
     /// Ends either watch.
     var stopWatching: (Any) -> Void
     /// Where the pointer is on the screen, in points, with the origin at the bottom left of the primary screen. The panel's list asks it.
-    var pointer: () -> CGPoint
+    var pointer: @MainActor () -> CGPoint
 
     public static var live: PanelMac {
         PanelMac(

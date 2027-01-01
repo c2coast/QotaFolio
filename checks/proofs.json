@@ -50,7 +50,7 @@
     },
     {
       "changed": "Where a sign-in shows, and what the panel and Settings call when it comes, moves and goes",
-      "paths": ["app/views/panel/window/", "Sources/QotaFolioKit/Settings/SettingsView.swift", "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift", "app/views/signin/", "app/views/accessibility/", "app/views/surface/", "app/accounts/lifecycle/", "app/views/panel/content/", "tools/signin-places"],
+      "paths": ["app/views/panel/window/", "app/views/panel/place/", "Sources/QotaFolioKit/Settings/SettingsView.swift", "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift", "app/views/signin/", "app/views/accessibility/", "app/views/surface/", "app/accounts/lifecycle/", "app/views/panel/content/", "tools/signin-places"],
       "proof": "Run `tools/signin-places <folder>` on the commit before the change and into a second folder on the change. Nothing shows on screen. It writes what the app calls in each scenario, and in those named `accounts-` and `open-panel-` what the menus hold and what VoiceOver finds, and keeps no record of its own: `diff -r` of the two folders names nothing, or only what the change is about. Its head says what its files leave out and what stands in."
     },
     {

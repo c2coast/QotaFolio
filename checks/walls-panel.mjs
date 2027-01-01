@@ -48,4 +48,13 @@ export const panel = [
     importFix: "The panel's window is AppKit's, its root is a SwiftUI view that it hosts, and its controller watches the step of a sign-in through Observation. What it does to the Mac is a function of PanelMac, which tools/signin-places replaces. Where the window stands and what a click or a key is to it are values in app/views/panel/place/. It needs nothing else.",
     calls: drawn("The panel's window"),
   },
+  {
+    folder: "app/views/panel/window/PanelMac.swift",
+    imports: ["AppKit"],
+    importFix: "What the panel does to the Mac is a call of AppKit's, and tools/signin-places replaces the functions that make it. It needs nothing else.",
+    calls: [
+      ...drawn("What the panel does to the Mac"),
+      { call: "the step of a sign-in", pattern: /\bactiveFlow\b|\bAccountFlowPhase\b/g, fix: "What is here carries out and decides nothing about a sign-in. The rules in app/views/signin/place/ say what to do, and MenuBarPanelController reads the step and calls the functions." },
+    ],
+  },
 ];

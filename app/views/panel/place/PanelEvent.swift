@@ -10,7 +10,7 @@ nonisolated enum PanelEvent: Equatable, Sendable {
     case key(code: UInt16)
 
     /// Where the event is, by the window it is for.
-    enum Place: Equatable, Sendable, CaseIterable {
+    enum Place: Equatable, Sendable {
         /// The panel, or a window that hangs from it.
         case panel
         /// The batteries' button.
