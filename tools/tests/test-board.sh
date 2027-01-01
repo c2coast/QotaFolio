@@ -91,7 +91,7 @@ say $shut "the process that plays a script may open no file and start no program
 
 expect locale.js 0 "**3 agents**"
 expect large.js 1 "more than 4 MB"
-expect brace.js 0 "the script does not parse"
+expect brace.txt 0 "the script does not parse"
 expect ctor.js 0 "Function by a constructor: undefined; process: undefined"
 expect this.js 0 "holds 0 names, process undefined, module door undefined"
 expect deep.js 0 "Maximum call stack size exceeded"

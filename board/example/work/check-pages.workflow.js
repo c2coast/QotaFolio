@@ -19,4 +19,4 @@ const found = await pipeline(
     agent(`Is this a fault of the page of ${branch}? Line ${fault.line}: ${fault.says}`, { label: `confirm:${branch}`, phase: 'Confirm', model: 'sonnet', effort: 'low', schema: VERDICT })
       .then(verdict => verdict.real ? fault : null))),
 )
-return found.flat().filter(Boolean)
+for (const fault of found.flat().filter(Boolean)) log(`Line ${fault.line}: ${fault.says}`)
