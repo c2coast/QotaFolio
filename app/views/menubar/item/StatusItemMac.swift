@@ -39,8 +39,6 @@ import AppKit
         var setMenu: (NSMenu?) -> Void
         /// Presses the button, which opens the menu that hangs on the item, on the screen.
         var openMenu: () -> Void
-        /// The frame of the button's window on the screen, or nil where macOS has made none.
-        var windowFrame: () -> NSRect?
         /// Gives the item's place in the menu bar back.
         var giveBack: () -> Void
     }
@@ -56,7 +54,6 @@ import AppKit
                     setWidth: { item.length = $0 },
                     setMenu: { item.menu = $0 },
                     openMenu: { item.button?.performClick(nil) },
-                    windowFrame: { item.button?.window?.frame },
                     giveBack: { NSStatusBar.system.removeStatusItem(item) })
             },
             lastEvent: { NSApp.currentEvent },

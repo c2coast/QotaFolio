@@ -69,7 +69,6 @@ import Kit
                     setWidth: { [record] in record.call("item.setWidth(\($0))") },
                     setMenu: { [record] in record.call("item.setMenu(\($0.map { "the menu of \($0.items.map(\.title))" } ?? "none"))") },
                     openMenu: { [record] in record.call("item.openMenu(), which in the app opens the menu on the screen") },
-                    windowFrame: { [unowned self] in window?.frame },
                     giveBack: { [record] in record.call("item.giveBack()") })
             },
             lastEvent: { [unowned self] in lastEvent },

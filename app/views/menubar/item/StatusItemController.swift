@@ -11,8 +11,8 @@ import OSLog
     @ObservationIgnored private let store: any AccountsStoring
     @ObservationIgnored private let visibility: any AccountVisibilityControlling
     @ObservationIgnored private let surface: AppKitStatusItemSurface
-    /// Which quantity the batteries are drawn to. Nil is the default one, `StripShows.standard`.
-    @ObservationIgnored private let stripShows: StripPreferences?
+    /// Which quantity the batteries are drawn to.
+    @ObservationIgnored private let stripShows: StripPreferences
 
     /// Whether macOS actually put the batteries on the menu bar.
     ///
@@ -34,7 +34,7 @@ import OSLog
         store: any AccountsStoring,
         visibility: any AccountVisibilityControlling,
         surface: AppKitStatusItemSurface,
-        stripShows: StripPreferences? = nil
+        stripShows: StripPreferences
     ) {
         self.catalog = catalog
         self.store = store
@@ -77,8 +77,6 @@ import OSLog
         guard !isRemoved else { return }
         isRemoved = true
         cancelWake()
-        surface.panel = nil
-        surface.onPlacementChange = nil
         surface.remove(forgettingPlace: forgettingPlace)
     }
 
@@ -93,7 +91,7 @@ import OSLog
             _ = catalog.loadState
             _ = store.readings
             _ = store.askings
-            _ = stripShows?.shows
+            _ = stripShows.shows
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, !self.isRemoved else { return }
@@ -112,7 +110,7 @@ import OSLog
         let visibleAccounts = projectedVisibleAccounts(catalog.accounts, using: visibility)
         let strip = Strip(
             of: catalog.loadState, accounts: catalog.accounts, visible: visibleAccounts,
-            readings: store.readings, askings: store.askings, shows: stripShows?.shows ?? .standard,
+            readings: store.readings, askings: store.askings, shows: stripShows.shows,
             words: TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
         )
         surface.show(strip)

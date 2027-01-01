@@ -17,7 +17,6 @@ import Kit
     /// The strip that the item last drew, and the look of the bar that it drew it for.
     public private(set) var strip: Strip?
     private var look: MenuBarAppearance?
-    private var isRemoved = false
     private var placementSettleWait: Any?
     /// Called when the answer to `placement` may have changed, which is when the item's window has come, moved or taken another
     /// size and then held still, and never on a schedule this app controls.
@@ -88,7 +87,7 @@ import Kit
     /// Whether macOS actually put the item on the bar. It is read from the item's window, which does not exist until macOS has made
     /// it, after the item has drawn its first strip.
     var placement: MenuBarPlacement {
-        menuBarPlacement(ofStatusItemWindowFrame: statusItem.windowFrame())
+        menuBarPlacement(ofStatusItemWindowFrame: statusItem.button()?.window?.frame)
     }
 
     /// Where the batteries are on screen, in screen coordinates, once macOS has placed the item.
@@ -101,7 +100,7 @@ import Kit
 
     /// The window frame `placement` was read from, for the one log line that records it.
     var placementDescription: String {
-        guard let frame = statusItem.windowFrame() else { return "absent" }
+        guard let frame = statusItem.button()?.window?.frame else { return "absent" }
         return "origin (\(frame.origin.x), \(frame.origin.y)) size \(frame.width) x \(frame.height)"
     }
 
@@ -115,7 +114,7 @@ import Kit
     /// Draws the strip that the item holds as the bar looks now. The Mac's notices of another look and of another accessibility
     /// setting come here, and each draws, because the picture depends on two of those settings too.
     private func draw() {
-        guard let strip, !isRemoved else { return }
+        guard let strip else { return }
         let look = currentAppearance
         self.look = look
         guard let button = statusItem.button() else { return }
@@ -156,12 +155,12 @@ import Kit
     /// Ends every notice and wait of the item's, and gives its place in the menu bar back. macOS keeps the place for the next launch
     /// unless it is to be forgotten. The controller calls this, once.
     func remove(forgettingPlace: Bool) {
-        isRemoved = true
+        panel = nil
+        onPlacementChange = nil
         appearanceProbe.onAppearanceChange = nil
         appearanceProbe.onWindowChange = nil
         placementSettleWait.map(mac.endWait)
         placementSettleWait = nil
-        onPlacementChange = nil
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         if forgettingPlace { statusItem.setName(nil) }
@@ -194,7 +193,6 @@ import Kit
     /// and sized afterwards, so the first frame answers nothing. These two notifications are
     /// the moments the answer can change, and there is no third.
     private func watchPlacement() {
-        guard !isRemoved else { return }
         let center = NotificationCenter.default
         center.removeObserver(self, name: NSWindow.didMoveNotification, object: nil)
         center.removeObserver(self, name: NSWindow.didResizeNotification, object: nil)
@@ -224,7 +222,6 @@ import Kit
 
     @objc private func placementSettled() {
         placementSettleWait = nil
-        guard !isRemoved else { return }
         onPlacementChange?()
     }
 }
