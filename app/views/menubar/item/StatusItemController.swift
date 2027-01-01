@@ -3,6 +3,9 @@ import Kit
 import Observation
 import OSLog
 
+/// When the batteries in the menu bar are made again, and from what: it makes the strip from what the app holds, at each change of
+/// that, as the panel opens and when the strip's words stop being true. It says whether macOS put the batteries on the bar, and it
+/// opens the panel where no click does. `AppKitStatusItemSurface` draws the strip.
 @MainActor @Observable public final class StatusItemController {
     @ObservationIgnored private let catalog: any AccountCataloging
     @ObservationIgnored private let store: any AccountsStoring

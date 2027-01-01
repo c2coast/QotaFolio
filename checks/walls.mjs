@@ -103,11 +103,17 @@ export const walls = [
   {
     folder: "app/views/menubar/",
     imports: ["AppKit", "CoreGraphics", "Foundation", "Kit"],
-    importFix: "The menu bar's strip draws Kit's value in the design values, from what the app holds, which comes as Kit's accounts and plain values. Beside it stand the decisions of the menu bar's item as values: whether macOS put it on the bar, where the panel then opens, which click is which and when the strip's words stop being true. What the item does to the Mac is in app/views/menubar/item/.",
+    importFix: "The menu bar's strip draws Kit's value in the design values, from what the app holds, which comes as Kit's accounts and plain values. Beside it stand the decisions of the menu bar's item as values: whether macOS put it on the bar, where the panel then opens, which click is which and when the strip's words stop being true. The item itself is in app/views/menubar/item/.",
     calls: pure("The menu bar's strip"),
   },
   {
     folder: "app/views/menubar/item/",
+    imports: ["AppKit", "Foundation", "Kit", "Observation", "OSLog"],
+    importFix: "The menu bar's item is a button of AppKit's. Its controller makes the strip again when Observation says that what the app holds is another one, in Kit's words of a time, and writes into the Mac's log where macOS put the item. What the item does to the Mac is a function of StatusItemMac, which tools/signin-places replaces, and what it decides is a value in app/views/menubar/. It needs nothing else.",
+    calls: pure("The menu bar's item"),
+  },
+  {
+    folder: "app/views/menubar/item/StatusItemMac.swift",
     imports: ["AppKit"],
     importFix: "What the menu bar's item does to the Mac is a call of AppKit's, and tools/signin-places replaces the functions that make it. What the item decides is a value in app/views/menubar/. It needs nothing else.",
     calls: pure("What the menu bar's item does to the Mac"),

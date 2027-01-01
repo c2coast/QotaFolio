@@ -1,12 +1,14 @@
 import AppKit
 import Kit
 
-
+/// QotaFolio's item in the menu bar, as it draws the batteries, hears the clicks on them and follows where macOS puts it.
+/// `StatusItemController` makes the strip that it draws. What it does to the Mac is the functions of `StatusItemMac`, and what
+/// a click or a frame means is a value in app/views/menubar/.
 @MainActor public final class AppKitStatusItemSurface: NSObject, StatusItemSurface, NSMenuDelegate {
     /// What the item does to the Mac. The bench of `tools/signin-places` hands in its own.
-    internal let mac: StatusItemMac
-    internal let statusItem: StatusItemMac.Item
-    internal var rightClickMenu: NSMenu?
+    private let mac: StatusItemMac
+    private let statusItem: StatusItemMac.Item
+    private let rightClickMenu: NSMenu?
     public weak var panel: MenuBarPanelController?
 
     private let renderer: StatusStripRenderer
@@ -145,8 +147,20 @@ import Kit
         statusItem.giveBack()
     }
 
-    @objc func statusButtonClicked(_ sender: NSStatusBarButton) {
-        handleStatusButtonClick(sender)
+    @objc private func statusButtonClicked(_ sender: NSStatusBarButton) {
+        let click = StatusItemClick(mac.lastEvent().map { ($0.type, $0.modifierFlags) })
+        guard click == .menu, let menu = rightClickMenu else {
+            panel?.togglePanel(relativeTo: sender)
+            return
+        }
+
+        menu.delegate = self
+        statusItem.setMenu(menu)
+        statusItem.openMenu()
+    }
+
+    public func menuDidClose(_ menu: NSMenu) {
+        statusItem.setMenu(nil)
     }
 
     @objc private func accessibilityDisplayOptionsChanged(_ notification: Notification) {
