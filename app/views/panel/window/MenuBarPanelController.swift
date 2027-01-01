@@ -2,75 +2,29 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Forwards the panel's AppKit window callbacks to its controller.
-///
-/// `MenuBarPanelController` is generic, and a generic Swift class cannot expose `@objc` members, so
-/// the window delegate has to be this small non-generic object. It owns no resource: the controller
-/// holds it, `NSWindow.delegate` is weak, and the callback captures the controller weakly.
-@MainActor final class PanelWindowObserver: NSObject, NSWindowDelegate {
-    var onPanelWindowChanged: (() -> Void)?
-
-    func windowDidResignKey(_ notification: Notification) {
-        onPanelWindowChanged?()
-    }
-
-    func windowDidChangeOcclusionState(_ notification: Notification) {
-        onPanelWindowChanged?()
-    }
-}
-
-/// Watches the add flow's phase on the controller's behalf.
-///
-/// `MenuBarPanelController` is generic, and `withObservationTracking`'s change handler is
-/// `@Sendable`, so a capture of the controller drags `Content.Type` across an isolation boundary
-/// and does not compile. This small non-generic object does the watching and hands the edge back —
-/// the same shape as `PanelWindowObserver` above, for the same kind of reason. Re-arming after
-/// every change is how `StatusItemController` observes the catalog: a registration fires once.
-@MainActor final class PanelFlowObserver {
-    private let addFlow: any AddFlowPresenting
-    var onFlowPhaseChanged: (() -> Void)?
-
-    init(addFlow: any AddFlowPresenting) {
-        self.addFlow = addFlow
-    }
-
-    func arm() {
-        withObservationTracking {
-            _ = addFlow.activeFlow
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.onFlowPhaseChanged?()
-                self.arm()
-            }
-        }
-    }
-}
-
-@MainActor public final class MenuBarPanelController<Content: View>: PanelToggling {
-    private let catalog: any AccountCataloging
+/// Owns the panel's window: shows it, puts it away, and carries out what each way out of it and each step of a sign-in comes to.
+@MainActor public final class MenuBarPanelController: NSObject, NSWindowDelegate {
     private let store: any AccountsStoring
     private let addFlow: any AddFlowPresenting
-    private let cardDensity: CardDensityChoice
     private let onPanelShown: @MainActor () -> Void
-    private let openSettingsAction: OpenSettings
-    private let quitAction: QuitApp
-    private let contentFactory: @MainActor (
-        any AccountCataloging,
-        any AccountsStoring,
-        any AddFlowPresenting
-    ) -> Content
+    /// Makes the panel's SwiftUI host, on the panel's first showing. The panel keeps it from then on: `contentViewController` is
+    /// set once, in `present`, and nothing clears it.
+    ///
+    /// The initializer writes it, where the type of the panel's content is known. It is handed this controller at the call and
+    /// holds none, because this controller holds it.
+    private let makeHostingController: @MainActor (MenuBarPanelController) -> NSViewController
 
     /// What the panel does to the Mac. This class calls it in its order, and the rules in `app/views/signin/place/` decide
     /// what a sign-in moves.
     private let mac: PanelMac
     private let panel = MenuBarPanel()
     private let monitor: PanelDismissalMonitor
-    private let panelObserver = PanelWindowObserver()
     private weak var anchorButton: NSStatusBarButton?
 
-    /// The flow's other surface. Weak: the composition root owns both objects, and the Settings
+    /// The flow's other surface, which Settings' presenter installs. Weak: the composition root owns both objects, and the
     /// presenter already holds this controller weakly from its side.
+    ///
+    /// nil until it does. A panel with no second surface presents every flow itself.
     public weak var settingsAddFlowSurface: (any SettingsAddFlowPresenting)?
 
     /// The status button the panel was last shown from, kept after the panel leaves the screen.
@@ -115,9 +69,8 @@ import SwiftUI
 
     /// What moves when the step of the sign-in changes. It keeps the step this controller last saw.
     private var moves: SignInMoves
-    private let flowObserver: PanelFlowObserver
 
-    public init(
+    public init<Content: View>(
         catalog: any AccountCataloging,
         store: any AccountsStoring,
         addFlow: any AddFlowPresenting,
@@ -133,31 +86,36 @@ import SwiftUI
             any AddFlowPresenting
         ) -> Content
     ) {
-        self.catalog = catalog
         self.store = store
         self.addFlow = addFlow
-        self.cardDensity = cardDensity
         self.mac = mac
         self.menuBarPlacement = menuBarPlacement
         self.monitor = PanelDismissalMonitor(mac: mac)
         self.onPanelShown = onPanelShown
-        self.openSettingsAction = openSettings
-        self.quitAction = quit
-        self.contentFactory = content
         self.moves = SignInMoves(from: addFlow.activeFlow)
-        self.flowObserver = PanelFlowObserver(addFlow: addFlow)
-        // `NSWindow.delegate` is a weak reference and the observer is owned here, so this
-        // observation owns no resource and needs no teardown. It is how the controller learns that
-        // AppKit removed the panel by itself.
-        panelObserver.onPanelWindowChanged = { [weak self] in
-            self?.disarmDismissalMonitorIfPanelLeftScreen()
+        self.makeHostingController = { controller in
+            NSHostingController(rootView: PanelRoot(
+                catalog: catalog,
+                store: store,
+                addFlow: addFlow,
+                accountPrompt: controller.accountPrompt,
+                heardStep: controller.heardStep,
+                cardDensity: cardDensity,
+                ceiling: controller.ceiling,
+                openSettings: openSettings,
+                quit: quit,
+                pointer: controller.mac.pointer,
+                settingsAddFlowSurface: { [weak controller] in
+                    controller?.settingsAddFlowSurface
+                },
+                content: content
+            ))
         }
-        panel.delegate = panelObserver
-
-        flowObserver.onFlowPhaseChanged = { [weak self] in
-            self?.flowPhaseDidChange()
-        }
-        flowObserver.arm()
+        super.init()
+        // `NSWindow.delegate` is a weak reference, so this observation owns no resource and needs
+        // no teardown. It is how the controller learns that AppKit removed the panel by itself.
+        panel.delegate = self
+        watchFlowPhase()
     }
 
     public var isPanelShown: Bool {
@@ -186,6 +144,12 @@ import SwiftUI
         heOpens(from: button, anchoredToTheButton: true)
     }
 
+    /// Shows the panel without hanging it off the button's frame.
+    ///
+    /// For the one case where that frame is not a place on screen: macOS 26 refuses a status
+    /// item behind "Allow in the Menu Bar" by handing the app a proxy window with a nonsense
+    /// frame. The button is still passed, because the panel takes its highlight and its
+    /// dismissal monitor from it — only the position is unavailable.
     public func showUnanchored(from button: NSStatusBarButton) {
         heOpens(from: button, anchoredToTheButton: false)
     }
@@ -223,7 +187,7 @@ import SwiftUI
             // glass's own shadow, and it costs the material the bleed its own edge needs. The cut
             // of the panel's contents to the slab's outline is done in `PanelRoot`, where the
             // outline is.
-            panel.contentViewController = makeHostingController()
+            panel.contentViewController = makeHostingController(self)
         }
 
         mac.place(panel, anchoredToTheButton ? button : nil, ceiling, menuBarPlacement().showsRowInPanel)
@@ -239,34 +203,6 @@ import SwiftUI
         } else {
             mac.showWithoutKeyboard(panel)
         }
-    }
-
-    /// The panel's SwiftUI host, built on the panel's first showing. The panel keeps it from then
-    /// on: `contentViewController` is set once, in `present`, and nothing clears it.
-    ///
-    /// A method and not a `lazy var`, because of where `Content`'s conformance to `View` is used.
-    /// `Content` is generic, so that conformance may be isolated to an actor, and Swift 6.4 lets
-    /// such a conformance pass only into code isolated the same way (`IsolatedConformances`).
-    /// `PanelRoot`'s initializer is main-actor code. A stored property's initial value is not
-    /// checked as main-actor code, even in this main-actor class; a method of this class is.
-    private func makeHostingController() -> NSHostingController<PanelRoot<Content>> {
-        let root = PanelRoot(
-            catalog: catalog,
-            store: store,
-            addFlow: addFlow,
-            accountPrompt: accountPrompt,
-            heardStep: heardStep,
-            cardDensity: cardDensity,
-            ceiling: ceiling,
-            openSettings: openSettingsAction,
-            quit: quitAction,
-            pointer: mac.pointer,
-            settingsAddFlowSurface: { [weak self] in
-                self?.settingsAddFlowSurface
-            },
-            content: contentFactory
-        )
-        return NSHostingController(rootView: root)
     }
 
     public func hide(reason: PanelDismissReason) {
@@ -289,6 +225,20 @@ import SwiftUI
         case .cancelsSignIn: addFlow.cancelActiveFlow()
         case .dropsQuestion: accountPrompt.clear()
         case .closesPanel: hide(reason: .escape)
+        }
+    }
+
+    /// Watches the step of the sign-in. A registration fires once, so it is set again after every change, which is how
+    /// `StatusItemController` observes the catalog.
+    private func watchFlowPhase() {
+        withObservationTracking {
+            _ = addFlow.activeFlow
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.flowPhaseDidChange()
+                self.watchFlowPhase()
+            }
         }
     }
 
@@ -320,6 +270,14 @@ import SwiftUI
     private func disarmDismissalMonitor() {
         monitor.stop()
         dismissalMonitorIsArmed = false
+    }
+
+    public func windowDidResignKey(_ notification: Notification) {
+        disarmDismissalMonitorIfPanelLeftScreen()
+    }
+
+    public func windowDidChangeOcclusionState(_ notification: Notification) {
+        disarmDismissalMonitorIfPanelLeftScreen()
     }
 
     /// Lets go of the panel if macOS has taken it off the screen.

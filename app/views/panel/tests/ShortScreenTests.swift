@@ -15,17 +15,15 @@ import Testing
         (551, 551), (704, 704), (705, 704), (2000, 704), (160, 160), (159, 160), (-40, 160.0),
     ])
     func slab(room: Double, height: Double) {
-        let ceiling = SlabCeiling()
-        #expect(ceiling.height == 704)
-        #expect(ceiling.fit(room: room, underTheRow: false) == height && ceiling.height == height)
+        #expect(SlabCeiling().height == 704)
+        #expect(PanelLayout.slabHeight(room: room, underTheRow: false) == height)
     }
 
     @Test("Where the row about hidden batteries shows, the slab may take all of the room, and never less than 160", arguments: [
         (551, 551), (705, 705), (786, 786), (2000, 2000), (159, 160), (-40, 160.0),
     ])
     func slabUnderTheRow(room: Double, height: Double) {
-        let ceiling = SlabCeiling()
-        #expect(ceiling.fit(room: room, underTheRow: true) == height && ceiling.height == height)
+        #expect(PanelLayout.slabHeight(room: room, underTheRow: true) == height)
     }
 
     /// Under 81 points of row a slab of 786 has 705 left, a point more than the list takes, and one of 740 has 659. A slab of 704

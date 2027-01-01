@@ -12,7 +12,7 @@ import OSLog
     /// Which quantity the batteries are drawn to. Nil is the default one, `StripShows.standard`.
     @ObservationIgnored private let stripShows: StripPreferences?
 
-    @ObservationIgnored public weak var panel: (any PanelToggling)? {
+    @ObservationIgnored public weak var panel: MenuBarPanelController? {
         didSet { surface.panel = panel }
     }
 

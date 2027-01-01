@@ -1,7 +1,8 @@
 import AppKit
 
-/// Watches the clicks and keys for as long as the panel is open, and says which of them is a way out of it. What each does is
-/// the controller's.
+/// Watches the clicks and keys for as long as the panel is open, and tells the controller which of them is a way out of it. Every
+/// click in another app is one, without asking `PanelEvent`. Of what QotaFolio itself gets, `PanelEvent` says which is. What each
+/// does is the controller's.
 @MainActor final class PanelDismissalMonitor {
     private weak var panel: NSPanel?
     private weak var statusButton: NSStatusBarButton?
@@ -81,34 +82,25 @@ import AppKit
         return false
     }
 
-    private func handleLocal(_ event: NSEvent) -> NSEvent? {
-        if event.type == .keyDown, event.keyCode == 53 {
-            // Escape is taken only for the panel's own tree. Taking it for the whole
-            // application swallows the key in Settings, in Settings' sheets, and in every text
-            // field of every other window this app will ever have, for as long as the panel
-            // happens to be open.
-            guard isPanelDescendant(event.window) else { return event }
-            escape?()
-            return nil
-        }
-
-        // The panel's window is much larger than the glass, and none of the rest of it is the
-        // panel's to answer for: the window server hands a window only the clicks that land on a
-        // pixel it drew, and the glass's shadow is the compositor's rather than the window's.
-        // Measured on the open panel — one point outside the slab's edge, and inside its corner
-        // curve, the click goes straight through to whatever is behind. So a click beside the
-        // panel is a click elsewhere, and it arrives below as one.
-        if isPanelDescendant(event.window) {
-            return event
-        }
-
+    /// Where an event is. The button's window is wider than the button, so the point counts and not the window alone.
+    private func place(of event: NSEvent) -> PanelEvent.Place {
+        if isPanelDescendant(event.window) { return .panel }
         if let statusButton,
            event.window === statusButton.window,
            statusButton.bounds.contains(statusButton.convert(event.locationInWindow, from: nil)) {
-            return event
+            return .batteries
         }
+        return .elsewhere
+    }
 
-        dismiss?(.outsideLocalClick)
-        return event
+    private func handleLocal(_ event: NSEvent) -> NSEvent? {
+        let what: PanelEvent = event.type == .keyDown ? .key(code: event.keyCode) : .click
+        let answer = what.answer(in: place(of: event))
+        switch answer.tells {
+        case .escape: escape?()
+        case .clickInAnotherWindow: dismiss?(.outsideLocalClick)
+        case nil: break
+        }
+        return answer.reachesItsWindow ? event : nil
     }
 }

@@ -43,7 +43,7 @@ import Testing
     /// Shows the panel where the slab has this much room, as the app does: the content hears how high the slab may be, and then
     /// the window is set to `window` points and laid out, in the same turn.
     func show(room: Double, window: Double) {
-        _ = ceiling.fit(room: room, underTheRow: hiddenBatteries)
+        ceiling.take(PanelLayout.slabHeight(room: room, underTheRow: hiddenBatteries))
         host.frame = CGRect(x: 0, y: 0, width: 472, height: window)
         host.layoutSubtreeIfNeeded()
     }

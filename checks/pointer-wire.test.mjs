@@ -2,7 +2,7 @@
 // (app/views/panel/list/KeyboardRing.swift). A card that scrolls or grows under a pointer that lies still is no return,
 // so the list asks where the pointer is: at each arrow key, at Return or Space, and as the pointer comes over a card.
 // The place comes from the Mac: PanelMac reads it, the panel's controller hands it to the root, the root sets it in the
-// environment, and the list calls it there.
+// environment, and the list takes it from there and calls it.
 //
 // Of these links the Swift tests hold one, the root's hand to the content (PanelHandedTests). The rules of the ring are
 // tested on places that a test writes (app/views/panel/tests/), and no tool brings a key or the pointer to the list. With
@@ -10,9 +10,9 @@
 // under a pointer that lies still. So this rule reads the wires where they are laid.
 import { wiring } from "./wiring.mjs";
 
-const MAC = "app/views/signin/mac/PanelMac.swift";
-const CONTROLLER = "Sources/QotaFolioKit/Panel/MenuBarPanelController.swift";
-const ROOT = "Sources/QotaFolioKit/Panel/PanelEnvironment.swift";
+const MAC = "app/views/panel/window/PanelMac.swift";
+const CONTROLLER = "app/views/panel/window/MenuBarPanelController.swift";
+const ROOT = "app/views/panel/window/PanelRoot.swift";
 const LIST = "app/views/panel/list/AccountListView.swift";
 
 wiring({
@@ -28,8 +28,8 @@ wiring({
     },
     {
       path: CONTROLLER,
-      within: "private func makeHostingController() -> NSHostingController<PanelRoot<Content>>",
-      needs: "pointer: mac.pointer",
+      within: "self.makeHostingController =",
+      needs: "pointer: controller.mac.pointer",
       fix: "Hand PanelRoot the pointer of the Mac that this controller was given.",
     },
     {
@@ -37,6 +37,12 @@ wiring({
       within: "public var body: some View",
       needs: ".environment(\\.pointerOnScreen, pointer)",
       fix: "Hand the root's pointer to the views in the panel.",
+    },
+    {
+      path: LIST,
+      within: "struct AccountListView: View",
+      needs: "@Environment(\\.pointerOnScreen) private var pointer",
+      fix: "Take the pointer that the panel hands over, or the list takes it for one that lies still.",
     },
     {
       path: LIST,

@@ -36,7 +36,7 @@ import Synchronization
     let batteriesAre = SetPlacement()
     /// The person's choice of light or dark, on Settings.
     let appearance: AppearancePreferences
-    private(set) var controller: MenuBarPanelController<AnyView>!
+    private(set) var controller: MenuBarPanelController!
     private(set) var presenter: SettingsWindowPresenter!
 
     // What the Mac holds, as the calls leave it.

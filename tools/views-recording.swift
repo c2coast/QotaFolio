@@ -182,7 +182,7 @@ final class HeldPollClock: PollClock {
     let placement = MenuBarPlacement.placed
     let placementDescription = "none"
     var onPlacementChange: (() -> Void)?
-    var panel: (any PanelToggling)?
+    var panel: MenuBarPanelController?
     init(_ appearance: MenuBarAppearance) { currentAppearance = appearance }
     func apply(_ strip: Strip, appearance: MenuBarAppearance) {}
     func showPanel() {}

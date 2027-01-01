@@ -9,7 +9,7 @@
     /// Called when the answer to `placement` may have changed — which is when the item's
     /// window arrives, and never on a schedule this app controls.
     var onPlacementChange: (() -> Void)? { get set }
-    var panel: (any PanelToggling)? { get set }
+    var panel: MenuBarPanelController? { get set }
 
     func showPanel()
     /// The keyboard's click: shows the panel, or puts it away if it is up.

@@ -11,9 +11,9 @@
 import { wiring } from "./wiring.mjs";
 
 const VIEW = "app/views/signin/steps/AddFlowView.swift";
-const ROOT = "Sources/QotaFolioKit/Panel/PanelEnvironment.swift";
+const ROOT = "app/views/panel/window/PanelRoot.swift";
 const PRESENTER = "Sources/QotaFolioKit/Settings/SettingsWindowPresenter.swift";
-const CONTROLLER = "Sources/QotaFolioKit/Panel/MenuBarPanelController.swift";
+const CONTROLLER = "app/views/panel/window/MenuBarPanelController.swift";
 
 wiring({
   name: "the panel knows which failure he has heard",
@@ -46,8 +46,8 @@ wiring({
     },
     {
       path: CONTROLLER,
-      within: "private func makeHostingController() -> NSHostingController<PanelRoot<Content>>",
-      needs: "heardStep: heardStep",
+      within: "self.makeHostingController =",
+      needs: "heardStep: controller.heardStep",
       fix: "Hand PanelRoot the object that this controller reads.",
     },
     {

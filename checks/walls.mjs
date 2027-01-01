@@ -2,7 +2,7 @@ import { present, pure } from "./pure.mjs";
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
 import { install } from "./walls-install.mjs";
-import { panel } from "./walls-panel.mjs";
+import { drawn, panel } from "./walls-panel.mjs";
 import { providers, signins } from "./walls-providers.mjs";
 import { settings } from "./walls-settings.mjs";
 import { signin } from "./walls-signin.mjs";
@@ -72,12 +72,12 @@ export const walls = [
     folder: "app/views/panel/",
     imports: ["Foundation", "Graph", "Kit", "SwiftUI"],
     importFix: "The panel's views lay out Kit's value in the design values, and word nothing: the panel's card hands them the value.",
-    calls: pure("The panel's views"),
+    calls: drawn("What the panel draws"),
   },
   {
     folder: "app/views/panel/tests/",
     imports: ["Health", "Kit", "QotaFolioKit", "SwiftUI", "Testing"],
-    importFix: "The panel's tests ask its values on cases worked by hand: what a card, the footer and the questions show, what the panel says, when and where the list scrolls, what the keys do, how the cards part and move, how wide a card's columns are and how high the slab may be. They lay out the list, the row about hidden batteries and the whole panel with no window: on made-up accounts or on none, with first steps made from Health's facts, and with its preferences in a file of the test's own in the temporary folder. They need nothing else.",
+    importFix: "The panel's tests ask its values on cases worked by hand: what a card, the footer and the questions show, what the panel says, when and where the list scrolls, what the keys do, how the cards part and move, how wide a card's columns are, how high the slab may be, where the window stands and what a click or a key is to it. They lay out the list, the row about hidden batteries and the whole panel with no window: on made-up accounts or on none, with first steps made from Health's facts, and with its preferences in a file of the test's own in the temporary folder. They need nothing else.",
     calls: [
       { call: "UserDefaults.standard", pattern: /UserDefaults\.standard\b|\.standard\b/g, fix: "A test of the panel never opens a real defaults domain. Make a suite of its own." },
     ],

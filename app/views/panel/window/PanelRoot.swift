@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// The root of everything the panel shows. It hands its content what the views in it read, holds it to the slab's height and
+/// draws the one slab of glass.
 public struct PanelRoot<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     private let catalog: any AccountCataloging
@@ -108,7 +110,7 @@ public struct PanelRoot<Content: View>: View {
             // The room the material's shadow falls into. The slab keeps its own width; the
             // window is wider by this on each side, so the slab lands where it always did. The
             // room below the slab is whatever the window has left, which is never less than
-            // `shadowRoom.bottom` — see `layoutPanel`.
+            // `shadowRoom.bottom` — see `PanelStand`.
             .padding(.horizontal, PanelLayout.shadowRoom.side)
             .padding(.top, PanelLayout.shadowRoom.top)
             // Pinned to the top of the window, which is taller than the glass whenever the
