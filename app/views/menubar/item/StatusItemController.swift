@@ -14,10 +14,6 @@ import OSLog
     /// Which quantity the batteries are drawn to. Nil is the default one, `StripShows.standard`.
     @ObservationIgnored private let stripShows: StripPreferences?
 
-    @ObservationIgnored public weak var panel: MenuBarPanelController? {
-        didSet { surface.panel = panel }
-    }
-
     /// Whether macOS actually put the batteries on the menu bar.
     ///
     /// Observed, because the panel draws the sentence that sends the user to System Settings →
@@ -25,13 +21,8 @@ import OSLog
     /// where macOS actually put the item.
     public private(set) var menuBarPlacement: MenuBarPlacement = .pending
 
-    /// The strip as the item last drew it.
-    public var strip: Strip? { lastStrip }
-    @ObservationIgnored private var lastStrip: Strip?
-    @ObservationIgnored private var lastAppearance: MenuBarAppearance?
     @ObservationIgnored private var resetWake: Any?
     @ObservationIgnored private var resetWakeDeadline: Date?
-    @ObservationIgnored private var observationRebuildScheduled = false
     @ObservationIgnored private var isRemoved = false
     @ObservationIgnored private let log = Logger(
         subsystem: AppIdentity.current.bundleID,
@@ -80,26 +71,19 @@ import OSLog
         surface.togglePanel()
     }
 
-    public func remove() {
+    /// Takes the batteries out of the menu bar, once, after which nothing that is heard does anything. A quit leaves their place to
+    /// macOS, which keeps it for the next launch. Uninstall has it forgotten.
+    public func remove(forgettingPlace: Bool) {
         guard !isRemoved else { return }
         isRemoved = true
         cancelWake()
         surface.panel = nil
         surface.onPlacementChange = nil
-        panel = nil
-        surface.remove()
+        surface.remove(forgettingPlace: forgettingPlace)
     }
 
-    public func clearSavedStateAndRemove() {
-        guard !isRemoved else { return }
-        isRemoved = true
-        cancelWake()
-        surface.panel = nil
-        surface.onPlacementChange = nil
-        panel = nil
-        surface.clearSavedStateAndRemove()
-    }
-
+    /// Watches what the strip is made from. A registration fires once, and it is set again only after the strip is made, so two
+    /// changes in one turn make it once.
     private func armObservation() {
         guard !isRemoved else { return }
 
@@ -112,11 +96,9 @@ import OSLog
             _ = stripShows?.shows
         } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self, !self.isRemoved, !self.observationRebuildScheduled else { return }
-                self.observationRebuildScheduled = true
+                guard let self, !self.isRemoved else { return }
                 await Task.yield()
                 guard !self.isRemoved else { return }
-                self.observationRebuildScheduled = false
                 self.rebuildStrip()
                 self.armObservation()
             }
@@ -133,13 +115,7 @@ import OSLog
             readings: store.readings, askings: store.askings, shows: stripShows?.shows ?? .standard,
             words: TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
         )
-        let appearance = surface.currentAppearance
-
-        if strip != lastStrip || appearance != lastAppearance {
-            surface.apply(strip, appearance: appearance)
-            lastStrip = strip
-            lastAppearance = appearance
-        }
+        surface.show(strip)
 
         reconcileWake(Strip.nextReset(of: visibleAccounts, readings: store.readings, after: now))
     }

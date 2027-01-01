@@ -224,7 +224,7 @@ final class ProductionAppRuntime {
                 .opening(through: browser)
             }
         )
-        statusItem.panel = panelController
+        statusSurface.panel = panelController
 
         // The keyboard's own click on the batteries, from any app.
         panelShortcut.activate { [weak statusItem] in
@@ -244,7 +244,7 @@ final class ProductionAppRuntime {
                     await catalog.drainPendingCommits()
                     await store.closeHistory()
                 },
-                removeStatusItem: { statusItem.clearSavedStateAndRemove() },
+                removeStatusItem: { statusItem.remove(forgettingPlace: true) },
                 quit: { requestApplicationTermination() }
             ),
             claudeHome: edges.claudeHome
@@ -297,8 +297,7 @@ final class ProductionAppRuntime {
         if let photography = edges.photography {
             panelController.takesKeyboardFocus = false
             runtime.photographer = Photographer(
-                options: photography, statusSurface: statusSurface, statusItem: statusItem,
-                settingsPresenter: settingsPresenter
+                options: photography, statusSurface: statusSurface, settingsPresenter: settingsPresenter
             )
         }
         #endif
@@ -438,7 +437,7 @@ final class ProductionAppRuntime {
 
         visibility.cancelObservation()
         updater?.stop()
-        statusItem.remove()
+        statusItem.remove(forgettingPlace: false)
     }
 
     private static func appVersion(bundle: Bundle = .main) -> String {

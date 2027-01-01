@@ -9,12 +9,14 @@ import Kit
     /// and for a wake.
     let mac: StatusItemMac
     private let statusItem: StatusItemMac.Item
-    private let rightClickMenu: NSMenu?
+    private let rightClickMenu: NSMenu
     public weak var panel: MenuBarPanelController?
 
     private let renderer: StatusStripRenderer
     private let appearanceProbe: EffectiveAppearanceProbe
-    private var lastStrip: Strip?
+    /// The strip that the item last drew, and the look of the bar that it drew it for.
+    public private(set) var strip: Strip?
+    private var look: MenuBarAppearance?
     private var isRemoved = false
     private var placementSettleWait: Any?
     /// Called when the answer to `placement` may have changed, which is when the item's window has come, moved or taken another
@@ -31,7 +33,7 @@ import Kit
     /// is twice the observed settling time and far below anything a person notices.
     static let placementSettleInterval: TimeInterval = 0.25
 
-    public init(rightClickMenu: NSMenu? = nil, mac: StatusItemMac) {
+    public init(rightClickMenu: NSMenu, mac: StatusItemMac) {
         self.mac = mac
         self.statusItem = mac.item()
         self.rightClickMenu = rightClickMenu
@@ -58,7 +60,7 @@ import Kit
             appearanceProbe.frame = button.bounds
             appearanceProbe.autoresizingMask = [.width, .height]
             appearanceProbe.onAppearanceChange = { [weak self] in
-                self?.refreshAppearance(invalidateCache: false)
+                self?.draw()
             }
             appearanceProbe.onWindowChange = { [weak self] in
                 self?.watchPlacement()
@@ -103,18 +105,26 @@ import Kit
         return "origin (\(frame.origin.x), \(frame.origin.y)) size \(frame.width) x \(frame.height)"
     }
 
-    func apply(_ strip: Strip, appearance: MenuBarAppearance) {
-        lastStrip = strip
-        guard let button = statusItem.button() else { return }
+    /// Draws the strip where it, or the look of the bar, is another one than the item last drew.
+    func show(_ strip: Strip) {
+        guard strip != self.strip || currentAppearance != look else { return }
+        self.strip = strip
+        draw()
+    }
 
-        let increaseContrast = mac.increasesContrast()
-        let differentiateWithoutColor = mac.differentiatesWithoutColour()
+    /// Draws the strip that the item holds as the bar looks now. The Mac's notices of another look and of another accessibility
+    /// setting come here, and each draws, because the picture depends on two of those settings too.
+    private func draw() {
+        guard let strip, !isRemoved else { return }
+        let look = currentAppearance
+        self.look = look
+        guard let button = statusItem.button() else { return }
 
         button.image = renderer.image(
             for: strip.batteries,
-            appearance: appearance,
-            increaseContrast: increaseContrast,
-            differentiateWithoutColor: differentiateWithoutColor
+            appearance: look,
+            increaseContrast: mac.increasesContrast(),
+            differentiateWithoutColor: mac.differentiatesWithoutColour()
         )
         button.imageScaling = .scaleNone
         statusItem.setWidth(StatusStripRenderer.itemLength(cellCount: strip.batteries.count))
@@ -143,26 +153,30 @@ import Kit
         showPanel()
     }
 
-    func remove() {
-        prepareForRemoval()
-        statusItem.giveBack()
-    }
-
-    func clearSavedStateAndRemove() {
-        prepareForRemoval()
-        statusItem.setName(nil)
+    /// Ends every notice and wait of the item's, and gives its place in the menu bar back. macOS keeps the place for the next launch
+    /// unless it is to be forgotten. The controller calls this, once.
+    func remove(forgettingPlace: Bool) {
+        isRemoved = true
+        appearanceProbe.onAppearanceChange = nil
+        appearanceProbe.onWindowChange = nil
+        placementSettleWait.map(mac.endWait)
+        placementSettleWait = nil
+        onPlacementChange = nil
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        if forgettingPlace { statusItem.setName(nil) }
         statusItem.giveBack()
     }
 
     @objc private func statusButtonClicked(_ sender: NSStatusBarButton) {
         let click = StatusItemClick(mac.lastEvent().map { ($0.type, $0.modifierFlags) })
-        guard click == .menu, let menu = rightClickMenu else {
+        guard click == .menu else {
             panel?.togglePanel(relativeTo: sender)
             return
         }
 
-        menu.delegate = self
-        statusItem.setMenu(menu)
+        rightClickMenu.delegate = self
+        statusItem.setMenu(rightClickMenu)
         statusItem.openMenu()
     }
 
@@ -171,7 +185,7 @@ import Kit
     }
 
     @objc private func accessibilityDisplayOptionsChanged(_ notification: Notification) {
-        refreshAppearance(invalidateCache: true)
+        draw()
     }
 
     /// Follows the item's window until macOS has finished deciding where to put it.
@@ -212,23 +226,5 @@ import Kit
         placementSettleWait = nil
         guard !isRemoved else { return }
         onPlacementChange?()
-    }
-
-    private func refreshAppearance(invalidateCache: Bool) {
-        guard let lastStrip, !isRemoved else { return }
-        if invalidateCache { renderer.invalidate() }
-        apply(lastStrip, appearance: currentAppearance)
-    }
-
-    private func prepareForRemoval() {
-        guard !isRemoved else { return }
-        isRemoved = true
-        appearanceProbe.onAppearanceChange = nil
-        appearanceProbe.onWindowChange = nil
-        placementSettleWait.map(mac.endWait)
-        placementSettleWait = nil
-        onPlacementChange = nil
-        NotificationCenter.default.removeObserver(self)
-        NSWorkspace.shared.notificationCenter.removeObserver(self)
     }
 }

@@ -71,13 +71,6 @@ import CoreGraphics
         return image
     }
 
-    public func invalidate() {
-        cache.removeAll(keepingCapacity: true)
-        leastToMostRecentlyUsedKeys.removeAll(keepingCapacity: true)
-    }
-
-    var cachedImageCount: Int { cache.count }
-
     // MARK: - Drawing
 
     private func render(_ key: Key) -> NSImage {

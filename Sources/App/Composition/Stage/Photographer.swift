@@ -44,7 +44,6 @@ final class Photographer {
 
     private let options: Options
     private let statusSurface: AppKitStatusItemSurface
-    private let statusItem: StatusItemController
     private let settingsPresenter: SettingsWindowPresenter
     private var backdrop: BackdropWindow?
     private var keyMonitor: Any?
@@ -54,12 +53,10 @@ final class Photographer {
     init(
         options: Options,
         statusSurface: AppKitStatusItemSurface,
-        statusItem: StatusItemController,
         settingsPresenter: SettingsWindowPresenter
     ) {
         self.options = options
         self.statusSurface = statusSurface
-        self.statusItem = statusItem
         self.settingsPresenter = settingsPresenter
         settingsPresenter.initialTab = options.settingsTab ?? settingsPresenter.initialTab
     }
@@ -116,7 +113,7 @@ final class Photographer {
     private func showBackdrop(dark: Bool) {
         guard let screen = statusSurface.statusButtonScreenFrame.flatMap(screenContaining) ?? NSScreen.main else { return }
         let stripImage = StatusStripRenderer().image(
-            for: statusItem.strip?.batteries ?? [],
+            for: statusSurface.strip?.batteries ?? [],
             appearance: dark ? .darkAqua : .aqua,
             increaseContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
             differentiateWithoutColor: NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor

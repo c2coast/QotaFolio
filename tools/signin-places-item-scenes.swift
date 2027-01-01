@@ -254,13 +254,13 @@ private let starting = " QotaFolio has not made its item yet. The panel is away,
         try await bench.movesWindow(to: Measured.first, after: .milliseconds(10), "macOS moves the item's window")
         try await bench.quits()
         // The last line of `ProductionAppRuntime.beginOrdinaryTermination()`.
-        try await bench.itemHappens("The quit takes the item away.") { $0.controller.remove() }
+        try await bench.itemHappens("The quit takes the item away.") { $0.controller.remove(forgettingPlace: false) }
         try await bench.hearsMore()
     },
     Scene(name: "item-uninstalled-and-hears-more", start: accounts + placed, app: three, before: { try await $0.startsPlaced() }) { bench in
         try await bench.movesWindow(to: Measured.first, after: .milliseconds(10), "macOS moves the item's window")
         // The step of the removal that `ProductionAppRuntime` hands Uninstall.
-        try await bench.itemHappens("Uninstall takes the item away.") { $0.controller.clearSavedStateAndRemove() }
+        try await bench.itemHappens("Uninstall takes the item away.") { $0.controller.remove(forgettingPlace: true) }
         try await bench.hearsMore()
     },
 ]

@@ -45,13 +45,13 @@ import Kit
         surface = AppKitStatusItemSurface(rightClickMenu: menu, mac: mac())
         controller = StatusItemController(catalog: bench.catalog, store: bench.store, visibility: bench.visibility, surface: surface,
                                           stripShows: bench.stripShows)
-        controller.panel = bench.controller
+        surface.panel = bench.controller
     }
 
     /// So that nothing of it is heard while the next scenario plays. The button leaves its window while the bench is still there to
     /// hear of it: an item that was not given back, because the code that does it is broken, asks for a wait then.
     func ends() {
-        controller.remove()
+        controller.remove(forgettingPlace: false)
         button.removeFromSuperview()
         NSTimeZone.default = macsZone
     }
