@@ -114,9 +114,9 @@ struct RunStoreTests {
 
     // MARK: - The migration
 
-    /// Every table but GRDB's own list of migrations, and every index but the one an opening makes, with its rows as text.
+    /// Every table but GRDB's own list of migrations, and every index, with its rows as text.
     static func contents(_ db: Database) throws -> [String: [String]] {
-        let names = try String.fetchAll(db, sql: "SELECT name FROM sqlite_schema WHERE name NOT IN ('grdb_migrations', 'answerWithAtSign') AND sql IS NOT NULL")
+        let names = try String.fetchAll(db, sql: "SELECT name FROM sqlite_schema WHERE name <> 'grdb_migrations' AND sql IS NOT NULL")
         return try Dictionary(uniqueKeysWithValues: names.map { name in
             let sql = try String.fetchAll(db, sql: "SELECT sql FROM sqlite_schema WHERE name = ?", arguments: [name])
             let rows = try db.tableExists(name) ? Row.fetchAll(db, sql: "SELECT * FROM \(name)").map(\.description) : []
