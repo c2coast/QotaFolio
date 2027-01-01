@@ -127,17 +127,12 @@ import OSLog
         guard !isRemoved else { return }
 
         let now = scheduler.now
-        let allAccounts = catalog.accounts
-        let visibleAccounts = projectedVisibleAccounts(allAccounts, using: visibility)
-        let list: Strip.List = switch catalog.loadState {
-        case .loading: .loading
-        case .unreadable: .unreadable
-        case .missing, .loaded: allAccounts.isEmpty ? .empty : .filled
-        }
-        let words = TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
-        let strip = Strip(list, visible: visibleAccounts, session: (stripShows?.shows ?? .standard) == .session) {
-            AccountNow($0, readings: store.readings[$0.id] ?? [], asked: store.askings[$0.id], words: words)
-        }
+        let visibleAccounts = projectedVisibleAccounts(catalog.accounts, using: visibility)
+        let strip = Strip(
+            of: catalog.loadState, accounts: catalog.accounts, visible: visibleAccounts,
+            readings: store.readings, askings: store.askings, shows: stripShows?.shows ?? .standard,
+            words: TimeWords(locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent, now: now)
+        )
         let appearance = surface.currentAppearance
 
         if strip != lastStrip || appearance != lastAppearance {
@@ -146,7 +141,7 @@ import OSLog
             lastAppearance = appearance
         }
 
-        reconcileWake(nextReset(of: visibleAccounts.prefix(Strip.most), from: now))
+        reconcileWake(Strip.nextReset(of: visibleAccounts, readings: store.readings, after: now))
     }
 
     /// Whether macOS hosted the item.
@@ -178,16 +173,6 @@ import OSLog
                 """
             )
         }
-    }
-
-    /// When the strip's words stop being true without another poll: the soonest reset of a limit
-    /// an account of the strip last read, after which Kit says that limit has reset.
-    private func nextReset(of accounts: some Sequence<Account>, from now: Date) -> Date? {
-        accounts.compactMap { store.readings[$0.id]?.last?.reading }
-            .flatMap(\.limits)
-            .compactMap { $0.resets?.instant }
-            .filter { $0 > now }
-            .min()
     }
 
     private func reconcileWake(_ deadline: Date?) {

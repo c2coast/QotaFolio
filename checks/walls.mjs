@@ -102,14 +102,14 @@ export const walls = [
   },
   {
     folder: "app/views/menubar/",
-    imports: ["AppKit", "CoreGraphics", "Kit"],
-    importFix: "The menu bar's strip draws Kit's value in the design values, from what the app holds, which comes as Kit's accounts and plain values. Beside it stand the decisions of the menu bar's item as values: whether macOS put it on the bar, where the panel then opens, and which click is which.",
+    imports: ["AppKit", "CoreGraphics", "Foundation", "Kit"],
+    importFix: "The menu bar's strip draws Kit's value in the design values, from what the app holds, which comes as Kit's accounts and plain values. Beside it stand the decisions of the menu bar's item as values: whether macOS put it on the bar, where the panel then opens, which click is which and when the strip's words stop being true.",
     calls: pure("The menu bar's strip"),
   },
   {
     folder: "app/views/menubar/tests/",
     imports: ["AppKit", "Foundation", "Kit", "QotaFolioKit", "Testing"],
-    importFix: "The strip's tests run it on made-up readings, those of the item's decisions ask them on frames worked by hand and on the types of AppKit's events, and they need nothing else.",
+    importFix: "The strip's tests run it on made-up readings, those of the item's decisions ask them on frames, lists and resets worked by hand and on the types of AppKit's events, and they need nothing else.",
     calls: [],
   },
   {
