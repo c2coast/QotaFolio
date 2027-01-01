@@ -48,9 +48,11 @@ import Kit
         controller.panel = bench.controller
     }
 
-    /// So that nothing of it is heard while the next scenario plays.
+    /// So that nothing of it is heard while the next scenario plays. The button leaves its window while the bench is still there to
+    /// hear of it: an item that was not given back, because the code that does it is broken, asks for a wait then.
     func ends() {
         controller.remove()
+        button.removeFromSuperview()
         NSTimeZone.default = macsZone
     }
 
