@@ -17,7 +17,7 @@ report(
   folders.length,
   folders
     .filter((folder) => !prefixes.some((prefix) => folder.startsWith(prefix)))
-    .map((folder) => `${TABLE}:${paths} has no prefix for ${folder}. Add "${folder}" with the stacks that read it: node, because the rules of checks/ read every folder, swift if the app's build or a Swift test reads it, and shell if tools/tests/test-start.sh reads it.`),
+    .map((folder) => `${TABLE}:${paths} has no prefix for ${folder}. Add "${folder}" with the stacks that read it: node, because the rules of checks/ read every folder, and swift if the app's build, a Swift test, a tool's start or the board's run reads it.`),
 );
 
 // The files that no rule reads. Every other row lists node, or a wider row over it does: the landing check adds up the

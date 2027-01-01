@@ -84,6 +84,8 @@ xcodebuild -project QotaFolio.xcodeproj -scheme QotaFolio -configuration Debug \
 
 A Debug build is a different app to macOS on purpose, with its own preferences, Keychain service and App Group, so a development build never reads or writes an installed QotaFolio's data. The app runs outside the App Sandbox, so these names are all that keep the two apart. A Debug build can also run on a recording of invented accounts, with no sign-in and no network. Add `QOTAFOLIO_BUNDLE_ID=net.c2coast.QotaFolio.dev.<name>` to the command above, and start the app's binary with `QOTAFOLIO_RECORDING` set to the full path of a folder of [`recordings/usage/`](recordings/usage).
 
+For a change to the code, `make check` runs the rules in a few seconds. `make touched` runs the tests that the change reads, `tools/test <path>` those of a file or a folder, and `tools/test <group>` one group of them, such as `StoreTests`. `make test` runs every test. Nothing opens on screen.
+
 The release lane is one script, [`tools/release/ship.sh`](tools/release/ship.sh); [`docs/release`](docs/release/README.md) explains what it does and why.
 
 ## Security reports

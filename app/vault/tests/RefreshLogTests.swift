@@ -131,24 +131,3 @@ struct RefreshLogTests {
         return String(decoding: data, as: UTF8.self)
     }
 }
-
-/// The log as the vault writes it: each event, with its line and its level.
-final class Lines: RedactingLog, @unchecked Sendable {
-    struct Line {
-        let code: String
-        let text: String
-        let level: DiagLevel
-    }
-
-    private let lock = NSLock()
-    private var lines: [Line] = []
-
-    func emit(_ event: DiagEvent) {
-        let line = Line(code: event.machineErrorCode.map { "\($0)" } ?? "", text: event.line, level: event.level)
-        lock.withLock { lines.append(line) }
-    }
-
-    var all: [Line] { lock.withLock { lines } }
-
-    func line(coded code: String) -> Line? { all.last { $0.code == code } }
-}

@@ -118,9 +118,3 @@ struct SignInTests {
         #expect(store.items.isEmpty)
     }
 }
-
-/// The phases a sign-in reported, in order.
-@MainActor
-final class Phases {
-    var heard: [AccountFlowPhase] = []
-}

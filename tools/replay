@@ -58,7 +58,7 @@
 # coordinates with the origin at the bottom left.
 #
 # The tool is the project's target `replay`, which the app scheme builds too. This script builds it through the
-# scheme of the same name, in Release, as the app ships, so Kit's time is the time the app pays, into .build/DerivedData
+# scheme of the same name, in Release, as the app ships, for this Mac's processor alone, so Kit's time is the time the app pays, into .build/DerivedData
 # beside make test's products, and only when a source of it is newer than the tool. The page and the two scripts are read from the source tree at each run.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -75,7 +75,7 @@ if [[ ! -x "$tool" || -n "$(newer)" ]]; then
   mkdir -p .build
   xcodegen generate --no-env --quiet --spec project.yml --project . --project-root .
   if ! xcodebuild build -project QotaFolio.xcodeproj -scheme replay -configuration Release -destination "platform=macOS,arch=$(uname -m)" \
-      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO > .build/replay.log 2>&1; then
+      -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES > .build/replay.log 2>&1; then
     grep -E 'error:' .build/replay.log >&2 || true
     echo "tools/replay did not build. The whole log is .build/replay.log." >&2
     exit 1

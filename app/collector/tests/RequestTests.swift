@@ -94,8 +94,3 @@ enum Answers {
           "secondary_window":{"used_percent":40,"limit_window_seconds":604800,"reset_at":1796389200}}}
         """#
 }
-
-extension Array {
-    /// The one element of an array that holds exactly one.
-    var only: Element? { count == 1 ? first : nil }
-}

@@ -197,7 +197,7 @@ final class SignInBench {
         return switch StoredAccounts(try await reader.accounts()) {
         case .missing: ([], readings)
         case .loaded(let accounts): (accounts, readings)
-        case .unreadable: throw AccountCatalogTests.NotHeld()
+        case .unreadable: throw Polls.NotHeld()
         }
     }
 

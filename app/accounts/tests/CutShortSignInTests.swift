@@ -275,7 +275,7 @@ struct CutShortSignInTests {
     @Test("A late answer about the sign-in before a reconnect leaves the account its history and its name at the provider")
     func aLateAnswer() async throws {
         let bench = try await SignInBench(holding: [Self.account(Self.work, .connected, Self.workIdentity, inDoubt: true)],
-                                          signIns: [Self.workSignIn], readings: ReconnectTests.held)
+                                          signIns: [Self.workSignIn], readings: Polls.held)
         bench.coordinator.askIdentitiesInDoubt()
         try await bench.asked()
         bench.reconnect(Self.work, .granting("work-again"))
@@ -287,7 +287,7 @@ struct CutShortSignInTests {
         await bench.settled()
         await bench.quit()
         let left = try await bench.onDisk()
-        #expect(left.readings == ReconnectTests.held)
+        #expect(left.readings == Polls.held)
         #expect(left.accounts.first?.identity == Self.workIdentity)
     }
 

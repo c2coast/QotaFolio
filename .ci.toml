@@ -1,26 +1,28 @@
 # Which stacks of the landing check read each path. A prefix is a plain path prefix, and case matters.
 # A path that the rules of checks/ read lists node, because the rules are node tests. A new top-level
 # folder adds its prefix in the pull request that brings it.
-# The first shell test is tools/tests/test-start.sh, which builds programs of tools/ and starts them, in minutes. The paths
-# that say how they are built, linked and called list shell. recordings/ does too, because the test reads
-# recordings/room/cards-3 and recordings/usage/empty. tools/tests/test-board.sh runs the board in a built qota, so board/
-# and app/board/ list it as well.
+# A path lists swift when the app or a tool is built of it, or a Swift test, a tool's start or the board's run opens it, or when
+# it chooses what runs. What of the Swift stack then runs is chosen by [schemes] below, path by path. checks/groups.test.mjs
+# holds the list to the project.
 [paths]
 "Sources/" = ["swift", "node"]
 "kit/" = ["swift", "node"]
 "app/" = ["swift", "node"]
-"app/board/" = ["shell"]
 "providers/" = ["swift", "node"]
 "plugin/" = ["node"]
 "Assets/" = ["swift", "node"]
-"project.yml" = ["swift", "node", "shell"]
-"project-providers.yml" = ["swift", "node", "shell"]
+"project.yml" = ["swift", "node"]
+"project-providers.yml" = ["swift", "node"]
+"project-version.yml" = ["swift", "node"]
 "checks/" = ["node"]
+"checks/scratch-names.json" = ["swift"]
+"checks/groups.mjs" = ["swift"]
+"checks/change.mjs" = ["swift"]
 "design/" = ["node"]
 "deck/" = ["swift", "node"]
-"board/" = ["swift", "node", "shell"]
-"tools/" = ["swift", "node", "shell"]
-"recordings/" = ["swift", "node", "shell"]
+"board/" = ["swift", "node"]
+"tools/" = ["swift", "node"]
+"recordings/" = ["swift", "node"]
 "Makefile" = ["node"]
 "docs/" = ["node"]
 "CLAUDE.md" = ["node"]
@@ -31,3 +33,16 @@
 "buildServer.json" = []
 ".worktreeinclude" = []
 ".claude/" = ["node"]
+
+# All that reads these, in place of the line above for their folder: the release lane, the generators and the scripts that play
+# a session are no part of the build, and the rules run what of them has a test.
+[only]
+"tools/release/" = ["node"]
+"tools/gen" = ["node"]
+"tools/standin" = ["node"]
+"tools/screens" = ["node"]
+
+# What the landing check runs of this scheme, in place of all its tests, once it has built it: tools/test, which runs the groups of
+# tests that the change reads, and starts the tools and the board where they are read, on that same build.
+[schemes]
+"QotaFolio" = "tools/test --landing"
