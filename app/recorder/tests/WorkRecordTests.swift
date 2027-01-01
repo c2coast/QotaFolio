@@ -5,7 +5,7 @@ import Kit
 import Testing
 
 /// The record of work read back, from rows written through the Recorder's own `add` and `record`: each part's edge
-/// and order, two accounts, and a store from before the record. Each expected value is worked by hand.
+/// and order, and two accounts. Each expected value is worked by hand.
 @Suite("The record of work read back")
 struct WorkRecordTests {
     let alpha = AccountID("00000000-0000-4000-8000-00000000000A")
@@ -18,7 +18,7 @@ struct WorkRecordTests {
     let other = ResetTime(Date(timeIntervalSince1970: 1_764_600_000))
     let opus = "claude-opus-5-5", sonnet = "claude-sonnet-5-5"
 
-    func fresh() throws -> Recorder { try Recorder(file: try LegacyFolder().store) }
+    func fresh() throws -> Recorder { try Recorder(file: try Stores.new()) }
 
     func record(_ recorder: Recorder, _ account: AccountID, at: Date, used: Double) async throws {
         let sent = SentReading(account: account, at: at, limits: [SentReading.Limit(kind: .week, used: used, resets: t + 86401)])
@@ -121,20 +121,5 @@ struct WorkRecordTests {
         try await record(recorder, alpha, at: t, used: 41)
 
         #expect(try await recorder.work(since: t).readings == [[reading(alpha, at: t, hundredths: 4100)]])
-    }
-
-    @Test("A store from before the record of work, opened to read only, has its readings and no spend and no runs",
-          arguments: ["1", "3"])
-    func anEarlierStore(upTo migration: String) async throws {
-        let file = try LegacyFolder().store
-        let pool = try DatabasePool(path: file.path)
-        try Recorder.schema.migrate(pool, upTo: migration)
-        let sent = SentReading(account: alpha, at: t, limits: [SentReading.Limit(kind: .week, used: 41, resets: t + 86401)])
-        _ = try await pool.write { try Recorder.ingest(sent, from: .poll, recordedAt: self.t, $0) }
-        try pool.close()
-
-        let reader = try Recorder(readingOnly: file)
-        #expect(try await reader.work(since: t) == WorkRecord(spend: [], runs: [], readings: [[reading(alpha, at: t, hundredths: 4100)]]))
-        try reader.close()
     }
 }

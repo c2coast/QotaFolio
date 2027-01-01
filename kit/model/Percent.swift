@@ -12,7 +12,7 @@ public struct Percent: Hashable, Comparable, Sendable {
         self.value = value
     }
 
-    /// From hundredths of a percent, as version 1.0.0 stores it: 6700 is 67 percent.
+    /// From hundredths of a percent: 6700 is 67 percent.
     public init?(basisPoints: Int) {
         self.init(Double(basisPoints) / 100)
     }

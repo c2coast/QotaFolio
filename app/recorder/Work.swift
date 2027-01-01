@@ -6,8 +6,7 @@ nonisolated extension Recorder {
     /// The record of work since a moment: the minutes of `spend` that start then or later, the runs of `agentRun` that
     /// ended then or later, and each account's readings from then on, one for each moment as `recentReadings()` folds
     /// them, but in tenths of a percent where the kept answer holds tenths of the same percent. An account with no reading
-    /// in that time has no list, and nor has one whose removal is noted. A store that an earlier version wrote, opened to
-    /// read only, has no record of work, so its spend and its runs are empty.
+    /// in that time has no list, and nor has one whose removal is noted.
     public func work(since start: Date) async throws -> WorkRecord {
         try await db.read { db in try Self.work(since: start, db) }
     }
@@ -17,7 +16,6 @@ nonisolated extension Recorder {
     }
 
     private static func spentMinutes(since start: Date, _ db: Database) throws -> [SpentMinute] {
-        guard try db.tableExists("spend") else { return [] }
         // The first whole minute at or after the start, as a number the primary key can be searched by.
         let first = Int64((start.timeIntervalSince1970 / 60).rounded(.up))
         return try Row.fetchAll(db, sql: "SELECT * FROM spend WHERE minute >= ? ORDER BY minute, week, model", arguments: [first]).map { row in
@@ -28,7 +26,6 @@ nonisolated extension Recorder {
     }
 
     private static func agentRuns(since start: Date, _ db: Database) throws -> [AgentRun] {
-        guard try db.tableExists("agentRun") else { return [] }
         let sql = "SELECT * FROM agentRun WHERE endedAt >= ? ORDER BY endedAt, agent"
         return try Row.fetchAll(db, sql: sql, arguments: [start.timeIntervalSince1970]).map { row in
             AgentRun(agent: row["agent"], model: row["model"], effort: row["effort"],
@@ -39,7 +36,7 @@ nonisolated extension Recorder {
 
     /// Account by account, so that each account's readings are found by its key and time.
     private static func readingLists(since start: Date, _ db: Database) throws -> [[Reading]] {
-        try String.fetchAll(db, sql: "SELECT account FROM reading WHERE \(try isNotRemoved(db)) GROUP BY account ORDER BY MIN(id)").compactMap { account in
+        try String.fetchAll(db, sql: "SELECT account FROM reading WHERE \(isNotRemoved) GROUP BY account ORDER BY MIN(id)").compactMap { account in
             let tenths = try tenths(of: account, since: start, db)
             let stored = try readings(db, where: "reading.account = ? AND reading.at >= ?", [account, start.timeIntervalSince1970]).map {
                 Stored(id: $0.id, source: $0.source, sent: $0.sent.with(tenths[$0.id] ?? [:]))

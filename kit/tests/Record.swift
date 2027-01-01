@@ -1,26 +1,22 @@
 import Foundation
 import Kit
-import Store
 import Testing
 
 /// The frozen record: version 1.0.0's history file of the owner's two accounts, A and B, from
 /// Wed 12 Nov 2025 14:12 to Fri 21 Nov 2025 14:31. Every time is moved by a whole number of weeks
 /// from when it was recorded, which changes no verdict, and the accounts are renamed.
 ///
-/// The tests read it through the reader of 1.0.0's history. Every moment is written in UTC on the
-/// Gregorian calendar, whatever the Mac running the tests is set to.
+/// The tests read it through `FrozenRecord`. Every moment is written in UTC on the Gregorian
+/// calendar, whatever the Mac running the tests is set to.
 enum Record {
     static let fixtures = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "fixtures")
 
-    static let accounts: [[Reading]] = {
-        let data = try! Data(contentsOf: fixtures.appending(path: "usage-history.json"))
-        return try! LegacyHistory.readings(history: data, snapshots: nil)
-    }()
+    static let accounts: [[Reading]] = sent.map { $0.map(\.reading) }
 
     /// The same readings as the store keeps them, from which the account now is made.
     static let sent: [[SentReading]] = {
         let data = try! Data(contentsOf: fixtures.appending(path: "usage-history.json"))
-        return try! LegacyHistory.trace(data)
+        return try! FrozenRecord.readings(data)
     }()
 
     /// The two accounts, both signed in. The record names no provider; both were Anthropic's.

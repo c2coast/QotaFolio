@@ -5,8 +5,8 @@ import Store
 
 /// The accounts every part of the app reads, kept in the store.
 ///
-/// **The load state is the store's answer**, read once at launch, after the store opened and the
-/// migration from 1.0.0 ended and before the sweep of the Keychain: `StoredAccounts` says it. Only
+/// **The load state is the store's answer**, read once at launch, after the store opened and before
+/// the sweep of the Keychain: `StoredAccounts` says it. Only
 /// `.loaded` lets the sweep delete a sign-in. `.unreadable` takes no change for the rest of the
 /// session, and holds no account when the store could not say which there are: the panel says the
 /// list cannot be read, and the next launch reads again.
@@ -52,7 +52,7 @@ public final class AccountCatalog: AccountCataloging, AccountAuthorizationStateS
         self.log = log
     }
 
-    /// Reads the store's accounts, once. Call it after the migration and before the sweep.
+    /// Reads the store's accounts, once. Call it before the sweep.
     public func load() async {
         guard loadState == .loading else { return }
         let stored: StoredAccounts

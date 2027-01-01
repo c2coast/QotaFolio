@@ -3,8 +3,7 @@ import Kit
 
 nonisolated extension Asking.Trigger {
     /// The word the store keeps for what made the app ask. An asking for work is the pace's own, and is kept as
-    /// `scheduled`: version 1.4.0 and every build since read the word strictly, and a word they do not know
-    /// would stop them from opening the store.
+    /// `scheduled`, so the store has no word of its own for it.
     public init(_ trigger: PollTrigger) {
         switch trigger {
         case .scheduled, .work: self = .scheduled

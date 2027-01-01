@@ -1,0 +1,171 @@
+{
+ "of": "public records of agents, and no person",
+ "tokensPerChar": 0.42,
+ "perStep": 20,
+ "longestRead": 25000,
+ "picture": 2000,
+ "holds": 367000,
+ "compacted": 60000,
+ "models": {
+  "fable": {
+   "model": "fable-5-2",
+   "price": {
+    "input": 8,
+    "read": 0.2,
+    "write": 10,
+    "writeHour": 16,
+    "output": 40
+   },
+   "keeps": "write",
+   "start": 30000,
+   "cached": 0.25,
+   "rewritten": 1,
+   "perRequest": 2,
+   "back": {
+    "first": 2800,
+    "fades": 20
+   },
+   "output": {
+    "low": 468,
+    "medium": 550,
+    "high": 660,
+    "xhigh": 825,
+    "max": 1045
+   },
+   "report": 2000,
+   "moreSteps": {
+    "low": 0.865,
+    "medium": 1,
+    "high": 2.11,
+    "xhigh": 4.19,
+    "max": 11
+   }
+  },
+  "opus": {
+   "model": "opus-5-6",
+   "price": {
+    "input": 4,
+    "read": 0.2,
+    "write": 5,
+    "writeHour": 8,
+    "output": 20
+   },
+   "keeps": "write",
+   "start": 30000,
+   "cached": 0.25,
+   "rewritten": 1,
+   "perRequest": 2,
+   "back": {
+    "first": 2800,
+    "fades": 20
+   },
+   "output": {
+    "low": 383,
+    "medium": 450,
+    "high": 540,
+    "xhigh": 675,
+    "max": 855
+   },
+   "report": 2000,
+   "moreSteps": {
+    "low": 0.973,
+    "medium": 1,
+    "high": 1.22,
+    "xhigh": 1.76,
+    "max": 8.41
+   }
+  },
+  "sonnet": {
+   "model": "sonnet-5-6",
+   "price": {
+    "input": 2,
+    "read": 0.1,
+    "write": 2.5,
+    "writeHour": 4,
+    "output": 10
+   },
+   "keeps": "write",
+   "start": 30000,
+   "cached": 0.25,
+   "rewritten": 1,
+   "perRequest": 2,
+   "back": {
+    "first": 2800,
+    "fades": 20
+   },
+   "output": {
+    "low": 425,
+    "medium": 500,
+    "high": 600,
+    "xhigh": 750,
+    "max": 950
+   },
+   "report": 2000,
+   "moreSteps": {
+    "low": 0.834,
+    "medium": 1,
+    "high": 1.57,
+    "xhigh": 2.46,
+    "max": 5.91
+   }
+  },
+  "haiku": {
+   "model": "haiku-5-5",
+   "price": {
+    "input": 0.1,
+    "read": 0.01,
+    "write": 0.125,
+    "writeHour": 0.2,
+    "output": 0.5,
+    "above": {
+     "prompt": 100000,
+     "times": 5
+    }
+   },
+   "keeps": "write",
+   "start": 20000,
+   "cached": 0.25,
+   "rewritten": 1,
+   "perRequest": 2,
+   "back": {
+    "first": 2800,
+    "fades": 20
+   },
+   "output": {
+    "low": 425,
+    "medium": 500,
+    "high": 600,
+    "xhigh": 750,
+    "max": 950
+   },
+   "report": 2000,
+   "moreSteps": {
+    "low": 0.53,
+    "medium": 1,
+    "high": 1.96,
+    "xhigh": 3.96,
+    "max": 8.63
+   }
+  }
+ },
+ "types": {},
+ "lead": {
+  "model": "opus",
+  "effort": "high",
+  "context": 120000,
+  "requestsEach": 4,
+  "mostAwake": 4,
+  "written": 2000,
+  "output": 900,
+  "brief": 900,
+  "report": 1500,
+  "keeps": "writeHour"
+ },
+ "week": null,
+ "halfUntil": null,
+ "spread": {
+  "own": 0.5,
+  "public": 0.7,
+  "job": 0.5
+ }
+}

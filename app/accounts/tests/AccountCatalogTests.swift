@@ -28,7 +28,7 @@ struct AccountCatalogTests {
 
     /// A catalog on a store that holds Work and Home, in that order.
     func twoAccounts() async throws -> (AccountCatalog, Recorder, Codes, URL) {
-        let file = try LegacyFolder().store
+        let file = try Stores.new()
         let recorder = try Recorder(file: file)
         try await recorder.setAccounts([
             StoredAccountsTests.kept(StoredAccountsTests.work, "Work", order: 0),
@@ -47,7 +47,7 @@ struct AccountCatalogTests {
 
     @Test("An add on a store that never held an account is kept, trimmed and first, and the list is loaded")
     func firstAdd() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()
         #expect(catalog.loadState == .missing)

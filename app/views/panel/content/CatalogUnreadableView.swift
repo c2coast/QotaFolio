@@ -6,11 +6,10 @@ import SwiftUI
 /// different sentences and only one of them can be true here, so the rows stay hidden behind this
 /// view rather than being drawn as an empty, reassuring list.
 ///
-/// The store could not say which accounts there are: a migration from version 1.0.0 that failed or
-/// did not finish, a store that did not open or did not read, or a write that failed this session.
-/// The app reads the store and runs the migration again at its next launch, so the one way back it
-/// offers is to quit and open it again. Uninstall, in Settings, deletes the saved sign-ins, so
-/// the copy offers it only after a reopen did not help.
+/// The store could not say which accounts there are: a store that did not open or did not read, a list
+/// that is not as the app writes one, or a write that failed this session. The app reads the store again
+/// at its next launch, so the one way back it offers is to quit and open it again. Uninstall, in Settings,
+/// deletes the saved sign-ins, so the copy offers it only after a reopen did not help.
 struct CatalogUnreadableView: View {
     let advisory: CatalogRecoveryAdvisory?
 

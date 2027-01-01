@@ -12,12 +12,11 @@ nonisolated extension Recorder {
     /// What is true of a turn whichever entry says it, so an entry that lacks one takes it from the other.
     private static let shared: Set<String> = ["parent", "type", "workflow", "background", "opened", "answerChars", "briefChars"]
 
-    /// The runs that ended at a moment or later, oldest first. A store that an earlier version wrote, opened to read only,
-    /// has none, and in one from before the table had `steps`, `firstRead` and `lastOutput` they are nil.
+    /// The runs that ended at a moment or later, oldest first. In a store that the seventh migration has not reached yet,
+    /// opened to read only, `steps`, `firstRead` and `lastOutput` are nil.
     public func runs(since start: Date) async throws -> [Run] {
         try await db.read { db in
-            guard try db.tableExists("run") else { return [] }
-            return try Row.fetchAll(db, sql: "SELECT * FROM run WHERE endedAt >= ? ORDER BY endedAt, turn", arguments: [start.timeIntervalSince1970])
+            try Row.fetchAll(db, sql: "SELECT * FROM run WHERE endedAt >= ? ORDER BY endedAt, turn", arguments: [start.timeIntervalSince1970])
                 .map(Self.run)
         }
     }

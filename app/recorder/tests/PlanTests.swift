@@ -15,7 +15,7 @@ struct PlanTests {
 
     @Test("A launch, a poll, qota usage and the record of work find each reading's limits by its key, and read no table of limits whole")
     func noLimitTableWhole() async throws {
-        let recorder = try Recorder(file: try LegacyFolder().store)
+        let recorder = try Recorder(file: try Stores.new())
         // A reading eight days before the newest, so the week and the reading before it both count.
         for at in [t - 8 * 86400, t] {
             let sent = SentReading(account: account, at: at, limits: [

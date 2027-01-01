@@ -79,8 +79,8 @@ import Synchronization
         let defaults = UserDefaults(suiteName: folder.appending(path: "defaults").path)!
         let moment = usage.isEmpty ? Date() : Afternoon.now
         servers = Servers(codeExpires: moment.addingTimeInterval(900))
-        let opened = await UsageRecord.opened(store: folder.appending(path: "history.sqlite"), legacy: .recorded(folder.appending(path: "none")),
-                                              now: { moment }, log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
+        let opened = await UsageRecord.opened(store: folder.appending(path: "history.sqlite"), now: { moment },
+                                              log: Logger(subsystem: "net.c2coast.QotaFolio.dev.places", category: "store"))
         recorder = readable ? opened?.recorder : nil
         density = CardDensityChoice(defaults: defaults)
         appearance = AppearancePreferences(defaults: defaults)
@@ -109,7 +109,7 @@ import Synchronization
                                     clock: appClock, defaults: defaults)
         coordinator = AccountLifecycleCoordinator(
             catalog: catalog, store: store, vault: vault,
-            removed: RemovedAccounts(catalog: catalog, store: opened, files: .recorded(folder), alerts: alerts, log: Unheard()),
+            removed: RemovedAccounts(catalog: catalog, store: opened, alerts: alerts, log: Unheard()),
             makeSignInFlow: { [servers, clock, pages, bytes = CountedBytes()] provider in
                 if provider == .openai {
                     return OpenAIOAuthAcquirer(transport: servers, browser: browser, clock: clock, now: { moment }, log: Unheard())

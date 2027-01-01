@@ -66,7 +66,7 @@ struct AccountPressesTests {
                                     center: bench.mac.alerts, clock: AppClock(saying: Polls.moment, at: Polls.moment), defaults: bench.mac.defaults)
         let coordinator = AccountLifecycleCoordinator(
             catalog: list, store: bench.store, vault: bench.vault,
-            removed: RemovedAccounts(catalog: list, store: nil, files: .left(bench.mac.group, earlier: bench.mac.older), alerts: alerts, log: bench.mac.log),
+            removed: RemovedAccounts(catalog: list, store: nil, alerts: alerts, log: bench.mac.log),
             makeSignInFlow: { [signIns = bench.mac.signIns] _ in signIns.next() },
             browser: PrintingBrowser(say: { _ in }), monotonic: bench.clock, log: Unheard(),
             makeIdentitySource: { [provider = bench.provider] _ in provider })

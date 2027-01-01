@@ -5,14 +5,14 @@ import Kit
 /// A recording: the app's world at one moment, read from `recordings/usage/<name>/`, for the stage to
 /// run the real wiring on.
 ///
-/// The folder holds `recording.json`, the answer files it names, `says.txt`, what each card and the
-/// batteries say, worked by hand, and `legacy/` when the world holds version 1.0.0's files.
+/// The folder holds `recording.json`, the answer files it names, and `says.txt`, what each card and the
+/// batteries say, worked by hand.
 /// `recording.json` holds the moment and its zone; each account by a made-up name: its provider, whether
 /// it is hidden, its sign-in or none, its history as a few points of each limit, and the answers its
-/// requests are given, in order, for each endpoint; the sign-ins the Keychain holds that no account names;
-/// and the answers of a sign-in. Every time in it is the zone's own clock, written `2026-11-26 14:05`. A
-/// token is letters, digits, dots and hyphens, so that it reads the same in a header, a JSON body and a
-/// form.
+/// requests are given, in order, for each endpoint; whether the list of the accounts cannot be read; the
+/// sign-ins the Keychain holds that no account names; and the answers of a sign-in. Every time in it is
+/// the zone's own clock, written `2026-11-26 14:05`. A token is letters, digits, dots and hyphens, so that
+/// it reads the same in a header, a JSON body and a form.
 public nonisolated struct Recording: Sendable {
     public let name: String
     public let moment: Date
@@ -20,9 +20,8 @@ public nonisolated struct Recording: Sendable {
     public let accounts: [Account]
     /// The sign-ins the Keychain holds that no account names, each under a name of its own.
     public let unnamedSignIns: [Unnamed]
-    /// Version 1.0.0's files, `legacy/` in the folder, which the migration reads in place of the App
-    /// Group's folder. A recording without the folder is a Mac 1.0.0 never ran on.
-    public let legacyFiles: URL
+    /// The store holds one account more, under an id that the app does not write, so the list cannot be read.
+    public let listIsUnreadable: Bool
     /// The answers for a request that names no account of the recording: a sign-in, and what the
     /// account it adds is asked after.
     public let signInAnswers: [ProviderTransportEndpoint: [Player.Answer]]
@@ -37,7 +36,7 @@ public nonisolated struct Recording: Sendable {
         public let answers: [ProviderTransportEndpoint: [Player.Answer]]
     }
 
-    /// A sign-in in the Keychain that no account names, as 1.0.0's list leaves one when it is lost.
+    /// A sign-in in the Keychain that no account names, as a list that is lost leaves one.
     public struct Unnamed: Sendable {
         public let name: String
         public let provider: Provider
@@ -110,7 +109,7 @@ public nonisolated struct Recording: Sendable {
             throw Unreadable(description: "\(file.path): accounts: two accounts or unnamed sign-ins have one name")
         }
         return Recording(name: name, moment: moment, zone: zone, accounts: accounts, unnamedSignIns: unnamed,
-                         legacyFiles: folder.appending(path: "legacy", directoryHint: .isDirectory),
+                         listIsUnreadable: form.listIsUnreadable ?? false,
                          signInAnswers: try Self.answers(form.signIn?.answers ?? [:], in: folder, file: file, at: "signIn.answers"))
     }
 
@@ -163,6 +162,7 @@ nonisolated struct RecordingForm: Decodable {
     let moment: String
     let zone: String
     let accounts: [Account]
+    let listIsUnreadable: Bool?
     let unnamedSignIns: [UnnamedSignIn]?
     let signIn: SignInLane?
 

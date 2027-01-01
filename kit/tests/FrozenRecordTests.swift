@@ -1,0 +1,32 @@
+import Foundation
+import Kit
+import Testing
+
+@Suite("The reader of the frozen record")
+struct FrozenRecordTests {
+    @Test("The record reads as two accounts of 289 polls, each with the week and Fable")
+    func record() {
+        #expect(Record.accounts.map { $0.first?.account.rawValue } == ["A", "B"])
+        #expect(Record.accounts.map(\.count) == [289, 289])
+        #expect(Record.accounts.map { Record.minute($0.first!.at) } == ["Wed 12 Nov 14:12", "Wed 12 Nov 14:16"])
+        #expect(Record.accounts.map { Record.minute($0.last!.at) } == ["Fri 21 Nov 14:28", "Fri 21 Nov 14:31"])
+        #expect(Record.accounts.joined().allSatisfy { $0.limits.map(\.kind) == [.week, Record.fable] })
+    }
+
+    /// The file keeps only the reset of the week now open. For A it holds it as the provider sent it,
+    /// Wed 26 Nov 20:59:59, and it reads as the minute, 21:00. A poll two weeks earlier is placed by
+    /// moving that minute back a week at a time: Wed 12 Nov 21:00.
+    @Test("A sample's reset is the open week's minute, moved back whole weeks")
+    func resetsMovedBack() throws {
+        let data = try Data(contentsOf: Record.fixtures.appending(path: "usage-history.json"))
+        let file = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let accounts = try #require(file["accounts"] as? [[String: Any]])
+        let windows = try #require(accounts.first?["windows"] as? [[String: Any]])
+        #expect(windows.first?["currentResetsAt"] as? Int == Int(Record.moment(26, 20, 59, 59).timeIntervalSince1970))
+
+        let first = try #require(Record.accounts[0].first?.limit(.week)?.resets)
+        let last = try #require(Record.accounts[0].last?.limit(.week)?.resets)
+        #expect(first.instant == Record.moment(12, 21, 0))
+        #expect(last.instant == Record.moment(26, 21, 0))
+    }
+}

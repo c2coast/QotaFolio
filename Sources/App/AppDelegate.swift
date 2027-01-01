@@ -100,8 +100,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// True when another process runs with this identifier but outside this lease, as version 1.0.0 does: its
-    /// lease is in its sandbox container. Two copies would refresh one rotating sign-in, and one would lose it.
+    /// True when another process runs with this identifier but outside this lease. Uninstall deletes the lease's folder
+    /// while the app runs on and waits at its end screen for Quit, so a fresh copy opened then gets a lock of its own. As
+    /// the old copy quits, its hub removes the socket's file by its path, which would then be the fresh copy's, and no
+    /// Claude Code session and no `qota` would reach it.
     private static func anotherCopyIsRunning() -> Bool {
         let me = ProcessInfo.processInfo.processIdentifier
         return NSRunningApplication.runningApplications(withBundleIdentifier: AppIdentity.current.bundleID)

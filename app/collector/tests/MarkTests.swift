@@ -6,7 +6,7 @@ import Testing
 /// A session's report of work through the store: the real loops, the real record and scripted servers, on a clock
 /// the test moves. Each server answers in two seconds of that clock. Every time here is worked by hand from the
 /// rule: a marked account is asked once its newest reading is 180 seconds old, and the store keeps that asking as
-/// `scheduled`, the word every earlier build reads.
+/// `scheduled`.
 @Suite("A report of work")
 @MainActor
 struct MarkTests {

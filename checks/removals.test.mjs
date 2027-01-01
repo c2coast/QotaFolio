@@ -1,15 +1,14 @@
-// The running app finishes what a removal could not. A person was told that the account's history and what version 1.0.0
-// left of it are gone, and a full disk, a locked folder or a quit can leave some of it for later: the store keeps a note,
-// and the launch and the quit work through it (app/accounts/RemovedAccounts.swift).
+// The running app finishes what a removal could not. A person was told that the account's history is gone, and a full disk
+// or a quit can leave some of it for later: the store keeps a note, and the launch and the quit work through it
+// (app/accounts/RemovedAccounts.swift).
 //
 // The Swift tests hold that work on a bench that is put together by hand, because no test starts the runtime. So this rule
 // reads where the runtime puts the same parts together, in the old tree: the launch and the quit each start the finishing,
-// it is handed the files' folders of the edges, and the Mac's edges hold the real two. It reads the names and the order of
-// the words, so a line it does not know is a breach even when it does the same.
+// and it is handed the store and the alerts. It reads the names and the order of the words, so a line it does not know is a
+// breach even when it does the same.
 import { wiring } from "./wiring.mjs";
 
 const RUNTIME = "Sources/App/Composition/Production/ProductionAppRuntime.swift";
-const EDGES = "Sources/App/Composition/Production/AppEdges.swift";
 
 const PARTS = [
   {
@@ -27,14 +26,8 @@ const PARTS = [
   {
     path: RUNTIME,
     within: "static func make(on edges: AppEdges, log: ProductionRedactingLogger) async -> ProductionAppRuntime",
-    needs: "removed: RemovedAccounts(catalog: catalog, store: record, files: edges.legacyFiles, alerts: alerts, log: log)",
-    fix: "Hand it the store, the edges' folders and the alerts, or a removal leaves the account in what is missing.",
-  },
-  {
-    path: EDGES,
-    within: "static func mac(identity: AppIdentity) -> AppEdges",
-    needs: "legacyFiles: .left(identity.legacyFilesFolder(home: .homeDirectory), earlier: identity.legacySandboxFolder(home: .homeDirectory))",
-    fix: "These are the two folders where version 1.0.0 and the builds before it left an account's name and history.",
+    needs: "removed: RemovedAccounts(catalog: catalog, store: record, alerts: alerts, log: log)",
+    fix: "Hand it the store and the alerts, or a removal leaves the account in what is missing.",
   },
 ];
 

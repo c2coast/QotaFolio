@@ -17,9 +17,9 @@ struct RefusalReasonTests {
     /// Work, whose sign-in's access token ran out a minute ago, asks for a token while Anthropic answers `body` with
     /// 400. The account's line follows.
     func line(after body: String) async throws -> HealthLine {
-        let folder = try LegacyFolder()
-        defer { try? FileManager.default.removeItem(at: folder.root) }
-        let recorder = try Recorder(file: folder.store)
+        let store = try Stores.new()
+        defer { Stores.remove(store) }
+        let recorder = try Recorder(file: store)
         try await recorder.setAccounts([StoredAccountsTests.kept(StoredAccountsTests.work, "Work", order: 0)])
         let catalog = AccountCatalog(recorder: recorder)
         await catalog.load()

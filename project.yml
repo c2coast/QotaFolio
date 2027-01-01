@@ -107,8 +107,8 @@ targets:
       - Sources/QotaFolioKit
       - path: app/poll
         excludes: ["tests/**"]
-      # StoredUsage.swift is qota's reading of the store. The app does not call it. It is compiled here for AppTests,
-      # which tests it and links this framework.
+      # StoredUsage.swift and StoredBoard.swift are qota's reading of the store. The app does not call them. They are compiled here for AppTests,
+      # which tests them and links this framework.
       - path: app/accounts
         excludes: ["tests/**"]
       # The vault: the one code that touches the Keychain. Only this framework compiles it; qota holds no token.
@@ -125,11 +125,9 @@ targets:
       - app/clock
       # The identity of the process that runs, which qota compiles too. Its names are Kit's.
       - app/identity
-      # One running copy of the app, version 1.0.0's settings carried once, the accounts a person hid, which qota
-      # compiles too, and where the Deck's page is in the bundle. The app calls each at its launch.
+      # One running copy of the app, the accounts a person hid, which qota compiles too, and where the Deck's page is in
+      # the bundle. The app calls each at its launch.
       - path: app/lease
-        excludes: ["tests/**"]
-      - path: app/settings/legacy
         excludes: ["tests/**"]
       - path: app/settings/hidden
         excludes: ["tests/**"]
@@ -229,11 +227,14 @@ targets:
         excludes: ["tests/**"]
       - app/accounts/StoredAccounts.swift
       - app/accounts/StoredUsage.swift
+      - app/accounts/StoredBoard.swift
       # The identity that the app around qota declares.
       - app/identity
       # The app's clock, and, in a Debug build, the stage's clock beside a lane's store.
       - app/clock
       - app/stage/StageClock.swift
+      # The board's host, which runs the JavaScript of board/. In qota alone.
+      - app/board
     dependencies:
       - { target: Kit }
       - { target: Store }
@@ -254,6 +255,8 @@ targets:
       - Sources/App
       # The Deck's page, copied whole into Resources as `deck/`. `DeckPage.folder()` finds it, and DeckHost serves it.
       - { path: deck, type: folder, buildPhase: resources }
+      # The drawing board, copied whole as `board/`: its one script, its data, and the licences of what is other people's.
+      - { path: board, type: folder, buildPhase: resources }
       - Assets/Assets.xcassets
       # The macOS 26 layered icon (Icon Composer format), authored by hand from
       # Assets/BrandSources: the Time Fold on the brand ground, three glass layers.
@@ -617,8 +620,8 @@ targets:
       base:
         SKIP_INSTALL: "YES"
 
-  # The Recorder, the one writer of the store, with its reader of version 1.0.0's files: the module Store.
-  # QotaFolioKit links it into the app, once; qota, the tools and the tests of Kit and the graph link their own.
+  # The Recorder, the one writer of the store: the module Store.
+  # QotaFolioKit links it into the app, once; qota and the tools link their own.
   Store:
     type: library.static
     platform: macOS
@@ -904,8 +907,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
 
   # Kit's tests, with no host application: they run in the test runner, so nothing appears on
-  # screen. They link Store for the reader of version 1.0.0's history, because the tests read the
-  # recorded week through it. The fixtures are read from the source tree, not copied in.
+  # screen. The fixtures are read from the source tree, not copied in.
   KitTests:
     type: bundle.unit-test
     platform: macOS
@@ -917,9 +919,6 @@ targets:
       - app/stage/tests/Says.swift
     dependencies:
       - { target: Kit }
-      - { target: Store }
-      # XcodeGen links a test bundle with -ObjC, which loads every object of Store, the Recorder's with it.
-      - { package: GRDB, product: GRDB-dynamic }
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
@@ -940,18 +939,17 @@ targets:
         SKIP_INSTALL: "YES"
 
   # The graph's tests, with no host application. They read the frozen record through the same
-  # helper and reader as Kit's tests.
+  # two files as Kit's tests.
   GraphTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - app/views/panel/graph/tests
+      - kit/tests/FrozenRecord.swift
       - kit/tests/Record.swift
     dependencies:
       - { target: Graph }
       - { target: Kit }
-      - { target: Store }
-      - { package: GRDB, product: GRDB-dynamic }
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
@@ -969,7 +967,6 @@ targets:
       - app/link/tests
       - app/uninstall/tests
       - app/outside/claude-code/tests
-      - app/settings/legacy/tests
       - app/settings/hidden/tests
       - app/settings/deck/tests
       - app/settings/cards/tests
@@ -1015,21 +1012,11 @@ targets:
     sources:
       - tools/forecast.swift
       - tools/forecast-draw.swift
+      # The reader of the frozen record, which the tests of Kit and of the graph compile too.
+      - kit/tests/FrozenRecord.swift
     dependencies:
       - { target: Kit }
       - { target: Graph }
-      - { target: Store }
-      - { package: GRDB, product: GRDB-dynamic }
-
-  # tools/migrate: the migration from version 1.0.0, run on any list of folders into any store, and the
-  # counts of a store. The app scheme builds it, and the script tools/migrate builds it through the
-  # scheme of the same name.
-  migrate:
-    templates: [Tool]
-    sources:
-      - tools/migrate.swift
-    dependencies:
-      - { target: Kit }
       - { target: Store }
       - { package: GRDB, product: GRDB-dynamic }
 
@@ -1159,12 +1146,10 @@ targets:
 schemes:
   QotaFolio:
     # views-tool and signin-places-tool run on the stage, which only a Debug build has, so the release's archive, which is Release, leaves them out.
-    build: { targets: { QotaFolio: all, forecast: all, migrate: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test], signin-places-tool: [run, test] } }
+    build: { targets: { QotaFolio: all, forecast: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test], signin-places-tool: [run, test] } }
     test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
   forecast:
     build: { targets: { forecast: all } }
-  migrate:
-    build: { targets: { migrate: all } }
   capture:
     build: { targets: { capture: all } }
   hub-tool:

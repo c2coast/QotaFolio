@@ -1,4 +1,5 @@
 import { present, pure } from "./pure.mjs";
+import { board } from "./walls-board.mjs";
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
 import { install } from "./walls-install.mjs";
@@ -21,8 +22,8 @@ export const walls = [
   },
   {
     folder: "kit/tests/",
-    imports: ["Foundation", "Kit", "Store", "Testing"],
-    importFix: "kit's tests use Kit and Swift Testing, and read the frozen record through Store's reader of 1.0.0's history. A test of the app's code goes beside that code.",
+    imports: ["Foundation", "Kit", "Testing"],
+    importFix: "kit's tests use Kit and Swift Testing. A test of the app's code goes beside that code.",
     calls: [],
   },
   {
@@ -40,6 +41,7 @@ export const walls = [
     ],
   },
   ...signins,
+  ...board,
   ...deck,
   ...health,
   ...install,
@@ -233,16 +235,10 @@ export const walls = [
   {
     folder: "app/recorder/tests/",
     imports: ["Foundation", "GRDB", "Kit", "Store", "Testing"],
-    importFix: "The Recorder's tests write 1.0.0's files as 1.0.0 wrote them, its catalog from Kit's accounts, a store of an earlier version as that version's migrations left it, through GRDB, and read the store through the Recorder.",
+    importFix: "The Recorder's tests write a store of an earlier version as that version left it, through GRDB, and read the store through the Recorder.",
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
     ],
-  },
-  {
-    folder: "app/recorder/legacy/",
-    imports: ["Foundation", "Kit"],
-    importFix: "The reader of 1.0.0's history turns the file's bytes into kit's values, and needs nothing else.",
-    calls: pure("The reader of 1.0.0's history"),
   },
   {
     folder: "app/accounts/",
