@@ -20,8 +20,8 @@ test("thirty agents of a model give its rates, and twenty-nine do not", () => {
   const { first, fades } = opus.back;
   assert.ok(Math.abs(first * fades * Math.log(1 + 10 / fades) - 4800) < 48);   // one percent, because both are kept as whole numbers
   const base = JSON.parse(read("board/rates-default.json")).models;
-  assert.deepEqual(sonnet, base.sonnet);
-  assert.deepEqual(fromRecord(Array(29).fill(agent)).models.opus, base.opus);
+  assert.deepEqual(sonnet, { ...base.sonnet, onRecord: 0 });
+  assert.deepEqual(fromRecord(Array(29).fill(agent)).models.opus, { ...base.opus, onRecord: 29 });
 });
 
 test("an agent that wrote over three times what its context came to was compacted, and teaches nothing", () => {

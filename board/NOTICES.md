@@ -10,6 +10,6 @@ QotaFolio's own licence holds for everything in this folder but the following. E
 | The words of the way `said-smaller` in `better.json` | GSD, by Open GSD, https://github.com/open-gsd/gsd-core | MIT, `vendor/shrunk-work/LICENSE` | Some of its words, in a sentence of ours |
 | The kinds of defect that the machine `open` and the expert's reading look for | the plan template of rfa-rodrigo, https://github.com/rfa-rodrigo/SDD---Template | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ | Translated and written anew |
 
-`better.json` names the source of each figure in its own row. The figures in `instead.json` come from those same sources, and from Stripe, https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents. Both hold figures and our own words, but for the words of `said-smaller` named above.
+`better.json` names the source of each figure in its own row. The figures in `instead.json` come from those same sources, and from Stripe, https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2. Both hold figures and our own words, but for the words of `said-smaller` named above.
 
 Two ideas are other people's, in code of our own: that no figure stands in a report which no tool printed (`backed.mjs`) is OpenTakeoff's, https://github.com/Kentucky-ai/opentakeoff, and the look for a step that reads what another makes and does not say that it needs it (`order.mjs`) is ninja's, https://github.com/ninja-build/ninja.

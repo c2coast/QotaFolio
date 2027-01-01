@@ -83,19 +83,19 @@ function learned(family, agents, model) {
 /** An agent that wrote over three times what its last context explains was compacted on the way, and ended above its start again. Its start and its end do not say what its steps brought back. */
 const wasCompacted = a => a.written5m + a.written1h > 3 * (a.last - a.cached * a.start)
 
-/** A person's rates: each family by its newest model that has a list price and enough agents, and by its latest 400. A family with too few keeps everybody's, and has no `agents`. */
+/** A person's rates: each family by its newest model that has a list price and enough agents, and by its latest 400. A family with too few keeps everybody's, and has no `agents` but `onRecord`, how many there are of the model that has the most, and `fewest` says how many it takes. */
 export function fromRecord(rows, until = Infinity, latest = 400, fewest = 30) {
   const past = rows.filter(a => a.ended < until && a.steps && EFFORTS.includes(a.effort) && !wasCompacted(a)).sort((a, b) => a.ended - b.ended), models = {}, types = {}, base = here('rates-default.json')
   for (const family of FAMILIES) {
-    const of = past.filter(a => a.model.startsWith(family)), newest = [...new Set(of.map(a => a.model))].sort().reverse().find(m => LIST.models[m] && of.filter(a => a.model === m).length >= fewest)
-    models[family] = newest ? learned(family, of.filter(a => a.model === newest).slice(-latest), newest) : base.models[family]
+    const of = past.filter(a => a.model.startsWith(family) && LIST.models[a.model]), many = m => of.filter(a => a.model === m).length, its = [...new Set(of.map(a => a.model))].sort().reverse(), newest = its.find(m => many(m) >= fewest)
+    models[family] = newest ? learned(family, of.filter(a => a.model === newest).slice(-latest), newest) : { ...base.models[family], onRecord: Math.max(0, ...its.map(many)) }
   }
   const recent = past.slice(-1500)
   for (const type of new Set(recent.map(a => a.type))) {
     const own = recent.filter(a => a.type === type)
     if (own.length >= 10 && type !== 'general-purpose') types[type] = { start: Math.round(sum(own, a => a.start - a.brief * PER_CHAR) / own.length) }
   }
-  return { ...COMMON, models, types }
+  return { ...COMMON, fewest, models, types }
 }
 
 /**

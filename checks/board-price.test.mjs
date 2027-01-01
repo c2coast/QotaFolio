@@ -58,15 +58,17 @@ test("two agents take twice what one takes, and two ways of a work are laid side
 });
 
 test("an account whose record has a price for every model of the work has a share of its week, and another is named", () => {
-  const studio = { of: "Studio", opus: 0.0044 }, barn = { of: "Barn", fable: 1 }, own = (week) => ({ ...rates, week, halfUntil: "2027-01-04T00:00:00Z" });
+  const studio = { of: "Studio", opus: 0.0044 }, barn = { of: "Barn", fable: 1 }, own = (week) => ({ ...rates, models: { opus: { ...model, onRecord: 12 } }, fewest: 30, week, halfUntil: "2027-01-04T00:00:00Z" });
   const p = price(drawing(1), own([barn, studio]), sizes), said = figure(p, own([barn, studio]));
   assert.ok(Math.abs(p.week[0].likely - 0.02) < 1e-12);   // 0.0088 units, at 0.0044 for one percent: two percent
   assert.deepEqual(said, [
     "**About 2.0% of a week on Studio**, and in eight cases of ten between 2.0% and 2.0%.",
     "Usage counts half until 2027-01-04, and that is in the figure. From then on the same work takes twice the share.",
     "What it takes of a week on Barn is not known yet: too little work of its models is on record there, and the share comes as Claude Code does more of it.",
-    "What a step takes on Opus is everybody's figure and not this person's, because too few of this person's own agents on Opus are on record with their steps.",
+    "On Opus this figure is weaker than it will be, and its range is wider for that: 12 of this person's own agents are on record, and until there are 30 a step is taken to cost what it does in public records of other people's agents.",
   ]);
+  const none = { ...own([studio]), models: { opus: { ...model, onRecord: 0 } } };
+  assert.match(figure(price(drawing(1), none, sizes), none).at(-1), /: none of this person's own agents is on record yet, and until there are 30 a step /);
   assert.equal(price(drawing(1), own([barn]), sizes).week, null);
   const learned = { ...own([studio]), models: { opus: { ...model, agents: 30 } } };
   assert.equal(figure(price(drawing(1), learned, sizes), learned).length, 2);

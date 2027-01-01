@@ -291,19 +291,19 @@ function learned(family, agents, model) {
 /** An agent that wrote over three times what its last context explains was compacted on the way, and ended above its start again. Its start and its end do not say what its steps brought back. */
 const wasCompacted = a => a.written5m + a.written1h > 3 * (a.last - a.cached * a.start)
 
-/** A person's rates: each family by its newest model that has a list price and enough agents, and by its latest 400. A family with too few keeps everybody's, and has no `agents`. */
+/** A person's rates: each family by its newest model that has a list price and enough agents, and by its latest 400. A family with too few keeps everybody's, and has no `agents` but `onRecord`, how many there are of the model that has the most, and `fewest` says how many it takes. */
 function fromRecord(rows, until = Infinity, latest = 400, fewest = 30) {
   const past = rows.filter(a => a.ended < until && a.steps && EFFORTS.includes(a.effort) && !wasCompacted(a)).sort((a, b) => a.ended - b.ended), models = {}, types = {}, base = here('rates-default.json')
   for (const family of FAMILIES) {
-    const of = past.filter(a => a.model.startsWith(family)), newest = [...new Set(of.map(a => a.model))].sort().reverse().find(m => LIST.models[m] && of.filter(a => a.model === m).length >= fewest)
-    models[family] = newest ? learned(family, of.filter(a => a.model === newest).slice(-latest), newest) : base.models[family]
+    const of = past.filter(a => a.model.startsWith(family) && LIST.models[a.model]), many = m => of.filter(a => a.model === m).length, its = [...new Set(of.map(a => a.model))].sort().reverse(), newest = its.find(m => many(m) >= fewest)
+    models[family] = newest ? learned(family, of.filter(a => a.model === newest).slice(-latest), newest) : { ...base.models[family], onRecord: Math.max(0, ...its.map(many)) }
   }
   const recent = past.slice(-1500)
   for (const type of new Set(recent.map(a => a.type))) {
     const own = recent.filter(a => a.type === type)
     if (own.length >= 10 && type !== 'general-purpose') types[type] = { start: Math.round(sum(own, a => a.start - a.brief * PER_CHAR) / own.length) }
   }
-  return { ...COMMON, models, types }
+  return { ...COMMON, fewest, models, types }
 }
 
 /**
@@ -2639,13 +2639,16 @@ const NOTHING = 'No agent does any of it, so it takes nothing of a week.'
 function figure(p, rates) {
   if (!p.total.likely) return [NOTHING]
   const out = (p.week ?? []).map(w => `**About ${percent(w.likely)} of a week on ${w.of}**, and in eight cases of ten between ${percent(w.low)} and ${percent(w.high)}.`), names = list => list.join(', ').replace(/, ([^,]*)$/, ' and $1')
-  const without = (rates.week ?? []).filter(w => !p.week?.some(k => k.of === w.of)).map(w => w.of), borrowed = names(p.borrowed.map(m => m[0].toUpperCase() + m.slice(1)))
+  const without = (rates.week ?? []).filter(w => !p.week?.some(k => k.of === w.of)).map(w => w.of)
   if (p.week && rates.halfUntil) out.push(`Usage counts half until ${rates.halfUntil.slice(0, 10)}, and that is in the figure. From then on the same work takes twice the share.`)
   if (!rates.week) out.push("No record of this person's work is at hand, so what a step takes is everybody's figure, and nothing says what share of a week the work is.")
   else if (!rates.week.length) out.push('No Claude account with a week is on record, so nothing says what share of a week the work is.')
   if (!p.week) out.push(`In eight cases of ten it takes between ${(p.total.low / p.total.likely).toFixed(1)} and ${(p.total.high / p.total.likely).toFixed(1)} times what the likely case takes.`)
   if (without.length) out.push(`What it takes of a week on ${names(without)} is not known yet: too little work of its models is on record there, and the share comes as Claude Code does more of it.`)
-  if (borrowed) out.push(`What a step takes on ${borrowed} is everybody's figure and not this person's, because too few of this person's own agents on ${borrowed} are on record with their steps.`)
+  for (const m of p.borrowed) {
+    const n = rates.models[m].onRecord, are = n ? `${n} of this person's own agents ${n === 1 ? 'is' : 'are'} on record` : "none of this person's own agents is on record yet"
+    out.push(`On ${m[0].toUpperCase() + m.slice(1)} this figure is weaker than it will be, and its range is wider for that: ${are}, and until there are ${rates.fewest} a step is taken to cost what it does in public records of other people's agents.`)
+  }
   return out
 }
 
