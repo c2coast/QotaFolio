@@ -1,7 +1,8 @@
 import AppKit
 
-/// Watches the clicks and keys for as long as the panel is open, and tells the controller which of them is a way out of it, by
-/// what `PanelEvent` says of each. What each does is the controller's.
+/// Watches the clicks and keys for as long as the panel is open, and tells the controller which of them is a way out of it. Every
+/// click in another app is one, without asking `PanelEvent`. Of what QotaFolio itself gets, `PanelEvent` says which is. What each
+/// does is the controller's.
 @MainActor final class PanelDismissalMonitor {
     private weak var panel: NSPanel?
     private weak var statusButton: NSStatusBarButton?

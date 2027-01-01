@@ -2,10 +2,11 @@
 import SwiftUI
 import Testing
 
-/// Where the panel's window stands, each row worked by hand from the rule. The slab is 408 points wide and at most 704 high. It
-/// stands 6 under the batteries' button and centred on it, 8 from the screen's sides and its bottom, and it is never lower than
-/// 160. The window has the glass's shadow around it: 24 above, 32 at each side and 40 below. With no button the slab hangs from a
-/// rectangle of 1 by 1 at the middle of the visible top.
+/// Where the panel's window stands, each row worked by hand from the rule. The slab is 408 points wide, and at most 704 high where
+/// the row about hidden batteries does not show. With the row it may have all of the room. It stands 6 under the batteries' button
+/// and centred on it, 8 from the screen's sides and its bottom, and it is never lower than 160. The window has the glass's shadow
+/// around it: 24 above, 32 at each side and 40 below. With no button the slab hangs from a rectangle of 1 by 1 at the middle of
+/// the visible top.
 ///
 /// A row whose name begins with ODD holds something that is so today and that nobody asked for.
 @Suite("Where the panel's window stands")

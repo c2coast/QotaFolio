@@ -7,7 +7,7 @@ import SwiftUI
 /// Control Center decides whether a third-party status item is on the bar, and its gate is
 /// System Settings → Menu Bar → "Allow in the Menu Bar". A refused item is drawn into a window
 /// nobody can see (`MenuBarPlacement`), so the panel — opened centred under the bar, as
-/// `layoutPanel` does without an anchor — is the only place the person can be told.
+/// `PanelStand` places it with no button — is the only place the person can be told.
 struct MenuBarPlacementAdvisoryRow: View {
     @Environment(\.openURL) private var openURL
 

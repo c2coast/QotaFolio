@@ -41,7 +41,8 @@ nonisolated enum PanelEvent: Equatable, Sendable {
     /// The panel's window is much larger than the glass, and none of the rest of it is the panel's to answer for: the window
     /// server hands a window only the clicks that land on a pixel it drew, and the glass's shadow is the compositor's rather than
     /// the window's. Measured on the open panel — one point outside the slab's edge, and inside its corner curve, the click goes
-    /// straight through to whatever is behind. So a click beside the panel is a click elsewhere, and it arrives here as one.
+    /// straight through to whatever is behind. So a click beside the panel is a click elsewhere: where it lands in a window of
+    /// QotaFolio it then comes here, and where it lands in another app it comes to the monitor's other watch.
     ///
     /// The batteries' button answers a click by itself, so the panel is told nothing of one there.
     func answer(in place: Place) -> Answer {

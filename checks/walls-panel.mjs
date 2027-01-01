@@ -4,10 +4,12 @@ import { window } from "./walls-views.mjs";
 
 // The walls of the parts of the panel, each in a folder of app/views/panel/: what the panel's content says, the list, a card,
 // the questions, the footer, the rules of the panel's window, and the window itself. walls.mjs takes these rows beside its own.
-// What stands in them is what each part decides, as values with no view, and the views that draw it. In the last stands the
-// window that holds the views, with its controller.
+// What stands in the folders of the parts is what each part decides, as values with no view, and the views that draw it, but
+// for `place/`, which holds values alone. In `window/` stands the window that holds the views, with its controller, and
+// `PanelMac.swift` there has a row of its own.
 
-// Each folder holds values and the views that draw them, and the two come by the time in different ways.
+// Values and views come by the time in different ways. This serves the folders of the parts, app/views/panel/ itself and
+// window/, which draws nothing but `PanelRoot`.
 const clock = (who) => `${who} reads no clock of the Mac. A value takes now as a parameter, and a view reads the app's clock, \`appClock\` in the environment, where it reads the store.`;
 
 export const drawn = (who) => pure(who).map((rule) => (rule.call === "Date()" ? { ...rule, fix: clock(who) } : rule));
@@ -39,7 +41,7 @@ export const panel = [
   {
     folder: "app/views/panel/place/",
     imports: ["CoreGraphics"],
-    importFix: "Where the panel's window stands is a value, worked out from the batteries' button and the room on the screen, in the geometry of CoreGraphics. So is what a click or a key is to the open panel, worked out from what it is and whose window it is for. What the answers do to the Mac is in app/views/panel/window/.",
+    importFix: "Where the panel's window stands is a value, worked out from the batteries' button, the room on the screen and whether the row about hidden batteries shows, in the geometry of CoreGraphics. So is what a click or a key is to the open panel, worked out from what it is and whose window it is for. What the answers do to the Mac is in app/views/panel/window/.",
     calls: rules("A rule of the panel's window").map((rule) => ({ ...rule, fix: placeFixes.get(rule.call) ?? rule.fix })),
   },
   {

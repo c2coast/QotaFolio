@@ -1,5 +1,7 @@
 import AppKit
 
+/// The see-through, borderless window that the panel's glass is drawn in. It can take the keyboard without making QotaFolio the
+/// active app.
 @MainActor public final class MenuBarPanel: NSPanel {
     public override var canBecomeKey: Bool { true }
     public override var canBecomeMain: Bool { false }
