@@ -27,6 +27,8 @@ struct Usage {
     var lastRead: TimeInterval?
     /// Why the newest asking, at the scenario's moment, brought no reading.
     var failed: NoReading?
+    /// When the session ends, where there is one.
+    var sessionEnds = Afternoon.sessionEnds
 
     func readings(of account: AccountID) -> [SentReading] {
         guard let lastRead else { return [] }
@@ -42,7 +44,7 @@ struct Usage {
     /// The one reading that these numbers are, at a moment.
     func reading(of account: AccountID, at moment: Date) -> SentReading {
         var limits = [SentReading.Limit(kind: .week, used: week, resets: Afternoon.weekEnds)]
-        if let session { limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session, resets: Afternoon.sessionEnds)) }
+        if let session { limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session, resets: sessionEnds)) }
         return SentReading(account: account, at: moment, limits: limits, plan: plan)
     }
 

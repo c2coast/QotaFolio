@@ -60,6 +60,12 @@
       "recipes": ["usage-panel.md"]
     },
     {
+      "changed": "The batteries in the menu bar: where macOS puts them, which click is which, what their strip is made from and when, what they are told and how they go",
+      "paths": ["Sources/QotaFolioKit/StatusItem/", "app/views/menubar/", "app/views/panel/window/", "app/accounts/hidden/", "Sources/QotaFolioKit/Settings/StripPreferences.swift", "tools/signin-places"],
+      "proof": "Run `tools/signin-places <folder> item-` on the commit before the change and into a second folder on the change, and read what `diff -r` names. Nothing shows on screen and nothing comes into the menu bar. The head of `tools/signin-places` lists the scenarios and says what each holds: the item's real code runs there, and what it does to the Mac is functions of the tool's own, in place of `StatusItemMac`'s. For the picture, run `tools/views strip <recording> <folder>` in the same way. The tests in `app/views/menubar/tests/`, which `make test` runs, hold what the item decides: whether macOS put it on the bar, where the panel opens without a click, which click is which, what the strip says and when its words stop being true. No tool holds what macOS does with a real item: that it comes onto the bar, a real click, the menu as it opens, and its place kept for the next launch. Those are at his word, by the verify skill's recipe.",
+      "recipes": ["menu-bar-strip.md"]
+    },
+    {
       "changed": "The Room, the hub, the mod, `/deck`, the session's week, the record of work, the projection or the `usage` text",
       "paths": ["kit/room/", "app/hub/", "plugin/", "kit/engine/fit/", "kit/engine/price/", "kit/engine/week/UsageText.swift", "app/recorder/Spend.swift", "app/recorder/Work.swift", "app/recorder/Runs.swift", "Sources/Qota/"],
       "proof": "Run `qfv room`, and `qfv room --build 2.1.332`, the oldest build of Claude Code in use. Each ends with `room: pass` or `room: fail`.",

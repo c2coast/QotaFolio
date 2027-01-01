@@ -20,7 +20,7 @@ import Foundation
             _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetEnhancedUserInterfaceAttribute:"), with: true as NSNumber)
         }
         Task { @MainActor in
-            let failed = await write(wholeSignIns + handbacks + handbacksToAPanelAway + batteriesAtAFailedStep + openingsOverAFailureOnSettings + waysOutOfThePanel + waysOutOfTheSheet + quits + theRest + accountActions + inThePanel + onAShortScreen,
+            let failed = await write(wholeSignIns + handbacks + handbacksToAPanelAway + batteriesAtAFailedStep + openingsOverAFailureOnSettings + waysOutOfThePanel + waysOutOfTheSheet + quits + theRest + accountActions + inThePanel + onAShortScreen + theItem,
                                      with: part, into: folder, scratch: Scratch.run)
             exit(failed == 0 ? 0 : 1)
         }
