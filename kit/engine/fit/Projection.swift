@@ -20,8 +20,8 @@ struct Projection {
     /// guess and no bound. `FitText` says the number in words.
     static let higher = 3.0
 
-    /// `claude` is every Claude account, the hidden ones too.
-    init(of launch: FanOut, for claude: [Account], from record: WorkRecord) {
+    /// `claude` is every Claude account, the hidden ones too. `now` is when the launch is asked about.
+    init(of launch: FanOut, for claude: [Account], from record: WorkRecord, now: Date) {
         let families = ModelFamilies(record)
         var parts: [Part] = [], leftOut: [FanOut.Group] = []
         for group in launch.groups {
@@ -32,7 +32,7 @@ struct Projection {
             }
         }
         (self.parts, self.leftOut) = (parts, leftOut)
-        prices = PointPrices.of(claude, in: record, families: families)
+        prices = PointPrices.of(claude, in: record, families: families, now: now)
         let work = parts.map { (family: $0.group.family, dollars: Double($0.group.count) * $0.agent.dollars) }
         taken = parts.isEmpty ? [:] : prices.compactMapValues { PointsTaken(by: work, at: $0) }
     }

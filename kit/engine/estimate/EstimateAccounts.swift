@@ -20,7 +20,7 @@ public struct EstimateAccounts {
         let theirs = sessionWeek.flatMap { SessionAccounts.account(on: $0, among: accounts + hidden, newest: newest.map(\.reading)) }
         (self.newest, self.theirs, isHidden) = (newest, theirs, hidden.contains { $0 == theirs })
         listed = shown.filter { $0 == theirs } + shown.filter { $0 != theirs }
-        prices = PointPrices.of((accounts + hidden).filter { $0.provider == .anthropic }, in: record, families: ModelFamilies(record))
+        prices = PointPrices.of((accounts + hidden).filter { $0.provider == .anthropic }, in: record, families: ModelFamilies(record), now: words.now)
     }
 
     /// In place of an answer, when there is no account to say it on.

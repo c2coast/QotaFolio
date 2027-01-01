@@ -31,7 +31,7 @@ public enum FitText {
         let newest = readings.compactMap { $0.last { $0.at <= words.now } }
         let theirs = sessionWeek.flatMap { SessionAccounts.account(on: $0, among: accounts + hidden, newest: newest.map(\.reading)) }
         let listed = shown.filter { $0 == theirs } + shown.filter { $0 != theirs }
-        let projection = Projection(of: launch, for: (accounts + hidden).filter { $0.provider == .anthropic }, from: record)
+        let projection = Projection(of: launch, for: (accounts + hidden).filter { $0.provider == .anthropic }, from: record, now: words.now)
 
         // The listed accounts that have a figure.
         let known = listed.filter { projection.taken[$0.id] != nil }

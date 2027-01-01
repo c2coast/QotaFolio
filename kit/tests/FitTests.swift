@@ -12,6 +12,8 @@ struct FitWorld {
 
     static func time(_ minutes: Int) -> Date { now.addingTimeInterval(Double(minutes) * 60) }
 
+    /// The moment the text is asked for.
+    var now = FitWorld.now
     var accounts: [Account] = []
     var hidden: [Account] = []
     var readings: [[SentReading]] = []
@@ -19,11 +21,11 @@ struct FitWorld {
     var runs: [AgentRun] = []
     var askings: [Asking] = []
 
-    /// One poll: its minute, the week's percent, Fable's when the account has that limit, and the session's.
+    /// One poll: its minute, the week's percent, Fable's when the account has that limit, the session's, and the credits used.
     struct Poll {
-        let at: Int, week: Double, fable: Double?, session: (used: Double, resets: Int?)?
-        init(_ at: Int, _ week: Double, fable: Double? = nil, session: (Double, Int?)? = nil, resets: Int? = nil) {
-            (self.at, self.week, self.fable, self.resets) = (at, week, fable, resets)
+        let at: Int, week: Double, fable: Double?, session: (used: Double, resets: Int?)?, credits: Double?
+        init(_ at: Int, _ week: Double, fable: Double? = nil, session: (Double, Int?)? = nil, credits: Double? = nil, resets: Int? = nil) {
+            (self.at, self.week, self.fable, self.credits, self.resets) = (at, week, fable, credits, resets)
             self.session = session.map { (used: $0.0, resets: $0.1) }
         }
         /// The week's reset, when it is not the account's present one.
@@ -41,7 +43,9 @@ struct FitWorld {
             if let session = poll.session {
                 limits.append(.init(kind: Limit.Kind(model: nil, period: .session), used: session.used, resets: session.resets.map(Self.time)))
             }
-            return SentReading(account: account.id, at: Self.time(poll.at), limits: limits)
+            return SentReading(account: account.id, at: Self.time(poll.at), limits: limits, extraUsage: poll.credits.map {
+                .init(isEnabled: true, monthlyLimit: nil, usedCredits: $0, utilization: nil, currency: nil)
+            })
         })
     }
 
@@ -60,7 +64,7 @@ struct FitWorld {
     func text(_ launch: String, week: SessionWeek? = .unknown) throws -> String {
         let record = WorkRecord(spend: spend.sorted { $0.at < $1.at }, runs: runs, readings: readings.map { $0.map(\.reading) })
         return FitText.text(try FanOut(words: [launch]), accounts, hidden: hidden, readings: readings, askings: askings, record: record,
-                            words: TimeWords(timeZone: TimeZone(identifier: "Europe/London")!, now: Self.now), sessionWeek: week)
+                            words: TimeWords(timeZone: TimeZone(identifier: "Europe/London")!, now: now), sessionWeek: week)
     }
 
     /// The lines under an account's heading.
