@@ -91,7 +91,7 @@ targetTemplates:
   # not start. A package's binary framework, such as Sparkle's, is beside the tool only until the next build, in the same
   # configuration, of a scheme that does not use it: Xcode then deletes it. So a tool that needs one takes it from the
   # app, as views-tool does. A new tool needs this template, a script in tools/ that ends in exec "$tool", and a line in
-  # tools/tests/test-start.sh, which starts each.
+  # tools/tests/start.sh, which starts each.
   Tool:
     type: tool
     platform: macOS
@@ -1209,6 +1209,7 @@ schemes:
     # The groups run side by side, each in a process of its own, and the tests of a group one after the other, by the
     # variable, which Swift Testing reads. Without it Xcode runs the tests of a group side by side too: they pass so, but
     # one that waits a moment then waits for hundreds of others, up to 18 seconds of the minute that it may take.
+    # tools/test runs the groups that a change reads.
     test:
       environmentVariables: { SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "1" }
       targets:

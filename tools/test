@@ -1,0 +1,11 @@
+#!/bin/bash
+# Runs the tests that a change reads: groups of Swift tests, the start of tools, and the board in a built qota. Nothing opens
+# on screen. checks/groups.mjs says which a path asks and why, and tools/test.mjs runs them.
+#
+#   tools/test                       what this branch changes from main, committed or not. `make touched` is this.
+#   tools/test <path or group> ...   what these files and folders ask, or these groups alone, such as StoreTests
+#   tools/test --all                 every test. `make test` is this.
+#   tools/test --landing             what the landing check asks of a change, on the build it has just made (.ci.toml)
+#
+# Its last line is `test: pass` or `test: fail`.
+exec node "$(dirname "$0")/test.mjs" "$@"

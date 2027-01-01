@@ -15,13 +15,13 @@
 # there is no second round. There is none either after a first round that failed, as it would only print each error
 # again, under a reason that is not the cause.
 #
-#   tools/tests/test-start.sh
+#   tools/tests/start.sh                 each tool, twice
+#   tools/tests/start.sh <tool> ...      these, once: for a change to a tool's own Swift, or to a recording that its start
+#                                        reads, which cannot change what a build of another tool takes away
 #
-# make test runs it after the Swift tests. The app scheme's build has then just built forecast, capture,
-# views and signin-places, so mostly the Release tools are left to build: a script rebuilds only when a source is newer than its tool.
-# The landing check runs it on a fresh clone, for a change to a path that .ci.toml gives the shell stack. There no tool
-# is built yet: each script builds its tool through the tool's own scheme, and views and signin-places, which have none, through the app's.
-# The landing check finds this file because it is named test-*.sh in a folder tests, so a rename or a move drops it.
+# tools/test runs it after the Swift tests, as the change asks. The app scheme's build has then just built forecast, capture,
+# views and signin-places, in a session and on a landing alike, so mostly the Release tools are left to build: a script
+# rebuilds only when a source is newer than its tool.
 #
 # It reads the repository's own data, shows nothing on screen and asks macOS for no permission. The tools' answers go
 # into a scratch folder of tools/scratch.py, which goes when this script ends, and their builds write .build and the
@@ -32,12 +32,13 @@ set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 scratch="$(/usr/bin/python3 -I tools/scratch.py start)" || exit 1
 trap 'rm -rf "$scratch"' EXIT
-started=" " failed=0 again=""
+wanted=" $* " started=" " failed=0 again=""
 
 # start <tool> <its exit status> <words of its answer> [argument ...]
 start() {
   local name="$1" status="$2" words="$3" said first got=0
   shift 3
+  [[ "$wanted" == "  " || "$wanted" == *" $name "* ]] || return 0
   started="$started$name "
   said="$("tools/$name" "$@" 2>&1 < /dev/null)" || got=$?
   if [[ $got == "$status" && "$said" == *"$words"* ]]; then
@@ -64,6 +65,12 @@ start_all() {
 }
 
 start_all
+if [[ "$wanted" != "  " ]]; then
+  for name in "$@"; do
+    [[ "$started" == *" $name "* ]] || { failed=1; echo "✘ tools/tests/start.sh has no line that starts $name."; }
+  done
+  exit $failed
+fi
 if [[ $failed == 0 ]]; then
   program=.build/DerivedData/Build/Products/Debug/forecast
   if rm "$program"; then
@@ -78,6 +85,6 @@ fi
 # A tool, for this script, is a script of tools/ that ends in exec "$tool", the start of the program it built.
 for script in $(grep -ls '^exec "$tool"' tools/*); do
   name="${script#tools/}"
-  [[ "$started" == *" $name "* ]] || { failed=1; echo "✘ tools/$name is started by no line of tools/tests/test-start.sh. Add one."; }
+  [[ "$started" == *" $name "* ]] || { failed=1; echo "✘ tools/$name is started by no line of tools/tests/start.sh. Add one."; }
 done
 exit $failed

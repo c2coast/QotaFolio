@@ -13,15 +13,15 @@ The Deck draws one card for each agent of a Claude Code session: its name, its m
 
 - A person sees the Deck over an iTerm2 window, and the page alone in the pictures `tools/replay --draw` writes, on the stand-in's grey. With `--pointer`, a picture is the Deck as it looks with the pointer on it: the page with the glass's round corners, and the hide button over it.
 
-## Driving it with make test and tools/replay
+## Driving it with tools/test and tools/replay
 
 This recipe needs no lane and no launch, and it does not use `qfv`. Nothing of the app is started, and nothing appears on screen.
 
 Preconditions:
 
-- The build is yours: `make test` and `tools/replay` write `QotaFolio.xcodeproj`. `tools/replay` builds itself when a Swift source is newer, and reads the page and the scripts from the tree at each run, so a change to `deck/` needs no build.
+- The build is yours: `tools/test` and `tools/replay` write `QotaFolio.xcodeproj`. `tools/replay` builds itself when a Swift source is newer, and reads the page and the scripts from the tree at each run, so a change to `deck/` needs no build.
 
-- **Every card of every capture.** Run `make test`. The suite "The Deck's page, drawn from the recordings" is the kept flow. A capture with more "no" than its budget fails and prints its table. One with fewer says so as a warning: lower its budget.
+- **Every card of every capture.** Run `tools/test DeckProofTests`. The suite "The Deck's page, drawn from the recordings" is the kept flow. A capture with more "no" than its budget fails and prints its table. One with fewer says so as a warning: lower its budget.
 - **One capture, with its picture.** Run `tools/replay cards-5 --post failed --draw 1251x260 --look dark`. It prints each card's answers, with why for each no, and the picture's path, and ends with `replay: pass` or `replay: fail`. `--post` takes `busy`, `failed`, `last` or a number. The kept flow draws `busy` for every recording, and `failed` for `cards-5` too. Read the picture.
 - **The time of a push.** Run `tools/replay cards-20 --perf`. It times Kit making the cards on the Room as it stands, then the page drawing them. Each side prints its own line, `kit:` and `page:`, and the last line is `replay: pass` when both are within 8 ms at the 95th percentile. It builds in Release, as the app ships, so Kit's time is the app's. It takes a few seconds.
 - **The cards themselves.** Run `tools/replay cards-5 --post 19 --json`.

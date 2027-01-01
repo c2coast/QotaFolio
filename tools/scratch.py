@@ -1,7 +1,7 @@
 """The one place where a script of tools/ or of the verify skill makes a temporary folder, and what removes it.
 
   From Python:  folder = runpy.run_path(f"{ROOT}/tools/scratch.py")["folder"]; made = folder("<word>")
-  From a shell, in the repository's root, as tools/tests/test-start.sh does:
+  From a shell, in the repository's root, as tools/tests/start.sh does:
                 scratch="$(/usr/bin/python3 -I tools/scratch.py <word>)" || exit 1
                 trap 'rm -rf "$scratch"' EXIT
 
