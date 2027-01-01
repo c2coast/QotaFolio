@@ -56,6 +56,15 @@ enum Polls {
         store.reconcile(accounts: accounts.map(config), reauthenticated: [:])
         return Desk(store: store, file: file)
     }
+
+    /// The week at 40 percent twenty minutes before the moment, and at 41 ten minutes before it.
+    static let held = [40.0, 41].enumerated().map { index, used in
+        SentReading(account: claude, at: moment - 1200 + 600 * Double(index),
+                    limits: [.init(kind: .week, used: used, resets: moment + 3 * 86400)])
+    }
+
+    /// The store says no list of accounts where the test wrote one.
+    struct NotHeld: Error {}
 }
 
 /// A poll clock that stands where the test puts it, so every time a test reads is the moment and what the servers
@@ -264,4 +273,24 @@ nonisolated extension ProviderTransportEndpoint {
         guard let endpoint = named(name) else { preconditionFailure("no provider's folder names the endpoint \(name)") }
         return endpoint
     }
+}
+
+/// An activity lease that takes nothing of the Mac.
+@MainActor
+final class Unleased: ProcessActivityLeasing {
+    func begin(reason: StaticString, isUserInitiated: Bool) {}
+    func end() {}
+}
+
+/// A network path that never says anything.
+@MainActor
+final class StillPath: NetworkPathMonitoring {
+    let statusUpdates = AsyncStream<Bool> { _ in }
+    func start() {}
+    func cancel() {}
+}
+
+extension Array {
+    /// The one element of an array that holds exactly one.
+    var only: Element? { count == 1 ? first : nil }
 }

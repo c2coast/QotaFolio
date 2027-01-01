@@ -158,7 +158,7 @@ struct SigningInTests {
     func aReconnectThatEnds(answer: Account.ProviderIdentity?) async throws {
         let bench = try await SignInBench(
             holding: [CutShortSignInTests.account(Self.work, .needsSignIn(failedRevision: nil), Self.workIdentity)], signIns: [Self.workSignIn],
-            readings: ReconnectTests.held)
+            readings: Polls.held)
         bench.reconnect(Self.work, .granting("new"))
         try await bench.asked()
         bench.provider.answer(answer)
@@ -169,7 +169,7 @@ struct SigningInTests {
         let left = try await bench.onDisk()
         let account = try #require(left.accounts.only, "the store holds one account")
         #expect(account.status == .connected && account.identity == Self.workIdentity && account.identityInDoubt == (answer == nil))
-        #expect(left.readings == ReconnectTests.held)
+        #expect(left.readings == Polls.held)
     }
 
     @Test("A reconnect that gives another account of the list says which, and the account keeps the sign-in it had")
@@ -197,7 +197,7 @@ struct SigningInTests {
           arguments: [(Account.Status.connected, false), (.needsSignIn(failedRevision: Polls.revision.rawValue.uuidString), false), (.connected, true)])
     func aReconnectToAnAccountNotInTheList(status: Account.Status, inDoubt: Bool) async throws {
         let work = CutShortSignInTests.account(Self.work, status, Self.workIdentity, inDoubt: inDoubt)
-        let bench = try await SignInBench(holding: [work], signIns: [Self.workSignIn], readings: ReconnectTests.held)
+        let bench = try await SignInBench(holding: [work], signIns: [Self.workSignIn], readings: Polls.held)
         bench.reconnect(Self.work, .granting("other"))
         let question = try await bench.asked(about: "access-other")
         bench.provider.answer(Self.otherIdentity, question: question)
@@ -216,7 +216,7 @@ struct SigningInTests {
         let left = try await bench.onDisk()
         #expect(left.accounts.first == work)
         #expect(left.accounts.map(\.name) == ["Work", "Personal"] && left.accounts.last?.identity == Self.otherIdentity)
-        #expect(left.readings == ReconnectTests.held)
+        #expect(left.readings == Polls.held)
     }
 
     /// Work and nineteen ChatGPT accounts are the twenty that the list holds, so the other account has no place in it.

@@ -13,9 +13,6 @@ import Testing
 struct AccountCatalogTests {
     let revision = CredentialRevision(rawValue: UUID(uuidString: StoredAccountsTests.revision)!)
 
-    /// The store says no list of accounts where the test wrote one.
-    struct NotHeld: Error {}
-
     /// What the catalog said to the log: one code a change, as written.
     final class Codes: RedactingLog, @unchecked Sendable {
         private let lock = NSLock()
@@ -111,7 +108,7 @@ struct AccountCatalogTests {
         catalog.recordProviderIdentity(identity, inDoubt: false, for: work)
         await catalog.drainPendingCommits()
         #expect(codes.written == 1)
-        guard case .held(let accounts) = try await recorder.accounts() else { throw NotHeld() }
+        guard case .held(let accounts) = try await recorder.accounts() else { throw Polls.NotHeld() }
         #expect(accounts[0].identity == Account.ProviderIdentity(accountKey: "acct-1", organizationKey: "org-1"))
     }
 
@@ -124,7 +121,7 @@ struct AccountCatalogTests {
         await catalog.recordNeedsReauthentication(home, failedRevision: revision, refusal: nil)
         #expect(catalog.accounts[1].status == .connected)
         await catalog.recordNeedsReauthentication(home, failedRevision: newer, refusal: nil)
-        guard case .held(let accounts) = try await recorder.accounts() else { throw NotHeld() }
+        guard case .held(let accounts) = try await recorder.accounts() else { throw Polls.NotHeld() }
         #expect(accounts[1].status == .needsSignIn(failedRevision: newer.rawValue.uuidString))
     }
 

@@ -972,9 +972,7 @@ targets:
       - app/settings/deck/tests
       - app/settings/cards/tests
       - app/main/tests
-      - app/recorder/tests
       - app/poll/tests
-      - app/accounts/tests
       - app/vault/tests
       - app/signin/tests
       - app/collector/tests
@@ -984,12 +982,10 @@ targets:
       - app/providers/tests
       # What one reading says otherwise than another, which tools/capture compiles too and the app does not.
       - app/providers/Differences.swift
+      # A store for a test, which StoreTests compiles too.
+      - app/recorder/tests/Stores.swift
       # The one place where a test makes a temporary folder.
       - kit/tests/Scratch.swift
-      - app/views/menubar/tests
-      - app/views/panel/tests
-      - app/views/health/tests
-      - app/views/signin/tests
       - app/health/host/tests
       - app/updates/tests
       # Each provider's sign-in tests are in project-providers.yml.
@@ -997,6 +993,70 @@ targets:
       - { target: QotaFolioKit }
       # The tests read tables that no reader reads yet, through GRDB, which is a framework and so has one copy.
       - { package: GRDB, product: GRDB-dynamic }
+      - { target: Kit, link: false }
+      - { target: Store, link: false }
+      - { target: Hub, link: false }
+      - { target: Health, link: false }
+      - { target: ClaudeCode, link: false }
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The Recorder's tests, with no host application, on stores in a temporary folder. They link Store and not the app's
+  # framework, so a change to a view does not ask them.
+  StoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/recorder/tests
+      # Random numbers that follow from a seed, which AppTests compiles too.
+      - app/collector/tests/Seeded.swift
+      - kit/tests/Scratch.swift
+    dependencies:
+      - { target: Store }
+      - { target: Kit }
+      - { package: GRDB, product: GRDB-dynamic }
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The tests of what a person does to an account and of what becomes of it, with no host application, on stand-ins of the
+  # Keychain, the provider and the store. They link the app's framework as AppTests does, and are a group of their own
+  # because they wait for what the app does, and take longer than all of AppTests.
+  AccountsTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/accounts/tests
+      # The stand-ins, which AppTests compiles too.
+      - app/collector/tests/Polls.swift
+      - app/vault/tests/VaultBench.swift
+      - app/recorder/tests/Stores.swift
+      - kit/tests/Scratch.swift
+    dependencies:
+      - { target: QotaFolioKit }
+      - { package: GRDB, product: GRDB-dynamic }
+      - { target: Kit, link: false }
+      - { target: Store, link: false }
+      - { target: Hub, link: false }
+      - { target: Health, link: false }
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  # The tests of what the views decide, with no host application: the panel, the menu bar, the Health list and a sign-in's
+  # steps. They link the app's framework as AppTests does, and are a group of their own so that they can be run alone.
+  ViewsTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - app/views/menubar/tests
+      - app/views/panel/tests
+      - app/views/health/tests
+      - app/views/signin/tests
+      - kit/tests/Scratch.swift
+    dependencies:
+      - { target: QotaFolioKit }
       - { target: Kit, link: false }
       - { target: Store, link: false }
       - { target: Hub, link: false }
@@ -1146,7 +1206,27 @@ schemes:
   QotaFolio:
     # views-tool and signin-places-tool run on the stage, which only a Debug build has, so the release's archive, which is Release, leaves them out.
     build: { targets: { QotaFolio: all, forecast: all, capture: all, hub-tool: all, replay: all, panes-tool: all, views-tool: [run, test], signin-places-tool: [run, test] } }
-    test: { targets: [KitTests, GraphTests, AppTests, HubTests, HealthTests, DeckHostTests, DeckProofTests, ITerm2Tests, PanesTests, DeckWindowTests, DeckPanelTests, DeckHolderTests] }
+    # The groups run side by side, each in a process of its own, and the tests of a group one after the other, by the
+    # variable, which Swift Testing reads. Without it Xcode runs the tests of a group side by side too: they pass so, but
+    # one that waits a moment then waits for hundreds of others, up to 18 seconds of the minute that it may take.
+    test:
+      environmentVariables: { SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "1" }
+      targets:
+        - { name: KitTests, parallelizable: true }
+        - { name: GraphTests, parallelizable: true }
+        - { name: AppTests, parallelizable: true }
+        - { name: AccountsTests, parallelizable: true }
+        - { name: ViewsTests, parallelizable: true }
+        - { name: StoreTests, parallelizable: true }
+        - { name: HubTests, parallelizable: true }
+        - { name: HealthTests, parallelizable: true }
+        - { name: DeckHostTests, parallelizable: true }
+        - { name: DeckProofTests, parallelizable: true }
+        - { name: ITerm2Tests, parallelizable: true }
+        - { name: PanesTests, parallelizable: true }
+        - { name: DeckWindowTests, parallelizable: true }
+        - { name: DeckPanelTests, parallelizable: true }
+        - { name: DeckHolderTests, parallelizable: true }
   forecast:
     build: { targets: { forecast: all } }
   capture:
