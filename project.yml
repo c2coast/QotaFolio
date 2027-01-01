@@ -620,8 +620,8 @@ targets:
       base:
         SKIP_INSTALL: "YES"
 
-  # The Recorder, the one writer of the store, with its reader of version 1.0.0's files: the module Store.
-  # QotaFolioKit links it into the app, once; qota, the tools and the tests of Kit and the graph link their own.
+  # The Recorder, the one writer of the store: the module Store.
+  # QotaFolioKit links it into the app, once; qota and the tools link their own.
   Store:
     type: library.static
     platform: macOS
@@ -907,8 +907,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
 
   # Kit's tests, with no host application: they run in the test runner, so nothing appears on
-  # screen. They link Store for the reader of version 1.0.0's history, because the tests read the
-  # recorded week through it. The fixtures are read from the source tree, not copied in.
+  # screen. The fixtures are read from the source tree, not copied in.
   KitTests:
     type: bundle.unit-test
     platform: macOS
@@ -920,9 +919,6 @@ targets:
       - app/stage/tests/Says.swift
     dependencies:
       - { target: Kit }
-      - { target: Store }
-      # XcodeGen links a test bundle with -ObjC, which loads every object of Store, the Recorder's with it.
-      - { package: GRDB, product: GRDB-dynamic }
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
@@ -943,18 +939,17 @@ targets:
         SKIP_INSTALL: "YES"
 
   # The graph's tests, with no host application. They read the frozen record through the same
-  # helper and reader as Kit's tests.
+  # two files as Kit's tests.
   GraphTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - app/views/panel/graph/tests
+      - kit/tests/FrozenRecord.swift
       - kit/tests/Record.swift
     dependencies:
       - { target: Graph }
       - { target: Kit }
-      - { target: Store }
-      - { package: GRDB, product: GRDB-dynamic }
     settings:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
@@ -1017,6 +1012,8 @@ targets:
     sources:
       - tools/forecast.swift
       - tools/forecast-draw.swift
+      # The reader of the frozen record, which the tests of Kit and of the graph compile too.
+      - kit/tests/FrozenRecord.swift
     dependencies:
       - { target: Kit }
       - { target: Graph }

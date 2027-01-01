@@ -22,8 +22,8 @@ export const walls = [
   },
   {
     folder: "kit/tests/",
-    imports: ["Foundation", "Kit", "Store", "Testing"],
-    importFix: "kit's tests use Kit and Swift Testing, and read the frozen record through Store's reader of 1.0.0's history. A test of the app's code goes beside that code.",
+    imports: ["Foundation", "Kit", "Testing"],
+    importFix: "kit's tests use Kit and Swift Testing. A test of the app's code goes beside that code.",
     calls: [],
   },
   {
@@ -224,12 +224,6 @@ export const walls = [
     calls: [
       { call: "homeDirectory", pattern: /\bhomeDirectory\w*|\bNSHomeDirectory\b/g, fix: "A test of the Recorder works in a temporary folder, never in the home folder." },
     ],
-  },
-  {
-    folder: "app/recorder/legacy/",
-    imports: ["Foundation", "Kit"],
-    importFix: "The reader of 1.0.0's history turns the file's bytes into kit's values, and needs nothing else.",
-    calls: pure("The reader of 1.0.0's history"),
   },
   {
     folder: "app/accounts/",

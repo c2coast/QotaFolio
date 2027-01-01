@@ -3,13 +3,12 @@ import Kit
 import Store
 
 /// `tools/forecast`: what the forecast said at every recorded poll, in each limit's verdict and in
-/// the sentences a person reads, what then happened, and how often it was right. Reads a history
-/// file of version 1.0.0, a folder of its files, where the snapshots give the newest poll, or the
-/// Recorder's store, a `.sqlite` file, read only. The shell script `tools/forecast` builds this and
-/// passes the frozen record first; a path the person gives replaces it.
+/// the sentences a person reads, what then happened, and how often it was right. Reads the frozen
+/// record, or the Recorder's store, a `.sqlite` file, read only. The shell script `tools/forecast`
+/// builds this and passes the frozen record first; a store the person gives replaces it.
 ///
 /// `--at` prints one moment as the app says it, each account's `AccountNow`: a name from
-/// `moments.json` beside the history, a day and a time, "2025-11-18 23:45", in the Mac's time zone,
+/// `moments.json` beside the frozen record, a day and a time, "2025-11-18 23:45", in the Mac's time zone,
 /// or `now`. `--since` prints and scores only the polls from a moment on, so a newer copy is scored
 /// on the days an older one does not hold. `--account` keeps one account. `--draw` takes a moment
 /// the same way and writes the graph at it to a PNG; `tools/forecast-draw.swift` has it.
@@ -17,9 +16,9 @@ import Store
 enum ForecastTool {
     static let usage = """
         usage: tools/forecast [--json] [--at <moment name | yyyy-MM-dd HH:mm | now>] [--since <moment name | yyyy-MM-dd HH:mm>]
-                              [--account <id>] [usage-history.json | folder | history.sqlite]
+                              [--account <id>] [history.sqlite]
                tools/forecast --draw <moment name | yyyy-MM-dd HH:mm | now> [--dark] [--increased-contrast] [--reduce-transparency]
-                              [--12-hour] [--width <points>] [--out <file.png>] [--account <id>] [usage-history.json | folder | history.sqlite]
+                              [--12-hour] [--width <points>] [--out <file.png>] [--account <id>] [history.sqlite]
 
         """
 
@@ -43,7 +42,7 @@ enum ForecastTool {
                 guard let width = Double(arguments.removeFirst()), width >= 120 else { fail("--width takes the chart's width in points, 120 or more\n" + usage) }
                 look.width = width
             case "--account" where !arguments.isEmpty: only = arguments.removeFirst()
-            case _ where !argument.hasPrefix("--"): path = argument
+            case _ where argument.hasSuffix(".sqlite"): path = argument
             default: fail(usage)
             }
         }
@@ -88,12 +87,10 @@ enum ForecastTool {
 
     static func label(_ kind: Limit.Kind) -> String { kind.name ?? "week" }
 
-    /// Each account's readings, from a history file alone or from a folder of version 1.0.0's files,
-    /// whose snapshots give the newest poll, through the reader the app uses, or from the Recorder's
-    /// store, with each account's askings, oldest first, which only a store keeps. And the file
-    /// beside which the moments are.
+    /// Each account's readings, from the frozen record or from the Recorder's store, with each
+    /// account's askings, oldest first, which only a store keeps. And the file beside which the
+    /// moments are.
     static func read(_ path: String) async throws -> (URL, [[Reading]], [AccountID: [Asking]]) {
-        var folder: ObjCBool = false
         let url = URL(fileURLWithPath: path)
         if url.pathExtension == "sqlite" {
             let recorder = try Recorder(readingOnly: url)
@@ -102,12 +99,7 @@ enum ForecastTool {
             for account in readings.map({ $0[0].account }) { askings[account] = try await recorder.askings(of: account) }
             return (url, readings, askings)
         }
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &folder), folder.boolValue else {
-            return (url, try LegacyHistory.readings(history: Data(contentsOf: url), snapshots: nil), [:])
-        }
-        let history = url.appending(path: "usage-history.json"), snapshots = url.appending(path: "usage-snapshots.json")
-        let book = FileManager.default.fileExists(atPath: snapshots.path) ? try Data(contentsOf: snapshots) : nil
-        return (history, try LegacyHistory.readings(history: Data(contentsOf: history), snapshots: book), [:])
+        return (url, try FrozenRecord.readings(Data(contentsOf: url)).map { $0.map(\.reading) }, [:])
     }
 
     // MARK: - A moment
