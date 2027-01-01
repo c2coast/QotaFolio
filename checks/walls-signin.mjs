@@ -5,13 +5,13 @@ import { window } from "./walls-views.mjs";
 // The walls of a sign-in: what every provider's flow is handed, implements and reports, the coordinator that adds,
 // reconnects and removes an account, what a person can do to an account wherever it is offered, which accounts he hid,
 // the views of a sign-in (what a person reads and hears of it, its steps, its two surfaces, the rules of where it shows
-// and what is done to the Mac for it), and the vault that keeps what a sign-in brings. walls.mjs takes these rows
+// and what Settings does to the Mac for it), and the vault that keeps what a sign-in brings. walls.mjs takes these rows
 // beside its own. Each provider's flow has its wall in walls-providers.mjs.
 
 // What a breach of the rules of where a sign-in shows says, where the Deck's sentence would be wrong for them.
 const placeFixes = new Map([
   ["a clock", "Take the time as a parameter."],
-  ["a window", "What touches a window is in app/views/signin/mac/."],
+  ["a window", "What touches the panel's window is in app/views/panel/window/, and what touches Settings' is in app/views/signin/mac/."],
 ]);
 
 export const signin = [
@@ -90,7 +90,7 @@ export const signin = [
   {
     folder: "app/views/signin/place/",
     imports: ["Foundation"],
-    importFix: "Where a sign-in shows is a value, worked out from the step and from what the controller or the view knows. An account comes to it as its name, and what the answer does to the Mac is in app/views/signin/mac/.",
+    importFix: "Where a sign-in shows is a value, worked out from the step and from what the controller or the view knows. An account comes to it as its name, and what the answer does to the Mac is in app/views/panel/window/ for the panel and in app/views/signin/mac/ for Settings.",
     calls: [
       ...rules("Where a sign-in shows").map((rule) => ({ ...rule, fix: placeFixes.get(rule.call) ?? rule.fix })),
       { call: "the flow itself", pattern: /\bAddFlowPresenting\b|\bactiveFlow\b|\bAccountLifecycleCoordinator\b/g, fix: "A rule takes the step it is handed and gives back what to do. The controller or the view reads the flow, and calls it." },
@@ -100,9 +100,9 @@ export const signin = [
   {
     folder: "app/views/signin/mac/",
     imports: ["AppKit", "SwiftUI"],
-    importFix: "What the panel and Settings do to the Mac for a sign-in is a call of AppKit's or SwiftUI's. The controllers' calls are functions that tools/signin-places replaces. Countdown and SignInSheet are views that an environment value switches, and the steps and SettingsView use them. It needs nothing else.",
+    importFix: "What Settings does to the Mac for a sign-in is a call of AppKit's or SwiftUI's. Its presenter's calls are functions that tools/signin-places replaces. Countdown and SignInSheet are views that an environment value switches, and the steps and SettingsView use them. It needs nothing else. What the panel does to the Mac is in app/views/panel/window/.",
     calls: [
-      { call: "the step of a sign-in", pattern: /\bactiveFlow\b|\bAccountFlowPhase\b/g, fix: "What is here carries out and decides nothing. The rules in app/views/signin/place/ say what to do. The panel's controller and Settings' presenter call the functions, and the steps and SettingsView use Countdown and SignInSheet." },
+      { call: "the step of a sign-in", pattern: /\bactiveFlow\b|\bAccountFlowPhase\b/g, fix: "What is here carries out and decides nothing. The rules in app/views/signin/place/ say what to do. Settings' presenter calls the functions, and the steps and SettingsView use Countdown and SignInSheet." },
     ],
   },
   {

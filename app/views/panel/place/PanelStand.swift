@@ -3,7 +3,7 @@ import CoreGraphics
 /// Where the panel's window stands on the screen, and how high its slab of glass may be there.
 ///
 /// The files of this folder are the rules of the open panel's window, as values: where it stands, and what a click or a key is to
-/// it. `PanelMac` and `PanelDismissalMonitor` read the Mac, ask them and carry the answers out.
+/// it. `PanelMac` and `PanelDismissalMonitor`, in `app/views/panel/window/`, read the Mac, ask them and carry the answers out.
 ///
 /// Every number here but the window's is the slab's. The slab is all anyone can see, and it is what has to stay on the screen; the
 /// room the window carries around it for the glass's own shadow is clear, and hangs off the screen's edge quite happily.

@@ -2,7 +2,7 @@ import { present, pure } from "./pure.mjs";
 import { deck } from "./walls-deck.mjs";
 import { health } from "./walls-health.mjs";
 import { install } from "./walls-install.mjs";
-import { panel } from "./walls-panel.mjs";
+import { drawn, panel } from "./walls-panel.mjs";
 import { providers, signins } from "./walls-providers.mjs";
 import { settings } from "./walls-settings.mjs";
 import { signin } from "./walls-signin.mjs";
@@ -72,7 +72,7 @@ export const walls = [
     folder: "app/views/panel/",
     imports: ["Foundation", "Graph", "Kit", "SwiftUI"],
     importFix: "The panel's views lay out Kit's value in the design values, and word nothing: the panel's card hands them the value.",
-    calls: pure("The panel's views"),
+    calls: drawn("What the panel draws"),
   },
   {
     folder: "app/views/panel/tests/",

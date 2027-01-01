@@ -10,9 +10,9 @@
 // under a pointer that lies still. So this rule reads the wires where they are laid.
 import { wiring } from "./wiring.mjs";
 
-const MAC = "app/views/signin/mac/PanelMac.swift";
-const CONTROLLER = "Sources/QotaFolioKit/Panel/MenuBarPanelController.swift";
-const ROOT = "Sources/QotaFolioKit/Panel/PanelEnvironment.swift";
+const MAC = "app/views/panel/window/PanelMac.swift";
+const CONTROLLER = "app/views/panel/window/MenuBarPanelController.swift";
+const ROOT = "app/views/panel/window/PanelRoot.swift";
 const LIST = "app/views/panel/list/AccountListView.swift";
 
 wiring({

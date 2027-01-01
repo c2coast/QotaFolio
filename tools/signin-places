@@ -71,9 +71,9 @@
 #
 # The real coordinator, account list, list of hidden accounts, vault, sign-in flows of both providers, panel's controller,
 # its monitor, Settings' presenter and all their views run here. A press is a press of the view's own button, as VoiceOver
-# presses it. What stands in is the Mac under the controllers, which is the functions of app/views/signin/mac/, and the
-# voice, the browser, the servers, the Keychain, the page the browser goes back to, the clock of a sign-in's deadline and
-# which window has the keyboard. So do the polling, which hands out a scenario's readings and ends a Refresh when the
+# presses it. What stands in is the Mac under the controllers, which is the functions of PanelMac, in
+# app/views/panel/window/, and of app/views/signin/mac/, and the voice, the browser, the servers, the Keychain, the page the
+# browser goes back to, the clock of a sign-in's deadline and which window has the keyboard. So do the polling, which hands out a scenario's readings and ends a Refresh when the
 # scenario says, Uninstall, identity, the updater, the login item, the alerts, the region and the time zone that a time is
 # said in, and, where the panel's window is written, what macOS says of Reduce Motion. In the two scenarios of a screen
 # with little room the screen's room stands in too: the scenario says how much there is, and the app's own function places
@@ -83,7 +83,7 @@
 # A file says how things stood, and then each thing that happens, a line that starts with >. Under it are the calls:
 #
 #   - The controllers' calls, in their order: panel, batteries, mac, app and settings are the functions of
-#     app/views/signin/mac/, and store is the polling. "asks the flow" is a call of the coordinator, by who made it, and
+#     PanelMac and SettingsMac, and store is the polling. "asks the flow" is a call of the coordinator, by who made it, and
 #     onPanelShown() is what the panel's controller tells the app as the panel opens.
 #   - What a place's views do once SwiftUI draws them, one place after the other. SwiftUI keeps no order between two
 #     windows, nor between a window and a controller that hear of one change, so the file says none.

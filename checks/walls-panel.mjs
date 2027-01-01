@@ -3,23 +3,26 @@ import { rules } from "./walls-deck.mjs";
 import { window } from "./walls-views.mjs";
 
 // The walls of the parts of the panel, each in a folder of app/views/panel/: what the panel's content says, the list, a card,
-// the questions and the footer, and the rules of the panel's window. walls.mjs takes these rows beside its own. What stands in
-// them is what each part decides, as values with no view, and the views that draw it.
+// the questions, the footer, the rules of the panel's window, and the window itself. walls.mjs takes these rows beside its own.
+// What stands in them is what each part decides, as values with no view, and the views that draw it. In the last stands the
+// window that holds the views, with its controller.
 
 // Each folder holds values and the views that draw them, and the two come by the time in different ways.
 const clock = (who) => `${who} reads no clock of the Mac. A value takes now as a parameter, and a view reads the app's clock, \`appClock\` in the environment, where it reads the store.`;
+
+export const drawn = (who) => pure(who).map((rule) => (rule.call === "Date()" ? { ...rule, fix: clock(who) } : rule));
 
 const part = (folder, who, imports, importFix) => ({
   folder: `app/views/panel/${folder}/`,
   imports,
   importFix,
-  calls: [...pure(who).map((rule) => (rule.call === "Date()" ? { ...rule, fix: clock(who) } : rule)), window],
+  calls: [...drawn(who), window],
 });
 
 // What a breach of the rules of the panel's window says, where the Deck's sentence would be wrong for them.
 const placeFixes = new Map([
   ["a clock", "Take the time as a parameter."],
-  ["a window", "What touches the panel's window is in app/views/signin/mac/."],
+  ["a window", "What touches the panel's window is in app/views/panel/window/."],
 ]);
 
 export const panel = [
@@ -36,7 +39,13 @@ export const panel = [
   {
     folder: "app/views/panel/place/",
     imports: ["CoreGraphics"],
-    importFix: "Where the panel's window stands is a value, worked out from the batteries' button and the room on the screen, in the geometry of CoreGraphics. So is what a click or a key is to the open panel, worked out from what it is and whose window it is for. What the answers do to the Mac is in app/views/signin/mac/ and the panel's monitor.",
+    importFix: "Where the panel's window stands is a value, worked out from the batteries' button and the room on the screen, in the geometry of CoreGraphics. So is what a click or a key is to the open panel, worked out from what it is and whose window it is for. What the answers do to the Mac is in app/views/panel/window/.",
     calls: rules("A rule of the panel's window").map((rule) => ({ ...rule, fix: placeFixes.get(rule.call) ?? rule.fix })),
+  },
+  {
+    folder: "app/views/panel/window/",
+    imports: ["AppKit", "Observation", "SwiftUI"],
+    importFix: "The panel's window is AppKit's, its root is a SwiftUI view that it hosts, and its controller watches the step of a sign-in through Observation. What it does to the Mac is a function of PanelMac, which tools/signin-places replaces. Where the window stands and what a click or a key is to it are values in app/views/panel/place/. It needs nothing else.",
+    calls: drawn("The panel's window"),
   },
 ];
